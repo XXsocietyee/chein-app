@@ -735,6 +735,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - K50-p01 ticket-stub header: the MP owner note P-25 keeps the pre-ticket-stub header spacing; native map home uses the system sheet + inline bar title (OWNER RULE 2), so no change.
 - K50-p01 fog lag / thin cloud (MP m1 #6: thin cloud trails the map drag by one beat, visual only, off under Reduce Motion): open — needs a camera-change driven offset on the live fog overlay (`RoamLiveFogHost` / `CYRoamKit` fog `Canvas`); compiled pass.
 
+## Round 3 continue (62) — merge `ui/combined-r7`; sweep 11-28 21:30 roam peek row
+
+- Merged `origin/ui/combined-r7`. Coordinator sweep 21:30 (build 8dccab524) P2 mp-roam: "the map sheet at its smallest detent shows only 'Start roaming' as a clipped label" (`docs/sweeps/latest/mp-roam/en-d2-roam.jpg`, `en-d6-roam.jpg`).
+- | `pages/roam/index` (entry tickets NO.01–03 under 开始漫游) | `App/NativeR2/MapHome/RoamMapHomeModel.swift` `peekHeight` → `RoamMapHomePanel` / `RoamMapHomeSheet` | MP sections unchanged (location → recovery → 开始漫游 tickets → 附近活动) | **Fixed:** the peek detent (172 pt = grabber + title + search) now also holds the first section's header and first row (264 pt at default size, still Dynamic-Type scaled and capped at 40% of the screen; medium stays above it), so the collapsed sheet shows 走起 · 走到哪，雾散到哪 with its prominent button (or the location card when no area is set) instead of a clipped header. Level A (map). Test `Tests/AppUnitTests/RoamMapHomePeekRowTests.swift`. Not the settled `CYMapChrome` / `RoamBrowserView` panel (02:05 note). |
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
