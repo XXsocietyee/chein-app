@@ -825,3 +825,11 @@ Half split at run start (open rows in file order): 1 `CharacterCardReadbackView`
 Gates: generate_project no change, a11y lint 0 new; no Swift touched this run.
 
 **Half done**; run stops here per the 15:45 split rule. Coordinator: unblock row 1 (release the byte pin) or row 2 (turn pass purchase on), and answer the B lane's P44 question; until then the mp-mine A runs have nothing in their half.
+
+## Continue 55 (11-28, hourly run)
+
+Merged `origin/ui/combined-r7` (f2154c521, fast-forward). K50 receipts are still p01–p03 only (no mp-mine `lane-layout` rows); no `cursor-k60-a*` receipts exist. Newest sweep is still build 8dccab524 (21:30 rows = mp-roam / mp-home); no new mp-mine coordinator rows. B lane: no commit since run 8.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c · 4 20:40 P44 (B lane, coordinator call). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: generate_project no change, design consistency PASS; no Swift touched. **Half done**; run stops per the 15:45 split rule.
