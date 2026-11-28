@@ -30,6 +30,8 @@ final class ClubCommunityViewModel: ObservableObject {
     @Published private(set) var imageReadScope = UUID()
     @Published private(set) var feedSourceReadScope: ClubCommunityFeedSourceContext?
     @Published private(set) var loading = false
+    /// Talent list `feedState === 'refreshing'`: a first-page reload of a feed that is already on screen.
+    @Published private(set) var refreshing = false
     @Published var notice: String?
     @Published var review: ClubCommunityReview?
     @Published private(set) var busy = false
@@ -73,7 +75,7 @@ final class ClubCommunityViewModel: ObservableObject {
     }
     init(context: ClubCommunityContext) { self.context = context }
     func suspend() {
-        generation &+= 1; pendingDraft = nil; review = nil; loading = false
+        generation &+= 1; pendingDraft = nil; review = nil; loading = false; refreshing = false
         context.coordinator?.cancel()
     }
     func invalidate() {
@@ -173,12 +175,22 @@ final class ClubCommunityViewModel: ObservableObject {
         await load(.feed(limit: 20, beforeID: beforeID))
     }
     func load(_ operation: ClubCommunityRead) async {
+        // pages/talent/list `feedState === 'refreshing'`: pulling to refresh the discover feed keeps the
+        // posts and says 正在更新帖文. A first load (nothing on screen) and a club-page post reload still clear.
+        // Pagination already kept the list; it is not this refreshing state.
+        let refreshingFeed: Bool
         let keepsVisibleFeed: Bool
-        if case .feed(_, let beforeID) = operation { keepsVisibleFeed = beforeID != nil } else { keepsVisibleFeed = false }
+        if case .feed(_, let beforeID) = operation {
+            refreshingFeed = beforeID == nil && snapshot != nil
+            keepsVisibleFeed = beforeID != nil || snapshot != nil
+        } else {
+            refreshingFeed = false
+            keepsVisibleFeed = false
+        }
         generation &+= 1; let ticket = generation
         imageReadScope = UUID()
         if !keepsVisibleFeed { snapshot = nil }
-        loading = true; notice = nil
+        loading = true; refreshing = refreshingFeed; notice = nil
         feedSourceReadScope = nil
         let sourceScope = context.feedSourceScope()
         do {
@@ -199,7 +211,10 @@ final class ClubCommunityViewModel: ObservableObject {
                     guard try self.context.currentSession() == session else { throw ClubCommunityFailure.stale }
                 }
             }
-            guard ticket == generation, try context.currentSession() == session else { return }
+            guard ticket == generation, try context.currentSession() == session else {
+                if ticket == generation { loading = false; refreshing = false }
+                return
+            }
             if case .posts = operation { snapshot = try postCursor.accept(result, identity: session.identity) }
             if case let .posts(clubID, nil, _) = operation, let posts = snapshot?.posts {
                 QuestWidgetBoardPublisher.clubPosts(posts, clubID: clubID)
@@ -209,9 +224,10 @@ final class ClubCommunityViewModel: ObservableObject {
             if case .feed = operation, context.feedSourceScope() == sourceScope {
                 feedSourceReadScope = sourceScope
             }
-            loading = false
+            loading = false; refreshing = false
         } catch {
-            guard ticket == generation, (try? context.currentSession().identity) == identity else { return }; loading = false; notice = "club.community.loadError"
+            guard ticket == generation, (try? context.currentSession().identity) == identity else { return }
+            loading = false; refreshing = false; notice = "club.community.loadError"
         }
     }
     func prepare(_ operation: ClubCommunityOperation, clubID: Int, post: ClubCommunityPost? = nil, comment: ClubCommunityComment? = nil) async {
@@ -370,10 +386,12 @@ struct ClubCommunityFeedView: View {
             if let leading { leading }
             if model.loading {
                 Section {
-                    // P10 / MP cy-skeleton loading-label 正在加载帖文: say it in words, not a bare spinner.
-                    ProgressView { Text("club.community.loading") }
+                    // P10 / MP cy-skeleton loading-label 正在加载帖文. A refresh of a feed already on screen
+                    // (pages/talent/list `feedState === 'refreshing'`) says 正在更新帖文 and keeps the rows below.
+                    ProgressView { Text(model.refreshing ? "club.community.updating" : "club.community.loading") }
                         .frame(maxWidth: .infinity)
                         .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier(model.refreshing ? "club.community.updating" : "club.community.loading")
                 }
             }
             if guestSignIn != nil, model.snapshot == nil, !model.loading {
