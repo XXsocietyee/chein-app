@@ -667,9 +667,15 @@ struct TemplateAuthoringField: View {
     @Binding var text: String
     let multiline: Bool
     let accessibilityID: String?
-    init(_ key: String, text: Binding<String>, multiline: Bool = false, accessibilityID: String? = nil) {
+    /// Per-card MP label / placeholder (`TemplateAdvancedGameMPCopy`); nil keeps the key-based copy.
+    let labelOverride: String?
+    let promptOverride: String?
+    init(_ key: String, text: Binding<String>, multiline: Bool = false, accessibilityID: String? = nil, label: String? = nil, prompt: String? = nil) {
         self.key = key; _text = text; self.multiline = multiline; self.accessibilityID = accessibilityID
+        labelOverride = label; promptOverride = prompt
     }
+    private var labelKey: String { labelOverride ?? ("templateAuthor.field." + key) }
+    private var promptKey: String? { promptOverride ?? Self.prompts[key] }
     /// Design hand-off r1 CF-47 / CF-48: the unit is a suffix, not part of the label; 积分 is the only currency.
     static let limits: [String: Int] = ["description": 30, "kicker": 32]
     /// MP temp/index.wxml placeholders where they differ from the label (玩法看点: 一句话介绍这个玩法的看点; 高级设置
@@ -690,8 +696,8 @@ struct TemplateAuthoringField: View {
         } else {
             // Native r2: a system TextField row (the label is the system placeholder). The MP length limit still
             // clamps input; no drawn counter or field box.
-            TextField(text: limitedText, prompt: Self.prompts[key].map { Text(LocalizedStringKey($0)) }, axis: multiline ? .vertical : .horizontal) {
-                Text(LocalizedStringKey("templateAuthor.field." + key))
+            TextField(text: limitedText, prompt: promptKey.map { Text(LocalizedStringKey($0)) }, axis: multiline ? .vertical : .horizontal) {
+                Text(LocalizedStringKey(labelKey))
             }
                 .lineLimit(multiline ? 3...10 : 1...3)
                 .textInputAutocapitalization(.sentences)
@@ -706,7 +712,7 @@ struct TemplateAuthoringField: View {
     private func numberBody(_ unit: EditorUnit) -> some View {
         LabeledContent {
             HStack(spacing: 6) {
-                TextField(LocalizedStringKey("templateAuthor.field." + key), text: $text)
+                TextField(LocalizedStringKey(labelKey), text: $text)
                     .lineLimit(1...1).accessibilityIdentifier(accessibilityID ?? "templateAuthor.field." + key)
                     .keyboardType(.numbersAndPunctuation)
                     .multilineTextAlignment(.trailing)
@@ -714,7 +720,7 @@ struct TemplateAuthoringField: View {
                 EditorKitText.text(unit.key).foregroundStyle(.secondary)
             }
         } label: {
-            Text(LocalizedStringKey("templateAuthor.field." + key))
+            Text(LocalizedStringKey(labelKey))
         }
     }
 }
