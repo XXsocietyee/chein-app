@@ -1868,5 +1868,532 @@
         }
       }
     }
+  },
+  "templateAuthor.mp.coinFlip.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. One flip, and we go with it"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 抛一次，认结果"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.heads": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Heads"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "正面"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.tails": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Tails"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "反面"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.heads.label": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Name, e.g. Heads"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "叫什么，如 正面"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.heads.action": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Then do what, e.g. Walk one street left"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "那就做什么，如 向左走一条街"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.tails.label": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Name, e.g. Tails"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "叫什么，如 反面"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.coinFlip.tails.action": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Then do what, e.g. This round is on you"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "那就做什么，如 这杯你请"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Roll a number, do that task"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 掷到几就做第几件事"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.kicker.d20": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Can you find the hidden door?"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 能否找到暗门"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.faces": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "One task for each of the six faces"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "六个面各写一件事"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.reaction.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Tap when it turns green"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 变绿就点"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.ballShake.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Hit the edge 30 times"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 撞够 30 次"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.ballShake.goal": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Hits needed: 1–200"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "要撞多少次：1–200"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.ballShake.timed": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Time limit"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "限时"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.ballShake.seconds": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Time limit"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "时限"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.quietHold.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Not a sound"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 别出声"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.quietHold.seconds": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Quiet for"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "要安静多久"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.quietHold.subLabel": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Note"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "说明"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.quietHold.sub": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Any noise over the line starts it again"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 声音过线就从头再来"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.countdown.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Countdown"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 倒计时"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.countdown.seconds": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Countdown length"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "倒计时长"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.countdown.doneText": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Time's up."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 时间到。"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.stopwatch.kicker": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Hold the phone in front of you and start when ready"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 把手机拿到面前，随时可以开始"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.stopwatch.targetSeconds": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Target time (3–120)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "目标时间（3 至 120）"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.stopwatch.toleranceMs": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Allowed error: 50–5000 milliseconds"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "允许误差毫秒：50–5000"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.1": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 1"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 1 要做什么"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.2": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 2"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 2 要做什么"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.3": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 3"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 3 要做什么"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.4": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 4"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 4 要做什么"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.5": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 5"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 5 要做什么"
+        }
+      }
+    }
+  },
+  "templateAuthor.mp.diceRoll.face.6": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What to do on a 6"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "掷到 6 要做什么"
+        }
+      }
+    }
   }
 }
