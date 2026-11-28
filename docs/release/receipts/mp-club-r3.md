@@ -515,6 +515,25 @@ Merged `origin/ui/combined-r7` (021045941). Not done rows re-checked: 重复方�
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS, missing keys 0 (en-strings blocking 1 is pre-existing `BundleCommerce` retry, not club).
 
+## Pass 54: sweep 19:44 UTC (build 5b16a41b8, `docs/sweeps/latest/mp-club/sheet-en.jpg`, `en-d4-directory.jpg`); no new coordinator finding for mp-club since 18:30; no K50 `lane-layout` rows for club
+Rebased onto `origin/mp/r3-club` (pass 53). The 19:44 build has pass 52 (public face pile) but not pass 53 (people sentence); the sheet otherwise reads as before in both languages.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `components/cy/club-card` (used by `pages/talent/list` wxml:80-85; 查找俱乐部 has no page of its own; level B, P25, OWNER RULE 2 one list pattern) | `App/ClubDirectoryView.swift` `ClubDirectoryCard` (`.discover`) | MP card body: name → `_data` (N 位成员 · N 个近期团) → tags (clubType + keywords + tags, 免费加入 when not joined/owner, 成员优先报名); **no description**. Native directory rows showed 「3 名成员 · 离线示例俱乐部简介。」, cut off in en ("Offline sample club descri…", `en-d4-directory.jpg`), and no tags, unlike the 俱乐部 tab rows | **Fixed.** Secondary line = member count · type · city (no description); then the shared `ClubTabTagLine` (section `.nearby`: type/keyword tags + 免费加入), the same line the tab rows use, so both club lists read alike. Join / Apply trailing button unchanged |
+| club/event-ops 重复方式 step 3 (form inline on the hub) | — | — | Still **Not done** (moves `ClubGovernanceCommandForm` review/return ownership onto the hub) |
+| P2-4 rest | `/api/club/name-check` | — | Still **Not done** (backend route unconfirmed) |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 55: sweep 20:16 UTC (build 620ee83b0, `docs/sweeps/latest/mp-club/en-d4-detail.jpg`, `sheet-en.jpg`, `sheet-zh-Hans.jpg`); no new coordinator finding for mp-club; no K60 `lane-layout` rows for club yet
+Merged `origin/ui/combined-r7` (b7285f659, fast-forward). The 20:16 build has pass 53 but not pass 54 (directory rows still show the description; re-check on the next sweep). Rest of the sheet reads as before in both languages.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` header `profile-meta` (wxml:68-82, owner 10-28: two fixed lines, 「类型 · N 名成员」 then 入会方式 with the lock / check icon; js:491 `metaLine`; level B, P38 meta line) | `App/ClubDetailView.swift` `ClubDetailHeader.metaLine`, `joinPolicyKey` | Shot `en-d4-detail.jpg`: native joined all three into one line, which wrapped mid-phrase in English ("Fixture type · 3 members · / Approval required") | **Fixed.** Line 1 = type · member count (same id `club.detail.fact.memberCount`); line 2 = `Label` 需审核加入 / 公开加入 with `lock` / `checkmark.circle` (new id `club.detail.fact.joinPolicy`), subheadline secondary, as the MP's two chips. Existing keys, no new strings |
+| club/event-ops 重复方式 step 3 (form drawn inline on the hub instead of a sheet) | `App/ClubOpsEventView.swift` → `ClubGovernanceCommandForm` sheet | Every MP field (主题 → 重复方式 → 首次日期 → 场次数 / 日期清单 → 集合时刻 → 默认负责人) is present in MP order, opened in one tap for the picked topic (pass 47), with the topic facts and payment notice on the hub (pass 48) | **Closed, kept as a sheet.** OWNER RULE 2: MP in-page form panels become native sheets; content, order and destinations already match. Moving the review/return ownership onto the hub adds risk with no visible MP difference |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, design consistency PASS.
+
 ## For other lanes
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
 - ~~en-layout / fixtures: `D4Fixtures.swift:108-109` channel categories~~ fixed in pass 12.

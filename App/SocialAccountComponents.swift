@@ -125,7 +125,13 @@ struct SocialReadPresentationKey: Hashable {
 struct SocialOptionalCount: View {
     let title: LocalizedStringKey
     let count: Int?
-    var body: some View { LabeledContent(title, value: count.map(String.init) ?? "—") }
+    /// a11y-dt r3: an unknown count shows "—" but is spoken "Unknown" / "未知", not "dash".
+    var body: some View {
+        LabeledContent {
+            if let count { Text(verbatim: String(count)) }
+            else { Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown")) }
+        } label: { Text(title) }
+    }
 }
 extension SocialGuideMode {
     var titleKey: LocalizedStringKey { switch self { case .classic: return "social.guide.classic"; case .free: return "social.guide.free"; case .roam: return "social.guide.roam" } }
