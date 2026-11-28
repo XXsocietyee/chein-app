@@ -369077,6 +369077,40 @@
           }
         }
       }
+    },
+    "a11y.label.accountEnding %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account ending in %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尾号 %@ 的账户"
+          }
+        }
+      }
+    },
+    "a11y.label.accountHidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account number hidden"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "账号已隐藏"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
