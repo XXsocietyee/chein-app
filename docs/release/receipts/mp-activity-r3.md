@@ -443,6 +443,14 @@ Merged `origin/ui/combined-r7` (clean). Sweep 5b16a41b8 (19:44) `mp-activity/she
 |---|---|---|
 | `pages/coop/invite`, `pages/coop/invite-detail` send / 接受 / 拒绝 / 撤回 / 取消合作 / 联系对方 (MP toast 已发送 or the error modal) | `App/CooperationFlowEditors.swift` `CoopFlowRequestPreview`, `CoopFlowHandleEditor` (station accept); new `CoopFlowSendResult` + `CoopFlowSendResultHaptics` | every reviewed coop send was silent: only the 已发送 label or the red line changed. A sent result now plays `.success`, a refused one `.warning`, through a typed `ViewModifier` with static conditions (untyped-haptic gate); the ambiguous 结果未知 stays silent. No layout change |
 
+## Fifty-first session (11-28 hourly)
+Merged `origin/ui/combined-r7` (b7285f659, fast-forward). Sweep 620ee83b0 (20:16) `mp-activity/sheet-{zh-Hans,en}.jpg` checked: Square (varied people, relative dates), baoming (支付方式 row, method-labelled disabled button, consent footnote, cover) and the pass market are clean in both languages; no coordinator finding for this lane after 18:30. No `cursor-k50-p*` / `cursor-k60-a*` lane-layout rows exist on any branch. B lane is half done (nothing new to mark). Not done rows (first half) are blocked or documented keeps, so this session continues Next round item 2 (motion and feedback) on the official pages.
+
+| MP page | Native view | Change |
+|---|---|---|
+| `pages/activity/official-inbox/index` 接受 / 拒绝 / 退出 (`_submitAction`, MP toast 已接受 / 已更新 or the 操作未完成 error) and the other writes reviewed in the shared sheet | `App/OfficialActionViews.swift` `OfficialActionSheet` form; `App/OfficialActionPresentationModel.swift` new `outcome`, `OfficialActionSheetOutcome`, `OfficialActionSheetHaptics` | every official confirm was silent: only the result section or the rejection line appeared. A server-applied receipt now plays `.success`; a refused write (or an arrival the server did not accept) plays `.warning`, through a typed `ViewModifier` with static conditions (untyped-haptic gate). An unknown result stays silent, as on the coop sends. Level C; no layout change, no motion added |
+| `pages/activity/official-organizer/index` 发布 / 暂停 / 恢复 (MP toast on the receipt, error modal on refusal) | `App/OfficialOrganizerConsoleView.swift` body; new `OfficialOrganizerOutcomeHaptics` | the console's receipt section was the only feedback. Applied (also when the read-back does not match yet) plays `.success`, rejected `.warning`; cancelled and unknown (recovery card) stay silent. Typed modifier with static conditions. Level C; no layout change |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -462,6 +470,7 @@ Merged `origin/ui/combined-r7` (clean). Sweep 5b16a41b8 (19:44) `mp-activity/she
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Fifty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS (untyped haptic 0) · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fiftieth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS (untyped haptic 0) · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Forty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Forty-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
