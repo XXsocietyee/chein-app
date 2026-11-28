@@ -81,6 +81,13 @@ struct CoopFlowRequestPreview: View {
         catch CoopFlowFailure.permission { outcome = .failed(nil) }
         catch { outcome = .failed(nil) }
     }
+    private var sendResult: CoopFlowSendResult {
+        switch outcome {
+        case .sent: return .sent
+        case .failed: return .failed
+        default: return .pending
+        }
+    }
     var body: some View {
         List {
             Section("coopflow.reviewAction") {
@@ -95,6 +102,7 @@ struct CoopFlowRequestPreview: View {
             Section { CoopFlowSafetyNotice(); Text("coopflow.review.local") }
             submitSection
         }.navigationTitle("coopflow.reviewAction").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("coopflow.review")
+            .modifier(CoopFlowSendResultHaptics(result: sendResult))
             .navigationDestination(item: $openedConversation) { id in
                 if let conversationDestination { conversationDestination(id) }
             }
@@ -305,6 +313,15 @@ struct CoopFlowHandleEditor: View {
                                    cancelsAcceptedCooperation: action == .cancel && currentStatus == 1)
         }
         .clubIslandStatus(verbatimMessage: $toastMessage, surface: "coop-flow")
+        .modifier(CoopFlowSendResultHaptics(result: stationResult))
+    }
+
+    private var stationResult: CoopFlowSendResult {
+        switch stationOutcome {
+        case .sent: return .sent
+        case .failed: return .failed
+        default: return .pending
+        }
     }
 
     /// MC7-30-6 status rows for a station accept: sent / unknown / failed copy, or the one review button.
@@ -367,6 +384,21 @@ struct CoopFlowHandleEditor: View {
         }
     }
 }
+/// MP coop sends end on a 已发送 toast or the error modal: a sent result plays `.success`, a refused one `.warning`.
+/// An unknown outcome stays silent (it is neither). Typed static conditions (design gate "untyped haptic").
+enum CoopFlowSendResult: Equatable { case pending, sent, failed }
+
+struct CoopFlowSendResultHaptics: ViewModifier {
+    let result: CoopFlowSendResult
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: result, where: Self.sent)
+            .cyHaptic(.warning, trigger: result, where: Self.failed)
+    }
+    private static func sent(_ old: CoopFlowSendResult, _ new: CoopFlowSendResult) -> Bool { old != new && new == .sent }
+    private static func failed(_ old: CoopFlowSendResult, _ new: CoopFlowSendResult) -> Bool { old != new && new == .failed }
+}
+
 /// Context is supplied only by a current, approved merchant chapter application.
 struct CoopCircleSupplyDraft: Equatable {
     var name = "", price = "", duration = "", hours = "", minPeople = "1", maxPeople = "1"
