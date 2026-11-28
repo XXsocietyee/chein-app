@@ -201,6 +201,8 @@ files; `mp/r3-mine` only gated 查看报名凭证 in `PlayerJourneyViews` (not o
 
 **A lane, 11-28 ~21:40 UTC run:** merged `origin/ui/combined-r7` (38 commits incl. `8dccab524`, no conflicts; brings `cursor-k50-p03.md`). No `lane-layout` row for play / playkit / journey / tools pages in any `cursor-k50-p*` / `cursor-k60-a*` receipt; the 21:30 sweep (`8dccab524`) has no mp-journey finding and no J-18 ruling. Gates: generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS. **A half still done**, run stopped (15:45 half-split rule).
 
+**A lane, 11-28 ~22:xx UTC run (2):** merged `origin/ui/combined-r7` (50 commits, no conflicts). No `lane-layout` row for play / playkit / journey / tools pages in any `cursor-k50-p*` / `cursor-k60-a*` receipt; latest sweep is still 21:09 (`8dccab524`, no mp-journey sheet finding), the brief has no newer section and no J-18 ruling. Gates: generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS. **A half still done**, run stopped (15:45 half-split rule).
+
 ## For other lanes
 
 - coordinator (sweep 15:31 `c4e43841a`, `mp-journey/sheet-en.jpg`): `t5-free-explore`, `t5-settle` and `rep3-task-play` are still the black launch screen (logo only), and `d2-city` was caught mid launch fade (logo over the 城市点位权属 link). Same fixture-wait issue as mp-roam's first fixture; please give these fixtures the launch delay so the lane can check them.
