@@ -29,3 +29,6 @@ Merged `origin/mp/r3-activity` (0b6ab0985, clean). The A receipt's Not done list
 
 ## Run 11-28 (hourly re-check, after A's 48th–49th sessions)
 Merged `origin/mp/r3-activity` (5abe2a9b9, clean). The A receipt's Not done list is unchanged (12 rows; A's 48th–49th sessions added coop list and coop settlement-detail design fixtures in its own Next-round work). Latest sweep is still b954de71c (18:12) with no new mp-activity finding; no `cursor-k50-p*` lane-layout rows exist on any branch. The B half (Owner check 05:35 → Coop) stays done (documented keeps or blocked), so this run stops.
+
+## Run 11-28 (hourly re-check, after A's 50th session)
+Merged `origin/mp/r3-activity` (ec8e29ef3, fast-forward). The A receipt's Not done list is unchanged (12 rows; A's 50th session added coop send / station-accept result haptics in its own Next-round work). Latest sweep 620ee83b0 (20:16) and the coordinator's 20:40 note close every mp-activity finding (Pay with row, method-labelled button, Square fixtures, wallet covers); no `cursor-k50-p*` or `cursor-k60-a*` lane-layout rows exist on any branch. The B half (Owner check 05:35 → Coop) stays done (documented keeps, or blocked on a simulator sweep / backend field / deposit payment client), so this run stops.
