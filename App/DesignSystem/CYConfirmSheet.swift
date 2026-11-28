@@ -85,7 +85,7 @@ public struct CYConfirmSheet: View {
 
     @ViewBuilder private func styled(_ label: some View) -> some View {
         if isDestructive {
-            label.buttonStyle(.borderedProminent).tint(.red).controlSize(.large)
+            label.buttonStyle(.borderedProminent).tint(CYColor.actionDangerBg).controlSize(.large)
                 .pageTemplateControl(label: Text(verbatim: confirmTitle), traits: .isButton)
         } else {
             label.buttonStyle(.borderedProminent).controlSize(.large)
