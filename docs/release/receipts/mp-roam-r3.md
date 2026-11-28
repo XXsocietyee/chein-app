@@ -728,6 +728,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - B receipt: B half still done (`188f8f9ec`), nothing new to mark "(B lane)".
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
 
+## Round 3 continue (61) — merge `ui/combined-r7` (8dccab524); K50-p01 lane-layout roam row
+
+- Merged `origin/ui/combined-r7`. Brief: no new coordinator finding for mp-roam since 20:40. New: `docs/release/receipts/cursor-k50-p01.md` Lane-layout row `pages/roam/index` (fog lag, ticket-stub header spacing, stat-row placeholder geometry, thin cloud).
+- **K50-p01 stat-row placeholder (MP R-02 首读占位, `docs/mp-pages/pages/roam/index.md:16`): done.** `pages/roam/index` → `RoamPassportServerSummarySection` (`App/PlayerParityBViews.swift`). The first read showed a generic `CYSkeleton`; it now shows the same four `LabeledContent` rows as the loaded read (trips, shops, days, km/mi) with 「—」 in secondary, VoiceOver "loading". MP sections unchanged.
+- K50-p01 ticket-stub header: the MP owner note P-25 keeps the pre-ticket-stub header spacing; native map home uses the system sheet + inline bar title (OWNER RULE 2), so no change.
+- K50-p01 fog lag / thin cloud (MP m1 #6: thin cloud trails the map drag by one beat, visual only, off under Reduce Motion): open — needs a camera-change driven offset on the live fog overlay (`RoamLiveFogHost` / `CYRoamKit` fog `Canvas`); compiled pass.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
