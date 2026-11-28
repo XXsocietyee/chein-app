@@ -611,3 +611,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kep
 Fetched; branch at `origin/mp/r3-nav` 3021d163b, merged `origin/ui/combined-r7` 8dd98efc6 (clean). Brief re-read through the 21:30 sweep: no coordinator finding for mp-nav (the 21:30 rows are mp-mine and mp-roam). Sweep build 8dccab524 (21:09Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox, `ia-tabs` skeleton, login (zh phone → Apple; en Apple → phone; one mark), onboarding and welcome are unchanged and clean in both languages. New `cursor-k50-p02.md` / `p03.md` lane-layout rows are play/activity pages (mp-journey, mp-activity); none is mp-nav. No `cursor-k60-a*` receipt exists. B receipt (ea9003b7f): no new rows.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-28 ~22:0x UTC (hourly, A lane) — merged combined-r7 f2154c521
+
+Fetched; merged `origin/ui/combined-r7` f2154c521 into `origin/mp/r3-nav` e3d2515d4 (clean). Brief re-read through the 21:30 sweep: no coordinator finding for mp-nav (21:30 rows are mp-roam / mp-home). Sweep index still build 8dccab524 (mp-nav sheets read at 21:3x: inbox, `ia-tabs` skeleton, login, onboarding, welcome clean in both languages). `cursor-k50-p01…p03` carry no mp-nav lane-layout row; no `cursor-k60-a*` receipt exists. B receipt (7498f3dbd): B half empty, no new rows.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
