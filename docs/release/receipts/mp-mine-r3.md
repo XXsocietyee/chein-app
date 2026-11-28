@@ -815,3 +815,13 @@ Half split at run start (open rows in file order): 1 `CharacterCardReadbackView`
 Gates: generate_project no change, check_scaffold ran, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
 
 **Half done**; run stops here per the 15:45 split rule. Coordinator: answer the B lane's P44 question (does P44 override the MP order for 我的?).
+
+## Continue 54 (11-28, half-hourly run)
+
+Merged `origin/ui/combined-r7` (8dd98efc6; brings `cursor-k50-p03.md`). K50 receipts p01–p03 have no mp-mine `lane-layout` rows; no `cursor-k60-a*` receipts exist yet. The brief's newest sweep (21:30, build 8dccab524) is mp-roam / mp-home only, so no new mp-mine coordinator rows; the Contract cleanup table still has no [mp-mine] row. B lane: no new commit since run 8, nothing to mark.
+
+Half split at run start (open rows in file order): 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal) · 4 20:40 P44 (B lane, coordinator call). **A half = rows 1–2, both still blocked**; no code change this run.
+
+Gates: generate_project no change, a11y lint 0 new; no Swift touched this run.
+
+**Half done**; run stops here per the 15:45 split rule. Coordinator: unblock row 1 (release the byte pin) or row 2 (turn pass purchase on), and answer the B lane's P44 question; until then the mp-mine A runs have nothing in their half.
