@@ -264256,17 +264256,18 @@
       }
     },
     "templateBlindOptions.add": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add tasting option"
+            "value": "Add option"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加盲品选项"
+            "value": "添加选项"
           }
         }
       }
@@ -264368,17 +264369,18 @@
       }
     },
     "templateBlindOptions.title": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tasting options and answer"
+            "value": "Options and correct answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "盲品选项与答案"
+            "value": "选项与正确答案"
           }
         }
       }
@@ -269357,11 +269359,12 @@
       }
     },
     "templatePoems.add": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add poem"
+            "value": "Add opening slip"
           }
         },
         "zh-Hans": {
@@ -269453,17 +269456,18 @@
       }
     },
     "templatePoems.number %lld": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poem %lld"
+            "value": "Opening slip %lld"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "签文 %lld"
+            "value": "开场签 %lld"
           }
         }
       }
@@ -269501,17 +269505,18 @@
       }
     },
     "templatePoems.title": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit poem pool"
+            "value": "Opening slips"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "编辑城市签文"
+            "value": "开场签"
           }
         }
       }
@@ -369431,6 +369436,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "终端样式（黑底白字，打对后整屏收成一条线）"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.title.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Eyes closed: taste first, then guess"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 闭上眼 先尝再猜"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.steps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步骤说明"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.steps.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "① Get a tasting sample from the staff ② Taste with your eyes closed ③ Open your eyes and answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "① 向店员领盲品小样 ② 闭眼尝 ③ 睁眼作答"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Narration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旁白"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.hint.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. No peeking, your tongue is more honest than your eyes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 别偷看，舌头比眼睛诚实"
+          }
+        }
+      }
+    },
+    "creator.mp.blindTaste.key.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Option key, e.g. A"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选项 key，如 A"
+          }
+        }
+      }
+    },
+    "creator.mp.dailySign.poems": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening slips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场签"
+          }
+        }
+      }
+    },
+    "creator.mp.dailySign.signer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening slip signature"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开场签落款"
+          }
+        }
+      }
+    },
+    "creator.mp.dailySign.signer.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Wang, the owner"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 店主老王"
           }
         }
       }
