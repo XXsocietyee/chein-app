@@ -344,7 +344,7 @@ enum E4Fixtures {
         case "e4-self-growth": return wrap(ProfileSelfGrowthFixtureHost(scenario: "content", showsTestControls: false))
         case "e4-self-growth-zero": return wrap(ProfileSelfGrowthFixtureHost(scenario: "zero", showsTestControls: false))
         case "e4-self-growth-error": return wrap(ProfileSelfGrowthFixtureHost(scenario: "failure", showsTestControls: false))
-        case "e4-self-medals": return wrap(ProfileSelfMedalsFixtureHost(scenario: "content", showsTestControls: false))
+        case "e4-self-medals": return wrap(ProfileSelfMedalsFixtureHost(scenario: "content", showsTestControls: false, initialTab: "achievements"))
         case "e4-template-mine": return wrap(TemplateAuthoringFixtureHostView())
         case "e4-wallet-income": return wrap(WalletCommerceFixtureHost(designPage: "income"))
         case "e4-wallet-income-empty": return wrap(WalletCommerceFixtureHost(designPage: "income", stateArguments: ["--wallet-paged-ledger-empty"]))
