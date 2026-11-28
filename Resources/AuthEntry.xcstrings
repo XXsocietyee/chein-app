@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have read and agree to the User Service Agreement and the privacy protection guidelines"
+            "value": "I have read and agree to the Terms of Service and Privacy Policy"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the User Service Agreement"
+            "value": "Read the Terms of Service"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the Privacy Protection Guidelines"
+            "value": "View the Privacy Policy"
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Before signing in, please agree to the User Service Agreement and the privacy protection guidelines. You can keep browsing without signing in."
+            "value": "Before signing in, please agree to the Terms of Service and Privacy Policy. You can keep browsing without signing in."
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The privacy protection guidelines are not available yet."
+            "value": "The Privacy Policy isn’t available yet."
           }
         },
         "zh-Hans": {

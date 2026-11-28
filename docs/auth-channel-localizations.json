@@ -106,12 +106,12 @@
   },
   {
     "key": "auth.channels.legalConsent",
-    "en": "By signing in, you agree to the User Agreement and Privacy Policy.",
+    "en": "By signing in, you agree to the Terms of Service and Privacy Policy.",
     "zh-Hans": "登录即同意《用户服务协议》与《隐私政策》。"
   },
   {
     "key": "auth.channels.userAgreement",
-    "en": "User Agreement",
+    "en": "Terms of Service",
     "zh-Hans": "用户服务协议"
   },
   {
