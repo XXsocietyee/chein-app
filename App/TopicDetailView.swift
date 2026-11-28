@@ -555,7 +555,8 @@ struct TopicDetailView: View {
             }
             Section {
                 if value.chapters.isEmpty {
-                    Text("topic.noChapters").foregroundStyle(.secondary)
+                    // mp-home r3 (MP index.wxml:375 `cy-empty` 路线配置中 + cta 浏览其他主题): the shared empty pattern.
+                    TopicXcxStoryEmpty()
                 }
                 // Index identity preserves source order even when backend IDs are absent/duplicated.
                 ForEach(Array(value.chapters.enumerated()), id: \.offset) { _, chapter in
