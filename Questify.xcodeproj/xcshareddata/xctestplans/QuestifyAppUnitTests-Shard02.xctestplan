@@ -675,6 +675,7 @@
         "TemplateTimerRehearsalViewTests",
         "TestFlightInternalAndExternalSmokeSectionViewTests",
         "ThreeDocumentMasterCrosswalkSectionViewTests",
+        "TicketWalletCoverURLTests",
         "TicketWalletListCompositionTests",
         "TicketWalletPlayEntryTests",
         "TicketWalletTeamTests",

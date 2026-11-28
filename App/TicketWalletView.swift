@@ -327,9 +327,12 @@ private struct TicketTopHeightKey: PreferenceKey {
 
 extension TicketWalletTicket {
     /// The wallet cover (`coverURL`) only when it is a plain https URL; shared by the row and the pass sheet (R8-MEM-21-3).
+    /// mp-mine-b r3 (20:40 sweep, covers): MP `app.getImgUrl` (V-15) reads backend OSS links stored as `http://`
+    /// over https (same signature), so those covers show instead of the route art; anything else stays rejected.
     var walletHTTPSCoverURL: URL? {
-        guard let raw = coverURL?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !raw.isEmpty, raw.utf8.count <= 512,
+        guard var raw = coverURL?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        if raw.lowercased().hasPrefix("http://") { raw = "https://" + raw.dropFirst("http://".count) }
+        guard !raw.isEmpty, raw.utf8.count <= 512,
               !raw.contains("\\"),
               !raw.contains(where: \.isWhitespace),
               let url = URL(string: raw),
