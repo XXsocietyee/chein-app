@@ -543,6 +543,14 @@ Merged `origin/ui/combined-r7` (8dccab524). Not done rows: only P2-4 name-check 
 
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 57: sweep 21:09 UTC (build 8dccab524, `docs/sweeps/latest/mp-club/sheet-en.jpg`, `sheet-zh-Hans.jpg`, tile `d4-directory`); no new coordinator finding for mp-club; no K50/K60 `lane-layout` rows for club
+Merged `origin/ui/combined-r7` (8dccab524, clean). Not done rows: none left. The P2-4 name-check row that passes 50-56 still carried as Not done was closed in pass 49 (Cursor K40, `b6c470305`); dropped from the open list.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `components/cy/club-card` tag line (used by `pages/talent/list` wxml:80-85 and 查找俱乐部; tags wrap as whole tags; level B, P25) | `App/ClubTabParityViews.swift` `ClubTabTagLine.chipLayout` (shared by `ClubDirectoryCard` `.discover` and the 俱乐部 tab rows in `ClubHomeView`) | Shot `d4-directory` (en + zh-Hans): after pass 54 added the MP tag line to 查找俱乐部, the tags (level ☆, type, 示例 / 稳定 keywords, 免费加入) rendered as five narrow columns, one character per line ("Fix- / ture / type", 「免 / 费 / 加 / 入」), because the non-AX branch was a plain `HStack` squeezed beside the thumbnail and the Apply button | **Fixed.** The non-AX branch is now the club kit's flow layout `ClubR1WrapLayout(spacing: 6)`: each tag keeps its natural width and the next tag moves to a new line when the row is full (AX sizes keep the vertical stack). Same content, order and accessibility (`clubTab.tags.<id>`, combined). The shared layout itself is unchanged (mp-roam uses it too). Re-check `d4-directory` on the next sweep |
+
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

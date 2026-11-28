@@ -16,10 +16,12 @@ struct ClubTabTagLine: View {
                 .accessibilityIdentifier("clubTab.tags.\(club.id)")
         }
     }
+    // Sweep 8dccab524 d4-directory: an HStack never wraps, so in the narrow 查找俱乐部 column every tag was squeezed to
+    // one character per line. The MP tag line wraps whole tags onto the next line; so does this flow layout.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
+            : AnyLayout(ClubR1WrapLayout(spacing: 6))
         return layout {
             if let key = level.key { Label(LocalizedStringKey(key), systemImage: "star") }
             else if let fallback = level.fallback { Label(fallback, systemImage: "star") }
