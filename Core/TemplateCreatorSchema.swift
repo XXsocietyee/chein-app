@@ -129,7 +129,8 @@ public enum TemplateCreatorSchema {
             t("answerText", 200).mp(label: "creator.mp.qa.answerText", prompt: "creator.mp.qa.answerText.prompt"), b("reveal").mp(label: "creator.mp.qa.reveal"), t("shotNote", 56).mp(label: "creator.mp.qa.shotNote", prompt: "creator.mp.qa.shotNote.prompt"), n("maxTries", 0, 10, 0).mp(label: "creator.mp.tries"), xp(200), b("multi"),
             a("options", [id(), t("label", 32, true).mp(prompt: "creator.mp.qa.option.prompt"), media("img"), t("alt", 120), t("fb", 120).mp(label: "creator.mp.qa.fb", prompt: "creator.mp.qa.fb.prompt"), b("correct"), effectList("effects")], 2, 4, identity: "id", count: 2)]
         case .scan: return [c("kind", ["TEXT", "VOICE", "IMAGE", "OVERLAY"], "TEXT"), t("reply", 200), media("audioUrl"), media("imageUrl"), media("overlayUrl"), n("overlayScale", 20, 100, 60), c("arMode", ["NONE", "PLANE", "MARKER"], "NONE"), media("markerUrl"), media("modelUrl"), xp(200)]
-        case .album: return [a("images", [media("url", 1024, required: true), t("line", 40)], 1, 6)]
+        // MP temp/index.wxml:870-882 (照片（1 至 6 张） · 这一张的配文).
+        case .album: return [a("images", [media("url", 1024, required: true), t("line", 40).mp(prompt: "creator.mp.album.line.prompt")], 1, 6).mp(label: "creator.mp.album.images")]
         // MP temp/index.wxml:612-677 (标题 · 引导语 · 填写后添加头像 / 头像必填 · 问题 · 选项 · 最多几个字 · 咔哒).
         case .profile:
             let option = [id("key").mp(prompt: "creator.mp.profile.optionKey.prompt"), t("label", 32, true).mp(prompt: "creator.mp.profile.optionLabel.prompt"), effectList("effects")]
@@ -151,8 +152,12 @@ public enum TemplateCreatorSchema {
             effectList("successEffects").mp(label: "creator.mp.check.successEffects"), effectList("failEffects").mp(label: "creator.mp.check.failEffects"), effectList("critEffects"), effectList("fumbleEffects"),
             a("advantageIf", condition, 0, 16), a("disadvantageIf", condition, 0, 16),
             a("mods", [o("when", condition), n("value", -99, 99, 1).mp(label: "creator.mp.check.mods.value"), t("label", 200)], 0, 16).mp(label: "creator.mp.check.mods"), t("failCostTag", 64)]
-        case .note: return [t("title", 64, true), t("prompt", 120, true), n("maxLength", 1, 40, 40), n("showPrevious", 0, 5, 3), s("presets", 0, 6, 40), xp()]
-        case .typeIn: return [t("title", 64, true), t("target", 40, true), n("seconds", 3, 120, 10), b("caseSensitive"), n("tries", 0, 10, 0), xp(), b("terminalSkin")]
+        // MP temp/index.wxml:884-901 (标题 · 提示词 · 最多几个字 · 展示条数（0–5） · 预设短句（最多 6 条）).
+        case .note: return [t("title", 64, true).mp(prompt: "creator.mp.note.title.prompt"), t("prompt", 120, true).mp(prompt: "creator.mp.note.prompt.prompt"), n("maxLength", 1, 40, 40).mp(label: "creator.mp.note.maxLength"),
+            n("showPrevious", 0, 5, 3).mp(label: "creator.mp.note.showPrevious"), s("presets", 0, 6, 40).mp(label: "creator.mp.note.presets"), xp()]
+        // MP temp/index.wxml:903-914 (标题 · 要打的那行字（1 至 40 字） · 限时（3 至 120 秒） · 区分大小写 · 终端样式).
+        case .typeIn: return [t("title", 64, true).mp(prompt: "creator.mp.typeIn.title.prompt"), t("target", 40, true).mp(label: "creator.mp.typeIn.target", prompt: "creator.mp.typeIn.target.prompt"),
+            n("seconds", 3, 120, 10).mp(label: "creator.mp.typeIn.seconds"), b("caseSensitive"), n("tries", 0, 10, 0), xp(), b("terminalSkin").mp(label: "creator.mp.typeIn.terminalSkin")]
         }
     }
 }
