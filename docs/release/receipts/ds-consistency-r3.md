@@ -1945,6 +1945,53 @@ PASS, `check_design_consistency` PASS (raw accent 0, 183 allowed), `contract_rat
   button / single-line chips in English at the next sweep; confirm accents unchanged (blue) after run 55.
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 
+## Continue run 56 (2026-11-28, merged combined-r7 73d203359)
+
+Merge clean. No new coordinator row for this lane (22:30 sweep: mp-club P1 + closed rows). Run 55 Not done rows are
+all blocked (manual paging needs a Swift compiler; switch colour waits on the owner; dark-mode / accent look waits on
+the next sweep, build c6cb00e69 already contains run 55). Next scan in the area: **one locked look for collection
+objects** (ADA audit "collections as one object"; OWNER RULE 3 level B "a badge looks the same everywhere").
+Also scanned fixed `.black` foregrounds (20 sites): every one sits on a fixed white tile / foil / QR card, kept.
+
+### Batch 1 — a locked badge / medal dims one way, once
+
+Locked badge art was dimmed four different ways, and on the badge wall twice: `ObjectBadgeTileArtwork` already applies
+`saturation(0)` + `opacity(0.55)`, and `ObjectBadgeWallBadgeLabel` wrapped it in another `grayscale` + `opacity(0.55)`,
+so a locked wall badge rendered at ~0.30 opacity (near invisible in dark mode) while the same badge in the Me records
+row rendered at 0.55. The badge detail showed the locked badge in full colour at 0.45; the roam medal grid and the foil
+medal used their own pairs (0.55 / 0.45).
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| `subpackageP3/badge-wall` → `ObjectBadgeViews.swift` `ObjectBadgeWallBadgeLabel` | B | second grayscale + 0.55 removed (tile art dims once) |
+| `subpackageP3/badge-wall` detail → `ObjectBadgeViews.swift` detail artwork | B | colour @ 0.45 → `.cyLockedArt(badge.isLocked)` (desaturated @ 0.55, same as the tile) |
+| member records badges / wall tile → `ObjectBadgeTileArtwork.swift` | B | inline pair → `.cyLockedArt(locked)` |
+| `subpackageRoam` medals → `MPGap/PlayRoam/PlayRoamRound2Views.swift` | B | inline pair → `.cyLockedArt(!item.isUnlocked)` |
+| design system `CYFoilMedal` → `DesignSystem/CYCoverArt.swift` | A (celebration art) | 0.45 → `.cyLockedArt(!unlocked)`; dashed rim kept |
+| new `CYLockedArtModifier` / `.cyLockedArt(_:)` → `DesignSystem/CYCollectible.swift` | — | the one locked look: `saturation(0)` + `opacity(0.55)` on the art only |
+
+MP sections / content / order / identifiers / VoiceOver labels unchanged (look only). Kept: `CYAlbum` stamp card 0.78
+(allowed: the locked stamp card carries its name and date, 0.78 keeps that text ≥ 4.5:1); `InvoiceLaunchApplyView`
+blocked row 0.4 (a disabled row, not collection art).
+
+New checker kind **locked look**: `.opacity(` / `.grayscale(` / `.saturation(` driven by a `locked` / `isLocked` /
+`unlocked` flag anywhere in player App/ outside `CYCollectible.swift`. Self-test: the pre-fix App tree fails with 8
+hits in 4 files (ObjectBadgeViews 3, ObjectBadgeTileArtwork 2, PlayRoamRound2Views 2, CYCoverArt 1).
+Pin updated: `test_object_badge_wall_layout` (stale pin: asserted the wall's own `.grayscale(badge.isLocked …)`; now
+asserts it is gone and the tile art carries `.cyLockedArt(locked)`), and its detail `SHA256` (stale pin: the detail's
+only change is the locked artwork `.opacity(0.45)` → `.cyLockedArt(badge.isLocked)`).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (locked look 0, manual paging 18, 185 allowed), `contract_ratchet --check` 46 failing,
+baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: locked badges on `e5b-badge-wall` / `d4-badges` / `e4-self-medals` now one
+  shade (0.55, grey) and visible in dark mode; chip hues in dark mode; accents unchanged (blue) after run 55.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

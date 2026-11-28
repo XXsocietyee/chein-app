@@ -176,11 +176,10 @@ struct ObjectBadgeWallBadgeLabel: View {
     var body: some View {
         VStack(spacing: CYSpacing.sm) {
             // BWALL-2: server `badge.image` through the bounded loader; MP `badge-demo.png` is the fallback.
+            // mp-mine r3 (P24): a locked badge is its own shape desaturated and dimmed (once, inside the tile art);
+            // the text below keeps full contrast.
             ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)
                 .frame(width: 76, height: 76)
-                .grayscale(badge.isLocked ? 1 : 0)
-                // mp-mine r3 (P24): a locked badge is its own shape desaturated and dimmed; the text below keeps full contrast.
-                .opacity(badge.isLocked ? 0.55 : 1)
             description.fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity, minHeight: 72)
@@ -269,7 +268,7 @@ struct ObjectBadgeWallBadgeLabel: View {
                         .frame(width: 120, height: 120)
                         .clipShape(RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
                         .frame(maxWidth: .infinity)
-                        .opacity(badge.isLocked ? 0.45 : 1)
+                        .cyLockedArt(badge.isLocked)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text(verbatim: displayName))
                     Text(verbatim: displayName).font(.title2.bold())

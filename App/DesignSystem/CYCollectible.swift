@@ -209,3 +209,21 @@ struct CYCountRing: View {
         .accessibilityHidden(true)
     }
 }
+
+/// One locked look for every badge / medal image (ds-consistency r3 run 56, ADA "one collection object"): the badge's
+/// own art desaturated and dimmed to 0.55. Text next to it keeps its own colour (secondary when locked), so it stays
+/// readable. Apply it once, on the art only; the stamp album (`CYAlbum`) keeps its text-bearing 0.78 card.
+public struct CYLockedArtModifier: ViewModifier {
+    let locked: Bool
+    public func body(content: Content) -> some View {
+        content
+            .saturation(locked ? 0 : 1)
+            .opacity(locked ? 0.55 : 1)
+    }
+}
+
+public extension View {
+    func cyLockedArt(_ locked: Bool) -> some View {
+        modifier(CYLockedArtModifier(locked: locked))
+    }
+}
