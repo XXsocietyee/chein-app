@@ -147,14 +147,13 @@ private struct ExploreAvatar: View {
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {
-                        Image(systemName: "person.crop.circle.fill").resizable()
+                        MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
                     }
                 }
             } else {
-                Image(systemName: "person.crop.circle.fill").resizable()
+                MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
             }
         }
-        .foregroundStyle(CYColor.textTertiary)
         .frame(width: side, height: side)
         .clipShape(Circle())
         .overlay(Circle().stroke(CYColor.bgSurface, lineWidth: 2))
