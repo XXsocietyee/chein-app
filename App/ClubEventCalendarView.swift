@@ -119,9 +119,8 @@ import SwiftUI
                 ClubCalendarSessionsView(context: readContext, access: governance.access)
             } label: { sessionsRow }
                 .accessibilityIdentifier("club.calendar.sessions.open")
-            Button { refresh() } label: { Label("club.gov.refresh", systemImage: "arrow.clockwise") }
-                .disabled(model.loading)
-                .accessibilityIdentifier("club.calendar.refresh")
+            // mp-club r3 pass 56: MP detail 活动 tab refreshes only by pull-down (enablePullDownRefresh); the in-list
+            // 刷新 row is gone, `.refreshable` below and the error state's 重试 cover it.
         }
         .cyHaptic(.selection, trigger: selectedDay?.id ?? "")
         .background {

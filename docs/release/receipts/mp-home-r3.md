@@ -594,7 +594,18 @@ Merged `origin/ui/combined-r7` (47 commits, clean). Gates: generate_project OK �
 | `pages/topic/index/index.wxml:339` `topic-audio` 查看场次 (`is_join == 0 && selfPlay == 1 && activityList.length` → `bmClick` session sheet) → `App/TopicXcxSections.swift` `TopicXcxActionBar` self-play price column | Native puts 查看场次 in the bottom bar (the app has a bar, the MP does not; R7 decision kept) but showed it for every self-play topic, so a topic with no sessions opened an empty session sheet. | **Fixed** — the bar link shows only when `activities` is non-empty (MP gate); id `topic.cta.sessions` and the zoom source unchanged. |
 | MP has no separate activity list section; native `topic.activities` section lists `activityList` with links to activity detail | Extra section vs MP. | **Not done — needs coordinator check**: an earlier lane added it as the way into each session's activity detail; removing it drops a navigation path. |
 
+## Round 3 continue (52) — P45 map place card on the 首页 map (searchmap selected pin)
+
+Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `test_global_search_category_recovery` hash re-pinned with a one-line reason, `searchMap.place.details` added to `docs/search-map-localizations.json`) · design consistency PASS. Sweep still build 620ee83b0 (covered in continue 51); no new coordinator item for mp-home (20:40 section names mp-activity / mp-mine); no `cursor-k60-a*.md` rows for mp-home yet. New principle P45 (map place card, design-principles 11-28) applies to the 首页 map button → `pages/searchmap`. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index.wxml:125-130` `cy-sheet` selected (actItem → 查看活动详情 primary → 查看关联主题 ghost) → `App/SearchMapExplorerView.swift` `pinDetail` activity branch | Already P45 (cover card, name, one `.borderedProminent` action) since continue 26. | No change. |
+| same view, native-only pins: 商家节点 (city POI), 附近 nodes, public map layers (MP draws activity pins only) | Text-only selections: a plain label button with the name and a subheadline, no photo, no fact line, no primary action (P45 "no text-only pin sheet"). | **Fixed** — 商家节点: the same `QuestifyImageEntityCard` as the list (photo first, name, template/merchant subtitle, 商家节点 kind + distance) then one `.borderedProminent` 查看详情 / View details; 附近: name headline, the list's fact line (distance · address), one `.borderedProminent` 查看详情 link; public layer: name with its kind symbol, one `.borderedProminent` 查看详情 (id `searchMap.selected.publicLayer.*` kept, VoiceOver label adds the name). New ids `searchMap.selected.city.*` / `.cityDetail.*` / `.nearby.*`; key `searchMap.place.details` en + zh-Hans. Not done here: moving the card into a `.presentationDetents` sheet over a full-screen map and the dotted walking line (needs the map-first restructure, simulator run). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
+- P45 remainder (continue 52): place card as a detent sheet over a full-screen map with a dotted walking line + minutes chip — with the searchmap map-first restructure.
 - Needs a simulator pass (continue 51): self-play topic with no sessions shows no 查看场次 in the bar; with sessions it opens the session sheet (en + zh-Hans).
 - Needs a coordinator check (continue 51): native `topic.activities` section (MP has none).
 - ~~主题详情 评价: double write entry in the empty state~~ — closed in continue 15 (UI test assertion flipped; needs a simulator run).

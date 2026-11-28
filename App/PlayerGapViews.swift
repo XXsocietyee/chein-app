@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// G7/G8 player routes. Each section renders nothing unless the shipped China composition
 /// built the player grant for this viewer. Money and club host-only routes have no view here.
@@ -32,6 +33,7 @@ struct OfficialSignupCommandSection: View {
     var onSettled: () -> Void = {}
     /// PC-C-4-1: false while a 安全须知 is shown and not yet checked (MP toast 请先勾选安全须知).
     var consented = true
+    @Environment(\.locale) private var locale
     @State private var flow: OfficialSignupCommandFlow?
     /// Counts server-settled outcomes so the haptic follows the confirmed result, never the tap.
     @State private var appliedCount = 0
@@ -52,6 +54,7 @@ struct OfficialSignupCommandSection: View {
     }
 
     @ViewBuilder private func content(_ flow: OfficialSignupCommandFlow) -> some View {
+        let copy = CoreLoopCopy(locale: locale)
         VStack(alignment: .leading, spacing: 8) {
             switch flow.phase {
             case .idle:
@@ -68,22 +71,57 @@ struct OfficialSignupCommandSection: View {
                     .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("gap.signup.busy")
             case .unknown:
+                requestIDRow(flow.requestID, copy: copy)
                 if let message = flow.failureMessage, !message.isEmpty {
                     Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("gap.signup.serverMessage")
                 }
                 Text("playerGap.signup.unknown").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                HStack {
-                    Button("playerGap.signup.query") { run { await flow.query() } }
-                    Button("playerGap.signup.retry") { run { await flow.retry() } }
-                    Button("playerGap.signup.cancel", role: .destructive) { run { await flow.cancel() } }
+                VStack(alignment: .leading, spacing: 8) {
+                    Button { run { await flow.query() } } label: { Text(verbatim: copy.t("查询原请求", "Query the original request")) }
+                        .accessibilityIdentifier("gap.signup.query")
+                    Button { run { await flow.retry() } } label: { Text(verbatim: copy.t("按原输入重试", "Retry with the original input")) }
+                        .accessibilityIdentifier("gap.signup.retry")
+                    Button(role: .destructive) { run { await flow.cancel() } } label: {
+                        Text(verbatim: copy.t("终止尚未执行的请求", "Stop the request that has not run"))
+                    }
+                    .accessibilityIdentifier("gap.signup.cancel")
+                    Text(verbatim: copy.t("终止只针对未执行的原请求；已经提交的业务不会撤销。",
+                                          "Stopping applies only to an original request that has not run. Work already submitted is not undone."))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("gap.signup.cancelNote")
                 }
                 .buttonStyle(CYPillButtonStyle(style: .secondary))
             case .settled(let state, let message):
+                requestIDRow(flow.requestID, copy: copy)
                 settled(state, message: message)
                 if flow.safetyBlocked { Text("playerGap.signup.safetyBlocked").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                Button { flow.acknowledge() } label: { Text(verbatim: copy.t("确认结果", "Confirm the result")) }
+                    .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                    .accessibilityIdentifier("gap.signup.acknowledge")
             case .storageError:
                 Text("playerGap.signup.storageError").cyText(.meta).foregroundStyle(CYColor.dangerText)
+            }
+        }
+    }
+
+    /// Recovery card: the kept request id, and a local-only copy of it.
+    @ViewBuilder private func requestIDRow(_ id: String?, copy: CoreLoopCopy) -> some View {
+        if let id, !id.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: id)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("gap.signup.requestId")
+                Button {
+                    UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
+                                                  options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+                } label: {
+                    Text(verbatim: copy.t("复制请求号", "Copy request ID"))
+                }
+                .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                .accessibilityIdentifier("gap.signup.copyRequest")
             }
         }
     }

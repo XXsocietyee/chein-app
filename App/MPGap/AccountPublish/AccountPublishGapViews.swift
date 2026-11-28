@@ -5,6 +5,7 @@ import SwiftUI
 public struct AccountGapOwnProfileComposerRow: View {
     public let joinDateText: String?
     public let onTapCompose: () -> Void
+    @ScaledMetric(relativeTo: .body) private var iconSide: CGFloat = 20
 
     public init(joinDateText: String? = nil, onTapCompose: @escaping () -> Void) {
         self.joinDateText = joinDateText
@@ -22,10 +23,13 @@ public struct AccountGapOwnProfileComposerRow: View {
                     MPAsset.FeatureIcon.iconPen
                         .resizable()
                         .scaledToFit()
-                        .frame(width: 20, height: 20)
+                        .frame(width: iconSide, height: iconSide)
                         .accessibilityHidden(true)
                 }
+                .frame(minHeight: 44, alignment: .leading)
+                .contentShape(Rectangle())
             }
+            .accessibilityHint(Text("social.editor.createPost"))
             .accessibilityIdentifier("profile.ownComposer")
             if let joinDateText, !joinDateText.isEmpty {
                 LabeledContent(AccountPublishGapCopy.joinDatePrefix, value: joinDateText)

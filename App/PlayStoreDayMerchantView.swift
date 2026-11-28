@@ -154,7 +154,9 @@ import SwiftUI
                     if model.consent == .agree { consentSection }
                     if let perk = node.perk, let name = perk.name { perkSection(name: name, rule: perk.redeemRule) }
                     if let address = node.address { infoSection(node, address: address) }
-                    PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID)
+                    // BL-89: 评价安全感受 only after 已核销, and only when the row carries a merchant id.
+                    // The address-button row is unchanged (lane-layout).
+                    if node.done { PlayStoreDaySafetyRatingEntry(ownerMemberID: node.merchantID) }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.top, CYSpacing.lg).padding(.bottom, CYSpacing.xxl)
             }

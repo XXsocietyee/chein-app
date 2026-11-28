@@ -25,6 +25,10 @@ struct ProfileOrdersView: View {
     /// G-052: local search text; matches only rows already read, never sends a request.
     @State private var orderQuery = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var payButtonsTypeSize
+    private var payButtonsLayout: AnyLayout {
+        payButtonsTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .trailing, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
     @State private var orderEntry: SupportLookupEntry?
     @State private var lookedUpOrderID: Int64?
     /// Pages after the first `orderHistory` page. The first page stays on `ProfileReadScreen`.
@@ -82,7 +86,7 @@ struct ProfileOrdersView: View {
         // mp-mine r3: MP order-history pending card bottom row (index.wxml:83-86): 取消订单 then 立即支付, both on the card.
         // They open the same reviewed lifecycle sheet as the swipe action, which owns the pay section.
         if showsPayButtons(order) {
-            HStack(spacing: 12) {
+            payButtonsLayout {
                 if let key = order.cardExitKey {
                     Button(role: .destructive) { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                         Text(LocalizedStringKey(key))
@@ -96,7 +100,8 @@ struct ProfileOrdersView: View {
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("profile.order.rowPay.\(order.id)")
             }
-            .controlSize(.small)
+            // a11y-dt r3: was .small (~28 pt tall); .large keeps each button at least 44 pt, stacked at accessibility sizes.
+            .controlSize(.large)
         }
         }
         // R7-MEM-16-1: MP order-history card 取消订单 / 取消报名 (index.wxml:84-90) as the native
@@ -467,6 +472,11 @@ private struct ProfileOrderRow: View {
         }
         .font(.subheadline).foregroundStyle(.secondary)
     }
+    private var footerAmountSpoken: Text {
+        let amount: Decimal? = order.registrationStatus == 1 ? order.pendingPayAmount : order.actualPaidAmount
+        guard let amount else { return Text("activity.priceUnknown") }
+        return Text(verbatim: ProfileOrderYuan.text(amount))
+    }
     private var footer: some View {
         let layout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
                                                   : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
@@ -480,6 +490,8 @@ private struct ProfileOrderRow: View {
                 Text(verbatim: (order.registrationStatus == 1 ? order.pendingPayAmount : order.actualPaidAmount).map(ProfileOrderYuan.text) ?? "—")
                     .cyText(.numericTitle).foregroundStyle(.primary)
                     .cyWrapText()
+                    // a11y-dt r3: an unknown amount was spoken "dash".
+                    .accessibilityLabel(footerAmountSpoken)
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
@@ -591,7 +603,9 @@ struct ProfileOrderDetailView: View {
                 Section(LocalizedStringKey("profile.orderParity.section.order")) {
                     if let title = order.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         ProfileOptionalRow(key: "profile.orders.name", value: title)
-                            .accessibilityElement(children: .combine)
+                            // a11y-dt r3: .combine already read the title, so the value read it twice; label + value once.
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("profile.orders.name"))
                             .accessibilityValue(Text(verbatim: title))
                             .accessibilityIdentifier("profile.order.detail.name")
                     }
@@ -748,6 +762,7 @@ struct ProfileOrderTicketScheduleRows: View {
         let schedule = ProfileOrderSchedulePresentation(order)
         if schedule.isTicket {
             Text("profileTicketSchedule.title").font(.body.weight(.medium))
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("profile.order.ticketSchedule")
             ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start)
             ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end)
@@ -823,6 +838,7 @@ private struct ProfileOrderHeroSection: View {
                 // Unknown money is an em dash, never ¥0.
                 Text(verbatim: order.actualPaidAmount.map(ProfileOrderYuan.text) ?? "—")
                     .cyText(.dataXL).foregroundStyle(.primary)
+                    .accessibilityLabel(order.actualPaidAmount.map { Text(verbatim: ProfileOrderYuan.text($0)) } ?? Text("activity.priceUnknown"))
                 if let title {
                     Text(verbatim: title).font(.headline).foregroundStyle(.primary)
                         .lineLimit(2).fixedSize(horizontal: false, vertical: true)
@@ -875,16 +891,22 @@ private struct ProfileRefundStatus: View {
 /// Source STATE_TITLE card: title, server orderHint and the projected state tag.
 private struct ProfileOrderStateNoticeSection: View {
     let order: ProfileOrder
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: title and state tag stack at accessibility sizes instead of squeezing side by side.
+    private var headerLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
     var body: some View {
         // Evaluated on render like the source detail; the card never triggers a read.
         if let notice = order.stateNotice() {
             Section {
                 // Native r2: system text styles; the state tag is secondary text, not a capsule.
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline) {
+                    headerLayout {
                         Text(LocalizedStringKey(notice.titleKey)).font(.headline)
+                            .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("profile.order.detail.stateTitle")
-                        Spacer(minLength: 8)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
                         Text(LocalizedStringKey(notice.tagKey)).font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("profile.order.detail.stateTag")
                     }
@@ -926,7 +948,7 @@ private struct ProfileOrderCodeText: View {
     var body: some View {
         switch label {
         case .key(let key): Text(LocalizedStringKey(key))
-        case .raw: Text(verbatim: "—")
+        case .raw: Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
         }
     }
 }

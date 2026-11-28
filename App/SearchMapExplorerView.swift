@@ -405,16 +405,34 @@ import SwiftUI
                     .accessibilityIdentifier("searchMap.selected.topic.\(topic)")
             }
         } else if let node = visibleCityResults?.nodes.first(where: { "city-\($0.id)" == id }) {
-            if let subtitle = node.templateTitle ?? node.merchantName { Text(verbatim: subtitle).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            Button { openLayerCity(node, rendered: renderedContext) } label: { Label(node.name, systemImage: "storefront") }.frame(minHeight: 44)
+            // P45 place card: photo first (same card as the 商家节点 list), name, one fact line, one primary action.
+            Button { openLayerCity(node, rendered: renderedContext) } label: {
+                QuestifyImageEntityCard(imageSource: reader.isOfflineExample ? nil : node.imageURL, title: node.name, subtitle: node.templateTitle ?? node.merchantName, fallbackTitle: "searchMap.untitled", fallbackSymbol: "mappin", minimumHeight: 180) {
+                    Label("searchMap.cityNodes", systemImage: "storefront")
+                    if let distance = distanceText(to: node.coordinate) { Label { Text(verbatim: distance) } icon: { Image(systemName: "location") } }
+                }
+            }.buttonStyle(.plain).accessibilityIdentifier("searchMap.selected.city.\(node.id)")
+            Button { openLayerCity(node, rendered: renderedContext) } label: {
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("searchMap.selected.cityDetail.\(node.id)")
         } else if let node = nearbyResults?.nodes.first(where: { "nearby-\($0.id)" == id }) {
-            if let address = node.address { Text(verbatim: address).font(.subheadline).fixedSize(horizontal: false, vertical: true) }
-            NavigationLink { nearbyDetail(node, area: area) } label: { Label(node.addressName, systemImage: "mappin") }.frame(minHeight: 44)
+            // P45: name, one fact line (distance · address), one primary action.
+            Label { Text(verbatim: node.addressName).font(.headline) } icon: { Image(systemName: "mappin") }
+            if let line = nearbyFactLine(node) { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            NavigationLink { nearbyDetail(node, area: area) } label: {
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityIdentifier("searchMap.selected.nearby.\(node.id)")
         } else if let key = MapPublicLayerCoordinator.parsePinID(id),
                   let item = reader.publicLayerCoordinator?.visibleReadyItems.first(where: { $0.key == key }) {
+            // P45: name with its kind symbol, then one primary action.
+            Label { Text(verbatim: item.title).font(.headline) } icon: { Image(systemName: MapPublicLayerSectionView<Destination>.itemSymbol(for: item.key.type)) }
             Button { openPublicLayerDetail(item) } label: {
-                Label(item.title, systemImage: MapPublicLayerSectionView<Destination>.itemSymbol(for: item.key.type))
-            }.frame(minHeight: 44).accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
+                Text("searchMap.place.details").frame(maxWidth: .infinity)
+            }.buttonStyle(.borderedProminent).controlSize(.large)
+                .accessibilityLabel(Text("searchMap.place.details") + Text(verbatim: ": " + item.title))
+                .accessibilityIdentifier("searchMap.selected.publicLayer.\(item.key.type.rawValue).\(item.key.id)")
         }
     }
     private func openPublicLayerDetail(_ item: MapLayerItem) {

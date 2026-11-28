@@ -21,7 +21,7 @@ import QuestifyCore
     var onWriteCitySlip: (() -> Void)? = nil
     /// PLAYPOI-4: MP 查看徽章墙 (badgeCode) secondary on the medal screen.
     var onOpenBadgeWall: (() -> Void)? = nil
-    /// PLAYPOI-5: MP 返回地图 on the error state.
+    /// PLAYPOI-5: MP 返回地图 on the error state. A deep link redirects to nearby; an in-app push navigates back.
     var onBackToMap: (() -> Void)? = nil
     /// PLAYPOI-1: scoped uploader for the camera photo step; nil keeps the step disabled with a note.
     var photoUploader: (any RetainedImageUploading)? = nil
@@ -319,6 +319,8 @@ import QuestifyCore
     var reader: (any RoamReading)? = nil
     /// MP `onLoad(q)` `photo=`: a photo the map spot-camera already uploaded; it fills the photo step once.
     var prefilledPhotoURL: String? = nil
+    /// Deep-link 返回地图: `redirectTo /subpackageRoam/nearby/index`. Nil keeps navigateBack.
+    var onExit: (() -> Void)? = nil
     @Environment(\.playEmergencyLocationProvider) private var locationProvider
     @Environment(\.challengePOIPhotoUploader) private var makePhotoUploader
     @Environment(\.locale) private var locale
@@ -335,8 +337,8 @@ import QuestifyCore
     init(node: RoamNodeDetail, reader: (any RoamReading)? = nil) {
         poiID = node.poiId; seed = node; self.reader = reader
     }
-    init(poiID: Int, reader: (any RoamReading)?, photoURL: String? = nil) {
-        self.poiID = poiID; self.reader = reader; self.prefilledPhotoURL = photoURL
+    init(poiID: Int, reader: (any RoamReading)?, photoURL: String? = nil, onExit: (() -> Void)? = nil) {
+        self.poiID = poiID; self.reader = reader; self.prefilledPhotoURL = photoURL; self.onExit = onExit
     }
 
     var body: some View {
@@ -364,7 +366,7 @@ import QuestifyCore
                         readyButBlocked: readyButBlocked,
                         onWriteCitySlip: { showingCitySign = true },
                         onOpenBadgeWall: { showingBadgeWall = true },
-                        onBackToMap: { dismiss() },
+                        onBackToMap: { if let onExit { onExit() } else { dismiss() } },
                         photoUploader: ChallengePOIWriterFactory.isLive ? makePhotoUploader?(poiID) : nil
                     )
                 } else {
@@ -469,6 +471,35 @@ private struct ChallengePOITitle: ViewModifier {
     @EnvironmentObject private var session: AppSession
     var body: some View {
         ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader(), focusBadgeCode: badgeCode)
+    }
+}
+
+/// `pages/play/poi-challenge`. A poiId opens the challenge. 返回地图 on a link redirects to nearby.
+/// No poiId is the same failure (挑战暂时打不开), not the generic unavailable page.
+@available(macOS 14.0, *)
+@MainActor struct ChallengePOIPageLink: View {
+    let poiID: Int?
+    var photoURL: String? = nil
+    var onSignIn: (() -> Void)? = nil
+    @EnvironmentObject private var session: AppSession
+    @State private var showNearby = false
+
+    var body: some View {
+        if showNearby {
+            SessionRoamNearbyTeamsView(onSignIn: onSignIn)
+        } else if let poiID {
+            ChallengePOIHostView(poiID: poiID, reader: session.roamReader, photoURL: photoURL, onExit: { showNearby = true })
+        } else {
+            CYStateLayout(
+                kind: .failure,
+                title: Text("playx.poi.loadFailed"),
+                primary: (title: "playx.poi.backToMap", action: { showNearby = true }),
+                primaryStyle: .secondary,
+                primaryIdentifier: "playx.poi.backToMap"
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityIdentifier("playx.poi.loadFailed")
+        }
     }
 }
 

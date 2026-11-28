@@ -803,3 +803,15 @@ Merged `origin/ui/combined-r7` (clean; brings `docs/mp-pages/`). No `docs/releas
 Gates: generate_project no change, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; A half rows 1–2 still blocked.
 
 Coordinator: re-sweep `e4-self-medals` (opens on 成就) and `e5b-badge-wall` (no ↻).
+
+## Continue 53 (11-28, hourly run)
+
+Merged `origin/ui/combined-r7` (8dccab524; brings the B lane run 8 ticket-cover fix). K50 receipts on `origin/cursor/1128-k50-p01..p03` have no mp-mine `lane-layout` rows (p01 lists `pages/member/index/index` signed-out as already matching); no `cursor-k60-a*` receipts exist yet. Sweep unchanged (build 620ee83b0); re-checked `docs/sweeps/latest/mp-mine/sheet-zh-Hans.jpg`: nothing new beyond the 20:40 rows.
+
+B lane run 8: 20:40 ticket-wallet cover row **done (B lane)** (`walletHTTPSCoverURL` upgrades `http://` OSS covers). 20:40 "Me: apply P44" is in progress there (waiting on the coordinator call: P44 vs OWNER RULE item 2, the MP has no records / badge rows above the tabs).
+
+Half split at run start (open rows in file order): 1 `CharacterCardReadbackView` byte pin (pin owner) · 2 `pass-unlock` rest (`MPCommerceGate.purchasesEnabled` false) | 3 P2-5c (backend / legal) · 4 20:40 P44 (B lane, coordinator call). **A half = rows 1–2, both still blocked**; no code change this run.
+
+Gates: generate_project no change, check_scaffold ran, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done**; run stops here per the 15:45 split rule. Coordinator: answer the B lane's P44 question (does P44 override the MP order for 我的?).

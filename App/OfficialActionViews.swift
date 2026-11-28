@@ -275,11 +275,10 @@ import SwiftUI
                 }.font(.subheadline).accessibilityIdentifier("official.inbox.actionWindow.\(invite.id)")
             }
             if OfficialInboxPresentation.showsOrganizerTransferNotice(invite) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("official.privateParity.inbox.organizerTransferHint").font(.subheadline)
-                    Text("official.privateParity.inbox.organizerTransferDetail").font(.subheadline).foregroundStyle(.secondary)
-                }.fixedSize(horizontal: false, vertical: true)
-                    .accessibilityElement(children: .combine).accessibilityIdentifier("official.inbox.organizerTransfer.\(invite.id)")
+                // K50-P03 lane-layout: the MP oi-summary is one line (official-inbox/index.wxml:28).
+                Text("official.inbox.organizerHandover").font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("official.inbox.organizerTransfer.\(invite.id)")
             }
             ForEach(actions, id: \.self) { action in
                 // PC-C-5-2: 接受职责 is the likely action (MP primary); decline / withdraw stay secondary.

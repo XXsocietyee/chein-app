@@ -56,8 +56,9 @@ import SwiftUI
     }
 }
 
-/// `pages/play/merchant` 「安全感受评价」. The node carries the owner member id; like the mini-program sheet, the tap
-/// resolves it through public-home to `mms_merchant.id` before the sheet opens. No owner id or no bundle: no button.
+/// `pages/play/merchant` 「评价安全感受」. Shown only in the 已核销 branch. The node carries the owner member id;
+/// like the mini-program sheet, the tap resolves it through public-home to `mms_merchant.id` before the sheet opens.
+/// No owner id or no bundle: no button.
 @MainActor struct PlayStoreDaySafetyRatingEntry: View {
     let ownerMemberID: Int?
     @Environment(\.socialRoamCapabilities) private var capabilities
@@ -72,7 +73,7 @@ import SwiftUI
         if let capabilities, let owner = ownerMemberID.flatMap(PublicMerchantOwnerID.init) {
             VStack(alignment: .leading, spacing: 4) {
                 Button { Task { await open(owner, reader: capabilities.merchantHome) } } label: {
-                    Label(PlayerCapabilityCopy.text("安全感受评价", "Rate how safe it felt", locale), systemImage: "shield.lefthalf.filled")
+                    Label(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale), systemImage: "shield.lefthalf.filled")
                 }
                 .buttonStyle(.bordered)
                 .disabled(resolving)

@@ -169,24 +169,312 @@ import SwiftUI
     }
 }
 
+/// In-app `pages/play/circle/index`. A shared link still redirects (`PlayCircleRetiredLinkView` /
+/// `PlayCircleLegacyLink`). This screen is the card the play page opens: offers, record, answer, city keywords.
 @MainActor struct PlayCircleView: View {
-    /// `pages/play/circle/index` is `dropped:retired-redirect-shell-in-xcx`.
-    /// The screen stays on the unavailable landing. It does not open the live play page.
     @Bindable var model: PlayCircleCoordinator
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @State private var invite = ""
+    @State private var notes: [String: String] = [:]
+    @State private var answers: [String: String] = [:]
+    @State private var keywords: Set<String> = []
 
     var body: some View {
-        PlayCircleRetiredLinkView(goHome: leave)
-            .cyPageTitle("playx.circle.title")
-            .accessibilityIdentifier("playx.circle.view")
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                status
+                if model.card == nil, (model.phase == "ready" || model.phase == "failed") { openSection }
+                if let card = model.card {
+                    hero(card)
+                    offers(card)
+                    interactions(card)
+                    memory(card)
+                    records(card)
+                    Text("playx.circle.notice").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .center)
+                        .accessibilityIdentifier("playx.circle.notice")
+                }
+            }
+            .padding(.horizontal, CYSpacing.pageHorizontal)
+            .padding(.vertical, CYSpacing.lg)
+        }
+        .background(CYColor.bgPage)
+        .privacySensitive()
+        .cyPageTitle("playx.circle.title")
+        .accessibilityIdentifier("playx.circle.view")
+        .task { await model.loadOffers() }
     }
 
-    /// Home tab when the root switch exists. Otherwise leave this screen.
-    /// Neither path opens `pages/play/index`.
-    private func leave() {
-        _ = model.topicID
-        if rootTabSwitch.isAvailable { rootTabSwitch(.home) }
-        else { dismiss() }
+    @ViewBuilder private var status: some View {
+        if (model.phase == "loading" || model.phase == "submitting"), model.card == nil {
+            HStack(spacing: CYSpacing.sm) {
+                ProgressView()
+                Text("playx.circle.loading").cyText(.label).foregroundStyle(CYColor.textTertiary)
+            }
+            .accessibilityIdentifier("playx.circle.loading")
+        } else if model.phase == "loading" || model.phase == "submitting" {
+            HStack(spacing: CYSpacing.sm) {
+                ProgressView()
+                Text("playx.circle.confirming").cyText(.label).foregroundStyle(CYColor.textTertiary)
+            }
+            .accessibilityIdentifier("playx.circle.confirming")
+        }
+        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+        if model.phase == "unknown" || model.phase == "unknownOpen" {
+            if model.phase == "unknownOpen" {
+                Text("playx.circle.openUnknown").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            }
+            Button("playx.circle.recheck") {
+                Task {
+                    if model.phase == "unknown" { await model.recover() } else { await model.loadOffers() }
+                }
+            }
+            .buttonStyle(.cySecondary(fullWidth: true))
+            .accessibilityIdentifier("playx.circle.recheck")
+        }
+    }
+
+    @ViewBuilder private var openSection: some View {
+        TextField("playx.circle.invite", text: $invite).textInputAutocapitalization(.characters).autocorrectionDisabled()
+            .accessibilityIdentifier("playx.circle.invite")
+        if model.offers.count < 3 {
+            Text("playx.circle.closed").cyText(.label).foregroundStyle(CYColor.textTertiary)
+        } else {
+            Button("playx.circle.open") { Task { await model.open(inviteCode: invite.isEmpty ? nil : invite) } }
+                .buttonStyle(.cyPrimary(fullWidth: true))
+                .disabled(model.phase != "ready")
+                .accessibilityIdentifier("playx.circle.open")
+        }
+    }
+
+    private func hero(_ card: PlayCircleCard) -> some View {
+        let count = card.raw["recordedMerchantCount"].tolerantInteger ?? card.records.count
+        return VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("playx.circle.eyebrow").cyText(.caption).foregroundStyle(CYColor.brand)
+            Text("playx.circle.title").cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+            Text("playx.circle.progress \(count)").cyText(.numericBody).foregroundStyle(CYColor.textPrimary)
+            if let code = card.raw["inviteCode"].text, !code.isEmpty {
+                LabeledContent("playx.circle.inviteLabel") { Text(verbatim: code) }
+                    .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                if card.raw["completed"].bool != true, !isReadOnly(card) {
+                    ShareLink(item: code) { Label("playx.circle.shareInvite", systemImage: "square.and.arrow.up") }
+                        .buttonStyle(.cySecondary(fullWidth: true))
+                        .accessibilityIdentifier("playx.circle.shareInvite")
+                }
+            }
+            if isReadOnly(card), let text = card.raw["readOnlyText"].text, !text.isEmpty {
+                Text(verbatim: text).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityIdentifier("playx.circle.readOnly")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityIdentifier("playx.circle.hero")
+    }
+
+    private func offers(_ card: PlayCircleCard) -> some View {
+        let done = Set(card.records.compactMap { PlayCircleCard.identifier($0["offerId"]) })
+        return VStack(alignment: .leading, spacing: CYSpacing.md) {
+            Text("playx.circle.offers").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+            ForEach(Array(model.offers.enumerated()), id: \.offset) { _, offer in
+                if let id = PlayCircleCard.identifier(offer["id"]) ?? PlayCircleCard.identifier(offer["offerId"]) {
+                    offerRow(offer, id: id, recorded: done.contains(id), card: card)
+                }
+            }
+        }
+    }
+
+    private func offerRow(_ offer: PlayWireValue, id: String, recorded: Bool, card: PlayCircleCard) -> some View {
+        let locked = isReadOnly(card) || card.raw["completed"].bool == true
+        return VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                if let code = offer["candidateCode"].text, !code.isEmpty {
+                    Text(verbatim: code).cyText(.micro).foregroundStyle(CYColor.textSecondary)
+                }
+                if let name = offer["candidateName"].text ?? offer["supplyName"].text, !name.isEmpty {
+                    Text(verbatim: name).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                } else {
+                    Text("playx.circle.offerUntitled").cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                }
+                Spacer(minLength: 0)
+                if recorded { Text("playx.circle.recordedBadge").cyText(.caption).foregroundStyle(CYColor.successText) }
+            }
+            if offer["candidateName"].text != nil, let supply = offer["supplyName"].text, !supply.isEmpty {
+                Text(verbatim: supply).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+            }
+            ForEach(Array(offerLines(offer).enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            }
+            if let benefit = offer["optionalBenefit"].text, !benefit.isEmpty {
+                Text(verbatim: benefit).cyText(.meta).foregroundStyle(CYColor.textPrimary)
+            }
+            if let rules = offer["benefitRules"].text, !rules.isEmpty {
+                Text(verbatim: rules).cyText(.meta).foregroundStyle(CYColor.textTertiary)
+            }
+            if !recorded, !locked {
+                TextField("playx.circle.note", text: noteBinding(id), axis: .vertical)
+                    .accessibilityIdentifier("playx.circle.note." + id)
+                Button {
+                    Task { await model.submit(.record(offerID: id, note: notes[id] ?? "")) }
+                } label: {
+                    if let title = offer["actionButtonText"].text, !title.isEmpty {
+                        Text(verbatim: title)
+                    } else {
+                        Text("playx.circle.recordOne")
+                    }
+                }
+                .buttonStyle(.cySecondary(fullWidth: true))
+                .disabled(model.phase != "ready")
+                .accessibilityIdentifier("playx.circle.offer." + id)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Server sentences on the offer row. Empty fields stay hidden.
+    private func offerLines(_ offer: PlayWireValue) -> [String] {
+        var lines: [String] = []
+        for key in ["roleLabel", "priceText", "availableHours", "bookingText", "reviewText", "actionLabel", "actionValue"] {
+            if let text = offer[key].text, !text.isEmpty { lines.append(text) }
+        }
+        if let min = offer["minPeople"].tolerantInteger, let max = offer["maxPeople"].tolerantInteger, min > 0, max >= min {
+            lines.append("\(min)–\(max)")
+        }
+        if let minutes = offer["durationMinutes"].tolerantInteger, minutes > 0 { lines.append(String(minutes)) }
+        return lines
+    }
+
+    @ViewBuilder private func interactions(_ card: PlayCircleCard) -> some View {
+        if !card.stages.isEmpty, card.raw["completed"].bool != true, !isReadOnly(card) {
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                Text("playx.circle.interactions").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+                ForEach(card.stages, id: \.self) { stage in
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        Text(LocalizedStringKey("playx.circle.stage." + stage)).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                        if stage == "CITY_KEYWORDS" || card.themeCode == "SHANGHAI" {
+                            shanghaiKeywords(card)
+                        } else if ["FITNESS", "FRIENDS"].contains(card.themeCode) {
+                            Picker("playx.choose", selection: answerBinding(stage)) {
+                                Text("playx.choose").tag("")
+                                ForEach(Array(model.offers.enumerated()), id: \.offset) { _, offer in
+                                    if let code = offer["candidateCode"].text {
+                                        Text(verbatim: offer["candidateName"].text ?? code).tag(code)
+                                    }
+                                }
+                            }
+                            .accessibilityIdentifier("playx.circle.answer." + stage)
+                        } else if card.themeCode == "DATE" {
+                            Picker("playx.choose", selection: answerBinding(stage)) {
+                                Text("playx.choose").tag("")
+                                Text("playx.circle.date.q1").tag("Q1")
+                                Text("playx.circle.date.q2").tag("Q2")
+                                Text("playx.circle.date.q3").tag("Q3")
+                            }
+                            .accessibilityIdentifier("playx.circle.answer." + stage)
+                        } else {
+                            TextField("playx.circle.answer", text: answerBinding(stage), axis: .vertical)
+                                .accessibilityIdentifier("playx.circle.answer." + stage)
+                        }
+                        if stage != "CITY_KEYWORDS", card.themeCode != "SHANGHAI" {
+                            Button("playx.circle.save") {
+                                Task { await model.submit(.answer(stage: stage, value: answers[stage] ?? "")) }
+                            }
+                            .buttonStyle(.cySecondary(fullWidth: true))
+                            .disabled(model.phase != "ready" || (answers[stage] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .accessibilityIdentifier("playx.circle.save." + stage)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// `chooseShanghaiKeyword` / `submitShanghaiKeywords`: pick recorded shops, then save the city keywords.
+    @ViewBuilder private func shanghaiKeywords(_ card: PlayCircleCard) -> some View {
+        let choices = recordedChoices(card)
+        if choices.isEmpty {
+            Text("playx.circle.shanghaiGate").cyText(.label).foregroundStyle(CYColor.textTertiary)
+        } else {
+            ForEach(choices) { choice in
+                Button {
+                    if keywords.contains(choice.id) { keywords.remove(choice.id) } else { keywords.insert(choice.id) }
+                } label: {
+                    HStack {
+                        Text(verbatim: choice.name).frame(maxWidth: .infinity, alignment: .leading)
+                        if keywords.contains(choice.id) { Image(systemName: "checkmark").accessibilityHidden(true) }
+                    }
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(keywords.contains(choice.id) ? .isSelected : [])
+                .accessibilityIdentifier("playx.circle.keyword." + choice.id)
+            }
+            Button("playx.circle.saveKeywords") {
+                let value = keywords.sorted().joined(separator: ",")
+                Task { await model.submit(.answer(stage: "CITY_KEYWORDS", value: value)) }
+            }
+            .buttonStyle(.cySecondary(fullWidth: true))
+            .disabled(model.phase != "ready" || keywords.isEmpty)
+            .accessibilityIdentifier("playx.circle.saveKeywords")
+        }
+    }
+
+    @ViewBuilder private func memory(_ card: PlayCircleCard) -> some View {
+        if card.raw["completed"].bool == true {
+            VStack(alignment: .center, spacing: CYSpacing.sm) {
+                if let title = card.raw["memoryTitle"].text, !title.isEmpty {
+                    Text(verbatim: title).cyText(.cardTitle)
+                } else {
+                    Text("playx.circle.memoryTitle").cyText(.cardTitle)
+                }
+                if card.memoryLines.isEmpty {
+                    Text("playx.circle.memoryEmpty").cyText(.label).foregroundStyle(CYColor.textSecondary)
+                }
+                ForEach(Array(card.memoryLines.enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line).cyText(.label).foregroundStyle(CYColor.textSecondary)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("playx.circle.memory")
+        }
+    }
+
+    @ViewBuilder private func records(_ card: PlayCircleCard) -> some View {
+        if !card.records.isEmpty {
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                Text("playx.circle.records").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+                ForEach(Array(card.records.enumerated()), id: \.offset) { _, record in
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text(verbatim: record["candidateName"].text ?? record["supplyName"].text ?? "—")
+                            .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                        if record["candidateName"].text != nil, let supply = record["supplyName"].text, !supply.isEmpty {
+                            Text(verbatim: supply).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                        }
+                        if let note = record["note"].text, !note.isEmpty {
+                            Text(verbatim: note).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                        }
+                    }
+                }
+            }
+            .accessibilityIdentifier("playx.circle.records")
+        }
+    }
+
+    private func isReadOnly(_ card: PlayCircleCard) -> Bool {
+        card.raw["readOnly"].bool == true || card.raw["readonly"].bool == true
+    }
+    private struct KeywordChoice: Identifiable {
+        let id: String
+        let name: String
+    }
+    private func recordedChoices(_ card: PlayCircleCard) -> [KeywordChoice] {
+        card.records.compactMap { record in
+            guard let id = PlayCircleCard.identifier(record["offerId"]) ?? record["candidateCode"].text, !id.isEmpty else { return nil }
+            return KeywordChoice(id: id, name: record["candidateName"].text ?? record["supplyName"].text ?? id)
+        }
+    }
+    private func answerBinding(_ stage: String) -> Binding<String> {
+        Binding(get: { answers[stage] ?? "" }, set: { answers[stage] = $0 })
+    }
+    private func noteBinding(_ id: String) -> Binding<String> {
+        Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 })
     }
 }

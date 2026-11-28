@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Official activity V2 organizer console (`pages/activity/official-organizer`): publish / pause / resume.
 /// Not a top-level page: it is pushed from the official event detail and from 我发布的 rows. Permission
@@ -23,6 +24,8 @@ import SwiftUI
     @Published var busy = false
     @Published var outcome: Outcome?
     @Published var unconfirmedMessage: String?
+    /// Request id kept on the recovery card until the player confirms a terminal result.
+    @Published var recoveryRequestID: String?
     /// True when the event-state read returned no event (page-ready empty phase).
     @Published var eventMissing = false
     private var loadSeq = 0
@@ -31,6 +34,7 @@ import SwiftUI
         self.eventID = eventID; self.access = access; self.defaults = defaults
         for f in OfficialOrganizerRules.pauseFields { pause[f] = OfficialOrganizerPauseEntry() }
         intent = loadIntent()
+        recoveryRequestID = intent?.requestId
     }
     var availability: [OfficialOrganizerAction: OfficialOrganizerAvailability] { OfficialOrganizerRules.availability(state) }
     /// pages/activity/official-organizer/index projection. Unknown facts are an em dash; a server 0 stays "0".
@@ -103,12 +107,21 @@ import SwiftUI
         guard canStart(action), validate(action) else { return }
         outcome = nil; unconfirmedMessage = nil
         let fields = OfficialOrganizerRules.payload(action, pause: pause, resumeReason: resumeReason)
-        saveIntent(Intent(requestId: OfficialOrganizerCommand.newRequestID(), action: action.rawValue, fields: fields))
+        let requestID = OfficialOrganizerCommand.newRequestID()
+        recoveryRequestID = requestID
+        saveIntent(Intent(requestId: requestID, action: action.rawValue, fields: fields))
         await send(.submit)
+    }
+    /// Terminal card (`APPLIED` / `REJECTED` / `CANCELLED`, and a read-back that still disagrees).
+    /// An unknown request stays; only the result card goes away.
+    func acknowledgeRecovery() {
+        outcome = nil
+        if intent == nil { recoveryRequestID = nil }
     }
     func send(_ mode: OfficialOrganizerCommandMode) async {
         guard let intent, let action = OfficialOrganizerAction(rawValue: intent.action), !busy else { return }
         busy = true; defer { busy = false }
+        recoveryRequestID = intent.requestId
         let command = OfficialOrganizerCommand(eventID: eventID, action: action, requestId: intent.requestId, fields: intent.fields)
         let receipt = try? await access.command(command, mode: mode)
         guard let receipt else {
@@ -302,7 +315,9 @@ struct OfficialOrganizerConsoleView: View {
             case .cancelled:
                 Label(c.t("原请求已取消", "The original request was canceled"), systemImage: "minus.circle")
             }
-            Button(c.t("知道了", "Dismiss")) { model.outcome = nil }.frame(minHeight: 44)
+            if let id = model.recoveryRequestID { requestIDRow(id) }
+            Button(c.t("确认结果", "Confirm the result")) { model.acknowledgeRecovery() }.frame(minHeight: 44)
+                .accessibilityIdentifier("official.organizer.recovery.acknowledge")
         }
         .accessibilityIdentifier("official.organizer.result")
     }
@@ -312,15 +327,37 @@ struct OfficialOrganizerConsoleView: View {
             Text(c.t("原请求的结果还没确认。你填写的内容已保留，请先查询结果，不要重复提交。",
                      "The result of your earlier request isn't confirmed. Your input is kept; check the result first instead of submitting again."))
                 .font(.subheadline)
+            if let id = model.intent?.requestId ?? model.recoveryRequestID { requestIDRow(id) }
             if model.unconfirmedMessage != nil {
                 Text(c.t("暂时无法确认，请稍后再查询", "Can't confirm right now. Check again shortly.")).font(.subheadline).foregroundStyle(.secondary)
             }
-            Button(c.t("查询结果", "Check result")) { Task { await model.send(.query) } }.frame(minHeight: 44)
-            Button(c.t("按原请求重试", "Retry the original request")) { Task { await model.send(.submit) } }.frame(minHeight: 44)
-            Button(c.t("取消原请求", "Cancel the original request"), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
+            Button(c.t("查询原请求", "Query the original request")) { Task { await model.send(.query) } }.frame(minHeight: 44)
+            Button(c.t("按原输入重试", "Retry with the original input")) { Task { await model.send(.submit) } }.frame(minHeight: 44)
+            Button(c.t("终止尚未执行的请求", "Stop the request that has not run"), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
+            Text(c.t("终止只针对未执行的原请求；已经提交的业务不会撤销。",
+                     "Stopping applies only to an original request that has not run. Work already submitted is not undone."))
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         } header: { Text(c.t("待确认的操作", "Unconfirmed action")) }
         .disabled(model.busy)
         .accessibilityIdentifier("official.organizer.recovery")
+    }
+
+    /// The kept request id, and a local-only copy. Shown for an unknown request and a terminal result.
+    @ViewBuilder private func requestIDRow(_ id: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: id)
+                .font(.footnote.monospaced())
+                .textSelection(.enabled)
+                .accessibilityIdentifier("official.organizer.recovery.request")
+            Button {
+                UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
+                                              options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
+            } label: {
+                Text(verbatim: c.t("复制请求号", "Copy request ID")).frame(maxWidth: .infinity, minHeight: 44)
+            }
+            .accessibilityIdentifier("official.organizer.recovery.copy")
+        }
     }
 
     private var publishSection: some View {
