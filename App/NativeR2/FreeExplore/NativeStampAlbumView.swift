@@ -8,6 +8,8 @@ import SwiftUI
     let album: RoamStampAlbumView
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.roamReceivedStampReader) private var receivedReader
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @StateObject private var presentation: RoamAlbumReadPresentation
     /// MP `cy-tabs` 我的 / 收到的 (scene-roam-stamp-album): an inline segmented tab, not a push.
     @State private var tab: AlbumTab = .mine
@@ -23,6 +25,8 @@ import SwiftUI
     private var pager: RoamAlbumPager { presentation.pager }
     private var offline: Bool { reader.isOfflineExample }
     private var stamps: [RoamAlbumStamp] { pager.stamps }
+    /// The signed-out 去登录: the sign-in sheet over the album (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
 
     /// The 收到的 tab exists only on the player's own album with a received reader in the environment.
     private var showsTabs: Bool {
@@ -150,8 +154,17 @@ import SwiftUI
                 ContentUnavailableView("stampAlbum.denied", systemImage: "lock")
                     .accessibilityIdentifier("roam.experience.album.denied")
             case .signIn:
-                ContentUnavailableView("roam.signInRequired", systemImage: "person.crop.circle")
-                    .accessibilityIdentifier("roam.experience.error")
+                // mp-states r3: MP scene-roam-stamp-album wxml:28 cy-empty 登录后查看自己的册子 · cta 去登录 (loginToRead).
+                ContentUnavailableView {
+                    Label("objectCards.signIn", systemImage: "person.crop.circle")
+                } actions: {
+                    if let signIn = signInAction {
+                        Button("action.goSignIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("roam.experience.album.signIn")
+                    }
+                }
+                .accessibilityIdentifier("roam.experience.error")
             case .retryWholePage:
                 ContentUnavailableView {
                     // MP scene-roam-stamp-album cy-error title 集邮册无法打开 (retry 重试).

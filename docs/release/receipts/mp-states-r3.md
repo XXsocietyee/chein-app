@@ -278,6 +278,20 @@ Merged `origin/ui/combined-r7` (d254e0094). Open rows at start: none (P1-9 is K5
 
 **Half done (run 11-28 ~21:05):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~22:05 (A lane, sweep 8dccab524)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30 (21:30 sweep = mp-roam / mp-home).
+The only `lane-layout` rows (`cursor-k50-p03`) are activity copy, already taken by mp-activity (`6213d415f`); no `cursor-k60-a*` receipt yet.
+Looked at `docs/sweeps/latest/mp-states/sheet-zh-Hans.jpg` (build 8dccab524): all 12 tiles render real content; the 票夹 "+" in the guest / error
+states and the 消息 收件箱 / 发件箱 tabs above the signed-out state both match the MP (`signup/index.wxml:21` `goExplore` in every state;
+`im/list/index.wxml:11` tabs unconditional), so no change. Next page without a row (scan of `ContentUnavailableView` with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 集邮册 signed out (`NativeStampAlbumView.content`, from 漫游 · 集邮册 and 我的 · 护照 邮票; fixture `e2-stamp-album` shows the loaded album) — code read (level B) | `subpackageRoam/components/cy/scene-roam-stamp-album/index.wxml:28` cy-empty 登录后查看自己的册子 · cta 去登录 (`loginToRead`) | `ContentUnavailableView` 请先登录 with no button: a dead end on a pushed page | `ContentUnavailableView` 登录后查看自己的册子 / Sign in to see your own album (existing `objectCards.signIn`, same copy as 我的卡册) with one `.borderedProminent` 去登录 (`action.goSignIn`, id `roam.experience.album.signIn`) via `RootSignIn.signedOutAction(fallback:)`: the sign-in sheet over the album, nil → no button; container id `roam.experience.error` kept for `Fixture_r3_roamStampAlbumStatesTests` |
+
+**Half done (run 11-28 ~22:05):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
