@@ -2113,7 +2113,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Time limit"
+          "value": "Time limit (seconds)"
         }
       },
       "zh-Hans": {
@@ -2147,7 +2147,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Quiet for"
+          "value": "Quiet for (seconds)"
         }
       },
       "zh-Hans": {
@@ -2215,7 +2215,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Countdown length"
+          "value": "Countdown length (seconds)"
         }
       },
       "zh-Hans": {
@@ -2266,7 +2266,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Target time (3–120)"
+          "value": "Target time (3–120 seconds)"
         }
       },
       "zh-Hans": {
@@ -2538,7 +2538,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Target direction (0–359, north is 0)"
+          "value": "Target direction (0–359°, north is 0°)"
         }
       },
       "zh-Hans": {
@@ -2555,7 +2555,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Hold for (1–10)"
+          "value": "Hold for (1–10 seconds)"
         }
       },
       "zh-Hans": {
@@ -2623,7 +2623,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Keep shouting for"
+          "value": "Keep shouting for (seconds)"
         }
       },
       "zh-Hans": {
