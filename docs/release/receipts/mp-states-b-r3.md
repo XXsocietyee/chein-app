@@ -70,6 +70,13 @@ lane's 19:40 run closed its own new row (开局大厅 邀请同行 loader) and w
 checked); no coordinator row for mp-states after 17:30; no `cursor-k50-p*` receipt with a `lane-layout` row exists on any branch.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-28 (eighth B run, split by half)
+
+A receipt open rows at start (`origin/mp/r3-states` dd7edda7b, merged): **none** ("Not done" = None; P1-9 is Cursor K50-R1). The A lane's
+20:10 and 20:35 runs closed their own new rows and wrote "half done". Latest sweep still 620ee83b0 (A lane checked both mp-states
+sheets at 20:35); no coordinator row for mp-states after 17:30; no `cursor-k50-p*` / `cursor-k60-a*` receipt with a `lane-layout`
+row for mp-states on any branch. **Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
