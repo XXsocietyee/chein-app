@@ -740,6 +740,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Merged `origin/ui/combined-r7`. Coordinator sweep 21:30 (build 8dccab524) P2 mp-roam: "the map sheet at its smallest detent shows only 'Start roaming' as a clipped label" (`docs/sweeps/latest/mp-roam/en-d2-roam.jpg`, `en-d6-roam.jpg`).
 - | `pages/roam/index` (entry tickets NO.01–03 under 开始漫游) | `App/NativeR2/MapHome/RoamMapHomeModel.swift` `peekHeight` → `RoamMapHomePanel` / `RoamMapHomeSheet` | MP sections unchanged (location → recovery → 开始漫游 tickets → 附近活动) | **Fixed:** the peek detent (172 pt = grabber + title + search) now also holds the first section's header and first row (264 pt at default size, still Dynamic-Type scaled and capped at 40% of the screen; medium stays above it), so the collapsed sheet shows 走起 · 走到哪，雾散到哪 with its prominent button (or the location card when no area is set) instead of a clipped header. Level A (map). Test `Tests/AppUnitTests/RoamMapHomePeekRowTests.swift`. Not the settled `CYMapChrome` / `RoamBrowserView` panel (02:05 note). |
 
+## Round 3 continue (63) — merge `ui/combined-r7` (f2154c521); A half still done
+
+- Merged `origin/ui/combined-r7` (contains continue 62). Brief unchanged since the 21:30 sweep; its only roam item (peek row) was done in continue 62. Sweep still 8dccab524, no new roam frames.
+- `cursor-k50-p03` roam row (passport tile first-read placeholder) is the B lane's `377dcc510`: done (B lane). Fog lag / thin cloud stays open (compiled pass). No `cursor-k60-a*` receipts yet.
+- Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
