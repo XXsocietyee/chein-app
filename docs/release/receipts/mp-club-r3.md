@@ -583,6 +583,8 @@ The 6778563ac build contains pass 59 (`ac2c8d423`), and the en Find clubs rows a
 |---|---|---|---|
 | `pages/talent/list` `cy-club-card` tag line (wxml:85: 等级 · 类型/关键词 · 免费加入) on 查找俱乐部 and the 俱乐部 tab rows | `App/ClubTabParityViews.swift` `ClubTabTagLine` (used by `ClubDirectoryView.swift:170`, `ClubHomeView.swift:313`) | level ☆, up to 3 type/keyword tags, 免费加入, topic count: all present, MP order | **Fixed (level B).** The tag line is now ONE `Text` with inline SF Symbols (☆ / person.badge.plus / text.bubble) and " · " separators; it wraps whole words like the MP tag line and cannot split the row's `HStack`. Removed `ClubTabTagFlowLayout` and the AX `VStackLayout` branch (a single Text wraps at every size). Check on the next sweep: `d4-directory` en + zh-Hans, one row per club with Apply on the same line. |
 
+| `pages/talent/list` card meta (人数 · 风格 · 城市) | `App/ClubFixtureSupport.swift:258` (d4-* fixtures) | meta line present | **Fixed (fixture copy).** The fixture club `style` read "An in-memory read-only example" / 本地只读示例, so Find clubs showed a sentence as the club style. Now "City walks" / 城市漫步, a real MP-style tag; no test pins the old text. |
+
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0 (46/46), design consistency PASS.
 
 ## For other lanes
