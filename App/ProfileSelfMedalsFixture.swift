@@ -53,8 +53,11 @@ import Observation
     private let memberID: Int
     /// The design sweep (`e4-self-medals`) shows the player screen only; UI tests keep the read counter and retire control.
     private let showsTestControls: Bool
-    init(scenario:String="content", showsTestControls:Bool=true) {
+    /// The design sweep opens on 成就 (the medals this fixture is named for); UI tests keep the default 帖文 tab.
+    private let initialTab: String?
+    init(scenario:String="content", showsTestControls:Bool=true, initialTab:String?=nil) {
         self.showsTestControls=showsTestControls
+        self.initialTab=initialTab
         let social=ProfileSelfMedalsFixturePublicReader(),reader=ProfileSelfMedalsFixtureReader(scenario)
         // The design sweep is an online player screen: no offline banner (UI tests keep the offline example).
         social.isOfflineExample=showsTestControls
@@ -63,7 +66,7 @@ import Observation
     }
     var body: some View {
         NavigationStack {
-            SocialPublicProfileView(memberID:memberID,reader:social,squareReader:social,selfMedalsReader:reader)
+            SocialPublicProfileView(memberID:memberID,reader:social,squareReader:social,selfMedalsReader:reader,initialTab:initialTab)
                 .safeAreaInset(edge:.bottom) {
                     if showsTestControls {
                     VStack {
