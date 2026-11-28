@@ -11,6 +11,26 @@ extension EnvironmentValues {
 }
 private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam.serverHistory." + key), tableName: "RoamPassportHistory") }
 
+/// mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录) on 漫游记录 and its record page:
+/// the sign-in sheet over the page instead of a bare 请先登录 line (nil host = no dead button).
+@MainActor private struct RoamPassportSignedOutState: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    var body: some View {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        return ContentUnavailableView {
+            Label("roam.signInRequired", systemImage: "person.crop.circle")
+        } actions: {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("roam.serverHistory.signIn")
+            }
+        }
+        .accessibilityIdentifier("roam.serverHistory.signedOut")
+    }
+}
+
 /// Additive entry from the original local-history page. Nil hosts keep their existing page unchanged.
 @MainActor struct RoamPassportHistoryNavigation: ViewModifier {
     @Environment(\.roamPassportHistoryReader) private var reader
@@ -68,7 +88,8 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         let refresh = model.intent(.refresh), more = model.intent(.more), retry = model.intent(model.retryOperation), summary = model.intent(.summary)
         List {
             if owner != RoamPassportHistoryOwner(reader) { passportText("changed") }
-            else if !reader.isConfigured || reader.identity == nil { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")) }
+            else if reader.identity == nil { RoamPassportSignedOutState() }
+            else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
             else if scenePhase == .active {
                 Section { passportText("boundary").cyText(.bodyCompact).foregroundStyle(.secondary) }
                 if model.isVisible {
@@ -186,7 +207,8 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
         let retry = model.intent()
         List {
             if owner != RoamPassportHistoryOwner(reader) { passportText("changed") }
-            else if !reader.isConfigured || reader.identity == nil { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")) }
+            else if reader.identity == nil { RoamPassportSignedOutState() }
+            else if !reader.isConfigured { Text(LocalizedStringKey("roam.notConfigured")) }
             else if scenePhase == .active && model.isVisible {
                 if model.isMissing {
                     CYEmptyState(systemImage: "questionmark.folder", "roam.experience.recordMissing")

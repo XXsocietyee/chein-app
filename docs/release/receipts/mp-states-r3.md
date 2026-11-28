@@ -292,6 +292,18 @@ states and the 消息 收件箱 / 发件箱 tabs above the signed-out state both
 
 **Half done (run 11-28 ~22:05):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~22:35 (B lane, sweep 8dccab524)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (contract cleanup rows done; P1-9 is K50-R1). No coordinator row for mp-states after 17:30;
+no `cursor-k60-a*` receipt on any branch yet. Next pages without a row (scan of signed-out states with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 个人主页 · 成就 积分/排名 section signed out (`ProfileWeeklyPointsSection`, `App/ProfileWeeklyPointsSection.swift`, own profile only) — code read, no sweep fixture (level C) | `subpackageMember/components/cy/profile/index.wxml:289-322` isSelf metrics (`/api/user/points/statistics`); signed out = MP global 登录 | `ContentUnavailableView` 请先登录 with no button | same title with one `.borderedProminent` 登录 (`mp.common.signIn`, id `profile.weekly.signIn.action`) via `RootSignIn.signedOutAction(fallback:)`; nil host → no button; container id `profile.weekly.signIn` kept |
+| 漫游记录 + 记录详情 signed out (`RoamPassportHistoryView`, `RoamPassportRecordView`, `App/RoamPassportHistoryView.swift`) — code read, no sweep fixture (level B) | `subpackageRoam/components/cy/scene-roam-history/index.wxml` (error 漫游记录加载失败 · 重试, empty 还没有漫游记录 · 出发第一次漫游); signed out = MP global 登录 | a bare 请先登录 text row in the list (signed out and not-configured shared one line) | signed out → one `ContentUnavailableView` 请先登录 / Sign in to continue with `.borderedProminent` 登录 (ids `roam.serverHistory.signedOut` / `.signIn`), shared file-private `RoamPassportSignedOutState`; not configured keeps its own line |
+
+**Half done (run 11-28 ~22:35):** both new rows closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
