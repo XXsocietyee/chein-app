@@ -629,3 +629,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kep
 Fetched; merged `origin/ui/combined-r7` c0c30b746 into `origin/mp/r3-nav` ddb8e82a9 (clean). Brief re-read through the 22:30 sweep: no coordinator finding for mp-nav (22:30 rows are mp-club / mp-states). Sweep index still build c6cb00e69 (mp-nav sheets read last run: inbox, `ia-tabs`, login, onboarding, welcome clean in both languages). `cursor-k50-p01…p03` carry no mp-nav lane-layout row; no `cursor-k60-a*` receipt on any branch. B receipt (6b4d33ae9): B half empty, no new rows.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-28 ~23:3x UTC (hourly, A lane) — merged combined-r7 6778563ac, sweep 6778563ac
+
+Fetched; merged `origin/ui/combined-r7` 6778563ac into `origin/mp/r3-nav` 489afe304 (clean). Brief re-read through the 22:30 sweep and the 00:30 backend field-audit rows: no open coordinator finding for mp-nav (`readCursor` and `/api/compliance/usage-records` were closed earlier). New sweep build 6778563ac (23:19Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox (inline 消息 / Messages, 收件箱 / 发件箱 segmented, unread badge, 官方 chip, mute mark), `ia-tabs` large 首页 / Home with skeleton cards, login, onboarding (Chein / 城瘾 disc) and welcome are clean in both languages. Login button weights checked against `App/LoginView.swift:106-145` + `LoginOtherChannelsStyle` (:380): exactly one `.borderedProminent` per market. In en, Apple (system black) is first and phone uses `.bordered`. In zh, phone is prominent and Apple comes after it. That matches P33, so no change. No `cursor-k60-a*` receipt on any branch; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (6b4d33ae9): no new rows.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
