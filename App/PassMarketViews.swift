@@ -1409,6 +1409,7 @@ extension EnvironmentValues {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel(Text("platformCode.submit"))
                     .accessibilityIdentifier("platformCode.submit")
                 }
             }
@@ -1469,6 +1470,10 @@ extension EnvironmentValues {
             apply(envelope)
         } catch {
             titleKey = "platformCode.unknown"
+        }
+        // a11y-dt r3: the result line sits above the field, away from VoiceOver focus on 兑换; say it.
+        if !titleKey.isEmpty {
+            AccessibilityNotification.Announcement(String(localized: String.LocalizationValue(titleKey))).post()
         }
     }
 

@@ -545,7 +545,9 @@ private struct ParticipationCoverPlaceholder: View {
                         LabeledContent("playerJourney.pending") { Text("playerJourney.parity.people \(detail.pendingText)").monospacedDigit() }
                             .accessibilityIdentifier("playerJourney.stats.pending")
                         LabeledContent("playerJourney.parity.verifiedOfTotal") {
+                            // a11y-dt r3: "3/10 people" read "3 slash 10"; VoiceOver says "3 of 10" / "3，共 10".
                             Text("playerJourney.parity.peopleRatio \(detail.verifiedText) \(detail.totalText)").monospacedDigit()
+                                .accessibilityLabel(Text("a11y.value.ofTotalText \(detail.verifiedText) \(detail.totalText)"))
                         }.accessibilityIdentifier("playerJourney.stats.verified")
                         NavigationLink { SessionNativeVerificationView() } label: {
                             Label("verification.title", systemImage: "qrcode.viewfinder")
