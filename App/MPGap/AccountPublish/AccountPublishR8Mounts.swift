@@ -916,6 +916,13 @@ struct TemplateIntroFloatingCover: ViewModifier {
 @MainActor struct OwnProfileClubPostsSection: View {
     @State private var posts: [AccountPublishMPContract.ClubFeedPost] = []
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .body) private var thumbSide: CGFloat = 72
+
+    /// a11y-dt r3: label and date stack at accessibility sizes instead of squeezing the date into a sliver.
+    private var headerLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout())
+    }
 
     var body: some View {
         Section {
@@ -936,12 +943,12 @@ struct TemplateIntroFloatingCover: ViewModifier {
 
     private func row(_ post: AccountPublishMPContract.ClubFeedPost) -> some View {
         VStack(alignment: .leading) {
-            HStack {
+            headerLayout {
                 Label("fixr8.profile.clubPost", systemImage: "person.3").labelStyle(.titleAndIcon)
                     .font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 if !post.formattedCreateTime.isEmpty {
-                    Text(verbatim: LocaleDisplay.isChinese(locale) ? post.formattedCreateTime : LocaleDisplay.civil(post.createTime, locale: locale)).font(.subheadline).foregroundStyle(.tertiary)
+                    Text(verbatim: LocaleDisplay.isChinese(locale) ? post.formattedCreateTime : LocaleDisplay.civil(post.createTime, locale: locale)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             if !post.content.isEmpty {
@@ -952,7 +959,7 @@ struct TemplateIntroFloatingCover: ViewModifier {
                     ForEach(Array(post.images.prefix(3).enumerated()), id: \.offset) { _, raw in
                         if let url = URL(string: raw), url.scheme == "https" {
                             AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { ProgressView() }
-                                .frame(width: 72, height: 72)
+                                .frame(width: min(thumbSide, 96), height: min(thumbSide, 96))
                                 .clipped()
                                 .accessibilityHidden(true)
                         }
