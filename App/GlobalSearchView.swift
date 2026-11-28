@@ -510,7 +510,7 @@ import SwiftUI
             Section {
                 VStack(spacing: CYSpacing.xs) {
                     if !visible.isEmpty {
-                        Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.tertiary)
+                        Text("searchMap.endOfResults").font(.footnote).foregroundStyle(.secondary)
                     }
                     Button("searchMap.refreshResults") { Task { await search() } }
                         .buttonStyle(.borderless)

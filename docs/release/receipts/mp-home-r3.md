@@ -639,6 +639,14 @@ Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold P
 |---|---|---|
 | `pages/search2/result/index.wxml:20-21` `showSearchSkeleton && !visibleResults.length` → `cy-skeleton type="feed-card" count="3"` → `App/GlobalSearchView.swift` loading section, new `GlobalSearchLoadingSkeleton` | Native showed a centred `ProgressView` (正在搜索…) on every load, also above retained rows; P42 asks for the result rows' own shape. | **Fixed** — first load (no rows for this query yet) draws three redacted result rows (name headline + distance/area subheadline, the P18 text-row shape), no shimmer (Reduce Motion safe), not hittable; VoiceOver reads the P10 words `search.r3.loading.results` once; id `searchMap.loading` kept for the UI tests. A refresh with rows on screen shows no skeleton, only the existing 正在刷新 footnote (MP `!visibleResults.length`). Scope chips, field and title stay live. |
 
+## Round 3 continue (57) — sweep 23:19 (build 6778563ac), `mp-home/sheet-en.jpg` / `sheet-zh-Hans.jpg`
+
+Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `test_global_search_category_recovery` view hash re-pinned with a one-line reason) · design consistency PASS. No coordinator item for mp-home in the 22:30 section; no `cursor-k60-a*.md` rows yet. Sheets: d2-home hero + 编辑精选, offline 重试, d2-search, d2-search-results, rep3-activity-detail map snippet and wave-today-club read clean in en + zh-Hans. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/search2/result/index.wxml:85-86` 没有更多了 + 重新搜索 → `App/GlobalSearchView.swift:513` | `en-d2-search-results.jpg`: "No more results" is a `.tertiary` footnote, so it barely shows on the white card (under 4.5:1). | **Fixed**: `.secondary`, the same as every other footnote on the page. Copy, order and the 重新搜索 button are unchanged. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
 - Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
