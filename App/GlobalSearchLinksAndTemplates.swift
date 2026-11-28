@@ -275,7 +275,7 @@ enum PlayerContentMPAppWire {
         do {
             let topics = try await lane { try await self.topicRows(query, token: credential) }
             let activities = try await lane { try await self.activityRows(query, token: credential) }
-            let clubs = try await lane { try await self.clubRows(query, token: credential) }
+            let clubs = try await clubLane { try await self.clubRows(query, token: credential) }
             let merchants = try await lane { try await self.merchantRows(query, token: credential) }
             try Task.checkCancellation()
             guard scope == captured else { throw CancellationError() }
@@ -300,7 +300,8 @@ enum PlayerContentMPAppWire {
             var seen = Set<String>()
             let results = GlobalSearchResults(rows: rows.filter { seen.insert($0.id).inserted },
                 failedKinds: failures.compactMap { $0.1 != nil && $0.1 != .unauthorized ? $0.0 : nil },
-                gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil })
+                gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil },
+                deniedKinds: clubs.denied ? [.club] : [])
             if credential != nil, !results.gatedKinds.isEmpty { throw APIError.unauthorized }
             return results
         } catch {
@@ -373,6 +374,17 @@ enum PlayerContentMPAppWire {
                 }
             }
             return ([], .unavailable)
+        }
+    }
+
+    /// MP `search2/result/index.js:190-192`: a 403 on club/list empties only the 俱乐部 lane and the page says
+    /// 当前身份不能搜索俱乐部; topics, activities and shops still show. Other lanes keep rethrowing 403.
+    private func clubLane<T>(_ operation: () async throws -> [T]) async throws -> (rows: [T], failure: SearchMapFailure?, denied: Bool) {
+        do {
+            let result = try await lane(operation)
+            return (result.rows, result.failure, false)
+        } catch let error as APIError where error == .httpStatus(403) || error == .businessCode(403) {
+            return ([], nil, true)
         }
     }
 

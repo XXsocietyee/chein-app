@@ -153,6 +153,19 @@ final class SearchMapTests: XCTestCase {
         let failed = try await service(t).search(.init(keyword: "sample"), token: "synthetic")
         XCTAssertTrue(failed.allFailed); XCTAssertTrue(failed.rows.isEmpty)
     }
+    func testClubForbiddenEmptiesOnlyTheClubLaneLikeTheMP() async throws {
+        // MP search2/result/index.js:190-192: club/list 403 -> 当前身份不能搜索俱乐部; topics, activities and shops stay.
+        let t = SearchMapTestTransport(); await seed(t)
+        await t.set("/test/api/club/list", #"{"code":403,"data":"denied"}"#)
+        let result = try await service(t).search(.init(keyword: "sample"), token: "synthetic")
+        XCTAssertEqual(result.deniedKinds, [.club]); XCTAssertTrue(result.failedKinds.isEmpty); XCTAssertTrue(result.gatedKinds.isEmpty)
+        XCTAssertFalse(result.rows.contains { $0.kind == .club })
+        XCTAssertEqual(Set(result.rows.map(\.kind)), Set([.topic,.activity,.merchant]))
+        XCTAssertFalse(result.showsEmptyState(for: .club, isLoading: false))
+        await t.set("/test/api/topic/list", #"{"code":403,"data":"denied"}"#)
+        do { _ = try await service(t).search(.init(keyword: "sample"), token: "synthetic"); XCTFail("non-club 403 still fails the search") }
+        catch let error as APIError { XCTAssertEqual(error, .businessCode(403)) }
+    }
     func testClientFiltersRespectMissingFactsBoundariesAndDomainExemptions() throws {
         let query = GlobalSearchQuery(startDate: "2030-05-01", endDate: "2030-05-31", minimumPrice: 20, maximumPrice: 100)
         XCTAssertTrue(query.matches(kind: .activity, date: "2030-05-01 08:00:00", price: 20))

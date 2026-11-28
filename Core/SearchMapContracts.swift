@@ -86,8 +86,11 @@ public struct GlobalSearchResults: Equatable {
     public let rows: [GlobalSearchRow]
     public let failedKinds: [GlobalSearchKind]
     public let gatedKinds: [GlobalSearchKind]
-    public init(rows: [GlobalSearchRow], failedKinds: [GlobalSearchKind] = [], gatedKinds: [GlobalSearchKind] = []) {
-        self.rows = rows; self.failedKinds = failedKinds; self.gatedKinds = gatedKinds
+    /// MP `search2/result/index.js:190-192`: a 403 on one lane (only 俱乐部 in the MP) empties that lane and shows
+    /// 当前身份不能搜索俱乐部 inline; the other lanes still show. A denied lane never becomes an authoritative empty state.
+    public let deniedKinds: [GlobalSearchKind]
+    public init(rows: [GlobalSearchRow], failedKinds: [GlobalSearchKind] = [], gatedKinds: [GlobalSearchKind] = [], deniedKinds: [GlobalSearchKind] = []) {
+        self.rows = rows; self.failedKinds = failedKinds; self.gatedKinds = gatedKinds; self.deniedKinds = deniedKinds
     }
     public var allFailed: Bool { failedKinds.count == GlobalSearchKind.allCases.count }
     public func count(_ kind: GlobalSearchKind) -> Int { rows.filter { $0.kind == kind }.count }
@@ -97,7 +100,7 @@ public struct GlobalSearchResults: Equatable {
     public func showsEmptyState(for kind: GlobalSearchKind?, isLoading: Bool) -> Bool {
         guard !isLoading else { return false }
         if let kind {
-            guard !failedKinds.contains(kind), !gatedKinds.contains(kind) else { return false }
+            guard !failedKinds.contains(kind), !gatedKinds.contains(kind), !deniedKinds.contains(kind) else { return false }
             return !rows.contains { $0.kind == kind }
         }
         return rows.isEmpty && failedKinds.isEmpty && gatedKinds.isEmpty

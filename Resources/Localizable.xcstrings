@@ -79308,6 +79308,23 @@
         }
       }
     },
+    "globalSearch.clubDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your current role can't search clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前身份不能搜索俱乐部"
+          }
+        }
+      }
+    },
     "globalSearch.empty": {
       "localizations": {
         "en": {

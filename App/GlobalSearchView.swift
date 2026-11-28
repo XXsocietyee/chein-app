@@ -408,7 +408,7 @@ import SwiftUI
                 .listRowInsets(EdgeInsets(top: 0, leading: CYSpacing.md, bottom: 0, trailing: CYSpacing.md))
                 .listRowBackground(Color.clear)
         }
-        if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.failedKinds.isEmpty {
+        if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.deniedKinds.isEmpty || !value.failedKinds.isEmpty {
             Section {
                 if loading && !value.rows.isEmpty {
                     Text("globalSearchRetention.refreshing").font(.footnote).foregroundStyle(.secondary)
@@ -424,6 +424,12 @@ import SwiftUI
                     Label("searchMap.partialSignIn", systemImage: "lock").font(.footnote)
                         .accessibilityIdentifier("searchMap.guestGate")
                     if let onSignIn { Button("searchMap.signIn", action: onSignIn) }
+                }
+                if value.deniedKinds.contains(.club) {
+                    // MP search2/result cy-inline-error 当前身份不能搜索俱乐部 (club/list 403); the other lanes stay listed.
+                    Label("globalSearch.clubDenied", systemImage: "person.crop.circle.badge.xmark").font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .accessibilityIdentifier("globalSearch.clubDenied")
                 }
                 if !value.failedKinds.isEmpty {
                     // Mini-program info banner: one line of copy with 重试本页 trailing, stacking vertically at >= .xxLarge.

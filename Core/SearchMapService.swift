@@ -33,7 +33,7 @@ public struct SearchMapService {
         guard query.canSearch else { return GlobalSearchResults(rows: []) }
         async let topics = attemptGlobalSearch { try await self.topicRows(query, token: token) }
         async let activities = attemptGlobalSearch { try await self.activityRows(query, area: nil, sortType: nil, pageSize: 12, token: token) }
-        async let clubs = attemptGlobalSearch { try await self.clubRows(query, token: token) }
+        async let clubs = attemptClubSearch { try await self.clubRows(query, token: token) }
         async let merchants = attemptGlobalSearch { try await self.merchantRows(query, token: token) }
         let (topicResult, activityResult, clubResult, merchantResult) = try await (topics, activities, clubs, merchants)
         try Task.checkCancellation()
@@ -54,7 +54,8 @@ public struct SearchMapService {
         var seen = Set<String>()
         return GlobalSearchResults(rows: rows.filter { seen.insert($0.id).inserted },
             failedKinds: failures.compactMap { $0.1 != nil && $0.1 != .unauthorized ? $0.0 : nil },
-            gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil })
+            gatedKinds: failures.compactMap { $0.1 == .unauthorized ? $0.0 : nil },
+            deniedKinds: clubResult.denied ? [.club] : [])
     }
     public func citySearch(_ query: CityNodeSearchQuery, token: String? = nil) async throws -> CityNodeSearchResults {
         try query.filter.validate(); try validate(token)
@@ -269,6 +270,15 @@ public struct SearchMapService {
                 }
             }
             return ([], .unavailable)
+        }
+    }
+    /// MP `search2/result/index.js:190-192`: a 403 on club/list empties only the 俱乐部 lane (当前身份不能搜索俱乐部).
+    private func attemptClubSearch<T>(_ operation: () async throws -> [T]) async throws -> (rows: [T], failure: SearchMapFailure?, denied: Bool) {
+        do {
+            let lane = try await attemptGlobalSearch(operation)
+            return (lane.rows, lane.failure, false)
+        } catch let error as APIError where error == .httpStatus(403) || error == .businessCode(403) {
+            return ([], nil, true)
         }
     }
     private func attemptActivityPage(_ operation: () async throws -> SearchMapActivityPage) async throws -> (page: SearchMapActivityPage?, failure: SearchMapFailure?) {
