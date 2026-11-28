@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entry is recorded only after you explicitly bind a published location. Browsing, walking and login are not meaningful actions."
+            "value": "Your entry counts only after you choose a published spot and confirm it. Browsing, walking and signing in don’t count."
           }
         },
         "zh-Hans": {

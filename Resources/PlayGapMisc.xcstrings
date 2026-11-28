@@ -123,7 +123,7 @@
     },
     "playGap.sms.note": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Sending a code is not password login." } },
+        "en": { "stringUnit": { "state": "translated", "value": "We’ll text you a one-time code. No password needed." } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "发送验证码不是密码登录。" } }
       }
     },
