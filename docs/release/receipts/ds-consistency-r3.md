@@ -2021,7 +2021,9 @@ New checker kind **avatar fallback**: `Image(systemName: "person.crop.circle.fil
 lines after, anywhere in player App/. Allowed: `NR2StoryRouteSections` cast rail (story-flow, out of scope). Self-test:
 the pre-fix App tree fails in the 5 files above.
 
-Gates: see the Gates list (run 57).
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (avatar fallback 0, locked look 0, manual paging 18, 186 allowed), `contract_ratchet
+--check` 46 failing, baseline 46, **new 0**.
 
 ### Not done (next run)
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
