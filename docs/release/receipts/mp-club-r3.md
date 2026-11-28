@@ -534,7 +534,17 @@ Merged `origin/ui/combined-r7` (b7285f659, fast-forward). The 20:16 build has pa
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 56: next MP gap in area — club activity calendar refresh row; no new coordinator finding for mp-club (latest sweep still 620ee83b0); no K50/K60 `lane-layout` rows for club
+Merged `origin/ui/combined-r7` (8dccab524). Not done rows: only P2-4 name-check (backend route unconfirmed, unchanged). `club/badges` re-checked line by line against wxml (title + club-name subtitle, 创建勋章 owner-only, 全部勋章 · N 枚, row icon / name / desc / 颁发, 颁给谁？ picker with 勋章：X caption, 主理人 mark, empty / error / refresh-error states): matches.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 活动 tab (wxml:163-222; json `enablePullDownRefresh: true`, no refresh button) | `App/ClubEventCalendarView.swift` | List / 月历 switch, loading, error + 重试, activity rows / month grid, sessions link: all present in MP order | **Fixed.** Removed the extra in-list 刷新 row (`club.calendar.refresh`, unreferenced): the pushed `List` already has `.refreshable` and the error state keeps its 重试 (OWNER RULE 2, one refresh pattern; same as CLB-badges-06). No string changes |
+| P2-4 rest | `/api/club/name-check` | — | Still **Not done** (backend route unconfirmed) |
+
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
+- mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
 - ~~en-layout / fixtures: `D4Fixtures.swift:108-109` channel categories~~ fixed in pass 12.
 - ~~mp-mine / mp-roam: d4-badges and d4-stamps~~ (badges fixed in pass 14; stamps fixed by mp-roam): d4-badges and d4-stamps (same readers as e5b-badge-wall / e2-stamp-album) still show English data in zh-Hans: `App/ProfileFixtureSupport.swift:50-52` (Fixture city medal, Synthetic unlock condition) and the `RoamExperienceFixtureReader` stamp names. `RoamBadgeWallFlowTests` pins "Fixture city medal" in English, so use a design-only flag like `ClubFixtureReader.designCopy`.
