@@ -1992,6 +1992,46 @@ baseline 46, **new 0**.
   shade (0.55, grey) and visible in dark mode; chip hues in dark mode; accents unchanged (blue) after run 55.
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 
+## Continue run 57 (2026-11-28, merged combined-r7 c0c30b746)
+
+Merge clean (fast-forward). No new coordinator row for this lane (latest sweep still build c6cb00e69, 22:30 notes:
+mp-club P1 + closed rows). Run 56 Not done rows are all blocked (manual paging needs a Swift compiler; switch colour
+waits on the owner; locked-badge / dark-mode look waits on the next sweep). Next scan in the area: **one avatar
+fallback** (ADA "people visible", OWNER RULE 3 level B face piles).
+
+### Batch 1 — a missing face is the MP default face everywhere
+
+`MPAvatar`, `CYAvatarView`, `SquareAuthorAvatar` and the settings avatar show the MP default `/images/d_profile.png`
+when a person has no photo; five other avatar slots drew a grey `person.crop.circle.fill` disc instead, so the same
+person looked different in a ticket list, a face pile and a chat.
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| `pages/activity` registrants → `ActivityTicketRegistrantRows.swift` `registrantLabel` | B | grey glyph placeholder → `MPAsset.AvatarDefault.dProfile` (fill, circle) |
+| channel check-in → `NativeChannelCheckinView.swift` avatar `placeholder` | C | grey glyph → d_profile |
+| chat history → `NativeChannelHistoryView.swift` peer bubble avatar | C | grey glyph → d_profile clipped to a circle |
+| explore face pile → `NativeR2/Explore/ExploreDesignPass.swift` `ExploreAvatar` | B | grey glyph (×2, tinted tertiary) → d_profile; ring kept |
+| roam NPC / member row → `G6CapabilityViews.swift` avatar `placeholder` | B | tertiary glyph → d_profile |
+
+MP sections / content / order / identifiers / VoiceOver (all avatars stay `accessibilityHidden`) unchanged. Kept: small
+unsized Label icons in lists (friend picker, friend directory, blacklist, team rows, composer author): these are list
+symbols beside a name, not a face slot; the City orientation team glyph carries the team colour.
+
+New checker kind **avatar fallback**: `Image(systemName: "person.crop.circle.fill")` with `.resizable()` on it or the 2
+lines after, anywhere in player App/. Allowed: `NR2StoryRouteSections` cast rail (story-flow, out of scope). Self-test:
+the pre-fix App tree fails in the 5 files above.
+
+Gates: see the Gates list (run 57).
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: locked badges (`e5b-badge-wall` / `d4-badges` / `e4-self-medals`) one shade;
+  d_profile faces in `rep3-activity-detail` registrants and the explore face pile; accents unchanged (blue).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+- Friend directory / blacklist rows have no avatar at all (Label glyph); if the MP rows show faces, the owning lane
+  (mp-mine / mp-nav) adds `MPAvatar` with the peer's avatar URL.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.
