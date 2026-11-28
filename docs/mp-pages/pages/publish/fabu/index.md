@@ -1,0 +1,281 @@
+# pages/publish/fabu/index
+
+Title: (no navigation title)
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- P-45:离屏画玩家地图同款圆点图钉(_ensureRouteIcons)
+- Bottom Sheet 主内容
+- 保存状态:已存本机 / 保存中 / 已存云端(语义回读通过后才显示) / 云端未存 / 待确认 / 本机未存
+- P-4(V-25):票务有必填没填时,「编辑」换成红色「* 还有 N 项未填」;点卡照旧进票务页
+- V3-45(2026-11-09):未填提示与「主题详情」同一行样式(pd-missing),后面不带箭头
+- 第 1 页 · 创作:章节与节点。剧情已移入章节弹窗(§4.5),这里只留状态标记。
+- qx-b4 U02-03:模板采用来的主题才有地点合同;没有合同组件自己不渲染
+- 空态动作由 creationAnchor 决定；三条路径只改起手动作，最终仍收敛到同一章节/节点结构。
+- L03-038 业主默认 A:俱乐部入口点了才打开选地点,不再进页自动弹
+- 简单发布升级为专业草稿的入口(与剧情步无关,平铺后挂在路线区之后)
+- 城市定向故事流：唯一写入口。插入点在动作前可见，节点配置跨二级页时锚点留在 page.data。
+- 拖进段落中间(l-editor):这一段临时显示成「上半 · 槽 · 下半」,槽的高度 = 被拖的块;松手就在这里拆段
+- L03-086 业主默认 A:录好的这一句可回放、可删除;录音键改用麦克风图标
+- 图片组(编辑器原型 v2):版式 1–4 格,整组一个块;点格选图,已有图的格再点一次换图;说明写在 altText
+- 分支任务(编辑器原型 v2):问题 + 2 到 3 条分支,每条写去向;点卡打开分支弹窗编辑
+- 空态(还没选文件):稿 P8 是一个高一档的灰框,居中「▶ 上传音频」,点它才拉起选择器。
+- 内心声音块(2026-09-23,《预制人生》参照极乐迪斯科):选哪个声音 + 它说的那句话
+- 反转块(2026-09-23,终章):读到这里,整章正文翻成对话框里「我」发出去的消息
+- 异常块(2026-09-23):越往后越不正常 —— 从这里起的档位,到下一个异常块或章末为止
+- 插入 ▾ / 表情 / 本章信息:编辑器内的小浮层,关闭键在右上角
+- 底部「已移到… / 撤销」条(编辑器原型 v2):移动、插入、删除、拆段后出现 5 秒
+- 谁在说话(cast-contract-1119 · B):角色 / 旁白(= 普通段落)/ 玩家;换人也走这里
+- 图片组版式(编辑器原型 v2 · 4c):单图 / 双图 / 三图 / 四图,选完落一组空格再逐格选图
+- 分支任务编辑(编辑器原型 v2 · 5):问题;2 到 3 条分支,每条写去向;底部可预览玩家看到的分支弹窗
+
+## Actions
+- `goBack`: says 草稿还没有保存 / 本机存储空间可能不足，直接返回会丢失本次修改。
+- `retryLoadEditingTopic`
+- `onFePublish`: says 发布开售 / 票价发布后锁定，玩家即可购票。确认发布？
+- `openTopicDetail`
+- `openModePicker`
+- `switchEditorPage`
+- `openCastSheet`
+- `onCastSwitch`
+- `onTapPrimaryStarter`
+- `startClubPlaceCapture`
+- `removePendingMaterial`: says 删除这个素材？ / 素材尚未进入正式章节，删除后无法恢复。
+- `editPendingMaterial`
+- `createChapterForPending`
+- `openStoryEditor`
+- `showEditChapter`
+- `onNodeDragChange`
+- `selectNode`
+- `pickNodePhoto`
+- `pickNodeLocation`
+- `showEditNodes`
+- `onTapAddNode`
+- `onTapAddChapter`
+- `openTopicOpening`
+- `toggleSubmitErrorWhy`
+- `closeStoryEditor`
+- `openStoryPreviewPop`
+- `openStoryMore`
+- `onStoryAdd`
+- `pickStoryCover`
+- `removeStoryCover`
+- `onStoryGripTap`
+- `onStoryRichTap`
+- `removeStoryText`: says 删除这段文字？ / 前后的文字块会保持原样，不会自动合并。
+- `onStoryLineSpeakerTap`
+- `toggleStoryLineRecord`
+- `playStoryLineAudio`
+- `clearStoryLineAudio`
+- `removeStoryMedia`
+- `fillStoryGalleryCell`
+- `openStoryBranch`
+- `uploadStoryAudio`
+- `onPreviewStoryAudio`
+- `removeStoryDreamImage`
+- `addStoryDreamImage`
+- `editStoryNode`
+- `noop`
+- `removeStoryNode`: says 确认删除节点 / 删除后 5 秒内可以撤销，过后不可恢复。
+- `onStoryTailTap`
+- `closeStoryPreviewPop`
+- `onStoryPreviewStage`
+- `onStoryPreviewLook`
+- `onStoryPreviewPalette`
+- `undoStoryStep`
+- `closeStorySheet`
+- `onStorySpeakerPick`
+- `onStoryGalleryLayout`
+- `removeStoryBranchOption`
+- `onStoryBranchTo`
+- `onStoryBranchTrust`
+- `addStoryBranchOption`
+- `undoPendingRemoval`
+- `undoPageStep`
+- `switchViewMode`
+- `openStoryPreview`
+- `saveServerDraft`
+- `backToNodeDetail`
+- `cancelPopChapter`
+- `confirmNode`
+- `onCopyBoundTemplate`: calls /api/template/author-myinfo, /api/template/draft
+- `onEditBoundTemplate`: opens navigateTo /pages/publish/temp/index
+- `removeNodePhoto`
+- `uploadAddressPic`
+- `onFeVisitCheck`
+- `deleteNode`: says 确认删除 / 节点会移到待编排区，5 秒内可以撤销。
+- `selectTemp`
+- `onCreateGame`
+- `confirmTemp`
+- `toggleRouteMappingRow`
+- `cancelChapter`
+- `confirmChapter`
+- `onChapterCompleteAll`
+- `onChapterRationToggle`
+- `removeChapterCost`
+- `removeChapterExclusiveGroup`
+- `toggleChapterExclusiveNode`
+- `addChapterExclusiveGroup`
+- `uploadChapterAudio`
+- `onPreviewChapterAudio`
+- `clearChapterAudio`
+- `uploadChapterVideo`
+- `clearChapterVideo`
+- `onChapterAtmosphereSelect`
+- `openInitialState`
+- `openChapterBackpack`
+- `openChapterEggs`
+- `onChapterHostUnlock`
+- `onChapterEndingToggle`
+- `onChapterRecruitToggleChange`
+- `onChapterAllowedCategoryToggle`
+- `onChapterTermsModeChange`
+- `deleteChapter`: says 确认删除章节 / 删除后 5 秒内可以撤销。
+- `locatePublishIssue`
+- `onPreviewEdit`
+- `onPreviewLockedTap`
+- `onPreviewClubPool`
+- `onPreviewMerchantRecruit`
+- `onPreviewLookStyle`
+- `onPreviewLookPalette`
+- `openStoryPop`
+- `closePublishCheck`
+- `confirmPublishCheck`
+- `closeStoryPop`
+- `onStartDateChange`
+- `onStartTimePickerChange`
+- `onTicketPickerDateChange`
+- `onTicketPickerTimeChange`
+- `onEndDateChange`
+- `onEndTimePickerChange`
+- `closeModePicker`
+- `confirmModePicker`
+- `onPickMode`
+- `closePlayWindow`
+- `closeValueEditor`
+- `saveValueEditor`
+- `onValueField`
+- `onValueLinkSwitch`
+- `removeValue`
+- `closeThoughts`
+- `removeThought`: calls /api/topic/attribute-binding, /api/topic/v2/update, /api/topic/v2/create, /api/topic/update, /api/topic/create, /api/topic/author-saved-detail; opens navigateTo /pages/publish/temp/index; says 这次还没有发布出去 / 发布结果待确认 / 本次发布未成功 / 草稿已保存，但还没有发布
+- `saveThoughts`
+- `closeInitialState`
+- `saveInitialState`
+- `removeCarry`
+- `openCarryPicker`
+- `addInitialState`
+- `closeCarryPicker`
+- `confirmCarryPicker`
+- `onCarryCreateOpen`
+- `onCarryKind`
+- `createCarryKey`
+- `retryCarryPicker`
+- `onCarryToggle`
+
+## State branches
+- creatorLoginRequired
+- editingTopicId  and  not editLoaded
+- editLoading
+- editorPage === 1  and  viewMode === 'map'
+- fePricing.show
+- fePricing.hint
+- editorPage === 1
+- errors.name
+- themeSaveLabel
+- topicDetailMissing
+- operationScope not == 'MERCHANT'
+- ticketMissing.total
+- editorPage === 1  and  formData.productType === 1  and  editScope not == 'WHITELIST'
+- castCard.count
+- item.img
+- editingTopicId
+- formData.chapters.length === 0
+- starterAction
+- creationAnchor === 'place'
+- pendingMaterials.length
+- item.imgUrl
+- pendingMaterialStates[item._localId]
+- formData.chapters.length
+- chapter.ending
+- formData.productType === 2  and  chapter.recruitEnabled === 1
+- chapter.maxMerchant > 0
+- chapterStates[chapterIndex]
+- chapterStates[chapterIndex].storyRequired  or  chapterStates[chapterIndex].storyDone
+- chapterStates[chapterIndex].nodesMissingCoords
+- chapterStates[chapterIndex].gameplayPending
+
+## List fields
+- `name`, `price`, `color`, `img`, `initial`, `_localId`, `imgUrl`, `kind`, `label`, `icon`, `key`, `on`, `value`, `sw`, `cls`, `n`, `cells`, `id`, `title`, `_reviewing`, `className`, `note`, `categoryName`, `field`, `where`, `k`, `v`, `target`, `locked`, `reason`, `fixed`, `display`, `kindText`, `min`, `max`, `index`, `invalidInitial`, `type`, `example`, `added`
+
+## Visible copy
+- 登录后创建主题
+- {{editLoadIsAccess ? '当前请求无法读取主题' : '这份主题加载失败'}}
+- 这次还没有保存
+- 名称
+- 地点
+- 玩法
+- 玩法模板
+- 到达与引导
+- 下一站
+- 照片
+- 公共模板加载失败
+- 我的模板加载失败
+- 去往
+- 选择开始时间
+- {{ticketTimePicker.title || '选择时间'}}
+- 选择结束时间
+- 可玩时段
+- 开局值超出当前范围，请修改后完成
+- 重新加载
+- 开售票价
+- 发布
+- 主题详情
+- 模式
+- 票务
+- 票务设置
+- 编辑
+- 角色
+- 章节
+- 还没有章节
+- 录入地点
+- 待编排区
+- 继续录入地点
+- 地点已配置 · 待归章
+- 待选地点 · 不能发布
+- 补内容
+- 结局
+- 已开放承接
+- 名额不限
+- 未开放商家承接
+- 编辑故事流
+
+## Navigation
+- switchTab /pages/template/index
+- redirectTo /pages/publish/fabu/index
+- navigateTo /pages/publish/fabu/index
+- navigateTo /pages/publish/temp/index
+
+## API
+- /api/topic/author-edit-detail
+- /api/category/list
+- /api/club/my
+- /api/user/info
+- /api/ai/safety/precheck
+- /api/topic/attribute-binding
+- /api/topic/v2/update
+- /api/topic/v2/create
+- /api/topic/update
+- /api/topic/create
+- /api/topic/author-saved-detail
+- /api/topic/publish-draft
+- /api/template/adoption-source
+- /api/template/adopt-draft
+- /api/template/adoption-receipt
+- /api/template/adoption-detail
+- /api/template/author-myinfo
+- /api/template/draft
+- /api/template/list
+- /api/template/my-list
+- /api/topic/publish-check
