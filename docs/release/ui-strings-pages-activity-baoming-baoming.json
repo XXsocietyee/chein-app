@@ -397,8 +397,8 @@
     },
     {
       "key": "registration.waitlist.cancel",
-      "en": "Leave waitlist and release any offer",
-      "zh-Hans": "退出候补并放弃已获名额",
+      "en": "Leave the queue",
+      "zh-Hans": "退出候补",
       "accessibilityIdentifier": "registration.waitlist.cancel"
     },
     {
@@ -454,8 +454,8 @@
     },
     {
       "key": "registration.waitlist.loading",
-      "en": "Checking waitlist…",
-      "zh-Hans": "正在查询候补…"
+      "en": "Reading waitlist status…",
+      "zh-Hans": "正在读取候补状态…"
     },
     {
       "key": "registration.waitlist.noAutoPayment",
@@ -480,8 +480,8 @@
     },
     {
       "key": "registration.waitlist.refresh",
-      "en": "Refresh waitlist status",
-      "zh-Hans": "刷新候补状态",
+      "en": "Refresh status",
+      "zh-Hans": "刷新状态",
       "accessibilityIdentifier": "registration.waitlist.refresh"
     },
     {
@@ -512,8 +512,8 @@
     },
     {
       "key": "registration.waitlist.title",
-      "en": "Waitlist",
-      "zh-Hans": "候补"
+      "en": "Waitlist status",
+      "zh-Hans": "候补状态"
     },
     {
       "key": "registration.waitlist.unavailable",

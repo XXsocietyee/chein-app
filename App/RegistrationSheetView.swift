@@ -1009,6 +1009,10 @@ struct RegistrationSheetView: View {
                     if flow.waitlistOutcomeUnknown { Text("registration.waitlist.unknown").foregroundStyle(.secondary) }
                     if let status = flow.waitlistStatus {
                         Text(LocalizedStringKey("registration.waitlist.state." + status.state.rawValue))
+                        // MP baoming.wxml:247-268: each live state carries one explanatory line under its title.
+                        if RegistrationWaitlistCardCopy.hasDetail(status.state) {
+                            Text(LocalizedStringKey("registration.waitlist.detail." + status.state.rawValue)).foregroundStyle(.secondary)
+                        }
                         if status.eligibility != .eligible {
                             Text(LocalizedStringKey("registration.waitlist.eligibility." + status.eligibility.rawValue)).foregroundStyle(.secondary)
                         }
@@ -1052,14 +1056,28 @@ struct RegistrationSheetView: View {
                             .accessibilityIdentifier("registration.waitlist.refresh")
                     }
                     if flow.canJoinWaitlist {
-                        CYPillButton("registration.waitlist.join", style: .secondary) { Task { await flow.joinWaitlist() } }
-                            .accessibilityIdentifier("registration.waitlist.join")
+                        // MP baoming.wxml:278: 重新加入候补 after leaving or an expired hold, 加入候补 otherwise.
+                        if RegistrationWaitlistCardCopy.isRejoin(flow.waitlistStatus?.state) {
+                            CYPillButton("registration.waitlist.rejoin", style: .secondary) { Task { await flow.joinWaitlist() } }
+                                .accessibilityIdentifier("registration.waitlist.join")
+                        } else {
+                            CYPillButton("registration.waitlist.join", style: .secondary) { Task { await flow.joinWaitlist() } }
+                                .accessibilityIdentifier("registration.waitlist.join")
+                        }
                     }
                     if flow.canCancelWaitlist {
-                        Button("registration.waitlist.cancel", role: .destructive) {
-                            if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
+                        // MP baoming.wxml:250/257: 放弃名额 while a place is held, 退出候补 while queued; same review dialog.
+                        if flow.waitlistStatus?.state == .offered {
+                            Button("registration.waitlist.releaseOffer", role: .destructive) {
+                                if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
+                            }
+                                .accessibilityIdentifier("registration.waitlist.cancel")
+                        } else {
+                            Button("registration.waitlist.cancel", role: .destructive) {
+                                if flow.prepareWaitlistCancellation() { showingWaitlistCancellation = true }
+                            }
+                                .accessibilityIdentifier("registration.waitlist.cancel")
                         }
-                            .accessibilityIdentifier("registration.waitlist.cancel")
                     }
                 }
             } header: { Text("registration.waitlist.title") } footer: { Text("registration.waitlist.noAutoPayment") }
@@ -1683,5 +1701,20 @@ private struct RegistrationSelectionHaptics<T: Equatable, P: Equatable>: ViewMod
     private static func userChange<V: Equatable>(_ old: V?, _ new: V?) -> Bool {
         guard let old, let new else { return false }
         return old != new
+    }
+}
+
+/// MP `pages/activity/baoming/baoming.wxml:243-280` waitlist card copy rules.
+enum RegistrationWaitlistCardCopy {
+    /// States whose MP block has a second explanatory line.
+    static func hasDetail(_ state: RegistrationWaitlistState) -> Bool {
+        switch state {
+        case .offered, .waiting, .claimed, .converted: return true
+        default: return false
+        }
+    }
+    /// MP shows 重新加入候补 for CANCELLED / EXPIRED.
+    static func isRejoin(_ state: RegistrationWaitlistState?) -> Bool {
+        state == .cancelled || state == .expired
     }
 }
