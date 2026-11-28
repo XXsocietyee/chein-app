@@ -21,7 +21,7 @@ struct ClubTabTagLine: View {
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(ClubR1WrapLayout(spacing: 6))
+            : AnyLayout(ClubTabTagFlowLayout(spacing: 6))
         return layout {
             if let key = level.key { Label(LocalizedStringKey(key), systemImage: "star") }
             else if let fallback = level.fallback { Label(fallback, systemImage: "star") }
@@ -36,6 +36,77 @@ struct ClubTabTagLine: View {
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
+    }
+}
+
+/// Sweep f2154c521 en-d4-directory: the shared wrap layout answered an infinite width probe with an infinite width, so
+/// the 查找俱乐部 row HStack came apart (logo, tags and Apply on separate lines). This flow layout reports only the
+/// width it uses, treats nil / infinite proposals as one line, and caps a tag wider than the row at the row width.
+struct ClubTabTagFlowLayout: Layout {
+    var spacing: CGFloat = 6
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let limit = Self.limit(proposal.width)
+        let rows = Self.rows(subviews: subviews, limit: limit, spacing: spacing)
+        var height: CGFloat = 0
+        var widest: CGFloat = 0
+        for (index, row) in rows.enumerated() {
+            height += row.height + (index > 0 ? spacing : 0)
+            widest = max(widest, row.width)
+        }
+        return CGSize(width: min(widest, limit), height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let rows = Self.rows(subviews: subviews, limit: bounds.width, spacing: spacing)
+        var y = bounds.minY
+        for row in rows {
+            var x = bounds.minX
+            for item in row.items {
+                let width = min(item.size.width, bounds.width)
+                subviews[item.index].place(
+                    at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2),
+                    proposal: ProposedViewSize(width: width, height: item.size.height)
+                )
+                x += width + spacing
+            }
+            y += row.height + spacing
+        }
+    }
+
+    private struct Item {
+        let index: Int
+        let size: CGSize
+    }
+
+    private struct Row {
+        var items: [Item] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private static func limit(_ width: CGFloat?) -> CGFloat {
+        guard let width, width.isFinite else { return .greatestFiniteMagnitude }
+        return max(width, 0)
+    }
+
+    private static func rows(subviews: Subviews, limit: CGFloat, spacing: CGFloat) -> [Row] {
+        var rows: [Row] = []
+        var current = Row()
+        for index in subviews.indices {
+            let size = subviews[index].sizeThatFits(.unspecified)
+            let width = min(size.width, limit)
+            let next = current.items.isEmpty ? width : current.width + spacing + width
+            if !current.items.isEmpty, next > limit {
+                rows.append(current)
+                current = Row()
+            }
+            current.width = current.items.isEmpty ? width : current.width + spacing + width
+            current.height = max(current.height, size.height)
+            current.items.append(Item(index: index, size: CGSize(width: width, height: size.height)))
+        }
+        if !current.items.isEmpty { rows.append(current) }
+        return rows
     }
 }
 
