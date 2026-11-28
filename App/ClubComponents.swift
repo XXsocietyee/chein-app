@@ -199,7 +199,7 @@ struct E3FollowButton: View {
             HStack(spacing: 4) {
                 if state == .following || state == .mutual { Image(systemName: state == .mutual ? "arrow.left.arrow.right" : "checkmark") }
                 if state == .requested { Image(systemName: "clock") }
-                Text(verbatim: title).lineLimit(1).minimumScaleFactor(0.8)
+                Text(verbatim: title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
         }
     }
