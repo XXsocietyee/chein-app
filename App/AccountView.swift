@@ -60,6 +60,13 @@ import SwiftUI
                                           // MP onPrimaryCta (self player) = goRoam.
                                           onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } },
                                           moreMenu: AnyView(mineMoreMenu))
+                // P44 (20:40 sweep): records (distance · walks · stamps) and the badge row above the tabs; MP sections unchanged.
+                MemberRecordsSection(roam: session.roamExperienceReader,
+                                     album: session.roamAlbumMetadataReader,
+                                     badgeWall: session.profileReader, refreshToken: memberRefreshToken,
+                                     onOpenStamps: session.roamExperienceReader.isConfigured || session.roamAlbumMetadataReader.isConfigured ? { showsPassportStamps = true } : nil,
+                                     onOpenBadges: { showsPassportBadges = true },
+                                     onStartExplore: onOpenGuideDestination.map { open in { open(.roam) } })
                 // mp-mine r3: MP cy-profile tabs under the action row — 项目 · 帖文 · 成就 · 关于 (wxml TAB · 项目; 我的 is the page title);
                 // a system segmented picker, as on the public profile (SocialPublicProfileView).
                 Section {

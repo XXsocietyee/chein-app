@@ -215,6 +215,7 @@
         "MasterReleaseSignoffDashboardViewTests",
         "MemberAssetsBalanceFoldTests",
         "MemberBenefitsReadOwnerTests",
+        "MemberRecordsBadgeRowTests",
         "MerchantAcceptedProjectEntryTests",
         "MerchantAftercareDecisionChangeTests",
         "MerchantAftercareDraftReturnTests",

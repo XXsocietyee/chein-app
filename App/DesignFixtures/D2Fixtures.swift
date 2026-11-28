@@ -96,6 +96,14 @@ struct D2InboxStateFixture: View {
         let stored = AccountMineTab(rawValue: UserDefaults.standard.string(forKey: "d2MeTab") ?? "")
         _tab = State(initialValue: initialTab ?? stored ?? .mine)
     }
+    /// Same bilingual badges as `e5b-badge-wall`: three earned, then the next locked one with its condition.
+    private var recordBadges: [MemberRecordsBadge] {
+        [MemberRecordsBadge(id: "identity.0", name: ChannelCopy.text("夜猫子", "Night Owl", locale: locale), iconURL: "", locked: false),
+         MemberRecordsBadge(id: "identity.1", name: ChannelCopy.text("第一枚印章", "First Stamp", locale: locale), iconURL: "", locked: false),
+         MemberRecordsBadge(id: "identity.2", name: ChannelCopy.text("菜场常客", "Market Regular", locale: locale), iconURL: "", locked: false),
+         MemberRecordsBadge(id: "locked.3", name: ChannelCopy.text("十处打卡", "Ten Spots", locale: locale), iconURL: "", locked: true,
+                            hint: ChannelCopy.text("在 10 个地点打卡", "Check in at 10 spots", locale: locale))]
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -105,6 +113,9 @@ struct D2InboxStateFixture: View {
                                               Button {} label: { Label("social.profile", systemImage: "person.crop.rectangle") }
                                               Button {} label: { Label("profile.edit.title", systemImage: "pencil") }
                                           }))
+                // P44 (20:40 sweep): the same records + badge rows AccountView draws above the tabs.
+                MemberRecordsContent(values: MemberRecordsValues(kilometers: 12.4, walks: 5, stamps: 3), badges: recordBadges,
+                                     badgeCollected: 3, badgeTotal: 6, onOpenStamps: {}, onOpenBadges: {}, onStartExplore: {})
                 Section {
                     Picker(selection: $tab) {
                         ForEach(tabs, id: \.self) { item in Text(item.titleKey).tag(item) }
