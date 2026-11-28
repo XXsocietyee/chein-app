@@ -123,11 +123,11 @@ struct CYCollectedLockedSummary: View {
     @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            line(collected, ChannelCopy.text("已收集", "Collected", locale: locale), symbol: "checkmark.seal.fill")
+            line(collected, ChannelCopy.text("已收集", "Unlocked", locale: locale), symbol: "checkmark.seal.fill")
             line(locked, ChannelCopy.text("未解锁", "Locked", locale: locale), symbol: "lock.fill")
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: ChannelCopy.text("已收集 \(collected) 枚，未解锁 \(locked) 枚", "\(collected) collected, \(locked) locked", locale: locale)))
+        .accessibilityLabel(Text(verbatim: ChannelCopy.text("已收集 \(collected) 枚，未解锁 \(locked) 枚", "\(collected) unlocked, \(locked) locked", locale: locale)))
     }
     private func line(_ n: Int, _ label: String, symbol: String) -> some View {
         LabeledContent {
