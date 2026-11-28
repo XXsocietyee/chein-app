@@ -365,7 +365,7 @@ enum OfficialEventStatusStyle {
     /// System colour for the status symbol: accent for 报名中, green for 进行中, secondary otherwise.
     static func color(_ status: Int?) -> Color {
         switch status {
-        case 2: return .accentColor
+        case 2: return CYColor.brand
         case 3: return .green
         default: return .secondary
         }

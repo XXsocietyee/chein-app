@@ -220,7 +220,7 @@ import SwiftUI
                                     .foregroundStyle(selected ? Color.white : (cell.inMonth ? Color.primary : Color.secondary))
                                     .frame(minWidth: daySide, minHeight: daySide)
                                     .fixedSize(horizontal: false, vertical: true)
-                                    .background(selected ? Color.accentColor : Color.clear, in: Circle())
+                                    .background(selected ? CYColor.brand : Color.clear, in: Circle())
                                 Circle()
                                     .fill(cell.events.isEmpty ? Color.clear : Color.secondary)
                                     .frame(width: 5, height: 5)

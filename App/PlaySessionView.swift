@@ -47,7 +47,7 @@ struct PlaySessionView: View {
         .privacySensitive()
         .cyDomainScreen(.player)
         .cyPushedChrome(domain: .player)
-        .tint(Color.accentColor)
+        .tint(CYColor.brand)
         .appNavigationTitle(key: model.visibleSnapshot?.result.mode == 2 ? "playFree.title" : "play.title")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

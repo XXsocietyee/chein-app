@@ -93,7 +93,7 @@ public struct ClubGapCoopPoolSection: View {
                             Spacer()
                             Text(verbatim: item.stateText)
                                 .font(.subheadline)
-                                .foregroundStyle(item.isTaken ? Color.secondary : Color.accentColor)
+                                .foregroundStyle(item.isTaken ? Color.secondary : CYColor.brand)
                         }
                         if let nick = item.merchantNick, !nick.isEmpty {
                             Text("club.coopPool.publishedBy \(nick)")

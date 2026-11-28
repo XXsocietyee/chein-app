@@ -208,7 +208,7 @@ extension EnvironmentValues {
                                     if !ProjectNodePlaceSelection.permits(row) { Text("projectPlace.invalidResult", tableName: "ProjectNodePlacePicker").font(.footnote).foregroundStyle(.secondary) }
                                 }
                                 Spacer()
-                                if controller.selected == row { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                                if controller.selected == row { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
                             }
                         }.frame(minHeight: 44).padding(.vertical, 4)
                             .disabled(!ProjectNodePlaceSelection.permits(row))

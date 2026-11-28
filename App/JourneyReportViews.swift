@@ -552,7 +552,7 @@ struct JourneyReportView: View {
                     if let result = report.result {
                         Label { Text(result.label) } icon: { Image(systemName: result.win ? "trophy.fill" : "flag.checkered") }
                             .font(.headline)
-                            .foregroundStyle(result.win ? Color.accentColor : Color.primary)
+                            .foregroundStyle(result.win ? CYColor.brand : Color.primary)
                     }
                     // mp-journey r3 (MP report wxml:17-21): always the three MP tiles 完成节点 · 用时 · 解谜分;
                     // an unread value is a muted "—" and an unscored run says 本局不计分 inside its own tile.
@@ -1079,12 +1079,12 @@ struct JourneySettleView: View {
                 .resizable()
                 .scaledToFit()
                 .frame(width: min(sealSize, 160), height: min(sealSize, 160))
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(CYColor.brand)
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
                 .symbolEffect(.bounce, value: reduceMotion ? false : sealSuccess)
                 .accessibilityHidden(true)
             if let result = report.result {
-                Text(result.label).font(.headline).foregroundStyle(Color.accentColor)
+                Text(result.label).font(.headline).foregroundStyle(CYColor.brand)
                     .settleRise(overviewOn, 0, skipped: skipped, reduceMotion: reduceMotion)
             }
             (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun")).cyText(.pageTitle).multilineTextAlignment(.center)
@@ -1214,7 +1214,7 @@ struct JourneySettleView: View {
                         }
                         // N-JOURNEY-3 (r10): system bordered capsule buttons; selected = accent tint + checkmark.
                         .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-                        .tint(on ? Color.accentColor : Color.secondary)
+                        .tint(on ? CYColor.brand : Color.secondary)
                         .accessibilityAddTraits(on ? [.isSelected] : [])
                         .accessibilityIdentifier("journeySettle.tag.\(index)")
                     }

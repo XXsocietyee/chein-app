@@ -199,7 +199,7 @@ public enum CYToastTone: Sendable, Hashable {
         case .info: return .secondary
         case .success: return .green
         case .warning: return .orange
-        case .undoable: return .accentColor
+        case .undoable: return CYColor.brand
         }
     }
 }

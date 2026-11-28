@@ -383,7 +383,7 @@ struct RoamEntryCover: View {
             Text("roam.w208.entry.teamMembers \(team.joinedCount) \(team.maxMembers)").cyText(.meta).foregroundStyle(.secondary)
             // Source: 申请加入 once the viewer holds this activity's ticket, otherwise 报名后申请.
             Text(LocalizedStringKey(card.registered ? "roam.w208.entry.apply" : "roam.w208.entry.applyAfterRegister"))
-                .cyText(.meta, weight: .bold).foregroundStyle(card.registered ? Color.accentColor : Color.secondary)
+                .cyText(.meta, weight: .bold).foregroundStyle(card.registered ? CYColor.brand : Color.secondary)
         }
         if team.canApply, let teamDestination {
             NavigationLink { teamDestination(team.teamID) } label: { label }.accessibilityIdentifier("roam.home.sheet.team.\(team.teamID.rawValue)")

@@ -26,15 +26,15 @@ struct RoamRouteThumbView: View {
         let line = coordinates
         let places = placeCoordinates
         return Map(initialPosition: .region(region), interactionModes: []) {
-            MapPolyline(coordinates: line).stroke(Color.accentColor, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            MapPolyline(coordinates: line).stroke(CYColor.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
             ForEach(Array(places.enumerated()), id: \.offset) { _, place in
                 Annotation("", coordinate: place) { RoamRouteThumbDot(filled: true, size: 7, tint: .orange) }
             }
             if let first = line.first {
-                Annotation("", coordinate: first) { RoamRouteThumbDot(filled: false, size: 10, tint: .accentColor) }
+                Annotation("", coordinate: first) { RoamRouteThumbDot(filled: false, size: 10, tint: CYColor.brand) }
             }
             if let last = line.last {
-                Annotation("", coordinate: last) { RoamRouteThumbDot(filled: true, size: 10, tint: .accentColor) }
+                Annotation("", coordinate: last) { RoamRouteThumbDot(filled: true, size: 10, tint: CYColor.brand) }
             }
         }
         .mapStyle(.standard(pointsOfInterest: .excludingAll))

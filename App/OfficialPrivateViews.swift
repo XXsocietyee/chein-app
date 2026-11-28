@@ -98,7 +98,7 @@ import SwiftUI
     private func inviteStatus(_ row: OfficialPartyInvite) -> some View {
         Text(LocalizedStringKey(row.sourceStatusKey))
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(row.status == "INVITED" ? Color.accentColor : Color.secondary)
+            .foregroundStyle(row.status == "INVITED" ? CYColor.brand : Color.secondary)
     }
     private func cityText(_ row: OfficialPartyInvite) -> Text {
         // A null city is a nationwide event in the source, not a missing value.

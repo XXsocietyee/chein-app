@@ -501,7 +501,7 @@ struct RoamPrivatePageScope: Hashable {
             HStack {
                 ForEach(options) { option in
                     Button { unlockDate = option.date; custom = false } label: { Text(presetKey(option.preset)) }
-                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? Color.accentColor : Color.secondary)
+                        .buttonStyle(.bordered).tint(!custom && unlockDate == option.date ? CYColor.brand : Color.secondary)
                         .accessibilityAddTraits(!custom && unlockDate == option.date ? .isSelected : [])
                         .accessibilityIdentifier("roam.capsule.unlock.\(option.preset.rawValue)")
                 }

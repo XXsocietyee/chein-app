@@ -236,7 +236,7 @@ extension View {
 /// The symbol is picked by the plan's position (short → long). Reduce Motion: the symbol swaps without the effect.
 struct MotionR2PlanSymbol: View {
     let index: Int
-    var tint: Color = .accentColor
+    var tint: Color = CYColor.brand
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let symbols: [String] = ["leaf.fill", "flame.fill", "star.fill", "crown.fill"]

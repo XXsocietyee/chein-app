@@ -124,7 +124,7 @@ struct MotionR2RewardReveal: View {
     let title: String
     var subtitle: String? = nil
     var systemImage: String = "rosette"
-    var tint: Color = .accentColor
+    var tint: Color = CYColor.brand
     var onRevealed: (() -> Void)? = nil
     @State private var spin: Double = 0
     @State private var revealed = false

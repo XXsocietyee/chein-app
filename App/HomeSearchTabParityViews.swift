@@ -582,7 +582,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         .font(.footnote.weight(.semibold))
                 }
                 .buttonStyle(.bordered)
-                .tint(state.mode == .consumer ? Color.accentColor : .secondary)
+                .tint(state.mode == .consumer ? CYColor.brand : .secondary)
                 .accessibilityIdentifier("rootTabBar.mode.consumer")
 
                 if canSwitchToMerchant || state.mode == .merchant {
@@ -593,7 +593,7 @@ struct MerchantRootModeSwitchBannerView: View {
                             .font(.footnote.weight(.semibold))
                     }
                     .buttonStyle(.bordered)
-                    .tint(state.mode == .merchant ? Color.accentColor : .secondary)
+                    .tint(state.mode == .merchant ? CYColor.brand : .secondary)
                     .accessibilityIdentifier("rootTabBar.mode.merchant")
                 }
                 Spacer()
@@ -615,7 +615,7 @@ struct MerchantRootModeSwitchBannerView: View {
                         .padding(.vertical, 6)
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .foregroundStyle(isSelected ? CYColor.brand : .secondary)
                     .accessibilityIdentifier("rootTabBar.tab.\(state.mode.rawValue).\(descriptor.index)")
                 }
             }

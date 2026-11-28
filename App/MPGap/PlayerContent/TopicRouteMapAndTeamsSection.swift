@@ -59,12 +59,12 @@ public struct TopicRouteMapAndTeamsSection: View {
                         MapPolyline(coordinates: pins.map {
                             CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude)
                         })
-                        .stroke(Color.accentColor, lineWidth: 3)
+                        .stroke(CYColor.brand, lineWidth: 3)
                     }
                     ForEach(pins) { pin in
                         Marker(pin.name, monogram: Text(verbatim: "\(pin.sequence)"),
                                coordinate: CLLocationCoordinate2D(latitude: pin.latitude, longitude: pin.longitude))
-                            .tint(pin.isCompleted ? Color.green : Color.accentColor)
+                            .tint(pin.isCompleted ? Color.green : CYColor.brand)
                             .tag(pin.id)
                     }
                 }

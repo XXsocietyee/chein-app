@@ -474,7 +474,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
     private func rowBody(_ row: ClubInlineLeaderboardModel.Row) -> some View {
         HStack(spacing: 12) {
             Text(row.rank, format: .number).font(.headline).monospacedDigit()
-                .foregroundStyle(row.rank <= 3 ? Color.accentColor : Color.secondary)
+                .foregroundStyle(row.rank <= 3 ? CYColor.brand : Color.secondary)
                 .frame(minWidth: 24)
                 .accessibilityLabel(Text("mp.report.rank \(row.rank)"))
             ClubMPAvatar(url: row.avatar.flatMap(URL.init(string:)), name: row.nickname, size: .sm)

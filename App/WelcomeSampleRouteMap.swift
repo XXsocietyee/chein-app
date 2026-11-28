@@ -31,7 +31,7 @@ struct WelcomeSampleRouteMap: View {
                 MapPolyline(coordinates: Self.route)
                     .stroke(Color.secondary, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [6, 5]))
                 MapPolyline(coordinates: NativeR2RoutePath.prefix(Self.route, progress: draw.progress))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
                 if let start = Self.route.first {
                     Marker("nativeR2.shell.welcome.sampleRoute.start", systemImage: "figure.walk", coordinate: start)
                 }

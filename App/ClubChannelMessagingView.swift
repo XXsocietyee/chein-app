@@ -504,7 +504,7 @@ public struct ClubChannelMessagingView: View {
                         .cyWrapText()
                 } icon: {
                     Image(systemName: channel.symbolName)
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(isSelected ? CYColor.brand : Color.secondary)
                 }
                 .foregroundStyle(.primary)
                 Spacer()

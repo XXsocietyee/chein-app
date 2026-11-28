@@ -127,7 +127,7 @@ struct RouteActionPageReadRequest {
         .privacySensitive()
         .cyHeroScreen()
         .cyPushedChrome(domain: .player)
-        .tint(Color.accentColor)
+        .tint(CYColor.brand)
         .accessibilityIdentifier("playRoute.screen")
         .navigationDestination(item: $selected) { choice in
             let nodeID = choice.nodeID(in: model)
@@ -380,7 +380,7 @@ struct RouteActionPageReadRequest {
         return Map(position: $cameraPosition, interactionModes: [.pan, .zoom]) {
             ForEach(presentation.segments) { segment in
                 MapPolyline(coordinates: [coordinate(segment.start), coordinate(segment.end)])
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
             }
             ForEach(presentation.mappedStops) { stop in
                 if let location = stop.coordinate {

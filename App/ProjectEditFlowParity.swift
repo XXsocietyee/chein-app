@@ -171,7 +171,7 @@ extension EnvironmentValues {
                                     .overlay(alignment: .bottomTrailing) {
                                         if form.presetID == preset.id {
                                             Image(systemName: "checkmark.circle.fill")
-                                                .foregroundStyle(.white, Color.accentColor)
+                                                .foregroundStyle(.white, CYColor.brand)
                                                 .accessibilityHidden(true)
                                         }
                                     }

@@ -282,7 +282,7 @@ struct ProjectEditCastMemberEditor: View {
                         .foregroundStyle(recorder.isRecording ? CYColor.dangerText : Color.primary)
                 } icon: {
                     Image(systemName: recorder.isRecording ? "stop.circle.fill" : "mic")
-                        .foregroundStyle(recorder.isRecording ? CYColor.dangerText : Color.accentColor)
+                        .foregroundStyle(recorder.isRecording ? CYColor.dangerText : CYColor.brand)
                         .symbolEffect(.pulse, isActive: recorder.isRecording)
                 }
                 Spacer(minLength: CYSpacing.xs)

@@ -288,7 +288,7 @@ struct CYStepProgressHeader: View {
     private let identifier: String
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    init(_ title: Text, systemImage: String, done: Int, total: Int, tint: Color = .accentColor, identifier: String = "cy.steps.header") {
+    init(_ title: Text, systemImage: String, done: Int, total: Int, tint: Color = CYColor.brand, identifier: String = "cy.steps.header") {
         self.title = title
         self.systemImage = systemImage
         self.done = max(0, min(done, total))

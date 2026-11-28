@@ -200,7 +200,7 @@ public struct UltimateReleaseReadinessExecutiveSummaryView: View {
                                 .accessibilityIdentifier("ultimateExecutiveSummary.card.\(card.id).title")
                             Text(verbatim: card.primaryValueText)
                                 .font(.caption.monospaced().weight(.bold))
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(CYColor.brand)
                                 .accessibilityIdentifier("ultimateExecutiveSummary.card.\(card.id).value")
                         }
                         Text(verbatim: card.detailSummary)

@@ -415,7 +415,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                         Button { showShare = false; selectedMedal = medal } label: {
                             HStack(spacing: CYSpacing.md) {
                                 // N-RHIST (r10): SF Symbol in the semantic accent, no drawn hexagon.
-                                Image(systemName: "star.fill").font(.title3).foregroundStyle(Color.accentColor)
+                                Image(systemName: "star.fill").font(.title3).foregroundStyle(CYColor.brand)
                                     .frame(width: 32).accessibilityHidden(true)
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: medal.card.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)

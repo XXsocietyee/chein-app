@@ -120,7 +120,7 @@ struct ActiveSessionMiniBar: View {
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.tint)
                         .frame(width: min(tileSide, 52), height: min(tileSide, 52))
-                        .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                        .background(CYColor.brand.opacity(0.15), in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         title

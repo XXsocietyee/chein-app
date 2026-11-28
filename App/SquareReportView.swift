@@ -147,7 +147,7 @@ extension EnvironmentValues {
                                     Spacer(minLength: 0)
                                     if reasonCode == reason.id {
                                         Image(systemName: "checkmark")
-                                            .foregroundStyle(Color.accentColor)
+                                            .foregroundStyle(CYColor.brand)
                                             .accessibilityHidden(true)
                                     }
                                 }

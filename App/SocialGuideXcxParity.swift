@@ -34,7 +34,7 @@ struct SocialGuideXcxModeRow: View {
                 Spacer(minLength: 8)
                 Text("guideXcx.go")
                     .font(.subheadline)
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(CYColor.brand)
             }
         }
         .contentShape(Rectangle())

@@ -97,7 +97,7 @@ import SwiftUI
                         .cyText(.meta)
                     }
                     .buttonStyle(.bordered)
-                    .tint(isSelected ? .accentColor : .secondary)
+                    .tint(isSelected ? CYColor.brand : .secondary)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("mapPublicLayers.toggle.\(source)")
                 }

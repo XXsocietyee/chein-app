@@ -71,7 +71,7 @@ struct TeamJoinSeatRow: View {
                     let on = index < joined
                     ZStack {
                         if on {
-                            Circle().fill(Color.accentColor.opacity(0.14))
+                            Circle().fill(CYColor.brand.opacity(0.14))
                         } else {
                             Circle().strokeBorder(Color.secondary, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
                         }

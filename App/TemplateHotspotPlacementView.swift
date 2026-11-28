@@ -176,7 +176,7 @@ import Combine
                             ForEach(Array(editor.targets.enumerated()), id: \.element.id) { index, target in
                                 if let point = target.point {
                                     Text(verbatim: String(index + 1)).font(.caption.bold()).monospacedDigit().padding(6)
-                                        .background(editor.armedID == target.id ? Color.orange : Color.accentColor, in: Circle())
+                                        .background(editor.armedID == target.id ? Color.orange : CYColor.brand, in: Circle())
                                         .foregroundStyle(.white).position(x: geometry.size.width * CGFloat(point.x), y: geometry.size.height * CGFloat(point.y))
                                         .allowsHitTesting(false).accessibilityHidden(true)
                                 }

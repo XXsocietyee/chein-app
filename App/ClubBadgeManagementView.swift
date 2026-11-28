@@ -178,7 +178,7 @@ import SwiftUI
                 } label: {
                     Label { Text("grant", tableName: "ClubBadge") } icon: { Image(systemName: "person.badge.plus") }
                 }
-                .tint(.accentColor)
+                .tint(CYColor.brand)
             }
         }
     }

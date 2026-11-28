@@ -238,7 +238,7 @@ private struct RoamPassportTrackView: View {
     var body: some View {
         let sketch = RoamRouteSketch(track: track, places: places)
         ZStack {
-            RoundedRectangle(cornerRadius: CYRadius.card).fill(Color.accentColor.opacity(0.08))
+            RoundedRectangle(cornerRadius: CYRadius.card).fill(CYColor.brand.opacity(0.08))
             if sketch.track.isEmpty { Text("roam.experience.noTrack").cyText(.meta) }
             else {
                 Canvas { context, size in
@@ -247,7 +247,7 @@ private struct RoamPassportTrackView: View {
                         let p = CGPoint(x: point.x * size.width, y: point.y * size.height)
                         if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
                     }
-                    context.stroke(path, with: .color(.accentColor), lineWidth: 3)
+                    context.stroke(path, with: .color(CYColor.brand), lineWidth: 3)
                     for point in sketch.places {
                         context.fill(Path(ellipseIn: CGRect(x: point.x * size.width - 3, y: point.y * size.height - 3, width: 6, height: 6)), with: .color(.primary))
                     }

@@ -635,7 +635,7 @@ struct HomeFeedFeaturedFacts: View {
     /// MP `v3-reco-tags` (index.wxml:111-118): Beta 试玩, the first category and the status share one tag row.
     private var tagLine: Text? {
         var parts: [Text] = []
-        if item.isBeta { parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(.accentColor)) }
+        if item.isBeta { parts.append(Text("topic.source.betaBadge").fontWeight(.semibold).foregroundColor(CYColor.brand)) }
         for name in item.featuredCategoryTags { parts.append(Text(verbatim: name)) }
         if let status = item.featuredStatusText { parts.append(Text(verbatim: status)) }
         guard var line = parts.first else { return nil }

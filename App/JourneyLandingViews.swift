@@ -107,7 +107,7 @@ struct JourneyModeTilesView: View {
                                     Text(rule.title)
                                 } icon: {
                                     Image(systemName: rule.on ? "checkmark.circle.fill" : "circle")
-                                        .foregroundStyle(rule.on ? Color.accentColor : Color.secondary)
+                                        .foregroundStyle(rule.on ? CYColor.brand : Color.secondary)
                                 }
                             }
                             .accessibilityElement(children: .combine)

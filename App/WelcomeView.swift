@@ -172,7 +172,7 @@ struct WelcomeView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: consentChecked ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(consentChecked ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(consentChecked ? CYColor.brand : Color.secondary)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
@@ -298,7 +298,7 @@ private struct WelcomeFeatureRow: View {
         HStack(alignment: .top, spacing: 16) {
             Image(systemName: systemImage)
                 .font(.title)
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(CYColor.brand)
                 .frame(width: 44)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

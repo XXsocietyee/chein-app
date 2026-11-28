@@ -1403,7 +1403,7 @@ struct RoamLiveRouteOverviewSection: View {
                         let value = CGPoint(x: point.x * size.width, y: point.y * size.height)
                         if index == 0 { path.move(to: value) } else { path.addLine(to: value) }
                     }
-                    context.stroke(path, with: .color(.accentColor), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                    context.stroke(path, with: .color(CYColor.brand), style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 }.frame(height: 180).accessibilityHidden(true)
                     .accessibilityIdentifier("roam.live.routeOverview.points")
             } else {

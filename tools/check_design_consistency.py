@@ -133,6 +133,8 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   avatar initial), outside the effect surfaces: a label, title or button word on a clean page keeps its
                   Dynamic Type size and wraps or stacks (brief 01:40 "stack, never shrink"). Fixed-size art keeps it
                   through an allowed entry with a reason
+  raw accent      `.accentColor` / `Color.accentColor` anywhere in player App/: the one accent is `CYColor.brand`
+                  (same system blue today; `.accentColor` follows the nearest `.tint` and would not follow a brand change)
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -258,6 +260,12 @@ REFRESH_NO_PULL = 'refresh no pull'
 REFRESH_GLYPH = re.compile(r'"arrow\.clockwise"')
 REFRESH_TOOLBAR = re.compile(r'\bToolbarItem\b|\.toolbar\s*\{')
 REFRESH_SCROLL = re.compile(r'\b(?:List|Form)\s*[({]|\bScrollView\b')
+RAW_ACCENT = 'raw accent'
+# One brand voice (OWNER RULE 3: a single accent `CYColor.brand`; ds-consistency run 55): 106 player sites drew in
+# `.accentColor` / `Color.accentColor` beside `CYColor.brand`. Both are system blue today (no AccentColor asset,
+# `CYDomainPalette.systemAccent`), but `.accentColor` resolves through the nearest `.tint` and would stay blue if the
+# brand colour changes. Every accent reads `CYColor.brand`.
+RAW_ACCENT_PATTERN = re.compile(r'(?<![\w.])(?:Color)?\.accentColor\b(?!\s*\()')
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -407,7 +415,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS)
+         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -819,6 +827,9 @@ def scan_file(rel, text):
                 hits.append((number, SEMANTIC_HUE, code.strip()))
             if ACCENT_RAW_HUE.search(code) and not RATING_RAW_HUE.search(code):
                 hits.append((number, ACCENT_HUE, code.strip()))
+    for number, code in lines:
+        if RAW_ACCENT_PATTERN.search(code):
+            hits.append((number, RAW_ACCENT, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

@@ -127,7 +127,7 @@ private struct MotionR2Flake {
 struct MotionR2SnowGlobe: View {
     var shakes: Int = 0
     var stirsOnShake: Bool = false
-    var tint: Color = .accentColor
+    var tint: Color = CYColor.brand
     @State private var stirredAt: Date?
     @State private var localShakes = 0
     /// Bumped once the snow has settled so the timeline re-reads `paused` and stops ticking.

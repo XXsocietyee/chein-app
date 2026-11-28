@@ -36,7 +36,7 @@ struct NativeR2RouteLeg: Identifiable {
     let legs: [NativeR2RouteLeg]
     let totalSeconds: Int
     let walkedMeters: Double
-    var tint: Color = .accentColor
+    var tint: Color = CYColor.brand
     @Environment(\.locale) private var locale
     @State private var draw = NativeR2DrawOn()
     @State private var camera: MapCameraPosition = .automatic

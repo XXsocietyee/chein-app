@@ -76,7 +76,7 @@ struct IMUnreadBadge: View {
             Text(verbatim: text)
                 .font(.subheadline.weight(.semibold)).monospacedDigit()
                 .contentTransition(.numericText())
-                .foregroundStyle(quiet ? Color.secondary : Color.accentColor)
+                .foregroundStyle(quiet ? Color.secondary : CYColor.brand)
                 .accessibilityLabel(Text("messaging.unread"))
                 .accessibilityValue(text == IMListPageReady.unknownMark ? Text("im.list.unread.unknown") : Text(verbatim: text))
                 // C5 social: drive the numericText roll when the count changes (instant under Reduce Motion).
@@ -109,7 +109,7 @@ struct IMInboxRow: View {
                 .overlay(alignment: .topTrailing) {
                     // Unread dot on the avatar; the count badge stays on the preview line.
                     if (conversation.unread ?? 0) > 0 && conversation.muted != true {
-                        Circle().fill(Color.accentColor).frame(width: 12, height: 12).offset(x: 2, y: -2)
+                        Circle().fill(CYColor.brand).frame(width: 12, height: 12).offset(x: 2, y: -2)
                     }
                 }
                 .accessibilityHidden(true)

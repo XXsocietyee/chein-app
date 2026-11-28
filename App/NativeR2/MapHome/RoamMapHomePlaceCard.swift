@@ -388,7 +388,7 @@ import QuestifyCore
             Text("roam.w208.entry.teamMembers \(team.joinedCount) \(team.maxMembers)").font(.subheadline).foregroundStyle(.secondary)
             Text(LocalizedStringKey(card.registered ? "roam.w208.entry.apply" : "roam.w208.entry.applyAfterRegister"))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(card.registered ? Color.accentColor : Color.secondary)
+                .foregroundStyle(card.registered ? CYColor.brand : Color.secondary)
         }
         if team.canApply, dependencies.nearbyTeamDestination != nil {
             Button { model.push(.team(team.teamID)) } label: { label }
