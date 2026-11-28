@@ -367198,7 +367198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Closes today at (hour)"
+            "value": "Closes at (hour, same day)"
           }
         },
         "zh-Hans": {
@@ -367215,7 +367215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal on day"
+            "value": "Reveal after (days)"
           }
         },
         "zh-Hans": {
@@ -367232,7 +367232,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal time (hour)"
+            "value": "Reveal at (hour)"
           }
         },
         "zh-Hans": {
