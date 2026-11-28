@@ -19,4 +19,14 @@ final class TemplateAdvancedGameMPCopyTests: XCTestCase {
         XCTAssertNil(TemplateAdvancedGameMPCopy.label(section: "countdown", key: "doneText"))
         XCTAssertNil(TemplateAdvancedGameMPCopy.label(section: "reaction", key: "goalMs"))
     }
+
+    func testCompassShoutAndSortUseMPCopy() {
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.prompt(section: "compass", key: "compassHint"), "templateAuthor.mp.compass.hint")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "compass", key: "compassHint"), "templateAuthor.mp.compass.hintLabel")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "shout", key: "seconds"), "templateAuthor.mp.shout.seconds")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.prompt(section: "sort", key: "items"), "templateAuthor.mp.sort.item")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "sort", key: "add"), "templateAuthor.mp.sort.add")
+        XCTAssertNil(TemplateAdvancedGameMPCopy.prompt(section: "match", key: "left"))
+        XCTAssertNil(TemplateAdvancedGameMPCopy.label(section: "compass", key: "tolerance"))
+    }
 }

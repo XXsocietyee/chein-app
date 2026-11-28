@@ -7,7 +7,7 @@ import SwiftUI
     var body: some View {
         Group {
             if game.isReasoning {
-                TemplateAuthoringField("prompt", text: binding("prompt"), multiline: true)
+                mpField("prompt", "prompt", multiline: true)
                 Text(LocalizedStringKey("playkitAuthor.instructions." + game.rawValue)).font(.footnote).foregroundStyle(.secondary)
                 if game == .sort {
                     TemplateAuthoringField("maxAttempts", text: binding("maxAttempts"))
@@ -16,20 +16,26 @@ import SwiftUI
                 else if game == .match { matchEditor }
                 else { classifyEditor }
             } else {
-                TemplateAuthoringField("kicker", text: binding("kicker"))
+                mpField("kicker", "kicker")
                 if game == .compass {
-                    TemplateAuthoringField("bearing", text: binding("bearing"))
+                    mpField("bearing", "bearing")
                     TemplateAuthoringField("tolerance", text: binding("tolerance"))
-                    TemplateAuthoringField("holdSeconds", text: binding("holdSeconds"))
-                    TemplateAuthoringField("compassHint", text: binding("hint"), multiline: true)
+                    mpField("holdSeconds", "holdSeconds")
+                    mpField("compassHint", "hint", multiline: true)
                 } else {
-                    TemplateAuthoringField("seconds", text: binding("seconds"))
+                    mpField("seconds", "seconds")
                 }
                 TemplateAuthoringField("xp", text: binding("xp"))
             }
             NavigationLink { TemplateMiniGamePreviewView(draft: model.draft.advanced, game: game) } label: { Label("playkitAuthor.preview", systemImage: "play.circle") }
                 .disabled(!model.draft.advanced.miniGameIssues(game).isEmpty)
         }
+    }
+    /// MP card copy per game (`TemplateAdvancedGameMPCopy`, mp-publish-b); `key` is the field's copy key, `storage` the wire key.
+    private func mpField(_ key: String, _ storage: String, multiline: Bool = false) -> some View {
+        TemplateAuthoringField(key, text: binding(storage), multiline: multiline,
+                               label: TemplateAdvancedGameMPCopy.label(section: section, key: key),
+                               prompt: TemplateAdvancedGameMPCopy.prompt(section: section, key: key))
     }
     private func binding(_ key: String) -> Binding<String> {
         .init(get: { model.draft.advanced.text(section, key) }, set: { model.draft.advanced.set(section, key, .string($0)) })
@@ -40,9 +46,12 @@ import SwiftUI
             let values = rows(field)
             if values.indices.contains(index) {
                 Text(verbatim: values[index].object?["id"]?.string ?? "").font(.caption.monospaced()).foregroundStyle(.secondary)
-                TextField("playkitAuthor.rowLabel", text: .init(get: {
+                TextField(text: .init(get: {
                     let current = rows(field); return current.indices.contains(index) ? current[index].object?["label"]?.string ?? "" : ""
-                }, set: { model.draft.advanced.setRow(section, field, index: index, key: "label", text: $0) }), axis: .vertical)
+                }, set: { model.draft.advanced.setRow(section, field, index: index, key: "label", text: $0) }),
+                          prompt: TemplateAdvancedGameMPCopy.prompt(section: section, key: field).map { Text(LocalizedStringKey($0)) }, axis: .vertical) {
+                    Text("playkitAuthor.rowLabel")
+                }
             }
         }
     }
@@ -59,7 +68,7 @@ import SwiftUI
                 }.buttonStyle(.borderless)
             }
         }
-        Button("playkitAuthor.addItem") { model.draft.advanced.appendRow(section, "items", prefix: "item", maximum: 8) }.disabled(items.count >= 8)
+        Button(LocalizedStringKey(TemplateAdvancedGameMPCopy.label(section: section, key: "add") ?? "playkitAuthor.addItem")) { model.draft.advanced.appendRow(section, "items", prefix: "item", maximum: 8) }.disabled(items.count >= 8)
     }
     @ViewBuilder private var matchEditor: some View {
         let left = rows("left"), right = rows("right")

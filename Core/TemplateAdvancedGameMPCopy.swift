@@ -1,6 +1,6 @@
 import Foundation
 
-/// MP `publish/temp/index.wxml:418-519` card copy for the built-in games (抛硬币 · 掷骰子 · 反应 · 撞球 · 安静 · 倒计时 · 秒表).
+/// MP `publish/temp/index.wxml:418-536` card copy for the built-in games (抛硬币 · 掷骰子 · 反应 · 撞球 · 安静 · 指南针 · 喊 · 倒计时 · 秒表 · 排序).
 /// Only labels and placeholders: wire keys, order of the stored fields and validation stay as they are (mp-publish-b field-level audit).
 public enum TemplateAdvancedGameMPCopy {
     /// Placeholder key for `section.key`; nil keeps the field's own prompt.
@@ -24,7 +24,12 @@ public enum TemplateAdvancedGameMPCopy {
         "quietHold.sub": "templateAuthor.mp.quietHold.sub",
         "countdown.kicker": "templateAuthor.mp.countdown.kicker",
         "countdown.doneText": "templateAuthor.mp.countdown.doneText",
-        "stopwatch.kicker": "templateAuthor.mp.stopwatch.kicker"
+        "stopwatch.kicker": "templateAuthor.mp.stopwatch.kicker",
+        "compass.kicker": "templateAuthor.mp.compass.kicker",
+        "compass.compassHint": "templateAuthor.mp.compass.hint",
+        "shout.kicker": "templateAuthor.mp.shout.kicker",
+        "sort.prompt": "templateAuthor.mp.sort.prompt",
+        "sort.items": "templateAuthor.mp.sort.item"
     ]
     static let labels: [String: String] = [
         "ballShake.goal": "templateAuthor.mp.ballShake.goal",
@@ -34,6 +39,11 @@ public enum TemplateAdvancedGameMPCopy {
         "quietHold.sub": "templateAuthor.mp.quietHold.subLabel",
         "countdown.seconds": "templateAuthor.mp.countdown.seconds",
         "stopwatch.targetSeconds": "templateAuthor.mp.stopwatch.targetSeconds",
-        "stopwatch.toleranceMs": "templateAuthor.mp.stopwatch.toleranceMs"
+        "stopwatch.toleranceMs": "templateAuthor.mp.stopwatch.toleranceMs",
+        "compass.bearing": "templateAuthor.mp.compass.bearing",
+        "compass.holdSeconds": "templateAuthor.mp.compass.holdSeconds",
+        "compass.compassHint": "templateAuthor.mp.compass.hintLabel",
+        "shout.seconds": "templateAuthor.mp.shout.seconds",
+        "sort.add": "templateAuthor.mp.sort.add"
     ]
 }
