@@ -457,7 +457,14 @@ struct RoamToolUnavailableView: View {
                 }
             }
             Section {
-                ForEach(RoamPassportHome.Tile.allCases.filter(tileAvailable)) { tile in tileLink(tile) }
+                // MP R-02 (pages/roam/index.wxml:181-186): during the first read the tiles keep their row geometry as
+                // blank, non-interactive plates (aria-hidden); the stats row above shows `—` per reading.
+                ForEach(RoamPassportHome.Tile.allCases.filter(tileAvailable)) { tile in
+                    tileLink(tile)
+                        .redacted(reason: isPassportFirstRead ? .placeholder : [])
+                        .disabled(isPassportFirstRead)
+                        .accessibilityHidden(isPassportFirstRead)
+                }
             }
             Section {
                 ForEach(RoamPassportHome.Play.allCases) { play in
@@ -512,7 +519,7 @@ struct RoamToolUnavailableView: View {
         } else {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.home.passport.unavailable"))
         }
-        for tile in RoamPassportHome.Tile.allCases where tileAvailable(tile) {
+        for tile in RoamPassportHome.Tile.allCases where tileAvailable(tile) && !isPassportFirstRead {
             items.append(
                 RoamHostedAccessibilityItem(
                     identifier: "roam.home.passport.tile.\(tile.rawValue)",
@@ -544,6 +551,7 @@ struct RoamToolUnavailableView: View {
         guard reader.scope == scope else { return }
         serverScope = scope; serverSummary = result
     }
+    private var isPassportFirstRead: Bool { reader != nil && passportPresentation.read == .loading }
     private var passportPresentation: RoamHomeIndexPassportPresentation {
         if let reader = configuredServerReader {
             guard serverScope == reader.scope, let serverSummary else { return RoamHomeIndexPassportPresentation(phase: .unloaded) }

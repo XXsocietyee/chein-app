@@ -124,6 +124,10 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   semantic hue    a raw `.green` / `.blue` foreground (glyph or text) outside App/DesignSystem and the effect surfaces:
                   saved / done / claimed uses `CYColor.successText`, upcoming / time / info uses `CYColor.infoText`
                   (all hue kinds also read ternary branches: `.foregroundStyle(ok ? Color.green : .secondary)`)
+  card shadow     a `.shadow(` outside the effect surfaces (games, story, pay, maps, celebrations): cards and rows on
+                  clean pages carry no drop shadow (native restyle r1 spec §3.3, OWNER RULE 3 "no decoration"); one card
+                  = `CYDomainCardModifier` / `.background(.background.secondary, in:)`. Floating chrome (modal dialog,
+                  toast, map controls, drag lift) and procedural art keep theirs through an allowed entry with a reason
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -346,6 +350,10 @@ ACCENT_HUE = 'accent hue'
 # is a second accent. Use `CYColor.brand`, a semantic token, `CYColor.ratingStar` or the medal tiers; art keeps its
 # colour through an allowed entry with a reason. Effect surfaces (games, story, maps, pay, celebrations) are exempt.
 ACCENT_RAW_HUE = re.compile(FG_OPEN + r'(?:Color)?\.(?:purple|pink|yellow|teal|indigo|mint|cyan|brown)\b')
+CARD_SHADOW = 'card shadow'
+# One card pattern (ds-consistency run 52): `CYDomainCardModifier` dropped its shadow in native restyle r1, but
+# `CYActivityFeedCard` and `CYImageCard` still cast one, so the same feed showed flat and lifted cards side by side.
+SHADOW_CALL = re.compile(r'\.shadow\s*\(')
 EFFECT_ON_CLEAN = 'effect on clean page'
 # OWNER RULE 3 (11-28): the 11-26 no-op effects are restored, but only for games, story flow, payment, maps and
 # celebration moments. Every other page stays clean (system components, no glow / foil / particles / glass).
@@ -384,7 +392,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE)
+         ACCENT_HUE, CARD_SHADOW)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -782,6 +790,10 @@ def scan_file(rel, text):
                 hits.append((number, SEMANTIC_HUE, code.strip()))
             if ACCENT_RAW_HUE.search(code) and not RATING_RAW_HUE.search(code):
                 hits.append((number, ACCENT_HUE, code.strip()))
+    if not effect_surface(rel):
+        for number, code in lines:
+            if SHADOW_CALL.search(code):
+                hits.append((number, CARD_SHADOW, code.strip()))
     if is_root:
         has_large = any(ROOT_HEADER_PATTERN.search(c) or LARGE_PATTERN.search(c) for _, c in lines)
         if not has_large:

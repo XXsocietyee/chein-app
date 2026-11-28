@@ -359,7 +359,7 @@ extension EnvironmentValues {
 // MARK: - Card surface (components/cy/card + --cy-comp-card-*)
 
 /// Mini-program card: 16pt continuous radius, 16pt padding, fill `bgElevated`, no border,
-/// dark = 0.5pt top-edge highlight, light = soft shadow (offset 1pt, blur 4pt).
+/// dark = 0.5pt top-edge highlight, no shadow (native restyle r1 spec §3.3: cards carry no shadow).
 struct CYDomainCardModifier: ViewModifier {
     var radius: CGFloat = Theme.Radius.card   // native restyle r1: one card radius, 12pt
     var padding: CGFloat = 16               // --cy-comp-card-pad 32rpx
@@ -369,13 +369,10 @@ struct CYDomainCardModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        let shadowRadius: CGFloat = 0   // native restyle r1 (spec §3.3): cards carry no shadow
-        let shadowY: CGFloat = 0
         content
             .padding(padding)
             .background(
                 shape.fill(palette.cardFill)
-                    .shadow(color: palette.cardShadowColor, radius: shadowRadius, x: 0, y: shadowY)
             )
             .overlay {
                 if colorScheme == .dark {

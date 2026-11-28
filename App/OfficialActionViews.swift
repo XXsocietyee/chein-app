@@ -93,6 +93,7 @@ import SwiftUI
             if let receipt = model.receipt { receiptView(receipt) }
         }
         .formStyle(.grouped)
+        .modifier(OfficialActionSheetHaptics(outcome: model.outcome))
     }
     @ViewBuilder private func receiptView(_ receipt: OfficialActionReceipt) -> some View {
         Section("officialAction.result") {

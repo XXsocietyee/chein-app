@@ -49,7 +49,6 @@ public struct CYActivityFeedCard: View {
         let photoCardGlass: Color
         let photoCardAction: Color
         let rare: Color
-        let cardShadowColor: Color
         let cornerRadius: CGFloat
         let minHeight: CGFloat
     }
@@ -63,7 +62,6 @@ public struct CYActivityFeedCard: View {
             photoCardGlass: palette.photoCardGlass,
             photoCardAction: palette.photoCardAction,
             rare: palette.rare,
-            cardShadowColor: palette.cardShadowColor,
             cornerRadius: CYRadius.xxl,
             minHeight: 248
         )
@@ -89,7 +87,6 @@ public struct CYActivityFeedCard: View {
         .frame(maxWidth: .infinity)
         .frame(minHeight: tokens.minHeight)
         .clipShape(shape)
-        .shadow(color: tokens.cardShadowColor, radius: 10, x: 0, y: 4)
         .accessibilityElement(children: .contain)
     }
 
