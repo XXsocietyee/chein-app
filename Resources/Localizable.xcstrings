@@ -278091,6 +278091,86 @@
         }
       }
     },
+    "topicXcx.badge.close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.earn.explore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earned by visiting every shop while the pass is valid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有效期内去完全部商家获得"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.earn.orienteering": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earned by finishing every chapter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "走完全部章节获得"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the badge and how to earn it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看徽章和获得方式"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme badge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题徽章"
+          }
+        }
+      }
+    },
     "topicXcx.bar.free": {
       "extractionState": "manual",
       "localizations": {

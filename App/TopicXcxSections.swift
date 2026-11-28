@@ -121,6 +121,8 @@ struct TopicXcxHero: View {
 struct TopicXcxStatBar: View {
     let cells: [TopicXcxFacts.StatCell]
     var stops: Int? = nil
+    /// Four cells alone; three beside the theme badge (`TopicXcxStatRow`) so the row fits at 375 pt.
+    var maxTiles: Int = 4
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Tile: Identifiable {
@@ -143,7 +145,7 @@ struct TopicXcxStatBar: View {
         if let stops, stops > 0 {
             out.insert(Tile(id: "stops", value: String(stops), label: "topicXcx.stat.stops"), at: min(out.count, 2))
         }
-        return Array(out.prefix(4))
+        return Array(out.prefix(max(1, maxTiles)))
     }
 
     var body: some View {
