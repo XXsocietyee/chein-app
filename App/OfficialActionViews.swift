@@ -355,6 +355,8 @@ struct OfficialParticipationPresentation {
     let event: OfficialEvent
     var arrival: OfficialArrivalEvidence? = nil
     var onReturn: (() -> Void)? = nil
+    /// K50-P03: the detail page's signup flow; its recovery card sits at the top of the page.
+    var signupFlow: OfficialSignupCommandFlow? = nil
     @State private var presentation = OfficialParticipationPresentation()
     @State private var safetyConsented = false
     @Environment(\.playerGapService) private var gapService
@@ -388,7 +390,9 @@ struct OfficialParticipationPresentation {
             // The mini-program signs up through the SIGNUP command with a kept request id.
             if case .signup(let eventID)? = command, gapService != nil {
                 OfficialSignupCommandSection(eventID: eventID, onSettled: { onReturn?() },
-                                             consented: !needsSafetyConsent || safetyConsented)
+                                             consented: !needsSafetyConsent || safetyConsented,
+                                             part: signupFlow == nil ? .all : .action,
+                                             sharedFlow: signupFlow)
             } else if let command {
                 Button {
                     // Capture the detail visit at presentation time. A late dismissal

@@ -157271,6 +157271,40 @@
         }
       }
     },
+    "official.signupRecovery.heading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event sign-up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名活动"
+          }
+        }
+      }
+    },
+    "official.signupRecovery.pointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your sign-up request is at the top of this page. Confirm its result to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名请求在页面顶部，确认结果后可继续操作"
+          }
+        }
+      }
+    },
     "official.start": {
       "extractionState": "manual",
       "localizations": {

@@ -58,6 +58,9 @@ enum OfficialDetailID {
     @State private var visible = false
     /// PC-C-4-3: MP share button in the CTA bar opens the share card for the loaded event.
     @State private var shareEvent: OfficialEvent?
+    /// K50-P03: one SIGNUP command flow per page; its recovery card is the first row (MP od-root `recoveryShown`).
+    @State private var signupFlow: OfficialSignupCommandFlow?
+    @Environment(\.playerGapService) private var gapService
     @Environment(\.locale) private var locale
     /// Source official-detail: a missing event exits to the list; a network failure keeps retry.
     nonisolated static func issueCopy(_ error: Error) -> OfficialIssueCopy? {
@@ -165,6 +168,7 @@ enum OfficialDetailID {
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {
             List {
+                signupRecovery()
                 if page.phase == .unknown {
                     Label("official.detailPage.unknown", systemImage: "questionmark.circle")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -290,7 +294,7 @@ enum OfficialDetailID {
                         // Reuse the existing detail GET. Never repeat the action or
                         // infer settlement from its acknowledgement/unknown result.
                         readback = UUID()
-                    })
+                    }, signupFlow: signupFlow)
                 }
                 if reader.isOfflineExample { Section { OfficialReadOnlyNotice(offline: true) } }
             }.listStyle(.insetGrouped).themeDomain(.player)
@@ -323,6 +327,7 @@ enum OfficialDetailID {
                 .themeDomain(.player)
                 .cySheet()
         }
+        .task(id: signupFlowKey) { makeSignupFlow() }
         .onAppear { visible = true }
         .onDisappear { visible = false; visit = UUID() }
         .onChange(of: id) { _, _ in visit = UUID() }
@@ -468,6 +473,35 @@ struct OfficialDetailMissionRow: View {
 
 /// R7-PC-C4-2: the pinned source CTA bar (MP `od-cta-bar`).
 extension OfficialEventDetailView {
+    private var signupFlowKey: String { "\(id).\(gapService?.accountID ?? -1)" }
+
+    private func makeSignupFlow() {
+        guard let service = gapService, let account = service.accountID else { signupFlow = nil; return }
+        signupFlow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(),
+                                               accountID: account, eventID: id)
+    }
+
+    /// MP official-detail/index.wxml:2 `recoveryShown`: the kept request (UNKNOWN, or a result to confirm)
+    /// is the first card on the page, above the event card, whatever the event's signup state is now.
+    @ViewBuilder private func signupRecovery() -> some View {
+        if let flow = signupFlow, OfficialSignupCommandPart.isRecovery(flow.phase) {
+            let lease = OfficialDetailReturnLease(eventID: id, scope: reader.scope, visit: visit)
+            Section {
+                OfficialSignupCommandSection(eventID: id, onSettled: { signupSettled(lease) }, part: .recovery, sharedFlow: flow)
+            } header: {
+                Text("official.signupRecovery.heading")
+            }
+            .accessibilityIdentifier(OfficialDetailID.leaf("signupRecovery"))
+        }
+    }
+
+    /// Same guarded read-back as the 参与情况 return: re-read the detail, never infer settlement.
+    private func signupSettled(_ lease: OfficialDetailReturnLease) {
+        guard lease.permits(eventID: id, scope: reader.scope, visit: visit,
+                            visible: visible, active: scenePhase == .active) else { return }
+        readback = UUID()
+    }
+
     private func hasCTABar(event: OfficialEvent, presentation: OfficialEventDetailPresentation) -> Bool {
         if topicLinks != nil, OfficialDetailTopicLinks.ctaTopic(event, cta: presentation.cta) != nil { return true }
         if !presentation.cta.isSourceAction { return true }
