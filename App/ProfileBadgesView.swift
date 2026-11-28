@@ -151,24 +151,13 @@ private struct ProfileBadgeStatus: View {
     }
 }
 
-/// SF Symbol medal (Fitness Awards style): no crafted foil art. Identity badges, city medals and achievements
-/// each keep their own symbol; locked badges are drawn in the secondary colour.
+/// ds-consistency run 58 (ADA "one collection object"): the badge / medal's own server art through the one tile
+/// (`ObjectBadgeTileArtwork`, MP default art, `cyLockedArt` when locked), never a tinted SF Symbol stand-in.
 private struct ProfileBadgeMedal: View {
     let badge: ProfileBadgeSelection
     let size: CGFloat
-    private var symbol: String {
-        switch badge {
-        case .identity: return "person.crop.circle.badge.checkmark"
-        case .medal(let value): return value.isAchievement ? "trophy.fill" : "medal.fill"
-        }
-    }
     var body: some View {
-        Image(systemName: symbol)
-            .resizable()
-            .scaledToFit()
-            .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(badge.isLocked ? Color.secondary : CYColor.brand)
+        ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)
             .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
