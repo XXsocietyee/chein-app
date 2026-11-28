@@ -304,6 +304,19 @@ no `cursor-k60-a*` receipt on any branch yet. Next pages without a row (scan of 
 
 **Half done (run 11-28 ~22:35):** both new rows closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~22:40 (A lane, sweep c6cb00e69)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30 (22:30 sweep: mp-states
+"closed" items only). Looked at `docs/sweeps/latest/mp-states/sheet-en.jpg` and `sheet-zh-Hans.jpg` (build c6cb00e69): all 12 tiles render real
+content in both languages, each state has one action, zh sign-in shows phone + Apple. Only `cursor-k50-p01..03` exist (no new `lane-layout` row here);
+no `cursor-k60-a*` receipt yet. Next page without a row (scan of signed-out `ContentUnavailableView` with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 城市定向 · 组队大厅 (加入队伍 + 我的队伍) signed out (`CityOrientationTeamLobbyView`, `CityOrientationMyTeamList` in `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift`) — code read, no sweep fixture (level B) | `pages/team/join/index.js:151-160,214` guests go through `ensureLoginFor` (登录 before any team read/write); denied = cy-state-shell no-permission | `ContentUnavailableView` 登录后查看本场招募 with no button in both tabs: a dead end | same title with one `.borderedProminent` 登录 (`mp.common.signIn`; ids `orientLobby.signIn.action` / `nativeR2.city.lobby.signIn`) via `RootSignIn.signedOutAction(fallback:)`, shared file-private `OrientLobbySignedOutState`; nil → no button; container ids kept |
+
+**Half done (run 11-28 ~22:40):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
