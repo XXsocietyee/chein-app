@@ -10,7 +10,7 @@ import SwiftUI
     var body: some View {
         Section {
             switch model.state {
-            case .awaitingIndex: channelChip("friendIndexPending", tint: .accentColor, systemImage: "clock")
+            case .awaitingIndex: channelChip("friendIndexPending", tint: CYColor.brand, systemImage: "clock")
             case .loading:
                 ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
             case .hidden: channelChip("hidden", tint: .secondary, systemImage: "eye.slash")

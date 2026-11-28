@@ -172,7 +172,7 @@ struct PlayThemeMusicKey: Equatable {
         // N-PLAY-DARK: system Light/Dark and the system accent (player domain) for every play mode.
         .cyDomainScreen(screenDomain)
         .cyPushedChrome(domain: screenDomain)
-        .tint(Color.accentColor)
+        .tint(CYColor.brand)
         .appNavigationTitle(key: model.gameplayMode == .freeExploration ? "playFree.title" : "playx.title")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(item: $selectedNode) { id in
@@ -1661,7 +1661,7 @@ struct PlayThemeMusicKey: Equatable {
                                     .fixedSize(horizontal: false, vertical: true)
                                 Spacer(minLength: 0)
                                 if on {
-                                    Image(systemName: "checkmark").foregroundStyle(Color.accentColor).accessibilityHidden(true)
+                                    Image(systemName: "checkmark").foregroundStyle(CYColor.brand).accessibilityHidden(true)
                                 }
                             }
                             .contentShape(Rectangle())
@@ -2325,7 +2325,7 @@ extension PlayExperienceView {
                         CLLocationCoordinate2D(latitude: segment.start.latitude, longitude: segment.start.longitude),
                         CLLocationCoordinate2D(latitude: segment.end.latitude, longitude: segment.end.longitude),
                     ])
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
                 }
                 ForEach(presentation.mappedStops) { stop in
                     if let location = stop.coordinate {

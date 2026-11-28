@@ -143,7 +143,7 @@ import UIKit
                 GeometryReader { geometry in
                     ZStack(alignment: .topLeading) {
                         Color(.secondarySystemBackground)
-                        Circle().fill(Color.accentColor)
+                        Circle().fill(CYColor.brand)
                             .frame(width: geometry.size.width * 26 / 300, height: geometry.size.width * 26 / 300)
                             .position(x: geometry.size.width * stage.ball.x / 300, y: geometry.size.height * stage.ball.y / 420)
                     }.clipped()
@@ -180,7 +180,7 @@ import UIKit
                             .offset(y: -105).rotationEffect(.degrees(Double(mark) * 30))
                     }
                     Image(systemName: "location.north.fill").resizable().scaledToFit().frame(width: 60, height: 72)
-                        .foregroundStyle(stage.compass.aligned ? Color.green : Color.accentColor)
+                        .foregroundStyle(stage.compass.aligned ? Color.green : CYColor.brand)
                         .rotationEffect(.degrees(stage.compass.needleDegrees))
                         .opacity(stage.compass.heading == nil ? 0.25 : 1)
                         .animation(reduceMotion ? nil : .linear(duration: CYMotion.Duration.quick), value: stage.compass.needleDegrees)

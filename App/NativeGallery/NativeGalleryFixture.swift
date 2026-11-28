@@ -48,7 +48,7 @@ enum NativeGalleryPaint {
     static let cardRadius: CGFloat = 12
     static let heroRadius: CGFloat = 20
 
-    static var action: Color { .accentColor }
+    static var action: Color { CYColor.brand }
 }
 
 enum NativeGalleryTagKind {
@@ -80,7 +80,7 @@ struct NativeGalleryTag: View {
         case .info:
             return .secondary
         case .accent:
-            return .accentColor
+            return CYColor.brand
         }
     }
 }
@@ -153,7 +153,7 @@ struct NativeGalleryTabBar: View {
                     Text(tab.title)
                         .font(.caption)
                 }
-                .foregroundStyle(tab == selected ? Color.accentColor : Color.secondary)
+                .foregroundStyle(tab == selected ? CYColor.brand : Color.secondary)
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel(tab == selected ? "当前" + tab.title : "前往" + tab.title)
             }

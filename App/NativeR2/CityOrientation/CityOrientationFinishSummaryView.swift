@@ -298,7 +298,7 @@ import MapKit
                     CLLocationCoordinate2D(latitude: segment.end.latitude, longitude: segment.end.longitude),
                     index: route.segments.firstIndex(where: { $0.id == segment.id }) ?? 0,
                     count: route.segments.count, progress: draw.progress))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round))
             }
             ForEach(route.mappedStops) { stop in
                 if let point = stop.coordinate {

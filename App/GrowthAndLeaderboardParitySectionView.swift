@@ -220,7 +220,7 @@ public struct GrowthAndLeaderboardParitySectionView: View {
                 .font(.caption.monospaced())
                 .padding(.horizontal, 8)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(Color.accentColor.opacity(0.15)))
+                .background(Capsule().fill(CYColor.brand.opacity(0.15)))
                 .accessibilityIdentifier("growthLeaderboardAudit.specBadge")
         }
     }
@@ -316,7 +316,7 @@ public struct GrowthAndLeaderboardParitySectionView: View {
 
                     ZStack {
                         Circle()
-                            .fill(Color.accentColor.opacity(0.18))
+                            .fill(CYColor.brand.opacity(0.18))
                             .frame(width: 28, height: 28)
                         Text(verbatim: row.resolvedAvatarMonogram)
                             .cyText(.meta, weight: .bold)

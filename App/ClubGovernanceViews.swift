@@ -2768,7 +2768,7 @@ struct ClubGovernanceEventView: View {
                     }
                     .buttonStyle(.bordered)
                     .buttonBorderShape(.capsule)
-                    .tint(selected ? Color.accentColor : Color.secondary)
+                    .tint(selected ? CYColor.brand : Color.secondary)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("club.story.chapter.\(chapter.id)")
                 }

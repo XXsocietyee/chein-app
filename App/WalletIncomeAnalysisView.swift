@@ -176,7 +176,7 @@ import Accessibility
         Chart(summary.months) { month in
             BarMark(x: .value(month.id, month.id),
                     y: .value(month.id, (summary.unknownCount == 0 || month.count > 0) ? summary.fraction(month.amount) : 0))
-                .foregroundStyle(month.id == summary.months.last?.id ? Color.accentColor : Color.secondary.opacity(0.4))
+                .foregroundStyle(month.id == summary.months.last?.id ? CYColor.brand : Color.secondary.opacity(0.4))
         }
         .chartYAxis(.hidden)
         .chartXAxis {

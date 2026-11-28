@@ -1009,7 +1009,7 @@ struct PassGiftClaimView: View {
                 .accessibilityIdentifier("passGift.status")
             } icon: {
                 Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
-                    .foregroundStyle(failedReason == nil ? (claimed ? Color.green : Color.accentColor) : Color.secondary)
+                    .foregroundStyle(failedReason == nil ? (claimed ? Color.green : CYColor.brand) : Color.secondary)
                     .contentTransition(.symbolEffect(.replace))
                     .accessibilityHidden(true)
             }
@@ -1352,7 +1352,7 @@ extension EnvironmentValues {
                 VStack(spacing: CYSpacing.sm) {
                     Image(systemName: claimed ? "checkmark.circle.fill" : "gift.fill")
                         .font(.largeTitle)
-                        .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : Color.accentColor))
+                        .foregroundStyle(codeError ? Color.secondary : (claimed ? Color.green : CYColor.brand))
                         .contentTransition(.symbolEffect(.replace))
                         .accessibilityHidden(true)
                     if !titleKey.isEmpty {

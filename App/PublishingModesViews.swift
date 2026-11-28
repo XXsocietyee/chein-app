@@ -1077,7 +1077,7 @@ struct ActivityPublishingTimeRangeDraft {
     private func endpointRow(_ key: LocalizedStringKey, value: String, selected: Bool) -> some View {
         LabeledContent {
             Text(verbatim: value).monospacedDigit()
-                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                .foregroundStyle(selected ? CYColor.brand : Color.secondary)
         } label: {
             Text(key).foregroundStyle(.primary).fontWeight(selected ? .semibold : .regular)
         }
@@ -1193,7 +1193,7 @@ struct ActivityPublishingTimeRangeDraft {
                                 }
                             }
                             Spacer()
-                            if selected.contains(row.id) { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                            if selected.contains(row.id) { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
                         }
                     }.accessibilityValue(selected.contains(row.id) ? Text("publishModes.selected") : Text("publishModes.notSelected"))
                 }
@@ -1241,7 +1241,7 @@ struct ActivityPublishingTimeRangeDraft {
                                 Text(place.address).font(.footnote).foregroundStyle(.secondary)
                             }
                             Spacer()
-                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
+                            if selected?.id == place.id { Image(systemName: "checkmark").foregroundStyle(CYColor.brand) }
                         }
                     }
                 }

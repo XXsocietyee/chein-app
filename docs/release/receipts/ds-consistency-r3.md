@@ -1913,6 +1913,38 @@ PASS, `check_design_consistency` PASS (shrink words 0, 183 allowed), `contract_r
   button / single-line chips in English at the next sweep.
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 
+## Continue run 55 (2026-11-28, merged combined-r7 f2154c521)
+
+Merge clean. No new coordinator row for this lane (latest sweep 21:30, same build 8dccab524 as runs 53–54, sheets
+already read; no `lane-layout` row for this lane in `cursor-k50-p*` / `cursor-k60-a*`). Run 54 Not done rows are all
+still blocked. Next scan in the area: **one accent source** (OWNER RULE 3 "a single accent `CYColor.brand`").
+
+### Batch 1 — `raw accent` gate kind (all levels)
+
+106 player sites in 72 files drew in `.accentColor` / `Color.accentColor` beside `CYColor.brand`. Both are system
+blue today (no AccentColor asset; `CYDomainPalette.systemAccent`), so nothing changes on screen, but `.accentColor`
+resolves through the nearest `.tint` and would stay blue (or pick up a local tint) if the brand colour changes.
+
+| Site | Level | Before → after |
+|---|---|---|
+| `tools/check_design_consistency.py` new kind `raw accent` | — | flags `.accentColor` / `Color.accentColor` (not the deprecated `.accentColor(` modifier) in every player file, comments stripped. Self-test: pre-fix tree fails in 72 files |
+| 72 player files (ActiveSessionMiniBar, JourneyReportViews, CityOrientationRunView, RoamRouteThumbView, PlayExperienceView, NativeFreeExploreMapView, HomeSearchTabParityViews, … `git diff --stat` of this commit) | A / B / C | `.accentColor` → `CYColor.brand` (foreground, tint, fills, Canvas strokes, default `tint:` parameters, status mappings) |
+
+Kept: `ObjectBadgeWallParityViews` local `accentColor` variable (badge art palette, not the system accent); the
+`CYDomainPalette.swift` doc comment. Merchant files untouched (out of scope). MP sections / content / order unchanged.
+Pin updated: `test_activity_publishing_wizard` `SUFFIX_SHA` (stale pin: the suffix's only change is three
+`Color.accentColor` → `CYColor.brand` checkmark / selection foregrounds).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS (exit 0), `check_a11y_lint` PASS (0 new), `check_typography_lint`
+PASS, `check_design_consistency` PASS (raw accent 0, 183 allowed), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look for the chip hues in dark mode, the flat image / activity cards (light), and the full-size follow
+  button / single-line chips in English at the next sweep; confirm accents unchanged (blue) after run 55.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

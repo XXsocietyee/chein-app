@@ -535,7 +535,7 @@ struct PlayJournalListView: View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
             keyText(row.key)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(row.key == .now ? Color.accentColor : Color.secondary)
+                .foregroundStyle(row.key == .now ? CYColor.brand : Color.secondary)
                 .frame(minWidth: 64, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: row.title).font(.body)

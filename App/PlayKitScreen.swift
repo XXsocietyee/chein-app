@@ -422,7 +422,7 @@ private struct PlayKitScreenChrome: ViewModifier {
     /// domain; form kits (profile, note, photoCheck, dailySign, diyName, steps, timeWindow, branch, estimate, predict,
     /// pricePair, compare, …) follow the system Light/Dark setting with the system accent.
     private var domain: ThemeDomain { kind.isFocusedStage ? .game : .player }
-    private var tint: Color { kind.isFocusedStage ? CYColor.gameAccent : Color.accentColor }
+    private var tint: Color { kind.isFocusedStage ? CYColor.gameAccent : CYColor.brand }
 }
 
 /// Actual story-flow body: no nested ScrollView, List, navigation container or chrome.

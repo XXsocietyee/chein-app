@@ -754,7 +754,7 @@ extension EnvironmentValues {
                 }
                 .font(.body.weight(.medium)).monospacedDigit()
                 // FIN-18-8: MP `.is-income` uses the brand colour on 积分明细 (the system accent).
-                .foregroundStyle(isIn ? (points ? Color.accentColor : Color.green) : Color.primary)
+                .foregroundStyle(isIn ? (points ? CYColor.brand : Color.green) : Color.primary)
                 if !points, let balance = row.afterBalance {
                     Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }

@@ -24,7 +24,7 @@ struct QuickPublishingInterest: Identifiable {
 
 enum QuickPublishingPalette {
     /// Native r2: selection uses the system accent.
-    static func selection(in domain: ThemeDomain) -> Color { .accentColor }
+    static func selection(in domain: ThemeDomain) -> Color { CYColor.brand }
 }
 
 /// Native r2: the MP interest bubbles have no Apple equivalent; the closest system control is a

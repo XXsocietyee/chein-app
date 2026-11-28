@@ -54,7 +54,7 @@ struct ProfileOrdersView: View {
                 Button { cardExit = ProfileOrderCardExit(id: order.id) } label: {
                     Label("profile.orderExit.payNow", systemImage: "creditcard")
                 }
-                .tint(.accentColor)
+                .tint(CYColor.brand)
                 .accessibilityIdentifier("profile.order.cardPay.\(order.id)")
             }
             if let key = order.cardExitKey {

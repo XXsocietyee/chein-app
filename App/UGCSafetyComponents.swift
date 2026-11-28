@@ -524,7 +524,7 @@ struct UGCReportSheet: View {
             .padding(CYSpacing.md)
             // native-r3-b: system secondary background; selection is the checkmark + a tint wash, no custom stroke.
             .background(
-                isSelected ? AnyShapeStyle(Color.accentColor.opacity(0.12)) : AnyShapeStyle(.background.secondary),
+                isSelected ? AnyShapeStyle(CYColor.brand.opacity(0.12)) : AnyShapeStyle(.background.secondary),
                 in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
             )
             .contentShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))

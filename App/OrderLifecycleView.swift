@@ -273,7 +273,7 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: row.done ? "checkmark.circle.fill" : "circle")
-                        .foregroundStyle(row.done ? Color.accentColor : Color.secondary)
+                        .foregroundStyle(row.done ? CYColor.brand : Color.secondary)
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)

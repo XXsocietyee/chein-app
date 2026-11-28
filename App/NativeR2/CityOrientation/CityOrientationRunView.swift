@@ -169,7 +169,7 @@ extension EnvironmentValues {
                                 .tag(stop.id)
                         } else {
                             Marker(stopTitle(stop), monogram: Text(verbatim: String(stop.order)), coordinate: coordinate(point))
-                                .tint(stop.state == .current ? Color.accentColor : Color.gray)
+                                .tint(stop.state == .current ? CYColor.brand : Color.gray)
                                 .tag(stop.id)
                         }
                     }
@@ -179,7 +179,7 @@ extension EnvironmentValues {
                 // Before the start: the 300 m start lock. During the run: the 50 m highlight.
                 MapCircle(center: coordinate(point),
                           radius: model.clock.phase == .idle ? PlayArrivalPolicy.startRadiusMeters : PlayArrivalPolicy.stationHighlightMeters)
-                    .foregroundStyle(Color.accentColor.opacity(0.15))
+                    .foregroundStyle(CYColor.brand.opacity(0.15))
             }
             if NativeR2Flags.motion {
                 ForEach(teammates) { team in
@@ -240,7 +240,7 @@ extension EnvironmentValues {
     }
 
     private func segmentStyle(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> AnyShapeStyle {
-        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(Color.accentColor)
+        segmentIsDone(segment, in: route) ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(CYColor.brand)
     }
     /// Done and current legs are solid; legs further ahead are dashed (Maps' "later" style).
     private func segmentDash(_ segment: PlayRouteMapPresentation.Segment, in route: PlayRouteMapPresentation) -> [CGFloat] {
@@ -277,7 +277,7 @@ extension EnvironmentValues {
                 HStack(spacing: 12) {
                     Image(systemName: bannerSymbol)
                         .font(.title2)
-                        .foregroundStyle(inHighlight ? Color.green : Color.accentColor)
+                        .foregroundStyle(inHighlight ? Color.green : CYColor.brand)
                         .nativeR2SymbolReplace()
                         .nativeR2Bounce(inHighlight)
                         .accessibilityHidden(true)
@@ -596,7 +596,7 @@ private struct CityMapControlMaterial: ViewModifier {
                 Text(verbatim: "\(stop.order) · " + name(stop))
             } icon: {
                 Image(systemName: stop.state.symbol)
-                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? Color.accentColor : Color.secondary)
+                    .foregroundStyle(stop.state == .completed ? Color.green : stop.state == .current ? CYColor.brand : Color.secondary)
             }
         }
     }

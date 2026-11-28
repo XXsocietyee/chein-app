@@ -173,7 +173,7 @@ extension PlayKitScreen {
                     Text(verbatim: board.instruction(at: index)).cyText(.meta).fixedSize(horizontal: false, vertical: true)
                     if board.linePositions.contains(index) { Text("playkit.bingo.inLine").cyText(.meta) }
                 }.padding(10).frame(maxWidth: .infinity, minHeight: 130, alignment: .topLeading)
-                    .background(board.filled.contains(index) ? Color.accentColor.opacity(0.15) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: CYRadius.card))
+                    .background(board.filled.contains(index) ? CYColor.brand.opacity(0.15) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: CYRadius.card))
                     .accessibilityElement(children: .combine)
                     .accessibilityValue(Text(board.filled.contains(index) ? "playkit.bingo.filled" : "playkit.bingo.empty"))
             }

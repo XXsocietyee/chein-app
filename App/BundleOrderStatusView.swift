@@ -240,7 +240,7 @@ struct Cloud03Note: View {
         case .success: return .green
         case .warning: return .orange
         case .danger: return .red
-        case .info, .rare: return .accentColor
+        case .info, .rare: return CYColor.brand
         }
     }
 }

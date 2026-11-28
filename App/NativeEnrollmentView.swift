@@ -149,7 +149,7 @@ import CryptoKit
         case "active": return .green
         case "failed", "revoked", "disabled": return .red
         case "unknown", "stale", "recovery": return .orange
-        case "generating", "preparing", "attesting", "enrolling", "revoking", "review": return .accentColor
+        case "generating", "preparing", "attesting", "enrolling", "revoking", "review": return CYColor.brand
         default: return .secondary
         }
     }

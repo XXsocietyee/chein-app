@@ -36,7 +36,7 @@ public struct OfficialEventLeaderboardSection: View {
                     HStack {
                         Text("#\(row.rank)")
                             .cyText(.numericBody, monospacedDigit: true)
-                            .foregroundStyle(row.isSelf ? Color.accentColor : Color.secondary)
+                            .foregroundStyle(row.isSelf ? CYColor.brand : Color.secondary)
                             .fixedSize()
                             .frame(minWidth: 40, alignment: .leading)
                         Text(row.displayName)

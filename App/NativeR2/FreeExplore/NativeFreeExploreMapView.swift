@@ -183,7 +183,7 @@ import SwiftUI
             UserAnnotation()
             if mappedStops.count > 1 {
                 MapPolyline(coordinates: NativeR2RoutePath.prefix(mappedStops.map(\.coordinate), progress: draw.progress))
-                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
+                    .stroke(CYColor.brand, style: StrokeStyle(lineWidth: 3, dash: [6, 5]))
             }
             if let snapshot {
                 ForEach(mappedStops) { stop in
@@ -205,7 +205,7 @@ import SwiftUI
         let color: Color
         switch state {
         case .done: symbol = "checkmark.circle.fill"; color = Color.green
-        case .next: symbol = "location.circle.fill"; color = Color.accentColor
+        case .next: symbol = "location.circle.fill"; color = CYColor.brand
         case .locked: symbol = "lock.circle.fill"; color = Color.secondary
         case .open: symbol = "mappin.circle.fill"; color = Color.red
         }
@@ -481,7 +481,7 @@ import SwiftUI
         }
         .swipeActions(edge: .trailing) {
             if arrival?.offer(for: node.id) != nil {
-                Button("playArrival.action") { arrivalStore = node.id }.tint(.accentColor)
+                Button("playArrival.action") { arrivalStore = node.id }.tint(CYColor.brand)
             }
         }
         .contextMenu {

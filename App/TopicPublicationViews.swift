@@ -36,7 +36,7 @@ enum PublishClarityText {
         case .danger: return .red
         case .warning: return .orange
         case .success: return .green
-        case .info, .rare: return .accentColor
+        case .info, .rare: return CYColor.brand
         case .neutral: return .secondary
         }
     }

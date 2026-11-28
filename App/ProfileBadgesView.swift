@@ -167,7 +167,7 @@ private struct ProfileBadgeMedal: View {
             .resizable()
             .scaledToFit()
             .symbolRenderingMode(.hierarchical)
-            .foregroundStyle(badge.isLocked ? Color.secondary : Color.accentColor)
+            .foregroundStyle(badge.isLocked ? Color.secondary : CYColor.brand)
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }

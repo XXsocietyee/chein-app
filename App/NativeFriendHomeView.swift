@@ -104,7 +104,7 @@ import SwiftUI
                         // Design pass P11: a friend request is a small invite card (who + their note) with one
                         // prominent yes and a quieter no. Both still open the existing review step.
                         let name = item.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-                        CYInviteCard(symbol: "person.badge.plus", tint: .accentColor,
+                        CYInviteCard(symbol: "person.badge.plus", tint: CYColor.brand,
                                      kicker: Text("comp.social.invite.friend"),
                                      title: Text(verbatim: name.isEmpty ? "—" : name),
                                      note: item.message,
@@ -392,7 +392,7 @@ import SwiftUI
     private func action(_ key: String, _ kind: NativeFriendAction, _ item: NativeFriendItem) -> some View {
         return Button { flow.reviewAction(kind, item: item) } label: { Text(verbatim: localized(key)) }
         .buttonStyle(.bordered)
-        .tint(kind == .reject ? Color.red : (kind == .accept ? Color.accentColor : Color.secondary))
+        .tint(kind == .reject ? Color.red : (kind == .accept ? CYColor.brand : Color.secondary))
         .disabled(!flow.canWrite)
         .accessibilityIdentifier("friend.\(kind.rawValue).\(item.peerID)")
     }
@@ -403,7 +403,7 @@ import SwiftUI
         Label(title, systemImage: systemImage).foregroundStyle(tint)
     }
     private func relationTone(_ state: NativeFriendRelation) -> Color {
-        switch state { case .friend: return .green; case .none: return .secondary; case .pendingIncoming, .pendingOutgoing: return .accentColor }
+        switch state { case .friend: return .green; case .none: return .secondary; case .pendingIncoming, .pendingOutgoing: return CYColor.brand }
     }
     private func reviewTone(_ state: NativeFriendReviewState) -> Color {
         switch state {

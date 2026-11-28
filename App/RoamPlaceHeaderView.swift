@@ -25,7 +25,7 @@ enum RoamPlaceLiveStatus: Equatable {
         switch self {
         case .unpublished: return .orange
         case .completed: return .green
-        case .open: return .accentColor
+        case .open: return CYColor.brand
         }
     }
 }
