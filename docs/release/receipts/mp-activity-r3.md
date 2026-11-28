@@ -488,6 +488,15 @@ Merged `origin/ui/combined-r7` (73d203359, clean). Sweep c6cb00e69 (22:13) `mp-a
 
 Remaining copy gaps from the scan (next sessions): organizer 发布检查已通过。 (present without the full stop, fine), coop invite-detail 申报本次供给 / 常备权益加载失败, coop list/invite loading and pending lines.
 
+## Fifty-sixth session (11-28 half-hourly)
+Merged `origin/ui/combined-r7` (c0c30b746, clean). Latest sweep is still c6cb00e69 (22:13), checked in the fifty-fifth session; the 22:30 notes have no mp-activity finding. No `cursor-k60-a*` lane-layout rows exist. B lane (`mp-activity-b-r3.md`, 22:52) half done, nothing new to mark. Not done rows are blocked or documented keeps, so this session takes the coop invite-detail copy gap from the `docs/mp-pages` scan.
+
+| MP page | Native view | MP sections | Change |
+|---|---|---|---|
+| `pages/coop/invite-detail/index` perk sheet (wxml:195-209 cy-sheet 申报本次供给; cy-skeleton; cy-error 常备权益加载失败 + 重试; cy-empty 还没有常备权益 · 去「承接档案」维护后再来) | `App/CooperationFlowEditors.swift` `CoopFlowPerkPickerContent` | title ✓ (**fixed**), skeleton ✓, failure ✓ (copy **fixed**), empty ✓ (**fixed**) | The picker was titled 从模板申报供给, failed with the generic 加载失败，请刷新重试。 and showed 暂无记录 when there were no templates. It now reads the MP 申报本次供给 / "Declare supply for this collaboration", 常备权益加载失败 / "Standing perks couldn't load" (warning label + the existing 重试), and an empty `ContentUnavailableView` 还没有常备权益 · 去「承接档案」维护后再来 / "No standing perks yet · Add them in your hosting profile first, then come back." Keys `mpr3.coop.perkPick.*` (catalog + `docs/port/strings/mp-activity-r3-coop.json`). Rows still show the name only; MP `typeText · name` and 成本 / 配额 meta need the template fields mapped (next session). C · Utility; unbuilt here, recheck in a sweep |
+
+Remaining copy gaps (next sessions): perk rows `typeText · name` + 成本 · 配额 meta; coop list/invite loading and pending lines.
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -507,6 +516,7 @@ Remaining copy gaps from the scan (next sessions): organizer 发布检查已通�
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Fifty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0
 - Fifty-fourth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK
 - Fifty-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · official contract suites OK (incl. new recovery-top test)

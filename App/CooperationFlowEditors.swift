@@ -610,19 +610,26 @@ struct CoopFlowReviewEditor: View {
                         }.disabled(!model.canSelect(id: id, permit: permit))
                     }
                 }
-                if model.rows.isEmpty { Text("coopflow.empty") }
+                if model.rows.isEmpty {
+                    ContentUnavailableView {
+                        Label("merchant.perks.empty", systemImage: "gift")
+                    } description: {
+                        Text("mpr3.coop.perkPick.emptyHint")
+                    }
+                    .accessibilityIdentifier("coopflow.perks.empty")
+                }
                 if !model.selected.isEmpty {
                     Button("coopflow.reviewAction") { model.openPreview(permit: permit) }
                         .accessibilityIdentifier("coopflow.perks.preview")
                 }
             } else if model.failed {
-                Text("coopflow.read.failed")
+                Label("mpr3.coop.perkPick.loadFailed", systemImage: "exclamationmark.triangle")
                 CYPillButton("cooperation.retry", style: .secondary, fullWidth: false) { Task { await model.load(permit: permit) } }
                     .accessibilityIdentifier("coopflow.perks.retry")
             } else if reader.session == nil { Text("cooperation.login") }
             else { CYSkeleton(variant: .row, label: "cooperation.loading") }
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.attach").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("mpr3.coop.perkPick.title").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: model.previewBinding()) { preview in
                 if model.current(preview) {
                     CoopFlowRequestPreview(operation: .attachPerks(inviteID: preview.inviteID, templateIDs: preview.templateIDs))

@@ -369230,6 +369230,57 @@
           }
         }
       }
+    },
+    "mpr3.coop.perkPick.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Declare supply for this collaboration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申报本次供给"
+          }
+        }
+      }
+    },
+    "mpr3.coop.perkPick.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standing perks couldn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常备权益加载失败"
+          }
+        }
+      }
+    },
+    "mpr3.coop.perkPick.emptyHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add them in your hosting profile first, then come back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去「承接档案」维护后再来"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
