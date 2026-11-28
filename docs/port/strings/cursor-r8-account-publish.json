@@ -4,7 +4,7 @@
     "compliance.denied.identity": {
       "extractionState": "manual",
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "This identity can't view the cancellation conditions" } },
+        "en": { "stringUnit": { "state": "translated", "value": "This identity can't view the account closure conditions" } },
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "当前身份不能查看注销条件" } }
       }
     },

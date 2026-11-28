@@ -190,7 +190,7 @@ def check():
     catalog = json.loads(read("Resources/Localizable.xcstrings"))
     title = catalog["strings"]["settingsNative.blocked.accountDeletion.title"]["localizations"]
     message = catalog["strings"]["settingsNative.blocked.accountDeletion.message"]["localizations"]
-    if title["en"]["stringUnit"]["value"] != "Account cancellation":
+    if title["en"]["stringUnit"]["value"] != "Close account":  # glossary: 注销账号 = close account
         failures.append("blocked account-deletion title changed")
     if title["zh-Hans"]["stringUnit"]["value"] != "账号注销":
         failures.append("blocked account-deletion Chinese title changed")
