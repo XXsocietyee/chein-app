@@ -354,6 +354,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/template/{}/market-submit",
         "/api/map/geocode",
         "/api/map/place-search",
+        "/api/map/public-layers",
         "/api/map/weather",
         "/api/search/unified",
         // fix/1128c-ai-weather: `GET api/play/environment?topicId=` (topic weather snapshot + weather_event_rule events).
@@ -2803,7 +2804,11 @@ public struct ChinaReviewedProductionTransport: HTTPTransport {
         let outgoing = ChinaReviewedRouteAdaptation.adapt(request) ?? request
         try ChinaReviewedRouteCapability.refuseUnwiredChinaProduction(outgoing)
         do {
-            return try await underlying.send(outgoing)
+            let result = try await underlying.send(outgoing)
+            if OfflineIdempotentWriteQueue.isConfirmedLiveWrite(result.0, status: result.1) {
+                OfflineWriteCaptureContext.current?.recordIfLiveSuccess(request: outgoing)
+            }
+            return result
         } catch {
             if OfflineIdempotentWriteQueue.isPreSendUnreachable(error) {
                 OfflineWriteCaptureContext.current?.recordIfPreSendOffline(request: outgoing, error: error)

@@ -518,6 +518,45 @@
         }
       }
     },
+    "club.detail.people.withOthers %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ and %#@others@"
+          },
+          "substitutions": {
+            "others": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg other"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg others"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 和其他 %2$lld 人"
+          }
+        }
+      }
+    },
     "creator.mp.estimate.answer": {
       "extractionState": "manual",
       "localizations": {
@@ -54667,7 +54706,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image address"
+            "value": "Image link"
           }
         },
         "zh-Hans": {
@@ -54870,7 +54909,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recognition image address"
+            "value": "Recognition image link"
           }
         },
         "zh-Hans": {
@@ -55295,7 +55334,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Overlay image address"
+            "value": "Overlay image link"
           }
         },
         "zh-Hans": {
@@ -276260,6 +276299,35 @@
         }
       }
     },
+    "topic.source.perkCapacity %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld ticket on sale this round"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld tickets on sale this round"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本期可售 %lld 张"
+          }
+        }
+      }
+    },
     "topic.source.refundRule %@": {
       "extractionState": "manual",
       "localizations": {
@@ -366540,7 +366608,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image address (https or in-app path)"
+            "value": "Image link (https or in-app path)"
           }
         },
         "zh-Hans": {
@@ -366591,7 +366659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scene image address"
+            "value": "Scene image link"
           }
         },
         "zh-Hans": {
@@ -366778,7 +366846,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Several answers allowed, separated by 、"
+            "value": "Several answers allowed, separated by commas"
           }
         },
         "zh-Hans": {
@@ -366870,6 +366938,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "选了它之后玩家看到的文字"
+          }
+        }
+      }
+    },
+    "mp.seats.invite.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing your invite link…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在生成邀请链接…"
           }
         }
       }

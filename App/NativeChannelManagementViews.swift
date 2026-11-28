@@ -475,7 +475,7 @@ private func ncmLoading() -> some View {
                 Text(verbatim: ncmString(key, locale: locale))
             } icon: {
                 Image(systemName: row.status == 1 ? "archivebox" : "checkmark.circle.fill")
-                    .foregroundStyle(row.status == 1 ? Color.orange : Color.green)
+                    .foregroundStyle(row.status == 1 ? CYColor.warningText : CYColor.successText)
             }
         } label: { ncmText("status") }
         .accessibilityElement(children: .combine)
@@ -706,7 +706,7 @@ private func ncmLoading() -> some View {
     var body: some View {
         if model.isCurrent, model.pending != nil {
             Section {
-                Label { ncmText("originalPending") } icon: { Image(systemName: "clock.arrow.circlepath").foregroundStyle(.orange) }
+                Label { ncmText("originalPending") } icon: { Image(systemName: "clock.arrow.circlepath").foregroundStyle(CYColor.warningText) }
                 Button { Task { await model.recoverOriginal() } } label: { ncmText("queryOriginal") }
                     .disabled(model.busy)
                     .accessibilityLabel(ncmText("queryOriginal"))
