@@ -576,6 +576,15 @@ Merged `origin/ui/combined-r7` (c0c30b746). Not done rows: none left. Pass 59 `C
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0, design consistency PASS.
 
+## Pass 61: sweep 23:19 UTC (build 6778563ac, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`): Find clubs P1 still open after pass 59
+The 6778563ac build contains pass 59 (`ac2c8d423`), and the en Find clubs rows are still split (logo, ☆ Fixture type, person icon and Apply to join each on their own line, the rows ~440 pt tall). So the custom flow `Layout` of `Label`s was the problem in the List row, not just how it reported its width.
+
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` tag line (wxml:85: 等级 · 类型/关键词 · 免费加入) on 查找俱乐部 and the 俱乐部 tab rows | `App/ClubTabParityViews.swift` `ClubTabTagLine` (used by `ClubDirectoryView.swift:170`, `ClubHomeView.swift:313`) | level ☆, up to 3 type/keyword tags, 免费加入, topic count: all present, MP order | **Fixed (level B).** The tag line is now ONE `Text` with inline SF Symbols (☆ / person.badge.plus / text.bubble) and " · " separators; it wraps whole words like the MP tag line and cannot split the row's `HStack`. Removed `ClubTabTagFlowLayout` and the AX `VStackLayout` branch (a single Text wraps at every size). Check on the next sweep: `d4-directory` en + zh-Hans, one row per club with Apply on the same line. |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0 (46/46), design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
