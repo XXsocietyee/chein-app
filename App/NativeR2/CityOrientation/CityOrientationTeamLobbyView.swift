@@ -11,6 +11,10 @@ import SwiftUI
     let ownerID: Int
     var scopeTitle: String? = nil
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// Signed out 登录: the sign-in sheet over the lobby (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @State private var role: Role = .join
     @State private var phase: Phase = .loading
     @State private var query = ""
@@ -60,7 +64,8 @@ import SwiftUI
                         .frame(maxWidth: .infinity)
                 }
             case .signedOut:
-                ContentUnavailableView("orientLobby.signIn", systemImage: "person.crop.circle")
+                // mp-states r3: MP pages/team/join guests hit ensureLoginFor (登录 before any team read or write).
+                OrientLobbySignedOutState(signIn: signInAction, actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
                 ContentUnavailableView {
@@ -144,6 +149,10 @@ import SwiftUI
     let ownerType: Int
     let ownerID: Int
     let onBrowse: () -> Void
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// Signed out 登录: the sign-in sheet over the lobby (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @StateObject private var model: TeamScreenModel
     @State private var loadedTeamID: Int?
     @State private var readDone = false
@@ -166,7 +175,7 @@ import SwiftUI
         List {
             TeamNotice(coordinator: model.coordinator)
             if !model.coordinator.authenticated {
-                ContentUnavailableView("orientLobby.signIn", systemImage: "person.crop.circle")
+                OrientLobbySignedOutState(signIn: signInAction, actionID: "nativeR2.city.lobby.signIn")
                     .accessibilityIdentifier("nativeR2.city.lobby.signedOut")
             } else if let detail {
                 content(detail)
@@ -281,5 +290,23 @@ import SwiftUI
             loadedTeamID = nil
         }
         readDone = true
+    }
+}
+
+/// Signed-out lobby: MP global 登录 (cy-empty no-permission · cta 登录); no button when sign-in cannot open here.
+private struct OrientLobbySignedOutState: View {
+    let signIn: (() -> Void)?
+    let actionID: String
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("orientLobby.signIn", systemImage: "person.crop.circle")
+        } actions: {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(actionID)
+            }
+        }
     }
 }
