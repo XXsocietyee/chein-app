@@ -515,6 +515,16 @@ Merged `origin/ui/combined-r7` (021045941). Not done rows re-checked: 重复方�
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS, missing keys 0 (en-strings blocking 1 is pre-existing `BundleCommerce` retry, not club).
 
+## Pass 54: sweep 19:44 UTC (build 5b16a41b8, `docs/sweeps/latest/mp-club/sheet-en.jpg`, `en-d4-directory.jpg`); no new coordinator finding for mp-club since 18:30; no K50 `lane-layout` rows for club
+Rebased onto `origin/mp/r3-club` (pass 53). The 19:44 build has pass 52 (public face pile) but not pass 53 (people sentence); the sheet otherwise reads as before in both languages.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `components/cy/club-card` (used by `pages/talent/list` wxml:80-85; 查找俱乐部 has no page of its own; level B, P25, OWNER RULE 2 one list pattern) | `App/ClubDirectoryView.swift` `ClubDirectoryCard` (`.discover`) | MP card body: name → `_data` (N 位成员 · N 个近期团) → tags (clubType + keywords + tags, 免费加入 when not joined/owner, 成员优先报名); **no description**. Native directory rows showed 「3 名成员 · 离线示例俱乐部简介。」, cut off in en ("Offline sample club descri…", `en-d4-directory.jpg`), and no tags, unlike the 俱乐部 tab rows | **Fixed.** Secondary line = member count · type · city (no description); then the shared `ClubTabTagLine` (section `.nearby`: type/keyword tags + 免费加入), the same line the tab rows use, so both club lists read alike. Join / Apply trailing button unchanged |
+| club/event-ops 重复方式 step 3 (form inline on the hub) | — | — | Still **Not done** (moves `ClubGovernanceCommandForm` review/return ownership onto the hub) |
+| P2-4 rest | `/api/club/name-check` | — | Still **Not done** (backend route unconfirmed) |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
 - ~~en-layout / fixtures: `D4Fixtures.swift:108-109` channel categories~~ fixed in pass 12.
