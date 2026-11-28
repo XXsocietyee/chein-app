@@ -617,3 +617,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kep
 Fetched; merged `origin/ui/combined-r7` f2154c521 into `origin/mp/r3-nav` e3d2515d4 (clean). Brief re-read through the 21:30 sweep: no coordinator finding for mp-nav (21:30 rows are mp-roam / mp-home). Sweep index still build 8dccab524 (mp-nav sheets read at 21:3x: inbox, `ia-tabs` skeleton, login, onboarding, welcome clean in both languages). `cursor-k50-p01…p03` carry no mp-nav lane-layout row; no `cursor-k60-a*` receipt exists. B receipt (7498f3dbd): B half empty, no new rows.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-28 ~22:3x UTC (half-hourly, A lane) — merged combined-r7 73d203359, sweep c6cb00e69
+
+Fetched; merged `origin/ui/combined-r7` 73d203359 into `origin/mp/r3-nav` 938108247 (clean). Brief re-read through the 22:30 sweep: no coordinator finding for mp-nav (22:30 rows are mp-club / mp-states). New sweep build c6cb00e69 (22:13Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox (inline title, 收件箱 / 发件箱 segmented, unread badge, 官方 chip, mute mark), `ia-tabs` large 首页 / Home with skeleton cards, login (zh phone → Apple; en Apple → phone; one mark; footnote links), onboarding and welcome are unchanged and clean in both languages. Still no mp-nav lane-layout rows in `cursor-k50-p01…p03`, and no `cursor-k60-a*` receipt exists. B receipt: none on `origin/mp/r3-nav-b` 7498f3dbd, so nothing new there.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
