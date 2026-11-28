@@ -33,16 +33,20 @@ public enum SocialEditorPurpose: String, Identifiable {
     private var commentTooLong: Bool { SocialCommentLength.isTooLong(text, purpose: purpose, generation: contentGeneration) }
     private var hasText: Bool { [.createPost, .editPost, .comment].contains(purpose) }
     private var state: SocialActionState { _ = revision; return coordinator.state(target: target, generation: contentGeneration) }
-    private var title: String { "social.editor.\(purpose.rawValue)" }
+    /// MP square/detail wxml:206 cy-sheet title 回复评论 when the target is a comment; 写评论 on the post.
+    private var title: String { purpose == .comment && target.commentID != nil ? "social.editor.reply" : "social.editor.\(purpose.rawValue)" }
     var body: some View {
         Form {
             Section {
                 if coordinator.availability == .syntheticOnly { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(.secondary) }
                 else if coordinator.availability(for: command(), target: target) == .disabled { Label("social.writesDisabled", systemImage: "lock").foregroundStyle(CYColor.warningText) }
                 if coordinator.identity.accountID == nil { SocialIssueView(error: SocialActionBlock.signIn) }
-                if let memberID = target.memberID { LabeledContent("social.targetMember", value: String(memberID)) }
-                if let postID = target.postID { LabeledContent("social.targetPost", value: String(postID)) }
-                if let commentID = target.commentID { LabeledContent("social.targetComment", value: String(commentID)) }
+                // MP comment / reply sheets show no record numbers; other actions keep their target rows.
+                if purpose != .comment {
+                    if let memberID = target.memberID { LabeledContent("social.targetMember", value: String(memberID)) }
+                    if let postID = target.postID { LabeledContent("social.targetPost", value: String(postID)) }
+                    if let commentID = target.commentID { LabeledContent("social.targetComment", value: String(commentID)) }
+                }
             }
             if hasText {
                 Section("social.text") {

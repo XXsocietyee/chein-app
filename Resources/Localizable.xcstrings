@@ -368479,6 +368479,23 @@
           }
         }
       }
+    },
+    "social.editor.reply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply to comment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复评论"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
