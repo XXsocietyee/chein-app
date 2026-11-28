@@ -20,6 +20,7 @@ import SwiftUI
             if let attributes = model.attributes {
                 LabeledContent {
                     Text(verbatim: attributes.archetype?.display(chinese: chinese) ?? "—")
+                        .accessibilityLabel(Text(verbatim: attributes.archetype?.display(chinese: chinese) ?? copy("未知", "Unknown")))
                 } label: {
                     Text(verbatim: copy("原型", "Archetype"))
                 }
@@ -105,14 +106,21 @@ import SwiftUI
                 if equipped {
                     Button {
                         Task { await model.equip(titleCode: nil) }
-                    } label: { Text(verbatim: copy("卸下", "Unequip")) }
+                    } label: {
+                        // a11y-dt r3: borderless text was ~22 pt tall; 44 pt hit area, and VoiceOver names the title.
+                        Text(verbatim: copy("卸下", "Unequip"))
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
                     .buttonStyle(.borderless)
+                    .accessibilityLabel(Text(verbatim: copy("卸下称号：", "Unequip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 } else {
                     Button {
                         Task { await model.equip(titleCode: title.code) }
                     } label: { Text(verbatim: copy("佩戴", "Equip")) }
                     .buttonStyle(.bordered)
+                    .accessibilityLabel(Text(verbatim: copy("佩戴称号：", "Equip title: ") + title.display(chinese: chinese)))
                     .disabled(model.loading)
                 }
             } label: {

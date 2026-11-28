@@ -86637,7 +86637,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Character Reply"
+            "value": "Character reply"
           }
         },
         "zh-Hans": {
@@ -86688,7 +86688,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relation & Tag Changes"
+            "value": "Relationship and tag changes"
           }
         },
         "zh-Hans": {
@@ -175379,6 +175379,23 @@
         }
       }
     },
+    "playerGap.signup.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing you up…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在报名…"
+          }
+        }
+      }
+    },
     "playerGap.signup.submit": {
       "extractionState": "manual",
       "localizations": {
@@ -189098,7 +189115,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QR Code Content"
+            "value": "QR code content"
           }
         },
         "zh-Hans": {
@@ -189115,7 +189132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTPS Link"
+            "value": "HTTPS link"
           }
         },
         "zh-Hans": {
@@ -189132,7 +189149,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Install"
+            "value": "Confirm install"
           }
         },
         "zh-Hans": {
@@ -189149,7 +189166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Import of External Game"
+            "value": "Import this external game?"
           }
         },
         "zh-Hans": {
@@ -189166,7 +189183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package Source and Signature Verification"
+            "value": "Package source and signature check"
           }
         },
         "zh-Hans": {
@@ -189183,7 +189200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Update"
+            "value": "Confirm update"
           }
         },
         "zh-Hans": {
@@ -189200,7 +189217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm External Game Update"
+            "value": "Update this external game?"
           }
         },
         "zh-Hans": {
@@ -189217,7 +189234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed HTTPS Domains"
+            "value": "Allowed HTTPS domains"
           }
         },
         "zh-Hans": {
@@ -189268,7 +189285,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Game"
+            "value": "Import game"
           }
         },
         "zh-Hans": {
@@ -189285,7 +189302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import from File (.json)"
+            "value": "Import from file (.json)"
           }
         },
         "zh-Hans": {
@@ -189302,7 +189319,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Method"
+            "value": "Import method"
           }
         },
         "zh-Hans": {
@@ -189319,7 +189336,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import External Game"
+            "value": "Import external game"
           }
         },
         "zh-Hans": {
@@ -189336,7 +189353,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Link / Scan to Import"
+            "value": "Import from a link or QR code"
           }
         },
         "zh-Hans": {
@@ -189421,7 +189438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requested Sandbox Permissions"
+            "value": "Requested sandbox permissions"
           }
         },
         "zh-Hans": {
@@ -189438,7 +189455,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Secure Link Found in QR Code"
+            "value": "Secure link found in QR code"
           }
         },
         "zh-Hans": {
@@ -189455,7 +189472,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content Rating"
+            "value": "Content rating"
           }
         },
         "zh-Hans": {
@@ -189472,7 +189489,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove Game"
+            "value": "Remove game"
           }
         },
         "zh-Hans": {
@@ -189489,7 +189506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extended Mini-Game Library (Sandbox)"
+            "value": "More mini-games (sandboxed)"
           }
         },
         "zh-Hans": {
@@ -189523,7 +189540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Source"
+            "value": "Import source"
           }
         },
         "zh-Hans": {
@@ -189540,7 +189557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package HTTPS Address"
+            "value": "Package HTTPS address"
           }
         },
         "zh-Hans": {
@@ -189557,7 +189574,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify Signed Manifest and Preview Permissions"
+            "value": "Verify signed manifest and preview permissions"
           }
         },
         "zh-Hans": {
@@ -302370,7 +302387,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Club Management"
+            "value": "Open club management"
           }
         },
         "zh-Hans": {
@@ -367222,6 +367239,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "揭晓时间（点）"
+          }
+        }
+      }
+    },
+    "club.community.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating posts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新帖文"
+          }
+        }
+      }
+    },
+    "club.tab.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新俱乐部"
           }
         }
       }

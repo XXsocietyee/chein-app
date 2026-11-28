@@ -300,6 +300,8 @@ struct TopicXcxActionBar: View {
                 EmptyView()
             case .selfPlay(let price):
                 priceText(price).cyText(.numericTitle).foregroundStyle(.primary)
+                // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
+                if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
                     Text("topicXcx.cta.sessions")
                         .font(.footnote)
@@ -311,6 +313,7 @@ struct TopicXcxActionBar: View {
                 .pageTemplateControl(label: Text("topicXcx.cta.sessions"), traits: .isButton)
                 .pageTemplateReadingOrder(2)
                 .accessibilityIdentifier("topic.cta.sessions")
+                }
             case .signUp:
                 if let lowest = lowestTicketPrice {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {

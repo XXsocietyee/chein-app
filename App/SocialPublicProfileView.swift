@@ -284,7 +284,10 @@ import SwiftUI
                         Section("social.achievements") {
                             SocialOptionalCount(title: "social.published", count: profile.published)
                             SocialOptionalCount(title: "social.likes", count: profile.likes)
-                            LabeledContent { Text(verbatim: profile.friends.map(String.init) ?? "—") } label: {
+                            LabeledContent {
+                                Text(verbatim: profile.friends.map(String.init) ?? "—")
+                                    .accessibilityLabel(profile.friends.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
+                            } label: {
                                 Text("member.card.friends", tableName: "MemberProfile")
                             }.accessibilityIdentifier("social.profile.friends")
                             SocialOptionalCount(title: "social.followers", count: profile.followers)

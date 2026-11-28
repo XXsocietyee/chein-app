@@ -721,6 +721,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Still no `cursor-k50-p*` receipts (no `lane-layout` roam rows). B receipt: B half still done (`188f8f9ec`), nothing new to mark "(B lane)".
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
 
+## Round 3 continue (60) — merge `ui/combined-r7` (b7285f659); sweep 620ee83b0 reviewed; A half still done
+
+- Merged `origin/ui/combined-r7` (adds `docs/mp-pages/` K60-0 specs). Brief: only new section is Cursor wave K60 (20:00); no new coordinator finding for mp-roam. No `cursor-k50-p*` / `cursor-k60-a*` receipts on any branch yet, so no `lane-layout` roam rows to take.
+- Sweep 620ee83b0 (`sheet-zh-Hans.jpg`, `sheet-en.jpg`): d2/d6 roam same light map + inline 漫游 / Roam bar title, stamp album art, city sticker slip, official routes all read correctly in both languages; same as 5b16a41b8. No change.
+- B receipt: B half still done (`188f8f9ec`), nothing new to mark "(B lane)".
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

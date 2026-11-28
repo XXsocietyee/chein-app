@@ -128,7 +128,12 @@ import Observation
                         .accessibilityIdentifier("profile.weekly.points")
                     LabeledContent("profile.weekly.rank", value: value.rankPercentage)
                         .accessibilityIdentifier("profile.weekly.rank")
-                    Button("profile.refresh") { model.refresh() }
+                    // a11y-dt r3: the text-only borderless button was ~22 pt tall; 44 pt hit area inside the label.
+                    Button { model.refresh() } label: {
+                        Text("profile.refresh")
+                            .frame(minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("profile.weekly.refresh")
                 }

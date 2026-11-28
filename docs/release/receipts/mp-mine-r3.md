@@ -791,3 +791,15 @@ Checked, no change: en 票夹 reads "Ticket wallet" again: the en-layout lane re
 Gates: generate_project no change, check_scaffold ran (summary line only), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; A half rows 1–2 still blocked.
 
 Coordinator: re-sweep `e5b-badge-wall` / `a11y-badges-ax5` (no ↻ in the nav bar).
+
+## Continue 52 (11-28, half-hourly run): e4-self-medals opens on 成就
+
+Merged `origin/ui/combined-r7` (clean; brings `docs/mp-pages/`). No `docs/release/receipts/cursor-k60-a*.md` or `cursor-k50-p*.md` on any branch yet, so no K60/K50 `lane-layout` rows for mp-mine; the brief has no mp-mine coordinator rows after 13:15; the Contract cleanup table has no [mp-mine] row. B lane run 7 changed nothing to mark. A half rows 1–2 (`CharacterCardReadbackView` byte pin · `pass-unlock` rest) still blocked. `docs/mp-pages/pages/member/index/index.md` matches the shipped guest copy (登录后查看我的主页). MP `subpackageMember` pages without a row are components owned by other areas (npc → journey, roam-poi → roam, play-activity / coop-invite → activity, merchant-correction → merchant, out) or hosted by play (`scene-game-coupon-wallet`; the Me 我的优惠券 page is `coupon-wallet`, row above). Screens checked: `docs/sweeps/latest/mp-mine/sheet-zh-Hans.jpg`, `sheet-en.jpg` (build 620ee83b0; predates continue 51, so the badge wall ↻ still shows there).
+
+| MP page | Native file | MP sections | Level | Fixed now |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` public 成就 tab (`*-e4-self-medals.jpg`: the medals fixture opens on 帖文 and shows only 还没有帖文, so the sweep never shows a medal) | `App/ProfileSelfMedalsFixture.swift` `ProfileSelfMedalsFixtureHost`, `App/DesignFixtures/DesignFixtureRegistry.swift` | ✓ (帖文 / 成就 / 关于, unchanged; 帖文 stays the default tab, MP `activeTab`) | B | **Fixed (fixture).** The host takes `initialTab` and passes it to `SocialPublicProfileView` (same `initialTab` the `?tab=` deep link uses); the `e4-self-medals` sweep id passes `achievements`, so the shot shows the medals. UI tests keep the default (nil → 帖文). Debug only. |
+
+Gates: generate_project no change, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; A half rows 1–2 still blocked.
+
+Coordinator: re-sweep `e4-self-medals` (opens on 成就) and `e5b-badge-wall` (no ↻).
