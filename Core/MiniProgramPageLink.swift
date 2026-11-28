@@ -194,6 +194,9 @@ public struct MiniProgramPageLink: Equatable, Sendable {
         "pages/shezhi/marketing/index",
         "pages/mylike/mylike",
         "pages/crop/index",
+        // Placeholder galleries: onLoad reLaunch home. No query, no API.
+        "pages/playkit/index/index",
+        "pages/publishkit/index/index",
         "subpackageMember/invoice-apply/index",
         "subpackageMember/invoice-titles/index",
         "subpackageMember/invoice-title-edit/index",

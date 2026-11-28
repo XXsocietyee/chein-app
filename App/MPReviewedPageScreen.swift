@@ -72,7 +72,8 @@ import SwiftUI
             "pages/templatedetail/topic-preview/index", "pages/templatedetail/topic-detail/index",
             "pages/talent/list/index", "pages/member/index/index", "pages/roam/index", "pages/privacy/index",
             "pages/agreement/index", "pages/deregister/index", "pages/team/detail/index", "pages/team/join/index",
-            "pages/play/circle/index", "pages/play/index", "pages/activity/detail/index",
+            "pages/play/circle/index", "pages/play/index", "pages/playkit/index/index",
+            "pages/publishkit/index/index", "pages/activity/detail/index",
             "pages/activity/baoming/baoming", "pages/activity/official-organizer/index", "pages/activity/list/index",
             "pages/activity/official-detail/index", "pages/activity/official-inbox/index",
             "pages/activity/official-mine/index":
@@ -145,8 +146,10 @@ import SwiftUI
             CYEmptyState(systemImage: "cube", "profile.badges.empty", messageIdentifier: "objects.badge3d.empty")
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case "pages/play/merchant/index":
-            // Store day needs a play scope the link does not carry.
-            CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "playStoreDay.linkExpired")
+            // N-4: a direct link has no play scope. 链接已失效 · 返回. The merchant center stays off.
+            CYEmptyState(systemImage: "link", "mp.common.linkExpired", messageIdentifier: "playStoreDay.linkExpired",
+                         actionTitle: "action.back", actionIdentifier: "playStoreDay.linkExpired.back",
+                         action: { leaveForTab(.home) })
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         case "pages/topic/settlement/index":
             // Same settlement detail as `pages/coop/settlement-detail`. Release hides it with the merchant center.
@@ -159,7 +162,8 @@ import SwiftUI
     /// Same pages as the `screenBand0` arm of `screen`. Split so this switch type-checks alone.
     @ViewBuilder private var screenBand0: some View {
         switch page {
-        case "pages/index/index":
+        case "pages/index/index", "pages/playkit/index/index", "pages/publishkit/index/index":
+            // playkit and publishkit are placeholder pages: reLaunch home, no actions and no API.
             // PC-A-1-8: 首页 is a tab root (MP switchTab). Close the link and select the tab instead of pushing a second
             // home with its own NavigationStack; a host without the tab switch keeps the old screen.
             if rootTabSwitch.isAvailable {
@@ -350,7 +354,8 @@ import SwiftUI
         case "pages/play/poi-challenge/index":
             // PLAYPOI-2: the challenge reads its node by poiId.
             // PLAYPOI-r7 #14: `photo=` (nearby spot camera, already uploaded) prefills the photo step.
-            if let id = positiveID(query["poiId"]) { ChallengePOIHostView(poiID: id, reader: session.roamReader, photoURL: query["photo"]) } else { unavailable }
+            // A missing poiId is 挑战暂时打不开 + 返回地图 (redirect to nearby), not the generic unavailable page.
+            ChallengePOIPageLink(poiID: positiveID(query["poiId"]), photoURL: query["photo"], onSignIn: openSignIn)
         case "subpackageRoam/poi-detail/index":
             // r8 A4-01 (MP mylike.js:435 `poi-detail?poiId=`): the city node detail by poiId (`id` is the canonical link key).
             if let id = positiveID(query["poiId"] ?? query["id"]) { RoamPOIDetailHost(poiID: id, name: query["name"]) } else { unavailable }

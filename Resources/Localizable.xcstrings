@@ -187432,6 +187432,58 @@
         }
       }
     },
+    "playx.circle.saveKeywords": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save city keywords"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存城市关键词"
+          }
+        }
+      }
+    },
+    "playx.circle.recheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再确认一次"
+          }
+        }
+      }
+    },
+    "playx.circle.confirming": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking exploration status…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认探索状态…"
+          }
+        }
+      }
+    },
+
     "playx.circle.shanghaiGate": {
       "extractionState": "manual",
       "localizations": {
