@@ -56264,13 +56264,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reward"
+            "value": "Reward points"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "奖励"
+            "value": "奖励分"
           }
         }
       }
@@ -270179,13 +270179,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Correct answers"
+            "value": "Answer rules"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正确答案"
+            "value": "作答规则"
           }
         }
       }
@@ -366802,6 +366802,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "选了它之后玩家看到的文字"
+          }
+        }
+      }
+    },
+    "creator.mp.qa.reveal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show the correct answer when tries run out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次数用完后亮出正确答案"
+          }
+        }
+      }
+    },
+    "creator.mp.tries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attempt limit (0 = unlimited)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次数上限（0 表示不限）"
+          }
+        }
+      }
+    },
+    "templateQAAnswers.mode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choice type"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择方式"
+          }
+        }
+      }
+    },
+    "templateQAAnswers.mode.single": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single choice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单选"
+          }
+        }
+      }
+    },
+    "templateQAAnswers.mode.multiple": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Multiple choice"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "多选"
           }
         }
       }
