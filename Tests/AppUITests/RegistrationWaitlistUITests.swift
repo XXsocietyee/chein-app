@@ -33,7 +33,7 @@ final class RegistrationWaitlistUITests: XCTestCase {
         launch("waitlistWaiting")
         let join = app.buttons["registration.waitlist.join"]; reveal(join); join.tap()
         let cancel = app.buttons["registration.waitlist.cancel"]; reveal(cancel)
-        XCTAssertTrue(app.staticTexts["Waiting for an available place"].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["On the waitlist"].exists, app.debugDescription)
         capture("Waitlist waiting in native registration form – synthetic")
         cancel.tap()
         let confirmation = app.staticTexts["Leave the waitlist?"]
@@ -41,7 +41,7 @@ final class RegistrationWaitlistUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Waitlist entry canceled"].exists)
         app.buttons["Cancel"].tap()
         XCTAssertFalse(confirmation.exists)
-        XCTAssertTrue(app.staticTexts["Waiting for an available place"].exists, app.debugDescription)
+        XCTAssertTrue(app.staticTexts["On the waitlist"].exists, app.debugDescription)
         XCTAssertFalse(app.staticTexts["Waitlist entry canceled"].exists)
         XCTAssertFalse(app.buttons["registration.form.readStatus"].exists)
         cancel.tap()
