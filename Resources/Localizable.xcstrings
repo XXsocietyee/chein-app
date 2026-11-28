@@ -175379,6 +175379,23 @@
         }
       }
     },
+    "playerGap.signup.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing you up…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在报名…"
+          }
+        }
+      }
+    },
     "playerGap.signup.submit": {
       "extractionState": "manual",
       "localizations": {

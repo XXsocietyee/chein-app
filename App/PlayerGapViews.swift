@@ -63,7 +63,10 @@ struct OfficialSignupCommandSection: View {
                     Text("official.safetyNotice.required").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 }
             case .busy:
-                ProgressView()
+                // mp-states r3: MP official-detail keeps the 报名 button busy while the SIGNUP command runs; say what is happening.
+                ProgressView { Text("playerGap.signup.busy") }
+                    .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    .accessibilityIdentifier("gap.signup.busy")
             case .unknown:
                 if let message = flow.failureMessage, !message.isEmpty {
                     Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.dangerText)
