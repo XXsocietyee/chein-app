@@ -27,8 +27,12 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(field(.estimate, "answer")?.labelKey, "creator.mp.estimate.answer")
         XCTAssertEqual(field(.estimate, "reveal")?.promptKey, "creator.mp.estimate.reveal.prompt")
         XCTAssertEqual(field(.estimate, "tolerance")?.labelKey, "creator.field.tolerance")
-        // The qa reveal toggle keeps its shared label.
-        XCTAssertEqual(field(.qa, "reveal")?.labelKey, "creator.field.reveal")
+        // MP 作答规则 (editor-layout.js:39-40): 次数用完后 亮出正确答案 · 次数上限.
+        XCTAssertEqual(field(.qa, "reveal")?.labelKey, "creator.mp.qa.reveal")
+        XCTAssertEqual(field(.qa, "maxTries")?.labelKey, "creator.mp.tries")
+        XCTAssertEqual(field(.pricePair, "maxTries")?.labelKey, "creator.mp.tries")
+        XCTAssertEqual(field(.hiddenObject, "maxTries")?.labelKey, "creator.mp.tries")
+        XCTAssertEqual(field(.qa, "multi")?.labelKey, "creator.field.multi")
     }
 
     func testPricePairHiddenObjectAndQAUseMPCopy() throws {
