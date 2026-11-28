@@ -193,9 +193,11 @@ private struct ProfileLoadIssue {
 struct ProfileOptionalRow: View {
     let key: LocalizedStringKey
     let value: String?
+    /// a11y-dt r3: long reference numbers (transaction IDs) are spoken digit by digit, not as one huge number.
+    var spellsOut: Bool = false
     var body: some View {
         if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            LabeledContent(key) { Text(verbatim: value).textSelection(.enabled) }
+            LabeledContent(key) { Text(verbatim: value).speechSpellsOutCharacters(spellsOut).textSelection(.enabled) }
         }
     }
 }

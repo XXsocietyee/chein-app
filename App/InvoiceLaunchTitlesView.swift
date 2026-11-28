@@ -110,7 +110,8 @@ import SwiftUI
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: invoiceString("delete") + name))
+                // a11y-dt r3: a space between the verb and the title, so English reads "Delete Acme Ltd", not "DeleteAcme Ltd".
+                .accessibilityLabel(Text(verbatim: invoiceString("delete") + " " + name))
                 .accessibilityIdentifier("invoice.title.delete.\(title.id)")
             }
         }

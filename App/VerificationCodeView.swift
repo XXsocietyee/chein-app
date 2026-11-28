@@ -92,6 +92,7 @@ extension EnvironmentValues {
                 // Source citynode-code: 「Ns 后自动刷新」 right under the code, then 出示给商家扫码领券; the code refreshes itself.
                 Text("roamSub.w208.voucher.countdown \(model.remainingSeconds)").monospacedDigit()
                     .cyText(.meta).foregroundStyle(.secondary)
+                    .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("roamSub.w208.voucher.countdown")
                 Text("roamSub.w208.voucher.desc").cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
             } else {
@@ -101,6 +102,7 @@ extension EnvironmentValues {
                 // V-02: a ticket code renews itself. The countdown stays on the city voucher only.
                 if model.target.kind != .ticket {
                     LabeledContent("verificationCode.remaining") { Text(model.remainingSeconds, format: .number).monospacedDigit() }
+                        .accessibilityAddTraits(.updatesFrequently)
                 }
             }
         } else if model.phase == .loading {
