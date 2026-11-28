@@ -37024,7 +37024,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have read and agree to the cancellation notice"
+            "value": "I have read and agree to the account closure notice"
           }
         },
         "zh-Hans": {
@@ -37528,7 +37528,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cooling-off period has ended. The account will be canceled in the next early-morning batch. You can still withdraw before that finishes."
+            "value": "The cooling-off period has ended. The account will be closed in the next early-morning batch. You can still withdraw before that finishes."
           }
         },
         "zh-Hans": {
@@ -37560,7 +37560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation request submitted"
+            "value": "Account closure request submitted"
           }
         },
         "zh-Hans": {
@@ -38028,7 +38028,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw cancellation request"
+            "value": "Withdraw closure request"
           }
         },
         "zh-Hans": {
@@ -244261,7 +244261,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy ansimuz source address"
+            "value": "Copy ansimuz link"
           }
         },
         "zh-Hans": {
@@ -244277,7 +244277,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy game-icons.net source address"
+            "value": "Copy game-icons.net link"
           }
         },
         "zh-Hans": {
@@ -244311,7 +244311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation can't be requested in the app yet. Read the cancellation notice to see how it works."
+            "value": "Account closure can't be requested in the app yet. Read the account closure notice to see how it works."
           }
         },
         "zh-Hans": {
@@ -244328,7 +244328,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation"
+            "value": "Close account"
           }
         },
         "zh-Hans": {
@@ -244447,7 +244447,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation notice"
+            "value": "Account closure notice"
           }
         },
         "zh-Hans": {
@@ -296178,7 +296178,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation"
+            "value": "Close account"
           }
         },
         "zh-Hans": {
@@ -311048,7 +311048,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This identity can't view the cancellation conditions"
+            "value": "This identity can't view the account closure conditions"
           }
         },
         "zh-Hans": {
