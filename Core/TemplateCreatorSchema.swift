@@ -145,7 +145,12 @@ public enum TemplateCreatorSchema {
             t("requirement", 60, true).mp(label: "creator.mp.photoCheck.requirement", prompt: "creator.mp.photoCheck.requirement.prompt"), media("frameUrl", 512).mp(label: "creator.mp.photoCheck.frameUrl"),
             n("frameOpacity", 0, 100, 40).mp(label: "creator.mp.photoCheck.frameOpacity"), n("minConfidence", 0, 100, 60).mp(label: "creator.mp.photoCheck.minConfidence"),
             n("maxTries", 1, 10, 3).mp(label: "creator.mp.photoCheck.maxTries"), c("fallback", ["retake", "pass"], "retake").mp(label: "creator.mp.photoCheck.fallback"), xp()]
-        case .check: return [id("checkId"), t("skill", 200), c("tier", ["easy", "medium", "hard"], "medium"), t("successText", 200), t("failText", 200), effectList("successEffects"), effectList("failEffects"), effectList("critEffects"), effectList("fumbleEffects"), a("advantageIf", condition, 0, 16), a("disadvantageIf", condition, 0, 16), a("mods", [o("when", condition), n("value", -99, 99, 1), t("label", 200)], 0, 16), t("failCostTag", 64)]
+        // MP temp/index.wxml:731-823 (技能 · 难度 简单/中等/困难 · 情境加值 · 过了说一句 · 没过说一句 · 判定通过后的效果 · 判定失败后的效果).
+        case .check: return [id("checkId"), t("skill", 200).mp(label: "creator.mp.check.skill"), c("tier", ["easy", "medium", "hard"], "medium"),
+            t("successText", 200).mp(label: "creator.mp.check.successText"), t("failText", 200).mp(label: "creator.mp.check.failText"),
+            effectList("successEffects").mp(label: "creator.mp.check.successEffects"), effectList("failEffects").mp(label: "creator.mp.check.failEffects"), effectList("critEffects"), effectList("fumbleEffects"),
+            a("advantageIf", condition, 0, 16), a("disadvantageIf", condition, 0, 16),
+            a("mods", [o("when", condition), n("value", -99, 99, 1).mp(label: "creator.mp.check.mods.value"), t("label", 200)], 0, 16).mp(label: "creator.mp.check.mods"), t("failCostTag", 64)]
         case .note: return [t("title", 64, true), t("prompt", 120, true), n("maxLength", 1, 40, 40), n("showPrevious", 0, 5, 3), s("presets", 0, 6, 40), xp()]
         case .typeIn: return [t("title", 64, true), t("target", 40, true), n("seconds", 3, 120, 10), b("caseSensitive"), n("tries", 0, 10, 0), xp(), b("terminalSkin")]
         }
