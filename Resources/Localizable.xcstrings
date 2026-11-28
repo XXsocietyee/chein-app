@@ -7768,7 +7768,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "By signing in, you agree to the User Agreement and Privacy Policy."
+            "value": "By signing in, you agree to the Terms of Service and Privacy Policy."
           }
         },
         "zh-Hans": {
@@ -8023,7 +8023,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User Agreement"
+            "value": "Terms of Service"
           }
         },
         "zh-Hans": {
@@ -159953,7 +159953,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating an account asks you to review and accept the Terms and Privacy Policy first."
+            "value": "Creating an account asks you to review and accept the Terms of Service and Privacy Policy first."
           }
         },
         "zh-Hans": {
@@ -243958,7 +243958,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the terms of service"
+            "value": "View the Terms of Service"
           }
         },
         "zh-Hans": {
@@ -244634,7 +244634,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Privacy policy"
+            "value": "Privacy Policy"
           }
         },
         "zh-Hans": {
@@ -244719,7 +244719,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User service agreement"
+            "value": "Terms of Service"
           }
         },
         "zh-Hans": {
@@ -295821,7 +295821,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "User Agreement"
+            "value": "Terms of Service"
           }
         },
         "zh-Hans": {
@@ -315101,7 +315101,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have read and agree to the User Service Agreement and the Privacy Protection Guide"
+            "value": "I have read and agree to the Terms of Service and the Privacy Policy"
           }
         },
         "zh-Hans": {
