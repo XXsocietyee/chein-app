@@ -54,6 +54,8 @@ public struct FreeExploreCatalogBundleView: View {
                                     .foregroundStyle(.tint)
                             }
                         }
+                        // a11y-dt r3: one VoiceOver element per store (store, chapter · uses, availability).
+                        .accessibilityElement(children: .combine)
                     }
                 }
             }
