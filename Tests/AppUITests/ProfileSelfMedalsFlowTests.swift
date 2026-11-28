@@ -12,6 +12,12 @@ final class ProfileSelfMedalsFlowTests: XCTestCase {
         let tab=app.buttons["Awards"];if tab.waitForExistence(timeout:3) { tab.tap() } else { app.staticTexts["Awards"].tap() }
     }
     private var city:XCUIElement { app.staticTexts["Hangzhou city medal"] }
+    /// 11-28 continue 56 (P30): the medals refresh by the profile's pull-down (MP), so the test pulls the list.
+    private func pullToRefresh() {
+        let list=app.collectionViews.firstMatch;XCTAssertTrue(list.waitForExistence(timeout:3))
+        let start=list.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.2))
+        start.press(forDuration:0.1,thenDragTo:list.coordinate(withNormalizedOffset:CGVector(dx:0.5,dy:0.95)))
+    }
     func testOwnMedalsLoadAndOpenExistingWall() {
         launch();XCTAssertTrue(city.waitForExistence(timeout:5));app.buttons["profile.selfMedals.openWall"].tap()
         XCTAssertTrue(app.buttons["profile.badge.medal.0"].waitForExistence(timeout:5))
@@ -25,7 +31,7 @@ final class ProfileSelfMedalsFlowTests: XCTestCase {
         app.buttons["profile.selfMedals.retry"].tap();XCTAssertTrue(city.waitForExistence(timeout:5))
     }
     func testSuccessfulEmptyRefreshReplacesOldMedals() {
-        launch("emptyRefresh");XCTAssertTrue(city.waitForExistence(timeout:5));app.buttons["profile.selfMedals.refresh"].tap()
+        launch("emptyRefresh");XCTAssertTrue(city.waitForExistence(timeout:5));app.swipeDown();pullToRefresh()
         XCTAssertTrue(app.staticTexts["profile.selfMedals.empty"].waitForExistence(timeout:5));XCTAssertFalse(city.exists)
     }
     func testOtherMemberHasNoPrivateMedalRead() {

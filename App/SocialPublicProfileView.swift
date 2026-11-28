@@ -272,7 +272,7 @@ import SwiftUI
                         }
                         if let selfMedalsReader {
                             ProfileSelfMedalsSection(memberID: memberID, accountReader: reader,
-                                profileReader: selfMedalsReader, isCurrent: isCurrent)
+                                profileReader: selfMedalsReader, isCurrent: isCurrent, refreshTrigger: pullRefreshToken)
                         }
                         if let selfGrowthAccess {
                             ProfileSelfGrowthEntry(memberID: memberID, accountReader: reader,
@@ -397,7 +397,7 @@ import SwiftUI
             }
     }
     private func bumpRelationRevision() { relationRevision &+= 1 }
-    /// Pull to refresh (MP pull-down): 帖文 reloads the retained author feed; 我的项目 reloads on the bumped token.
+    /// Pull to refresh (MP pull-down): 帖文 reloads the retained author feed; 我的项目 and 成就 medals reload on the bumped token.
     private func refreshPage() async {
         pullRefreshToken &+= 1
         guard tab == .posts, !authorPosts.isBusy else { return }

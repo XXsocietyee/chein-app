@@ -5,6 +5,8 @@ import SwiftUI
     let accountReader: any SocialAccountReading
     let profileReader: any ProfileReading
     var isCurrent: @MainActor () -> Bool = { true }
+    /// 11-28 continue 56 (P30, MP pull-down only): the host's pull to refresh bumps this; there is no refresh row.
+    var refreshTrigger: Int = 0
     @State private var model = ProfileSelfMedalsController()
     private var context: ProfileSelfMedalsContext? {
         .capture(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent())
@@ -48,10 +50,6 @@ import SwiftUI
                                 .accessibilityIdentifier("profile.selfMedals.row.\(index)")
                             }
                         }
-                        if model.issue == nil {
-                            Button("profile.selfMedals.refresh") { Task { await load() } }.disabled(model.isLoading)
-                                .accessibilityIdentifier("profile.selfMedals.refresh")
-                        }
                     }
                     NavigationLink {
                         ProfileSelfMedalsWallDestination(context: context, memberID: memberID,
@@ -63,6 +61,10 @@ import SwiftUI
         }
         .task(id: context) { await load() }
         .onDisappear { model.suspend() }
+        .onChange(of: refreshTrigger) { _, _ in
+            guard !model.isLoading else { return }
+            Task { await load() }
+        }
     }
     private func load() async {
         await model.load(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent)
