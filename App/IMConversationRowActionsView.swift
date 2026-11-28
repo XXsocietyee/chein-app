@@ -90,10 +90,21 @@ struct IMConversationRowButtonToken: Equatable {
 /// Receipt acknowledgment requests a list read; it never updates badges locally.
 @MainActor struct IMConversationRowActionsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: IMConversationRowReviewModel
     init(actions: IMConversationRowActions, invalidateList: @escaping () -> Void) {
         _model = StateObject(wrappedValue: IMConversationRowReviewModel(actions: actions,
             invalidateList: invalidateList))
+    }
+    /// Close this sheet first, then open the root sign-in sheet once the dismissal finished.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.dismiss()
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
     var body: some View {
         let appearance = model.appearance
@@ -114,8 +125,20 @@ struct IMConversationRowButtonToken: Equatable {
                         phaseContent(appearance)
                     }
                 } else {
-                    ContentUnavailableView("messaging.signInHint", systemImage: "person.crop.circle")
-                        .listRowBackground(Color.clear)
+                    // MP im/list cy-empty no-permission: 登录后查看消息 + 登录 (same as MessagingIssueView).
+                    ContentUnavailableView {
+                        Label("messaging.signInRequired", systemImage: "lock")
+                    } description: {
+                        if !rootSignIn.isAvailable { Text("messaging.signInHint") }
+                    } actions: {
+                        if rootSignIn.isAvailable {
+                            Button("mp.common.signIn") { signInFromSheet() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("messaging.row.signIn")
+                        }
+                    }
+                    .listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)
