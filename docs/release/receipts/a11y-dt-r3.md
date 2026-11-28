@@ -851,8 +851,16 @@ Merged `origin/ui/combined-r7` (clean). No open coordinator finding for this lan
 | `subpackageMember/points-history` (积分明细) | `WalletCommerceViews.swift` (ledger) | ✓ (month groups → rows → 已经到底了) | Day group title gets the header trait (month groups had it); balance-after "—" and the no-page "—" spoken "Unknown" / "未知" (`growth.unknownValue`). Rows already stack at AX sizes ✓ | Done |
 | 积分任务 (points tasks / spend rules) | `WalletCommerceViews.swift` (`WalletPointsTasksView`, `pointsRuleRow`) | ✓ (earn rules → 积分消耗) | Unknown value / count "—" spoken "Unknown" / "未知" | Done |
 
+### Run 53 (11-28)
+Merged `origin/ui/combined-r7` (clean). Sweep c6cb00e69 a11y sheets read (`sheet-en.jpg`, `sheet-zh-Hans.jpg`): badge wall stacks at AX5, passport capsules wrap inside, roam panel light under the light map — no new finding. `subpackageMember/points-*` has only points-history in the MP (done run 52), so this run took the balance / withdrawal ledgers. Level per OWNER RULE 3: C.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/tixianjilu` + `scene-member-withdraw-history` (提现记录) | `WithdrawalHistoryView.swift` (`WithdrawalHistoryRowView`, detail sheet) | ✓ (skeleton → rows 提现到银行卡 · time / amount · status → 加载更多 → 更多加载失败 · 重试; states 登录 / 无权限 / 失败 / 还没有发起提现) | Row: amount + status column squeezed the title at AX5 → goes under title + time at accessibility sizes (`AnyLayout`, same order, leading). Missing time / amount "—" spoken "Unknown" / "未知" (row and detail sheet); record number spelled out character by character + selectable. Row stays one Button element (44 pt) | Done |
+| 余额流水 / 积分明细 balance hero | `WalletCommerceViews.swift` (`WalletLedgerView.balanceHero`) | ✓ (balance label → big value → unit) | Unknown balance "—" spoken "Unknown" / "未知" (hero shared by both ledgers). Checked: ledger rows already stack at AX sizes with the arrow glyph hidden, direction as value, month/day headers have the header trait | Done |
+
 ## Not done (next run starts here)
-- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): points exchange / mall (`subpackageMember/points-*` other pages), then balance / recharge ledger in `WalletCommerceViews.swift`. Read `cursor-k60-a*.md` `lane-layout` rows once they exist.
+- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): `WalletWithdrawalsView` (older withdrawals list in `WalletCommerceViews.swift`: masked account read-out), `subpackageMember/market/*` (gift, library, membership, pass, pass-order, passes), `myinvite`, `mycanyuinfo`, `orient-score`. Read `cursor-k60-a*.md` `lane-layout` rows once they exist (none in the tree at run 53).
 
 
 ## For other lanes

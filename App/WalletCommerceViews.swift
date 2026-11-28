@@ -670,14 +670,17 @@ extension EnvironmentValues {
             let value = points ? first?.afterPoints : first?.afterBalance
             let unit = points ? format.pointsUnit(for: value) : (first?.currency ?? "")
             let glyph: String? = points ? nil : WalletCurrencySymbol.symbol(first?.currency, locale: locale).flatMap { WalletCurrencySymbol.isGlyph($0) ? $0 : nil }
+            let shown: String? = value.map { points ? WalletNumberLocalization.text($0.text, locale: locale) : WalletNumberLocalization.money($0.text, locale: locale) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(points ? "wallet.pointsBalance" : "wallet.balanceHero") // MP 我的资产 label 账户余额; the nav title already says 余额流水
                     .font(.subheadline).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: glyph == nil ? 8 : 2) {
                     if value != nil, let glyph { Text(verbatim: glyph).font(.title.bold()) }
-                    Text(verbatim: value.map { points ? WalletNumberLocalization.text($0.text, locale: locale) : WalletNumberLocalization.money($0.text, locale: locale) } ?? "—")
+                    Text(verbatim: shown ?? "—")
                         .cyText(.data2XL, monospacedDigit: true)
                         .fixedSize(horizontal: false, vertical: true)
+                        // a11y-dt r3: an unknown balance shows "—" but is spoken "Unknown" / "未知", not "dash".
+                        .accessibilityLabel(shown.map { Text(verbatim: $0) } ?? Text("growth.unknownValue"))
                     if value != nil, glyph == nil { Text(verbatim: unit).font(.headline).foregroundStyle(.secondary) }
                 }
                 .accessibilityElement(children: .combine)
