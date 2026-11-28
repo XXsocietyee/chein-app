@@ -90,6 +90,10 @@ import Observation
 
 @MainActor struct ProfileWeeklyPointsSection: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// Signed out 登录: the sign-in sheet over the page (nil = no dead button).
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @State private var model: ProfileWeeklyPointsScreenModel
     init(reader: any ProfileWeeklyPointsReading, isCurrent: @escaping @MainActor () -> Bool) {
         _model = State(initialValue: .init(reader: reader, isCurrent: isCurrent))
@@ -107,8 +111,17 @@ import Observation
                     ContentUnavailableView("profile.weekly.unavailable", systemImage: "exclamationmark.circle")
                         .accessibilityIdentifier("profile.weekly.unavailable")
                 case .signIn:
-                    ContentUnavailableView("profile.signInRequired", systemImage: "person.crop.circle")
-                        .accessibilityIdentifier("profile.weekly.signIn")
+                    // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录): the sign-in sheet over the profile.
+                    ContentUnavailableView {
+                        Label("profile.signInRequired", systemImage: "person.crop.circle")
+                    } actions: {
+                        if let signIn = signInAction {
+                            Button("mp.common.signIn", action: signIn)
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("profile.weekly.signIn.action")
+                        }
+                    }
+                    .accessibilityIdentifier("profile.weekly.signIn")
                 case .changed:
                     ContentUnavailableView("social.changed", systemImage: "arrow.triangle.2.circlepath")
                         .accessibilityIdentifier("profile.weekly.changed")
