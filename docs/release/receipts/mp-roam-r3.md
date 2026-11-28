@@ -747,6 +747,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
 
+## Round 3 continue (64) — merge `ui/combined-r7` (f2154c521 + later); sweep c6cb00e69 peek row still empty
+
+- Merged `origin/ui/combined-r7`. Brief: no new coordinator finding for mp-roam since 21:30 (22:30 sweep is club / states). No `cursor-k60-a*` receipts yet.
+- Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- Sweep c6cb00e69 (22:13, contains continue 62) `mp-roam/en-d2-roam.jpg`, `sheet-zh-Hans.jpg`: the peek still showed **开始漫游 / Start roaming as a header with no row**. Cause: the fixture passes no `liveDestination` / `nearbyTeamsDestination` / `myTeamsDestination`, so all three MP tickets were hidden and only the section header rendered.
+- | `pages/roam/index` (开始漫游 tickets NO.01–03) | `App/NativeR2/MapHome/RoamMapHomeSheet.swift` `roamSection` / `App/DesignFixtures/RoamMapHomeFixture.swift` | MP sections unchanged | **Fixed:** (1) the 开始漫游 section only renders when the host can open at least one ticket (`hasRoamTickets`), so no host ever shows an empty header; (2) `d2-roam` / `d6-roam` pass inert placeholder destinations for the three tickets, so the sweep shows the real peek row (走起 · 走到哪，雾散到哪 + prominent button), as players see it. Level A (map). |
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

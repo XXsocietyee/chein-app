@@ -17,8 +17,25 @@ import QuestifyCore
     }
 
     var body: some View {
-        RoamMapHomeView(dependencies: RoamMapHomeDependencies(roamReader: roam, entryReader: entry))
+        RoamMapHomeView(dependencies: dependencies)
             .themeDomain(.player)
+    }
+
+    /// The three MP 开始漫游 tickets (走起 / 打开地图 / 我的队伍) as players see them; the destinations are inert
+    /// placeholders (no live session or team read in a fixture), so the sweep shows the real peek row.
+    private var dependencies: RoamMapHomeDependencies {
+        var deps = RoamMapHomeDependencies(roamReader: roam, entryReader: entry)
+        deps.liveDestination = { AnyView(RoamMapHomeFixtureDestination()) }
+        deps.nearbyTeamsDestination = { AnyView(RoamMapHomeFixtureDestination()) }
+        deps.myTeamsDestination = { AnyView(RoamMapHomeFixtureDestination()) }
+        return deps
+    }
+}
+
+/// Inert destination for the fixture tickets: the system "unavailable" view, no reads or writes.
+private struct RoamMapHomeFixtureDestination: View {
+    var body: some View {
+        ContentUnavailableView("nativeR2.mapHome.loading", systemImage: "map")
     }
 }
 
