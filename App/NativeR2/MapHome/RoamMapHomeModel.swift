@@ -295,9 +295,11 @@ enum RoamMapHomeLoadPhase: Equatable { case idle, loading, loaded, failed }
     /// A full-screen cover hides the map.
     var coversMap: Bool { showsLive || showsCityBoard }
 
-    /// The panel's peek height (large 漫游 root title + search field) at the default text size, in points. P-035: the
+    /// The panel's peek height at the default text size, in points: grabber, 漫游 title, search field, and the first
+    /// section's header + first row (走起 · 走到哪，雾散到哪, or the location card when no area is set), so the
+    /// collapsed sheet always shows one useful row instead of a clipped header (sweep 11-28 21:30). P-035: the
     /// panel scales it with Dynamic Type (`@ScaledMetric` in `RoamMapHomeView`); `peek` is only the detent's identity.
-    nonisolated static let peekHeight: CGFloat = 172
+    nonisolated static let peekHeight: CGFloat = 264
     static let peek = PresentationDetent.height(peekHeight)
     /// The panel's detents, smallest first (the Apple Maps set).
     static let detents: [PresentationDetent] = [peek, .medium, .large]
