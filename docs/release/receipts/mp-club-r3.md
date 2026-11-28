@@ -551,6 +551,14 @@ Merged `origin/ui/combined-r7` (8dccab524, clean). Not done rows: none left. The
 
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 58: sweep 21:09 UTC (build 8dccab524, `docs/sweeps/latest/mp-club/sheet-zh-Hans.jpg`, `sheet-en.jpg`, tile `d4-tab-posts`); no new coordinator finding for mp-club; contract cleanup rows (`/api/club/update`, `/api/im/poll/create-receipt`) already closed (passes 14/20)
+Not done rows: none left.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` header (wxml:68-82 `profile-meta`: 类型 · N 名成员 → 入会方式, then `join-review-reason`; level B) | `App/ClubDetailView.swift` `ClubDetailHeader` | Shot `d4-tab-posts` (owner view): the role line 创建者 / "Creator" sat flush left under the logo, outside the name / meta text column, so it read as a stray row between the face pile and 邀请朋友加入 | **Fixed.** `statusTags` (role / 已加入 / 审核中 / 管理员, and 申请未通过：reason) moved into the text column right after the join-policy line, before the face pile, matching the MP order (meta → join policy → review reason). Same keys, ids and AX stacking; the header invite button is unchanged. Re-check `d4-tab-posts` and `d4-detail` on the next sweep |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

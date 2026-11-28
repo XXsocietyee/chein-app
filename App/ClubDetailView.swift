@@ -813,13 +813,15 @@ private struct ClubDetailHeader: View {
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("club.detail.fact.joinPolicy")
                         }
+                        // mp-club r3 pass 58: the role / pending / declined line sits under the join policy in the same
+                        // text column (MP wxml:68-82 `profile-meta` then `join-review-reason`), not flush left under the logo.
+                        statusTags
                         if !people.isEmpty {
                             peopleRow
                         }
                     }
                     Spacer(minLength: 0)
                 }
-                statusTags
                 // MC-22 Member / Manager header: 邀请朋友加入 is the header's one full-width action (the visitor's 加入
                 // stays in the action panel right under the header).
                 // CLB-detail-24: MP gives 邀请成员 to the owner and administrators only (wxml:260, 765).
