@@ -59,27 +59,32 @@
       "card shadow": "map chrome (level A): the GO hold-to-start control floating over the roam map and its lantern glow"
     },
     "App/DesignSystem/CYInPlaceResult.swift": {
-      "card shadow": "floating chrome: the in-place result toast capsule over content, and the result seal stamp art (celebration)"
+      "card shadow": "floating chrome: the in-place result toast capsule over content, and the result seal stamp art (celebration)",
+      "shrink words": "reward art (level A celebration): the gold coin ticket's word is sized to the procedural coin, not page text"
     },
     "App/DesignSystem/CYMapChrome.swift": {
       "raw font": "map pin tail glyph inside a fixed-size map annotation (full-screen map chrome)",
-      "card shadow": "map chrome (level A, settled by the coordinator 02:05): floating map control and the map panel edge"
+      "card shadow": "map chrome (level A, settled by the coordinator 02:05): floating map control and the map panel edge",
+      "shrink words": "map panel settled by the coordinator 02:05 (do not edit): map chrome title, level A"
     },
     "App/DesignSystem/CYMedalStack.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
     },
     "App/DesignSystem/CYOnboarding.swift": {
-      "card shadow": "onboarding / welcome (level A signature): fog-disc art and lantern glows, state-driven"
+      "card shadow": "onboarding / welcome (level A signature): fog-disc art and lantern glows, state-driven",
+      "shrink words": "onboarding / welcome (level A signature): the lantern line sits in a fixed fog disc; at AX sizes it wraps to two lines at full size"
     },
     "App/DesignSystem/CYOnboardingLight.swift": {
       "raw font": "brand wordmark 城瘾 / Chein drawn as a logo, not reading text"
     },
     "App/DesignSystem/CYPassVerified.swift": {
-      "card shadow": "payment moment (level A): the verified pass tile lands with its own depth and lantern glow"
+      "card shadow": "payment moment (level A): the verified pass tile lands with its own depth and lantern glow",
+      "shrink words": "payment / pass-verified moment (level A): heading and title fit the stamped pass art; compact heading wraps at full size"
     },
     "App/DesignSystem/CYShareCard.swift": {
       "raw font": "share card is rendered to a fixed-size image for export (ImageRenderer); type must not reflow with Dynamic Type",
-      "card shadow": "export art: rendered to a fixed-size share image (text legibility on the photo and the card lift in the export)"
+      "card shadow": "export art: rendered to a fixed-size share image (text legibility on the photo and the card lift in the export)",
+      "shrink words": "rendered to a fixed-size export image (share card), not on-screen Dynamic Type text"
     },
     "App/DesignSystem/CYShareComposer.swift": {
       "card shadow": "share preview: the export card floats over the composer backdrop, and caption text-shadow on the user photo"
@@ -101,7 +106,8 @@
       "card shadow": "per-theme game look (story-flow, out of scope): the cyber theme glow, clear for every other theme"
     },
     "App/DesignSystem/CYTicketPass.swift": {
-      "effect on clean page": "cyCodeReveal: one silver sweep as a pass / code tile lands after payment (OWNER RULE 3 item 3, payment moment); no call site on a clean page"
+      "effect on clean page": "cyCodeReveal: one silver sweep as a pass / code tile lands after payment (OWNER RULE 3 item 3, payment moment); no call site on a clean page",
+      "shrink words": "ticket object art (P36): the status ribbon is a fixed 168x24 band across the ticket stub"
     },
     "App/DiceD20View.swift": {
       "raw colour": "game HUD: shaded 3D dice faces computed per face"
@@ -281,6 +287,9 @@
     },
     "App/RoamAndExplorationParitySectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
+    },
+    "App/CityKit/CityDeedCard.swift": {
+      "shrink words": "City board game art (level A): the deed card's photo-slot title is drawn inside a fixed-size game card cover"
     }
   },
   "baseline": {

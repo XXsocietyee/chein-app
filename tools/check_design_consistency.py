@@ -129,6 +129,10 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   clean pages carry no drop shadow (native restyle r1 spec §3.3, OWNER RULE 3 "no decoration"); one card
                   = `CYDomainCardModifier` / `.background(.background.secondary, in:)`. Floating chrome (modal dialog,
                   toast, map controls, drag lift) and procedural art keep theirs through an allowed entry with a reason
+  shrink words    a `.minimumScaleFactor(` with no number in the 8 lines up to it (count / amount / code / percent /
+                  avatar initial), outside the effect surfaces: a label, title or button word on a clean page keeps its
+                  Dynamic Type size and wraps or stacks (brief 01:40 "stack, never shrink"). Fixed-size art keeps it
+                  through an allowed entry with a reason
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -254,6 +258,14 @@ REFRESH_NO_PULL = 'refresh no pull'
 REFRESH_GLYPH = re.compile(r'"arrow\.clockwise"')
 REFRESH_TOOLBAR = re.compile(r'\bToolbarItem\b|\.toolbar\s*\{')
 REFRESH_SCROLL = re.compile(r'\b(?:List|Form)\s*[({]|\bScrollView\b')
+SHRINK_WORDS = 'shrink words'
+# One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
+# (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
+# `.minimumScaleFactor(<1)` is for numbers (counts, amounts, codes), initials in a fixed avatar and level-A art only.
+SHRINK_PATTERN = re.compile(r'\.minimumScaleFactor\(')
+SHRINK_NUMERIC = re.compile(r'numericTitle|\.data(?:2?XL|L|M)\b|monospacedDigit|\.monospaced\(|prefix\(1\)|monogram|'
+                            r'initial|format:|registrationNumber|\bamount|\bbalance|\bcount|\bvalue\b|\.value\b|score|'
+                            r'price|distance|digits|\\\(\w+\)\s*/\s*\\\(', re.I)
 MANUAL_PAGING = 'manual paging'
 # One paging pattern (ADA 11-28 §3 Refresh / paging): the MP loads the next page on `onReachBottom`. A "Load more"
 # button with no `.onAppear` / `.task` beside it makes the player find and tap it; `CYLoadMoreRow` does both.
@@ -395,7 +407,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE, CARD_SHADOW)
+         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -693,6 +705,13 @@ def scan_file(rel, text):
             hits.append((number, STATUS_CAPSULE, code.strip()))
         if not design_system and rel != APP_ROOT and DS_TAB_BAR.search(code):
             hits.append((number, CUSTOM_TABS, code.strip()))
+    if not clean_effects_ok:
+        for index, (number, code) in enumerate(lines):
+            if not SHRINK_PATTERN.search(code):
+                continue
+            window = ' '.join(c for _, c in lines[max(0, index - 8):index + 1])
+            if not SHRINK_NUMERIC.search(window):
+                hits.append((number, SHRINK_WORDS, code.strip()))
     if not colour_exempt:
         for index, (number, code) in enumerate(lines):
             if not STATUS_CAPSULE_OPEN.search(code) or STATUS_CAPSULE_SHAPE.search(code):
