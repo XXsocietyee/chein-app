@@ -670,6 +670,7 @@
         "TemplateStoryImageRemovalLifecycleTests",
         "TemplateStoryReadbackTests",
         "ThreeDocumentMasterCrosswalkSectionViewTests",
+        "TicketWalletCoverURLTests",
         "TicketWalletListCompositionTests",
         "TicketWalletPendingOrderNavigationTests",
         "TicketWalletTeamHTTPJourneyTests",

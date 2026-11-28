@@ -62,7 +62,6 @@ struct CYImageCard: View {
         }
         .frame(width: style == .shelf ? 280 : nil)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-        .shadow(color: palette.cardShadowColor.opacity(0.4), radius: 8, x: 0, y: 3)
         .accessibilityElement(children: .combine)
         .cyPressTracking()
     }

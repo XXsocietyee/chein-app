@@ -209,6 +209,7 @@ struct OfficialOrganizerConsoleView: View {
         } message: { action in
             Text(verbatim: ([confirmMessage(action)] + confirmConsequences(for: action).map(\.text)).joined(separator: "\n"))
         }
+        .modifier(OfficialOrganizerOutcomeHaptics(outcome: model.outcome))
     }
 
     private var content: some View {
@@ -691,4 +692,25 @@ private struct OfficialOrganizerActionButtonStyle: ViewModifier {
 
 extension OfficialOrganizerAction: @retroactive Identifiable {
     public var id: String { rawValue }
+}
+
+/// Next round item 2: publish / pause / resume receipts were silent. `.success` when the server applies the
+/// command, `.warning` when it refuses it; cancelled and unknown stay silent (typed static conditions).
+struct OfficialOrganizerOutcomeHaptics: ViewModifier {
+    enum Kind: Equatable { case silent, applied, refused }
+    let outcome: OfficialOrganizerConsoleModel.Outcome?
+    private var kind: Kind {
+        switch outcome {
+        case .applied?, .notConfirmed?: return .applied
+        case .rejected?: return .refused
+        default: return .silent
+        }
+    }
+    func body(content: Content) -> some View {
+        content
+            .cyHaptic(.success, trigger: kind, where: Self.applied)
+            .cyHaptic(.warning, trigger: kind, where: Self.refused)
+    }
+    private static func applied(_ old: Kind, _ new: Kind) -> Bool { old != new && new == .applied }
+    private static func refused(_ old: Kind, _ new: Kind) -> Bool { old != new && new == .refused }
 }
