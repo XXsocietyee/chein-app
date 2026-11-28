@@ -119,13 +119,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "启用咔哒覆盖"
+            "value": "咔哒 · 条件够了改写成标准答案"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enable answer override"
+            "value": "Click · rewrite to the set answer when the condition is met"
           }
         }
       }
@@ -183,13 +183,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改写成哪个选项"
+            "value": "改写成哪一项"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assign this option"
+            "value": "Rewrite to which option"
           }
         }
       }
@@ -199,13 +199,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "改写时的那句话（可选）"
+            "value": "改写后那句内心声音（可选）"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Override line (optional)"
+            "value": "Inner voice after the rewrite (optional)"
           }
         }
       }

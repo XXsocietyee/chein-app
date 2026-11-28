@@ -2820,5 +2820,582 @@
         }
       }
     }
+  },
+  "creator.mp.profile.title.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Birth registration"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 出生登记"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.lead": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Intro line"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "引导语"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.lead.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Fill in this form and you have an identity"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 填完这张表，你就有了身份"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.avatar.enabled": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Add an avatar after filling in"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "填写后添加头像"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.avatar.required": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Avatar required"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "头像必填"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.questionLabel.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "The question players see, e.g. What's your name"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "玩家看到的问题，如 你叫什么"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.questionKey.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Variable name, e.g. name (starts with a letter, up to 16)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "变量名，如 name（字母开头，最多 16 位）"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.maxLength": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Max characters"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "最多几个字"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.optionLabel.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Text players see, e.g. Clerk"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "玩家看到的文案，如 店员"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.optionKey.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Saved value, e.g. clerk"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "存下来的值，如 clerk"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.override": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Click · rewrite to the set answer when the condition is met"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "咔哒 · 条件够了改写成标准答案"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.override.option": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Rewrite to which option"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "改写成哪一项"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.override.voice": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Inner voice after the rewrite"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "改写后那句内心声音"
+        }
+      }
+    }
+  },
+  "creator.mp.profile.override.voice.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "This box is already filled in. You wanted to be {picked}; the form says {assigned}."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "这一栏已经填好了。你想当{picked}，表格上写的是{assigned}。"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.title.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Take a photo out the window"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 拍一张窗外"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.cardTitle": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Default card name"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "默认卡名"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.cardTitle.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. An old shell casing"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 一枚旧弹壳"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.shotNote": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Prompt"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "提示词"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.shotNote.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. Get the window frame in the shot"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 把窗框也拍进去"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.requirement": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "What the photo must show to pass"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "要拍到什么才算过"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.requirement.prompt": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. The street outside is visible, with the window frame in the shot"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如 画面里要能看见窗外的街景，窗框入镜"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.frameUrl": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Framing outline"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "取景轮廓"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.frameOpacity": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Outline strength"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "轮廓浓淡"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.minConfidence": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Recognition pass score (0–100)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "识别通过分（0–100）"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.maxTries": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Tries limit (1–10)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "次数上限（1–10）"
+        }
+      }
+    }
+  },
+  "creator.mp.photoCheck.fallback": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Still not passed after the last try"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "次数用尽还没过"
+        }
+      }
+    }
+  },
+  "creator.choice.text": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Type an answer"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "打字答"
+        }
+      }
+    }
+  },
+  "creator.choice.pick": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Pick an option"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "选项答"
+        }
+      }
+    }
+  },
+  "creator.choice.retake": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Ask them to retake"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "让他重拍"
+        }
+      }
+    }
+  },
+  "creator.choice.pass": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Let them pass"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "放过他"
+        }
+      }
+    }
+  },
+  "templateProfileOverride.enabled": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Click · rewrite to the set answer when the condition is met"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "咔哒 · 条件够了改写成标准答案"
+        }
+      }
+    }
+  },
+  "templateProfileOverride.option": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Rewrite to which option"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "改写成哪一项"
+        }
+      }
+    }
+  },
+  "templateProfileOverride.voice": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Inner voice after the rewrite (optional)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "改写后那句内心声音（可选）"
+        }
+      }
+    }
+  },
+  "templateProfile.kindHint": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Pick-an-option questions need two options. An undersized list is replaced with two blank choices; switching to typed answers keeps an existing choice list."
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "选项答至少有两项；不足两项时会重建两个空选项。切回打字答会保留已有选项。"
+        }
+      }
+    }
   }
 }

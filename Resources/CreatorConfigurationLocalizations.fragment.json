@@ -2946,13 +2946,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Text question"
+          "value": "Type an answer"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "文字题"
+          "value": "打字答"
         }
       }
     }
@@ -2963,13 +2963,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Choice question"
+          "value": "Pick an option"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "选项题"
+          "value": "选项答"
         }
       }
     }
@@ -2980,13 +2980,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Ask to retake"
+          "value": "Ask them to retake"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "要求重拍"
+          "value": "让他重拍"
         }
       }
     }
@@ -2997,13 +2997,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Allow passage"
+          "value": "Let them pass"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "允许通过"
+          "value": "放过他"
         }
       }
     }

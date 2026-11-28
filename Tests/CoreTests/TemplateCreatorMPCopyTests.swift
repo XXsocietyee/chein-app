@@ -62,4 +62,28 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(TemplateCreatorSchema.prompt(shotNote, family: .qa, mode: "SHOT"), "creator.mp.qa.shotNote.prompt")
         XCTAssertNil(TemplateCreatorSchema.prompt(try XCTUnwrap(field(.qa, "maxTries")), family: .qa, mode: "SHOT"))
     }
+
+    /// MP temp/index.wxml:612-728 (预制人生 · 拍照审核); wire keys and order unchanged.
+    func testProfileAndPhotoCheckUseMPCopy() throws {
+        XCTAssertEqual(TemplateCreatorSchema.fields(.profile).map(\.id), ["title", "lead", "avatar", "questions", "xp"])
+        XCTAssertEqual(field(.profile, "title")?.promptKey, "creator.mp.profile.title.prompt")
+        XCTAssertEqual(field(.profile, "lead")?.labelKey, "creator.mp.profile.lead")
+        guard case .object(let avatar) = try XCTUnwrap(field(.profile, "avatar")).kind else { return XCTFail("avatar is an object") }
+        XCTAssertEqual(avatar.map(\.labelKey), ["creator.mp.profile.avatar.enabled", "creator.mp.profile.avatar.required"])
+        guard case .rows(let question, _, _, let identity) = try XCTUnwrap(field(.profile, "questions")).kind else { return XCTFail("questions are rows") }
+        XCTAssertEqual(identity, "key")
+        XCTAssertEqual(question.map(\.id), ["key", "label", "kind", "maxLength", "required", "options", "override"])
+        XCTAssertEqual(question.first { $0.id == "label" }?.promptKey, "creator.mp.profile.questionLabel.prompt")
+        XCTAssertEqual(question.first { $0.id == "maxLength" }?.labelKey, "creator.mp.profile.maxLength")
+        let override = try XCTUnwrap(question.first { $0.id == "override" })
+        XCTAssertEqual(override.labelKey, "creator.mp.profile.override")
+        XCTAssertEqual(override.initial, .null)
+        guard case .object(let rewrite) = override.kind else { return XCTFail("override is an object") }
+        XCTAssertEqual(rewrite.first { $0.id == "voice" }?.promptKey, "creator.mp.profile.override.voice.prompt")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.photoCheck).map(\.id), ["title", "mode", "cardTitle", "cardStyle", "shotNote", "requirement", "frameUrl", "frameOpacity", "minConfidence", "maxTries", "fallback", "xp"])
+        XCTAssertEqual(field(.photoCheck, "requirement")?.labelKey, "creator.mp.photoCheck.requirement")
+        XCTAssertEqual(field(.photoCheck, "maxTries")?.labelKey, "creator.mp.photoCheck.maxTries")
+        XCTAssertEqual(field(.photoCheck, "fallback")?.labelKey, "creator.mp.photoCheck.fallback")
+        XCTAssertEqual(field(.qa, "maxTries")?.labelKey, "creator.mp.tries")
+    }
 }
