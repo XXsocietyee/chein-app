@@ -210,8 +210,10 @@ struct MemberRecordsBadge: Identifiable, Equatable {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
+                // Plain HStack (at most 9 badges): a LazyHStack takes its height from the first tiles and
+                // clipped two-line English names ("Market Regular") and the locked badge's hint.
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 12) {
+                    HStack(alignment: .top, spacing: 12) {
                         ForEach(badges) { badge in
                             badgeObject(badge)
                         }
