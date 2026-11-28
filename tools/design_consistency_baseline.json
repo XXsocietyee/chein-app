@@ -34,7 +34,8 @@
       "status hue": "merchant cooperation invite (out of scope for the player release)"
     },
     "App/DesignSystem/CYAlbum.swift": {
-      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text",
+      "locked look": "stamp album card: the locked stamp carries its own name and date on the card, so it dims to 0.78 with 0.85 contrast to keep that text >= 4.5:1 (a card look, not badge art)"
     },
     "App/DesignSystem/CYBadgeCraft.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"

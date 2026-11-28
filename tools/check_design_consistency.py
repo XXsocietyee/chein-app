@@ -135,6 +135,9 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   through an allowed entry with a reason
   raw accent      `.accentColor` / `Color.accentColor` anywhere in player App/: the one accent is `CYColor.brand`
                   (same system blue today; `.accentColor` follows the nearest `.tint` and would not follow a brand change)
+  locked look     `.opacity(` / `.grayscale(` / `.saturation(` driven by a `locked` / `unlocked` flag anywhere in player
+                  App/ outside the `cyLockedArt` definition: one locked badge / medal look (ADA "one collection
+                  object"); the wall drew it twice (0.30) and the detail at 0.45 in colour -> `.cyLockedArt(locked)`
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -266,6 +269,12 @@ RAW_ACCENT = 'raw accent'
 # `CYDomainPalette.systemAccent`), but `.accentColor` resolves through the nearest `.tint` and would stay blue if the
 # brand colour changes. Every accent reads `CYColor.brand`.
 RAW_ACCENT_PATTERN = re.compile(r'(?<![\w.])(?:Color)?\.accentColor\b(?!\s*\()')
+LOCKED_LOOK = 'locked look'
+# One collection object (ADA audit "collections as one object", OWNER RULE 3 level B; ds-consistency run 56): locked
+# badges / medals were dimmed four ways (0.55 tile, 0.55 again on the wall = 0.30, 0.45 in colour on the detail, 0.45
+# on the foil medal). Every locked art goes through `cyLockedArt(_:)` (App/DesignSystem/CYCollectible.swift).
+LOCKED_LOOK_PATTERN = re.compile(r'\.(?:opacity|grayscale|saturation)\([^)]*\b(?:is)?(?:[uU]n)?[lL]ocked\b[^)]*\?')
+LOCKED_LOOK_HOME = 'App/DesignSystem/CYCollectible.swift'
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -415,7 +424,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT)
+         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -830,6 +839,10 @@ def scan_file(rel, text):
     for number, code in lines:
         if RAW_ACCENT_PATTERN.search(code):
             hits.append((number, RAW_ACCENT, code.strip()))
+    if rel != LOCKED_LOOK_HOME:
+        for number, code in lines:
+            if LOCKED_LOOK_PATTERN.search(code):
+                hits.append((number, LOCKED_LOOK, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

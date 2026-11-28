@@ -10,8 +10,7 @@ import UIKit
     let locked: Bool
     var body: some View {
         BoundedMediaThumbnail(url: url) { MPAsset.BadgeMedal.badgeDemo.resizable().scaledToFit() }
-            .saturation(locked ? 0 : 1)
-            .opacity(locked ? 0.55 : 1)
+            .cyLockedArt(locked)
             .accessibilityHidden(true)
     }
 }

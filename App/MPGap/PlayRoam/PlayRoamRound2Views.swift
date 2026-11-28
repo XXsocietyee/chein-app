@@ -56,8 +56,7 @@ public struct BadgeWallTwoColumnGridView: View {
                             }
                             .frame(width: 72, height: 72)
                             .clipShape(Circle())
-                            .saturation(item.isUnlocked ? 1 : 0)
-                            .opacity(item.isUnlocked ? 1 : 0.55)
+                            .cyLockedArt(!item.isUnlocked)
 
                             Text(item.title)
                                 .cyText(.cardTitle)
