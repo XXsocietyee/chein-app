@@ -146,6 +146,7 @@ enum OfficialDetailID {
     var body: some View {
         OfficialReadScreen(reader: reader, requestID: "event.\(id).\(readback)", onLogin: onLogin,
                            issueCopy: OfficialEventDetailView.issueCopy, onBack: { dismiss() },
+                           refreshingLabel: "mpr3.official.detail.refreshing",
                            load: { try await reader.detail(id: id) }) { event in
             let presentation = OfficialEventDetailPresentation(event: event, now: Date())
             let namesKey = OfficialTopicNamesKey(eventID: event.id, ids: OfficialDetailTopicLinks.topicIDs(event),
