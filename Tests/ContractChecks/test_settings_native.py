@@ -41,8 +41,8 @@ class SettingsNativeSourceChecks(unittest.TestCase):
         self.assertIn('public var copyTitleKey: String { "settingsNative.attribution.copy.\\(id)" }', contracts)
         catalog = json.loads((ROOT/'Resources/Localizable.xcstrings').read_text())['strings']
         expected = {
-            'game-icons': ('Copy game-icons.net source address', '复制 game-icons.net 来源地址'),
-            'ansimuz': ('Copy ansimuz source address', '复制 ansimuz 来源地址'),
+            'game-icons': ('Copy game-icons.net link', '复制 game-icons.net 来源地址'),
+            'ansimuz': ('Copy ansimuz link', '复制 ansimuz 来源地址'),
         }
         for identifier, values in expected.items():
             entry = catalog['settingsNative.attribution.copy.' + identifier]['localizations']

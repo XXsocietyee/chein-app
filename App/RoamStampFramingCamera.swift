@@ -145,7 +145,7 @@ import UIKit
     }
 
     /// Gesture recognizers retain their target. This target does not retain the controller.
-    private final class PinchRelay: NSObject {
+    @MainActor private final class PinchRelay: NSObject {
         weak var owner: RoamStampFramingCameraController?
         @objc func pinched(_ gesture: UIPinchGestureRecognizer) { owner?.pinched(gesture) }
     }

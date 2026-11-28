@@ -114,14 +114,19 @@ public enum TemplateCreatorSchema {
             n("max", -Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, 1000, integer: false).mp(label: "creator.mp.estimate.max"),
             n("answer", -Double.greatestFiniteMagnitude, Double.greatestFiniteMagnitude, 500, integer: false).mp(label: "creator.mp.estimate.answer"),
             n("tolerance", 0, 500000, 50, integer: false), t("reveal", 200).mp(label: "creator.mp.estimate.reveal", prompt: "creator.mp.estimate.reveal.prompt"), xp()]
-        case .pricePair: return [t("title", 64, true).mp(label: "creator.mp.pricePair.title", prompt: "creator.mp.pricePair.title.prompt"), xp(200), n("maxTries", 0, 10, 0),
+        case .pricePair: return [t("title", 64, true).mp(label: "creator.mp.pricePair.title", prompt: "creator.mp.pricePair.title.prompt"), xp(200), n("maxTries", 0, 10, 0).mp(label: "creator.mp.tries"),
             a("items", [id(), t("name", 32, true).mp(prompt: "creator.mp.pricePair.name.prompt"), media("imageUrl").mp(prompt: "creator.mp.pricePair.imageUrl.prompt"), b("correct")], 3, 8, identity: "id", count: 3)]
         case .hiddenObject: return [t("title", 64, true).mp(prompt: "creator.mp.hiddenObject.title.prompt"), t("hint", 60).mp(prompt: "creator.mp.hiddenObject.hint.prompt"),
-            media("imageUrl", required: true).mp(label: "creator.mp.hiddenObject.imageUrl", prompt: "creator.mp.hiddenObject.imageUrl.prompt"), xp(), n("maxTries", 0, 10, 0),
+            media("imageUrl", required: true).mp(label: "creator.mp.hiddenObject.imageUrl", prompt: "creator.mp.hiddenObject.imageUrl.prompt"), xp(), n("maxTries", 0, 10, 0).mp(label: "creator.mp.tries"),
             a("hotspots", [id(), t("label", 24, true).mp(prompt: "creator.mp.hiddenObject.label.prompt"), n("x", 0, 1, 0.5, integer: false), n("y", 0, 1, 0.5, integer: false), n("r", 0.03, 0.15, 0.08, integer: false)], 3, 5, identity: "id", count: 3)]
-        case .predict: return [t("question", 120, true), t("hint", 60), a("options", [id("key"), t("label", 32, true)], 2, 4, identity: "key", count: 2), n("closeAtHour", 0, 23, 20), n("revealDays", 0, 30, 1), n("revealHour", 0, 23, 20), xp()]
+        // MP temp/index.wxml:397-416 (问题 · 说明 · 选项 · 当天截止（点） · 第几天揭晓 · 揭晓时间（点）).
+        case .predict: return [t("question", 120, true).mp(prompt: "creator.mp.predict.question.prompt"), t("hint", 60).mp(label: "creator.mp.predict.hint", prompt: "creator.mp.predict.hint.prompt"),
+            a("options", [id("key"), t("label", 32, true).mp(prompt: "creator.mp.qa.option.prompt")], 2, 4, identity: "key", count: 2),
+            n("closeAtHour", 0, 23, 20).mp(label: "creator.mp.predict.closeAtHour"), n("revealDays", 0, 30, 1).mp(label: "creator.mp.predict.revealDays"),
+            n("revealHour", 0, 23, 20).mp(label: "creator.mp.predict.revealHour"), xp()]
+        // MP editor-layout.js:17-45 (作答规则: 次数上限 · 次数用完后 · 奖励分) and temp/index.wxml:274-277 (选择方式 单选/多选, App/TemplateQAAnswerEditor.swift).
         case .qa: return [c("mode", ["TYPE", "PICK", "SHOT"], "TYPE"), t("title", 120, true).mp(label: "creator.mp.qa.title", prompt: "creator.mp.qa.title.prompt.TYPE"), t("lead", 60).mp(prompt: "creator.mp.qa.lead.prompt.TYPE"), media("imageUrl"), media("audioUrl"),
-            t("answerText", 200).mp(label: "creator.mp.qa.answerText", prompt: "creator.mp.qa.answerText.prompt"), b("reveal"), t("shotNote", 56).mp(label: "creator.mp.qa.shotNote", prompt: "creator.mp.qa.shotNote.prompt"), n("maxTries", 0, 10, 0), xp(200), b("multi"),
+            t("answerText", 200).mp(label: "creator.mp.qa.answerText", prompt: "creator.mp.qa.answerText.prompt"), b("reveal").mp(label: "creator.mp.qa.reveal"), t("shotNote", 56).mp(label: "creator.mp.qa.shotNote", prompt: "creator.mp.qa.shotNote.prompt"), n("maxTries", 0, 10, 0).mp(label: "creator.mp.tries"), xp(200), b("multi"),
             a("options", [id(), t("label", 32, true).mp(prompt: "creator.mp.qa.option.prompt"), media("img"), t("alt", 120), t("fb", 120).mp(label: "creator.mp.qa.fb", prompt: "creator.mp.qa.fb.prompt"), b("correct"), effectList("effects")], 2, 4, identity: "id", count: 2)]
         case .scan: return [c("kind", ["TEXT", "VOICE", "IMAGE", "OVERLAY"], "TEXT"), t("reply", 200), media("audioUrl"), media("imageUrl"), media("overlayUrl"), n("overlayScale", 20, 100, 60), c("arMode", ["NONE", "PLANE", "MARKER"], "NONE"), media("markerUrl"), media("modelUrl"), xp(200)]
         case .album: return [a("images", [media("url", 1024, required: true), t("line", 40)], 1, 6)]

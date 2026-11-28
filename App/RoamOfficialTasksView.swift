@@ -161,7 +161,7 @@ import SwiftUI
     }
     private var taskList: some View {
         let retry = viewModel.readAction(), refresh = viewModel.refreshAction()
-        List {
+        return List {
             if viewModel.isVisible {
             Section {
                 // MP scene-roam-task-list `task-tabs`: 进行中 / 即将 / 我的 (no 已结束 tab), shown as one segmented row.

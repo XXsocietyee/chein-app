@@ -317,7 +317,7 @@ struct CYSystemButtonHost: View {
         case .ghost:
             button.buttonStyle(.borderless)
         case .danger:
-            button.buttonStyle(.borderedProminent).tint(.red)
+            button.buttonStyle(.borderedProminent).tint(CYColor.actionDangerBg)
         }
     }
 }

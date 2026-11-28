@@ -81,7 +81,7 @@
   },
   {
     "key": "settingsNative.legal.cancellation_notice",
-    "en": "Account cancellation notice",
+    "en": "Account closure notice",
     "zh-Hans": "账号注销须知"
   },
   {
@@ -221,12 +221,12 @@
   },
   {
     "key": "settingsNative.blocked.accountDeletion.title",
-    "en": "Account cancellation",
+    "en": "Close account",
     "zh-Hans": "账号注销"
   },
   {
     "key": "settingsNative.blocked.accountDeletion.message",
-    "en": "Account cancellation can't be requested in the app yet. Read the cancellation notice to see how it works.",
+    "en": "Account closure can't be requested in the app yet. Read the account closure notice to see how it works.",
     "zh-Hans": "暂不能在 App 内申请注销账号。可先阅读注销须知了解流程。"
   },
   {

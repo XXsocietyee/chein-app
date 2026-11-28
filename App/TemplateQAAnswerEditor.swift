@@ -68,8 +68,15 @@ import Combine
         VStack(alignment: .leading, spacing: 12) {
             Text("templateQAAnswers.title").cyText(.cardTitle)
             if editor.isSupported {
-                Toggle("creator.field.multi", isOn: editor.multiple())
-                    .accessibilityIdentifier("creator.qa.answers.multiple")
+                // MP 作答规则 · 选择方式 (temp/index.wxml:276): 单选 / 多选.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("templateQAAnswers.mode").font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
+                    Picker("templateQAAnswers.mode", selection: editor.multiple()) {
+                        Text("templateQAAnswers.mode.single").tag(false)
+                        Text("templateQAAnswers.mode.multiple").tag(true)
+                    }.cyAdaptiveSegmented()
+                        .accessibilityIdentifier("creator.qa.answers.multiple")
+                }
                 Text(LocalizedStringKey(editor.isMultiple ? "templateQAAnswers.multipleHint" : "templateQAAnswers.singleHint"))
                     .cyText(.meta).foregroundStyle(.secondary)
                 ForEach(editor.options) { option in
