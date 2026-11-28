@@ -126,8 +126,8 @@ struct ClubOwnedView<Reader: ClubReading & ObservableObject>: View {
 }
 
 /// Native club row for the directory and owned lists (P25). `.yours`: thumbnail, name, member count, chevron; the row
-/// opens the club. `.discover`: thumbnail, name, one secondary line (member count · description, else style · city) and one
-/// trailing bordered Join / Apply, which opens the detail; whether a join can be sent is decided there.
+/// opens the club. `.discover`: thumbnail, name, one secondary line (member count · style · city), the MP card tag line, and
+/// one trailing bordered Join / Apply, which opens the detail; whether a join can be sent is decided there.
 private struct ClubDirectoryCard: View {
     enum Style { case yours, discover }
     static func isYours(_ club: ClubRecord, viewerIsMerchant: Bool) -> Bool {
@@ -163,6 +163,11 @@ private struct ClubDirectoryCard: View {
                             Text(verbatim: secondary)
                                 .font(.subheadline).foregroundStyle(.secondary)
                                 .lineLimit(style == .discover ? 2 : 1).monospacedDigit()
+                        }
+                        if style == .discover {
+                            // MP `cy-club-card` (talent/list wxml:85): member data, then type / keyword tags and
+                            // 免费加入; the card carries no description. Same tag line as the 俱乐部 tab rows.
+                            ClubTabTagLine(club: club, section: .nearby)
                         }
                     }
                     .multilineTextAlignment(.leading)
@@ -214,13 +219,7 @@ private struct ClubDirectoryCard: View {
     }
 
     private var secondary: String? {
-        let detail: String?
-        if style == .discover {
-            let description = club.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            detail = description.isEmpty ? place : description
-        } else {
-            detail = nil
-        }
+        let detail: String? = style == .discover ? place : nil
         let text = [memberCount, detail].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
         return text.isEmpty ? nil : text
     }

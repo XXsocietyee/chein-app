@@ -65,10 +65,21 @@ struct IMConversationReadAllButtonToken: Equatable {
 
 @MainActor struct IMConversationReadAllView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: IMConversationReadAllReviewModel
     init(batch: IMConversationReadAll, invalidateList: @escaping () -> Void) {
         _model = StateObject(wrappedValue: IMConversationReadAllReviewModel(batch: batch,
             invalidateList: invalidateList))
+    }
+    /// Close this sheet first, then open the root sign-in sheet once the dismissal finished.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.dismiss()
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
     var body: some View {
         let appearance = model.appearance
@@ -91,7 +102,19 @@ struct IMConversationReadAllButtonToken: Equatable {
                         Text("d7.readAll.conversations")
                     }
                 } else {
-                    ContentUnavailableView("messaging.signInHint", systemImage: "person.crop.circle")
+                    // MP im/list cy-empty no-permission: 登录后查看消息 + 登录 (same as MessagingIssueView).
+                    ContentUnavailableView {
+                        Label("messaging.signInRequired", systemImage: "lock")
+                    } description: {
+                        if !rootSignIn.isAvailable { Text("messaging.signInHint") }
+                    } actions: {
+                        if rootSignIn.isAvailable {
+                            Button("mp.common.signIn") { signInFromSheet() }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("messaging.readAll.signIn")
+                        }
+                    }
                     .listRowBackground(Color.clear)
                 }
             }

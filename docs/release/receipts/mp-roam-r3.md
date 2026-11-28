@@ -715,6 +715,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - B receipt: B half still done (`00287603d`), nothing new to mark "(B lane)".
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
 
+## Round 3 continue (59) — merge `ui/combined-r7` (23ef67d4a); new sweep 5b16a41b8 reviewed; A half still done
+
+- Fast-forwarded onto `origin/ui/combined-r7`. Brief unchanged since the 18:30 sweep (club / journey). New full sweep `5b16a41b8` (handoff `b2b808775`) re-shot the roam sheets: the first zh fixture is now the real map home (the 15:50 launch-logo note is closed sweep-side); d2/d6 same light map and same inline 漫游 bar title, stamp album shows stamp art, city sticker, official routes — all read correctly in zh-Hans and en. zh 留于 `2026-01-02 12:00` vs en `Jan 2, 2026 at 12:00 PM` is intentional (`LocaleDisplay.civil`: Chinese keeps the owner-approved `yyyy-MM-dd HH:mm`), no change.
+- Still no `cursor-k50-p*` receipts (no `lane-layout` roam rows). B receipt: B half still done (`188f8f9ec`), nothing new to mark "(B lane)".
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

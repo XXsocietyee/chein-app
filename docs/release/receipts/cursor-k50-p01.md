@@ -2,7 +2,7 @@
 
 Compared the six sanitized specs with the iOS screens. Behavior and wiring only. Layout, color, and type were left as they are.
 
-Branch `cursor/1128-k50-p01` from `cursor/1128-mp-page-specs` @ `1099449052d5914b5f1895d64564cdfb49665f03` (includes `ui/combined-r7` `620ee83b0`). `PlayerLaunch.merchantCenterEnabled` stays false in Release. Money switches were not edited. No `String(localized:)`. `App/AppSession.swift` stays 7976 lines (ceiling 7977). `RuntimeDependencyConfiguration.init` order stays devices, sensors, artworkHosts.
+Branch `cursor/1128-k50-p01` starts at `cursor/1128-mp-page-specs` @ `1099449052d5914b5f1895d64564cdfb49665f03` (includes `ui/combined-r7` `620ee83b0`). The pull request is based on `ui/combined-r7`, which had moved to `b7285f6594af206413889b2cfc5bdfacd57e5cab`, so that tip is merged in and the two new strings are kept beside the keys that tip added. `PlayerLaunch.merchantCenterEnabled` stays false in Release. Money switches were not edited. No `String(localized:)`. `App/AppSession.swift` stays 7976 lines (ceiling 7977). `RuntimeDependencyConfiguration.init` order stays devices, sensors, artworkHosts.
 
 ## Fixed
 
@@ -80,7 +80,7 @@ No new Swift files, so `generate_project.py` was not run.
 
 | Check | Result |
 |---|---|
-| `python3 tools/check_scaffold.py` | PASS. `App/AppSession.swift` 7976, ceiling 7977. 21841 bilingual keys. |
+| `python3 tools/check_scaffold.py` | PASS after the `ui/combined-r7` merge. `App/AppSession.swift` 7976, ceiling 7977. 21852 bilingual keys. |
 | `python3 -B tools/check_a11y_lint.py` | PASS, 0 new |
 | `python3 -B tools/contract_ratchet.py --check` | 46 failing, baseline 46, new 0, fixed 0 |
 

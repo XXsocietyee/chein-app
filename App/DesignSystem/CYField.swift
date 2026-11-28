@@ -163,7 +163,7 @@ public struct CYField: View {
             if let footer = footerMessage {
                 Text(verbatim: footer.text)
                     .font(.footnote)
-                    .foregroundStyle(footer.isError ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+                    .foregroundStyle(footer.isError ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
