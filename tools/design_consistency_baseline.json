@@ -3,11 +3,16 @@
     "App/AssetPointsAndOrderCancellationSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
+    "App/CityKit/CityDiceKit.swift": {
+      "card shadow": "game art (level A): the rolled die casts its own shadow on the City board, drawn to its size; not a card"
+    },
     "App/CityKit/CityMomentView.swift": {
-      "raw radius": "procedural reward art: the tilted gold coin ticket that lands on a city moment (P7), drawn to its own size, not a card"
+      "raw radius": "procedural reward art: the tilted gold coin ticket that lands on a city moment (P7), drawn to its own size, not a card",
+      "card shadow": "reward art (level A celebration): the gold coin ticket that lands on a city moment; not a card"
     },
     "App/CityKit/CityPropertySheet.swift": {
-      "custom sheet": "full-screen 漫游 City board map: Maps-style persistent place sheet over the live map (map stays interactive, deed tile flies into it); map chrome"
+      "custom sheet": "full-screen 漫游 City board map: Maps-style persistent place sheet over the live map (map stays interactive, deed tile flies into it); map chrome",
+      "card shadow": "map chrome (level A): Maps-style persistent place sheet lifted over the live 漫游 map; not an in-flow card"
     },
     "App/CityKit/CityRoamRootView.swift": {
       "custom sheet": "full-screen 漫游 City board map: Maps-style persistent nearby drawer (peek / medium / large) over the live map; map chrome",
@@ -19,8 +24,14 @@
     "App/CloudCIShardStatusSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
+    "App/ConfigR4Kit.swift": {
+      "card shadow": "drag feedback: the lifted row casts a shadow only while dragged (clear otherwise), the iOS reorder lift"
+    },
     "App/CooperationContextualViews.swift": {
       "manual paging": "merchant cooperation pages (lines 215/386: merchant target / proposal lists) - merchant is out of scope for the player release"
+    },
+    "App/CooperationInviteDetailView.swift": {
+      "status hue": "merchant cooperation invite (out of scope for the player release)"
     },
     "App/DesignSystem/CYAlbum.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
@@ -35,7 +46,8 @@
       "raw font": "full-screen chapter numeral / seal art (decorative, accessibilityHidden); captions use text styles"
     },
     "App/DesignSystem/CYCityBoard.swift": {
-      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+      "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text",
+      "card shadow": "procedural map art (level A): lantern glow on the remaining city-board cells, clear when spent"
     },
     "App/DesignSystem/CYCollectible.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
@@ -43,26 +55,50 @@
     "App/DesignSystem/CYCoverArt.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
     },
+    "App/DesignSystem/CYGoHold.swift": {
+      "card shadow": "map chrome (level A): the GO hold-to-start control floating over the roam map and its lantern glow"
+    },
+    "App/DesignSystem/CYInPlaceResult.swift": {
+      "card shadow": "floating chrome: the in-place result toast capsule over content, and the result seal stamp art (celebration)"
+    },
     "App/DesignSystem/CYMapChrome.swift": {
-      "raw font": "map pin tail glyph inside a fixed-size map annotation (full-screen map chrome)"
+      "raw font": "map pin tail glyph inside a fixed-size map annotation (full-screen map chrome)",
+      "card shadow": "map chrome (level A, settled by the coordinator 02:05): floating map control and the map panel edge"
     },
     "App/DesignSystem/CYMedalStack.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
     },
+    "App/DesignSystem/CYOnboarding.swift": {
+      "card shadow": "onboarding / welcome (level A signature): fog-disc art and lantern glows, state-driven"
+    },
     "App/DesignSystem/CYOnboardingLight.swift": {
       "raw font": "brand wordmark 城瘾 / Chein drawn as a logo, not reading text"
     },
+    "App/DesignSystem/CYPassVerified.swift": {
+      "card shadow": "payment moment (level A): the verified pass tile lands with its own depth and lantern glow"
+    },
     "App/DesignSystem/CYShareCard.swift": {
-      "raw font": "share card is rendered to a fixed-size image for export (ImageRenderer); type must not reflow with Dynamic Type"
+      "raw font": "share card is rendered to a fixed-size image for export (ImageRenderer); type must not reflow with Dynamic Type",
+      "card shadow": "export art: rendered to a fixed-size share image (text legibility on the photo and the card lift in the export)"
+    },
+    "App/DesignSystem/CYShareComposer.swift": {
+      "card shadow": "share preview: the export card floats over the composer backdrop, and caption text-shadow on the user photo"
+    },
+    "App/DesignSystem/CYSheetModal.swift": {
+      "card shadow": "floating chrome: centred confirm dialog panels over the dimmed page (alert-style elevation), not in-flow cards"
     },
     "App/DesignSystem/CYSignature.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
+    },
+    "App/DesignSystem/CYStampContinuity.swift": {
+      "card shadow": "stamp celebration (level A): earned stamp seals and their foil glow, clear when not earned"
     },
     "App/DesignSystem/CYStarBloom.swift": {
       "raw font": "procedural art: SF Symbol / numeral sized as a fraction of its own drawn frame (badge, medal, cover), not reading text"
     },
     "App/DesignSystem/CYThemeLook.swift": {
-      "tracking": "per-theme game look (story-flow / theme looks are out of scope for round 3)"
+      "tracking": "per-theme game look (story-flow / theme looks are out of scope for round 3)",
+      "card shadow": "per-theme game look (story-flow, out of scope): the cyber theme glow, clear for every other theme"
     },
     "App/DesignSystem/CYTicketPass.swift": {
       "effect on clean page": "cyCodeReveal: one silver sweep as a pass / code tile lands after payment (OWNER RULE 3 item 3, payment moment); no call site on a clean page"
@@ -148,6 +184,9 @@
     "App/ParticipantManagementDetailView.swift": {
       "refresh no pull": "常用参与人 detail: refresh is disabled while a delete awaits confirmation / runs; a pull gesture cannot carry that guard; MP page has no onPullDownRefresh"
     },
+    "App/PassMembershipViews.swift": {
+      "card shadow": "payment moment (level A pass reveal): MP `.ky__txt` text-shadow keeps white copy readable on the copper-gold band"
+    },
     "App/PhotoLibraryAndCameraPermissionSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
@@ -192,7 +231,8 @@
     },
     "App/RoamBrowserView.swift": {
       "custom search": "漫游 browser map mode: Maps-style search field pinned inside the persistent results sheet over the live map; list mode uses system .searchable (RoamBrowserView searchable modifier)",
-      "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list"
+      "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list",
+      "card shadow": "map chrome (level A): the round material control floating over the 漫游 map"
     },
     "App/RoamLiveSessionView.swift": {
       "hidden nav": "live roam game HUD over a full-screen map"
@@ -226,9 +266,6 @@
     },
     "App/WeChatAndAppleSignInNonceStateSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
-    },
-    "App/CooperationInviteDetailView.swift": {
-      "status hue": "merchant cooperation invite (out of scope for the player release)"
     }
   },
   "baseline": {

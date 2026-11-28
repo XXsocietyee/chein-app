@@ -1816,6 +1816,41 @@ PASS (all hue kinds 0, manual paging 18, 121 allowed), `contract_ratchet --check
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
 - Simulator look for the chip hues in dark mode (palette `success` / `warning` dark values) at the next sweep.
 
+## Continue run 52 (2026-11-28, merged combined-r7 b7285f659)
+
+Fast-forward merge. No new coordinator row for this lane (latest: 18:30 sweep; K60 posted 20:00, no
+`cursor-k60-a*.md` receipts yet, so no `lane-layout` rows). Run 51 Not done rows are all blocked (manual paging needs
+a Swift compiler; switch colour waits on the owner; chip hues wait on the next sweep). Next scan in the area:
+**one card pattern, elevation** (OWNER RULE 2 "one list/card pattern"; OWNER RULE 3 "no decoration" on B/C pages).
+
+### Batch 1 — cards carry no drop shadow (one card)
+
+`CYDomainCardModifier` (`.cyCard`) dropped its shadow in native restyle r1 (spec §3.3), but two shared card
+components still cast one, so home / club / POI feeds showed flat `.cyCard` rows next to lifted image cards.
+
+| Component (used on) · level | Site | Before → after |
+|---|---|---|
+| `CYActivityFeedCard` (activity cards in feeds, P-states fixtures) · B | `App/DesignSystem/CYBusinessComponents.swift:92` | `.shadow(cardShadowColor, r10 y4)` → none; unused `Tokens.cardShadowColor` removed |
+| `CYImageCard` (challenge POI, city acquisition, coop discovery, map story node, mod pages, club cards) · B | `App/DesignSystem/CYImageCard.swift:65` | `.shadow(cardShadowColor·0.4, r8 y3)` → none |
+| `CYDomainCardModifier` (every `.cyCard`) · B/C | `App/DesignSystem/CYDomainPalette.swift:376` | dead zero-radius `.shadow` call and its constants removed; doc comment now says "no shadow" (was "light = soft shadow") |
+
+MP sections / content / order / identifiers unchanged (look only). Clip shape, radius, cover and scrim unchanged.
+
+New checker kind **card shadow**: any `.shadow(` outside the effect surfaces (games, story, pay, maps, celebrations).
+Self-test: before the App change the kind reported the two card sites above. 17 files keep theirs as `allowed` with a
+reason: floating chrome (CYSheetModal dialogs, CYInPlaceResult toast, map controls in CYMapChrome / CYGoHold /
+RoamBrowserView / CityPropertySheet, the drag lift in ConfigR4Kit) and level-A art (dice, reward coin, city board,
+onboarding, pass verified / pass reveal, stamp continuity, share card / composer export, theme look).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (card shadow 0, all hue kinds 0, manual paging 18, 151 allowed),
+`contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look for the chip hues in dark mode and the flat image / activity cards (light) at the next sweep.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.
