@@ -97,6 +97,7 @@ import SwiftUI
         }
         .task(id: context) { await model.activate(memberID: memberID, accountReader: accountReader, squareReader: squareReader, isCurrent: isCurrent) }
         .onDisappear { model.suspend() }
+        .modifier(ProfileAuthorPostsFailureAnnouncement(failed: model.error != nil))
         .onChange(of: refreshTrigger) { _, _ in
             guard !model.isBusy else { return }
             Task { await refresh() }
@@ -109,5 +110,18 @@ import SwiftUI
     }
     private func refresh() async {
         await model.refresh(memberID: memberID, accountReader: accountReader, squareReader: squareReader, isCurrent: isCurrent)
+    }
+}
+
+/// a11y-dt r3: a failed read or pull-to-refresh swaps in the error row without moving focus, so VoiceOver hears it once.
+private struct ProfileAuthorPostsFailureAnnouncement: ViewModifier {
+    let failed: Bool
+    @Environment(\.locale) private var locale
+    func body(content: Content) -> some View {
+        content.onChange(of: failed, announce)
+    }
+    private func announce(_ old: Bool, _ new: Bool) {
+        guard new, !old else { return }
+        AccessibilityNotification.Announcement(appLocalized("profile.posts.failed", locale: locale)).post()
     }
 }
