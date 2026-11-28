@@ -501,6 +501,17 @@ struct PassLibraryCardView: View {
     let card: PassLibraryCard
     @ScaledMetric(relativeTo: .caption) private var pinSize: CGFloat = 12
     @ScaledMetric(relativeTo: .body) private var thumbWidth: CGFloat = 88
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the scaled cover (~250 pt) left the text a sliver; the row stacks
+    /// (cover, then the same texts in the same order) and titles / tags are no longer cut at two lines.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+    private var rowLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
+    private var factsLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+    }
+    private var textLines: Int? { stacked ? nil : 2 }
 
     private var kindText: Text? {
         switch card.kind {
@@ -511,15 +522,15 @@ struct PassLibraryCardView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        rowLayout {
             cover
-                .frame(width: thumbWidth, height: thumbWidth * 0.75)
+                .frame(width: stacked ? 88 : thumbWidth, height: (stacked ? 88 : thumbWidth) * 0.75)
                 .clipped()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 // mp-mine r3: MP library card top row (wxml:17-22) — ¥0 可玩 and the city — sits above the title.
                 if card.freeWithPass || card.city != nil {
-                    HStack(spacing: 8) {
+                    factsLayout {
                         if card.freeWithPass {
                             Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                         }
@@ -530,7 +541,7 @@ struct PassLibraryCardView: View {
                         }
                     }
                 }
-                Text(verbatim: card.title).font(.headline).lineLimit(2)
+                Text(verbatim: card.title).font(.headline).lineLimit(textLines)
                 if kindText != nil || card.minutes != nil {
                     HStack(spacing: 4) {
                         if let kindText { kindText }
@@ -542,15 +553,31 @@ struct PassLibraryCardView: View {
                 // MP lb-card__tags: native r2 has no capsule chrome, so the tags read as one secondary footnote line.
                 if !card.tags.isEmpty {
                     Text(verbatim: card.tags.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(textLines)
                         .accessibilityIdentifier("passLibrary.card.tags")
                 }
             }
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("mp.library.open \(card.title)"))
+        // a11y-dt r3: the label replaced every child, so ¥0 可玩 / city / kind / minutes / tags were never spoken.
+        .accessibilityValue(spokenFacts)
+    }
+
+    /// The card's visible facts in MP order, read after the title.
+    private var spokenFacts: Text {
+        var parts: [Text] = []
+        if card.freeWithPass { parts.append(Text("mp.library.free")) }
+        if let city = card.city { parts.append(Text(verbatim: city)) }
+        if let kindText { parts.append(kindText) }
+        if let minutes = card.minutes { parts.append(Text("mp.library.minutes \(minutes)")) }
+        if !card.tags.isEmpty { parts.append(Text(verbatim: card.tags.joined(separator: ", "))) }
+        guard let first = parts.first else { return Text(verbatim: "") }
+        var joined: Text = first
+        for part in parts.dropFirst() { joined = joined + Text(verbatim: ", ") + part }
+        return joined
     }
 
     /// MP library/index.wxml:15 `item.cover || '/images/route_city_cover.png'`.
