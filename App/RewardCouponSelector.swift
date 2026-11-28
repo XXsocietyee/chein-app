@@ -63,6 +63,14 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
     var occasion: LocalizedStringKey = "rewardCoupon.occasion.node"
     var placeholder: LocalizedStringKey = "rewardCoupon.placeholder"
     @State private var presented = false
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At accessibility sizes the chosen coupon moves under the label instead of squeezing it.
+    private var fieldTexts: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xxs))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: CYSpacing.md))
+    }
 
     private var selectedID: Int? {
         guard let value = Int(couponID.trimmingCharacters(in: .whitespacesAndNewlines)), value > 0 else { return nil }
@@ -73,14 +81,21 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
         Button {
             presented = true
         } label: {
-            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
-                VStack(alignment: .leading, spacing: CYSpacing.xxs) {
-                    Text(label).foregroundStyle(.primary)
-                    Text(occasion).cyText(.meta).foregroundStyle(.secondary)
+            HStack(alignment: .center, spacing: CYSpacing.md) {
+                fieldTexts {
+                    VStack(alignment: .leading, spacing: CYSpacing.xxs) {
+                        Text(label).foregroundStyle(.primary)
+                        Text(occasion).cyText(.meta).foregroundStyle(.secondary)
+                    }
+                    if !typeSize.isAccessibilitySize {
+                        Spacer(minLength: CYSpacing.sm)
+                    }
+                    selectedText
+                        .multilineTextAlignment(typeSize.isAccessibilitySize ? .leading : .trailing)
                 }
-                Spacer(minLength: CYSpacing.sm)
-                selectedText
-                    .multilineTextAlignment(.trailing)
+                if typeSize.isAccessibilitySize {
+                    Spacer(minLength: 0)
+                }
                 Image(systemName: "chevron.right")
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.tertiary)

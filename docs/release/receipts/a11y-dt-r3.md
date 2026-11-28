@@ -840,8 +840,20 @@ placement only (mp-activity), none for this lane; no `cursor-k60-a*.md` yet. Lev
 | `subpackageMember/coupon-wallet` card (优惠券) | `AccountCollectionCouponsView.swift` (`AccountCollectionCouponRow`) | ✓ (name + status → description → shop + 导航 → date foot) | Name + status badge HStack squeezed the name at AX5 → badge under the name at accessibility sizes (`AnyLayout`), same order | Done |
 | `scene-qr-coupon` coupon code | `CouponCodeView.swift` | ✓ (name · 出示给商家扫码核销 → QR → N 秒后自动刷新 → 刷新) | Auto-refresh countdown `.updatesFrequently`; hidden countdown "—" spoken "Unknown" / "未知". QR has a label, Reduce Motion already drops the numeric transition ✓ | Done |
 
+### Run 52 (11-28)
+Merged `origin/ui/combined-r7` (clean). No open coordinator finding for this lane (21:30 sweep rows are mp-roam / mp-mine). Level per OWNER RULE 3: coupon detail, reward selector, points ledger = C.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/coupon-wallet` detail (优惠券详情) | `AccountCollectionCouponDetailView.swift`, `AccountCollectionComponents.swift` (`AccountCollectionCouponDate`) | ✓ (card → 出示券码 → 有效期 → 导航 → 领取/使用记录 → note) | Each date row (label + day) was two VoiceOver stops → one element "Valid from, 2026-11-28". Checked: code link is a `NavigationLink` Label, 导航 has a hint, refresh labelled, info glyph hidden | Done |
+| roam coupon wallet (place overview → 优惠券) | `SessionRoamCouponWalletView.swift` | ✓ (same coupon list) | Wrapper around the coupon list (rows done in run 51); stale state is `ContentUnavailableView` | Done |
+| `publishkit/components/reward-selector` (选择奖励) | `RewardCouponSelector.swift` (`RewardCouponSelectorRow`) | ✓ (label + occasion → chosen coupon → chevron; sheet tabs → 不发奖励 → list) | Field row: the chosen coupon name squeezed the label at AX5 → moves under the label at accessibility sizes (`AnyLayout`), leading-aligned. Sheet rows already one button each with `.isSelected` ✓ | Done |
+| `subpackageMember/points-history` (积分明细) | `WalletCommerceViews.swift` (ledger) | ✓ (month groups → rows → 已经到底了) | Day group title gets the header trait (month groups had it); balance-after "—" and the no-page "—" spoken "Unknown" / "未知" (`growth.unknownValue`). Rows already stack at AX sizes ✓ | Done |
+| 积分任务 (points tasks / spend rules) | `WalletCommerceViews.swift` (`WalletPointsTasksView`, `pointsRuleRow`) | ✓ (earn rules → 积分消耗) | Unknown value / count "—" spoken "Unknown" / "未知" | Done |
+
 ## Not done (next run starts here)
-- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): coupon detail (`AccountCollectionCouponDetailView`, `SessionRoamCouponWalletView`, `RewardCouponSelector`), then points history (`PointsHistory*`) in `subpackageMember`. Read `cursor-k60-a*.md` `lane-layout` rows once they exist.
+- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): points exchange / mall (`subpackageMember/points-*` other pages), then balance / recharge ledger in `WalletCommerceViews.swift`. Read `cursor-k60-a*.md` `lane-layout` rows once they exist.
+
 
 ## For other lanes
 - en-layout: `RoamTerritoryView.swift` nearby/mine cards format "\(Int(dist))m" and "\(n) pts" by hand; use `Measurement`/`.formatted` and a localized points string.

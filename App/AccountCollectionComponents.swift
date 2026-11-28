@@ -181,6 +181,7 @@ struct AccountCollectionCouponDate: View {
                 Text(label).cyText(.meta).foregroundStyle(.secondary)
                 Text(verbatim: day).font(.subheadline).fixedSize(horizontal: false, vertical: true)
             }
+            .accessibilityElement(children: .combine)
         }
     }
 }
