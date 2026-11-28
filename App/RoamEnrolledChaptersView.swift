@@ -145,7 +145,7 @@ import SwiftUI
     }
     private var chapterList: some View {
         let retry = viewModel.readAction(), refresh = viewModel.refreshAction()
-        List {
+        return List {
             if viewModel.isVisible {
             CYCoverHeaderSection("roam.chapters.title", symbol: "book.pages.fill", seed: "chapters")
             Section {
