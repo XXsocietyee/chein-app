@@ -498,6 +498,14 @@ Merged `origin/ui/combined-r7` (c0c30b746, clean). Latest sweep is still c6cb00e
 
 Remaining copy gaps (next sessions): coop list/invite loading and pending lines.
 
+## Fifty-seventh session (11-28 hourly)
+Merged `origin/ui/combined-r7` (clean). Sweep 6778563ac (23:19) `mp-activity/sheet-{zh-Hans,en}.jpg` checked: Square (varied people, relative dates), baoming (支付方式 row, method-labelled disabled button, consent footnote, cover) and the pass market are clean in both languages; the 22:30 notes have no mp-activity finding. Only `cursor-k50-p01..p03` lane receipts exist (no new mp-activity layout row; no `cursor-k60-a*`). Not done rows are blocked or documented keeps, so this session takes the coop list copy gap from the `docs/mp-pages` scan.
+
+| MP page | Native view | MP sections | Change |
+|---|---|---|---|
+| `pages/coop/list/index` (wxml:24 `listRefreshing` 正在刷新协作邀请…; spec `docs/mp-pages/pages/coop/list/index.md` Visible copy) | `App/CooperationComponents.swift` `CooperationScreenModel` (`refreshingValue(owner:)`) + `CooperationReadScreen` (list screens only, via `cooperationListIssues`) | refresh line ✓ (**added**) | A reload (toolbar 刷新 or pull) cleared the loaded inbox and dropped back to the centred 正在读取合作信息… spinner, so the cards vanished on every refresh. Now, as in the MP, the previous rows for the same owner stay on screen under the status line 正在刷新协作邀请… / "Refreshing cooperation invitations…" (`mpr3.coop.list.refreshing`, catalog + `docs/port/strings/mp-activity-r3-coop.json`) until the read lands or fails; an owner change (direction, account, scope) or leaving the screen never shows stale rows. Detail/pool screens keep their spinner. C · Utility; footnote-style `.meta` secondary text, no motion; unbuilt here, recheck in a sweep |
+| same, 正在加载带队申请… / 正在加载承接报名… (wxml:49,126,188) and per-card 邀约信息待确认 (wxml:57,196) | `App/CooperationBrowserView.swift` | kept | Native reads the inbox as one snapshot (`reader.inbox(direction:)` returns invitations, applications and registrations together), so there is no per-leg loading moment to label; the snapshot shows `cooperation.partial` when a leg fails. Pending received cards that cannot be decided already read 邀请信息不完整，暂不能处理 (`cooperation.list.incomplete`, `CoopListParitySections.swift:177-178`). Documented keep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -517,6 +525,7 @@ Remaining copy gaps (next sessions): coop list/invite loading and pending lines.
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Fifty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0
 - Fifty-fourth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK
