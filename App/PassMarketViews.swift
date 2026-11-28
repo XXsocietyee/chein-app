@@ -1112,6 +1112,7 @@ struct PassOrderDetailView: View {
             LabeledContent {
                 Text(verbatim: order.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale))
                     .font(.headline).monospacedDigit().foregroundStyle(.primary)
+                    .accessibilityLabel(order.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(order.amount), locale: locale)))
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: order.name)
