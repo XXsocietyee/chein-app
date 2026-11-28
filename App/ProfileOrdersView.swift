@@ -603,7 +603,9 @@ struct ProfileOrderDetailView: View {
                 Section(LocalizedStringKey("profile.orderParity.section.order")) {
                     if let title = order.title, !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         ProfileOptionalRow(key: "profile.orders.name", value: title)
-                            .accessibilityElement(children: .combine)
+                            // a11y-dt r3: .combine already read the title, so the value read it twice; label + value once.
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("profile.orders.name"))
                             .accessibilityValue(Text(verbatim: title))
                             .accessibilityIdentifier("profile.order.detail.name")
                     }
@@ -760,6 +762,7 @@ struct ProfileOrderTicketScheduleRows: View {
         let schedule = ProfileOrderSchedulePresentation(order)
         if schedule.isTicket {
             Text("profileTicketSchedule.title").font(.body.weight(.medium))
+                .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("profile.order.ticketSchedule")
             ProfileOrderTicketTimeRow(label: "profile.orders.start", value: schedule.start)
             ProfileOrderTicketTimeRow(label: "profile.orders.end", value: schedule.end)
