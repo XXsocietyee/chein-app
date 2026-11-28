@@ -765,14 +765,18 @@ private struct ClubDetailHeader: View {
 
     private var typeText: String? { ClubDetailHeaderFact.known(content?.typeText ?? club.clubType ?? club.clubTypes) }
 
+    /// MP detail wxml:68-82 (`profile-meta`, owner 10-28): two fixed lines, 「类型 · N 名成员」 then the join policy with
+    /// its lock / check icon. mp-club r3 pass 55: one joined line wrapped mid-phrase in English (sweep 20:16 en-d4-detail).
     private var metaLine: String {
         var parts: [String] = []
         if let typeText { parts.append(typeText) }
         if memberText != ClubDetailPageModel.unknownMark { parts.append(memberText) }
-        if club.joinPolicySupported {
-            parts.append(appLocalized(club.needsApproval ? "club.detail.joinPolicy.review" : "club.detail.joinPolicy.open", locale: locale))
-        }
         return parts.joined(separator: " · ")
+    }
+
+    private var joinPolicyKey: String? {
+        guard club.joinPolicySupported else { return nil }
+        return club.needsApproval ? "club.detail.joinPolicy.review" : "club.detail.joinPolicy.open"
     }
 
     var body: some View {
@@ -801,6 +805,13 @@ private struct ClubDetailHeader: View {
                             Text(verbatim: metaLine).font(.subheadline).foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("club.detail.fact.memberCount")
+                        }
+                        if let joinPolicyKey {
+                            Label(LocalizedStringKey(joinPolicyKey), systemImage: club.needsApproval ? "lock" : "checkmark.circle")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("club.detail.fact.joinPolicy")
                         }
                         if !people.isEmpty {
                             peopleRow

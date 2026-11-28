@@ -857,3 +857,25 @@ extension AppSession {
         return PlayerContentGapService(baseURL: api.baseURL, token: { token }, transport: runtimeHTTPTransport)
     }
 }
+
+/// MP topic/index.wxml:375 故事 tab with no chapters: `cy-empty` 路线配置中 + cta 浏览其他主题 (`goTopicList` → the
+/// 发布/模板 tab), the same empty view as the 路线 tab (`topic.route.empty`).
+struct TopicXcxStoryEmpty: View {
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "book.closed") }
+        } actions: {
+            if rootTabSwitch.isAvailable {
+                Button { rootTabSwitch(.publish) } label: {
+                    Text("topicXcx.route.browseOthers")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .accessibilityIdentifier("topic.story.browseOthers")
+            }
+        }
+        .accessibilityIdentifier("topic.story.empty")
+    }
+}

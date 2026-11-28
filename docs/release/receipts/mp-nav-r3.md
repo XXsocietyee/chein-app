@@ -591,3 +591,11 @@ For the coordinator (not changed here, safety decision outside this lane): every
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
 
 Branch note for the coordinator: while this run was in progress, `origin/mp/r3-nav` moved from d37453ed7 to 2e4a4df18 ("fix: refuse prediction settle while the merchant center is off"). The push merged other lanes' commits (mp-home, mp-club, mp-activity, en-layout, mp-states, mp-publish, mp-mine, mp-journey) that are not in `ui/combined-r7` 23ef67d4a. Merging `ui/combined-r7` on top of it conflicts in 14 files owned by other lanes (DesignFixtureRegistry.swift, project.pbxproj, check_design_consistency.py, test_workshop_paid_reentry_closure.py, other lanes' receipts). Those files are outside this lane, so this run does not resolve them. This commit adds only this receipt section on top of 2e4a4df18, and the combined-r7 merge waits for the coordinator.
+
+## Run 11-28 ~20:3x UTC (half-hourly, A lane) — sweep 620ee83b0
+
+Fetched; branch at `origin/mp/r3-nav` 4d77ec969. Brief re-read (through K60, 20:00): no coordinator finding for mp-nav after the 17:30 `ia-tabs` P2 (fixed); contract cleanup `/api/compliance/usage-records` stays closed. New sweep build 620ee83b0 (20:16Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox, `ia-tabs` skeleton, login (zh phone → Apple; en Apple → phone), onboarding and welcome unchanged and clean in both languages. Minor en note: the 官方 / "Official" row truncates the sample name ("Sample conversati…") at 375 pt; fixture-only long name, kept. No `cursor-k50-p*` or `cursor-k60-a*` lane-layout receipt exists on any branch. B receipt (231e55895): no new rows.
+
+Merge of `origin/ui/combined-r7` 5fd651c3f still conflicts in 14 files owned by other lanes (their receipts, `tools/check_design_consistency.py`); aborted again, merge waits for the coordinator (see the 20:xx branch note).
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
