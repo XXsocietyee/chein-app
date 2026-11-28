@@ -272,7 +272,10 @@ import SwiftUI
             if let id = reviewedID(query, key: "activityId") {
                 ActivityDetailView(id: id, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true, opensRegistrationOnLoad: true,
                                    registrationTicketID: positiveID(query["ticketId"]))
-            } else { unavailable }
+            } else {
+                // pageState === 'missing-param': a link with no activity id, with a way back.
+                MemberMissingLinkState(identifier: "registration.baoming.missing")
+            }
         case "pages/activity/official-organizer/index":
             if let id = reviewedID(query), let access = session.officialActionCoordinator?.organizer {
                 OfficialOrganizerConsoleView(eventID: id, access: access)

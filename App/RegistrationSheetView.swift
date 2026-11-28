@@ -904,6 +904,11 @@ struct RegistrationSheetView: View {
         }
     }
 
+    /// Spec `ticketList.length > 1` and waitlist not `OFFERED`: one ticket, or a held offer, stays a display row.
+    private var canChooseTicket: Bool {
+        flow.activity.tickets.count > 1 && flow.waitlistStatus?.state != .offered
+    }
+
     private var childAgeBinding: Binding<Int?> {
         Binding(
             get: { flow.childAge },
@@ -916,15 +921,24 @@ struct RegistrationSheetView: View {
             if flow.activity.tickets.isEmpty {
                 Text("registration.form.noTickets").foregroundStyle(.secondary)
             } else {
-                // MP baoming.wxml ticket row: one tappable row opens the ticket popup (native `.sheet`).
-                Button {
-                    focusedField = nil
-                    showingTicketSheet = true
-                } label: {
-                    RegistrationChoiceRow(title: "registration.form.ticket", value: flow.selectedTicket?.name ?? "")
+                if canChooseTicket {
+                    // B-08: the ticket row opens the picker only when there is more than one ticket,
+                    // and not while a waitlist offer is held for the current ticket.
+                    Button {
+                        focusedField = nil
+                        showingTicketSheet = true
+                    } label: {
+                        RegistrationChoiceRow(title: "registration.form.ticket", value: flow.selectedTicket?.name ?? "")
+                    }
+                    .disabled(!flow.canEdit)
+                    .accessibilityIdentifier("registration.form.ticketPicker")
+                } else {
+                    LabeledContent("registration.form.ticket") {
+                        Text(verbatim: flow.selectedTicket?.name ?? "")
+                            .foregroundStyle(.secondary)
+                    }
+                    .accessibilityIdentifier("registration.form.ticketPicker")
                 }
-                .disabled(!flow.canEdit)
-                .accessibilityIdentifier("registration.form.ticketPicker")
                 if let ticket = flow.selectedTicket {
                     // MP baoming.wxml:149-153 `money.amount(selectedTicket.price)`: the ticket price is always shown
                     // (¥ amount, 免费 when 0); a ticket without a server price reads 价格待定, never a bare dash.

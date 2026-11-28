@@ -372,6 +372,8 @@ public final class OfficialSignupCommandDefaultsStore: OfficialSignupCommandStor
 @MainActor @Observable public final class OfficialSignupCommandFlow {
     public enum Phase: Equatable { case idle, busy, unknown, settled(OfficialSignupReceipt.State, message: String?), storageError }
     public private(set) var phase: Phase = .idle
+    /// The kept request id while recovery is on screen. Cleared only by `acknowledge`.
+    public private(set) var requestID: String?
     /// The server sentence from the last write that did not settle. Nil when the body had none.
     public private(set) var failureMessage: String?
     public private(set) var safetyBlocked = false
@@ -383,7 +385,10 @@ public final class OfficialSignupCommandDefaultsStore: OfficialSignupCommandStor
     public init(service: PlayerGapService, store: any OfficialSignupCommandStoring, accountID: Int, eventID: Int) {
         self.service = service; self.store = store; self.eventID = eventID
         key = "cy-team-event-command-v1:\(accountID):SIGNUP:\(eventID)"
-        if store.load(key: key) != nil { phase = .unknown }
+        if let saved = store.load(key: key) {
+            phase = .unknown
+            requestID = saved.requestID
+        }
     }
 
     public var hasPending: Bool { store.load(key: key) != nil || phase == .busy }
@@ -399,6 +404,15 @@ public final class OfficialSignupCommandDefaultsStore: OfficialSignupCommandStor
     public func retry() async -> OfficialSignupReceipt.State? { await resume(.submit) }
     public func cancel() async -> OfficialSignupReceipt.State? { await resume(.cancel) }
 
+    /// Terminal recovery only (`APPLIED` / `REJECTED` / `CANCELLED`). Drops the card so a new signup can start.
+    public func acknowledge() {
+        guard case .settled = phase else { return }
+        requestID = nil
+        safetyBlocked = false
+        failureMessage = nil
+        phase = .idle
+    }
+
     private func resume(_ mode: OfficialSignupCommandMode) async -> OfficialSignupReceipt.State? {
         guard phase != .busy, let command = store.load(key: key) else { return nil }
         return await send(mode, command)
@@ -406,6 +420,7 @@ public final class OfficialSignupCommandDefaultsStore: OfficialSignupCommandStor
 
     private func send(_ mode: OfficialSignupCommandMode, _ command: OfficialSignupCommand) async -> OfficialSignupReceipt.State? {
         phase = .busy
+        requestID = command.requestID
         failureMessage = nil
         let reply = await service.signupExchange(mode, command: command)
         guard case .ok(let data, _) = reply, let receipt = OfficialSignupReceipt(data, requestID: command.requestID) else {

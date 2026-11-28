@@ -894,7 +894,13 @@ struct SessionRootView: View {
             host: session.regionalConfiguration?.apiConfiguration?.baseURL.host,
             accountID: session.account?.id ?? 0,
             transport: session.runtimeHTTPTransport))
-        .environment(\.registrationMySignupsDestination, { AnyView(SessionPlayerJourneyView(destination: .participations)) })
+        .environment(\.registrationMySignupsDestination, {
+            // goMySignups: navigateTo /pages/member/index/index (the 我的 page), not the participation list.
+            guard let account = session.account else {
+                return AnyView(MemberMissingLinkState(identifier: "registration.baoming.signups"))
+            }
+            return AnyView(AccountView(account: account).environmentObject(session))
+        })
         .environment(\.objectCardMedia, session.makeObjectCardImageLoader())
         .task { await session.bootstrap() }
         .onAppear { session.setPrivateHomePresentationActive(true) }

@@ -36,7 +36,10 @@ class ActivityParityW206P2Checks(unittest.TestCase):
         check = sheet.split("private struct RegistrationUncertainOrdersCheck", 1)[1]
         for forbidden in ["confirm(", "retry", "create(", "unlock"]:
             self.assertNotIn(forbidden, check.split("var body", 1)[1].split("Text(\"registration.w206.matchNotProof\")", 1)[0])
-        self.assertIn('.environment(\\.registrationMySignupsDestination, { AnyView(SessionPlayerJourneyView(destination: .participations)) })', read("App/QuestifyApp.swift"))
+        destination = read("App/QuestifyApp.swift")
+        self.assertIn(".environment(\\.registrationMySignupsDestination, {", destination)
+        self.assertIn("AnyView(AccountView(account: account).environmentObject(session))", destination)
+        self.assertNotIn("SessionPlayerJourneyView(destination: .participations)", destination)
 
     def test_keys_exist_in_both_languages(self):
         catalog = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
