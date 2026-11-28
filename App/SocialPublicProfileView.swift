@@ -208,7 +208,11 @@ import SwiftUI
                     // shown as "— — —" data either (18:15 sweep).
                     if showsCounters(profile) {
                     Section {
-                        HStack(spacing: 0) {
+                        // a11y-dt r3: three columns left ~125 pt per label at AX sizes ("Followers" broke mid-word);
+                        // stacked in the same MP order there.
+                        let counterLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 0))
+                                                                         : AnyLayout(HStackLayout(spacing: 0))
+                        counterLayout {
                             profileCounter(profile.friends, id: "friends") { Text("member.card.friends", tableName: "MemberProfile") }
                             profileCounter(profile.following, id: "following") { Text("member.card.following", tableName: "MemberProfile") }
                             profileCounter(profile.followers, id: "followers") { Text("member.card.fans", tableName: "MemberProfile") }
@@ -422,7 +426,8 @@ import SwiftUI
         // a11y-dt r3: VoiceOver reads the name before the number ("Friends, 12"), like `LabeledContent`.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label())
-        .accessibilityValue(Text(verbatim: value.map(String.init) ?? "—"))
+        // a11y-dt r3: an unknown count is spoken "Unknown" / "未知", not "dash".
+        .accessibilityValue(value.map { Text(verbatim: String($0)) } ?? Text("topic.countUnknown"))
         .accessibilityIdentifier("social.profile.counter.\(id)")
     }
     private var authorPostsContext: ProfileAuthorPostsContext {
