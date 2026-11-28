@@ -833,3 +833,16 @@ Merged `origin/ui/combined-r7` (f2154c521, fast-forward). K50 receipts are still
 Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c · 4 20:40 P44 (B lane, coordinator call). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: generate_project no change, design consistency PASS; no Swift touched. **Half done**; run stops per the 15:45 split rule.
+
+## Continue 56 (11-28, half-hourly run): public-profile 成就 count reads 已点亮勋章
+
+Merged `origin/ui/combined-r7` (c6cb00e69, fast-forward). Brief: the 22:30 sweep rows are mp-club / mp-states only, no new mp-mine coordinator rows; the Contract cleanup table still has no [mp-mine] row. B lane run 9 (`ab145ca6e`, not yet in combined-r7): **20:40 "Me (en): apply P44" done (B lane)** (records + badge rows above the tabs in `App/MemberRecordsSection.swift`). Coordinator: re-sweep `d2-me` once B run 9 is merged.
+
+Half split at run start (open rows in file order): 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked.** Every MP page in the area already has a row, so this run fixes what the sweep shows. Screens checked: `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg` (build c6cb00e69).
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` TAB 成就 (wxml:334-340: 勋章 pile, aria "收集册 · 勋章，已点亮 N 枚") | `Resources/Localizable.xcstrings` + `Resources/ProfileSelfMedalsLocalizations.fragment.json` `profile.selfMedals.loadedCount` (view `App/ProfileSelfMedalsSection.swift` unchanged) | ✓ (count unchanged, MP place) | C | **Fixed.** Sweep `en-e4-self-medals.jpg` / `zh-Hans-e4-self-medals.jpg` labelled the one number "Medals loaded" / 已加载勋章, which reads like debug text. Now MP copy: 已点亮勋章 / "Medals earned". Same key, so contract checks and UI tests (ids) are unchanged. |
+| same, "Refresh medals" / 刷新勋章 link row under the medal list | `App/ProfileSelfMedalsSection.swift` | — | — | **Not done.** P30 asks for pull-to-refresh instead of a refresh row (as for Posts at 05:35). The button is pinned by `Tests/ContractChecks/test_profile_self_medals.py::test_refresh_and_empty_available` and `ProfileSelfMedalsFlowTests.testSuccessfulEmptyRefreshReplacesOldMedals` (taps `profile.selfMedals.refresh`); moving it to `.refreshable` on the public-profile list needs both tests rewritten. Next A run (it is the first open row after 1–2 blocked). |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**, `test_profile_self_medals.py` OK. **Half done**; A half rows 1–2 still blocked.
