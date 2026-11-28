@@ -26,7 +26,10 @@ final class TemplateAdvancedGameMPCopyTests: XCTestCase {
         XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "shout", key: "seconds"), "templateAuthor.mp.shout.seconds")
         XCTAssertEqual(TemplateAdvancedGameMPCopy.prompt(section: "sort", key: "items"), "templateAuthor.mp.sort.item")
         XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "sort", key: "add"), "templateAuthor.mp.sort.add")
-        XCTAssertNil(TemplateAdvancedGameMPCopy.prompt(section: "match", key: "left"))
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.prompt(section: "match", key: "left"), "templateAuthor.mp.match.left")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.prompt(section: "classify", key: "bins"), "templateAuthor.mp.classify.bin")
+        XCTAssertEqual(TemplateAdvancedGameMPCopy.label(section: "classify", key: "items"), "templateAuthor.mp.classify.items")
+        XCTAssertNil(TemplateAdvancedGameMPCopy.label(section: "match", key: "left"))
         XCTAssertNil(TemplateAdvancedGameMPCopy.label(section: "compass", key: "tolerance"))
     }
 }

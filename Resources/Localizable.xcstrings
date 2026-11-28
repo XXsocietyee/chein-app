@@ -368046,6 +368046,142 @@
           }
         }
       }
+    },
+    "templateAuthor.mp.match.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Match each tool to what it's for"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 把工具和它的用途连起来"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.match.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left, e.g. Pour-over kettle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左，如 手冲壶"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.match.right": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right, e.g. Holds the water"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "右，如 装水"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.classify.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Sort these things into their categories"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 把这几样东西分到对应的类别里"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.classify.bin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Equipment / Supplies"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 器具 / 耗材"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.classify.item": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Dripper"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 滤杯"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.classify.bins": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Categories (2–4)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "类别（2 至 4 个）"
+          }
+        }
+      }
+    },
+    "templateAuthor.mp.classify.items": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items (2–10, each in one category)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条目（2 至 10 条，每条选一个类别）"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

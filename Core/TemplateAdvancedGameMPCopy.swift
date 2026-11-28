@@ -1,6 +1,6 @@
 import Foundation
 
-/// MP `publish/temp/index.wxml:418-536` card copy for the built-in games (抛硬币 · 掷骰子 · 反应 · 撞球 · 安静 · 指南针 · 喊 · 倒计时 · 秒表 · 排序).
+/// MP `publish/temp/index.wxml:418-600` card copy for the built-in games (抛硬币 · 掷骰子 · 反应 · 撞球 · 安静 · 指南针 · 喊 · 倒计时 · 秒表 · 排序 · 连线 · 分类).
 /// Only labels and placeholders: wire keys, order of the stored fields and validation stay as they are (mp-publish-b field-level audit).
 public enum TemplateAdvancedGameMPCopy {
     /// Placeholder key for `section.key`; nil keeps the field's own prompt.
@@ -29,7 +29,13 @@ public enum TemplateAdvancedGameMPCopy {
         "compass.compassHint": "templateAuthor.mp.compass.hint",
         "shout.kicker": "templateAuthor.mp.shout.kicker",
         "sort.prompt": "templateAuthor.mp.sort.prompt",
-        "sort.items": "templateAuthor.mp.sort.item"
+        "sort.items": "templateAuthor.mp.sort.item",
+        "match.prompt": "templateAuthor.mp.match.prompt",
+        "match.left": "templateAuthor.mp.match.left",
+        "match.right": "templateAuthor.mp.match.right",
+        "classify.prompt": "templateAuthor.mp.classify.prompt",
+        "classify.bins": "templateAuthor.mp.classify.bin",
+        "classify.items": "templateAuthor.mp.classify.item"
     ]
     static let labels: [String: String] = [
         "ballShake.goal": "templateAuthor.mp.ballShake.goal",
@@ -44,6 +50,8 @@ public enum TemplateAdvancedGameMPCopy {
         "compass.holdSeconds": "templateAuthor.mp.compass.holdSeconds",
         "compass.compassHint": "templateAuthor.mp.compass.hintLabel",
         "shout.seconds": "templateAuthor.mp.shout.seconds",
-        "sort.add": "templateAuthor.mp.sort.add"
+        "sort.add": "templateAuthor.mp.sort.add",
+        "classify.bins": "templateAuthor.mp.classify.bins",
+        "classify.items": "templateAuthor.mp.classify.items"
     ]
 }

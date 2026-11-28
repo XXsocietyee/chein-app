@@ -101,7 +101,7 @@ import SwiftUI
     }
     @ViewBuilder private var classifyEditor: some View {
         let bins = rows("bins"), items = rows("items")
-        Text("playkitAuthor.categories").font(.headline)
+        Text(LocalizedStringKey(TemplateAdvancedGameMPCopy.label(section: section, key: "bins") ?? "playkitAuthor.categories")).font(.headline)
         ForEach(Array(bins.enumerated()), id: \.offset) { index, _ in
             HStack {
                 rowField("bins", index: index)
@@ -109,7 +109,7 @@ import SwiftUI
             }
         }
         Button("playkitAuthor.addCategory") { model.draft.advanced.appendRow(section, "bins", prefix: "bin", maximum: 4) }.disabled(bins.count >= 4)
-        Text("playkitAuthor.items").font(.headline)
+        Text(LocalizedStringKey(TemplateAdvancedGameMPCopy.label(section: section, key: "items") ?? "playkitAuthor.items")).font(.headline)
         ForEach(Array(items.enumerated()), id: \.offset) { index, item in
             VStack(alignment: .leading) {
                 rowField("items", index: index)
