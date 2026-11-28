@@ -86,4 +86,20 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(field(.photoCheck, "fallback")?.labelKey, "creator.mp.photoCheck.fallback")
         XCTAssertEqual(field(.qa, "maxTries")?.labelKey, "creator.mp.tries")
     }
+
+    /// MP temp/index.wxml:731-823 (检定); wire keys and order unchanged.
+    func testCheckUsesMPCopy() throws {
+        XCTAssertEqual(TemplateCreatorSchema.fields(.check).map(\.id), ["checkId", "skill", "tier", "successText", "failText", "successEffects", "failEffects", "critEffects", "fumbleEffects", "advantageIf", "disadvantageIf", "mods", "failCostTag"])
+        XCTAssertEqual(field(.check, "skill")?.labelKey, "creator.mp.check.skill")
+        XCTAssertEqual(field(.check, "tier")?.labelKey, "creator.field.tier")
+        XCTAssertEqual(field(.check, "successText")?.labelKey, "creator.mp.check.successText")
+        XCTAssertEqual(field(.check, "failText")?.labelKey, "creator.mp.check.failText")
+        XCTAssertEqual(field(.check, "successEffects")?.labelKey, "creator.mp.check.successEffects")
+        XCTAssertEqual(field(.check, "failEffects")?.labelKey, "creator.mp.check.failEffects")
+        let mods = try XCTUnwrap(field(.check, "mods"))
+        XCTAssertEqual(mods.labelKey, "creator.mp.check.mods")
+        guard case .rows(let row, _, _, _) = mods.kind else { return XCTFail("mods are rows") }
+        XCTAssertEqual(row.first { $0.id == "value" }?.labelKey, "creator.mp.check.mods.value")
+        XCTAssertEqual(field(.check, "failCostTag")?.labelKey, "creator.field.failCostTag")
+    }
 }
