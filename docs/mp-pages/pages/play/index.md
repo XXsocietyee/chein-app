@@ -1,0 +1,352 @@
+# pages/play/index
+
+Title: (no navigation title)
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- HUD 槽位契约:同槽同一时刻只允许一个浮层,优先级写在 hud-slots.wxs,别再手工调 top 避让
+- 带领行进条:顶部状态条下方的团队状态
+- 券 toast(P0 断链修复:落袋可见,点击直达卡券包)
+- ===== /顶部栈 =====
+- P-09 第四轮(业主):猜数字的题目和返回、微信胶囊在同一行(返回右边、胶囊左边,最多两行),不再单独一行压在圆钮下面
+- P-09(2026-11-02 业主):整屏玩法在场时不显示左上地图与主题标题,换成返回;题目由玩法自己写在屏上
+- l-play 顶栏进度药丸(proto hud .gpill)
+- 文档二 L5 A4:第二行 —— 头像 + 前 3 项属性(主题开着 d20 才有);点开全屏角色卡
+- 右上角两颗:声音(只有作者配了整章旁白才出现)+ 游玩工具菜单
+- 2026-10-30:背包(打开既有定稿背包)与案件册(主题有内容才出现)常驻右上角
+- 音频文字稿(#18,altText):播放按钮下方可见、读屏可读;仍在同一个 .chfull__para 里
+- 终章反转:对面回的话,左侧气泡;读到这一块整章翻成对话框(.chfull.is-chat)
+- 内心声音(咔哒等):原型 .voice —— 左对齐,名字前一颗发光的点,颜色随说话的那个声音
+- V3-15:延伸任务不写进正文,流末尾一行入口,点开半屏(utils/story-kit-card.js)
+- E2 页脚(2026-11-21 业主「字压在一起」):跟在章末流里,不再钉在屏底压住最后一段
+- 游玩工具层:P-28(2026-11-02)从故事流里提到页面层,自由探索的卡包页也能打开同一份菜单。行内容未改。
+- 游玩工具:2026-09-22 起从底栏抽屉转移到故事流右上角(用户裁决)。行内容一行未改,只换了容器与定位。
+- P-23:成员在罗盘站读取失败两次时,队长可现场放行(成员本人点「跳过这一站」)
+- 文档二 L5 B6/B7/B9:联系主办 / 联系商家,菜单第一行;只给拨打,号码不上屏;没有号码整行不出
+- CG-01-P2-7:本局已获证据卡(各站解开后的文字反馈)回看
+- 文档二 L5 X3:我的角色(d20 才有)、本局用时、当前得分(都打开全屏本局成绩);同行者榜(B T-30)
+- 扫码到达:原来在底栏,底栏转移后这里是它唯一的入口(对账发现漏了才补上)。
+- 「一局」保留(2026-09-22 用户裁决),从底栏中键转移过来:点=开始/暂停,长按=结束。
+- 稿「分享实时位置 · 关 ›」→ 队伍位置:右侧值 + 箭头,同形
+
+## Actions
+- `previewGoBack`: opens navigateBack /pages/template/index, navigateBack
+- `retryLeadProgress`
+- `goCouponWallet`
+- `closePlayKit`
+- `onNavTap`
+- `foldNavMap`
+- `openThemeGameplay`
+- `openThemeBackpack`
+- `onHudCharTap`
+- `openHelpPanel`
+- `openCasebook`
+- `toggleStoryAudio`
+- `toggleSessionTools`
+- `onTeamRailTap`
+- `closeStoryMap`
+- `openNextStopNav`
+- `onStoryTap`
+- `openAlbum`
+- `toggleChapterAudio`
+- `toggleOptionalRead`
+- `openWeRunSettings`
+- `openKitStart`
+- `onKitAreaTap`
+- `noop`
+- `openStoryTasks`
+- `pickCastChoice`
+- `openCastCard`
+- `playCastLine`
+- `leadVerifyMemberTicketFromTools`
+- `leadShowGroupCodeFromTools`
+- `leadUnlockFromTools`
+- `leadReleaseStation`: calls /api/club/lead/release-station; says 放行这一站 / 让
+- `leadSettleFromTools`
+- `callPlayContact`
+- `openThemeHistory`
+- `openCastBill`
+- `openHelpFromTools`
+- `openGameModuleFromTools`
+- `openEvidenceCards`
+- `openJourneyRewards`
+- `openCharOverlay`
+- `openScoreOverlay`
+- `loadSessionStats`
+- `openBoardFromTools`
+- `onScanArriveFromTools`
+- `onRunToggleFromTools`
+- `openStackOrChaptersFromTools`
+- `leadBroadcastFromTools`
+- `openRightsFromTools`
+- `openTicketFromTools`
+- `openJournalFromTools`
+- `onLocationRowTap`
+- `toggleThemeBgm`
+- `toggleNarration`
+- `toggleReducedMotion`
+- `pickPreviewEnding`
+- `continueLifeEnding`
+- `goBackDetail`: opens navigateBack
+- `startStoryIntro`
+- `closeStartState`
+- `closeChapterPick`
+- `onPickChapter`
+- `stopNav`
+- `onSeatTap`
+- `onVisitTap`
+- `openPack`
+- `closeHero`
+- `openChapStory`
+- `openShopNpc`
+- `openHeroNav`
+- `heroEnter`: opens navigateTo /pages/play/merchant/index
+- `closeChapStory`
+- `toggleChapAudio`
+- `closeShopNpc`
+- `toggleNpcVoice`
+- `copyNpcMsg`
+- `retryNpcMsg`
+- `sendShopNpc`
+- `leadArrive`: calls /api/club/lead/arrive; says 集合签到定位 / 仅本次签到获取当前位置，用于确认你是否在集合点500米内，不开启持续或后台定位。集合前60分钟起可签到。
+- `leadStart`: calls /api/club/lead/start
+- `openRewardCollection`: opens navigateTo /subpackageP3/pages/badge-wall/index/index
+- `closeRewardDrop`
+- `openFinish`
+- `closeSheet`
+- `previewNodeImages`
+- `continueNext`
+- `sheetNav`
+- `startGame`
+- `onEnableLocation`
+- `onScanArrive`
+- `reverifyGuardArrival`
+- `onSheetGoTap`
+- `readGuardAppeal`
+- `appealArrivalFromSheet`
+- `openArrivalFallback`
+- `openMerchantFromSheet`: opens navigateTo /pages/play/merchant/index
+- `openTicketFromSheet`
+- `openPoiFromSheet`
+- `previewEditNode`
+- `closeGame`
+- `toggleAudio`
+- `previewQuestionImg`
+- `toggleQuestionAudio`
+- `selOpt`
+- `toggleOptionAudio`
+- `retryPreference`
+- `correctPreferenceTag`
+- `skipPreferenceTag`
+- `confirmPreferenceTag`: calls /api/play/tag/{id}/confirm
+- `useInheritedPreference`
+- `answerPreferenceHere`
+- `selectPreferenceOption`
+- `photoGame`
+- `verifyGameWrite`
+- `retryGameSubmission`
+- `useHint`: calls /api/play/puzzle/hint
+- `revealAnswer`: calls /api/play/puzzle/reveal; says 答案
+- `scanGame`
+- `finishPreferenceResult`
+- `nextPreferenceStep`
+- `continueAfterRight`
+- `submitGame`: calls /api/play/answer
+- `closeJournal`
+- `closeFinish`
+- `retryRouteThumb`
+- `saveFinishCard`
+- `shareRouteCard`
+- `loadHudCharacter`
+- `revokeOsTag`: calls /api/play/tag/{id}/revoke
+- `openThemeResultCard`
+- `replayThemeSession`
+- `openFinishJournal`
+- `openRunReport`: opens navigateTo /subpackageJourney/pages/report/index
+- `retryEnding`
+- `goFinishRouteRecommendation`
+- `openSettlement`: opens navigateTo /subpackageJourney/pages/settle/index
+- `closeEnding`
+- `shareFinish`: opens switchTab /pages/talent/list/index
+- `goSignup`
+- `doRelogin`
+- `reloadPlay`
+- `goGetPass`: opens navigateTo /pages/topic/index/index
+- `closeVoucher`
+- `openEntryQr`
+- `onProtoSheetClose`
+- `closeRoleCard`
+- `confirmPlayerRole`
+- `retryGameModule`
+- `retryPlayerUnknownWrite`
+- `closeGameModule`
+- `reconcilePlayerChoice`
+- `requestPlayerHint`: says 查看第
+- `requestPlayerReveal`: says 揭示答案
+- `scanPlayerTaskEvidence`
+- `photoPlayerTaskEvidence`
+- `submitPlayerTask`
+- `submitPlayerChoice`
+- `closeBoard`
+- `openBoard`: calls /api/orient/scoring/session/{id}/leaderboard, /api/play/leaderboard
+- `onTeamConsentSwitch`
+- `onTeamConsentStart`
+- `finishChapterVideo`
+- `toggleChapterVideoSound`
+
+## State branches
+- isPreview  and  not playKit.show  and  not album.show  and  not (chapterFull  and  advancedPlay.show  and  playKit.kit  and  not playKit.card)
+- not screen  and  not showJournal  and  not showFinish  and  not chapterFull  and  not allDone  and  not topicCompleted  and  not (mode==2  and  not freeMap)
+- not screen  and  not showJournal  and  not showFinish
+- hud.topBanner(couponToast, screen, leadLoadError, lead) === 'leadbar'  and  (not lead.freeEntry  or  lead.ended)
+- lead.ended
+- not lead.ended
+- hud.topBanner(couponToast, screen, leadLoadError, lead) === 'leadRetry'
+- hud.topBanner(couponToast, screen, leadLoadError, lead) === 'couponToast'
+- chapterFull
+- advancedPlay.show  and  playKit.kit  and  not playKit.card
+- advancedPlay.show  and  playKit.kit.type === 'estimate'  and  playKit.kit.title
+- not navMap
+- navRim not == null
+- storyDistText
+- navMap
+- themeBag.hpEnabled
+- themeBag.awaitingChallenge  or  zeroHpView
+- themeBag.inventoryEnabled
+- themeBag.capacity > 0  and  (themeBag.used > 0  or  themeBag.items.length  or  themeBag.clues.length)
+- total > 0
+- hudChar
+- hudChar.state === 'ok'
+- item.stars.length
+- item.displayType === 'bar'
+- themeBag.sessionId
+- helpPanel.enabled  and  advancedPlay.show  and  playKit.kit  and  not playKit.kit.done  and  helpPanel.nodeId == advancedPlay.node.nodeId
+- hasCasebook
+- chapter.audioUrl
+- storyMap  and  fmStyleReady
+- storyMap
+
+## List fields
+- `label`, `stars`, `percent`, `color`, `key`, `name`, `img`, `initial`, `d`, `url`, `i`, `strip`, `altText`, `open`, `cond`, `peek`, `who`, `text`, `desc`, `need`, `nodeId`, `go`, `count`, `q`, `opts`, `busy`, `chars`, `drop`, `voice`, `dur`, `remember`, `memberId`, `nickname`, `nodeName`, `title`, `value`, `cover`, `meta`, `nodeCount`, `photo`, `locked`, `chapterLabel`, `openText`, `storyLocked`, `distText`, `hookText`, `visitText`, `playName`, `a`, `w`, `len`, `c`, `h`, `dx`, `dy`, `rot`, `icon`, `id`, `role`, `audioUrl`, `avatar`, `k`, `v`, `audio`, `tagValue`, `left`, `delay`, `chapterHead`, `kvK`, `kvT`, `kvS`, `line`, `ticks`, `kind`, `glyph`, `sub`, `state`, `from`, `to`, `at`, `step`, `roleName`, `statusLabel`, `rank`, `score`, `fallback`, `clue`, `revealedAnswer`, `playerTask`, `hint`, `submission`, `choices`, `scoreText`, `elapsedText`
+
+## Visible copy
+- 放弃未保存修改？
+- 关闭后，本次修改不会保留。
+- 暂无协作记录
+- 改成哪个结果
+- 网络状态暂未刷新 · 点击重试
+- 已放入卡券包
+- 正在读取属性
+- 属性暂时没有读到
+- 回到故事
+- 导航过去
+- 延伸阅读
+- 得到一个念头
+- 开启微信运动
+- 延伸任务
+- 扫成员票核销
+- 展示整团码
+- 解锁下一章节
+- 放行这一站
+- 整团结算
+- 我的游玩记录
+- 人物表
+- 提示
+- 本局线索
+- 证据卡
+- 各站奖励
+- 背包与任务
+- 有待领取物品
+- 伏笔
+- 本局读数
+- 我的角色
+- 本局用时
+- 当前得分
+- 本局用时 · 当前得分
+- 暂时没有读到
+- 重试
+- 同行者榜
+- 扫码到达
+- 到站后扫现场的码
+- 切换章节
+- 队伍位置
+
+## Navigation
+- reLaunch /pages/index/index
+- navigateTo /pages/play/merchant/index
+- navigateTo /subpackageP3/pages/badge-3d/index
+- navigateTo /pages/topic/index/index
+- switchTab /pages/template/index
+- navigateTo /subpackageP3/pages/badge-wall/index/index
+- navigateTo /pages/activity/official-detail/index
+- navigateTo /subpackageRoam/citystamp/index
+- navigateTo /subpackageP3/pages/stamp-camera/index/index
+- switchTab /pages/talent/list/index
+- navigateTo /subpackageJourney/pages/settle/index
+- navigateTo /subpackageJourney/pages/report/index
+
+## API
+- /api/play/answer
+- /api/play/checkin
+- /api/play/arrive
+- /api/play/photo
+- /api/play/puzzle/reveal
+- /api/play/sensor-result
+- /api/play/action-receipt
+- /api/play/action-context
+- /api/play/preference/{id}/submit
+- /api/play/orient/session/current
+- /api/play/orient/session/prepare
+- /api/play/orient/session/start
+- /api/play/orient/session/abandon
+- /api/play/orient/session/receipt
+- /api/play/orient/session/task/{id}/result
+- /api/orient/scoring/session/
+- /api/play/help
+- /api/play/help/receipt
+- /api/play/help/use
+- /api/play/help/skip
+- /api/circle-theme/session/join
+- /api/play/route-state
+- /api/ai/npc/voice-chat
+- /api/ai/npc/shop-chat
+- /api/orient/scoring/session/{id}/leaderboard
+- /api/play/leaderboard
+- /api/play/journey/thought/sync
+- /api/play/journey/opening/complete
+- /api/play/nodes
+- /api/play/history
+- /api/team/trail/state
+- /api/team/trail/consent
+- /api/team/trail/sync
+- /api/club/lead/team-progress
+- /api/club/lead/arrive
+- /api/club/lead/start
+- /api/registration/scan_group_member_ticket
+- /api/club/lead/release-station
+- /api/club/lead/unlock-chapter-receipt
+- /api/club/lead/unlock-chapter
+- /api/club/lead/broadcast
+- /api/club/lead/settle
+- /api/play/companionLine
+- /api/audit/guard/reference
+- /api/audit/guard/appeal/receipt
+- /api/audit/guard/appeal
+- /api/play/preference/
+- /api/play/tag/{id}/confirm
+- /api/play/tag/{id}/correct
+- /api/play/puzzle/hint
+- /api/play/hint/unlock
+- /api/verify/dyncode/issue
+- /api/play/encounter
+- /api/play/ending
+- /api/play/journey/ending
+- /api/play/player-journey/report
+- /api/play/os/
+- /api/play/tag/{id}/revoke
+- /api/activity/list
+- /api/play/my-completed
+- /api/play/journey/stage-end
+- /api/topic/share-code
+- /api/map/reverse-geocode

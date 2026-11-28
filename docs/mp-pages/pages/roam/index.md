@@ -1,0 +1,240 @@
+# pages/roam/index
+
+Title: (no navigation title)
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- 城瘾 · 自由漫游 — 雾散、足迹与真实城市响应
+- 顶部提示位优先级(原 §11.1 互斥栈)收口到 wxs,不再在每张卡的 wx:if 里手抄否定链
+- 地图入口弹层只服务开始前浏览态；开始后的 psheet 与 HUD 保持原样。
+- G-2:手写 psheet 浮层开着时,物理返回 / 侧滑先关最上层,不退出本页
+- 已确认的漫游 / 漫游护照首页；运行态地图和详情场景沿用原实现。
+- 2026-10-27 owner P-25:头部结构与间距还原到 7f4bcee9(票根卡)之前,只保留票根卡本身
+- 2026-10-27 owner P-27:删掉「已恢复上次漫游」这一行;找回失败的确认卡保留
+- 2026-11-14:公开附近内容游客直接读,失败只重试,不以登录替代读取。
+- R-02 首读占位:与读完后同一套 .pp-stats / .pp-row 几何,读数位显示「—」,方卡只留底板
+- ===================== B1 实时漫游地图 =====================
+- 第九轮 m1 第 6 项(m-drag):薄云比地图慢一拍。只是画面,不吃手势;减弱动态时不出现。
+- P-32:设置里关掉迷雾时整层不画(足迹照常记录)
+- V2 任务叠层打开时由它自己承担活动上下文，隐藏可重开的顶部条，避免两张活动卡重叠。
+- 第九轮 m1 第 5 项(m-zoom):拉远时的附近真实点数,数少时不出
+- 读数芯片已并入底部 .pcard(与 play 页同构);暂停/结束在底栏三键。
+- 探店前 · 商家浮卡,多店时可横滑切换
+- 拍板 9-16:距离不够就是不能打卡,按钮不可用并只提示还差多远(不产生失败态)
+- #22 逐卡集章进度:本店状态 + 附近集章数
+- 地标 · 地点卡:独立半屏(不再占共用提示位,被 visit / 横幅顶掉)
+- R11 g1(j4 F11):服务端确认到点后,按钮原地换成完成态
+- 只在服务器确认到点且后端返回独立审核内容时出现；无来源不留空壳。
+- 本地足迹边缘：只高亮一处历史末端，不绘制路线、不产生方向指令。
+- 探店中 · 地图上悬浮照片卡，状态和下一步都在同一卡内。
+- 底图首帧看门狗兜底:黑屏不再无解释
+
+## Actions
+- `closeEntrySheet`
+- `backEntrySheetView`
+- `openEntryActivityDetail`
+- `openEntryTeam`
+- `toggleEntrySources`
+- `copyEntrySource`
+- `navEntryPlace`
+- `openEntryTeamAction`
+- `goProfile`: opens switchTab /pages/member/index/index
+- `onIntroCardSwipe`
+- `goStart`: calls /api/compliance/consents/latest; says 开启实时定位 / 用于实时定位、打卡和轨迹记录，锁屏后仍会记录，结束漫游即停止。
+- `openNearbyMap`: opens navigateTo /subpackageRoam/nearby/index
+- `openMyTeams`: opens navigateTo /subpackageRoam/my-teams/index
+- `switchEntryStrip`
+- `enableEntryLocation`: says 需要定位权限 / 在设置里允许使用位置后，再回来开启定位。
+- `foldEntryPeek`
+- `onEntryCityPlaceTap`
+- `onEntryCardTap`: opens navigateTo /pages/topic/index/index
+- `onPassportTileTap`: opens navigateTo /subpackageTools/exploration-goals/index
+- `onPassportPlayTap`: opens navigateTo /pages/activity/official-detail/index, navigateTo /subpackageRoam/official-routes/index
+- `onPinCountTap`
+- `closeMultiView`
+- `closeEventOverlay`
+- `verifyEventArrival`: calls /api/official/events/{id}/arrivals
+- `onNearbySwipe`
+- `startVisit`
+- `closeNearbyBanner`
+- `closePaceCard`
+- `onAddrTap`
+- `togglePaceSources`
+- `copyPaceSource`
+- `discoverRoamPoi`
+- `startPaceChallenge`: opens navigateTo /pages/play/poi-challenge/index
+- `navPaceCard`
+- `retryRoamPoiDiscover`
+- `closeFootprintHint`
+- `onMapRetry`
+- `recoverRoam`: calls /api/roam/session
+- `onShopStripSwipe`
+- `onShopStripGo`
+- `closeShopStrip`
+- `onLiveCardTap`
+- `onGoalTap`
+- `openRoamRules`
+- `openRoamMore`
+- `togglePause`
+- `onRoamRightAction`
+- `closeTopicView`
+- `noop`
+- `openTopicPageFromView`: opens navigateTo /pages/topic/index/index
+- `closeCheckinView`
+- `onCheckinStamp`: opens navigateTo /subpackageRoam/citystamp/index
+- `onCheckinSign`: opens navigateTo /subpackageRoam/citystamp/index
+- `onProtoSheetClose`
+- `openNearestRunner`
+- `openRoamSettings`
+- `cancelClearRoamLocal`
+- `confirmClearRoamLocal`
+- `toggleFogOff`
+- `onMapKindTap`
+- `toggleReducedMotion`
+- `togglePresenceSharing`: says 单独同意位置分享
+- `openRoamLocationSetting`
+- `clearRoamLocal`
+- `runnerSayHi`: calls /api/im/start; opens navigateTo /subpackageB/pages/im/chat/index
+- `runnerOpenProfile`: opens navigateTo /pages/userinfo/userinfo
+- `closeSettle`
+- `continueUnstartedRoam`
+- `openPassport`
+- `openShare`
+- `openSettleHistory`
+- `closeDiscoverReward`
+- `onDiscoverCoupon`
+- `onDiscoverTask`
+- `onDiscoverExploreDay`
+- `onShareColor`
+- `onShareVisibility`
+- `shareTo`
+- `shareMore`
+
+## State branches
+- screen=='entry-map'  and  entrySheet
+- entrySheetViewnot ='main'
+- entrySheet=='activity'  and  entryActivity
+- entrySheet=='activity'  and  entryActivity  and  entrySheetView=='main'
+- not entryActivity.registered  or  entryActivity.ended
+- entryActivity.participantCount
+- entryActivity.participantFaces.length
+- entryActivity.teams.length
+- item.faces.length
+- entryActivity.registered  and  not entryActivity.ended
+- entryActivity.dynamicImages.length
+- entryPlace.gallery.length
+- entryPlace.reason
+- entryPlace.tagList.length
+- entryPlace.sourceList.length  or  entryPlace.credit
+- entryPlace.sourcesOpen
+- entryPlace.credit
+- entryPlace.navigable
+- entryTeam.faces.length
+- screen=='entry-map' or screen=='intro'
+- introError
+- recoveryError
+- introTab=='start'
+- fmStyleReady
+- introCards[0].sub
+- introCards[1].sub
+- introTeamsLive
+- introCards[2].sub
+- entryCityStrip
+- not entryLocated  and  not entryReadAccess
+
+## List fields
+- `teamId`, `title`, `faces`, `members`, `name`, `catLabel`, `reason`, `kind`, `id`, `tag`, `v`, `k`, `key`, `value`, `img`, `photo`, `icon`, `sub`, `cover`, `src`, `generation`, `version`, `x`, `y`, `size`, `delay`, `rotate`, `fromX`, `fromY`, `dx`, `dy`, `turn`, `glyph`, `avatar`, `color`, `initial`, `pct`, `complete`, `description`, `missionCode`, `stampTotal`, `collected`, `stampDone`, `imgUrl`, `desc`, `dist`, `lat`, `lng`, `address`, `visitors`, `l`, `label`, `image`, `path`
+
+## Visible copy
+- 需要定位才能开始漫游
+- 上次漫游需要确认
+- 当前内容无法查看
+- 漫游护照读取失败
+- {{finish.settleErr === 'reveal' ? '探索记录尚未确认，暂未结束' : '漫游结果需要确认'}}
+- {{finish.eventErr === 'unknown' ? '活动进度还没确认' : '这次没能计入活动进度'}}
+- 发起组队
+- 还没有现场动态
+- 资料来源
+- 导航
+- 漫游
+- 附近活动
+- 开启定位
+- 附近暂无活动
+- 打开地图寻找附近活动
+- 出发，去发现
+- 漫游已开始
+- 正在进入附近
+- 附近正在走的人
+- 官方活动 · 到达验证
+- 报名后的到达才计入活动
+- 已验证
+- 自动同步
+- 仅浏览
+- 演示点 · 仅浏览（非真实地点）
+- 靠近后可确认地点
+- 确认到点
+- 已到达
+- 开始挑战
+- 地点记忆
+- 重试
+- 足迹边缘
+- 漫游提示
+- 地图没加载出来 · 重试
+- 原地停留中
+- 去这儿
+- 用时
+- 地盘
+- 距离（公里）
+- 更多
+
+## Navigation
+- navigateTo /subpackageRoam/citystamp/index
+- navigateTo /pages/topic/index/index
+- navigateTo /subpackageP3/pages/stamp-camera/index/index
+- switchTab /pages/member/index/index
+- navigateTo /subpackageTools/exploration-goals/index
+- navigateTo /pages/activity/official-detail/index
+- navigateTo /subpackageRoam/official-routes/index
+- navigateTo /subpackageTools/anniversary/index
+- navigateTo /subpackageTools/monthly-recap/index
+- navigateTo /subpackageTools/exploration-export/index
+- navigateTo /subpackageRoam/nearby/index
+- navigateTo /subpackageRoam/my-teams/index
+- navigateTo /subpackageB/pages/im/chat/index
+- navigateTo /pages/userinfo/userinfo
+- navigateTo /pages/play/poi-challenge/index
+- navigateTo /pages/searchmap/index
+- navigateTo /subpackageRoam/history/index
+- navigateTo /subpackageP3/pages/badge-wall/index/index
+- navigateTo /pages/activity/list/index
+
+## API
+- /api/ai/npc/profile
+- /api/ai/npc/event
+- /api/roam/shop/visitors
+- /api/topic/info-to-user
+- /api/preset/route/list
+- /api/official/active-for-roam
+- /api/roam/checkin
+- /api/roam/tiles/page
+- /api/map/nearby
+- /api/roam/pois
+- /api/roam/session
+- /api/roam/session/records
+- /api/roam/reveal
+- /api/official/events/
+- /api/official/events/{id}/arrivals
+- /api/roam/finish
+- /api/roam/presence
+- /api/roam/nearby-runners
+- /api/im/start
+- /api/compliance/consents/latest
+- /api/roam/poi/discover
+- /api/roam/nearby-exploreday
+- /api/roam/shop/visit
+- /api/official/events/{id}/complete
+- /api/creativesquare/action
+- /api/roam/entry/nearby
+- /api/team/nearby
+- /api/topic/list
