@@ -113,12 +113,11 @@ import SwiftUI
             if !reader.isConfigured {
                 Section { SearchMapIssue(key: "searchMap.notConfigured").questifyCardListRow() }
             } else {
-                if loading {
+                if loading, retainedResults.snapshot(in: resultContext)?.results.rows.isEmpty ?? true {
                     Section {
-                        // P10: say what is happening, not a bare spinner.
-                        ProgressView("search.r3.loading.results")
-                            .frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("searchMap.loading")
+                        // MP search2/result wxml:20 `showSearchSkeleton && !visibleResults.length`; P42: the first load draws the result rows' own shape (name · meta, P18 text rows);
+                        // VoiceOver reads the P10 loading words once.
+                        GlobalSearchLoadingSkeleton()
                     }
                 }
                 // mp-states r3 (MP search2/result wxml:23 cy-error): a failed search reads 没能完成搜索 with 重试.
@@ -643,5 +642,30 @@ struct GlobalSearchEmptyDescription: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("globalSearch.emptyDescription")
+    }
+}
+
+/// mp-home r3 (P42; MP `search2/result` loading): three redacted result rows in place of a centred spinner.
+/// The scope chips, field and title stay live; nothing shimmers (Reduce Motion safe).
+struct GlobalSearchLoadingSkeleton: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
+            ForEach(0..<3, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: "Placeholder result name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder distance and area line")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.vertical, 2)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.results"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("searchMap.loading")
     }
 }
