@@ -47,6 +47,8 @@ private enum ObjectBadgeWallColumns {
     /// Opened grid cell (slot identifier). Cells are plain buttons, not `NavigationLink`s: inside a List row the system
     /// draws a disclosure chevron next to every link, which put stray chevrons between the grid's badges.
     @State private var openSlot: String?
+    /// Bumped by the partial-result 重试; `ProfileReadScreen` reads again and keeps the identity cards on screen.
+    @State private var partialReloadToken = 0
     /// BWALL-3: two columns at the default text size, one column when Dynamic Type is an accessibility size.
     private var badgeWallColumns: [GridItem] {
         let count = dynamicTypeSize.isAccessibilitySize ? 1 : 2
@@ -60,10 +62,21 @@ private enum ObjectBadgeWallColumns {
             List {
                 ObjectBadgeWallParityHeader(wall: wall, focusBadgeCode: focusBadgeCode)
                 if wall.isPartial {
-                    Section {
-                        Text("profile.badges.partial")
-                        if let message = wall.medalFailureMessage, !message.isEmpty { Text(verbatim: message) }
+                    // MP badge-wall cy-error partialFail: 部分勋章数据未到达，当前结果不完整 · 重试 (retryWall). Identity cards stay below.
+                    ContentUnavailableView {
+                        Label { Text("profile.badges.partial") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } description: {
+                        if let message = wall.medalFailureMessage, !message.isEmpty {
+                            Text(verbatim: message)
+                        } else {
+                            Text("profile.badges.partialHint")
+                        }
+                    } actions: {
+                        Button("action.retry") { partialReloadToken += 1 }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("profile.badges.partial.retry")
                     }
+                    .accessibilityIdentifier("profile.badges.partial")
                     .listRowBackground(palette.bgElevated)
                 }
                 if wall.isEmpty {
@@ -99,6 +112,7 @@ private enum ObjectBadgeWallColumns {
             .cyHideTabBar()
             // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
             .environment(\.profileReadShowsRefreshButton, false)
+            .environment(\.profileReadReloadToken, partialReloadToken)
             // The typed internal badge-path entry is not a player feature and is not offered here.
     }
     @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {

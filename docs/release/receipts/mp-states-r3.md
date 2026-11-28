@@ -267,6 +267,17 @@ no coordinator row for mp-states after 17:30; no `cursor-k60-a*` / `cursor-k50-p
 
 **Half done (run 11-28 ~20:35):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~21:05 (A lane, sweep 620ee83b0)
+
+Merged `origin/ui/combined-r7` (d254e0094). Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30;
+`cursor-k50-p01..03` have no `lane-layout` row in this area; no `cursor-k60-a*` receipt yet. B receipt has no badge-wall row. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 勋章墙 partial result (`ObjectBadgeWallView` in `App/ObjectBadgeViews.swift`, from 我的 · 护照 勋章 and the reviewed badge-wall page) — code read; the sweep's `d4-badges-error` is the full failure, not this state (level B) | `subpackageP3/pages/badge-wall/index/index.wxml:103-106` cy-error partialFail 部分勋章数据未到达，当前结果不完整 · 重试 (`retryWall`); identity cards stay visible | a `Section` with two plain text lines (title + raw server sentence), no retry: pull-to-refresh was the only way back | `ContentUnavailableView` (triangle glyph) 部分勋章数据未到达，当前结果不完整 / Some badge data did not arrive; this list is incomplete, the server sentence as description (or `profile.badges.partialHint` when none), one `.bordered` 重试 that bumps `profileReadReloadToken` so `ProfileReadScreen` reads again keeping the cards; ids `profile.badges.partial` / `.partial.retry` |
+
+**Half done (run 11-28 ~21:05):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
