@@ -574,6 +574,16 @@ Rebased onto `origin/mp/r3-home` (continue 48). No coordinator item for mp-home 
 | `pages/topic/index/index.wxml:176-300` 详情 tab (name + subtitle → 参与商家 (free explore) → 开局前准备 → 节点介绍 → 活动内容 → 出发前 → 场次 (free explore) → 参与品牌 → 组队) → `App/TopicDetailView.swift` | Order re-checked: same order; native's 我的游玩记录 row (kept, row 73) sits between 出发前 and 场次. | No change. |
 | `pages/topic/index/index.wxml:245` `sess__capacity` 本期可售 N 张 (`index.js` `formatPerkCapacity(perkSellableCapacity)`) → same view, 场次 section | Native decoded `perkSellableCapacity` but never showed it, so a free-explore day did not say how many tickets are on sale this round. | **Fixed** — first row of 场次: 本期可售 N 张 / N tickets on sale this round (plural en, `.subheadline` secondary, monospaced digits, id `topic.session.capacity`); hidden when missing or the unlimited sentinel (≥ Int32.max), negatives read 0 (`TopicDetailView.perkCapacity`, test `TopicPerkCapacityTests`). |
 
+## Round 3 continue (50) — topic detail hero: intro line and 主题徽章 (theme badge)
+
+Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Sweep build 5b16a41b8 (`mp-home/sheet-en.jpg`, `sheet-zh-Hans.jpg`) checked: home hero with title + action, offline state with the `.borderedProminent` regular Retry, search, results, activity detail and Today card all read clean; no new coordinator item for mp-home (18:30 section names mp-journey / mp-club); no K50 `lane-layout` rows for mp-home (only `cursor-k50-r*.md` exist). Next Home-reachable block without a row: topic detail hero (`pages/topic/index/index.wxml:90-170`). Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index/index.wxml:90-125` `det1` hero (publisher → title → `hero-desc` heroIntro → CTA · 收藏 · 分享 → 商家暂停营业) → `App/TopicDetailView.swift` first section | With a cover photo, native showed type + title but no `heroIntro` (the 20-character intro, V-23c); only the no-cover branch had it. | **Fixed** — `TopicXcxFacts.heroIntro(subtitle)` under the title in the cover branch (`.body` secondary, one line, three at AX sizes), same as the no-cover branch. |
+| same, `hero-by` publisher row above the title | Native shows the publisher row under the title (inside `TopicXcxHero`). | No change — the type eyebrow + title stay the header pair (R7 PL-23 decision); publisher stays the first line after it. |
+| `pages/topic/index/index.wxml:152-170` `statbar` first cell `cy-theme-badge` (主题徽章 label over the finish medal; tap → large medal, name or 主题徽章, 走完全部章节获得 / 有效期内去完全部商家获得) → new `App/TopicXcxThemeBadge.swift` (`TopicXcxStatRow`, `TopicXcxThemeBadgeCell`, `TopicXcxThemeBadgeDetail`) | Native decoded `finishMedalName` / `finishMedalImg` but never showed the theme badge; the stat bar started with the facts. | **Fixed** — the stat row leads with the badge cell (label 主题徽章 / Theme badge over the shared `CYBadgeMedal`, the same collection object as the badge wall; `flag.checkered` for city orienteering, `storefront.fill` for free explore), a `Divider`, then up to three fact cells (four alone; `TopicXcxStatBar.maxTiles`). Tap opens a medium/large sheet: big medal, the medal name (or 主题徽章 when the topic has none — never invented), and how it is earned; Done closes. Badge and facts hide together when there are no facts (MP `wx:if="{{statBar.length}}"`). AX sizes stack badge above facts. ids `topic.themeBadge`, `topic.themeBadge.detail`, `topic.themeBadge.close`; 5 new keys en + zh-Hans. Not ported: the gyroscope tilt shine and 倾斜手机看反光 hint (effect on a clean level-B page, OWNER RULE 3); `finishMedalImg` is not drawn (topic images go through `RetainedPublicImageReader`, which is off in this build) — the medal art is seeded from the medal name. Test `TopicThemeBadgeTests`. |
+
 ## Not done / follow-ups
 - ~~主题详情 评价: double write entry in the empty state~~ — closed in continue 15 (UI test assertion flipped; needs a simulator run).
 - ~~成为俱乐部 opens as a sheet~~ — closed: mp-nav r3 pushes it.
@@ -639,6 +649,8 @@ Rebased onto `origin/mp/r3-home` (continue 48). No coordinator item for mp-home 
 - Needs a coordinator check (continue 48): free-explore 地点 stop list (MP hides it; native shows it).
 - Needs a simulator pass (continue 49): free-explore topic with `perkSellableCapacity` shows 本期可售 N 张 above the sessions (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 48): topic with no stops, 路线 tab shows the 路线配置中 empty view + 浏览其他主题 (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 50): topic stat row with the 主题徽章 cell + three facts at 375 pt (en + zh-Hans), AX5 stacked; badge sheet opens with name + earn line; cover topic shows the intro line under the title.
+- Follow-up (continue 50): draw `finishMedalImg` inside the medal once topic images are readable in Release (`RetainedPublicImageReader`).
 
 ## For other lanes
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".

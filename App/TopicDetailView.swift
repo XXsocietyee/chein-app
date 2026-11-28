@@ -332,6 +332,13 @@ struct TopicDetailView: View {
                             .fixedSize(horizontal: false, vertical: true)
                             .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("topic.detail.title")
+                        // mp-home r3: MP `hero-desc` (index.wxml:103, V-23c) — the 20-character intro under the title.
+                        if let intro = TopicXcxFacts.heroIntro(value.subtitle) {
+                            Text(verbatim: intro)
+                                .font(.body)
+                                .foregroundStyle(.secondary)
+                                .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -371,7 +378,8 @@ struct TopicDetailView: View {
                 }
                 // Design hand-off r1 PL-23: one hero, then the title and stats. The cover's 查看详情与报名 scroll button is
                 // gone: the pinned 详情 / 故事 / 路线 tabs and the sticky bar (price left, primary right) carry those paths.
-                TopicXcxStatBar(cells: TopicXcxFacts.statBar(value), stops: value.locationCount)
+                // mp-home r3: MP statbar's first cell is the theme badge (topic/index.wxml:155, cy-theme-badge).
+                TopicXcxStatRow(topic: value)
                 // One container for 详情 / 故事 / 路线: inline here, and pinned under the bar once it scrolls away.
                 let line = pinLine
                 TopicXcxTabs(proxy: proxy, productType: value.productType).selection($tab)
