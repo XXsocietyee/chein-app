@@ -80,6 +80,7 @@ import XCTest
         let flow = OfficialSignupCommandFlow(service: make(stub), store: store, accountID: 7, eventID: 71)
         let first = await flow.start()
         XCTAssertNil(first); XCTAssertEqual(flow.phase, .unknown); XCTAssertNil(flow.failureMessage)
+        XCTAssertEqual(flow.requestID, stub.lastJSON["requestId"] as? String)
         XCTAssertEqual(stub.last.url?.path, "/native/api/official/signup-command")
         let requestID = stub.lastJSON["requestId"] as? String
         XCTAssertEqual(stub.lastJSON["targetId"] as? String, "71"); XCTAssertEqual(stub.lastJSON["action"] as? String, "signup")
@@ -124,6 +125,11 @@ import XCTest
         XCTAssertEqual(stub.lastJSON["requestId"] as? String, id)
         XCTAssertTrue(flow.safetyBlocked)
         XCTAssertEqual(flow.phase, .settled(.rejected, message: "no"))
+        XCTAssertEqual(flow.requestID, id)
+        flow.acknowledge()
+        XCTAssertEqual(flow.phase, .idle)
+        XCTAssertNil(flow.requestID)
+        XCTAssertFalse(flow.safetyBlocked)
     }
 
     func testTeamInviteQRCode() async {
