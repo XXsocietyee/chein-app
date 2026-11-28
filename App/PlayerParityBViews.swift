@@ -78,7 +78,14 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         Section("parityB.passport.title") {
             switch phase {
             case .loading:
-                CYSkeleton().accessibilityIdentifier("parityB.passport.loading")
+                // MP R-02 首读占位: the same rows as the loaded read, each value shows 「—」.
+                Group {
+                    LabeledContent("parityB.passport.trips") { placeholder }
+                    LabeledContent("parityB.passport.shops") { placeholder }
+                    LabeledContent("parityB.passport.days") { placeholder }
+                    LabeledContent(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "parityB.passport.mi" : "parityB.passport.km")) { placeholder }
+                }
+                .accessibilityIdentifier("parityB.passport.loading")
             case .failed(let error):
                 RoamExperienceIssue(error: error) { Task { await load() } }
                     .accessibilityIdentifier("parityB.passport.error")
@@ -104,6 +111,12 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
         }
         .accessibilityIdentifier("parityB.passport")
         .task(id: owner) { await load() }
+    }
+
+    private var placeholder: some View {
+        Text(verbatim: RoamPassportSummary.unknownText)
+            .foregroundStyle(.secondary)
+            .accessibilityLabel(Text("roam.loading"))
     }
 
     @ViewBuilder private func count(_ value: Int64?) -> some View {
