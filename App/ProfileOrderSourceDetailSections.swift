@@ -44,7 +44,7 @@ struct ProfileOrderSourceDetailSections: View {
                 if order.showsSourcePointPay, let amount = order.pointPaymentAmount {
                     LabeledContent("profile.orderParity.pointsPaid") { Text(verbatim: OwnedOrderMoneyText.string(amount)).monospacedDigit() }
                 }
-                ProfileOptionalRow(key: "profile.orderParity.transactionID", value: order.detailFacts.transactionID)
+                ProfileOptionalRow(key: "profile.orderParity.transactionID", value: order.detailFacts.transactionID, spellsOut: true)
             }.accessibilityIdentifier("profile.order.detail.paymentInfo")
         }
         if let beforeRegistrant { beforeRegistrant }
@@ -142,7 +142,7 @@ struct ProfileOrderTeamSeatClubSection: View {
     }
 
     @ViewBuilder private func clubRow(_ club: ProfileOrderClub) -> some View {
-        let name = Text(verbatim: club.name.isEmpty ? "—" : club.name)
+        let name = Self.clubName(club.name)
         if session.clubActionCoordinator.isConfigured {
             NavigationLink {
                 ClubDetailView(
@@ -161,6 +161,12 @@ struct ProfileOrderTeamSeatClubSection: View {
             LabeledContent("profile.order.club") { name }
                 .accessibilityIdentifier("profile.order.club")
         }
+    }
+
+    /// a11y-dt r3: a missing club name shows "—" but is spoken "Unknown" / "未知", not "dash".
+    private static func clubName(_ raw: String) -> Text {
+        if raw.isEmpty { return Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown")) }
+        return Text(verbatim: raw)
     }
 
     private func follow(_ memberID: Int) async {
@@ -220,7 +226,16 @@ private struct ProfileOrderTimelineStepRow: View {
             }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityValue(Text(Self.stateKey(step.state)))
         .accessibilityIdentifier("profile.order.timeline.\(step.id)")
+    }
+
+    /// a11y-dt r3: the done / current icon is hidden from VoiceOver, so the step state is spoken as the value.
+    private static func stateKey(_ state: ProfileOrderTimelineStep.State) -> LocalizedStringKey {
+        switch state {
+        case .done: return "comp.steps.state.done"
+        case .current: return "comp.steps.state.current"
+        }
     }
 }
 

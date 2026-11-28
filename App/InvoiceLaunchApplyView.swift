@@ -43,6 +43,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var titleID: Int64?
     @State private var selected = Set<Int64>()
     @State private var choosingTitle = false
@@ -246,17 +247,24 @@ struct InvoiceLaunchApplyGroup: Identifiable {
     private func orderRow(_ order: InvoiceLaunchOrder, in all: [InvoiceLaunchOrder], group: InvoiceLaunchApplyGroup) -> some View {
         let isOn = selected.contains(order.orderId)
         let blocked = group.blocked || (activeIssuer != nil && order.issuerId != activeIssuer)
+        // a11y-dt r3: name and amount stack under the checkbox at accessibility sizes so neither is squeezed;
+        // the empty checkbox ring uses .secondary (3:1 for a control outline; .tertiary did not reach it).
+        let texts = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
         return Button { toggle(order, in: all) } label: {
             HStack(alignment: .center, spacing: 12) {
                 Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
-                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                     .accessibilityHidden(true)
-                Text(verbatim: orderName(order))
-                    .foregroundStyle(.primary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.secondary)
+                texts {
+                    Text(verbatim: orderName(order))
+                        .foregroundStyle(.primary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(verbatim: applyAmount(order)).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             .contentShape(Rectangle())
         }
@@ -321,6 +329,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                                     Image(systemName: "checkmark")
                                         .fontWeight(.semibold)
                                         .foregroundStyle(.tint)
+                                        .accessibilityHidden(true)
                                 }
                             }
                             .contentShape(Rectangle())

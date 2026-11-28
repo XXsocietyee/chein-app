@@ -39,6 +39,7 @@ import SwiftUI
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("invoice.detail.notice")
                     if row.status == .rejected, let reason = row.rejectReason, !reason.isEmpty {
                         LabeledContent { Text(verbatim: reason) } label: { invoiceText("rejectReason") }
@@ -51,7 +52,7 @@ import SwiftUI
                         LabeledContent { invoiceText(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL") } label: { invoiceText("titleType") }
                     }
                     if let tax = row.taxNoMasked, !tax.isEmpty {
-                        LabeledContent { Text(verbatim: tax) } label: { invoiceText("taxNo") }
+                        LabeledContent { Text(verbatim: tax).speechSpellsOutCharacters() } label: { invoiceText("taxNo") }
                     }
                     // Source 开票单位 (FIN-12-3): the issuer the orders were applied under.
                     if let issuer = issuerName(row) {
@@ -59,7 +60,7 @@ import SwiftUI
                     }
                     if row.status == .issued {
                         if let number = row.invoiceNo, !number.isEmpty {
-                            LabeledContent { Text(verbatim: number).textSelection(.enabled) } label: { invoiceText("invoiceNo") }
+                            LabeledContent { Text(verbatim: number).speechSpellsOutCharacters().textSelection(.enabled) } label: { invoiceText("invoiceNo") }
                         }
                         // Source hides 开具时间 when the server has none (FIN-12-6).
                         if row.issuedAt != nil {

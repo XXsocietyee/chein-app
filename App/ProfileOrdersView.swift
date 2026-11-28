@@ -1026,7 +1026,7 @@ extension EnvironmentValues {
                 LabeledContent("profile.orderInvoice.state") { Text(stateKey(state)) }
                     .accessibilityIdentifier("profile.order.invoice.state")
                 if state == .issued, let number = order.invoiceNo {
-                    LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().textSelection(.enabled) }
+                    LabeledContent("profile.orderInvoice.number") { Text(verbatim: number).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
                 }
                 if let makeInvoice, let model = makeInvoice() {
                     if state == .notApplied {
