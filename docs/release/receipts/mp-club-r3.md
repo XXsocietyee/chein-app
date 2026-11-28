@@ -559,6 +559,14 @@ Not done rows: none left.
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 59: sweep 22:30 UTC (build f2154c521, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`); coordinator P1 "Find clubs layout regression" fixed first
+Merged `origin/ui/combined-r7` (73d203359). Not done rows: none left.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` (wxml:85: logo · name · member data · type/keyword tags · 免费加入, trailing 申请加入; level B) | `App/ClubDirectoryView.swift` `ClubDirectoryCard`, `App/ClubTabParityViews.swift` `ClubTabTagLine` | Shot `en-d4-directory`: each row came apart. The logo sat alone mid-row, ☆ and the person-plus icon sat on their own lines, Apply to join floated on another line, and the search field covered the next logo. Cause: pass 57 put the tags in `ClubR1WrapLayout`, which answers a nil/∞ width probe with an infinite width and the minimum probe with a zero width, so the row `HStack` squeezed the text column and stretched the row | **Fixed.** New `ClubTabTagFlowLayout` (club-only; the shared `ClubR1WrapLayout` is unchanged because Roam uses it) reports only the width it uses, treats a nil/∞ proposal as one line, centres each line and caps a tag wider than the row at the row width. The directory tag line is `.fixedSize(horizontal: false, vertical: true)`. Expected result: one row per club (logo, name, meta, tags wrapping whole, Apply pill on the same row). Re-check `d4-directory` in en and zh-Hans on the next sweep. |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

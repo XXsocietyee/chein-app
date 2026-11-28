@@ -168,6 +168,7 @@ private struct ClubDirectoryCard: View {
                             // MP `cy-club-card` (talent/list wxml:85): member data, then type / keyword tags and
                             // 免费加入; the card carries no description. Same tag line as the 俱乐部 tab rows.
                             ClubTabTagLine(club: club, section: .nearby)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .multilineTextAlignment(.leading)
