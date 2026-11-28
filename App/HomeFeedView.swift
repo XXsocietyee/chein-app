@@ -693,31 +693,21 @@ struct HomeFeedCard: View {
     /// A missing price or place is an em dash. A missing time is the source fallback 长期开放.
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            // R7-PC-A1-4: MP `feedTypeLabel` eyebrow above the card (only when the row has a play type).
-            if let eyebrow {
-                Text(eyebrow)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
+            // mp-home r3 (continue 53): MP `v2-fcard-l` (index.wxml:216-223) draws eyebrow → title → ≤2 category
+            // chips together on the cover's bottom gradient (owner 10-28 "名字一行压在底部渐变上"), then `v2-status`.
             QuestifyImageEntityCard(imageSource: safeImageSource, title: item.name, fallbackSymbol: typeSymbol,
                                     minimumHeight: dynamicTypeSize.isAccessibilitySize ? 300 : 260) {
-                EmptyView()
+                if !item.feedTags.isEmpty {
+                    Text(verbatim: item.feedTags.joined(separator: " · "))
+                        .font(.footnote)
+                        .foregroundStyle(.white.opacity(0.85))
+                        .accessibilityIdentifier("homeFeed.stream.tags")
+                }
             }
+            .eyebrow(eyebrow)
             // Round 4 image parity: MP stream card default (index.wxml:216/253).
             .fallbackArtwork(MPAsset.BannerCover.homeRouteCityPlaceholder)
             .cachingFeedImage()
-            // R7-PC-A1-3: MP stream card shows ≤2 category chips (`feedTags`, pages/index/index.wxml:216-253).
-            if !item.feedTags.isEmpty {
-                feedTagLayout {
-                    ForEach(Array(item.feedTags.enumerated()), id: \.offset) { _, tag in
-                        Text(verbatim: tag)
-                            .font(.footnote)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .accessibilityElement(children: .combine)
-            }
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 priceRow
                 timeRow
@@ -725,12 +715,6 @@ struct HomeFeedCard: View {
             }
             .accessibilityIdentifier("homeFeed.stream.status")
         }
-    }
-    /// a11y-dt r3: the two MP category chips stack at accessibility sizes instead of truncating side by side.
-    private var feedTagLayout: AnyLayout {
-        dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xxs))
-            : AnyLayout(HStackLayout(spacing: CYSpacing.xs))
     }
     private var priceRow: some View {
         statusRow("homeFeed.status.price", tabular: true) {
