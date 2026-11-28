@@ -596,7 +596,7 @@ Merged `origin/ui/combined-r7` (47 commits, clean). Gates: generate_project OK �
 
 ## Round 3 continue (52) — P45 map place card on the 首页 map (searchmap selected pin)
 
-Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 · design consistency PASS. Sweep still build 620ee83b0 (covered in continue 51); no new coordinator item for mp-home (20:40 section names mp-activity / mp-mine); no `cursor-k60-a*.md` rows for mp-home yet. New principle P45 (map place card, design-principles 11-28) applies to the 首页 map button → `pages/searchmap`. Level B (Crafted).
+Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `test_global_search_category_recovery` hash re-pinned with a one-line reason, `searchMap.place.details` added to `docs/search-map-localizations.json`) · design consistency PASS. Sweep still build 620ee83b0 (covered in continue 51); no new coordinator item for mp-home (20:40 section names mp-activity / mp-mine); no `cursor-k60-a*.md` rows for mp-home yet. New principle P45 (map place card, design-principles 11-28) applies to the 首页 map button → `pages/searchmap`. Level B (Crafted).
 
 | MP page → native | Difference | Status |
 |---|---|---|
