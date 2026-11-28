@@ -113,3 +113,16 @@ Half split (fixed at run start; open rows in file order): 1 `CharacterCardReadba
 Gates: generate_project (new source + test registered), check_scaffold PASS (typography lint PASS after `.caption2` → `.caption`), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No Swift compiler in the cloud: the new view mirrors `PassportOverviewContent` patterns.
 
 **Half done** (B half: row 4 fixed, row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
+
+## Run 10 (11-28, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 56; `Resources/Localizable.xcstrings` conflict resolved by keeping both sides' keys: A's version + this lane's 7 `member.records.*` keys). The brief has no mp-mine rows after the 20:40 sweep (21:30 = roam / home, 22:30 = club / states).
+
+Half split (fixed at run start; A receipt open rows in file order): 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest | 3 P2-5c participants +1 / US legal copy · 4 continue 56 "Refresh medals / 刷新勋章 link row under the medal list". **B half = rows 3–4**, bottom-up. (Continue 56 wrote "Next A run" on row 4, but the 15:45 split rule gives it to the B half and no A commit has started it.)
+
+| A-receipt row | MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|---|
+| 4 · continue 56 "same, 'Refresh medals' / 刷新勋章 link row under the medal list" | `subpackageMember/components/cy/profile` 成就 tab (MP pull-down only, no refresh row) | `App/ProfileSelfMedalsSection.swift`, `App/SocialPublicProfileView.swift`, `Tests/ContractChecks/test_profile_self_medals.py`, `Tests/AppUITests/ProfileSelfMedalsFlowTests.swift` | ✓ (count → medals → empty → open wall, unchanged) | B | **Fixed.** The blue refresh row is gone. The section takes `refreshTrigger` (same pattern as 帖文 / 我的项目 at 05:35) and reloads when the public profile's existing `.cyRefreshable { await refreshPage() }` bumps `pullRefreshToken`, skipped while a read is in flight. Retry on a failed read is unchanged. Contract test now pins no refresh row + `.onChange(of: refreshTrigger)` + the host passing the token; `testSuccessfulEmptyRefreshReplacesOldMedals` pulls the list instead of tapping. The `profile.selfMedals.refresh` string key is left in the catalog (unused). |
+| 3 · P2-5c participants +1 / US legal copy | — | — | — | — | Still backend + legal owner; nothing app-side (see run 5). Skipped. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**, `test_profile_self_medals.py` 25 OK. **Half done** (B half: row 4 fixed, row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
