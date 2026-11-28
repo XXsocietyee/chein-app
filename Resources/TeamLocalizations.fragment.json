@@ -1152,7 +1152,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对队伍状态…"
+            "value": "正在确认队伍状态…"
           }
         }
       }
@@ -1507,7 +1507,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在核对邀请状态…"
+            "value": "正在确认邀请状态…"
           }
         }
       }

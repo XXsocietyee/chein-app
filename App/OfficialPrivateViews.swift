@@ -118,6 +118,7 @@ import SwiftUI
     var body: some View {
         OfficialReadScreen(reader: reader, isPrivate: true, requestID: "published", onLogin: onLogin,
                            issueLabel: { $0 == .failed ? "official.published.loadFailed" : nil },
+                           refreshingLabel: "mpr3.official.published.refreshing",
                            load: { try await reader.myPublished() }) { value in
             List {
                 // R7-PC-C6-1 MP-first: the MP has no 发起 / 官方通知 editor here (pages/activity/list/index.wxml:77-80,

@@ -561,6 +561,40 @@
           }
         }
       }
+    },
+    "mpr3.official.detail.refreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating the event details…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新活动详情…"
+          }
+        }
+      }
+    },
+    "mpr3.official.published.refreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating your published items…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新发布记录…"
+          }
+        }
+      }
     }
   }
 }
