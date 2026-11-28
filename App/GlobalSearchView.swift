@@ -403,9 +403,12 @@ import SwiftUI
         // field is active, and the MP result tabs are always on the page, so the same scopes sit above the results as
         // filter chips whenever the field is not presented (one selection, `searchModel.scope`).
         if !searchModel.isPresented, searchModel.kinds.count > 1 {
+            // mp-home r3 (sweep 23:19 en-d2-search-results): the chip strip has no card, so the default inset-grouped
+            // gaps left it floating between 筛选 and the rows; compact spacing keeps the MP tabs right above the results.
             Section { resultScopeChips }
                 .listRowInsets(EdgeInsets(top: 0, leading: CYSpacing.md, bottom: 0, trailing: CYSpacing.md))
                 .listRowBackground(Color.clear)
+                .listSectionSpacing(.compact)
         }
         if (loading && !value.rows.isEmpty) || !retainedKinds.isEmpty || !value.gatedKinds.isEmpty || !value.deniedKinds.isEmpty || !value.failedKinds.isEmpty {
             Section {

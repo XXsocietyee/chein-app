@@ -647,6 +647,14 @@ Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a
 |---|---|---|
 | `pages/search2/result/index.wxml:85-86` 没有更多了 + 重新搜索 → `App/GlobalSearchView.swift:513` | `en-d2-search-results.jpg`: "No more results" is a `.tertiary` footnote, so it barely shows on the white card (under 4.5:1). | **Fixed**: `.secondary`, the same as every other footnote on the page. Copy, order and the 重新搜索 button are unchanged. |
 
+## Round 3 continue (58) — search result scope chips spacing (sweep 23:19)
+
+Twin run of continue 57 (same sweep, same merge); landed after it. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (`test_global_search_category_recovery` view hash re-pinned with a one-line reason) · design consistency PASS. No coordinator item for mp-home after the 21:30 section; no `cursor-k60-a*.md` `lane-layout` rows yet. Sheets: d2-home hero with 去报名 / Sign up inside it, greeting + 上海 / Shanghai, offline 重试, search 灯笼 grouped text rows + 没有更多了 / 重新搜索, d2-search 推荐搜索 / 类别 / 在地图上找, the ended activity with its map snippet, wave-today-club: clean in en + zh-Hans. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/search2/result/index.wxml` result tabs directly above the list → `App/GlobalSearchView.swift` `results(_:)` scope-chip section (`en-d2-search-results.jpg`) | The chip strip has no card background, so the default inset-grouped section gaps left it floating, with a large gap above and below, between 筛选 and the result card. | **Fixed** — the chip section uses `.listSectionSpacing(.compact)` (iOS 17, same as Settings / club detail), so the tabs sit right above the rows. Chips, counts, ids unchanged. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
 - Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
@@ -723,6 +731,8 @@ Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a
 
 - Needs a simulator pass (continue 54): signed-in role whose club/list returns 403. Search 灯笼 shows topic/activity/shop rows and the 当前身份不能搜索俱乐部 line; the 俱乐部 chip shows no 没有找到 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 56): `d2-search-results` first search shows three redacted rows (en + zh-Hans, AX5), refresh with rows shows only the footnote.
+
+- Needs a simulator pass (continue 58): `d2-search-results` chip strip spacing tight above the result card (en + zh-Hans, AX5).
 
 ## For other lanes
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
