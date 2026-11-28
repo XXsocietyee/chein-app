@@ -501,6 +501,14 @@ Merged `origin/ui/combined-r7` (f2154c521, clean). Sweep index still build 8dcca
 |---|---|---|---|---|
 | 160 | `subpackageP3/badge-wall` (MP order unchanged) → `App/ObjectBadgeWallParityViews.swift:21-26` / `App/ObjectBadgeViews.swift:296` summary via shared `CYCollectedLockedSummary` (`App/DesignSystem/CYCityKit.swift:126,130`) (`en-a11y-badges-ax5`, build 8dccab524) | The summary under the ring read "Collected 3 / Locked 3" while the ring's VoiceOver label says "3 of 6 badges unlocked" and the list sections below are "Unlocked" / "Locked": two words for 已点亮 on one screen | en → "Unlocked" and VoiceOver "3 unlocked, 3 locked" (only badge screens use the component; no test pins the English); zh 已收集 unchanged | Done |
 
+### Run 48 (11-28)
+Merged `origin/ui/combined-r7` (73d203359, clean). Sweep index build c6cb00e69 (22:13Z); the 22:30 findings are mp-club; none for en-layout. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the ~60 keys new in this merge (waitlist card, Me records row, creator profile / photo-check fields): read well except below.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 161 | `pages/activity/baoming/baoming` waitlist card (MP order unchanged) → `App/RegistrationSheetView.swift:1076` | One card said "Waitlist status" / "On the waitlist" / "Join the waitlist again" but the leave button said "Leave the queue": two words for 候补 | en → "Leave the waitlist" (catalog + `docs/release/ui-strings-pages-activity-baoming-baoming.json`, `docs/port/strings/mp-activity-r3-baoming.json`); no test pins the English; zh 退出候补 unchanged | Done |
+| 162 | `pages/user/profile` Awards tab (MP order unchanged) → `App/ProfileSelfMedalsSection.swift:30,36` (`en-e4-self-medals`, build c6cb00e69) | The count under "My earned medals" was labelled "Medals loaded" (load-state wording, not a player label) | en → "Medals earned" (catalog + `Resources/ProfileSelfMedalsLocalizations.fragment.json`); the failed / retained states keep their own notes; zh 已加载勋章 unchanged | Done |
+
 ## Not done
 
 | Item | Why |

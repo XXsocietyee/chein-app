@@ -205891,7 +205891,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Medals loaded"
+            "value": "Medals earned"
           }
         },
         "zh-Hans": {
@@ -222802,7 +222802,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Leave the queue"
+            "value": "Leave the waitlist"
           }
         },
         "zh-Hans": {
