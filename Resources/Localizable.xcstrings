@@ -297222,6 +297222,23 @@
         }
       }
     },
+    "searchMap.place.details": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看详情"
+          }
+        }
+      }
+    },
     "searchMap.place.kind": {
       "extractionState": "manual",
       "localizations": {

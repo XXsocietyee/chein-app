@@ -602,5 +602,9 @@
   "searchMap.unified.header": {
     "en": "Topics, activities and posts",
     "zh-Hans": "主题、活动与帖文"
+  },
+  "searchMap.place.details": {
+    "en": "View details",
+    "zh-Hans": "查看详情"
   }
 }
