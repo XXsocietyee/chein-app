@@ -14,6 +14,8 @@ struct QuestifyImageEntityCard<Details:View>:View {
     var cachesFeedImage = false
     /// MP default cover (`MPAsset.BannerCover.*`) drawn aspect-fit when there is no artwork, instead of the glyph.
     var fallbackArtwork: Image? = nil
+    /// Small line above the title inside the scrim (MP `v2-feyebrow`, e.g. 城市定向). Nil draws nothing.
+    var eyebrow: LocalizedStringKey? = nil
     private let details:()->Details
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
@@ -41,12 +43,23 @@ struct QuestifyImageEntityCard<Details:View>:View {
         return copy
     }
 
+    func eyebrow(_ key: LocalizedStringKey?) -> Self {
+        var copy = self
+        copy.eyebrow = key
+        return copy
+    }
+
     var body:some View {
         VStack(alignment:.leading,spacing:0) {
             Spacer(minLength:120)
             LinearGradient(colors:[.clear,.black.opacity(scrimOpacity)],startPoint:.top,endPoint:.bottom)
                 .frame(height:72).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:10) {
+                if let eyebrow {
+                    Text(eyebrow).font(.footnote.weight(.semibold)).lineLimit(nil)
+                        .fixedSize(horizontal:false,vertical:true)
+                        .foregroundStyle(.white.opacity(0.85))
+                }
                 if title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty { Text(fallbackTitle).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 else { Text(verbatim:title).cyText(.sheetTitle).lineLimit(nil).fixedSize(horizontal:false,vertical:true) }
                 if let subtitle,!subtitle.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty {

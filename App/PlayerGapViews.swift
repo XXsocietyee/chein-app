@@ -26,6 +26,27 @@ extension AppSession {
 
 // MARK: official events
 
+/// Which half of the signup command a host draws. `.all` keeps the single-section layout (fixtures, sheets).
+enum OfficialSignupCommandPart: Equatable {
+    case all, action, recovery
+
+    func shows(_ phase: OfficialSignupCommandFlow.Phase) -> Bool {
+        switch self {
+        case .all: return true
+        case .recovery: return OfficialSignupCommandPart.isRecovery(phase)
+        case .action: return !OfficialSignupCommandPart.isRecovery(phase)
+        }
+    }
+
+    /// MP `recoveryShown`: an UNKNOWN request or a terminal result not yet confirmed.
+    static func isRecovery(_ phase: OfficialSignupCommandFlow.Phase) -> Bool {
+        switch phase {
+        case .unknown, .settled: return true
+        case .idle, .busy, .storageError: return false
+        }
+    }
+}
+
 /// `official-detail` doSignup through the SIGNUP command with a kept request id.
 struct OfficialSignupCommandSection: View {
     @Environment(\.playerGapService) private var service
@@ -33,8 +54,13 @@ struct OfficialSignupCommandSection: View {
     var onSettled: () -> Void = {}
     /// PC-C-4-1: false while a 安全须知 is shown and not yet checked (MP toast 请先勾选安全须知).
     var consented = true
+    /// K50-P03: the detail page draws the recovery card at the top (MP od-root first child) and the
+    /// signup button in 参与情况; both parts share the page's flow so they show one request.
+    var part: OfficialSignupCommandPart = .all
+    var sharedFlow: OfficialSignupCommandFlow? = nil
     @Environment(\.locale) private var locale
-    @State private var flow: OfficialSignupCommandFlow?
+    @State private var ownFlow: OfficialSignupCommandFlow?
+    private var flow: OfficialSignupCommandFlow? { sharedFlow ?? ownFlow }
     /// Counts server-settled outcomes so the haptic follows the confirmed result, never the tap.
     @State private var appliedCount = 0
     @State private var rejectedCount = 0
@@ -48,12 +74,25 @@ struct OfficialSignupCommandSection: View {
         .cyHaptic(.success, trigger: appliedCount)
         .cyHaptic(.warning, trigger: rejectedCount)
         .task(id: eventID) {
-            guard let service = service, let account = service.accountID else { flow = nil; return }
-            flow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(), accountID: account, eventID: eventID)
+            guard sharedFlow == nil else { ownFlow = nil; return }
+            guard let service = service, let account = service.accountID else { ownFlow = nil; return }
+            ownFlow = OfficialSignupCommandFlow(service: service, store: OfficialSignupCommandDefaultsStore(), accountID: account, eventID: eventID)
         }
     }
 
     @ViewBuilder private func content(_ flow: OfficialSignupCommandFlow) -> some View {
+        if part.shows(flow.phase) {
+            phaseContent(flow)
+        } else if part == .action {
+            // The request card sits at the top of the page; say so instead of leaving 参与情况 empty.
+            Text("official.signupRecovery.pointer")
+                .font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("gap.signup.recoveryPointer")
+        }
+    }
+
+    @ViewBuilder private func phaseContent(_ flow: OfficialSignupCommandFlow) -> some View {
         let copy = CoreLoopCopy(locale: locale)
         VStack(alignment: .leading, spacing: 8) {
             switch flow.phase {

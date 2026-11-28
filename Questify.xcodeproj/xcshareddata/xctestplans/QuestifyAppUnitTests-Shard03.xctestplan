@@ -549,6 +549,7 @@
         "RoamLiveMerchantDescriptionHostTests",
         "RoamLiveWriteAllowlistTests",
         "RoamLocationSettingsModelTests",
+        "RoamMapHomePeekRowTests",
         "RoamMedalShareCardTests",
         "RoamMerchantBusinessStateViewTests",
         "RoamMerchantDetailRetryModelTests",

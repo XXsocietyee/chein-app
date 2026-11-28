@@ -556,6 +556,7 @@
         "RoamLiveCoverageViewTests",
         "RoamLiveMerchantDescriptionViewTests",
         "RoamLocationSettingsModelTests",
+        "RoamMapHomePeekRowTests",
         "RoamMedalShareCardTests",
         "RoamMedalSystemShareSourceTests",
         "RoamMerchantDetailHTTPJourneyTests",

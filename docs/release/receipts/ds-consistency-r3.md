@@ -1881,6 +1881,38 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words (e.g.
   `GrowthAndLeaderboardParitySectionView` "已解锁"); delete or localize them if any gets mounted.
 
+## Continue run 54 (2026-11-28, merged combined-r7)
+
+Merge clean. No new coordinator row for this lane (latest sweep 21:30, mp-roam / mp-home; same build 8dccab524 as run
+53, sheets already read). Run 53 Not done rows are all still blocked (see below). Next scan in the area: **shrink
+words** — brief 01:40 "fix truncation by stacking, never by shrinking type" (OWNER RULE 2, one type system).
+
+### Batch 1 — `shrink words` gate kind (level B / C pages)
+
+72 `.minimumScaleFactor` sites in player `App/`. Numbers (counts, amounts, codes, percent), initials in a fixed avatar
+and level-A surfaces (games, story, maps, payment, celebrations; `effect_surface`) may shrink; a word on a clean page
+may not.
+
+| Site | Level | Before → after |
+|---|---|---|
+| `tools/check_design_consistency.py` new kind `shrink words` | — | flags `.minimumScaleFactor(` when the 8 lines up to it carry no numeric marker (`numericTitle`, `.dataXL`, `monospacedDigit`, `prefix(1)`, `format:`, amount / count / value / price …), outside the effect surfaces. Self-test before fixes: 12 hits in 9 files |
+| `App/ClubComponents.swift:202` `E3FollowButton` (friends / followers rows, club members) | B | 关注 / 已关注 / Following shrank to 0.8 → full size, `.fixedSize(horizontal: true)`; the name beside it already wraps, and at AX sizes the button drops under the name |
+| `App/DesignSystem/CYStatusChip.swift:59` `.singleLine()` (roam private tools "New", play-kit chips) | B | status word shrank to 0.7 → keeps full Dynamic Type size and its own width (`.fixedSize(horizontal: forcesSingleLine)`); the row title wraps instead |
+| 7 level-A / art files: `CityDeedCard` (City board game card), `CYInPlaceResult` (coin ticket), `CYMapChrome` (settled 02:05), `CYOnboarding` lantern line, `CYPassVerified` (payment moment), `CYShareCard` (export image), `CYTicketPass` ribbon (fixed 168×24 band) | A / art | `allowed` with a reason each in `tools/design_consistency_baseline.json` |
+
+MP sections / content / order unchanged (look only). Sweep check: chips and follow buttons appear in d4-members /
+e4-self-medals; look again at the next sweep (en, long "Following").
+
+Gates: `generate_project` PASS, `check_scaffold` PASS (exit 0), `check_a11y_lint` PASS (0 new), `check_typography_lint`
+PASS, `check_design_consistency` PASS (shrink words 0, 183 allowed), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look for the chip hues in dark mode, the flat image / activity cards (light), and the full-size follow
+  button / single-line chips in English at the next sweep.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

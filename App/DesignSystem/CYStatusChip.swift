@@ -34,7 +34,8 @@ struct CYStatusChip: View {
         self.isSelected = isSelected
     }
 
-    /// One short status word (Locked / Unlocked): never wraps or hyphenates, shrinks a little instead, at any text size.
+    /// One short status word (Locked / Unlocked): never wraps or hyphenates and keeps its full Dynamic Type size (it
+    /// takes its own width; the row's title wraps instead). No shrinking: one type system.
     func singleLine() -> CYStatusChip { var copy = self; copy.forcesSingleLine = true; return copy }
 
     /// Native r2: no capsule chrome. A `.footnote` `Label` (tinted SF Symbol when one is given) or plain text:
@@ -56,8 +57,7 @@ struct CYStatusChip: View {
         .fontWeight(isSelected ? .semibold : nil)
         .foregroundStyle(Self.systemStyle(for: tone))
         .lineLimit(forcesSingleLine ? 1 : (typeSize.isAccessibilitySize ? 3 : 1))
-        .minimumScaleFactor(forcesSingleLine ? 0.7 : 1)
-        .fixedSize(horizontal: false, vertical: true)
+        .fixedSize(horizontal: forcesSingleLine, vertical: true)
         .accessibilityElement(children: .combine)
     }
 

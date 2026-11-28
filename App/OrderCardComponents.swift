@@ -126,9 +126,11 @@ struct OrderAmountHero: View {
                 .cyText(.dataXL)
                 .foregroundStyle(.primary)
                 .privacySensitive()
+                .accessibilityLabel(amount == nil ? Text("activity.priceUnknown") : Text(verbatim: figure))
             if amount != nil, showsCurrencyCaveat, currencyCode == nil {
+                // a11y-dt r3: caption on the grouped list reads at 4.5:1 (.tertiary did not).
                 Text(verbatim: appLocalized("activity.currencyUnconfirmed", locale: locale))
-                    .font(.caption).foregroundStyle(.tertiary)
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
