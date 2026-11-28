@@ -238091,7 +238091,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Take it and go"
+            "value": "Keep it and go"
           }
         },
         "zh-Hans": {
@@ -238227,7 +238227,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your line is in the mailbox. It waits for the next person to exchange."
+            "value": "Your line is in. It’s waiting for the next visitor to swap."
           }
         },
         "zh-Hans": {
@@ -238431,7 +238431,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Take it and go · your line is already waiting for the next person"
+            "value": "Keep it and go. Your line is now waiting for the next visitor."
           }
         },
         "zh-Hans": {
@@ -367250,7 +367250,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Closes today at (hour)"
+            "value": "Closes at (hour, same day)"
           }
         },
         "zh-Hans": {
@@ -367267,7 +367267,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal on day"
+            "value": "Reveal after (days)"
           }
         },
         "zh-Hans": {
@@ -367284,7 +367284,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal time (hour)"
+            "value": "Reveal at (hour)"
           }
         },
         "zh-Hans": {
