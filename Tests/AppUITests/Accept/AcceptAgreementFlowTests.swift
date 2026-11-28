@@ -4,6 +4,6 @@ import XCTest
 final class AcceptAgreementFlowTests: XCTestCase {
     func testAgreementFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "cur6-agreement", markers: ["settingsNative.legal.loading", "settingsNative.legal.noAcceptance"], en: "User service agreement", zh: "用户服务协议")
+        XCUIAcceptSmoke.cover(self, fixture: "cur6-agreement", markers: ["settingsNative.legal.loading", "settingsNative.legal.noAcceptance"], en: "Terms of Service", zh: "用户服务协议")
     }
 }
