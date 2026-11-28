@@ -567,6 +567,7 @@ extension EnvironmentValues {
                         Text(verbatim: group.headerText(isEnglish: locale.language.languageCode?.identifier == "en"))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                            .accessibilityAddTraits(.isHeader)
                             .accessibilityIdentifier("wallet.ledger.dateGroup.\(group.id)")
                         ForEach(group.rows) { row in ledgerRowButton(row) }
                     }
@@ -580,6 +581,7 @@ extension EnvironmentValues {
             if points && !model.pager.hasLoadedPage && !model.pager.isLoading && !model.pager.failed && reader.isConfigured && reader.scope != nil {
                 // No page accepted yet and no failure: unknown, never an empty ledger.
                 Text(verbatim: PointsHistoryPageModel.unknownMark).foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("growth.unknownValue"))
                     .accessibilityIdentifier(PointsHistoryPageModel.unknownIdentifier)
             }
             if model.pager.failed || !reader.isConfigured || reader.scope == nil {
@@ -757,7 +759,11 @@ extension EnvironmentValues {
                     Text(verbatim: format.symbolMoney(WalletNumberLocalization.money(balance.text, locale: locale), currency: row.currency) ?? format.amount(balance, currency: row.currency)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
                 }
                 // mp-mine r3: MP points-history puts the after-balance under the delta (right column), not under the reason.
-                if points, !income { Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+                if points, !income {
+                    Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)).font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        // a11y-dt: a missing balance is spoken "Unknown", not "dash".
+                        .accessibilityLabel(Text(verbatim: appLocalized("wallet.points.balanceAfter", locale: locale) + " " + (row.afterPoints.map { format.points($0) } ?? appLocalized("growth.unknownValue", locale: locale))))
+                }
             }
             // ADA e4-wallet-balance: the amount column keeps its own width, so the reason wraps in the rest of the row.
             .fixedSize(horizontal: !stacked, vertical: false)
@@ -1190,7 +1196,8 @@ enum WalletIncomeSegment: Hashable {
                         Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
                         if let description = item.description { Text(verbatim: description) }
                         Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-                        LabeledContent("wallet.doneCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                            .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+                        LabeledContent("wallet.doneCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
                     }.accessibilityElement(children: .combine)
                 }
                 if !rules.spend.isEmpty {
@@ -1201,7 +1208,8 @@ enum WalletIncomeSegment: Hashable {
                                 if let description = item.description { Text(verbatim: description) }
                                 // The value is the server rule, per use; the client never writes in a number.
                                 Text(verbatim: item.value.map { "−" + format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-                                LabeledContent("wallet.points.spendUsedCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                                    .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { "−" + format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+                                LabeledContent("wallet.points.spendUsedCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
                             }
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("wallet.points.spendRule")
@@ -1218,7 +1226,8 @@ enum WalletIncomeSegment: Hashable {
             Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))
             if let description = item.description { Text(verbatim: description) }
             Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark)
-            LabeledContent("wallet.doneCount", value: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))
+                .accessibilityLabel(item.value == nil ? Text("growth.unknownValue") : Text(verbatim: item.value.map { format.points($0) } ?? PointsHistoryPageModel.unknownMark))
+            LabeledContent("wallet.doneCount") { Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum)).accessibilityLabel(item.pointsNum == nil ? Text("growth.unknownValue") : Text(verbatim: item.pointsNum == nil ? PointsHistoryPageModel.unknownMark : format.count(item.pointsNum))) }
         }.accessibilityElement(children: .combine)
     }
 }
