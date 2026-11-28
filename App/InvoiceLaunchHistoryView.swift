@@ -135,7 +135,14 @@ import SwiftUI
             }
             .font(.footnote)
             .foregroundStyle(.secondary)
-            Text(verbatim: row.titleName.isEmpty ? "—" : row.titleName)
+            Group {
+                if row.titleName.isEmpty {
+                    // a11y-dt r3: a missing title shows "—" but is spoken "Unknown" / "未知".
+                    Text(verbatim: "—").accessibilityLabel(Text("topic.countUnknown"))
+                } else {
+                    Text(verbatim: row.titleName)
+                }
+            }
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -145,7 +152,7 @@ import SwiftUI
                         .foregroundStyle(.secondary)
                 }
                 Text(verbatim: row.taxNoMasked.flatMap { $0.isEmpty ? nil : $0 } ?? invoiceString("personalTitle"))
-                    .font(.footnote).foregroundStyle(.tertiary)
+                    .font(.footnote).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             // MP `moh-ico`: d_orderIcon (申请于) and d_orderIcon2 (issuer · N 笔订单), 12 pt at the meta size.

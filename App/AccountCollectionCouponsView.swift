@@ -155,10 +155,17 @@ struct AccountCollectionCouponRow: View {
     /// MKT-8-1: list rows that open the code directly say so (出示核销码 / 查看可用时间).
     var showsCodeFooter = false
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the badge goes under the name instead of squeezing it to a few letters a line.
+    private var head: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             // mp-mine r3: MP coupon card head — name, then the status badge at the end of the same line.
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+            head {
                 AccountCollectionTitle(value: coupon.name, fallback: "accountCollection.coupon.untitled")
                     .font(.headline).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)

@@ -141,11 +141,15 @@ extension EnvironmentValues {
                 // Source: 二维码 Ns 后自动刷新 under the code. Page model countdown: hidden or unknown is an em dash, a displayed 0 stays 0.
                 Group {
                     if model.remainingText == "—" {
-                        LabeledContent("couponCode.remaining") { Text(verbatim: model.remainingText) }
+                        LabeledContent("couponCode.remaining") {
+                            Text(verbatim: model.remainingText).accessibilityLabel(Text("topic.countUnknown"))
+                        }
                     } else {
+                        // a11y-dt r3: a live countdown, so VoiceOver re-reads the current seconds.
                         Text("u9cde.coupon.autoRefresh \(model.remainingText)").monospacedDigit()
                             .contentTransition(reduceMotion ? .identity : .numericText(countsDown: true))
                             .animation(reduceMotion ? nil : CYMotion.standard, value: model.remainingText)
+                            .accessibilityAddTraits(.updatesFrequently)
                     }
                 }
                 .font(.footnote).foregroundStyle(.secondary)

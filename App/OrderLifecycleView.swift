@@ -85,8 +85,9 @@ import SwiftUI
                 loadFailureState(issue).listRowBackground(Color.clear)
             } else if coordinator.issue == nil {
                 // No accepted detail and no issue: unknown, never an empty order or a zero amount.
-                Text(verbatim: OrderInfoPageModel.unknownMark).font(.title3).foregroundStyle(.tertiary)
+                Text(verbatim: OrderInfoPageModel.unknownMark).font(.title3).foregroundStyle(.secondary)
                     .accessibilityLabel(Text("orderLifecycle.amount"))
+                    .accessibilityValue(Text("activity.priceUnknown"))
                     .accessibilityIdentifier(OrderInfoPageModel.unknownIdentifier)
             }
             Section {
@@ -215,6 +216,7 @@ import SwiftUI
                     }
                     .font(.title3.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityAddTraits(.isHeader)
                 }
                 Group {
                     if let reason = state.serverReason { Text(verbatim: reason) }
@@ -246,6 +248,9 @@ import SwiftUI
             OrderLifecycleField(label: "orderLifecycle.payment.deadline", value: detail.payExpireTime)
         }
     }
+    /// a11y-dt r3: the step icon is hidden from VoiceOver, so done / not yet is spoken as the row value.
+    private static let stepDoneKey: LocalizedStringKey = "comp.steps.state.done"
+    private static let stepPendingKey: LocalizedStringKey = "comp.steps.state.todo"
     private func timeline(_ detail: OrderLifecycleDetail) -> some View {
         let rows = detail.timeline()
         return Section("orderLifecycle.timeline.title") {
@@ -256,9 +261,13 @@ import SwiftUI
                         Text(LocalizedStringKey(row.labelKey))
                             .foregroundStyle(row.done ? Color.primary : Color.secondary)
                         // A completed step with no server time is an em dash (OrderInfoPageModel.snapshot rule).
-                        if row.done || row.time != nil {
-                            Text(verbatim: row.time.map { LocaleDisplay.civil($0, locale: locale) } ?? OrderInfoPageModel.unknownMark)
+                        if let time = row.time {
+                            Text(verbatim: LocaleDisplay.civil(time, locale: locale))
                                 .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                        } else if row.done {
+                            Text(verbatim: OrderInfoPageModel.unknownMark)
+                                .font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("topic.countUnknown"))
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -268,6 +277,7 @@ import SwiftUI
                         .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityValue(Text(row.done ? Self.stepDoneKey : Self.stepPendingKey))
                 .accessibilityIdentifier("orderLifecycle.timeline." + row.id)
             }
             Text("orderLifecycle.timeline.zone").font(.footnote).foregroundStyle(.secondary)
