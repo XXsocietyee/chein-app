@@ -367276,6 +367276,40 @@
           }
         }
       }
+    },
+    "official.list.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The activity list couldn't open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动列表没能打开"
+          }
+        }
+      }
+    },
+    "official.inbox.organizerHandover": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To change the organizer, invite them to accept first, then hand over."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要换主办，先邀请对方接受，再由你转交"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
