@@ -1904,7 +1904,7 @@ MP sections / content / order unchanged (look only). Sweep check: chips and foll
 e4-self-medals; look again at the next sweep (en, long "Following").
 
 Gates: `generate_project` PASS, `check_scaffold` PASS (exit 0), `check_a11y_lint` PASS (0 new), `check_typography_lint`
-PASS, `check_design_consistency` PASS (shrink words 0, 183 allowed), `contract_ratchet --check` RATCHET_RESULT.
+PASS, `check_design_consistency` PASS (shrink words 0, 183 allowed), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
 
 ### Not done (next run)
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
