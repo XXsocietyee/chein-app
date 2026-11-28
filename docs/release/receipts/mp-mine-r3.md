@@ -777,3 +777,29 @@ Merged `origin/ui/combined-r7` (114 files, clean). K50 receipts on combined-r7 a
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; run stops here per the 15:45 split rule.
 
 Coordinator: same asks as continue 49 (release the `CharacterCardReadbackView` pin or turn pass purchase on; re-sweep `e5b-badge-wall`, `a11y-badges-ax5`, `d2-me`).
+
+## Continue 51 (11-28, hourly run): badge wall drops the toolbar ↻
+
+Merged `origin/ui/combined-r7` (211 files, clean). Still no `docs/release/receipts/cursor-k50-p*.md` on any branch, so no K50 `lane-layout` rows for mp-mine; the brief has no mp-mine coordinator rows after 13:15 (18:30 sweep = mp-club / mp-journey). B lane run 7 changed nothing to mark. Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `MPCommerceGate.purchasesEnabled = false`) | 3 P2-5c. A half (1–2) still blocked. Screens checked: `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg` (new build 5b16a41b8).
+
+| MP page | Native file | MP sections | Level | Fixed now |
+|---|---|---|---|---|
+| `subpackageP3/pages/badge-wall/index` (`en-e5b-badge-wall`, `zh-Hans-e5b-badge-wall`: a ↻ capsule top-right of 我的徽章) | `App/ObjectBadgeViews.swift` `ObjectBadgeWallView` | ✓ (ring + counts → 已点亮 → 未解锁, unchanged) | B | **Fixed.** The MP wall has no refresh control, and the native wall already refreshes by pull (`ProfileReadScreen.refreshable`). The ↻ came from the shared `ProfileReadScreen` default; the wall now sets `profileReadShowsRefreshButton = false` like the orders pages (FIN-16-8, pull only), so the nav bar carries only the title, as on every other Me sub-page. |
+
+Checked, no change: en 票夹 reads "Ticket wallet" again: the en-layout lane restored it on purpose (`8889f8489`, run 40) and it fits one line in the sweep, so mp-mine keeps their wording (English copy is their lane). Public profile empty 推文 = MP `cy-empty title="还没有帖文"` with no CTA (wxml:277), so no action is added. Badge totals agree (passport 3 of 6 = wall ring 3 / 6). zh order time `2026-11-14 10:00` is the owner-approved zh format.
+
+Gates: generate_project no change, check_scaffold ran (summary line only), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; A half rows 1–2 still blocked.
+
+Coordinator: re-sweep `e5b-badge-wall` / `a11y-badges-ax5` (no ↻ in the nav bar).
+
+## Continue 52 (11-28, half-hourly run): e4-self-medals opens on 成就
+
+Merged `origin/ui/combined-r7` (clean; brings `docs/mp-pages/`). No `docs/release/receipts/cursor-k60-a*.md` or `cursor-k50-p*.md` on any branch yet, so no K60/K50 `lane-layout` rows for mp-mine; the brief has no mp-mine coordinator rows after 13:15; the Contract cleanup table has no [mp-mine] row. B lane run 7 changed nothing to mark. A half rows 1–2 (`CharacterCardReadbackView` byte pin · `pass-unlock` rest) still blocked. `docs/mp-pages/pages/member/index/index.md` matches the shipped guest copy (登录后查看我的主页). MP `subpackageMember` pages without a row are components owned by other areas (npc → journey, roam-poi → roam, play-activity / coop-invite → activity, merchant-correction → merchant, out) or hosted by play (`scene-game-coupon-wallet`; the Me 我的优惠券 page is `coupon-wallet`, row above). Screens checked: `docs/sweeps/latest/mp-mine/sheet-zh-Hans.jpg`, `sheet-en.jpg` (build 620ee83b0; predates continue 51, so the badge wall ↻ still shows there).
+
+| MP page | Native file | MP sections | Level | Fixed now |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` public 成就 tab (`*-e4-self-medals.jpg`: the medals fixture opens on 帖文 and shows only 还没有帖文, so the sweep never shows a medal) | `App/ProfileSelfMedalsFixture.swift` `ProfileSelfMedalsFixtureHost`, `App/DesignFixtures/DesignFixtureRegistry.swift` | ✓ (帖文 / 成就 / 关于, unchanged; 帖文 stays the default tab, MP `activeTab`) | B | **Fixed (fixture).** The host takes `initialTab` and passes it to `SocialPublicProfileView` (same `initialTab` the `?tab=` deep link uses); the `e4-self-medals` sweep id passes `achievements`, so the shot shows the medals. UI tests keep the default (nil → 帖文). Debug only. |
+
+Gates: generate_project no change, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**; A half rows 1–2 still blocked.
+
+Coordinator: re-sweep `e4-self-medals` (opens on 成就) and `e5b-badge-wall` (no ↻).

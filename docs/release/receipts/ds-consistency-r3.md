@@ -1788,6 +1788,34 @@ PASS (accent hue 0, semantic / warning / error / status / rating hue 0, manual p
   the palette hues: two sets of status colours inside the design system itself. Decide one (palette tokens match the
   MP) and update the chip + its token tests together.
 
+## Continue run 51 (2026-11-28, merged combined-r7)
+
+Merge clean. No new coordinator row for this lane (latest: 18:30 sweep, mp-journey / mp-club); no K50 `lane-layout`
+rows for this lane. Took the run 50 Not done row **`CYStatusChip.systemStyle`** (two status palettes inside the design
+system). Decision: the palette tokens win (they are the MP `--cy-color-success` … tokens and what every page now uses
+since runs 47–50).
+
+### Batch 1 — one status palette inside App/DesignSystem
+
+| Component (used on) | Site | Before → after |
+|---|---|---|
+| `CYStatusChip` (every status word: orders, tickets, appeals, invoices, club roster …) | `App/DesignSystem/CYStatusChip.swift` `systemStyle(for:)` | system `green / orange / red / blue / indigo` → `CYColor.successText / warningText / dangerText / infoText / rareFg` (rare = readable amber `#96610A` light, matching the `.rare` badge family instead of indigo) |
+| `MemberScoreChipChrome` (score appeals) | reads `CYStatusChip.systemStyle` | follows the chip automatically |
+| `CYListRow` danger tone (sign out, delete rows) | `App/DesignSystem/CYListRow.swift:170` | `Color.red` → `CYColor.dangerText` |
+| `CYField` error footer | `App/DesignSystem/CYField.swift:166` | `Color.red` → `CYColor.dangerText` |
+| image load-failed caption | `App/DesignSystem/CYBusinessComponents.swift:851` | `Color.red` → `CYColor.dangerText` |
+| destructive prominent button (`CYDesignComponents` role destructive, `CYConfirmSheet` destructive confirm) | `CYDesignComponents.swift:320`, `CYConfirmSheet.swift:88` | `.tint(.red)` → `.tint(CYColor.actionDangerBg)` (MP `--cy-color-action-danger-bg`) |
+
+Kept: `CYCountBadge` system red (the iOS unread-badge look); `CYColor.ratingStar` = system orange (run 50 decision).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency`
+PASS (all hue kinds 0, manual paging 18, 121 allowed), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look for the chip hues in dark mode (palette `success` / `warning` dark values) at the next sweep.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

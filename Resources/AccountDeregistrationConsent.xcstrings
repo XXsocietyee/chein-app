@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No unconfirmed consent request is saved locally for this account. This does not confirm consent or an account cancellation."
+            "value": "No unconfirmed consent request is saved locally for this account. This does not confirm consent or an account closure."
           }
         },
         "zh-Hans": {
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local information is shown for this account and storage scope. Older records do not identify the server environment or notice version. The current account cancellation status is shown separately."
+            "value": "Local information is shown for this account and storage scope. Older records do not identify the server environment or notice version. The current account closure status is shown separately."
           }
         },
         "zh-Hans": {

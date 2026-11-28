@@ -41,3 +41,8 @@ Merged `origin/mp/r3-nav` (clean; brings `cursor-k50-r01/r03/r08` receipts). Bri
 Merged `origin/mp/r3-nav` (d37453ed7, clean). Brief re-read (B lanes, collision fix 15:45, K50, sweeps through 18:30): no new mp-nav coordinator finding; sweep index still build b954de71c. No `cursor-k50-p*` lane-layout receipt exists on any branch. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
 
 **Half done.** Run stopped.
+
+## Run 11-28 ~21:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (64bbefac0, clean). Brief re-read (B lanes, collision fix 15:45, K50, K60, sweeps through 20:40): no new mp-nav coordinator finding; the 20:40 sweep (build 620ee83b0) names only mp-activity / mp-mine rows, and the A lane read the mp-nav sheets of that build as clean. No `cursor-k50-p*` or `cursor-k60-a*` lane-layout receipt exists on any branch. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.

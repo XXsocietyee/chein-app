@@ -97,6 +97,8 @@ private enum ObjectBadgeWallColumns {
             }
         }.scrollContentBackground(.hidden).cyDomainPageBackground().cyAlbumChildTitle("profile.badges.title")
             .cyHideTabBar()
+            // MP badge-wall has no refresh control; the native wall refreshes by pull only (FIN-16-8), no toolbar ↻.
+            .environment(\.profileReadShowsRefreshButton, false)
             // The typed internal badge-path entry is not a player feature and is not offered here.
     }
     @ViewBuilder private func badgeGrid(_ slots: [ObjectBadgeWallColumns.Slot], wall: ProfileBadgeWall) -> some View {

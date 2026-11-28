@@ -145,15 +145,21 @@ struct SquarePostContent: View {
             if let club = post.clubName { LabeledContent("square.club", value: club) }
             if let title = post.referenceTitle { LabeledContent("square.reference", value: title) }
             if post.nodeTotal > 0 {
-                LabeledContent("square.routeProgress", value: "\(post.nodeDoneCount) / \(post.nodeTotal)")
+                // a11y-dt r3: "3 / 6" read "slash"; spoken "3 of 6" / "3，共 6".
+                LabeledContent("square.routeProgress") {
+                    Text(verbatim: "\(post.nodeDoneCount) / \(post.nodeTotal)")
+                        .accessibilityLabel(Text("a11y.value.ofTotal \(post.nodeDoneCount) \(post.nodeTotal)"))
+                }
             }
             if post.completed { Label("square.completed", systemImage: "checkmark.circle") }
             if showsCounts {
                 HStack(spacing: 16) {
                     Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
-                        .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                        .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.likes"))
+                        .accessibilityValue(post.likeCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
                     Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                        .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                        .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.comments"))
+                        .accessibilityValue(post.commentCount == nil ? Text("topic.countUnknown") : Text(verbatim: ""))
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
             }

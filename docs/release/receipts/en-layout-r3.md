@@ -460,6 +460,22 @@ Merged `origin/ui/combined-r7` again (021045941; run 42 had merged 51f0d6476): x
 | 149 | `pages/publish/temp/index.wxml:261` qa 正确答案 (placeholder 可填多个，用、分隔; MP order unchanged) → `Core/TemplateCreatorSchema.swift:124` `creator.mp.qa.answerText.prompt` | English hint "Several answers allowed, separated by 、" asks US players to type a Chinese enumeration comma | en → "Several answers allowed, separated by commas". MP `pages/publish/utils/answer-text.js` `SEPARATOR_CHARS = '、,，;；'` accepts the ASCII comma, so the hint matches the judge. Catalog + `docs/port/strings/mp-r3-publish-b.json`; zh unchanged | Done |
 | 150 | `pages/publish/temp/*` creator config fields (MP order unchanged) → `Core/TemplateCreatorSchema.swift` `creator.field.imageUrl` / `.markerUrl` / `.overlayUrl`, `creator.mp.pricePair.imageUrl.prompt`, `creator.mp.hiddenObject.imageUrl` | Five labels said "image address" while 15 other image fields say "image link" | en → "Image link", "Recognition image link", "Overlay image link", "Image link (https or in-app path)", "Scene image link"; catalog + `Resources/CreatorConfigurationLocalizations.fragment.json` + `docs/port/strings/mp-r3-publish-b.json`; zh unchanged | Done |
 
+### Run 43 (11-28)
+Merged `origin/ui/combined-r7` (23ef67d4a, fast-forward). Sweep build 5b16a41b8 (19:44Z): looked at `mp-mine`, `mp-club`, `mp-journey`, `mp-home`, `mp-states` `sheet-en.jpg`; no coordinator finding for en-layout, English reads correctly (map tile labels are Apple Maps data). No `cursor-k50-p*` receipt with `lane-layout` rows exists yet. Not done rows unchanged. Scanned the English of the 9 keys new in this merge (camera / microphone purpose strings, club face-pile "and N others" plural, image a11y labels, square report length, perk capacity plural): read well. Worked `pages/shezhi/about` and `pages/deregister` (no row yet).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 151 | `pages/deregister` + `pages/agreement?type=cancellation_notice` + `pages/shezhi` blocked row (MP order unchanged) → `App/AccountComplianceViews.swift`, `App/SettingsView.swift` blocked row, legal list, `AccountDeregistrationConsent` read state | One flow used three words for 注销: "Close account" / "Submit account closure" (glossary `docs/release/glossary.md:41`: 注销账号 = close account, not "delete") next to "Account cancellation", "cancellation notice", "Cancellation request submitted", "Withdraw cancellation request", "The account will be canceled" | en → "Close account", "Account closure notice", "I have read and agree to the account closure notice", "Account closure request submitted", "Withdraw closure request", "The account will be closed …", "can't view the account closure conditions", "… or an account closure." (catalog + `AccountCompliance` / `AccountDeregistrationConsent` catalogs, `tools/build_compliance_catalog.py`, `docs/settings-native-localizations.json`, `docs/port/strings/cursor-r8-account-publish.json`); zh unchanged. Pin `tools/check_account_deletion_path.py:193` now expects "Close account" (reason: glossary term). The Settings row `settings.deregister.row` "Delete account" is left (Apple review wording, `fix/1128-apple-delete`) → Not done for the coordinator | Done |
+| 152 | `pages/shezhi/about` 素材署名 (MP order unchanged) → `App/SettingsAboutView.swift` attribution, `settingsNative.attribution.copy.*` | "Copy game-icons.net source address" / "Copy ansimuz source address" (literal 来源地址) | en → "Copy game-icons.net link", "Copy ansimuz link"; pin `Tests/ContractChecks/test_settings_native.py:44-45` (reason: English wording; the source name is still in each label); zh unchanged | Done |
+
+### Run 44 (11-28)
+Merged `origin/ui/combined-r7` (clean; brings `docs/mp-pages/`). Sweep build 620ee83b0 (20:16Z): looked at `mp-mine`, `mp-home`, `mp-states` `sheet-en.jpg`; English reads correctly, no coordinator finding for en-layout ("Become a merchant" is K12). No `cursor-k50-p*` / `cursor-k60-a*` receipt with `lane-layout` rows exists yet. Not done rows unchanged. Worked the "Next pages" Title Case scan of `gap.*` and other player keys.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 153 | Club group code (MP order unchanged) → `App/ClubKit/ClubGroupCodeSessionStep.swift:124`, `App/ClubGovernanceCommandForm.swift:392` | "Open Club Management" in Title Case | en → "Open club management" (catalog + `docs/port/strings/gap-g2-ops.json`); other Title Case `gap.*` keys are club settlement / co-op (ops, merchant) and left; zh unchanged | Done |
+| 154 | `pages/play/*` journey record + theme backpack game tab (MP order unchanged) → `App/JourneyNarrativeView.swift:57`, `App/ExternalGameImportView.swift` | Section headers, picker and buttons in Title Case ("Relation & Tag Changes", "Character Reply", "Import External Game", "Confirm Import of External Game", "Extended Mini-Game Library (Sandbox)", "Link / Scan to Import") | en → sentence case and plain wording: "Relationship and tag changes", "Character reply", "Import external game", "Import this external game?", "Update this external game?", "More mini-games (sandboxed)", "Import from a link or QR code", "Content rating", "Remove game" … (23 keys; catalog + Swift `defaultValue`s); zh unchanged; no test pins these values | Done |
+
 ## Not done
 
 | Item | Why |
@@ -483,12 +499,17 @@ Re-check rows 23, 37–41, 46, 56–57 in the next sweep. `pages/templatedetail/
 - mp-journey / mp-nav: City root entry reads "CITY ownership and original receipts" (`cityAcquire.entry`, all-caps CITY also in zh) — confirm CITY is the intended product name.
 - mp-mine: `tools/merge_localization_fragments.py --check-member` fails on the merged base: `docs/port/strings/fix-r3-member-b.json` `profile.inviteRewards.heroPending` zh-Hans differs from the catalog (not an en-layout key).
 - mp-journey: `journey.reroll.cost` en reads "Rerolling uses one luck point.." (double period); pinned verbatim by `Tests/AppUITests/JourneyContentFlowTests.swift:27` and `docs/square-journey-chat/packets/native-journey-checks-new/docs/localizations.json`, so it needs the owning lane to change all three together.
+- mp-mine / coordinator: Settings row `settings.deregister.row` says "Delete account" while the flow it opens says "Close account" (glossary). Apple 5.1.1(v) reviewers look for "delete"; pick one term for row + flow (row 151).
 - `Tests/ContractChecks/check_wallet_earnings_overview.py` fails (2) on `ui/combined-r7` before any en-layout change (debt-r3).
 
 - mp-publish: MP `pages/publish/fabu/runtime-editor.wxml` 通关勋章 / 添加奖励 / 彩蛋 / 物品容量 (每件占格, 允许丢弃, 发放时机) sheets have no native strings or views; check against the MP editor order.
 
 ## Gates
 See the commit message of each push (generate_project, check_scaffold, a11y lint, contract ratchet new 0, design consistency PASS, locale format PASS).
+
+### Pins updated (run 43)
+- `tools/check_account_deletion_path.py:193`: blocked title expects `Close account`. Reason: glossary term for 注销账号.
+- `Tests/ContractChecks/test_settings_native.py:44-45`: attribution copy labels `Copy game-icons.net link` / `Copy ansimuz link`. Reason: plain English for 来源地址.
 
 ### Pins updated (run 41b)
 - `Tests/ContractChecks/test_native_channel_notification_presentation.py:109`: `permission is still valid` again (K27 pinned the cut text). Reason: restored English.

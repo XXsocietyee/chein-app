@@ -38,7 +38,8 @@ struct CYStatusChip: View {
     func singleLine() -> CYStatusChip { var copy = self; copy.forcesSingleLine = true; return copy }
 
     /// Native r2: no capsule chrome. A `.footnote` `Label` (tinted SF Symbol when one is given) or plain text:
-    /// `.secondary` for neutral, the matching system colour (green / orange / red / blue / indigo) otherwise.
+    /// `.secondary` for neutral, the matching status token (`successText` / `warningText` / `dangerText` / `infoText` /
+    /// `rareFg`) otherwise, so a chip and a status line on the same page draw the same hue.
     var body: some View {
         Group {
             if let systemImage {
@@ -64,19 +65,20 @@ struct CYStatusChip: View {
         if let verbatim { Text(verbatim: verbatim) } else { Text(text, tableName: tableName) }
     }
 
-    /// The system colour a tone renders in (native r2).
+    /// The colour a tone renders in: the design-system status tokens (one status palette, matching the MP
+    /// `--cy-color-success` … tokens), never raw system hues.
     static func systemStyle(for tone: CYStatusTone) -> AnyShapeStyle {
         switch tone {
         case .neutral: return AnyShapeStyle(.secondary)
-        case .success: return AnyShapeStyle(Color.green)
-        case .warning: return AnyShapeStyle(Color.orange)
-        case .danger: return AnyShapeStyle(Color.red)
-        case .info: return AnyShapeStyle(Color.blue)
-        case .rare: return AnyShapeStyle(Color.indigo)
+        case .success: return AnyShapeStyle(CYColor.successText)
+        case .warning: return AnyShapeStyle(CYColor.warningText)
+        case .danger: return AnyShapeStyle(CYColor.dangerText)
+        case .info: return AnyShapeStyle(CYColor.infoText)
+        case .rare: return AnyShapeStyle(CYColor.rareFg)
         }
     }
 
-    /// Token readback kept for existing token tests; the chip itself renders `systemStyle(for:)`.
+    /// Token readback for the token tests; `systemStyle(for:)` renders the same status tokens.
     static func tokens(
         for tone: CYStatusTone,
         isSelected: Bool = false,

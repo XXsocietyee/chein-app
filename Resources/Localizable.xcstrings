@@ -37024,7 +37024,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I have read and agree to the cancellation notice"
+            "value": "I have read and agree to the account closure notice"
           }
         },
         "zh-Hans": {
@@ -37528,7 +37528,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cooling-off period has ended. The account will be canceled in the next early-morning batch. You can still withdraw before that finishes."
+            "value": "The cooling-off period has ended. The account will be closed in the next early-morning batch. You can still withdraw before that finishes."
           }
         },
         "zh-Hans": {
@@ -37560,7 +37560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation request submitted"
+            "value": "Account closure request submitted"
           }
         },
         "zh-Hans": {
@@ -38028,7 +38028,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw cancellation request"
+            "value": "Withdraw closure request"
           }
         },
         "zh-Hans": {
@@ -86637,7 +86637,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Character Reply"
+            "value": "Character reply"
           }
         },
         "zh-Hans": {
@@ -86688,7 +86688,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Relation & Tag Changes"
+            "value": "Relationship and tag changes"
           }
         },
         "zh-Hans": {
@@ -175379,6 +175379,23 @@
         }
       }
     },
+    "playerGap.signup.busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signing you up…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在报名…"
+          }
+        }
+      }
+    },
     "playerGap.signup.submit": {
       "extractionState": "manual",
       "localizations": {
@@ -189150,7 +189167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "QR Code Content"
+            "value": "QR code content"
           }
         },
         "zh-Hans": {
@@ -189167,7 +189184,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "HTTPS Link"
+            "value": "HTTPS link"
           }
         },
         "zh-Hans": {
@@ -189184,7 +189201,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Install"
+            "value": "Confirm install"
           }
         },
         "zh-Hans": {
@@ -189201,7 +189218,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Import of External Game"
+            "value": "Import this external game?"
           }
         },
         "zh-Hans": {
@@ -189218,7 +189235,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package Source and Signature Verification"
+            "value": "Package source and signature check"
           }
         },
         "zh-Hans": {
@@ -189235,7 +189252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Update"
+            "value": "Confirm update"
           }
         },
         "zh-Hans": {
@@ -189252,7 +189269,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm External Game Update"
+            "value": "Update this external game?"
           }
         },
         "zh-Hans": {
@@ -189269,7 +189286,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed HTTPS Domains"
+            "value": "Allowed HTTPS domains"
           }
         },
         "zh-Hans": {
@@ -189320,7 +189337,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Game"
+            "value": "Import game"
           }
         },
         "zh-Hans": {
@@ -189337,7 +189354,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import from File (.json)"
+            "value": "Import from file (.json)"
           }
         },
         "zh-Hans": {
@@ -189354,7 +189371,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Method"
+            "value": "Import method"
           }
         },
         "zh-Hans": {
@@ -189371,7 +189388,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import External Game"
+            "value": "Import external game"
           }
         },
         "zh-Hans": {
@@ -189388,7 +189405,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Link / Scan to Import"
+            "value": "Import from a link or QR code"
           }
         },
         "zh-Hans": {
@@ -189473,7 +189490,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requested Sandbox Permissions"
+            "value": "Requested sandbox permissions"
           }
         },
         "zh-Hans": {
@@ -189490,7 +189507,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Secure Link Found in QR Code"
+            "value": "Secure link found in QR code"
           }
         },
         "zh-Hans": {
@@ -189507,7 +189524,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content Rating"
+            "value": "Content rating"
           }
         },
         "zh-Hans": {
@@ -189524,7 +189541,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove Game"
+            "value": "Remove game"
           }
         },
         "zh-Hans": {
@@ -189541,7 +189558,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Extended Mini-Game Library (Sandbox)"
+            "value": "More mini-games (sandboxed)"
           }
         },
         "zh-Hans": {
@@ -189575,7 +189592,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Import Source"
+            "value": "Import source"
           }
         },
         "zh-Hans": {
@@ -189592,7 +189609,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Package HTTPS Address"
+            "value": "Package HTTPS address"
           }
         },
         "zh-Hans": {
@@ -189609,7 +189626,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verify Signed Manifest and Preview Permissions"
+            "value": "Verify signed manifest and preview permissions"
           }
         },
         "zh-Hans": {
@@ -244313,7 +244330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy ansimuz source address"
+            "value": "Copy ansimuz link"
           }
         },
         "zh-Hans": {
@@ -244329,7 +244346,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Copy game-icons.net source address"
+            "value": "Copy game-icons.net link"
           }
         },
         "zh-Hans": {
@@ -244363,7 +244380,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation can't be requested in the app yet. Read the cancellation notice to see how it works."
+            "value": "Account closure can't be requested in the app yet. Read the account closure notice to see how it works."
           }
         },
         "zh-Hans": {
@@ -244380,7 +244397,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation"
+            "value": "Close account"
           }
         },
         "zh-Hans": {
@@ -244499,7 +244516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation notice"
+            "value": "Account closure notice"
           }
         },
         "zh-Hans": {
@@ -278143,6 +278160,86 @@
         }
       }
     },
+    "topicXcx.badge.close": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.earn.explore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earned by visiting every shop while the pass is valid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有效期内去完全部商家获得"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.earn.orienteering": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Earned by finishing every chapter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "走完全部章节获得"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows the badge and how to earn it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看徽章和获得方式"
+          }
+        }
+      }
+    },
+    "topicXcx.badge.label": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme badge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题徽章"
+          }
+        }
+      }
+    },
     "topicXcx.bar.free": {
       "extractionState": "manual",
       "localizations": {
@@ -296230,7 +296327,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account cancellation"
+            "value": "Close account"
           }
         },
         "zh-Hans": {
@@ -302342,7 +302439,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Club Management"
+            "value": "Open club management"
           }
         },
         "zh-Hans": {
@@ -311100,7 +311197,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This identity can't view the cancellation conditions"
+            "value": "This identity can't view the account closure conditions"
           }
         },
         "zh-Hans": {
@@ -367092,6 +367189,142 @@
           "stringUnit": {
             "state": "translated",
             "value": "多选"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.question.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Guess which one sells best today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 猜猜今天哪款卖得最多"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说明"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.hint.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. The shop gives the answer tomorrow morning"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如 明早由店里给出答案"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.closeAtHour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closes today at (hour)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当天截止（点）"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.revealDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal on day"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第几天揭晓"
+          }
+        }
+      }
+    },
+    "creator.mp.predict.revealHour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reveal time (hour)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "揭晓时间（点）"
+          }
+        }
+      }
+    },
+    "club.community.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating posts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新帖文"
+          }
+        }
+      }
+    },
+    "club.tab.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新俱乐部"
           }
         }
       }

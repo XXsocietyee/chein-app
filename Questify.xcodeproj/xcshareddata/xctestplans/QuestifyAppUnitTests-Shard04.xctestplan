@@ -674,6 +674,7 @@
         "TicketWalletPendingOrderNavigationTests",
         "TicketWalletTeamHTTPJourneyTests",
         "TopicLikeAndSquareEvictionSectionViewTests",
+        "TopicThemeBadgeTests",
         "UITestFlowReadinessAnchorSectionViewTests",
         "UITestShardDiagnosticsSectionViewTests",
         "UltimateReleaseReadinessExecutiveSummaryViewTests",

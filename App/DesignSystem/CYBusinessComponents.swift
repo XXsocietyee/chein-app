@@ -848,7 +848,7 @@ public struct CYProgressBar: View {
         Text(verbatim: counterText)
             .monospacedDigit()
             .accessibilityLabel(CYFractionSpeech.label(counterText))
-            .foregroundStyle(loadFailed ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+            .foregroundStyle(loadFailed ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
     }
 
     private var counterText: String {

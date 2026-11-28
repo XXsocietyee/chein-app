@@ -681,6 +681,7 @@
         "TopicFavoriteMPFirstTests",
         "TopicLikeAndSquareEvictionSectionViewTests",
         "TopicPerkCapacityTests",
+        "TopicThemeBadgeTests",
         "UITestFlowReadinessAnchorSectionViewTests",
         "UITestShardDiagnosticsSectionViewTests",
         "UnifiedDecisionsU01ToU08SectionViewTests",

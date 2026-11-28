@@ -121,6 +121,8 @@ struct TopicXcxHero: View {
 struct TopicXcxStatBar: View {
     let cells: [TopicXcxFacts.StatCell]
     var stops: Int? = nil
+    /// Four cells alone; three beside the theme badge (`TopicXcxStatRow`) so the row fits at 375 pt.
+    var maxTiles: Int = 4
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private struct Tile: Identifiable {
@@ -143,7 +145,7 @@ struct TopicXcxStatBar: View {
         if let stops, stops > 0 {
             out.insert(Tile(id: "stops", value: String(stops), label: "topicXcx.stat.stops"), at: min(out.count, 2))
         }
-        return Array(out.prefix(4))
+        return Array(out.prefix(max(1, maxTiles)))
     }
 
     var body: some View {
@@ -298,6 +300,8 @@ struct TopicXcxActionBar: View {
                 EmptyView()
             case .selfPlay(let price):
                 priceText(price).cyText(.numericTitle).foregroundStyle(.primary)
+                // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
+                if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
                     Text("topicXcx.cta.sessions")
                         .font(.footnote)
@@ -309,6 +313,7 @@ struct TopicXcxActionBar: View {
                 .pageTemplateControl(label: Text("topicXcx.cta.sessions"), traits: .isButton)
                 .pageTemplateReadingOrder(2)
                 .accessibilityIdentifier("topic.cta.sessions")
+                }
             case .signUp:
                 if let lowest = lowestTicketPrice {
                     HStack(alignment: .firstTextBaseline, spacing: 2) {
@@ -853,5 +858,27 @@ extension AppSession {
     func makeTopicRouteGapService() -> PlayerContentGapService? {
         guard (account?.id ?? 0) > 0, let token, let api = regionalConfiguration?.apiConfiguration else { return nil }
         return PlayerContentGapService(baseURL: api.baseURL, token: { token }, transport: runtimeHTTPTransport)
+    }
+}
+
+/// MP topic/index.wxml:375 故事 tab with no chapters: `cy-empty` 路线配置中 + cta 浏览其他主题 (`goTopicList` → the
+/// 发布/模板 tab), the same empty view as the 路线 tab (`topic.route.empty`).
+struct TopicXcxStoryEmpty: View {
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+
+    var body: some View {
+        ContentUnavailableView {
+            Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "book.closed") }
+        } actions: {
+            if rootTabSwitch.isAvailable {
+                Button { rootTabSwitch(.publish) } label: {
+                    Text("topicXcx.route.browseOthers")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.regular)
+                .accessibilityIdentifier("topic.story.browseOthers")
+            }
+        }
+        .accessibilityIdentifier("topic.story.empty")
     }
 }

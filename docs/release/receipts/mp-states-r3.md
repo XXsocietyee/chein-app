@@ -240,6 +240,33 @@ found by a scan of unlabelled page-level `ProgressView()` (inline button spinner
 
 **Half done (run 11-28 ~19:40):** the one new row is closed; gates PASS (ratchet 46 = baseline, new 0; design consistency silent spinner 0). Run stopped per the collision-fix rule.
 
+## Run 11-28 ~20:10 (A lane, sweep 5b16a41b8)
+
+Merged `origin/ui/combined-r7` (23ef67d4a). Open rows at start: none. Brief: no coordinator row for mp-states after 17:30 (18:30 = mp-club / mp-journey);
+Contract cleanup rows for this lane already done (section below). Looked at `docs/sweeps/latest/mp-states/sheet-zh-Hans.jpg`, `sheet-en.jpg`
+and the single shots `zh-Hans-t5-settle-error.jpg`, `zh-Hans-t5-baoming-error.jpg` (build 5b16a41b8): all 12 state fixtures render real
+content in both languages (no launch-logo tiles, Apple sign-in present in zh); 结算暂未加载 · 重新加载 matches MP `subpackageJourney/pages/settle`
+`index.js:76` (cy-empty kind data, title only, no sub). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 消息 · 全部已读 and 会话操作 sheets signed out / account changed (`IMConversationReadAllView`, `IMConversationRowActionsView`, from 消息 toolbar 全部已读 and a row's swipe actions) — code read, no sweep fixture (level C) | MP `im/list` cy-empty no-permission 登录后查看消息 · 登录 (same state as the inbox, `MessagingIssueView`) | a bare `ContentUnavailableView` 登录后查看私信和通知 with a person glyph and no action: a dead end inside a sheet | `ContentUnavailableView` 登录后查看消息 / Sign in to view messages (lock glyph, as the inbox) with a `.borderedProminent` 登录 that closes the sheet, then opens the root sign-in sheet (`signInFromSheet`, same as `ParticipantFormView`); ids `messaging.readAll.signIn` / `messaging.row.signIn`; the hint line only when root sign-in is unavailable |
+
+**Half done (run 11-28 ~20:10):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Run stopped per the collision-fix rule.
+
+## Run 11-28 ~20:35 (A lane, sweep 620ee83b0)
+
+Merged `origin/ui/combined-r7` (b7285f659). Open rows at start: none (P1-9 is K50-R1). Looked at `docs/sweeps/latest/mp-states/sheet-zh-Hans.jpg` and
+`sheet-en.jpg` (build 620ee83b0): every state fixture renders real content in both languages, no launch-logo tiles, Apple sign-in present in zh;
+no coordinator row for mp-states after 17:30; no `cursor-k60-a*` / `cursor-k50-p*` receipt with a `lane-layout` row on any branch. Next page without a row
+(scan of page-level unlabelled `ProgressView()`):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 官方活动详情 · 立即报名 (`OfficialSignupCommandSection` in `App/PlayerGapViews.swift`, bottom of the official event detail) — code read, no sweep fixture (level B) | `pages/activity/official-detail/index.js:571-573` the SIGNUP command in flight keeps the recovery card hidden because "按钮自带忙态" (the button shows its own busy state); label 报名活动 (`utils/team-event-command.js:22`) | a wordless spinner replaced 立即报名 while the command ran | `ProgressView { Text("playerGap.signup.busy") }` 正在报名… / Signing you up…, full width at the 44 pt button height, id `gap.signup.busy`; idle / unknown / settled / storage-error states unchanged |
+
+**Half done (run 11-28 ~20:35):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
@@ -253,6 +280,7 @@ found by a scan of unlabelled page-level `ProgressView()` (inline button spinner
 - **coordinator (sweep script, 17:30 P2):** `e4-tickets-error` / `e4-tickets-guest` zh tiles were captured during the iOS launch-screen crossfade (page title visible under the logo). Wait for the first content frame per fixture before the screenshot.
 - **mp-states-b (half split, run 11-28 ~18:10):** of the three 17:30 mp-states rows, the A lane took the first two; the third (P2 search 灯笼: brand logo over the suggested chips in `d2-search-empty`) is the B half.
 - debt: `tools/check_contextual_flows.py` already fails on the branch base (asserts `payload: .route(topicID: row.id)` in the IM UI, no longer present) — not one of the brief's gates.
+- **ds-consistency (sweep 5b16a41b8, `t5-settle-error`):** `CYErrorState` (`App/DesignSystem/CYStates.swift`) passes `exclamationmark.triangle`, but the `.failure` kind of `CYEmptyState` draws a lone "!" glyph, while `ContentUnavailableView` error states (badges, tickets) show the triangle. One error glyph for both.
 - mp-roam / mp-journey: MP `pages/play/components/scene-roam-discover` (搜店名 search, hot tags, 附近商家无法打开 · 重试, 没有找到匹配的商家 · 换个关键词试试) has no native screen — a missing page, not a state.
 - mp-activity: `TeamOrientBoardView` progress card title reads 任务进度; MP `pages/team/detail/index.wxml:115` says 队伍进度.
 - **mp-mine:** 我的 · 邀请好友 page (`AccountView` → `PlayerCodeAndJoinSection`) lacks the MP `scene-share-invite` copy block (邀请好友一起探索城市 / 分享城瘾给你的好友…) and the 分享链接 button (`ShareLink`) under the code; mp-states only fixed the code's loading / failure / unavailable states.
