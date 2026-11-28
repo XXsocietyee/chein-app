@@ -567,6 +567,15 @@ Merged `origin/ui/combined-r7` (73d203359). Not done rows: none left.
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 60: no new coordinator finding for mp-club (sweep c6cb00e69 predates passes 58/59; the 22:30 Find clubs P1 was fixed in pass 59); contract cleanup rows still closed; one-refresh-pattern re-scan of the club area
+Merged `origin/ui/combined-r7` (c0c30b746). Not done rows: none left. Pass 59 `ClubTabTagFlowLayout` re-read for compile/logic (Void cache, nil/∞ proposal, row cap): OK.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 概览 成员 / 本团贡献榜 · 本周 expanded for public-join visitors (wxml:253-345; json `enablePullDownRefresh`; wxml:342 「每周一重置」小字已撤, rule 3) | `App/ClubPublicRosterView.swift` | Sort picker (综合 / 里程 / 配速 / 用时), loading, error + 重试, rows: all present | **Fixed.** Removed the toolbar ↻ 刷新 (pull-to-refresh and the error 重试 stay; OWNER RULE 2 one refresh pattern, as passes 56 / CLB-badges-06) and the 榜单每周一 0 点重置 footer the MP removed (the section title 本周 already says the period). No string changes |
+| `pages/club/detail` 活动 tab → public topics page | `App/ClubPublicActivityListView.swift` `pageBody` | List, empty, issue + 重新加载, guest handoff: unchanged | **Fixed.** Removed the toolbar ↻ 刷新 (`club.publicTopics.refresh`, unreferenced by tests); `.refreshable` and the issue state's 重新加载 remain |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
