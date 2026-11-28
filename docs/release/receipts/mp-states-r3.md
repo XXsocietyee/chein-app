@@ -254,6 +254,19 @@ content in both languages (no launch-logo tiles, Apple sign-in present in zh); �
 
 **Half done (run 11-28 ~20:10):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Run stopped per the collision-fix rule.
 
+## Run 11-28 ~20:35 (A lane, sweep 620ee83b0)
+
+Merged `origin/ui/combined-r7` (b7285f659). Open rows at start: none (P1-9 is K50-R1). Looked at `docs/sweeps/latest/mp-states/sheet-zh-Hans.jpg` and
+`sheet-en.jpg` (build 620ee83b0): every state fixture renders real content in both languages, no launch-logo tiles, Apple sign-in present in zh;
+no coordinator row for mp-states after 17:30; no `cursor-k60-a*` / `cursor-k50-p*` receipt with a `lane-layout` row on any branch. Next page without a row
+(scan of page-level unlabelled `ProgressView()`):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 官方活动详情 · 立即报名 (`OfficialSignupCommandSection` in `App/PlayerGapViews.swift`, bottom of the official event detail) — code read, no sweep fixture (level B) | `pages/activity/official-detail/index.js:571-573` the SIGNUP command in flight keeps the recovery card hidden because "按钮自带忙态" (the button shows its own busy state); label 报名活动 (`utils/team-event-command.js:22`) | a wordless spinner replaced 立即报名 while the command ran | `ProgressView { Text("playerGap.signup.busy") }` 正在报名… / Signing you up…, full width at the 44 pt button height, id `gap.signup.busy`; idle / unknown / settled / storage-error states unchanged |
+
+**Half done (run 11-28 ~20:35):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
