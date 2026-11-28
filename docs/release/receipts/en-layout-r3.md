@@ -493,6 +493,14 @@ Merged `origin/ui/combined-r7` (8dd98efc6, clean; brings `cursor-k50-p02` / `p03
 |---|---|---|---|---|
 | 159 | `pages/publish/temp/index.wxml:479,488,499,506,518,527` 时限（秒）/ 要安静多久（秒）/ 目标方位（度）/ 保持几秒 / 要连续喊满几秒 / 倒计时长（秒） (MP order unchanged) → `App/TemplateAdvancedGameConfigurationView.swift` fields via `Core/TemplateAdvancedGameMPCopy.swift` | Number fields with no unit: "Time limit", "Quiet for", "Keep shouting for", "Countdown length", "Target time (3–120)", "Hold for (1–10)", "Target direction (0–359, north is 0)"; the field has no suffix, so a creator can't tell seconds from minutes | en → "… (seconds)" / "(3–120 seconds)" / "(1–10 seconds)" / "(0–359°, north is 0°)" (catalog + `docs/port/strings/mp-r3-publish-b.json`); no test pins the values. zh dropped the MP 秒 / 度 units too → For other lanes (mp-publish) | Done |
 
+
+### Run 47 (11-28)
+Merged `origin/ui/combined-r7` (f2154c521, clean). Sweep index still build 8dccab524: no coordinator finding for en-layout. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the 2 keys new in this merge (`official.signupRecovery.*`): read well. Literal-key scan of player views (Chinese `Text`/`Label`/`Button` keys without en): none left outside internal `Unified*SectionView` screens. Then looked at the `a11y-dt` `sheet-en.jpg` shots (long English at AX5, not yet named here): `en-a11y-passport-ax5` and `en-a11y-roam-ax5` wrap cleanly.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 160 | `subpackageP3/badge-wall` (MP order unchanged) → `App/ObjectBadgeWallParityViews.swift:21-26` / `App/ObjectBadgeViews.swift:296` summary via shared `CYCollectedLockedSummary` (`App/DesignSystem/CYCityKit.swift:126,130`) (`en-a11y-badges-ax5`, build 8dccab524) | The summary under the ring read "Collected 3 / Locked 3" while the ring's VoiceOver label says "3 of 6 badges unlocked" and the list sections below are "Unlocked" / "Locked": two words for 已点亮 on one screen | en → "Unlocked" and VoiceOver "3 unlocked, 3 locked" (only badge screens use the component; no test pins the English); zh 已收集 unchanged | Done |
+
 ## Not done
 
 | Item | Why |
