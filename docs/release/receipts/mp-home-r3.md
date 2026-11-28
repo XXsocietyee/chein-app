@@ -613,6 +613,14 @@ Fast-forwarded to `origin/ui/combined-r7` 8dd98efc6. Gates: generate_project OK 
 | `pages/index/index.wxml:97-131` `v3-reco-card` (编辑精选; mask + body over the cover) → `HomeFeedShelfLockup` | K50-P01: "cover, then the title under it". | **Not changed** — content and MP order (club → tags → title → meta) already match (continue 11); the lockup under the cover is the P-019 App Store shelf decision under OWNER RULE 2 (look = native). Coordinator call if the owner wants the overlay here too. |
 | `pages/index/index.wxml:132-160` `sec-nearby` (comment says 双列竖卡, but the markup is a `scroll-x` rail of `v3-nearby-card`s) → horizontal shelf | K50-P01: "two-column vertical cards". | **No change** — the MP renders a horizontal rail too; native shelf matches. |
 
+## Round 3 continue (54) — search results: club lane denied (403)
+
+Merged `origin/ui/combined-r7` (clean; adds `docs/mp-pages/`). Sweep 21:30 (build 8dccab524, `mp-home/sheet-zh-Hans.jpg`, `sheet-en.jpg`): nothing open for mp-home. The offline 重试 is already `.borderedProminent` at `.regular`, and `wave-today-club` is a single-card fixture for recording the press wave, not a screen, so the space under it is expected. K50 `lane-layout` rows in p02/p03 are activity/play pages that were left as they are, so there is nothing for this lane. No `cursor-k60-a*.md` yet. Re-checked `docs/mp-pages/pages/index`, `search2/index`, `search2/result`, `topic/catalog` (redirect stub, no content) and `topic/pricing` (mp-publish) against the native screens. One difference found. Level B (Crafted). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `test_global_search_category_recovery` view, `SearchMapService` and `SearchMapContracts` hashes re-pinned with a one-line reason, forward `contract()` still `[]`) · design consistency PASS.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/search2/result/index.wxml:18` `cy-inline-error` `clubSearchDenied` (`index.js:190-192`: club lane 403 → 俱乐部 empty + 当前身份不能搜索俱乐部; the other lanes still list) → `App/GlobalSearchLinksAndTemplates.swift` `search`, `Core/SearchMapService.swift` `search`, `Core/SearchMapContracts.swift` `GlobalSearchResults`, `App/GlobalSearchView.swift` status section | Native rethrew any 403, so a role that may not search clubs lost every result and saw the whole-page search error. | **Fixed** — new `GlobalSearchResults.deniedKinds` (default `[]`). The club lane maps 403 (HTTP or business code) to an empty lane plus `.club` denied. Topics, activities and shops still list. Other lanes keep rethrowing 403, as before. The results status section shows one secondary footnote `Label` 当前身份不能搜索俱乐部 / Your current role can't search clubs (`person.crop.circle.badge.xmark`, id `globalSearch.clubDenied`). A denied lane never becomes the 俱乐部 chip's 没有找到 empty state (`showsEmptyState`). The all-results empty state still follows the MP (it shows next to the line). Key `globalSearch.clubDenied` en + zh-Hans in the catalog and `docs/port/strings/mp-home-r3.json`. Test `SearchMapTests.testClubForbiddenEmptiesOnlyTheClubLaneLikeTheMP`. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
 - Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
@@ -686,6 +694,8 @@ Fast-forwarded to `origin/ui/combined-r7` 8dd98efc6. Gates: generate_project OK 
 - Needs a simulator pass (continue 50): topic stat row with the 主题徽章 cell + three facts at 375 pt (en + zh-Hans), AX5 stacked; badge sheet opens with name + earn line; cover topic shows the intro line under the title.
 - Needs a simulator pass (continue 50): topic with no chapters, 故事 tab shows the 路线配置中 empty view + 浏览其他主题 (en + zh-Hans, AX5).
 - Follow-up (continue 50): draw `finishMedalImg` inside the medal once topic images are readable in Release (`RetainedPublicImageReader`).
+
+- Needs a simulator pass (continue 54): signed-in role whose club/list returns 403. Search 灯笼 shows topic/activity/shop rows and the 当前身份不能搜索俱乐部 line; the 俱乐部 chip shows no 没有找到 (en + zh-Hans, AX5).
 
 ## For other lanes
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
