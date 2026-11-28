@@ -451,6 +451,16 @@ Merged `origin/ui/combined-r7` (b7285f659, fast-forward). Sweep 620ee83b0 (20:16
 | `pages/activity/official-inbox/index` 接受 / 拒绝 / 退出 (`_submitAction`, MP toast 已接受 / 已更新 or the 操作未完成 error) and the other writes reviewed in the shared sheet | `App/OfficialActionViews.swift` `OfficialActionSheet` form; `App/OfficialActionPresentationModel.swift` new `outcome`, `OfficialActionSheetOutcome`, `OfficialActionSheetHaptics` | every official confirm was silent: only the result section or the rejection line appeared. A server-applied receipt now plays `.success`; a refused write (or an arrival the server did not accept) plays `.warning`, through a typed `ViewModifier` with static conditions (untyped-haptic gate). An unknown result stays silent, as on the coop sends. Level C; no layout change, no motion added |
 | `pages/activity/official-organizer/index` 发布 / 暂停 / 恢复 (MP toast on the receipt, error modal on refusal) | `App/OfficialOrganizerConsoleView.swift` body; new `OfficialOrganizerOutcomeHaptics` | the console's receipt section was the only feedback. Applied (also when the read-back does not match yet) plays `.success`, rejected `.warning`; cancelled and unknown (recovery card) stay silent. Typed modifier with static conditions. Level C; no layout change |
 
+## Fifty-second session (11-28 half-hourly)
+Merged `origin/ui/combined-r7` (clean, brings `cursor-k50-p01.md`). Latest sweep is still 620ee83b0 (20:16), checked in the fifty-first session; the 20:40 note closes every mp-activity finding, and no contract-cleanup row is in this area. New this run: `origin/cursor/1128-k50-p03` lists four `lane-layout` rows for `pages/activity/*` (the p02 `activity/detail` row is a deliberate keep, verify-r1). This session takes them.
+
+| MP page | Native view | Change |
+|---|---|---|
+| `pages/activity/list/index` cy-error (wxml:37-38 `title="活动列表没能打开"`) | `App/OfficialEventsBrowserView.swift` `mineIssueLabel` / new `publicIssueLabel` | K50-P03 lane-layout: a failed load on any tab read 官方活动内容未能加载 (shared `official.failed`). It now reads the MP title 活动列表没能打开 / "The activity list couldn't open" (`official.list.loadFailed`); 我的 sign-in and permission titles unchanged; other pages keep the shared label |
+| `pages/activity/official-inbox/index` oi-summary (wxml:28, OFFICIAL + ORGANIZER) | `App/OfficialActionViews.swift` organizer notice | K50-P03 lane-layout: the two-line notice (主办需先完成转交才能退出 + the long successor detail) is now the MP one-liner 要换主办，先邀请对方接受，再由你转交 (`official.inbox.organizerHandover`), secondary subheadline. Withdraw stays hidden; the tap-time transfer hint is unchanged |
+| `pages/activity/official-detail/index` recovery card at the top | `App/OfficialEventDetailView.swift` | K50-P03 lane-layout: **waiting on K50-P03 merge**. The signup recovery card is built on `cursor/1128-k50-p03` (c5f2cf2dd), not yet in `ui/combined-r7`; moving it here now would collide with that branch. Next run after the merge: lift it above the event card (MP wxml:2 `recoveryShown` is the first child of od-root) |
+| `pages/activity/baoming/baoming` club gate 查看所属俱乐部 | `App/RegistrationSheetView.swift` | K50-P03 lane-layout: no change. K50 notes 去加入俱乐部 appears only in an MP code comment, not in the spec's visible copy; the visible button already matches |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -470,6 +480,7 @@ Merged `origin/ui/combined-r7` (b7285f659, fast-forward). Sweep 620ee83b0 (20:16
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Fifty-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS (untyped haptic 0) · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fiftieth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS (untyped haptic 0) · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Forty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

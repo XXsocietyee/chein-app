@@ -21,11 +21,17 @@ import SwiftUI
         switch issue {
         case .unauthorized: return "official.mine.signInRequired"
         case .forbidden, .noPublisherPermission: return "official.mine.forbidden"
+        case .failed: return "official.list.loadFailed"
         default: return nil
         }
     }
+    /// K50-P03 lane-layout: MP cy-error (wxml:37-38) titles a failed load 活动列表没能打开 on every tab.
+    private static func publicIssueLabel(_ issue: OfficialScreenIssue) -> LocalizedStringKey? {
+        issue.isFailed ? "official.list.loadFailed" : nil
+    }
     private var mineIssueLabelIfPrivate: ((OfficialScreenIssue) -> LocalizedStringKey?)? {
-        privateList ? { Self.mineIssueLabel($0) } : nil
+        if privateList { return { Self.mineIssueLabel($0) } }
+        return { Self.publicIssueLabel($0) }
     }
     /// R7-PC-C3-1: no own NavigationStack. The deep link pushes this into the caller's stack; the 首页 sheet wraps it.
     var body: some View {
