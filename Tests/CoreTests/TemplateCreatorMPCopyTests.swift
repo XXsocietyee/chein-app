@@ -33,6 +33,12 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(field(.pricePair, "maxTries")?.labelKey, "creator.mp.tries")
         XCTAssertEqual(field(.hiddenObject, "maxTries")?.labelKey, "creator.mp.tries")
         XCTAssertEqual(field(.qa, "multi")?.labelKey, "creator.field.multi")
+        // MP 猜预测 card (temp/index.wxml:397-416).
+        XCTAssertEqual(field(.predict, "question")?.labelKey, "creator.field.question")
+        XCTAssertEqual(field(.predict, "question")?.promptKey, "creator.mp.predict.question.prompt")
+        XCTAssertEqual(field(.predict, "hint")?.labelKey, "creator.mp.predict.hint")
+        XCTAssertEqual(field(.predict, "revealDays")?.labelKey, "creator.mp.predict.revealDays")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.predict).map(\.id), ["question", "hint", "options", "closeAtHour", "revealDays", "revealHour", "xp"])
     }
 
     func testPricePairHiddenObjectAndQAUseMPCopy() throws {
