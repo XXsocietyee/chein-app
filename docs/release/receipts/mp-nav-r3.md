@@ -605,3 +605,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kep
 Fetched; `origin/ui/combined-r7` 8dccab524 already contains `origin/mp/r3-nav` 64bbefac0, so the branch fast-forwards to it (the 20:xx branch-note conflict is resolved upstream by the coordinator; nothing left to merge). Brief re-read through the 20:40 sweep (build 620ee83b0): no coordinator finding for mp-nav after the 17:30 `ia-tabs` P2 (fixed); the sweep index is still build 620ee83b0, whose mp-nav sheets were read last run as clean. `cursor-k50-p01.md` is now on the branch: its Lane-layout rows are mp-home (banner, 附近活动 cards, theme card), mp-club (`talent/list` bell position: the native trailing bell on the system bar is what OWNER RULE 2 asks for, so no nav change), mp-publish, mp-roam and mp-journey; none is mp-nav. No `cursor-k60-a*` receipt exists. B receipt (ea9003b7f): no new rows.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-28 ~21:3x UTC (half-hourly, A lane) — merged combined-r7 8dd98efc6, sweep 8dccab524
+
+Fetched; branch at `origin/mp/r3-nav` 3021d163b, merged `origin/ui/combined-r7` 8dd98efc6 (clean). Brief re-read through the 21:30 sweep: no coordinator finding for mp-nav (the 21:30 rows are mp-mine and mp-roam). Sweep build 8dccab524 (21:09Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox, `ia-tabs` skeleton, login (zh phone → Apple; en Apple → phone; one mark), onboarding and welcome are unchanged and clean in both languages. New `cursor-k50-p02.md` / `p03.md` lane-layout rows are play/activity pages (mp-journey, mp-activity); none is mp-nav. No `cursor-k60-a*` receipt exists. B receipt (ea9003b7f): no new rows.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
