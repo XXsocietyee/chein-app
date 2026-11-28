@@ -233,13 +233,8 @@ public struct NPCAISceneGuardSectionView: View {
 
     private func statusPill(label: String, tint: Color) -> some View {
         Text(verbatim: label)
-            .cyText(.caption, weight: .semibold)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(
-                Capsule(style: .continuous)
-                    .fill(tint.opacity(0.16))
-            )
+            .font(.footnote.weight(.semibold))
+            .lineLimit(1)
             .foregroundStyle(tint)
     }
 

@@ -1851,6 +1851,36 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
 - Simulator look for the chip hues in dark mode and the flat image / activity cards (light) at the next sweep.
 
+## Continue run 53 (2026-11-28, merged combined-r7 8dccab524)
+
+Merge clean. No new coordinator row for this lane (latest: 20:40 sweep, mp-activity / mp-mine; Contract cleanup
+table has no ds-consistency row). Run 52 Not done rows are all blocked (manual paging needs a Swift compiler; switch
+colour waits on the owner; chip hues / flat cards wait on the next sweep). Next scan in the area: **status capsule
+gate gap** (one status pattern, OWNER RULE 2).
+
+### Batch 1 — status capsule split over lines
+
+The `status capsule` kind matched only one-line forms, so `.background(` / `Capsule()` / `.fill(x.opacity(0.16))`
+over three lines passed (28 sites, incl. a hard-coded zh "已解锁 / 未解锁" chip in the growth section).
+
+| Site | Before → after |
+|---|---|
+| `tools/check_design_consistency.py` `status capsule` | also scans a bare `.background(` line plus the next two lines; self-test: 16 new hits in 6 files before the fixes below |
+| `App/NPCAISceneGuardSectionView.swift:234` `statusPill` (the only hit with a call site: `ReformWorldHostWorkbenchView`) | soft-tint capsule → plain `.footnote` semibold tinted word, one line (the `CYStatusChip` look) |
+| 5 unmounted readiness sections (AppStoreReviewRejectionPrevention, MiniProgramVsNativeSupersetClassifier, ProductionCanaryRollout, PushNotificationAndLiveActivity, RoamAndExplorationParity) | `allowed` with the existing "unmounted internal screen" reason; the gate fails if one gets mounted. The other 12 multi-line hits were already in files allowed for this kind |
+
+MP sections / content / order unchanged (look only).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (status capsule 0, 173 allowed), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look for the chip hues in dark mode and the flat image / activity cards (light) at the next sweep.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words (e.g.
+  `GrowthAndLeaderboardParitySectionView` "已解锁"); delete or localize them if any gets mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

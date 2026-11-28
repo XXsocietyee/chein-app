@@ -66,7 +66,8 @@ and `#Preview { ... }` blocks; comments are ignored) and counts, per file:
                   reading leading `.cyText(.body)` already applies (CYTypeSpec lineHeight 1.6, scaled)
   status capsule  a hand-drawn soft-tint status chip outside App/DesignSystem and App/Theme: a `Capsule` filled with a
                   colour at opacity 0.05–0.29 (`Capsule().fill(x.opacity(0.15))`, `.background(x.opacity(0.12), in:
-                  Capsule())`). Native r2 status words have no capsule chrome: use `CYStatusChip(_:tone:)` (footnote
+                  Capsule())`, also split over lines: `.background(` / `Capsule()` / `.fill(x.opacity(0.16))`).
+                  Native r2 status words have no capsule chrome: use `CYStatusChip(_:tone:)` (footnote
                   `Label`, system tone colour) like its 249 call sites
   silent spinner  a bare `ProgressView()` stretched as the page / section loader (`.frame(maxWidth: .infinity` on the
                   same or the next line) outside App/DesignSystem: P10 "say what's happening in words, never a spinner alone".
@@ -206,6 +207,8 @@ STATUS_CAPSULE = 'status capsule'
 # One status word (CYStatusChip, no capsule): a capsule filled with a soft tint (opacity 0.05–0.29) is a per-page chip.
 STATUS_CAPSULE_SHAPE = re.compile(r'\bCapsule\s*\(|in:\s*\.capsule\b')
 STATUS_CAPSULE_TINT = re.compile(r'\.opacity\(\s*0?\.(?:0[5-9]|[12]\d?)\d*\s*\)')
+# Multi-line form: `.background(` on its own line, then `Capsule()` / `.fill(x.opacity(0.16))` on the next two.
+STATUS_CAPSULE_OPEN = re.compile(r'\.background\(\s*$')
 SILENT_SPINNER = 'silent spinner'
 # One loading pattern (P10): a page loader shows its words; `CYLoadingState` is the system ProgressView with a label.
 SILENT_SPINNER_PATTERN = re.compile(r'^\s*ProgressView\(\)\s*$')
@@ -690,6 +693,13 @@ def scan_file(rel, text):
             hits.append((number, STATUS_CAPSULE, code.strip()))
         if not design_system and rel != APP_ROOT and DS_TAB_BAR.search(code):
             hits.append((number, CUSTOM_TABS, code.strip()))
+    if not colour_exempt:
+        for index, (number, code) in enumerate(lines):
+            if not STATUS_CAPSULE_OPEN.search(code) or STATUS_CAPSULE_SHAPE.search(code):
+                continue
+            window = ' '.join(c for _, c in lines[index + 1:index + 3])
+            if STATUS_CAPSULE_SHAPE.search(window) and STATUS_CAPSULE_TINT.search(window) and 'strokeBorder' not in window:
+                hits.append((number, STATUS_CAPSULE, code.strip()))
     if not design_system:
         for index, (number, code) in enumerate(lines):
             if (SILENT_SPINNER_PATTERN.match(code) and index + 1 < len(lines) and SILENT_SPINNER_FRAME.match(lines[index + 1][1])) \
