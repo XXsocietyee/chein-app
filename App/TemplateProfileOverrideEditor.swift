@@ -113,7 +113,7 @@ import Combine
                             if let current = controller.form?.option, !config.options.contains(where: { $0.key == current }) { Text(verbatim: current).tag(current) }
                             ForEach(config.options) { option in Text(verbatim: option.label.isEmpty ? option.key : option.label).tag(option.key) }
                         }.accessibilityIdentifier("templateProfileOverride.option")
-                        TextField("templateProfileOverride.voice", text: controller.textBinding(.voice), axis: .vertical)
+                        TextField("templateProfileOverride.voice", text: controller.textBinding(.voice), prompt: Text("creator.mp.profile.override.voice.prompt"), axis: .vertical)
                             .accessibilityIdentifier("templateProfileOverride.voice")
                         Text("templateProfileOverride.voiceHint").cyText(.bodyCompact).foregroundStyle(.secondary)
                     }
