@@ -130,11 +130,21 @@ public enum TemplateCreatorSchema {
             a("options", [id(), t("label", 32, true).mp(prompt: "creator.mp.qa.option.prompt"), media("img"), t("alt", 120), t("fb", 120).mp(label: "creator.mp.qa.fb", prompt: "creator.mp.qa.fb.prompt"), b("correct"), effectList("effects")], 2, 4, identity: "id", count: 2)]
         case .scan: return [c("kind", ["TEXT", "VOICE", "IMAGE", "OVERLAY"], "TEXT"), t("reply", 200), media("audioUrl"), media("imageUrl"), media("overlayUrl"), n("overlayScale", 20, 100, 60), c("arMode", ["NONE", "PLANE", "MARKER"], "NONE"), media("markerUrl"), media("modelUrl"), xp(200)]
         case .album: return [a("images", [media("url", 1024, required: true), t("line", 40)], 1, 6)]
+        // MP temp/index.wxml:612-677 (标题 · 引导语 · 填写后添加头像 / 头像必填 · 问题 · 选项 · 最多几个字 · 咔哒).
         case .profile:
-            let option = [id("key"), t("label", 32, true), effectList("effects")]
-            let override = Field("override", .object([a("requires", condition, 1, 16), t("option", 64), t("voice", 120)]), .null)
-            return [t("title", 64), t("lead", 200), o("avatar", [b("enabled", true), b("required")]), a("questions", [t("key", 16, true, "name", pattern: "^[A-Za-z][A-Za-z0-9_]{0,15}$"), t("label", 40, true), c("kind", ["text", "pick"], "text"), n("maxLength", 1, 40, 12), b("required", true), a("options", option, 2, 6, identity: "key"), override], 1, 8, identity: "key", count: 1), xp()]
-        case .photoCheck: return [t("title", 64, true), c("mode", ["", "CARD"], ""), t("cardTitle", 64), c("cardStyle", ["", "foil", "plain"], "foil"), t("shotNote", 120), t("requirement", 60, true), media("frameUrl", 512), n("frameOpacity", 0, 100, 40), n("minConfidence", 0, 100, 60), n("maxTries", 1, 10, 3), c("fallback", ["retake", "pass"], "retake"), xp()]
+            let option = [id("key").mp(prompt: "creator.mp.profile.optionKey.prompt"), t("label", 32, true).mp(prompt: "creator.mp.profile.optionLabel.prompt"), effectList("effects")]
+            let override = Field("override", .object([a("requires", condition, 1, 16), t("option", 64).mp(label: "creator.mp.profile.override.option"),
+                t("voice", 120).mp(label: "creator.mp.profile.override.voice", prompt: "creator.mp.profile.override.voice.prompt")]), .null, labelKey: "creator.mp.profile.override")
+            let avatar = o("avatar", [b("enabled", true).mp(label: "creator.mp.profile.avatar.enabled"), b("required").mp(label: "creator.mp.profile.avatar.required")])
+            return [t("title", 64).mp(prompt: "creator.mp.profile.title.prompt"), t("lead", 200).mp(label: "creator.mp.profile.lead", prompt: "creator.mp.profile.lead.prompt"), avatar,
+                a("questions", [t("key", 16, true, "name", pattern: "^[A-Za-z][A-Za-z0-9_]{0,15}$").mp(prompt: "creator.mp.profile.questionKey.prompt"), t("label", 40, true).mp(prompt: "creator.mp.profile.questionLabel.prompt"),
+                    c("kind", ["text", "pick"], "text"), n("maxLength", 1, 40, 12).mp(label: "creator.mp.profile.maxLength"), b("required", true), a("options", option, 2, 6, identity: "key"), override], 1, 8, identity: "key", count: 1), xp()]
+        // MP temp/index.wxml:680-728 (标题 · 默认卡名 · 提示词 · 要拍到什么才算过 · 取景轮廓 · 轮廓浓淡 · 识别通过分 · 次数上限 · 次数用尽还没过).
+        case .photoCheck: return [t("title", 64, true).mp(prompt: "creator.mp.photoCheck.title.prompt"), c("mode", ["", "CARD"], ""), t("cardTitle", 64).mp(label: "creator.mp.photoCheck.cardTitle", prompt: "creator.mp.photoCheck.cardTitle.prompt"),
+            c("cardStyle", ["", "foil", "plain"], "foil"), t("shotNote", 120).mp(label: "creator.mp.photoCheck.shotNote", prompt: "creator.mp.photoCheck.shotNote.prompt"),
+            t("requirement", 60, true).mp(label: "creator.mp.photoCheck.requirement", prompt: "creator.mp.photoCheck.requirement.prompt"), media("frameUrl", 512).mp(label: "creator.mp.photoCheck.frameUrl"),
+            n("frameOpacity", 0, 100, 40).mp(label: "creator.mp.photoCheck.frameOpacity"), n("minConfidence", 0, 100, 60).mp(label: "creator.mp.photoCheck.minConfidence"),
+            n("maxTries", 1, 10, 3).mp(label: "creator.mp.photoCheck.maxTries"), c("fallback", ["retake", "pass"], "retake").mp(label: "creator.mp.photoCheck.fallback"), xp()]
         case .check: return [id("checkId"), t("skill", 200), c("tier", ["easy", "medium", "hard"], "medium"), t("successText", 200), t("failText", 200), effectList("successEffects"), effectList("failEffects"), effectList("critEffects"), effectList("fumbleEffects"), a("advantageIf", condition, 0, 16), a("disadvantageIf", condition, 0, 16), a("mods", [o("when", condition), n("value", -99, 99, 1), t("label", 200)], 0, 16), t("failCostTag", 64)]
         case .note: return [t("title", 64, true), t("prompt", 120, true), n("maxLength", 1, 40, 40), n("showPrevious", 0, 5, 3), s("presets", 0, 6, 40), xp()]
         case .typeIn: return [t("title", 64, true), t("target", 40, true), n("seconds", 3, 120, 10), b("caseSensitive"), n("tries", 0, 10, 0), xp(), b("terminalSkin")]
