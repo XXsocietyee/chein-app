@@ -846,3 +846,13 @@ Half split at run start (open rows in file order): 1 `CharacterCardReadbackView`
 | same, "Refresh medals" / 刷新勋章 link row under the medal list | `App/ProfileSelfMedalsSection.swift` | — | — | **Not done.** P30 asks for pull-to-refresh instead of a refresh row (as for Posts at 05:35). The button is pinned by `Tests/ContractChecks/test_profile_self_medals.py::test_refresh_and_empty_available` and `ProfileSelfMedalsFlowTests.testSuccessfulEmptyRefreshReplacesOldMedals` (taps `profile.selfMedals.refresh`); moving it to `.refreshable` on the public-profile list needs both tests rewritten. Next A run (it is the first open row after 1–2 blocked). |
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**, `test_profile_self_medals.py` OK. **Half done**; A half rows 1–2 still blocked.
+
+## Continue 57 (11-28, hourly run)
+
+Merged `origin/ui/combined-r7` (c0c30b746). Brief: no mp-mine coordinator rows after 20:40 (21:30 = roam / home, 22:30 = club / states); Contract cleanup table has no [mp-mine] row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows; no `cursor-k60-a*` receipts exist. Sweep unchanged (build c6cb00e69, already checked in continue 56).
+
+B lane run 10 (`bdaf9d974`): continue 56 "Refresh medals / 刷新勋章 link row" **done (B lane)** (pull-down via `refreshTrigger`, no refresh row).
+
+Half split at run start (open rows in file order): 1 `CharacterCardReadbackView` byte pin (pin owner) · 2 `pass-unlock` rest (`MPCommerceGate.purchasesEnabled` false) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule. Coordinator: unblock row 1 or 2, or post new mp-mine sweep rows (re-sweep `d2-me` and `e4-self-medals` once B runs 9–10 are merged).
