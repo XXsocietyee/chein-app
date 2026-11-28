@@ -1,0 +1,323 @@
+# pages/publish/temp/index
+
+Title: (no navigation title)
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- 创建节点玩法 · 关卡编辑器(玻璃拟态重做)
+- 视觉照设计稿 docs/design/城市解谜玩法创建.dc.html;数据接真实系统
+- ============ 顶部导航 ============
+- ============ 编辑态 ============
+- ============ 玩法模块 ============
+- 完成方式缺失提示
+- ======= 完成方式(核心) =======
+- 玩法:标题在卡外(不标星、不挂「核心」),卡里只放所选玩法与形式/怎么出现;玩法自己的设置拆成下面几张卡
+- 2026-10-22 主人定稿 HTML 原型：选择玩法改为半屏标签弹层，左右滑动
+- R5：参与方式（扫码是参与方式，不是玩法）。与玩法互不占位。
+- 参与方式:扫码参与 / 直接参与 / 定位到达(原下拉选项);扫码时「扫完回复」单独一个开关,打开才编辑回复
+- 照原型:开关打开就是一行回复,不再先选「回复方式」;老模板里的语音 / 图片回复照旧点进去配
+- 认得出字段的缺项(题干 / 正确答案 / 选项)红字落在那个字段下面,这里只报其余的
+- 推理类三段:校验错当场说清楚,不必等到点保存(见 data.gameConfigError)
+- 正确答案是**单选**:点圆圈设为正确答案。用开关的话会出现「把答案关掉」这种无意义状态
+- 画框按原图比例不裁,标点量这个框:玩家台面也按原图比例收框,两边是同一把尺
+- UG-02 r2:选项图与文案并排一行;图片说明默认取选项文案,不另设一栏
+- UG-03 r2:人物卡 = 头像与姓名/身份同一行;证词整行写,解锁线索在它下面
+- 咔哒:本局某个状态够了,玩家选什么都被改写成作者定的那一项
+- 结果合同:这一关能产出哪些路线结果。跟着选中的玩法走,所以排在配置后面
+- 文字问答
+- 选项问答
+- 选项媒体:配了就显示缩略图/已配标记,没配是两个轻量的加号
+- 题干附件:文字作答与选项问答共用一段,别在两张卡里各写一份(改一处漏一处)
+
+## Actions
+- `confirmRemoveModule`
+- `openR5GameSheet`
+- `toggleScanReply`
+- `openScanSheet`
+- `removeRandomItem`
+- `addRandomItem`
+- `removeAdvancedRow`
+- `pickCorrectPicture`
+- `addAdvancedRow`
+- `placeHotspot`
+- `armHotspot`
+- `removeSegment`
+- `qzHangmanForm`
+- `qzAliasDel`
+- `qzAliasAdd`
+- `toggleQaJudge`
+- `qzOptionImgDel`
+- `qzOptionImg`
+- `tapQaFbImg`
+- `removeQaFbImg`
+- `addQaFbImg`
+- `toggleOptionMemo`
+- `onOptionTrust`
+- `pickCorrectQaOption`
+- `qzAccusationToggle`
+- `qzSuspectAvatar`
+- `qzTestimonyDel`
+- `qzTestimonyAdd`
+- `qzBoardDel`
+- `qzBoardImg`
+- `qzEarlyToggle`
+- `qzHangmanCell`
+- `qzHangmanDelAlias`
+- `qzHangmanAddAlias`
+- `qzHangmanCase`
+- `onAdvancedSubToggle`
+- `onCompassCapture`
+- `removeSortItem`
+- `addSortItem`
+- `removeMatchPair`
+- `addMatchPair`
+- `removeClassifyBin`
+- `addClassifyBin`
+- `removeClassifyItem`
+- `addClassifyItem`
+- `removeProfileQuestion`
+- `removeProfileOption`
+- `removeEffectRow`
+- `saveEffectResource`
+- `closeEffectResource`
+- `addEffectRow`
+- `addProfileOption`
+- `toggleProfileKaccha`
+- `addProfileQuestion`
+- `clearPhotoFrame`
+- `uploadPhotoFrame`
+- `onAdvancedField`
+- `retryCheckCtx`
+- `toggleCheckRow`
+- `goD20Settings`
+- `pickCheckSkill`
+- `pickCheckTierSeg`
+- `stepModThreshold`
+- `pickModMode`
+- `stepModAmount`
+- `pickModAttr`
+- `removeMod`
+- `openCheckSheet`
+- `toggleBargain`
+- `pickBargainBonus`
+- `stepPrice`
+- `removePrice`
+- `toggleLuck`
+- `onLuckPick`
+- `toggleHpLadder`
+- `removeAlbumImage`
+- `chooseAlbumImage`
+- `removeNotePreset`
+- `addNotePreset`
+- `onAdvancedToggle`
+- `removeBlindOption`
+- `setBlindAnswer`
+- `addBlindOption`
+- `removeDailyPoem`
+- `addDailyPoem`
+- `toggleRelax`
+- `tryCurrentGame`
+- `pickCorrectOption`
+- `deleteOption`
+- `uploadOptionImg`
+- `uploadOptionAudio`
+- `clearOptionMedia`
+- `addChoiceOption`
+- `clearQuestionImg`
+- `uploadQuestionImg`
+- `clearQuestionAudio`
+- `uploadQuestionAudio`
+- `toggleOutcomeFeedback`
+- `removeOutcomeImage`
+- `uploadOutcomeImage`
+- `openAfterSheet`
+- `removeBranchStep`
+- `toggleBranchTerminal`
+- `removeBranchOption`
+- `addBranchOption`
+- `addBranchStep`
+- `removeStoryBeat`
+- `removeStoryBeatImg`
+- `uploadStoryBeatImg`
+- `addStoryBeat`
+- `removeRuleStep`
+- `addRuleStep`
+- `uploadPic`
+- `clearCover`
+- `openVenueSheet`
+- `removeCategory`
+- `navigateToCategorySelect`
+- `toggleAdvancedGroup`
+- `onHintEnabledChange`
+- `qzHintToggle`
+- `qzHintDel`
+- `qzHintImg`
+- `qzHintAdd`
+- `onToggleCoupon`
+- `onToggleText`
+- `onToggleMedal`
+- `uploadMedal`
+- `clearMedal`
+- `openR5ToolSheet`
+- `openVoiceSheet`
+- `openMusicSheet`
+- `openToolPicker`
+- `openAddSheet`
+- `saveDraft`
+- `openPreview`
+- `publishGame`
+- `onPvContinue`
+- `closePreview`
+- `pvNext`
+- `onPvSelectChoice`
+- `pvUseHint`
+- `pvSubmitChallenge`
+- `pvPrev`
+- `cgDismiss`
+- `closeAddSheet`
+- `addModule`
+- `confirmR5GameSheet`
+- `jumpR5GameGroup`
+- `pickR5GameTag`
+- `previewGameFromSheet`
+- `closeToolPicker`
+- `pickToolTag`
+- `closeVoiceSheet`
+- `onPreviewAudio`
+- `clearAudio`
+- `uploadAudio`
+- `removeVoiceTool`
+- `saveMusicSheet`
+- `clearMusicAudio`
+- `uploadMusicAudio`
+- `toggleMusicLoop`
+- `removeMusicTool`
+- `saveScanSheet`
+- `clearScanModel`
+- `uploadScanModel`
+- `saveR5ToolSheet`
+- `removeR5Tool`
+- `toggleCheckKind`
+- `pickCheckName`
+- `closeAfterAdd`
+- `toggleAfterAddKind`
+- `pickAfterAddName`
+- `saveAfterSheet`
+- `removeAfterImage`
+- `uploadAfterImage`
+- `toggleAfterRow`
+- `stepAfterRow`
+- `removeAfterRowInline`
+- `addAfterCost`
+- `confirmAfterNewValue`
+- `openAfterNewValue`
+- `pickAfterEffectOp`
+- `openAfterAdd`
+- `pickAfterNextRow`
+- `updateToolField`
+- `removeCostGroup`
+- `removeCostRow`
+- `addCostRow`
+- `addCostGroup`
+- `removeClueRow`
+- `updateClueRow`
+- `addClueRow`
+- `removeVotePlan`
+- `removeVoteMaterial`
+- `addVoteMaterial`
+- `removePlanClue`
+- `addPlanClue`
+- `addVotePlan`
+- `onPickerSheetSelect`
+
+## State branches
+-  not (previewVisible  and  pvKit  and  pvStepKey === 'challenge')
+- creatorLoginRequired
+- supportMatrixLoading
+- supportMatrixLoadError
+- errors.finish
+-  mod.key === 'finish'
+- not gameKey
+- gameKey not == 'bingo'  and  gameKey not == 'album'
+- r5Editor.participation === 'scan'
+- advanced.scan.kind not == 'NONE'
+- advanced.scan.kind === 'TEXT'
+-  mod.key === 'finish'  and  gameKey
+- r5PanelError
+- supportError  or  advancedConfigError  or  (errors.advanced  and  not advancedErrorField)
+- gameKey === 'bingo'
+- gameConfigError
+- advanced.random.enabled
+- gameSection === 'steps'
+- gameSection === 'estimate'
+- not formData.originalTemplateId
+- gameSection === 'pricePair'
+- item.correct
+- gameSection === 'hiddenObject'
+- advanced.hiddenObject.imageUrl
+- item.x >= 0  and  item.y >= 0
+- gameSection === 'qa'  or  segmentOn.qa
+- segmentOn.qa
+- errors.advanced  and  advancedErrorField === 'qa.title'
+- advanced.qa.mode === 'SHOT'
+- advanced.qa.mode === 'TYPE'
+
+## List fields
+- `id`, `label`, `weight`, `content`, `name`, `imageUrl`, `correct`, `img`, `fb`, `fbImgs`, `i`, `ch`, `key`, `on`, `url`, `line`, `message`, `path`, `disabled`, `displayValue`, `categoryName`, `placeholder`, `section`, `field`, `typeIndex`, `points`, `payload`, `error`, `summary`, `active`
+
+## Visible copy
+- {{ previewVisible ? '玩家视角预览' : '编辑玩法模板' }}
+- 登录后编辑玩法模板
+- 还没有添加玩法模块
+- 正在读取玩法支持范围
+- 玩法
+- 移除
+- 选择玩法
+- 选择
+- 更换
+- 呈现方式
+- 参与方式
+- 扫完回复
+- 配置
+- 玩法设置
+- 九宫格在主题编辑页配置
+- 这副卡叫什么
+- 每局抽取数量
+- 添加卡片
+- 目标步数
+- 小标题
+- 题干
+- 单位
+- 量程下限
+- 量程上限
+- 正确答案
+- 容差
+- 揭晓文字
+- 题目
+- 添加一张
+- 标题
+- 提示
+- 场景图地址
+- 在图上点出每个目标
+- 先填上面的场景图地址，再回来标位置
+- 添加目标
+- 问答
+- 题目
+- 前置说明
+- 补充说明
+- 逐字猜词
+
+## Navigation
+- switchTab /pages/template/index
+- reLaunch /subpackageA/pages/myproject/index
+- redirectTo /pages/templatedetail/templatedetail
+
+## API
+- /api/merchant/access/me
+- /api/common/dict
+- /api/template/draft
+- /api/merchant/city-node/template/submit
+- /api/template/publish
+- /api/template/author-myinfo
+- /api/template/author-info
