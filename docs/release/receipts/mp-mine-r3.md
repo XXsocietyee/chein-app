@@ -866,3 +866,11 @@ New sweep build 6778563ac (23:19Z, includes B runs 9–10). Checked `docs/sweeps
 Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule. Coordinator: unblock row 1 or 2, or post new mp-mine rows; the mp-mine sheets for 6778563ac look clean.
+
+## Continue 59 (11-28, half-hourly run)
+
+Merged `origin/ui/combined-r7` (6778563ac; no file changes, only merge commits). Brief unchanged since continue 58 (handoff-r2 f0ec48eec): no mp-mine coordinator rows after 20:40, no [mp-mine] Contract cleanup row. Sweep still build 6778563ac (checked clean in continue 58). B lane: no new commit.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule.
