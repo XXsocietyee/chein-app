@@ -482,6 +482,7 @@ Merged `origin/ui/combined-r7` (8dccab524, fast-forward). Sweep index still buil
 | # | MP page → native view | Problem in English | Fix | Status |
 |---|---|---|---|---|
 | 155 | `pages/publish/temp/index.wxml:412-414` 竞猜 当天截止（点）/ 第几天揭晓 / 揭晓时间（点） (MP order unchanged) → `Core/TemplateCreatorSchema.swift:125-126` | "Closes today at (hour)", "Reveal on day" (the value is a day offset: MP `PREDICT_DAY_LABEL` 0 = 当天, 1 = 明天), "Reveal time (hour)" | en → "Closes at (hour, same day)", "Reveal after (days)", "Reveal at (hour)"; catalog + `docs/port/strings/mp-r3-publish-b.json`; the other 45 `creator.mp.*` values read well; zh unchanged | Done |
+| 156 | `subpackageRoam/citystamp/index` (MP order unchanged; `index.js:439`, `index.wxml:88,134`) → `App/RoamSubpageParityViews.swift:636-641`, `App/NativeR2/FreeExplore/NativeStampCaptureView.swift:251` (`en-e5b-stamp`, build 620ee83b0) | Exchange copy read as a literal translation: button "Take it and go", hint "Take it and go · your line is already waiting for the next person", empty hint "Your line is in the mailbox. It waits for the next person to exchange." | en → "Keep it and go", "Keep it and go. Your line is now waiting for the next visitor.", "Your line is in. It’s waiting for the next visitor to swap." (catalog; no fragment or test pins these values; the UI test uses the identifier); zh unchanged. Also looked at `mp-activity` / `mp-roam` / `mp-nav` `sheet-en.jpg`: rest reads correctly; ticket-stub "NO. 0902" is a verbatim stub number in both languages, left | Done |
 
 ## Not done
 
