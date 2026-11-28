@@ -102,4 +102,21 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(row.first { $0.id == "value" }?.labelKey, "creator.mp.check.mods.value")
         XCTAssertEqual(field(.check, "failCostTag")?.labelKey, "creator.field.failCostTag")
     }
+
+    /// MP temp/index.wxml:870-914 (照片 · 留言 · 打字); wire keys and order unchanged.
+    func testAlbumNoteAndTypeInUseMPCopy() throws {
+        let images = try XCTUnwrap(field(.album, "images"))
+        XCTAssertEqual(images.labelKey, "creator.mp.album.images")
+        guard case .rows(let photo, let min, let max, _) = images.kind else { return XCTFail("images are rows") }
+        XCTAssertEqual([min, max], [1, 6])
+        XCTAssertEqual(photo.first { $0.id == "line" }?.promptKey, "creator.mp.album.line.prompt")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.note).map(\.id), ["title", "prompt", "maxLength", "showPrevious", "presets", "xp"])
+        XCTAssertEqual(field(.note, "prompt")?.promptKey, "creator.mp.note.prompt.prompt")
+        XCTAssertEqual(field(.note, "showPrevious")?.labelKey, "creator.mp.note.showPrevious")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.typeIn).map(\.id), ["title", "target", "seconds", "caseSensitive", "tries", "xp", "terminalSkin"])
+        XCTAssertEqual(field(.typeIn, "target")?.labelKey, "creator.mp.typeIn.target")
+        XCTAssertEqual(field(.typeIn, "target")?.promptKey, "creator.mp.typeIn.target.prompt")
+        XCTAssertEqual(field(.typeIn, "terminalSkin")?.labelKey, "creator.mp.typeIn.terminalSkin")
+        XCTAssertEqual(field(.typeIn, "caseSensitive")?.labelKey, "creator.field.caseSensitive")
+    }
 }
