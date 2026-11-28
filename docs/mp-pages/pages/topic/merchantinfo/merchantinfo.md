@@ -1,0 +1,193 @@
+# pages/topic/merchantinfo/merchantinfo
+
+Title: (no navigation title)
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- ============ 我的参与视图（从商家首页"我的参与"卡片进入） ============
+- ============ 品牌浏览视图（从品牌招募广场进入，看主题详情后报名） ============
+- P1-2:封面图挂掉(后台留了 example.com 占位假图)时整屏空白,这里给带主题名的兜底占位
+- 加载中(imgUrl 还没回来)不该说"不可用",只有 binderror 真触发才说
+- P0-3:还不是商家 ⇒ 入驻入口(带着主题 / 位置去入驻页),不是报错或空态
+- M-29:刚配完的节点在审核中,上面已写「待审核」,不再补一句「审核通过后可配置」
+- 主题弹窗
+- 主题产品类型已确定报名目标，商家不能在这里切换模式。
+- 经典定向：节点仍是报名目标，模板只用于展示该节点玩法。
+- 报名模式说明
+- 走查 v2 R09:分润明细弹在工作台上(不离开主题)
+- 档位:每个合作方开售时定死的条款,只读展示
+- F10(FE-G13/14):作者自己承接一个位置 = 填一张权益卡。核销由作者本人扫玩家核销码。
+- 危险动作三段式确认:文案来自 utils/danger-actions.js,页面只给 key
+- 同一个 #dc 现在承两条不可逆写(撤回申请 / 结束本章),按 e.detail.key 分流
+
+## Actions
+- `scrollToSecond`
+- `goTemplateDetail`: opens navigateTo /pages/templatedetail/templatedetail
+- `previewGuideImage`
+- `goMerchantJoin`: opens navigateTo /pages/merchant/apply/index
+- `bmClick2`
+- `onAddressTap`
+- `openNodeNpcForm`
+- `openChapterNodeForm`
+- `openChapterOfferForm`
+- `respondChapterInvitation`: calls /api/merchant/chapter-application/invite/respond
+- `withdrawChapterApplication`
+- `adjustChapterOfferQuota`: calls /api/coop/offer/quota; says 调名额
+- `toggleChapterOfferSale`: calls /api/coop/offer/sale-pause
+- `openChapterOfferTerms`: calls /api/coop/offer/display-terms
+- `withdrawChapterOffer`: calls /api/coop/offer/withdraw; says 填写退出原因 / 确认退出供给？ / 必选章节退出后会暂停新增报名；原订单和履约记录保留，由主办处理补位或取消退款。\n退出原因：
+- `reconfirmCircleSupply`: calls /api/coop/offer/circle-supply/reconfirm-current
+- `pauseCircleSupply`: calls /api/coop/offer/circle-supply/pause; says 暂停这份供给？ / 暂停后不会再进入新的圈层探索；历史记录不会删除。
+- `davidClick`
+- `selectNode`
+- `goSettlement`
+- `goAllEarnings`: opens navigateTo /subpackageA/pages/assetcenter/earnings/index
+- `submitSelfSupply`
+
+## State branches
+-  missingParam
+-  projectReadAuth === 'login'
+-  fromMerchantJoin
+- browseLoadError
+-  info.imgUrl  and  not coverFailed
+- not info.name
+-  coverFailed
+-  not info.imgUrl  or  coverFailed
+-  info.subtitle  or  info.description
+- not browseLoadError
+- img.first(info.imgArr)  and  not detailCoverFailed
+-  info.name
+- statBar.length
+- index > 0
+- item.starList.length
+- activeTab === 'detail'
+- joinCheckError
+- info.subtitle  and  info.subtitle not == 'null'
+- hasNodeTemplates
+-  node.cmsMemberTemplate
+-  node.cmsMemberTemplate.imgUrl
+- (info.description  and  info.description not == 'null')  or  info.contentIncludes.length
+- info.description  and  info.description not == 'null'
+- info.contentIncludes.length
+- chapter.hasMeta
+- chapter.metaTime
+- chapter.metaPlace
+- chapter.metaPlay
+- part.type === 'text'
+- part.title
+
+## List fields
+- `categoryName`, `label`, `value`, `starList`, `sub`, `tier`, `flex`, `color`, `rateText`, `amount`, `state`, `time`
+
+## Visible copy
+- 登录后查看主题
+- 当前身份不能查看
+- 加载失败
+- 报名状态未确认
+- 暂无任务向导
+- 选择承接节点
+- 路线模式介绍
+- 分润明细
+- 分润明细没读到
+- 自己承接 {{selfSupplySheet.nodeName}}
+- 有效期至
+- 封面图暂不可用
+- 节点介绍
+- 主题介绍
+- 活动内容
+- 我在这条路线上的承接
+- 我的节点
+- 未填地址
+- 节点NPC
+- 审核通过后可配置节点内容
+- 我的承接申请
+- 申请承接其他章节
+- 票款由主办方收取；店铺如需结算，请联系主办方线下处理
+- 配置节点
+- 填写实际供给
+- 接受邀请
+- · 已暂停新售
+- 调名额
+- 改说明
+- 退出供给
+- 实际供给待审核
+- 供给无变化，重新确认
+- 暂停供给
+- 承接方式
+- 选择节点
+- 报名
+- 自由探索模式
+- 灵活安排时间
+- 城市定向模式
+- 固定时间出发
+
+## Navigation
+- reLaunch /pages/merchant/index/index
+- navigateTo /pages/templatedetail/templatedetail
+- navigateTo /pages/topic/index/index
+- navigateTo /pages/merchant/apply/index
+- navigateTo /pages/merchant/decor/index
+- navigateTo /pages/topic/merchantapply/index
+- navigateTo /pages/merchant/relation/index
+- navigateTo /pages/coop/invite/index
+- navigateTo /pages/club/notify/index
+- navigateTo /subpackageB/pages/im/chat/index
+- navigateTo /pages/coop/nearby/index
+- navigateTo /pages/publish/fabu/index
+- navigateTo /pages/coop/list/index
+- navigateTo /subpackageA/pages/assetcenter/earnings/index
+- navigateTo /pages/merchant/decor/perks/index
+- navigateTo /pages/merchant/game-node/index
+- navigateTo /pages/club/enroll/index
+- navigateTo /pages/merchant/ledger/index
+- navigateTo /pages/coop/settlement-detail/index
+- navigateTo /pages/shezhi/shezhi
+
+## API
+- /api/topic/info-to-merchant
+- /api/topic/info-to-user
+- /api/topic/merchant-recruitment-chapters
+- /api/merchant/chapter-application/mine
+- /api/coop/offer/withdraw
+- /api/coop/offer/quota
+- /api/coop/offer/sale-pause
+- /api/coop/offer/circle-supply/reconfirm-current
+- /api/coop/offer/circle-supply/pause
+- /api/merchant/chapter-node/mine
+- /api/registration/merchant/select
+- /api/merchant/chapter-application/apply
+- /api/coop/offer/display-terms
+- /api/merchant/chapter-application/invite/respond
+- /api/merchant/chapter-application/invite/revoke
+- /api/merchant/chapter-application/offer/remove
+- /api/merchant/chapter-application/withdraw
+- /api/coop/offer/enroll
+- /api/merchant/chapter-node/submit
+- /api/registration/merchant/info
+- /api/project/home
+- /api/merchant/chapter-application/owner-list
+- /api/merchant/chapter-node/pending
+- /api/merchant/chapter-application/audit
+- /api/merchant/chapter-node/audit
+- /api/merchant/upcoming-runs
+- /api/merchant/clubs
+- /api/project/players
+- /api/coop/candidates/received
+- /api/coop/candidates/confirm
+- /api/merchant/crm/broadcast/preview
+- /api/merchant/crm/broadcast
+- /api/coop/contact
+- /api/circle-theme/instance/review
+- /api/circle-theme/instance/configure
+- /api/coop/finance
+- /api/topic/pricing/preview
+- /api/club/detail
+- /api/merchant/public-detail
+- /api/game/session/merchant/entries
+- /api/topic/chapter/recruit
+- /api/topic/publish-draft
+- /api/topic/chapter/finish
+- /api/merchant/chapter-node/poster-code
+- /api/topic/host-qrcode
+- /api/registration/merchant/cancel

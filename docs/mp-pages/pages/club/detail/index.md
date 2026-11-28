@@ -1,0 +1,240 @@
+# pages/club/detail/index
+
+Title: 俱乐部
+
+Source files: the page wxml, js, and json. Hosts, keys, and user data are omitted.
+
+## Sections
+- 2026-10-27 M-24 owner:商家看俱乐部页用浅色(商家永远浅色),玩家仍是深色。
+- 不存在/加载失败
+- 加载失败/不存在保持空白
+- PR10 F-W1-12:未登录(无会话 / 401)不是加载失败,给登录引导
+- 封面 Hero + Logo(完整露出,不被裁切)
+- 「退出」全仓只有这一个入口,删了成员就没路退。
+- 同页视图：owner 多第四个「管理」，但默认仍由身份落帖子/概览。
+- 帖子流(默认展示)
+- 2026-10-29 V-04 业主:第一枚是图片图标,不是空线框方块
+- F0098:被引对象当前不可见 ⇒ 只给中性标签,不显示标题封面,也不猜是删了还是转私密
+- 转发条目的原帖可能在别的俱乐部:本俱乐部的编辑/置顶/删除不作用在它上面
+- E-09:失败不能渲染成「还没有帖子」——错误态给重试,空态只在成功且真的为空时出
+- 1121:首读帖文期间给骨架,别先空着再整列弹出
+- 活动(城市路线)
+- 三列只出真算得出来的:某一格为空就整格不出,不用 0 冒充
+- CP-03:首载骨架占位,刷新时保留快照(见 loadTopics)
+- 概览
+- N2 俱乐部勋章只读入口:/api/club/badge/list 需登录,所以只给已加入成员与主理人;游客不显示。
+- 第十二轮 k2(业主 2026-11-05):游客也看成员与贡献榜(公开投影),不再整段换成「登录后查看」。
+- CU-C-61:邀请成员 = 把俱乐部转发给好友,同样只能靠原生转发按钮。
+- 横向头像条(23:18):4 位真人 + 第 5 位「+N」溢出位
+- Locked(25:2):未加入时成员名单不铺开
+- 成员管理列表:Figma 没画,但逐人举报 / 角色 / 团码入口都挂在这里,保留。
+- LbHead(23:39):稿把三档排序从 chip tabs 收成右侧一个「综合 ▾」
+
+## Actions
+- `onSettings`
+- `onQuit`
+- `openComposer`
+- `onEditPost`
+- `onTogglePin`: calls /api/club/post/pin
+- `onViewPostHistory`: calls /api/club/post/history
+- `onDeletePost`
+- `onReportPost`: calls /api/club/post/report; says 举报动态 / 确认举报？平台将尽快处理。
+- `onDeleteComment`
+- `onReportComment`: calls /api/club/post/comment/report; says 举报评论 / 确认举报？平台将尽快处理。
+- `onCommentSubmit`: calls /api/club/post/comment/create
+- `goTopic`
+- `onMerchantUndertake`: opens navigateTo /pages/topic/merchantinfo/merchantinfo
+- `showGroupCode`
+- `onEventMore`
+- `onCreateTeam`: opens navigateTo /pages/publish/fabu/index
+- `goClubBadges`: opens navigateTo /pages/club/badges/index
+- `goMemberProfile`: opens navigateTo /pages/userinfo/userinfo, navigateTo /pages/club/customer-detail/index
+- `reportClubMember`: opens navigateTo /pages/club/governance/index
+- `onRankSortTap`
+- `goClubAppeal`: opens navigateTo /pages/club/governance/index
+- `reportClub`: opens navigateTo /pages/club/governance/index
+- `onClubScan`
+- `onClubGroupCode`
+- `goClubFinance`: opens navigateTo /pages/club/settlement/index
+- `onOwnerPrimary`
+- `onOpenClubSession`: opens navigateTo /pages/club/event-ops/index
+- `goManageTopic`: opens navigateTo /pages/club/topic-detail/index
+- `goGameDirector`: calls /api/topic/info-to-user
+- `openActivityTools`: calls /api/topic/info-to-user
+- `toggleManageSection`
+- `stopShareBubble`
+- `goCoopList`: opens navigateTo /pages/coop/list/index
+- `applyCoopPool`: calls /api/coop/pool/apply; says 申请带队「
+- `goCoopSent`: opens navigateTo /pages/coop/list/index
+- `goCooperation`: opens navigateTo /pages/coop/list/index
+- `onPickPostRef`
+- `goCustomers`: opens navigateTo /pages/club/customers/index
+- `goEnroll`: opens navigateTo /pages/club/enroll/index
+- `goEventOps`: opens navigateTo /pages/club/event-ops/index
+- `toggleSettingsPanel`
+- `onClubAiOpen`
+- `goJoinRequests`: opens navigateTo /pages/club/join-requests/index
+- `goMemberRoles`: opens navigateTo /pages/club/roles/index
+- `goMemberGovernance`: opens navigateTo /pages/club/governance/index
+- `removeMember`
+- `goClubRoles`: opens navigateTo /pages/club/roles/index
+- `goClubGovernance`: opens navigateTo /pages/club/governance/index
+- `goClubNotify`: opens navigateTo /pages/club/notify/index
+- `togglePublicVisible`: calls /api/club/open-settings/public-visible
+- `toggleMerchantCoop`: calls /api/club/open-settings/merchant-coop
+- `toggleMemberPost`: calls /api/club/open-settings/member-post
+- `editWelcomeNote`: says 入会欢迎语
+- `openClubEdit`
+- `onPickOwnerClub`
+- `submitPostEdit`: calls /api/club/post/update
+- `onClubAiChip`
+- `onClubAiCancel`
+- `onClubAiGenerate`: calls /api/ai/club/design
+- `onAddressTap`
+- `onClubAiCopy`
+- `onClubAiAdopt`: opens navigateTo /pages/publish/fabu/index; says 方案已带到发布页 / 标题、简介和节点已回填。封面图和活动分类 AI 给不了，需要你手动补齐后才能发布。
+- `onGroupCodeSelectActivity`
+- `onDirectorActivitySelect`
+- `onChoiceSheetSelect`
+- `onJoin`: says 申请加入 / 给主理人说一句吧，比如你是谁、想跟哪种局（必填，60 字内）。
+- `closeWelcome`
+- `welcomeGoEvents`
+
+## State branches
+- not (groupCodeVisible  and  groupCodeState not == 'selecting')
+- club  and  (club.isOwner  or  canUseManageTab)
+- notFound
+- club.cover
+- club
+- club.isJoined  and  not club.isOwner
+- not club.isJoined  and  not club.isOwner  and  club.myJoinStatus === 2  and  club.myJoinReviewReason
+- activeTab === 'posts'
+- canSeeMembers  and  (club.memberPostAllowed not = 0  or  club.isOwner  or  club.viewerIsAdmin  or  canModerateContent)
+- posts.length
+- item.refUnavailable
+- not item.isRepostItem
+- (myMemberId  and  item.authorMemberId == myMemberId)  or  (canModerateContent  and  item.type == 2)
+- canModerateContent  and  item.type == 2
+- item.version > 0
+- canModerateContent  or  (myMemberId  and  item.authorMemberId == myMemberId)
+- item.authorMemberId not = myMemberId
+- openCommentPost === item.id
+- canModerateContent  or  (myMemberId  and  cm.memberId == myMemberId)
+- cm.memberId not = myMemberId
+- commentsError
+- canSeeMembers
+- item.signupText  or  item.stationText  or  item.mileageText
+- item.signupText
+- item.stationText
+- item.mileageText
+- merchantUndertake  or  canManage  or  canReport
+- merchantUndertake
+- canManage
+- canReport
+
+## List fields
+- `feedKey`, `refUnavailable`, `id`, `statusTone`, `tagText`, `name`, `categoryText`, `signupText`, `stationText`, `mileageText`, `memberId`, `avatar`, `roleTone`, `role`, `isOwner`, `levelId`, `joinTime`, `gap`, `rank`, `isMe`, `durationText`, `primaryText`, `completed`, `participants`, `completionRateText`, `gameModuleEnabled`, `topicId`, `coverImage`, `capacity`, `locationLat`, `locationLng`, `chargeType`, `coopOpen`, `stateText`, `merchantNick`, `subtitle`, `deadlineText`, `canApply`, `applyId`, `statusText`, `partnerName`, `timeText`, `topicText`, `statusClass`, `subText`, `versionText`, `address`, `latitude`, `longitude`, `merchantName`, `key`, `label`, `icon`, `title`, `sub`
+
+## Visible copy
+- 登录后查看俱乐部
+- 评论加载失败
+- 还没有评论，来抢沙发
+- 帖文加载失败
+- 暂无帖文
+- 暂时俱乐部还没有活动
+- 活动列表加载失败
+- 成员列表加载失败
+- 网络连接失败
+- 暂无成员
+- 加入俱乐部后可查看成员
+- 榜单加载失败
+- 数据看板加载失败
+- 还没有可统计的项目数据
+- 项目列表加载失败
+- 还没有项目
+- 暂无分配给你的项目
+- 期次加载失败
+- 商家列表加载失败
+- {{merchantKeyword ? '没有匹配的商家，换个关键词试试' : '还没有开放对接的商家'}}
+- 暂不能看可对接的活动
+- 合作池加载失败
+- 暂无开放承接的主题
+- 合作消息加载失败
+- 暂无合作邀约
+- 邀约反馈加载失败
+- 还没有发出邀约
+- 带上一次游玩记录
+- 游玩记录加载失败
+- 还没有可以带的记录
+- 俱乐部设置
+- 开关没有保存成功
+- 欢迎语没有保存成功
+- 选择要管理的俱乐部
+- 编辑动态
+- 放弃本轮修改
+- 编辑历史
+- 暂无编辑记录
+- AI 策划活动
+- 方案没能生成
+
+## Navigation
+- switchTab /pages/talent/list/index
+- navigateTo /pages/coop/list/index
+- navigateTo /pages/club/customers/index
+- navigateTo /pages/club/enroll/index
+- navigateTo /pages/club/event-ops/index
+- navigateTo /pages/club/settlement/index
+- navigateTo /pages/club/notify/index
+- navigateTo /pages/publish/fabu/index
+- navigateTo /pages/userinfo/userinfo
+- navigateTo /pages/club/customer-detail/index
+- navigateTo /pages/club/join-requests/index
+- navigateTo /pages/club/badges/index
+- navigateTo /pages/club/roles/index
+- navigateTo /pages/club/governance/index
+- navigateTo /pages/topic/merchantinfo/merchantinfo
+- navigateTo /pages/play/index
+- navigateTo /pages/topic/index/index
+- navigateTo /pages/club/topic-detail/index
+
+## API
+- /api/club/my
+- /api/club/merchants
+- /api/topic/info-to-user
+- /api/stats/club
+- /api/club-compensation/editions
+- /api/club-compensation/editions/empty-reason
+- /api/project/my
+- /api/coop/list
+- /api/ai/club/design
+- /api/club/leaderboard
+- /api/club/post/delete
+- /api/club/post/report
+- /api/club/post/list
+- /api/registration/my-joined
+- /api/club/post/update
+- /api/club/post/pin
+- /api/club/post/history
+- /api/club/detail
+- /api/club/topics
+- /api/club/members
+- /api/club/access/me
+- /api/club/join
+- /api/club/quit
+- /api/club/post/comment/delete
+- /api/club/post/comment/report
+- /api/verify/groupcode/issue
+- /api/user/follow/action
+- /api/club/post/like
+- /api/club/post/like-state
+- /api/club/post/comment/list
+- /api/club/post/comment/create
+- /api/club/remove-member
+- /api/club/crm/customers/count
+- /api/club/settlement/summary
+- /api/club/open-settings/public-visible
+- /api/club/open-settings/member-post
+- /api/club/open-settings/welcome-note
+- /api/club/open-settings/merchant-coop
+- /api/coop/pool/list
+- /api/coop/pool/apply
