@@ -829,6 +829,9 @@ struct UGCReviewSafetyFooter: View {
                 }
                 .cyText(.caption)
                 .foregroundStyle(CYColor.textSecondary)
+                // a11y-dt r3: caption text button was ~16 pt tall; 44 pt hit area inside the label.
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel(Text("ugc.safety.action.report", tableName: "UGCSafety"))
@@ -845,6 +848,9 @@ struct UGCReviewSafetyFooter: View {
                     }
                     .cyText(.caption)
                     .foregroundStyle(CYColor.dangerText)
+                    // a11y-dt r3: caption text button was ~16 pt tall; 44 pt hit area inside the label.
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("ugc.safety.action.block", tableName: "UGCSafety"))
