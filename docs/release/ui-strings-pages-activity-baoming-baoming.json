@@ -397,7 +397,7 @@
     },
     {
       "key": "registration.waitlist.cancel",
-      "en": "Leave the queue",
+      "en": "Leave the waitlist",
       "zh-Hans": "退出候补",
       "accessibilityIdentifier": "registration.waitlist.cancel"
     },

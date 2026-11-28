@@ -104,19 +104,40 @@ enum WithdrawalAmountDisplay {
 struct WithdrawalHistoryRowView: View {
     let row: WithdrawalHistoryRow
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes amount + status go under the title and time (same order) instead of
+    /// squeezing both columns to a few letters a line.
+    private var columns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+    }
+    private var trailingAlignment: HorizontalAlignment {
+        typeSize.isAccessibilitySize ? .leading : .trailing
+    }
     var body: some View {
-        HStack(alignment: .top, spacing: CYSpacing.md) {
+        columns {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text("wallet.withdrawal.rowTitle").cyText(.cardTitle)
-                Text(verbatim: row.createTime.map { LocaleDisplay.civil($0, locale: locale) } ?? "—").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                timeText.cyText(.meta).foregroundStyle(CYColor.textSecondary)
             }
-            Spacer(minLength: CYSpacing.sm)
-            VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).cyText(.cardTitle, monospacedDigit: true)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+            VStack(alignment: trailingAlignment, spacing: CYSpacing.xs) {
+                amountText.cyText(.cardTitle, monospacedDigit: true)
                 CYStatusChip(LocalizedStringKey(row.statusKey), tone: tone)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+    }
+    /// a11y-dt r3: a missing time / amount shows "—" but is spoken "Unknown" / "未知", not "dash".
+    private var timeText: Text {
+        if let time = row.createTime { return Text(verbatim: LocaleDisplay.civil(time, locale: locale)) }
+        return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+    }
+    private var amountText: Text {
+        if row.receivedAmount == nil { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale))
     }
     private var tone: CYStatusTone {
         switch row.status {
@@ -143,12 +164,23 @@ struct WithdrawalHistoryDetailSheet: View {
             List {
                 Section {
                     LabeledContent("withdrawal.history.detail.amount") {
-                        Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).monospacedDigit()
+                        if row.receivedAmount == nil {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        } else {
+                            Text(verbatim: WithdrawalAmountDisplay.text(row, locale: locale)).monospacedDigit()
+                        }
                     }
                     LabeledContent("withdrawal.history.detail.status") { Text(LocalizedStringKey(row.statusKey)) }
-                    LabeledContent("withdrawal.history.detail.created") { Text(verbatim: row.createTime.map { LocaleDisplay.civil($0, locale: locale) } ?? "—") }
+                    LabeledContent("withdrawal.history.detail.created") {
+                        if let time = row.createTime {
+                            Text(verbatim: LocaleDisplay.civil(time, locale: locale))
+                        } else {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        }
+                    }
                     if let id = row.id {
-                        LabeledContent("withdrawal.history.detail.id") { Text(verbatim: String(id)).monospacedDigit() }
+                        // a11y-dt r3: the record number is read digit by digit (support quotes it), like invoice numbers.
+                        LabeledContent("withdrawal.history.detail.id") { Text(verbatim: String(id)).monospacedDigit().speechSpellsOutCharacters().textSelection(.enabled) }
                     }
                 } footer: { Text("withdrawal.history.detail.note") }
             }

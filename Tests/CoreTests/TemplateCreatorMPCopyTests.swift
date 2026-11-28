@@ -86,4 +86,37 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(field(.photoCheck, "fallback")?.labelKey, "creator.mp.photoCheck.fallback")
         XCTAssertEqual(field(.qa, "maxTries")?.labelKey, "creator.mp.tries")
     }
+
+    /// MP temp/index.wxml:731-823 (检定); wire keys and order unchanged.
+    func testCheckUsesMPCopy() throws {
+        XCTAssertEqual(TemplateCreatorSchema.fields(.check).map(\.id), ["checkId", "skill", "tier", "successText", "failText", "successEffects", "failEffects", "critEffects", "fumbleEffects", "advantageIf", "disadvantageIf", "mods", "failCostTag"])
+        XCTAssertEqual(field(.check, "skill")?.labelKey, "creator.mp.check.skill")
+        XCTAssertEqual(field(.check, "tier")?.labelKey, "creator.field.tier")
+        XCTAssertEqual(field(.check, "successText")?.labelKey, "creator.mp.check.successText")
+        XCTAssertEqual(field(.check, "failText")?.labelKey, "creator.mp.check.failText")
+        XCTAssertEqual(field(.check, "successEffects")?.labelKey, "creator.mp.check.successEffects")
+        XCTAssertEqual(field(.check, "failEffects")?.labelKey, "creator.mp.check.failEffects")
+        let mods = try XCTUnwrap(field(.check, "mods"))
+        XCTAssertEqual(mods.labelKey, "creator.mp.check.mods")
+        guard case .rows(let row, _, _, _) = mods.kind else { return XCTFail("mods are rows") }
+        XCTAssertEqual(row.first { $0.id == "value" }?.labelKey, "creator.mp.check.mods.value")
+        XCTAssertEqual(field(.check, "failCostTag")?.labelKey, "creator.field.failCostTag")
+    }
+
+    /// MP temp/index.wxml:870-914 (照片 · 留言 · 打字); wire keys and order unchanged.
+    func testAlbumNoteAndTypeInUseMPCopy() throws {
+        let images = try XCTUnwrap(field(.album, "images"))
+        XCTAssertEqual(images.labelKey, "creator.mp.album.images")
+        guard case .rows(let photo, let min, let max, _) = images.kind else { return XCTFail("images are rows") }
+        XCTAssertEqual([min, max], [1, 6])
+        XCTAssertEqual(photo.first { $0.id == "line" }?.promptKey, "creator.mp.album.line.prompt")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.note).map(\.id), ["title", "prompt", "maxLength", "showPrevious", "presets", "xp"])
+        XCTAssertEqual(field(.note, "prompt")?.promptKey, "creator.mp.note.prompt.prompt")
+        XCTAssertEqual(field(.note, "showPrevious")?.labelKey, "creator.mp.note.showPrevious")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.typeIn).map(\.id), ["title", "target", "seconds", "caseSensitive", "tries", "xp", "terminalSkin"])
+        XCTAssertEqual(field(.typeIn, "target")?.labelKey, "creator.mp.typeIn.target")
+        XCTAssertEqual(field(.typeIn, "target")?.promptKey, "creator.mp.typeIn.target.prompt")
+        XCTAssertEqual(field(.typeIn, "terminalSkin")?.labelKey, "creator.mp.typeIn.terminalSkin")
+        XCTAssertEqual(field(.typeIn, "caseSensitive")?.labelKey, "creator.field.caseSensitive")
+    }
 }

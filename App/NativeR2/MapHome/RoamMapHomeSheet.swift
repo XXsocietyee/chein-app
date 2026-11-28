@@ -280,7 +280,16 @@ import QuestifyCore
         }
     }
 
+    /// The 开始漫游 tickets this host can open; a host with none shows no empty 开始漫游 header (sweep 11-28 22:13).
+    private var hasRoamTickets: Bool {
+        dependencies.liveDestination != nil || dependencies.nearbyTeamsDestination != nil || dependencies.myTeamsDestination != nil
+    }
+
     @ViewBuilder private var roamSection: some View {
+        if hasRoamTickets { roamTickets }
+    }
+
+    @ViewBuilder private var roamTickets: some View {
         Section {
             if dependencies.liveDestination != nil {
                 // MP ticket NO.01: 继续漫游 when a walk is unfinished, else 走起 with 走到哪，雾散到哪 under it.

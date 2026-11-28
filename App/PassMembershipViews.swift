@@ -87,6 +87,14 @@ enum PassMembershipPhase: Equatable {
 
 struct PassMembershipView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the 92 pt glass key goes under the status text (same order) and the
+    /// plan "best" tag goes under the price, instead of squeezing the words to a few letters a line.
+    private var cardTop: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center))
+    }
     let phase: PassMembershipPhase
     let onRetry: () -> Void
     let onSelectPlan: (String) -> Void
@@ -156,7 +164,8 @@ struct PassMembershipView: View {
                 // MKT-4-6: membership/index.wxml:62-65 `pp__foot` is one pill for both states, labelled by
                 // platform-pass.js:138 (开通通行证 ¥X, or 续买30天 ¥X when active). 去主题库 stays on the library row.
                 // Paying is money, so the label stays inert (static text) with the gate note until "money on".
-                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.tertiary)
+                // a11y-dt r3: `.tertiary` → `.secondary` so the price on the inert label reads at 4.5:1.
+                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier("membership.buy")
@@ -215,7 +224,7 @@ struct PassMembershipView: View {
 
     private func card(_ content: PassMembershipContent) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
+            cardTop {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("mp.member.eyebrow").font(.caption).foregroundStyle(.secondary)
                     (content.active ? Text("mp.member.active") : Text("mp.member.inactive")).font(.title2.bold())
@@ -237,7 +246,7 @@ struct PassMembershipView: View {
                         .foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 if NativeR2Flags.motion2, let index = content.plans.firstIndex(where: { $0.code == content.selectedPlan }) {
                     MotionR2PlanSymbol(index: index) // motion r2 R18: the plan symbol morphs with the selection
                 }
@@ -267,9 +276,12 @@ struct PassMembershipView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: LocaleDisplay.yuanAmounts(in: plan.priceText, locale: locale)).cyText(.numericTitle)
                         plan.lineText.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if plan.best && typeSize.isAccessibilitySize {
+                            Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                        }
                     }
                     Spacer(minLength: 8)
-                    if plan.best {
+                    if plan.best && !typeSize.isAccessibilitySize {
                         Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     }
                     if on {
@@ -489,6 +501,17 @@ struct PassLibraryCardView: View {
     let card: PassLibraryCard
     @ScaledMetric(relativeTo: .caption) private var pinSize: CGFloat = 12
     @ScaledMetric(relativeTo: .body) private var thumbWidth: CGFloat = 88
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the scaled cover (~250 pt) left the text a sliver; the row stacks
+    /// (cover, then the same texts in the same order) and titles / tags are no longer cut at two lines.
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+    private var rowLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
+    private var factsLayout: AnyLayout {
+        stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+    }
+    private var textLines: Int? { stacked ? nil : 2 }
 
     private var kindText: Text? {
         switch card.kind {
@@ -499,15 +522,15 @@ struct PassLibraryCardView: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        rowLayout {
             cover
-                .frame(width: thumbWidth, height: thumbWidth * 0.75)
+                .frame(width: stacked ? 88 : thumbWidth, height: (stacked ? 88 : thumbWidth) * 0.75)
                 .clipped()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 // mp-mine r3: MP library card top row (wxml:17-22) — ¥0 可玩 and the city — sits above the title.
                 if card.freeWithPass || card.city != nil {
-                    HStack(spacing: 8) {
+                    factsLayout {
                         if card.freeWithPass {
                             Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                         }
@@ -518,7 +541,7 @@ struct PassLibraryCardView: View {
                         }
                     }
                 }
-                Text(verbatim: card.title).font(.headline).lineLimit(2)
+                Text(verbatim: card.title).font(.headline).lineLimit(textLines)
                 if kindText != nil || card.minutes != nil {
                     HStack(spacing: 4) {
                         if let kindText { kindText }
@@ -530,15 +553,31 @@ struct PassLibraryCardView: View {
                 // MP lb-card__tags: native r2 has no capsule chrome, so the tags read as one secondary footnote line.
                 if !card.tags.isEmpty {
                     Text(verbatim: card.tags.joined(separator: " · "))
-                        .font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.footnote).foregroundStyle(.secondary).lineLimit(textLines)
                         .accessibilityIdentifier("passLibrary.card.tags")
                 }
             }
-            Spacer(minLength: 0)
+            if !stacked { Spacer(minLength: 0) }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text("mp.library.open \(card.title)"))
+        // a11y-dt r3: the label replaced every child, so ¥0 可玩 / city / kind / minutes / tags were never spoken.
+        .accessibilityValue(spokenFacts)
+    }
+
+    /// The card's visible facts in MP order, read after the title.
+    private var spokenFacts: Text {
+        var parts: [Text] = []
+        if card.freeWithPass { parts.append(Text("mp.library.free")) }
+        if let city = card.city { parts.append(Text(verbatim: city)) }
+        if let kindText { parts.append(kindText) }
+        if let minutes = card.minutes { parts.append(Text("mp.library.minutes \(minutes)")) }
+        if !card.tags.isEmpty { parts.append(Text(verbatim: card.tags.joined(separator: ", "))) }
+        guard let first = parts.first else { return Text(verbatim: "") }
+        var joined: Text = first
+        for part in parts.dropFirst() { joined = joined + Text(verbatim: ", ") + part }
+        return joined
     }
 
     /// MP library/index.wxml:15 `item.cover || '/images/route_city_cover.png'`.

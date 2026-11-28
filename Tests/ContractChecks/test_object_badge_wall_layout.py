@@ -24,7 +24,8 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
         # design/r3-consistency: detail artwork clip radius 16 -> CYRadius.card (one radius scale; look only).
         # design/r3-consistency run 10: share button hand-drawn capsule -> .borderedProminent capsule on .bar (look only).
         # design/r3-consistency run 36: badge name .title2 semibold -> .title2.bold() (one hero-name weight; look only).
-        self.assertEqual(hashlib.sha256(value).hexdigest(), 'c2de7c1d662e504fae051337cd362a309944feb772079bb9c5db0ac856ea94c6')
+        # design/r3-consistency run 56: locked artwork .opacity(0.45) -> .cyLockedArt(badge.isLocked) (one locked look).
+        self.assertEqual(hashlib.sha256(value).hexdigest(), 'e60018f43d89932390f429ac385f9589da17fc6bf7c3fe354836cb390661d7ab')
         self.assertIn('let capturedIdentity = reader.identity', self.wall)
         self.assertIn('ObjectBadgeDetailView(badge: badge, reader: reader, expectedIdentity: capturedIdentity, media: media,', self.wall)
     def test_list_wall_switch_is_not_required(self):
@@ -65,7 +66,9 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
             self.assertIn(token, self.wall)
         # BWALL-3b (r10, MP subpackageP3/badge-wall/index/index.wxml:46-63): one grid, no layout parameter.
         self.assertIn('albumID: slot.identifier, wall: wall).buttonStyle(.plain)', self.wall)
-        self.assertIn('.grayscale(badge.isLocked ? 1 : 0)', self.wall)
+        # ds-consistency r3 run 56: the locked look is applied once, inside ObjectBadgeTileArtwork (`cyLockedArt`).
+        self.assertNotIn('.grayscale(badge.isLocked ? 1 : 0)', self.wall)
+        self.assertIn('.cyLockedArt(locked)', (ROOT / 'App/ObjectBadgeTileArtwork.swift').read_text())
         # The album card (a separate view) clamps its hero name to two lines; the tile label itself never truncates.
         self.assertNotIn('.lineLimit(', self.source.split('struct ObjectBadgeWallBadgeLabel', 1)[1])
         self.assertNotIn('SceneKit', self.wall)
