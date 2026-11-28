@@ -87,6 +87,14 @@ enum PassMembershipPhase: Equatable {
 
 struct PassMembershipView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the 92 pt glass key goes under the status text (same order) and the
+    /// plan "best" tag goes under the price, instead of squeezing the words to a few letters a line.
+    private var cardTop: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .center))
+    }
     let phase: PassMembershipPhase
     let onRetry: () -> Void
     let onSelectPlan: (String) -> Void
@@ -156,7 +164,8 @@ struct PassMembershipView: View {
                 // MKT-4-6: membership/index.wxml:62-65 `pp__foot` is one pill for both states, labelled by
                 // platform-pass.js:138 (开通通行证 ¥X, or 续买30天 ¥X when active). 去主题库 stays on the library row.
                 // Paying is money, so the label stays inert (static text) with the gate note until "money on".
-                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.tertiary)
+                // a11y-dt r3: `.tertiary` → `.secondary` so the price on the inert label reads at 4.5:1.
+                buyLabel(content).font(.body.weight(.semibold)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, minHeight: 44)
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityIdentifier("membership.buy")
@@ -215,7 +224,7 @@ struct PassMembershipView: View {
 
     private func card(_ content: PassMembershipContent) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .center) {
+            cardTop {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("mp.member.eyebrow").font(.caption).foregroundStyle(.secondary)
                     (content.active ? Text("mp.member.active") : Text("mp.member.inactive")).font(.title2.bold())
@@ -237,7 +246,7 @@ struct PassMembershipView: View {
                         .foregroundStyle(.secondary)
                     }
                 }
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 if NativeR2Flags.motion2, let index = content.plans.firstIndex(where: { $0.code == content.selectedPlan }) {
                     MotionR2PlanSymbol(index: index) // motion r2 R18: the plan symbol morphs with the selection
                 }
@@ -267,9 +276,12 @@ struct PassMembershipView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(verbatim: LocaleDisplay.yuanAmounts(in: plan.priceText, locale: locale)).cyText(.numericTitle)
                         plan.lineText.font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if plan.best && typeSize.isAccessibilitySize {
+                            Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
+                        }
                     }
                     Spacer(minLength: 8)
-                    if plan.best {
+                    if plan.best && !typeSize.isAccessibilitySize {
                         Text("mp.member.best").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     }
                     if on {
