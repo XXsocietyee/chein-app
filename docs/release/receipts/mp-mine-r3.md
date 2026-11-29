@@ -882,3 +882,29 @@ Merged `origin/ui/combined-r7` (30 files, clean). Brief unchanged for mp-mine: t
 Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched; design consistency PASS. **Half done**; run stops per the 15:45 split rule.
+
+## Continue 61 (11-29, hourly run)
+
+Merged `origin/ui/combined-r7` (75 files, clean). Brief: the 00:30 sweep rows are mp-club / mp-states only, so there are no new mp-mine coordinator rows after 20:40 and no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows, and no `cursor-k60-a*` receipts exist. B lane run 11: nothing new to mark. Every `pages/member/*` / `subpackageMember/*` MP page already has a row in this receipt or the B receipt.
+
+Half split at run start: rows 1 `CharacterCardReadbackView` byte pin and 2 `pass-unlock` rest are in the A half, row 3 P2-5c is in the B half. Rows 1 and 2 are still blocked, so this run re-scanned the new sweep (build beb1e5567, `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg`):
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` 成就 passport overview (票夹 / 账户收益 / 消息 → 印章 → 徽章) | `App/PassportView.swift` `PassportOverviewContent.actions` | ✓ (order unchanged) | C | **Fixed.** In `zh-Hans-ia-passport.jpg` / `en-ia-passport.jpg`, the hairline under the action capsules started ~75 pt in, under the first capsule's label, with nothing above it on the left. The row now uses `.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }`, so the hairline starts at the row edge like the 印章 / 徽章 one below it. |
+| checked, no change: zh 余额流水 / 订单查询 dates read `2026-11-06 18:20` while en reads `Nov 6, 2026 at 6:20 PM` | `Core/LocaleDisplay.swift` `civil` | — | — | By design: Chinese keeps the MP `yyyy-MM-dd HH:mm` shape (Core rule, not lane code). |
+| checked, no change: 个人主页 成就 lists 2 勋章 (杭州城市勋章, 城市漫步者) while Me / 我的徽章 show 3 徽章 | `App/ProfileSelfMedalsFixture.swift` | — | — | Different MP data (medal list vs badge-wall identities). `ProfileSelfMedalsFlowTests` pins the medal names. |
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. A half rows 1–2 are still blocked.
+
+## Continue 62 (11-29, half-hourly run)
+
+combined-r7 already merged in continue 61 (twin run). Brief (handoff-r2 c52246261): the 00:30 sweep rows are mp-club / mp-states only; the 23:40 "My badges AX5 counts" row stays with a11y-dt; no [mp-mine] Contract cleanup row. B lane: no commit since run 11.
+
+New principles P48 / P49 (c63fb8b89). P49 names My badges and the Me trophy shelf, so both were checked against the new sweep (build beb1e5567, `mp-mine/en-e5b-badge-wall.jpg`, `sheet-en.jpg`, `sheet-zh-Hans.jpg`):
+- Locked badges are already the same silhouette, desaturated and dimmed, with the unlock condition as a caption, and earned badges show their date (P24 work, `ObjectBadgeTileArtwork(locked:)`). The "New" chip already exists (`ObjectBadgeViews.swift`, unlocked within 7 days and unopened). Grouping is 已点亮 / 未解锁, as in the MP.
+- The one difference is the summary: P49 asks for a single header line, but the wall shows the MP ring with two count rows (MP `badge-wall` content, OWNER RULE). The AX5 fix for that same header is the a11y-dt 23:40 row. **Left as is**, to avoid a collision and keep the MP content. Coordinator: say if P49 should replace the MP ring.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest (`purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched; generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**.
