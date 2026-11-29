@@ -175,6 +175,14 @@ report photo pager load failure). Brief: no coordinator row for mp-states after 
 latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~16:10 (twenty-first B run, split by half)
+
+Merged `origin/mp/r3-states` (740ae2445). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+09:10 / 09:40 UTC runs closed their own new rows (own media signed out / failure, self medals section signed out / failure).
+Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchanged since 04:51); latest sweep still 8b103a0d8.
+`k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
