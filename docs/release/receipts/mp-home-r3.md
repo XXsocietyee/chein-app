@@ -827,6 +827,14 @@ On `origin/mp/r3-home` (continue 77; `ui/combined-r7` merged, up to date). Gates
 |---|---|---|
 | `pages/topic/components/cy/session-picker/index.js` `sessionRows` / `isWindow` / `singleDayText` (topic 查看场次 sheet) → `Core/TopicSessionSelection.swift` `TopicSessionSelectionResolution`, `App/TopicSessionSelectionView.swift` | Native listed every `activityList` row in server order, including the activity the publisher auto-creates for the whole topic window (starts 00:00, spans days), so players saw a fake "session" next to the real ones, and a multi-day window could make a one-session topic read as 选择场次. | **Fixed** — `sessionRows` drops activities spanning more than 24 h when real sessions exist (keeps it when it is the only row), sorts by start (undated last, ties in server order); `resolve` and the flow snapshot use those rows, so 选择票种 / 选择场次 follows the real count. A remaining window row reads 随时可玩 · 至 12月31日 / "Play any time · until Dec 31" instead of 00:00 start/end lines (key `topic.sessionSelection.anyTime %@` en + zh-Hans, id `topic.sessionSelection.anyTime.N`). Test `TopicSessionSelectionTests.testSessionRowsDropTheTopicWindowAndSortByStart`. Not ported: the MP's in-sheet per-session ticket read + 下一步 · 去结算 footer (native pushes the session's registration sheet, where the ticket is chosen; R7-PC-B1-13). |
 
+## Round 3 continue (79) — search map: VoiceOver never reads "em dash" as a value
+
+On `origin/mp/r3-home` (continue 78; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 after the `test_global_search_category_recovery` SearchMapFilterSheet re-pin (one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8 (`zh-Hans-wave-today-club.jpg`, `zh-Hans-rep3-activity-detail.jpg` re-checked: the faint logo and the faded hero title are the launch fade / `cyHeroTitleRise` caught mid-animation, sweep timing). k60-states `→ home` rows #1, #9, #168, #169 and H1 closed. Level B (Crafted).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` offline bar (cached clock) → `App/SearchMapOfflineBanner.swift` `spokenCache`; 筛选 价格 最低 / 最高 → `App/SearchMapFilterSheet.swift` | With no cached clock / an empty price field, the VoiceOver value was the literal "—", read aloud as "em dash" (placeholder as data, OWNER GOAL P0 / a11y). | **Fixed** — the value is empty when unknown (VoiceOver reads the label and hint only; the field's own "text field" trait says it is empty). Visible UI unchanged. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
@@ -929,6 +937,7 @@ On `origin/mp/r3-home` (continue 77; `ui/combined-r7` merged, up to date). Gates
 - Needs a simulator pass (continue 69): search map node / merchant detail and the area read show redacted shapes on first load (en + zh-Hans, AX5).
 
 ## For other lanes
+- mp-publish: `App/DiscoveryTemplateBrowserView.swift:196` stale topic push shows a bare `Text("social.changed")` (unstyled sentence, k60 H1 pattern); use `MemberMissingLinkState(title: "social.changed", identifier: ...)` like `SearchMapExplorerView` (continue 77).
 - ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
