@@ -33,7 +33,7 @@ import QuestifyCore
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.list.empty")
             case .failed, .offline:
                 ContentUnavailableView {
@@ -41,7 +41,7 @@ import QuestifyCore
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.list.error")
             }
         }
@@ -65,7 +65,7 @@ import QuestifyCore
             }
         } icon: {
             if route.previewImage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").foregroundStyle(.green)
+                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").foregroundStyle(CYColor.brand)
             } else {
                 E1CoverArt(seed: route.name, symbol: "point.topleft.down.to.point.bottomright.curvepath",
                            imageURL: route.previewImage, symbolPoint: nil)
@@ -147,7 +147,7 @@ import QuestifyCore
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.detail.error")
             }
         }
@@ -196,7 +196,7 @@ import QuestifyCore
                 }
             }
         } icon: {
-            Image(systemName: Self.numberSymbol(pin.monogram)).foregroundStyle(.green)
+            Image(systemName: Self.numberSymbol(pin.monogram)).foregroundStyle(CYColor.brand)
         }
     }
 

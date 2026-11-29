@@ -215,7 +215,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     Button("action.retry") { Task { await loadLocality() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.home.locality.retry")
-                }
+                }.controlSize(.large)
             }
         case .ready:
             EmptyView()
@@ -272,17 +272,17 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 }
             }()
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack(spacing: CYSpacing.md) {
-                    Button { openedClubID = club.id } label: {
-                        clubRowLabel(club, section: section, page: page)
-                    }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(.primary)
-                    .accessibilityIdentifier(identifier + ".\(club.id)")
-                    .cyHeroSource(club.id, in: hero)
-                    Spacer(minLength: 0)
-                    clubRowTrailing(club, action: action, morph: morph, section: section, identifier: identifier + ".\(club.id)")
+                // Same row as Find clubs (sweep beb1e5567): a full-width text column, the action on its own line under
+                // the text, aligned with the club name, so a trailing pill never wraps the place and tag lines.
+                Button { openedClubID = club.id } label: {
+                    clubRowLabel(club, section: section, page: page)
                 }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.primary)
+                .accessibilityIdentifier(identifier + ".\(club.id)")
+                .cyHeroSource(club.id, in: hero)
+                clubRowTrailing(club, action: action, morph: morph, section: section, identifier: identifier + ".\(club.id)")
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : 48 + CYSpacing.md)
                 if inline == .working {
                     ProgressView("club.action.working").font(.footnote).accessibilityIdentifier("club.home.join.working.\(club.id)")
                 } else if case .notice(let key)? = inline {
@@ -298,7 +298,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             : QuestifyCardArtwork.safeURL(club.logo)
         let topicCount: ClubTabPageModel.Count? = section == .nearby ? nil
             : page?.rows.first(where: { $0.id == club.id && $0.section == section })?.topicCount
-        return Label {
+        // Plain HStack, not `Label`: a List row squeezes a Label icon into its fixed icon column (Find clubs, sweep
+        // 0446d1c4f), and the action under the row needs the text to start at thumbnail + `CYSpacing.md`.
+        return HStack(spacing: CYSpacing.md) {
+            ClubRowThumbnail(url: imageURL)
             VStack(alignment: .leading, spacing: 2) {
                 ClubName(value: club.name)
                     .font(.headline)
@@ -311,10 +314,12 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                         .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
                 }
                 ClubTabTagLine(club: club, section: section, topicCount: topicCount)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-        } icon: {
-            ClubRowThumbnail(url: imageURL)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .contentShape(Rectangle())
     }
     /// Join / Apply for nearby clubs runs the inline join; a "your clubs" row's pill opens the detail, as the card did.
     @ViewBuilder private func clubRowTrailing(_ club: ClubRecord, action: CYClubCardAction, morph: CYMorphState,

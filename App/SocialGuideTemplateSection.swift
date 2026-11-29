@@ -140,7 +140,7 @@ enum SocialGuideTemplateRows {
                             openSquare(catalogPermit)
                         }
                         .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 }
                 ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
                     Button {
@@ -186,7 +186,7 @@ enum SocialGuideTemplateRows {
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("social.guideTemplates.retry")
-                }
+                }.controlSize(.large)
             } else {
                 ProgressView("guideXcx.templatesLoading").frame(maxWidth: .infinity)  // P10: says what loads
             }

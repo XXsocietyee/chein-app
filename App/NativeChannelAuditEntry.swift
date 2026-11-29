@@ -58,7 +58,7 @@ import SwiftUI
                             Label("d7.channelAudit.loadFailed", systemImage: "exclamationmark.triangle")
                         } actions: {
                             Button("d7.channelAudit.tryAgain") { Task { await flow.refresh() } }
-                        }
+                        }.controlSize(.large)
                     }
                     if flow.canLoadMore, flow.state != .unavailable { CYLoadMoreRow("d7.channelAudit.loadMore") { Task { await flow.more() } } }
                 }
@@ -68,7 +68,7 @@ import SwiftUI
                     Label("d7.channelAudit.unavailable", systemImage: "lock.shield")
                 } actions: {
                     Button("d7.channelAudit.tryAgain") { Task { await open() } }
-                }
+                }.controlSize(.large)
             } else {
                 CYLoadingState().frame(maxHeight: .infinity)
             }

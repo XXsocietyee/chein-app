@@ -29,6 +29,45 @@ import XCTest
         XCTAssertEqual(TeamOrientBoardRules.phase(loading: false, failed: false, detail: detail), .ready)
     }
 
+    func testDecodeDetailReadsMiniProgramReplyShape() throws {
+        // MP pages/team/detail/index.js:300-333: summary, threshold, tasks[].completedCount/teamDone, members[].doneTaskIds.
+        let raw: [String: Any] = [
+            "team": ["teamId": 5, "ownerType": 2, "ownerId": 9],
+            "threshold": ["required": 2, "activeCount": 3, "ratio": 0.5],
+            "summary": ["teamDoneCount": 1, "totalTasks": 3],
+            "tasks": [
+                ["taskId": 10, "name": "外滩钟楼", "completedCount": 2, "teamDone": true],
+                ["taskId": 20, "name": "和平饭店", "completedCount": 1, "teamDone": false]
+            ],
+            "members": [
+                ["memberId": 101, "name": "阿明", "doneTaskIds": [10, 20]],
+                ["memberId": 102, "name": "小林", "doneTaskIds": ["10"]]
+            ]
+        ]
+        let detail = try XCTUnwrap(TeamOrientBoardRules.decodeDetail(raw))
+        XCTAssertTrue(detail.members[0].hasCompleted(taskID: 20))
+        XCTAssertTrue(detail.members[1].hasCompleted(taskID: 10))
+        XCTAssertFalse(detail.members[1].hasCompleted(taskID: 20))
+        XCTAssertEqual(detail.completedCount, 1)
+        XCTAssertEqual(detail.completedCountText, "1")
+        XCTAssertEqual(detail.totalTaskCount, 3)
+        XCTAssertEqual(detail.summaryText, "全队已完成 1 / 3 个节点")
+        XCTAssertEqual(detail.requiredPerTask, 2)
+        XCTAssertTrue(detail.hasTeamFooter)
+        XCTAssertNil(detail.footerFraction(for: detail.tasks[0]))
+        XCTAssertEqual(detail.footerFraction(for: detail.tasks[1]), "1/2")
+    }
+
+    func testLegacyShapeHasNoTeamFooter() throws {
+        let detail = try XCTUnwrap(TeamOrientBoardRules.decodeDetail([
+            "tasks": [["id": 10, "name": "外滩钟楼"]],
+            "members": [["memberId": 101, "completedTaskIds": [10]]],
+            "completedCount": 1
+        ]))
+        XCTAssertFalse(detail.hasTeamFooter)
+        XCTAssertEqual(detail.totalTaskCount, 1)
+    }
+
     func testDecodeRankingAndMyTeamFlag() {
         let raw: [[String: Any]] = [
             ["rank": 1, "teamId": 88, "teamName": "先锋小队", "completedCount": 5, "totalTasks": 5, "durationSeconds": 125],

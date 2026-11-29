@@ -129,7 +129,7 @@ struct ClubOpsPageFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.pageFailure.retry")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 }

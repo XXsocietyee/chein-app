@@ -78,7 +78,7 @@ import SwiftUI
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
                     .accessibilityLabel(Text(verbatim: "重新读取原投票结果"))
-                }
+                }.controlSize(.large)
             }
             if model.loading { loadingBlock("poll.loading") }
         }

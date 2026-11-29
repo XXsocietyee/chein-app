@@ -57,7 +57,7 @@ struct DiscoveryErrorView: View {
             if !isUnauthorized && (reason?.retryable ?? true) {
                 Button("action.retry", action: retry).accessibilityIdentifier("discovery.retry")
             }
-        }
+        }.controlSize(.large)
     }
 }
 

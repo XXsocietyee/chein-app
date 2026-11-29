@@ -51,7 +51,7 @@ struct NativeQRScanner: View {
                 Button("scanner.allowCamera") { session.requestPermission() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!session.isActive)
-            }
+            }.controlSize(.large)
         case .denied:
             ContentUnavailableView {
                 Label("scanner.denied.title", systemImage: "camera.fill")
@@ -68,7 +68,7 @@ struct NativeQRScanner: View {
                 .accessibilityLabel(Text("scanner.openSettings"))
                 .accessibilityValue(Text("scanner.denied.title"))
                 .accessibilityHint(Text("scanner.denied.hint"))
-            }
+            }.controlSize(.large)
         case .restricted:
             ContentUnavailableView("scanner.restricted.title", systemImage: "lock.shield",
                                    description: Text("scanner.restricted.hint"))
@@ -87,7 +87,7 @@ struct NativeQRScanner: View {
                 Button("action.retry") { session.retry() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!session.isActive)
-            }
+            }.controlSize(.large)
         case .ready:
             if session.isActive {
                 camera

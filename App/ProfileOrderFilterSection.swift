@@ -42,7 +42,7 @@ struct ProfileOrderFilterSection: View {
                     Button("profile.orderFilter.clear") { selection = .all }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("profile.orderFilter.clear")
-                }
+                }.controlSize(.large)
             }
         }
     }

@@ -422,7 +422,7 @@ extension EnvironmentValues {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("nativeGames.permission.retry")
             }
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("nativeGames.permission")
     }
 

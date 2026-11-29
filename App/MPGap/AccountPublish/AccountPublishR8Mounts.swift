@@ -749,7 +749,7 @@ enum ProjectEditLook {
                     Button("重试") { Task { await read.load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activityPublish.organizer.retry")
-                }
+                }.controlSize(.large)
                 .disabled(read.loading)
             }
         }
@@ -847,7 +847,7 @@ enum ProjectEditLook {
                     Button("重试") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("settings.identityPicker.retry")
-                }
+                }.controlSize(.large)
             case .ready:
                 if let profile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
                     SettingsIdentityApplicationEntries(session: session, profile: profile)

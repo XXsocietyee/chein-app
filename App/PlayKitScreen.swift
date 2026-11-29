@@ -375,7 +375,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                     } actions: {
                         Button("playkit.imageRetry") { attempt += 1 }
                             .accessibilityIdentifier("playkit.imageRetry")
-                    }
+                    }.controlSize(.large)
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.imageLoading", loading: true) }
             }

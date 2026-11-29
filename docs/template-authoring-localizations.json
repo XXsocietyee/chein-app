@@ -412,8 +412,8 @@
     "zh-Hans": "题目音频引用"
   },
   "templateAuthor.field.questionAnswer": {
-    "en": "Correct text answer",
-    "zh-Hans": "正确文字答案"
+    "en": "Correct answer",
+    "zh-Hans": "正确答案"
   },
   "templateAuthor.field.questionA": {
     "en": "Option A",

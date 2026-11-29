@@ -189,7 +189,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     } actions: {
                         Button { dismiss() } label: { Text("activity.cancelled.backToList") }
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("activity.detail.missing")
                 } else if issue == .signIn {
                     ContentUnavailableView {
@@ -203,7 +203,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.detail.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("activity.detail.signInState")
                 } else {
                     ContentUnavailableView {
@@ -216,7 +216,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.detail.retry")
-                    }
+                    }.controlSize(.large)
                 }
             case .loaded(let access):
                 switch access {

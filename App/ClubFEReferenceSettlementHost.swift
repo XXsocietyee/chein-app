@@ -96,7 +96,7 @@ enum ClubFEReferenceMoneyWriteGate {
                             Button { Task { await load() } } label: { Text("feReference.retry", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("feReference.retry")
-                        }
+                        }.controlSize(.large)
                     } header: { Text("feReference.title", tableName: "PayoutReceiver") }
                 case .ready(let items):
                     if !items.isEmpty || range.isActive {
