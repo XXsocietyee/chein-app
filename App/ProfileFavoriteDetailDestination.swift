@@ -83,7 +83,7 @@ import Observation
                 SquareDetailView(id: selection.route.id, contentGeneration: selection.route.generation,
                     reader: reader, accountReader: accountReader, actions: actions).id(reader.scope)
                 ProfileFavoriteDetailAccessibilityProjection(label: reader.confirmedProjectionAccessibilityLabel)
-            } else if selection.isCurrent { ProgressView("square.loading") }
+            } else if selection.isCurrent { CYSkeleton(variant: .detail, label: "square.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
             else { AccountCollectionIssueView(issue: .login) }
         }
         .onAppear {
