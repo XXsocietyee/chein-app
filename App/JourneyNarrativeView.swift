@@ -66,6 +66,7 @@ import SwiftUI
                         if let at = item.at { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date).cyText(.meta) }
                         LabeledContent("journey.hp", value: String(item.hpDelta)); LabeledContent("journey.luck", value: String(item.luckDelta))
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
         case .backpack(let items):

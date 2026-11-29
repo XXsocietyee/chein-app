@@ -117,6 +117,7 @@ import SwiftUI
                     Text(verbatim: item.text)
                     Text(verbatim: item.id).cyText(.meta).foregroundStyle(.secondary)
                 }
+                    .accessibilityElement(children: .combine)
             }
         }
     }

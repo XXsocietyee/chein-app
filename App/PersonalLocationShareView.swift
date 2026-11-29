@@ -151,6 +151,7 @@ import SwiftUI
                             .cyText(.meta).foregroundStyle(.secondary)
                         Text(localized("personalLocationShare.grantExpires", date(item.grant.expiresAtMs))).cyText(.meta)
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
         }
