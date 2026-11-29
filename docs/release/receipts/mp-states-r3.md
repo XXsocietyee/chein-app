@@ -340,6 +340,16 @@ Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No co
 
 **Half done (run 11-28 ~23:40):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Run stopped per the collision-fix rule.
 
+## Run 11-29 ~00:10 UTC
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30 (23:40 sweep = a11y-dt / mp-journey); sweep build 6778563ac unchanged since the last run. B receipt checked: no overlap.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 集章册 · 收到的章 signed out (`RoamReceivedStampSectionView`, both tabs) — code read, no sweep fixture (level B) | `subpackageRoam/components/cy/scene-roam-stamp-album` signed out = MP global 登录 (cy-empty no-permission · 登录) | `ContentUnavailableView` 请先登录 with no button, and the reason 登录后可查看当前账号的印章记录 as a loose line under it: a dead end | one `ContentUnavailableView` (title 请先登录, the reason as its description) with a `.borderedProminent` 登录 (`mp.common.signIn`, id `roam.receivedStamp.signIn`) via `RootSignIn.signedOutAction(fallback:)`, as 漫游记录; nil host → no button; container id `roam.receivedStamp.signInRequired` kept |
+
+**Half done (run 11-29 ~00:10):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
