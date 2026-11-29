@@ -597,6 +597,14 @@ Merged `origin/ui/combined-r7` (180f01696, clean; brings the B-lane merges, k60-
 |---|---|---|---|---|
 | 177 | `pages/talent/list` 查找俱乐部 tag line (MP order unchanged) → `App/ClubTabParityViews.swift` `ClubTabTagLine.chipLayout` | `en-d4-directory`: the tag line wrapped after a separator, leaving a dangling dot at the line end ("☆ L2 Steady · Fixture type ·" / "Free to join") | `ViewThatFits(in: .horizontal)`: the whole line on one line when it fits; otherwise the level + labels stay on the first line and the join / topic group starts the second line (a line break replaces that one " · "), so no line ends in a separator. Same pieces, order and accessibility element | Done (verify in next sweep) |
 
+### Run 59 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (clean; brings Square author delete list, home skeletons, club tag line, city territory VoiceOver lines). Sweep index still build 8b103a0d8 (checked in run 58): no coordinator finding for en-layout after 01:30. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the 6 keys and the inline pairs new in this merge: read well except below (home skeleton "Placeholder …" text is redacted and VoiceOver-ignored).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 178 | `pages/square/*` my posts list (MP order unchanged) → `App/SquareDetailView.swift:821-862` (`square.authorDelete.*`); Square feed empty state (`square.xcx.emptyTitle`) | Product name lowercased again ("My square posts", "You have no square posts", "The square is quiet"; the feature is "Square", row 176) and a vague failure line ("The list did not load.") | en → "My Square posts", "You haven’t posted on Square yet", "Your posts didn’t load. Try again.", "Square is quiet" (catalog + `docs/square-localizations.json`, `docs/parity/w2-07-localizations.json`). "Template square" (模板广场, template market) keys left: a different place. zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
