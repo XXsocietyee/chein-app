@@ -357,7 +357,10 @@ enum PlayOfflinePackEnvironment {
                     Label { Text("pack.unavailable", tableName: table) } icon: { Image(systemName: "arrow.down.circle") }
                 }
                 .accessibilityIdentifier("playRecovery.pack.unavailable")
-            } else { ProgressView { Text("cy.state.loading") } }
+            } else {
+                // k60-states 313: first open reads the pack; skeleton instead of a bare page spinner (P42).
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+            }
         }
         .task { if model == nil { model = make(); attempted = true } }
     }
