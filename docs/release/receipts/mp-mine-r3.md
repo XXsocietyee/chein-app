@@ -1333,8 +1333,6 @@ Rebased on `origin/mp/r3-mine` (tip `70cc51afe`, continue 99); merged `origin/ui
 
 Compile check: `CYSkeleton(variant:label:)` with a `LocalizedStringKey` literal matches `App/DesignSystem/CYSkeleton.swift:27`; same modifier chain as `SearchMapDetailViews.swift:23`. `test_account_collection_structure.py` pins (`if let reader, selection.isCurrent`, `SquareDetailView(…)`, `SessionTopicDetailView(…)`) unchanged.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 101 (11-29, hourly run): withdrawal support money + 未到账 states
 
@@ -1346,4 +1344,14 @@ Merged `origin/ui/combined-r7` (receipt-only conflicts in other lanes' receipts,
 
 Compile check: `WalletFormatting(locale:)`, `.symbolMoney(_:currency:) -> String?`, `.amount(_:currency:)` (`App/WalletNumberLocalization.swift:37-55`); `WalletCivilDateLocalization.text(_:locale:)` (`App/WalletCivilDateLocalization.swift:6`); `CYSkeleton(variant:label:)` (`App/DesignSystem/CYSkeleton.swift:27`); `Text(_:tableName:)` same call as `WalletEarningsOverview.swift:97`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 102 (11-29, half-hourly run): k60 batch 17 #556 ticket-entry dead end
+
+Rebased on `origin/mp/r3-mine` (tip `75d8c807f`, continue 101); merged `origin/ui/combined-r7` (86 commits; only other lanes' receipts conflicted, took combined). `origin/mp/r3-mine-b` has nothing new. Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 17 (`f11786d0d`) hands one row `→ mine` (#556).
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP 我的订单 → order ticket entry (Me → 我的订单 → 查看票券, pushed), k60 #556 | `App/OwnedOrderComposition.swift:190` (`ProfileOrderTicketUnavailableView`, also used by `ProfileOrdersView.swift:580`) | C | **Fixed (F11).** The unconfigured-reader state was a bare `ContentUnavailableView` with no action on a pushed page (dead end). Now `RouteUnavailableState(identifier: "orderTicketEntry.changed", title: Text("orderTicketEntry.unavailable"))`: same title words, adds 返回 / Back when pushed or presented; identifier kept so `cb99-accessibility-ids` still matches. |
+
+Compile check: `RouteUnavailableState(identifier:title:)` matches `App/MemberMissingLinkState.swift:25-30`, same call as `IMVoiceViews.swift:34`. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 17 `→ mine` (#556) done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

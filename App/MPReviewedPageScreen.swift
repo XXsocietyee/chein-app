@@ -1380,8 +1380,8 @@ private struct ClubSingleOwnedEntry<Reader: ClubReading & ObservableObject, Sing
                 } }
                 .accessibilityIdentifier("club.workbench.enterFailed")
             case nil:
-                ProgressView { Text("cy.state.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .task(id: attempt) {
@@ -1424,8 +1424,8 @@ private struct ClubFirstOwnedEntry<Reader: ClubReading & ObservableObject, Conte
                 } }
                 .accessibilityIdentifier("club.enroll.ownedFailed")
             case nil:
-                ProgressView { Text("cy.state.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .task(id: attempt) {

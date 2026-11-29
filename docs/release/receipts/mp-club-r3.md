@@ -980,8 +980,6 @@ Merged `origin/ui/combined-r7` (clean).
 | K50 `pages/club/roles` 角色与权限 (loading skeleton → 链接已失效 / 当前身份不能管理角色 / 网络连接失败 / 角色管理暂时不可用 / 暂无成员 → 当前委派 (主理人 first, 撤销 inline) → 分配固定角色: 选择成员 → 角色 → 可见客户手机号 (EVENT_CHECKIN only) → 分配; level C) | `App/ClubGovernanceViews.swift` (`.roles`), `App/ClubOpsGovernanceSections.swift` `ClubOpsRoleSection`, `App/ClubGovernanceCommandForm.swift` (`.assignRole`), `App/ClubRoleAssignmentPicker.swift` | ✓ every state and section (passes 1, 64, 97 rows) | **gap → fixed (MP order).** The 可见客户手机号 switch rendered at the end of the form with the other generic flags, while its explanation footnote sat above it under the role picker. Now the switch is the row right after 角色 (MP wxml:60-64) with the footnote under it; it is excluded from the generic flag rows for `.assignRole` only. Same key `club.gov.field.customerPhoneVisible` / id `club.gov.input.customerPhoneVisible` |
 | K50 `pages/club/topic-story` 剧情与玩法 (链接已失效 → 路线 timeline → 章节 chip → 本章剧情 → 本章玩法 → 查看答案 sheet; level C) | `App/ClubStoryViews.swift`, `App/ClubGovernanceViews.swift` story + answer sheet | ✓ (passes 3, 72, 82 rows) | **done.** Scan for Chinese in English: only the zh-gated 第N章 ordinal (en uses `club.story.chapter %lld`); no change |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 47).
-<<<<<<< HEAD
-=======
 
 ## Pass 102: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states list unchanged for club (ends #470); every `pages/club/*` and `pages/talent/*` MP page has a row (club/edit, governance, customer-detail, settlement, detail covered by non-K50 rows); OWNER GOAL P2 scan of the design-consistency `page spinner` list for club files
 Merged `origin/ui/combined-r7` (clean).
@@ -990,4 +988,11 @@ Merged `origin/ui/combined-r7` (clean).
 | `pages/club/settlement` 直接到账记录 first read (club scope; level C) | `App/ClubPayoutReceiverView.swift:483` (direct ledger section) | Unchanged (ledger rows, 加载失败 + 重试, count header, footer) | **Fixed (P42).** `CYLoadingState()` was a bare first-read page loader inside a List section → `CYSkeleton(.row, label: "wallet.loading")` on a clear row, same words as the payout page loader at :75 |
 | Scan, not changed | `ChannelRedeemSheet:63`, `NativeChannel*` page spinners | — | Outside `pages/club/*` (channel / IM pages): left to mp-states / ds-consistency |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 46).
->>>>>>> origin/ui/combined-r7
+
+## Pass 103: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states batch 17 `→ club` hand-offs #550, #564
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| 俱乐部运营 页面失败 — k60-states #550 (level C) | `App/ClubOpsJoinNotifyViews.swift:118` | Unchanged (failure title, reason, 返回 or 重试) | **Fixed (copy).** The 返回 button used inline `locale.pick("返回", "Back")` → catalog `Text("action.back")` (返回 / Back); unused `locale` environment removed |
+| `pages/club/group-code` 选择场次 empty — k60-states #564 (level C) | `App/MPGap/Club/ClubGapRound4Views.swift:192` `ClubGapGroupCodeSessionPickerView` | ✓ 选择场次 title, session rows, 暂无可带队的场次, 缺少路线或场次信息 + 进入俱乐部管理, 当前身份不能出码 + 进入俱乐部管理 | **Fixed (P41).** The empty state had no next step while invalid / no-permission offer 进入俱乐部管理; empty now carries the same `.bordered` 进入俱乐部管理 action (MP `goManage` → club management), same key `gap.club.groupCode.enterManage` |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 19).

@@ -28,6 +28,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label { Text("guideXcx.docsEmpty").accessibilityIdentifier("social.guide.docsEmpty") } icon: { Image(systemName: "tray") }
                         }
+                        .listRowBackground(Color.clear)
                     }
                     ForEach(rows) { row in
                         Button { openedDoc = row } label: {
@@ -81,7 +82,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("mp.common.linkExpired", systemImage: "info.circle")
                 } actions: { CYStateActions {
-                    Button("roamSub.w208.voucher.back") { dismiss() }.buttonStyle(.bordered)
+                    Button("action.back") { dismiss() }.buttonStyle(.bordered)
                 } }.listRowBackground(Color.clear)
             }
             else {

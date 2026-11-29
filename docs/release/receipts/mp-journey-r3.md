@@ -446,8 +446,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/play/index` 下一站 card (MP never shows a bare dash for a stop title; game cards fall back to words, `index.js:247`) | `App/PlayHUD.swift` `PlayHUDReading.nextStop` / `PlayHUDNextStopCard` | a stop with no name showed "Next stop / —" as the card title and VoiceOver read "Next stop —" → falls back to the existing `playRoute.unnamedStop` (未命名地点 / Unnamed stop) in the UI language; default parameter keeps other callers unchanged | done |
 - Checked, no change: `PlayGapMiscSurfaces` (raw order / SMS lines) is behind `#if DEBUG`; `CityCurrentSnapshotView` (raw point ids, lat/long) and `CityActionBudgetView` ("Remaining —" beside its skeleton) are unreachable in Release (composition `cityCurrentSnapshotSelection` / `cityActionBudgetRuntimeGrants` default to nil and are never set).
 - 11-29 ~18:3x (unnamed next stop): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 47) · no new strings (existing `playRoute.unnamedStop`). **A half done**, run stopped.
-<<<<<<< HEAD
-=======
 
 **A lane, 11-29 ~19:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`0d9b46e99`, no conflicts); `origin/mp/r3-journey-b` (`c2baca1ef`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 17 (`f11786d0d`) hands nothing to journey (F24 `PlayIssueView` signed-out 登录 is the shared fix, applied by k60-states). Re-scan of player names and raw values in the play files:
 | MP page | Native view | Change | Status |
@@ -456,4 +454,9 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 - Checked, no change: `PlaySystemConfirm`'s 取消 / 确认 defaults are never used (all five callers pass localized titles); `PlayRuntimePhaseText` / `PlayTaskOutcomeSection` raw values go through catalog keys.
 - 11-29 ~19:xx (advanced leaderboard name): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 47) · no new strings (existing `playx.player.unnamed`). **A half done**, run stopped.
 - Coordinator note: this run's `git rebase` onto `origin/mp/r3-journey` replayed the 20 merged `ui/combined-r7` commits linearly (no merge commit) before `849d73158`. The tree equals `ui/combined-r7` plus the journey change; merging back is clean (identical patches). Next runs merge, never rebase over a merge commit.
->>>>>>> origin/ui/combined-r7
+
+**A lane, 11-29 ~19:4x UTC run (half-hourly):** merged `origin/ui/combined-r7` (other lanes' receipt conflicts from the 19:xx rebase resolved to combined's side; tree = combined + journey). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked), `origin/mp/r3-k60-states` still batch 17 (nothing for journey), B half (`c2baca1ef`) has nothing open. Re-scan of raw ids shown to players in the play files:
+| MP page | Native view | Change | Status |
+|---|---|---|---|
+| `pages/play/index` 玩法偏好 / 运营摘要 地图锚点 (`/os` `mapAnchors`, reached from the play page 游玩工具 `playx.os.open`) — level C | `App/PlayPreferenceOriginalSummaryContent.swift` `PlayPreferenceOriginalAnchorMap`, `App/PlayPreferenceViews.swift` anchors section | an anchor without a name (Core keeps it: `name ?? ""`) showed a raw node id as the map pin ("#42") and an empty list row (VoiceOver read nothing) → both fall back to the existing `playRoute.unnamedStop` (未命名地点 / Unnamed stop) in the UI language | done |
+- 11-29 ~19:4x (unnamed map anchor): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `playRoute.unnamedStop`). **A half done**, run stopped.

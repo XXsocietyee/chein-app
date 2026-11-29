@@ -187,6 +187,15 @@ extension AppSession {
         }
     }
 
+    /// mp-nav r3 (28): iOS Settings › Chein › Notifications shows "Chein Notification Settings" (the app asks with
+    /// `.providesAppNotificationSettings`). That link opens 设置 (MP pages/shezhi/shezhi, which holds the notification
+    /// rows) pushed on 首页, like any landed page; before, the app had no such link and the player had to find it.
+    nonisolated static let notificationSettingsPage = "pages/shezhi/shezhi"
+
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, openSettingsFor notification: UNNotification?) {
+        Task { @MainActor in MPNotificationTapRouter.shared.open(pagePath: MPNotificationTapRouter.notificationSettingsPage) }
+    }
+
     /// An island tap: the named City place first (its property sheet, no shield step), then the page route.
     func openTapped(_ payload: [String: String], territoryId: String) {
         if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: false) }
