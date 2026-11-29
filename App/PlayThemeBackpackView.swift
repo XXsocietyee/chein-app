@@ -496,6 +496,7 @@ import SwiftUI
                 }
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
+                .accessibilityAddTraits(.updatesFrequently)
             }
             .accessibilityIdentifier("playx.backpack.zeroCountdown")
         }
