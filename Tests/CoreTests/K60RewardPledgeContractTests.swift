@@ -249,4 +249,30 @@ import FoundationNetworking
         assertPledgeBareGet(request, path: "/api/rewards/noncash/subjects/12")
         XCTAssertThrowsError(try RewardPledgeRequests.catalog(subjectID: "12/x", baseURL: pledgeBase, token: "test-token"))
     }
+
+    func testPledgeDraftIsJSONPostWithCouponSupplyAndWindowFromCoupon() throws {
+        let couponJSON = #"{"id":3,"name":"Free tea","startTime":"2026-10-21 00:00:00","endTime":"2026-10-22 00:00:00"}"#
+        let coupon = try JSONDecoder().decode(CouponDefinition.self, from: Data(couponJSON.utf8))
+        let supply = try RewardPledgeRequests.Supply(coupon: coupon, supplyRef: " counter ", terms: " show the card ", quantity: 2,
+                                                     requestID: "draft-k60-1")
+        let request = try RewardPledgeRequests.draft(supply, baseURL: pledgeBase, token: "test-token")
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/reward-pledge/drafts")
+        XCTAssertNil(request.url?.query)
+        let body = try pledgeBody(request)
+        XCTAssertEqual(Set(body.keys), ["requestId", "couponId", "supplyRef", "terms", "quantity", "serviceStart", "serviceEnd",
+                                        "redeemStart", "redeemEnd", "rewardKind"])
+        XCTAssertEqual(body["requestId"] as? String, "draft-k60-1")
+        XCTAssertEqual(body["couponId"] as? Int, 3)
+        XCTAssertEqual(body["supplyRef"] as? String, "counter")
+        XCTAssertEqual(body["terms"] as? String, "show the card")
+        XCTAssertEqual(body["quantity"] as? Int, 2)
+        XCTAssertEqual(body["rewardKind"] as? String, "NON_CASH")
+        let start = (body["serviceStart"] as? NSNumber)?.int64Value ?? 0
+        let end = (body["serviceEnd"] as? NSNumber)?.int64Value ?? 0
+        XCTAssertGreaterThan(end, start)
+        XCTAssertEqual((body["redeemStart"] as? NSNumber)?.int64Value, start)
+        XCTAssertEqual((body["redeemEnd"] as? NSNumber)?.int64Value, end)
+        XCTAssertThrowsError(try RewardPledgeRequests.Supply(coupon: coupon, supplyRef: "counter", terms: "card", quantity: 0, requestID: "draft-k60-2"))
+    }
 }
