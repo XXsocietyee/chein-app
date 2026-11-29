@@ -197731,13 +197731,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop ends that session's location on this device now. Your location is never shared with other players."
+            "value": "Stop ends that session's location on this device now. Other players see your rough location only while nearby sharing is on during a roam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止后本机立即结束该行程的定位。你的位置不会分享给其他玩家。"
+            "value": "停止后本机立即结束该行程的定位。只有在漫游中开启附近可见时，其他玩家才会看到你的大致位置。"
           }
         }
       }
