@@ -44,7 +44,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY store check-in"
+            "value": "City store check-in"
           }
         }
       }
@@ -828,7 +828,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join a CITY team first"
+            "value": "Join a city team first"
           }
         }
       }
