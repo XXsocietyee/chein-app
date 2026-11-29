@@ -12,6 +12,8 @@ import SwiftUI
     @Published private(set) var coopPool: ClubCoopPoolLoadState = .idle
     @Published private(set) var memberAvatars: [ClubGapMemberAvatarStrip.AvatarItem] = []
     @Published private(set) var memberTotal = 0
+    /// mp-club r3 pass 68 (MP detail js:1774-1787, P-18): every loaded member, padded onto the 本团贡献榜 tail at 0.
+    @Published private(set) var memberFill: [ClubInlineLeaderboardModel.FillMember] = []
     /// CLB-r7-A-06: 「N 个团」 beside 报名名册 (every club topic, not the capped project page).
     @Published private(set) var topicTotal: Int?
     /// CLB-r7-A-06: 「N 人」 beside 查看客户, or 暂时读不到 when the count read fails (MP js:3591-3601).
@@ -173,7 +175,7 @@ import SwiftUI
 
     func loadMemberAvatars<Reader: ClubReading>(key: String, clubID: Int, reader: Reader) async {
         guard avatarsKey != key else { return }
-        avatarsKey = key; memberAvatars = []; memberTotal = 0
+        avatarsKey = key; memberAvatars = []; memberTotal = 0; memberFill = []
         let read = try? await reader.clubMembers(id: clubID, isCurrent: { [weak self] in self?.avatarsKey == key })
         // design-r2-social: a tab switch cancels the mount task; release the key so the next tab loads the strip.
         if Task.isCancelled { if avatarsKey == key { avatarsKey = nil }; return }
@@ -183,12 +185,13 @@ import SwiftUI
                   memberID: $0.memberId, roleKey: $0.isOwner ? "club.strip.owner" : ($0.role == 1 ? "club.strip.admin" : nil))
         }
         memberTotal = max(directory.club.memberCount, directory.members.count)
+        memberFill = directory.members.map { .init(memberID: $0.memberId, nickname: $0.nickname ?? "", avatar: $0.avatar) }
     }
     /// mp-club r3 pass 52 (P38, MP detail js:509-515 `canSeeClubRoster`): a signed-in visitor of a public-join club sees
     /// the roster in the MP, so the header face pile reads the public roster reader (members mode, first four faces).
     func loadPublicMemberAvatars(key: String, clubID: Int, source: ClubPublicRosterReader) async {
         guard avatarsKey != key else { return }
-        avatarsKey = key; memberAvatars = []; memberTotal = 0
+        avatarsKey = key; memberAvatars = []; memberTotal = 0; memberFill = []
         let read = try? await source.read(clubID: clubID, mode: .members, isCurrent: { [weak self] in self?.avatarsKey == key })
         if Task.isCancelled { if avatarsKey == key { avatarsKey = nil }; return }
         guard let snapshot = read, avatarsKey == key else { return }
@@ -351,32 +354,53 @@ enum ClubDetailR8Route: Hashable, Identifiable {
         let durationMin: Int
         let score: Double
         let hiddenCount: Int?
+        /// MP `zeroFill`: a member with no score this week, listed after the board with 0 (用时 0分, never 「—」).
+        var zeroFill: Bool = false
+    }
+    /// A loaded club member the MP pads onto the board (`composeLeaderboard`).
+    struct FillMember: Equatable {
+        let memberID: Int
+        let nickname: String
+        let avatar: String?
     }
     enum Phase: Equatable { case idle, loading, ready([Row]), failed }
     @Published private(set) var phase: Phase = .idle
     @Published var sort: Sort = .composite
     private var key: String?
+    private var rawValues: [ClubGovernanceValue]?
+    private var rawMe: Int?
+    private var fill: [FillMember] = []
+
+    /// MP js:1774-1777: when the member list arrives after the board, compose once more.
+    func setFillMembers(_ members: [FillMember]) {
+        guard members != fill else { return }
+        fill = members
+        if let values = rawValues, case .ready = phase { phase = .ready(Self.fold(values, myMemberID: rawMe, fill: members)) }
+    }
 
     func load(key: String, clubID: Int, myMemberID: Int?, access: any ClubGovernanceAccess, force: Bool = false) async {
         let full = key + "|" + sort.rawValue
         guard force || self.key != full else { return }
-        self.key = full; phase = .loading
+        self.key = full; phase = .loading; rawValues = nil
         let current = { [weak self] in self?.key == full && !Task.isCancelled }
         do {
             let snapshot = try await access.read(.leaderboard, scope: .init(clubID: clubID), options: ["sortBy": .string(sort.rawValue)]) {
                 guard current() else { throw CancellationError() }
             }
             guard current() else { return }
-            phase = .ready(Self.fold(snapshot.value.array ?? snapshot.value["rows"].array ?? [], myMemberID: myMemberID))
+            let values = snapshot.value.array ?? snapshot.value["rows"].array ?? []
+            rawValues = values; rawMe = myMemberID
+            phase = .ready(Self.fold(values, myMemberID: myMemberID, fill: fill))
         } catch {
             guard current() else { return }
             phase = .failed
         }
     }
 
-    /// MP `foldLeaderboard`: ranks are the list order; more than six rows fold after the top 3.
-    static func fold(_ values: [ClubGovernanceValue], myMemberID: Int?) -> [Row] {
-        let list: [Row] = values.enumerated().compactMap { index, value in
+    /// MP `composeLeaderboard` + `foldLeaderboard`: the server lists only members with a score (CU-C-72); every other
+    /// loaded member follows at 0 (P-18). Ranks are the list order; more than six rows fold after the top 3.
+    static func fold(_ values: [ClubGovernanceValue], myMemberID: Int?, fill: [FillMember] = []) -> [Row] {
+        let scored: [Row] = values.enumerated().compactMap { index, value in
             guard let member = value["memberId"].int else { return nil }
             func number(_ key: String) -> Double {
                 if case .decimal(let v) = value[key] { return v }
@@ -386,6 +410,14 @@ enum ClubDetailR8Route: Hashable, Identifiable {
                        nickname: value["nickname"].string ?? "", avatar: value["avatar"].string,
                        isMe: myMemberID == member, clearCount: Int(number("clearCount")), mileage: number("mileage"),
                        durationMin: Int(number("durationMin")), score: number("score"), hiddenCount: nil)
+        }
+        var seen = Set(scored.map(\.memberID))
+        var list = scored
+        for member in fill where !seen.contains(member.memberID) {
+            seen.insert(member.memberID)
+            list.append(Row(id: "m\(member.memberID)", memberID: member.memberID, rank: list.count + 1,
+                            nickname: member.nickname, avatar: member.avatar, isMe: myMemberID == member.memberID,
+                            clearCount: 0, mileage: 0, durationMin: 0, score: 0, hiddenCount: nil, zeroFill: true))
         }
         guard list.count > 6 else { return list }
         var tailStart = list.count - 3
@@ -588,7 +620,10 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
         row.mileage.formatted(.number.precision(.fractionLength(1)).locale(locale)) + " km"
     }
     private func durationText(_ row: ClubInlineLeaderboardModel.Row) -> String {
-        guard row.durationMin > 0 else { return "—" }
+        guard row.durationMin > 0 else {
+            // MP decorateRank: a padded member reads 0分; a scored row without a valid time keeps 「—」.
+            return row.zeroFill ? String(format: appLocalized("clubR8.lb.minutes %lld", locale: locale), 0) : "—"
+        }
         let hours = row.durationMin / 60, minutes = row.durationMin % 60
         return hours > 0 ? String(format: appLocalized("clubR8.lb.hoursMinutes %lld %lld", locale: locale), hours, minutes)
             : String(format: appLocalized("clubR8.lb.minutes %lld", locale: locale), minutes)
