@@ -111,8 +111,20 @@ No Core model change: the workshop decoders are exact-key and already keep every
 
 No Core model change: the workshop and creator decoders are exact-key and keep every field these fixtures carry. The MP video-bounty view (`subpackageA/utils/video-bounty-view.js`) derives `title` from the platform, which `VideoBountySubmissionFact.platform` keeps, so nothing the MP page shows is dropped. Fixtures reuse the module's synthetic `WorkshopPurchasedTestData`, `WorkshopCreatorPendingCoreTests` and `WorkshopCreatorConsentTests` data.
 
+## Slice 5 (11-29): gameplay presets and official routes, 5 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/preset/gameplay/list` | GET, no query | `K60PresetContractTests.testGameplayListIsBareGetAndDecodesCatalogAndRequiredFields` | pinned (decodes `catalogVersion`, preset `presetKey, version, sourceMark, title, purpose, category, authorTodos, templateSource, requiredFields{key, kind, label, maxLength, min, max}`) |
+| `/api/preset/gameplay/info` | GET `presetKey` | `K60PresetContractTests.testGameplayInfoIsGetWithPresetKeyAndDecodesWrappedPreset` | pinned (wrapped `preset`, field `name` fallback, `items`) |
+| `/api/preset/gameplay/draft` | POST JSON `requestId, presetKey, inputs` | `K60PresetContractTests.testGameplayDraftIsJSONPostWithRequestPresetInputsAndDecodesReceipt` (+ `testGameplayDraftWithMoneyKeyIsNotSent`) | pinned (decodes `draftId, writeReceipt.state, authorTodos`; a money key is refused before sending) |
+| `/api/preset/route/list` | GET, no query | `K60PresetContractTests.testOfficialRouteListIsBareGetAndDecodesMPRowFields` | pinned (MP `official-routes` row `id, name, cover, metaText` = city · km · duration; nameless rows dropped) |
+| `/api/preset/route/info` | GET `id` | `K60PresetContractTests.testOfficialRouteInfoIsGetWithIDAndDecodesOrderedNodes` | pinned (MP `official-route` node `order, name, address, stayText, img`, lat/lng only when both present) |
+
+No Core model change: every field the two MP route pages show is decoded.
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
-- **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~420 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, public-catalog, preset, pay, wallet, withdrawal…). They are re-checked domain by domain after the untested list is empty.
+- **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~420 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, public-catalog, pay, wallet, withdrawal…). They are re-checked domain by domain after the untested list is empty.
