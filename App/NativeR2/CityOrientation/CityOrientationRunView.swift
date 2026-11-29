@@ -94,6 +94,8 @@ extension EnvironmentValues {
                     .presentationDetents([.height(peekHeight), .medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
+                    // mp-journey-b r3 (sweep 23:40 `d2-play`): a standard material so the paused-run stats are not tinted by the lake under the sheet.
+                    .presentationBackground(.regularMaterial)
                     .interactiveDismissDisabled()
             }
             // P-050: the session is owned by the play screen; leaving this view (a pushed page) or the
