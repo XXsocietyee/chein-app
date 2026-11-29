@@ -11,7 +11,7 @@ import SwiftUI
     var body: some View {
         Group {
             if let host { PlaySharedPlanR5HostView(host: host) }
-            else { ContentUnavailableView("原题组暂不可用", systemImage: "lock", description: Text("需要真实方案票据、读取批准及安全恢复存储。")) }
+            else { RouteUnavailableState(identifier: "sharedPlan.r5.unavailable", title: Text("原题组暂不可用")) }
         }
         .onAppear { activate() }
         .onChange(of: session.sessionRevision) { _, _ in retire(); activate() }

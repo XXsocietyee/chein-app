@@ -69,6 +69,8 @@ import SwiftUI
                             .task(id: session.doorReferralSession) {
                                 guard session.doorReferralSession.restored else { return }
                                 guard let model = session.doorEntryCoordinator else { destination = .home; failure = "door.disabled"; return }
+                                // MP scan-entry is a login-gated write (`loginReason: 'play'`): a guest signs in first, then the code resends.
+                                if session.account == nil, DoorParsing.scene(doorScene) != nil { destination = .home; failure = "door.signInDetail"; return }
                                 // AppSession received this intent once. Never re-capture/refire after account changes.
                                 await model.resolve()
                                 guard !Task.isCancelled else { return }
@@ -93,6 +95,7 @@ import SwiftUI
                 }
                 .cySheet(isPresented: $showsLogin) {
                     if case .teamInvitation = entry.intent { LoginView(intent: .player) }
+                    else if case .door = entry.intent { LoginView(intent: .player) }
                     else { LoginView(intent: .merchant) }
                 }
             }
@@ -118,6 +121,10 @@ import SwiftUI
             session.doorEntryCoordinator?.cancel()
         }
     }
+    private var doorScene: String? {
+        if case .door(let door) = entry.intent { return door.scene }
+        return nil
+    }
     @ViewBuilder private var doorDestination: some View {
         switch destination {
         case .activityPlay(let activityID, _):
@@ -131,12 +138,19 @@ import SwiftUI
                 Image(systemName: "house").accessibilityHidden(true)
             } description: {
                 if let failure {
-                    if ["door.disabled", "door.unavailable"].contains(failure) { Text(LocalizedStringKey(failure)) }
+                    if ["door.disabled", "door.unavailable", "door.signInDetail"].contains(failure) { Text(LocalizedStringKey(failure)) }
                     else { Text(verbatim: failure) }
                 }
             } actions: {
-                Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                if failure == "door.signInDetail" {
+                    Button { showsLogin = true } label: { Text("door.signIn") }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                    Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
+                        .buttonStyle(.bordered).controlSize(.large)
+                } else {
+                    Button { session.dismissNativeEntry(); goHome() } label: { Text("homeFeed.title") }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                }
             }
         case nil:
             ProgressView("door.resolving").frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -99,7 +99,9 @@ public struct OrientSessionTeam: Decodable, Equatable {
     /// RTEAMS-1 lobby rows (MP `nameOf(t)` / 队长 leaderName); absent → the row falls back.
     public let name: String?
     public let leaderName: String?
-    private enum CodingKeys: String, CodingKey { case teamId, title, maxMembers, joinedCount, leaderMemberId, name, teamName, leaderName }
+    /// MP my-teams lobby row face pile `avatarsOf([t.leaderAvatar], t.joinedCount)`; absent or blank → nil (monogram).
+    public let leaderAvatar: String?
+    private enum CodingKeys: String, CodingKey { case teamId, title, maxMembers, joinedCount, leaderMemberId, name, teamName, leaderName, leaderAvatar }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         teamID = try c.orientInt(.teamId); title = try c.decodeIfPresent(String.self, forKey: .title)
@@ -107,6 +109,8 @@ public struct OrientSessionTeam: Decodable, Equatable {
         leaderMemberID = try c.orientOptionalInt(.leaderMemberId)
         name = ((try? c.decodeIfPresent(String.self, forKey: .name)) ?? nil) ?? ((try? c.decodeIfPresent(String.self, forKey: .teamName)) ?? nil)
         leaderName = (try? c.decodeIfPresent(String.self, forKey: .leaderName)) ?? nil
+        let avatar = ((try? c.decodeIfPresent(String.self, forKey: .leaderAvatar)) ?? nil)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        leaderAvatar = (avatar?.isEmpty ?? true) ? nil : avatar
         guard teamID > 0, maxMembers == nil || maxMembers! >= 0, joinedCount == nil || joinedCount! >= 0,
               leaderMemberID == nil || leaderMemberID! > 0 else { throw APIError.malformedResponse }
     }

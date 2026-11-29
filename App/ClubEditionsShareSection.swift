@@ -5,6 +5,7 @@ import SwiftUI
 /// `clubCode` on the later registration as `sourceChannelCode`. The paid registration itself stays off.
 @MainActor struct ClubEditionsShareSection: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let clubID: Int
     let access: any ClubGovernanceAccess
     private enum Phase: Equatable { case loading, failed, ready([Edition]) }
@@ -46,7 +47,11 @@ import SwiftUI
     }
 
     private func editionRow(_ row: Edition) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        // a11y-dt: 分享 goes under the edition name and date at accessibility sizes instead of squeezing them.
+        let rowLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
+        return rowLayout {
             VStack(alignment: .leading, spacing: 2) {
                 if let name = row.name {
                     Text(verbatim: name).cyText(.body)
@@ -57,7 +62,7 @@ import SwiftUI
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
-            Spacer(minLength: 0)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             if let url = Self.shareURL(topicID: row.topicID, clubID: clubID) {
                 ShareLink(item: url) {
                     Text("club.editions.share")
