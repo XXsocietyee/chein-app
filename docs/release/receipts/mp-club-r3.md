@@ -831,6 +831,18 @@ Merged `origin/ui/combined-r7` (already up to date).
 | 频道 附件预览 — k60-states row 253 (MP `previewImage` on a channel image message; level C) | `App/NativeChannelAttachmentPreviewEntry.swift:51,60,81-89` | Unchanged (status line, image, load, clear) | **Fixed (dead end / dead control).** After a failed, expired, pending, unconfirmed or unavailable read the action now reads 重试 / Try again (new key `preview.retry`, en + zh-Hans) instead of 加载图片, so the failure line has its retry; 加载图片 stays for the first load. 未通过审核 and 不支持此文件类型 no longer show a load button that cannot change the result (OWNER RULE 2, no dead controls); 清除图片 stays. The single-image spinner stays (k60: acceptable, not a list) |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 85: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 9 (#270-#300) holds no `→ club` row (275 `ClubDetailEventsSection`, 288 `ClubDetailQuickActions` are ✓); OWNER GOAL P0/P1 audit of club + channel files
+Merged `origin/ui/combined-r7` (clean).
+| Audit | Scope | Result |
+|---|---|---|
+| Composed keys (`"prefix." + enum.rawValue`) show a raw key if a case is missing | 17 prefixes in `App/Club*.swift` (activity list status/category, calendar session state, check-in rail, topic status, lead notice, management action, settings consequences, ops ban/case status, refund phase, roster sort/unit/empty rank, gov choice/action) | **No gap.** Every enum case has a key with en + zh-Hans; topic `selfrun` maps to `running`, roster empty `pace` maps to `composite` (`ClubDetailRankingPort.emptyKey`, MP behaviour) |
+| Chinese literal and dotted literal keys without a catalog entry / en | `App/Club*.swift`, `App/NativeChannel*.swift` | **None missing.** |
+| Inline `copy(zh, en)` / `CYKitCopy(en, zh)` pairs with an empty or untranslated side | same | **None.** (`ClubCheckinRailView:121-123` reads reversed but `CYKitCopy` takes `(en, zh)`; catalog keys `club.checkin.state.*` resolve first) |
+| Dead buttons, `fatalError`, force unwraps | same | **None reachable.** Only UIKit `init(coder:)` stubs and alert `.cancel` buttons |
+| Fixture / example copy reachable in Release (P1) | same | **None.** `ClubOpsFixtureControls`, the discussion trace and the check-in previews are `#if DEBUG`; `club.ops.fixtureOnly` / `confirmFixture` need `writeAvailability == .syntheticOnly` (only `ClubOperationsSyntheticFixtures`); `club.refund.synthetic` needs `canDispatchOffline` (false in `ClubOwnerRefundApprovedAccess`) |
+| P52 compact join rows beyond Find clubs | channel rules gate (`ClubChannelMessagingView:318`) | Already `ViewThatFits` (one line, else the button under the text). Coop list is merchant scope (out) |
+No code change this pass. Next: re-check Find clubs and club home on the next sweep.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
