@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm cloud draft save"
+            "value": "Save draft"
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit cloud draft for review"
+            "value": "Submit draft for review"
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the content entered so far as a private cloud draft. This does not publish it or submit it for publication review. Missing publication fields can remain blank."
+            "value": "Save what you've entered so far as a private draft. It won't be published or sent for review, and unfinished fields can stay blank."
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit this server-confirmed cloud draft to its review flow. The server still checks access, completeness, media and review requirements."
+            "value": "Send this saved draft for review. We'll still check access, completeness and media before it can be published."
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cloud draft saved"
+            "value": "Draft saved"
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request saved a cloud draft. It did not publish the project or grant review approval."
+            "value": "Your draft is saved. It isn't published or approved yet."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this draft from My Projects, or read its current detail before continuing to edit."
+            "value": "Open this draft from My Projects, or reload it before you keep editing."
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save cloud draft · Not published"
+            "value": "Save draft · Not published"
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit cloud draft for review"
+            "value": "Submit draft for review"
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh this request’s processing record"
+            "value": "Refresh review status"
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue unfinished processing · Do not resubmit project"
+            "value": "Continue review · Don't resubmit"
           }
         },
         "zh-Hans": {
@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After this submission"
+            "value": "Review status"
           }
         },
         "zh-Hans": {
@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The project write is confirmed. These review and media records belong to this request; they do not confirm approval or publication."
+            "value": "Your project is saved. The review and media checks below are for this submission; they don't mean it's approved or published."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The processing record is not available. The confirmed project write remains recorded."
+            "value": "Review status isn't available right now. Your project is still saved."
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spot-check record"
+            "value": "Spot check"
           }
         },
         "zh-Hans": {
@@ -294,7 +294,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audit task ID"
+            "value": "Review ID"
           }
         },
         "zh-Hans": {
@@ -310,7 +310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Association with this request"
+            "value": "Linked to this submission"
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audit record status"
+            "value": "Review status"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded review actions"
+            "value": "Review steps"
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No review action records were returned."
+            "value": "No review steps yet."
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No associated audit records were returned."
+            "value": "No reviews yet."
           }
         },
         "zh-Hans": {
@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No media records were returned."
+            "value": "No media checks yet."
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Media reference"
+            "value": "Media ID"
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Media record status"
+            "value": "Media check status"
           }
         },
         "zh-Hans": {
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community sync record"
+            "value": "Square post"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original callback reported a risk match."
+            "value": "The content check flagged something."
           }
         },
         "zh-Hans": {
@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original callback reported no risk match."
+            "value": "The content check found no problems."
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No risk finding was provided in this record."
+            "value": "No content check result yet."
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for processing"
+            "value": "Waiting"
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Processing not completed"
+            "value": "Not finished"
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not required for this request"
+            "value": "Not needed"
           }
         },
         "zh-Hans": {
@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Draft markers retained · Not submitted for publication review"
+            "value": "Saved as draft · Not sent for review"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original processing record saved"
+            "value": "Received"
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Content changed · Previous processing was not continued"
+            "value": "Content changed · Earlier check stopped"
           }
         },
         "zh-Hans": {
@@ -598,7 +598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A later submission round exists"
+            "value": "Replaced by a newer submission"
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for a subsequent audit record"
+            "value": "Waiting for the next review"
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Associated review record read back"
+            "value": "Review result received"
           }
         },
         "zh-Hans": {
@@ -646,7 +646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the media review callback"
+            "value": "Waiting for media check"
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Media callback processed"
+            "value": "Media checked"
           }
         },
         "zh-Hans": {
@@ -678,7 +678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original callback queue awaiting recovery"
+            "value": "Media check delayed · Will retry"
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Previous media callback ignored"
+            "value": "Earlier media check skipped"
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original flow requires manual review"
+            "value": "Needs manual review"
           }
         },
         "zh-Hans": {
@@ -726,7 +726,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Processing service not configured"
+            "value": "Review isn't available yet"
           }
         },
         "zh-Hans": {
@@ -742,7 +742,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original processing receipt registered"
+            "value": "Sent for checking"
           }
         },
         "zh-Hans": {
@@ -758,7 +758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bundle review submitted with this request"
+            "value": "Submitted for review with this request"
           }
         },
         "zh-Hans": {
@@ -774,7 +774,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing open spot-check record reused · No new submission"
+            "value": "Using the open spot check · Not resubmitted"
           }
         },
         "zh-Hans": {
@@ -790,7 +790,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spot-check record created for this request"
+            "value": "Spot check started"
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved in this review record"
+            "value": "Approved"
           }
         },
         "zh-Hans": {
@@ -822,7 +822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rejected in this review record"
+            "value": "Rejected"
           }
         },
         "zh-Hans": {
@@ -838,7 +838,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original decision withdrawn"
+            "value": "Decision withdrawn"
           }
         },
         "zh-Hans": {
@@ -854,7 +854,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canceled in this record"
+            "value": "Canceled"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Escalated for review"
+            "value": "Escalated for further review"
           }
         },
         "zh-Hans": {

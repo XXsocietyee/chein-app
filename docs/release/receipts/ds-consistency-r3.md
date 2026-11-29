@@ -3677,3 +3677,16 @@ manual paging 3, handed to mp-roam / mp-nav in run 100). Non-gated drift unchang
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+<<<<<<< HEAD
+=======
+
+### Run 103 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
+Merged combined-r7: the same `App/ClubPayoutReceiverView.swift:483` skeleton-label conflict a third time; took combined (area lane's
+`"wallet.loading"`, same `CYSkeleton(.row)` + clear row background). This line belongs to mp-club; ds-consistency stops re-labelling it, so the
+merge stops ping-ponging. No new sweep (still build 8b103a0d8), no new coordinator finding for this lane.
+Gates: `check_scaffold` exit 0, `check_a11y_lint` 0 new, `contract_ratchet --check` 46 / 46 new 0, `check_design_consistency` PASS (every kind 0
+except manual paging 3, handed to mp-roam / mp-nav in run 100).
+
+### Not done (next run)
+- 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+>>>>>>> origin/ui/combined-r7

@@ -6,6 +6,7 @@ import SwiftUI
     let resource: PublishedResource
     @State private var authority: PublisherAuthority?
     @State private var selectedClub: Int?
+    @State private var clubNames: [Int: String] = [:]
     @State private var failed = false
     @State private var generation = 0
     @Environment(\.scenePhase) private var scenePhase
@@ -24,7 +25,7 @@ import SwiftUI
                     if resource.kind == .topic, !authority.eligibleClubIDs.isEmpty {
                         Picker("publisher.host.club", selection: $selectedClub) {
                             Text("publisher.host.chooseClub").tag(Int?.none)
-                            ForEach(authority.eligibleClubIDs.sorted(), id: \.self) { id in Text(verbatim: "#\(id)").tag(Optional(id)) }
+                            ForEach(authority.eligibleClubIDs.sorted(), id: \.self) { id in Text(verbatim: clubNames[id] ?? "#\(id)").tag(Optional(id)) }
                         }
                     }
                     PublisherLifecycleProjectLinks(resource: resource, context: context,
@@ -47,7 +48,7 @@ import SwiftUI
         .onDisappear { clear() }
         .cyDomainScreen(.merchant)
     }
-    private func clear() { generation += 1; authority = nil; selectedClub = nil; session.publisherLifecycleContext?.invalidate() }
+    private func clear() { generation += 1; authority = nil; selectedClub = nil; clubNames = [:]; session.publisherLifecycleContext?.invalidate() }
     private func load() async {
         clear(); failed = false; let stamp = generation
         guard let captured = session.publishingSession else { failed = true; return }
@@ -55,7 +56,18 @@ import SwiftUI
             let value = try await session.freshPublisherAuthority(resource, session: captured)
             guard !Task.isCancelled, generation == stamp, session.publishingSession == captured else { return }
             authority = value
-        } catch { guard generation == stamp else { return }; failed = true }
+        } catch { guard generation == stamp else { return }; failed = true; return }
+        await loadClubNames(stamp: stamp)
+    }
+    /// MP lists clubs by name; one `api/club/detail` read per eligible club, as the pricing lineup does.
+    private func loadClubNames(stamp: Int) async {
+        guard let value = authority, value.resource.kind == .topic,
+              let client = session.publisherLifecycleContext?.client else { return }
+        for id in value.eligibleClubIDs.sorted() where clubNames[id] == nil {
+            guard let name = try? await client.partnerName(type: "club", id: id),
+                  generation == stamp, !Task.isCancelled else { continue }
+            clubNames[id] = name
+        }
     }
 }
 @MainActor struct PublisherLifecycleNavigationLink: View {

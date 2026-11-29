@@ -74,7 +74,7 @@ import SwiftUI
             Section {
                 unavailable("exclamationmark.triangle", "transfer.error", identifier: "bundleTransfer.error")
             } footer: {
-                if let code { Text(verbatim: Cloud05Copy.server(code)) }
+                if let message = code.flatMap(Cloud05Copy.readable) { Text(verbatim: message) }
             }
         }
     }
@@ -101,18 +101,16 @@ import SwiftUI
     }
 
     @ViewBuilder private func readyBody(_ preview: BundleTransferPreview) -> some View {
-        Section {
-            if preview.impactLines.isEmpty {
-                Text(verbatim: "—")
-                    .foregroundStyle(.secondary)
-            } else {
-                ForEach(Array(preview.impactLines.enumerated()), id: \.offset) { _, line in
-                    Text(verbatim: Cloud05Copy.server(line))
+        let impact = preview.impactLines.compactMap(Cloud05Copy.readable)
+        if !impact.isEmpty {
+            Section {
+                ForEach(Array(impact.enumerated()), id: \.offset) { _, line in
+                    Text(verbatim: line)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+            } header: {
+                text("transfer.impact")
             }
-        } header: {
-            text("transfer.impact")
         }
         Section {
             TextField(text: $phone) { text("transfer.phone") }
@@ -148,9 +146,9 @@ import SwiftUI
                     .accessibilityValue(Text(verbatim: code.reveal()))
                     .privacySensitive()
             } else {
-                Text(verbatim: "—")
-                    .cyText(.dataXL)
+                text("transfer.code.unavailable")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("bundleTransfer.code")
             }
             if let state = model.display { stateChip(state) }
@@ -245,12 +243,15 @@ private enum Cloud05Copy {
         return resolved
     }
 
-    static func server(_ raw: String) -> String {
+    /// Server text a player can read, or nil: blank text, dotted catalog keys and bare
+    /// SCREAMING_CASE outcome codes are dropped instead of printing a dash or the raw code.
+    static func readable(_ raw: String) -> String? {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return "—" }
+        if trimmed.isEmpty { return nil }
         if trimmed.range(of: #"^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z0-9_]+)+$"#, options: .regularExpression) != nil {
-            return "—"
+            return nil
         }
+        if trimmed.range(of: #"^[A-Z0-9_]+$"#, options: .regularExpression) != nil { return nil }
         return trimmed
     }
 }
