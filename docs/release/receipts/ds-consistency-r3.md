@@ -3139,3 +3139,40 @@ picker label). Gates: all PASS; `contract_ratchet --check` 46 failing, baseline 
 - Next word scan: Done / OK / Got it (完成 / 好 / 知道了) acknowledgements.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Run 85 (2026-11-29): Sign in / Sign out word scan
+Merged combined-r7 (be7df0d03). No new sweep since **8b103a0d8** (02:51Z). Done / OK / Got it was already covered in
+run 82, so took Sign in / Sign out. House pairs: **Sign in ↔ 登录** (24 buttons; 去登录 kept as the MP CTA idiom, 6),
+**Sign in to see/view … ↔ 登录后查看…**, **Sign in to continue ↔ 请登录后继续** (5 of 9), **Sign in with Apple ↔ 通过 Apple
+登录** (Apple's zh name, already used by the backend error catalog). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `projectEdit.signIn` (`ProjectEditLaunchView:14`, `ProjectEditView:465`) | en "Sign in to save your draft." → **Sign in to create a topic** (zh is the MP copy 登录后创建主题; title, no period) |
+| `templateAuthor.signIn` (`TemplateAuthoringView:332`) | en "Sign in to create and keep your drafts." → **Sign in to edit play templates** (zh MP 登录后编辑玩法模板) |
+| `club.gov.signedOut` (+ `ClubGovernanceLocalizations.fragment.json`, pinned equal by a contract test), `roam.signInRequired` (`RoamPassportHistoryView:22`, `RoamReceivedStampSectionView:15`) | zh 请先登录 → **请登录后继续** |
+| `hostTip.signedOut` (`HostTipViews:32`) | zh 登录后继续 → **请登录后继续** |
+| `auth.channels.appleNotConfigured`, `usApple.unavailable` | zh Apple 登录 → **通过 Apple 登录** |
+| `member.media.signedOut` (`SettingsPrivacyLocationView:196`, MemberProfile) | zh 登录查看本人媒体 → **登录后查看我的媒体** |
+
+Kept: `settings.signOut` 退出账号 (MP `shezhi.wxml` copy; the other two Sign out keys read 退出登录 in their own
+contexts); `accountCollection.signInRequired` "saved collections" (three UI tests pin it and it reads right).
+→ en-layout / release-readiness: `usApple.unavailable` says "not available in the US pilot yet" — check that a
+Release player never sees the word "pilot".
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- Next word scan: Join / Leave (加入 / 退出) and Follow / Unfollow (关注 / 取消关注) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+### Share / Copy scan (same run, second push)
+House pairs: **Share ↔ 分享** (10), **Copy ↔ 复制**, **Copy link ↔ 复制链接**, **Copied ↔ 已复制**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `channel.message.copy` (`NativeChannelHistoryView:228`, message context menu) | zh 拷贝 → **复制** |
+| `publisherPricing.share` (`PublisherLifecycleViews:519`, LabeledContent with a % value) | en Share → **Share rate** (zh 分成比例; "Share" read as a verb) |
+
+Kept: `share.send` Share ↔ 转发 (`CYSquareShareSheet:61`; MP `pages/square/detail/index.wxml:112` owner note uses 转发).
+Merchant keys out of scope. Gates re-run: all PASS, ratchet 46 / 46, **new 0**.

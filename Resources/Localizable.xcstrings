@@ -7655,7 +7655,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple 登录暂不可用"
+            "value": "通过 Apple 登录暂不可用"
           }
         }
       }
@@ -24917,7 +24917,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先登录"
+            "value": "请登录后继续"
           }
         }
       }
@@ -82994,7 +82994,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录后继续"
+            "value": "请登录后继续"
           }
         }
       }
@@ -211939,7 +211939,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to save your draft."
+            "value": "Sign in to create a topic"
           }
         },
         "zh-Hans": {
@@ -220155,7 +220155,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share"
+            "value": "Share rate"
           }
         },
         "zh-Hans": {
@@ -235450,7 +235450,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先登录"
+            "value": "请登录后继续"
           }
         }
       }
@@ -237042,6 +237042,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "公里"
+          }
+        }
+      }
+    },
+    "roam.w208.passport.stat.mi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英里"
           }
         }
       }
@@ -264653,7 +264670,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to create and keep your drafts."
+            "value": "Sign in to edit play templates"
           }
         },
         "zh-Hans": {
@@ -283008,7 +283025,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "美区试点暂未开放 Apple 登录。"
+            "value": "美区试点暂未开放通过 Apple 登录。"
           }
         }
       }
@@ -293107,7 +293124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading or confirming participation request"
+            "value": "Checking your request…"
           }
         },
         "zh-Hans": {
@@ -328631,7 +328648,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拷贝"
+            "value": "复制"
           }
         }
       }

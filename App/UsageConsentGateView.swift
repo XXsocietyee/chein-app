@@ -79,25 +79,12 @@ struct UsageConsentGateView: View {
                     agreementToggle
                 }
                 Section {
-                    // One confirm button agrees to both documents (MP privacy/index.wxml:22). Declining stays borderless.
-                    Button {
-                        agreeTaps += 1
-                        onAgree()
-                    } label: {
-                        Text("authEntry.gate.agree", tableName: "AuthEntry").frame(maxWidth: .infinity)
+                    // MP privacy/index.wxml:17-21 (owner 2026-08-06): two buttons side by side, 暂不同意 left, 同意并继续
+                    // right (iOS puts the confirming action on the trailing side). Stacks at large text, agree first.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 12) { declineButton; agreeButton }
+                        VStack(spacing: 12) { agreeButton; declineButton }
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(!agreementChecked)
-                    .sensoryFeedback(.success, trigger: agreeTaps)
-                    .accessibilityIdentifier("authEntry.gate.agree")
-                    .accessibilityHint(Text("authEntry.gate.continueMeans", tableName: "AuthEntry"))
-                    Button(action: onDecline) {
-                        Text("authEntry.gate.decline", tableName: "AuthEntry").frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("authEntry.gate.decline")
-                    .accessibilityHint(Text("authEntry.gate.continueMeans", tableName: "AuthEntry"))
                 }
                 .listRowBackground(Color.clear)
             }
@@ -119,6 +106,38 @@ struct UsageConsentGateView: View {
             }
         }
         .interactiveDismissDisabled()
+    }
+
+    /// One confirm button agrees to both documents (MP privacy/index.wxml:21, disabled until the box is checked).
+    private var agreeButton: some View {
+        Button {
+            agreeTaps += 1
+            onAgree()
+        } label: {
+            Text("authEntry.gate.agree", tableName: "AuthEntry")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .controlSize(.large)
+        .disabled(!agreementChecked)
+        .sensoryFeedback(.success, trigger: agreeTaps)
+        .accessibilityIdentifier("authEntry.gate.agree")
+        .accessibilityHint(Text("authEntry.gate.continueMeans", tableName: "AuthEntry"))
+    }
+
+    /// MP privacy/index.wxml:20 `cy-btn variant="secondary"` 暂不同意: the same size as agree, bordered.
+    private var declineButton: some View {
+        Button(action: onDecline) {
+            Text("authEntry.gate.decline", tableName: "AuthEntry")
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .accessibilityIdentifier("authEntry.gate.decline")
     }
 
     private func documentRow(_ title: LocalizedStringKey, id: String, type: SettingsLegalType) -> some View {

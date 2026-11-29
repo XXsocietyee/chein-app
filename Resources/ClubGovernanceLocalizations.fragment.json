@@ -625,7 +625,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先登录"
+            "value": "请登录后继续"
           }
         }
       }

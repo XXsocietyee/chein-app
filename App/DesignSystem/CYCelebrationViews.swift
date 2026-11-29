@@ -9,7 +9,8 @@ import SwiftUI
 /// Bilingual copy from the voice guide (ux-strategy 4.6). Numbers are never formatted here; unknown stays a dash.
 struct CYCelebrationCopy {
     let copy: CYKitCopy
-    init(locale: Locale) { copy = CYKitCopy(locale: locale) }
+    let locale: Locale
+    init(locale: Locale) { copy = CYKitCopy(locale: locale); self.locale = locale }
 
     var stampLine: String { copy("Stamped. You were here.", "盖章成功，算你来过") }
     var stampEyebrow: String { copy("City stamp", "城市印章") }
@@ -18,7 +19,12 @@ struct CYCelebrationCopy {
     var shareBadge: String { copy("Share badge", "分享徽章") }
     var keepBadge: String { copy("Keep in passport", "收进护照") }
     var walkTitle: String { copy("This walk", "这一趟") }
-    var kmUnit: String { copy("km", "公里") }
+    /// US English reads miles, like Growth and the City map (`LocaleDisplay.usesMiles`); Chinese keeps 公里.
+    var kmUnit: String { LocaleDisplay.usesMiles(locale) ? "mi" : copy("km", "公里") }
+    /// The walked kilometres as the number beside `kmUnit`.
+    func roadNumber(_ kilometers: Double?) -> Double? {
+        kilometers.map { LocaleDisplay.roadNumber(kilometers: $0, locale: locale) }
+    }
     var tilesUnit: String { copy("tiles", "格") }
     var stampsUnit: String { copy("stamps", "枚章") }
     var tilesLit: String { copy("tiles lit", "格已点亮") }
@@ -33,7 +39,7 @@ struct CYCelebrationCopy {
     func badgeLine(name: String) -> String { "\(badgeEyebrow) · \(CYUnknown.text(name))" }
 
     func roamLine(_ p: CYRoamSummaryPayload) -> String {
-        let km = "\(CYUnknown.decimal(p.kilometers)) \(kmUnit)"
+        let km = "\(CYUnknown.decimal(roadNumber(p.kilometers))) \(kmUnit)"
         let tiles = "\(CYUnknown.count(p.tiles)) \(tilesUnit)"
         let stamps = "\(CYUnknown.count(p.stamps)) \(stampsUnit)"
         return "\(walkTitle)\(copy(": ", "：")) \(km) · \(tiles) · \(stamps)"
@@ -617,7 +623,7 @@ struct CYRoamSummaryView: View {
                 .foregroundStyle(palette.textSecondary)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, CYSpacing.xxl)
-            CYRollingStat(target: payload.kilometers, fractionDigits: 1, unit: copy.kmUnit, delay: 0, emphasis: .hero)
+            CYRollingStat(target: copy.roadNumber(payload.kilometers), fractionDigits: 1, unit: copy.kmUnit, delay: 0, emphasis: .hero)
             CYRoamRouteCard(payload: payload, copy: copy)
                 .frame(maxHeight: .infinity)
             HStack(spacing: CYSpacing.md) {

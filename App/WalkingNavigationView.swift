@@ -50,7 +50,8 @@ import Observation
                                     .disabled(offered == nil || !factory.available)
                                     .accessibilityIdentifier("walking.unavailable")
                             } else {
-                                CYEmptyState(systemImage: "figure.walk", "walking.error.unavailable")
+                                // k60-states 308 (F11): same words, plus 返回 / Back when pushed, not a dead end.
+                                RouteUnavailableState(title: Text("walking.error.unavailable"))
                                     .accessibilityIdentifier("walking.unavailable")
                             }
                         }
