@@ -246679,7 +246679,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review your question or recording again."
+            "value": "Check your question or recording and try again."
           }
         },
         "zh-Hans": {
@@ -246727,7 +246727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your conversation is hidden while paused. Restore it after the current account and node access are checked. Restoring never sends a message."
+            "value": "The chat is hidden while paused. When you restore it, your account and access to this spot are checked first. Restoring doesn't send anything."
           }
         },
         "zh-Hans": {
@@ -246807,7 +246807,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review a new answer request"
+            "value": "Ask for a new answer"
           }
         },
         "zh-Hans": {
@@ -246855,7 +246855,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping only ends local waiting. The server may have received the request. A confirmed retry uses the same request ID; it does not prove that the earlier request was canceled."
+            "value": "Stopping only stops waiting on this device. The shop may have received your question. Retrying resends the same question; it doesn't cancel the earlier one."
           }
         },
         "zh-Hans": {
@@ -246987,7 +246987,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm to send this question or voice to the configured shop AI service. Voice can incur transcription and AI processing costs."
+            "value": "When you confirm, your question or voice recording is sent to the shop's AI service. Voice questions may add transcription and AI processing costs."
           }
         },
         "zh-Hans": {
@@ -247003,7 +247003,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery is uncertain. Confirm retry to resend the same request ID."
+            "value": "We couldn't tell whether your question was sent. Confirm retry to send the same question again."
           }
         },
         "zh-Hans": {
@@ -247020,7 +247020,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording requires microphone permission. Stopping only prepares a review; nothing is sent automatically."
+            "value": "Recording needs microphone access. When you stop, you can review the recording; nothing is sent automatically."
           }
         },
         "zh-Hans": {
@@ -247070,7 +247070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can read the node’s written rules and return to the task while chat is unavailable or has not produced a usable reply."
+            "value": "Chat isn't available or hasn't answered. You can read this spot's rules, then go back to the task."
           }
         },
         "zh-Hans": {
@@ -247087,7 +247087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Materials listed for this node"
+            "value": "What you need for this spot"
           }
         },
         "zh-Hans": {
@@ -247104,7 +247104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading this text does not complete the task, unlock a hint, or change scores. Use the existing node controls to continue."
+            "value": "Reading the rules doesn't complete the task, unlock a hint or change your score. Go back to the spot to continue."
           }
         },
         "zh-Hans": {
@@ -247121,7 +247121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No readable rules were returned for this node. No substitute text or hint has been generated."
+            "value": "This spot has no written rules to show."
           }
         },
         "zh-Hans": {
@@ -247138,7 +247138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return to node"
+            "value": "Back to the spot"
           }
         },
         "zh-Hans": {
@@ -247155,7 +247155,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From this node’s current authorized server read. This is not an AI reply."
+            "value": "From this spot's own rules, not an AI reply."
           }
         },
         "zh-Hans": {
@@ -247172,7 +247172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node rules, as written"
+            "value": "Spot rules"
           }
         },
         "zh-Hans": {
@@ -247206,7 +247206,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This node read is no longer current. Return to the node and refresh before reading its rules again."
+            "value": "These rules are out of date. Go back to the spot and refresh to read them again."
           }
         },
         "zh-Hans": {
@@ -247240,7 +247240,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request has ended and cannot be retried with this ID. Close this review to edit or record a new question."
+            "value": "This question has ended and can't be retried. Close this to edit it or record a new question."
           }
         },
         "zh-Hans": {
@@ -247257,7 +247257,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request is still being processed. Keep this page open to try the same request again when it's ready."
+            "value": "Your question is still being answered. Keep this page open; you can try again once it's ready."
           }
         },
         "zh-Hans": {
@@ -247308,7 +247308,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service has not completed this request successfully. You can retry the same request when available."
+            "value": "The shop hasn't answered yet. You can try again when retry is available."
           }
         },
         "zh-Hans": {
@@ -247359,7 +247359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loads this question into the input field. Nothing is sent until you review and confirm."
+            "value": "Puts this question in the text field. Nothing is sent until you review and confirm."
           }
         },
         "zh-Hans": {
@@ -247410,7 +247410,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your current unsent text will be replaced. You can edit it before the normal review and send steps."
+            "value": "Your unsent text will be replaced. You can still edit it, then review and send as usual."
           }
         },
         "zh-Hans": {
@@ -247444,7 +247444,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original words were not returned. This turn cannot be edited or regenerated from a placeholder. You can type a new question."
+            "value": "Your spoken words weren't returned, so this question can't be edited or asked again. You can type a new question."
           }
         },
         "zh-Hans": {
@@ -247461,7 +247461,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speech transcription returned by the server"
+            "value": "Transcribed from your voice"
           }
         },
         "zh-Hans": {
