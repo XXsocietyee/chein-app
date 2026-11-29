@@ -1611,7 +1611,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         }
       }

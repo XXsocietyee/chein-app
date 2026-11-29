@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fill a chapter whose supply has exited. A successful invitation only creates a pending invitation. It does not accept, list a replacement supply, or move any payment or refund."
+            "value": "Fill a chapter whose partner has left. Sending an invite only asks them; it doesn’t accept for them, add a replacement listing, or move any payment or refund."
           }
         },
         "zh-Hans": {
@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exited supply / vacancies"
+            "value": "Chapters that need a partner"
           }
         },
         "zh-Hans": {
@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chapter %1$lld · original supply %2$lld"
+            "value": "Chapter %1$lld · previous listing %2$lld"
           }
         },
         "zh-Hans": {
@@ -211,7 +211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This will invite member %1$lld to fill chapter %2$lld, original supply %3$lld."
+            "value": "This will invite member %1$lld to take over chapter %2$lld (previous listing %3$lld)."
           }
         },
         "zh-Hans": {
@@ -228,7 +228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending only creates a pending invitation (PENDING). It does not accept automatically or fill the supply."
+            "value": "Sending only creates an invite that waits for a reply. It isn’t accepted automatically and doesn’t fill the chapter yet."
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result not yet verified"
+            "value": "Result not confirmed yet"
           }
         },
         "zh-Hans": {
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was sent but the exact result is unknown (%@). Do not send it again; verify only by reading back the full target."
+            "value": "The invite was sent, but we couldn’t confirm the result (%@). Don’t send it again; check its status instead."
           }
         },
         "zh-Hans": {
@@ -313,7 +313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified"
+            "value": "Confirmed"
           }
         },
         "zh-Hans": {
