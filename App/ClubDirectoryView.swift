@@ -19,11 +19,29 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
             ClubReadScreen(reader: reader, accessibilityPrefix: "club.directory", onSignIn: onSignIn,
                            load: { try await reader.clubDirectory(name: submittedName.isEmpty ? nil : submittedName) }) { rows in
                 List {
-                    if rows.isEmpty {
+                    if rows.isEmpty, !submittedName.isEmpty {
+                        // P41: a search with no match quotes the name, gives one tip and one way back.
                         ContentUnavailableView {
-                            Label { Text("club.emptyDirectory").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "person.3") }
+                            Label { Text("club.emptyDirectory").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "magnifyingglass") }
                         } description: {
-                            Text("club.emptyDirectoryHint")
+                            VStack(spacing: CYSpacing.xs) {
+                                Text("globalSearch.emptyQuery \(submittedName)")
+                                Text("club.emptyDirectoryHint")
+                            }
+                        } actions: {
+                            Button {
+                                searchText = ""
+                                submittedName = ""
+                            } label: {
+                                Text("club.directory.clearSearch")
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("club.directory.clearSearch")
+                        }.listRowBackground(Color.clear)
+                    } else if rows.isEmpty {
+                        ContentUnavailableView {
+                            Label { Text("club.tab.empty").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "person.3") }
                         }.listRowBackground(Color.clear)
                     } else {
                         // P25: the viewer's own clubs are navigation (chevron rows), every other club is a decision
