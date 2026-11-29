@@ -37,7 +37,7 @@ struct ActivityTicketRegistrantRows: View {
             AsyncImage(url: person.avatar.flatMap(URL.init(string:))) { image in
                 image.resizable().scaledToFill()
             } placeholder: {
-                Image(systemName: "person.crop.circle.fill").resizable().foregroundStyle(.secondary)
+                MPAsset.AvatarDefault.dProfile.resizable().scaledToFill()
             }
             .frame(width: avatarSide, height: avatarSide)
             .clipShape(Circle())

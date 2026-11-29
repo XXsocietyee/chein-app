@@ -182,6 +182,9 @@
     "App/NativeR2/Motion/MotionR2Rewards.swift": {
       "raw radius": "procedural reward art: postage stamp with a 6 pt paper margin and dashed perforation edge (P8), not a card"
     },
+    "App/NativeR2/Story/NR2StoryRouteSections.swift": {
+      "avatar fallback": "story-flow cast rail (story-flow theme is out of scope this round); move to MPAsset.AvatarDefault.dProfile when the story lane resumes"
+    },
     "App/NativeStoryWalkingAuthorView.swift": {
       "hidden nav": "unsaved-changes guarded exit (confirmation dialog) in the story authoring flow; story-flow is out of scope"
     },

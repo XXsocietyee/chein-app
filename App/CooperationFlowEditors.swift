@@ -606,23 +606,34 @@ struct CoopFlowReviewEditor: View {
                 ForEach(Array(model.rows.enumerated()), id: \.offset) { _, row in
                     if let id = row["id"].integer {
                         Toggle(isOn: model.selectionBinding(id: id, permit: permit)) {
-                            Text(row["name"].text ?? appLocalized("coopflow.unnamed", locale: locale))
+                            if let template = MerchantPerkTemplateRow(row) {
+                                CoopFlowPerkPickRowLabel(template: template)
+                            } else {
+                                Text(row["name"].text ?? appLocalized("coopflow.unnamed", locale: locale))
+                            }
                         }.disabled(!model.canSelect(id: id, permit: permit))
                     }
                 }
-                if model.rows.isEmpty { Text("coopflow.empty") }
+                if model.rows.isEmpty {
+                    ContentUnavailableView {
+                        Label("merchant.perks.empty", systemImage: "gift")
+                    } description: {
+                        Text("mpr3.coop.perkPick.emptyHint")
+                    }
+                    .accessibilityIdentifier("coopflow.perks.empty")
+                }
                 if !model.selected.isEmpty {
                     Button("coopflow.reviewAction") { model.openPreview(permit: permit) }
                         .accessibilityIdentifier("coopflow.perks.preview")
                 }
             } else if model.failed {
-                Text("coopflow.read.failed")
+                Label("mpr3.coop.perkPick.loadFailed", systemImage: "exclamationmark.triangle")
                 CYPillButton("cooperation.retry", style: .secondary, fullWidth: false) { Task { await model.load(permit: permit) } }
                     .accessibilityIdentifier("coopflow.perks.retry")
             } else if reader.session == nil { Text("cooperation.login") }
             else { CYSkeleton(variant: .row, label: "cooperation.loading") }
             CoopFlowSafetyNotice()
-        }.navigationTitle("coopflow.attach").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle("mpr3.coop.perkPick.title").navigationBarTitleDisplayMode(.inline)
             .navigationDestination(item: model.previewBinding()) { preview in
                 if model.current(preview) {
                     CoopFlowRequestPreview(operation: .attachPerks(inviteID: preview.inviteID, templateIDs: preview.templateIDs))
@@ -644,6 +655,41 @@ struct CoopFlowReviewEditor: View {
                 let captured = model.permit
                 if phase == .active { Task { await model.loadForAppearance(permit: captured) } }
             }
+    }
+}
+
+/// MP invite-detail perk row (wxml:203-204): 「typeText · name」 over 「成本 ¥x · 配额 n」.
+@MainActor struct CoopFlowPerkPickRowLabel: View {
+    let template: MerchantPerkTemplateRow
+    private var typeKey: LocalizedStringKey {
+        switch template.typeIndex {
+        case 0?: return "merchant.perks.type.gift"
+        case 1?: return "merchant.perks.type.coupon"
+        case 2?: return "merchant.perks.type.discount"
+        default: return "merchant.perks.type.unknown"
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                Text(typeKey)
+                Text(verbatim: "·")
+                Text(verbatim: template.name)
+            }
+            HStack(spacing: 4) {
+                if let cost = template.unitCost {
+                    Text("merchant.perks.cost")
+                    Text(verbatim: MerchantPerkTemplatesView.yuan(cost))
+                }
+                if let quota = template.quota, quota > 0 {
+                    if template.unitCost != nil { Text(verbatim: "·") }
+                    Text("mpr3.coop.perkPick.quota")
+                    Text(verbatim: String(quota))
+                }
+            }
+            .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 

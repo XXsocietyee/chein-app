@@ -754,6 +754,20 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Sweep c6cb00e69 (22:13, contains continue 62) `mp-roam/en-d2-roam.jpg`, `sheet-zh-Hans.jpg`: the peek still showed **开始漫游 / Start roaming as a header with no row**. Cause: the fixture passes no `liveDestination` / `nearbyTeamsDestination` / `myTeamsDestination`, so all three MP tickets were hidden and only the section header rendered.
 - | `pages/roam/index` (开始漫游 tickets NO.01–03) | `App/NativeR2/MapHome/RoamMapHomeSheet.swift` `roamSection` / `App/DesignFixtures/RoamMapHomeFixture.swift` | MP sections unchanged | **Fixed:** (1) the 开始漫游 section only renders when the host can open at least one ticket (`hasRoamTickets`), so no host ever shows an empty header; (2) `d2-roam` / `d6-roam` pass inert placeholder destinations for the three tickets, so the sweep shows the real peek row (走起 · 走到哪，雾散到哪 + prominent button), as players see it. Level A (map). |
 
+## Round 3 continue (65) — merge `ui/combined-r7` (c0c30b746); A half still done
+
+- Merged `origin/ui/combined-r7` (no roam files in the merge). Brief: no new mp-roam finding after 21:30 (peek row, done continue 62 + 64); 22:30 sweep is club / states. Sweep still c6cb00e69 (before continue 64), so the peek fix has no new frame yet. Contract cleanup table: no mp-roam row. B lane: nothing new (`665412515`, B half done).
+- Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done** — stopped per the 15:45 collision rule.
+
+## Round 3 continue (66) — merge `ui/combined-r7`; sweep 6778563ac confirms the peek row; A half still done
+
+- Merged `origin/ui/combined-r7`. Brief: no new mp-roam finding after 21:30 (22:30 sweep is club / states). No `cursor-k60-a*` receipts on any branch; `cursor-k50-p01..p03` have no new roam lane-layout rows. B lane: nothing new (`665412515`, B half done).
+- Sweep 6778563ac (23:19, contains continue 64), `mp-roam/sheet-en.jpg`, `sheet-zh-Hans.jpg`: **peek row fixed**. `d2-roam` / `d6-roam` collapsed sheet now shows Start roaming · Wherever you walk, the fog clears + Start (zh 开始漫游 · 走到哪，雾散到哪 + 开始). The stamp album, city sticker and official routes read correctly in both languages.
+- Seen, no change: zh city sticker 留于 shows `2026-01-02 12:00`. This is the shared `Core/LocaleDisplay.civilChineseMinutes` MP date style (yyyy-MM-dd HH:mm for zh), not roam code.
+- Gates: see commit. No Swift build here.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, stopped per the 15:45 collision rule.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
