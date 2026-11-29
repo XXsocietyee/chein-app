@@ -898,7 +898,7 @@ Merged `origin/ui/combined-r7` (6498c4026). Open coordinator finding (brief, swe
 | `pages/play/circle` (城市圈 / circle card) | `PlayPlayerAndCircleViews.swift` (`status`, `records`) | ✓ (mp-journey owns order) | Loading / confirming line `textTertiary` → `textSecondary` (4.5:1 for body-size text); each record (name · supply · note) is one VoiceOver element; a nameless record "—" spoken "Unknown" / "未知" (`growth.unknownValue`). Checked: keyword choices are full-width 44 pt buttons with `.isSelected`, header trait on 记录. Level A (game page, look unchanged) | Done |
 
 ## Not done (next run starts here)
-- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist.
+- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist (none yet at run 56). Player view files with no row yet (largest first): `PlayDirectorView.swift`, `PlayCreatorTailViews.swift`, `PlayRouteMapView.swift`, `SessionHomeFeedView.swift`, `OfficialActionViews.swift`, `NativeFriendHomeView.swift`, `NativeR2/CityOrientation/CityOrientationPunchSheet.swift`, `NativeR2/MapHome/RoamMapHomePlaceCard.swift`, `NativeR2/FreeExplore/NativeStampCaptureView.swift`.
 - `OrientScoreView` `.unknown` state shows "—" as the empty-state detail (`CYEmptyState detailVerbatim:`); VoiceOver reads "dash". Needs a spoken-label option in `CYStates` (K26 owns `App/DesignSystem`) — noted, not edited.
 
 
