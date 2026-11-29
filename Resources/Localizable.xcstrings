@@ -1329,7 +1329,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry."
+            "value": "Only how people join changes. Members and registrations stay as they are. If the result isn't confirmed, the team stays locked and nothing is sent again on its own."
           }
         },
         "zh-Hans": {
@@ -256645,7 +256645,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server acknowledged the request. Refresh for current team details."
+            "value": "Done. Refresh to see the latest team details."
           }
         },
         "zh-Hans": {
@@ -257994,7 +257994,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back and reopen the team to see its current state."
+            "value": "Go back and reopen the team to see the latest details."
           }
         },
         "zh-Hans": {
@@ -258759,7 +258759,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not verify the latest team state. Nothing new was submitted."
+            "value": "Couldn't check the latest team details. Nothing was sent."
           }
         },
         "zh-Hans": {
@@ -259405,7 +259405,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operation safety record is unavailable. Changes are blocked."
+            "value": "Changes are paused because this device couldn't save a safety record. Try again later."
           }
         },
         "zh-Hans": {
