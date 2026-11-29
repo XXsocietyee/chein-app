@@ -207,3 +207,19 @@ Merged `origin/mp/r3-mine` (A continue 71, fdb4b4d7d). Brief: no new mp-mine coo
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No contract check pins the old loaders. No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer.
 
 **Half done** (B half of k60 batch 2: #63, #65, #66). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 17 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 73, d7b2f3e04). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 72 split k60-states batch 3 and left **#97 marketing/compliance, #98 about, #99 profile edit, #100 sound settings, #101 legal document** to the B half (A continue 73 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #101 协议 / 隐私政策 | `pages/agreement` | `App/SettingsLegalDocumentView.swift` `.idle, .loading` | C | **Fixed.** `ProgressView("mpd.common.loading").padding(.vertical, 40)` → `CYSkeleton(variant: .detail, label: "mpd.common.loading")` inside the existing ScrollView/VStack; id `settingsNative.legal.loading` kept (Accept smoke marker + `test_pages_agreement_index`). |
+| #100 提示音设置 | (app settings) | `App/SettingsSupportSections.swift` `SettingsSoundPreferencesView` | C | **Fixed.** `ProgressView("settingsNative.loading")` → `Section { CYSkeleton(variant: .row, label: "settingsNative.loading") }`, id `settingsNative.sound.loading` kept. Error + 重试 section unchanged. |
+| #99 个人资料 | `pages/gerenziliao` | `App/ProfileEditView.swift` | C | **Fixed.** First read (`snapshot == nil && busy`) `Label { profile.edit.loadingFirst } icon: ProgressView` → `CYSkeleton(variant: .formSection, label: "profile.edit.loadingFirst")`, clear row, id kept. The `profile.edit.busy` `CYLoadingState` under 重新加载 now shows only over a loaded snapshot, so the first read shows one loader, not two. Saving row stays (k60 OK). |
+| #98 关于 | `pages/shezhi/about` | `App/SettingsAboutView.swift` player-code voucher `.loading` | C | **Fixed.** `ProgressView { settingsNative.loading }` → `CYSkeleton(variant: .row, label: "settingsNative.loading")`, new id `settingsNative.about.playerCodeLoading`. The QR placeholder inside the 168 pt frame is the code art slot and stays. |
+| #97 营销消息与优惠券 / 注销 | `pages/shezhi/marketing` (+ deregister) | `App/AccountComplianceViews.swift` `AccountComplianceSheet` | C | **Fixed.** First status read (`busy && status == nil`) → `CYSkeleton(variant: .formSection, label:)` with the MP's 正在核验注销条件 on cancellation and 加载中… elsewhere; id `compliance.loading` kept. Later busy reads over a known status keep the labelled inline `ProgressView` (k60: `:942` busy OK). |
+
+All labels are default-table keys (`Localizable.xcstrings`), which `CYSkeleton` reads. No test or contract check pins the old spinners (`grep` over `Tests/ContractChecks`, `tools`). No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer; the compliance label is a ternary of two string literals typed as `LocalizedStringKey`.
+
+**Half done** (B half of k60 batch 3: #97–#101). A receipt row P2-5c stays blocked (backend + legal).
