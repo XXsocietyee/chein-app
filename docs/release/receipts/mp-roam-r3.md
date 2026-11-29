@@ -788,6 +788,21 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Merged `origin/ui/combined-r7`. Brief: 00:55 sweep (build 7261f0bc4, mp-roam en) has one mp-roam finding (P3 City sticker dates); no roam regressions.
 - | `subpackageRoam/citystamp` ③ 换票 → `App/DesignFixtures/RoamStampCollectedFixture.swift` (`e5b-stamp`) | MP sections unchanged (date · place → slip: 出发/票号, 留下的人/留于, photo, 保存到相册, 留给你的一句 → 收下，出发) | **Fixed (coordinator P3):** the binding was already right: the header is the opening moment (`openedAt`) and 留于 / Left at is the stamp's own `createTime` via `RoamStampSlip.leftAtText`. The fixture hard-coded `createTime` `2026-01-02T12:00:00`, so the shot read "Nov 28 · Old street" over "Jan 2, 2026 at 12:00 PM". The fixture now writes `createTime` as two days and three hours before `openedAt` (local wall-clock, the civil `yyyy-MM-dd'T'HH:mm:ss` shape the backend sends), so Left at is always before the header date. Synthetic only; production unchanged. Screenshot: `docs/sweeps/latest/mp-roam/en-e5b-stamp.jpg`. |
 
+## Round 3 continue (70) — K50 A-half rows (00:40 re-plan)
+
+- The 00:55 sticker-date item was already fixed by continue 69 (another run of this lane); kept that version.
+- B lane (`e32a9940b`) split roam's 10 `docs/mp-pages` specs by the half rule: **A = index, citynode-code, citystamp, history, my-teams**; B took nearby, official-route(s), poi-detail, session.
+
+| K50 row | MP page → native | Difference (spec section by section) | Fix | Level |
+|---|---|---|---|---|
+| K50 `subpackageRoam/my-teams`: gap → fixed (copy) | lobby mode (`?ownerType=&ownerId=&scope=`, 本场招募) → `App/OrientLobbyTeamsView.swift` / `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` | Spec copy 本场暂无招募中的队伍; native empty read 本场暂时没有可加入的队伍. Rest (scope line, 正在加载…, 加载失败 + retry, full teams hidden, 队长 name, members, 申请加入) present. Mine mode (stats hidden when all 0, 我的 / 附近招募, guest 登录后查看, 队伍获取失败, groups, 还没有队伍 + 去地图找队伍, 附近在招募 · 在地图上看 · 附近暂时没有在招募的队伍, 撤回申请 / 申请加入 confirms, 申请数没读到, 加入码 + 地图 toolbar) = rows 25, 71, 475–477. | `orientLobby.empty` zh → 本场暂无招募中的队伍, en "No teams recruiting for this run yet". **Open:** MP marks lobby rows the player already joined (已加入 badge, 进入队伍) from `/api/team/my`; native lobby always shows 申请加入 (needs the my-teams read in the lobby; compiled pass). | B · Crafted |
+| K50 `subpackageRoam/citystamp`: done (one open row) | `RoamStampCameraView` → `RoamSubpageParityViews` `RoamStampSlipView` + `RoamStampSlipPhotoSaver` | Spec copy all present (给下一个来这里的人留一句, 你留的那句已经投进去了…, 签号, 留签人 · 这一站的某个人, 留于, 留给你的一句, 保存到相册 + permission-denied → Settings, 收下，出发); states write → print → torn / not got / revealed; APIs `/api/roam/stamp/create` + `/exchange`. | none new; the separate write step (camera only shoots → write → mailbox) stays the open "citystamp coordinator" row. | A · Signature |
+| K50 `subpackageRoam/history`: done | `RoamHistoryView` (scene-roam-history) | Shell page: title 漫游记录, guest → roam tab; body rows already in this receipt (history list / detail / share). | none | B · Crafted |
+| K50 `subpackageRoam/citynode-code`: done | 据点核销码 (`MerchantCityNode` strings) | Spec: states missing / guest → back to the roam tab only; no sections, actions or copy. Merchant-side code page; player path is the roam-tab fallback. | none (deferred-merchant for the code itself) | C · Utility |
+| K50 `pages/roam/index`: done | `App/NativeR2/MapHome/*` | Covered by the K50-p01 rows (continue 61) and the map-home rows; no new spec section. | none | A · Signature |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -795,6 +810,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
+- my-teams lobby (K50, continue 70): mark already-joined teams 已加入 / 进入队伍 like the MP (needs `/api/team/my` in the lobby) — compiled pass.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an
   upload-only camera mode returning the picture URL and session wiring for the coordinator — left for a compiled pass.

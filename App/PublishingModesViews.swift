@@ -224,6 +224,8 @@ extension QuickPublishingView {
     var makeProjects: (() -> AnyView)? = nil
     @State private var draft = ActivityPublishDraft()
     @State private var picker: String?
+    /// Nicknames of the collaborators picked in this session (the draft keeps member ids only).
+    @State private var collaboratorNames: [Int: String] = [:]
     @StateObject private var organizerRead = ActivityPublishOrganizerRead()
     @State private var review: PublishingReview?
     @State private var localReview = false
@@ -455,15 +457,23 @@ extension QuickPublishingView {
             if ActivityPublishingWizard.clamp(wizardStep) == 2 {
                 // r8 C-A4 (MP activity wxml:135, js getUserData): 发起人信息未加载 + 重试 above 合作者.
                 ActivityPublishOrganizerHost(read: organizerRead)
+                // mp-r3-publish K50 (MP activity/index.wxml:136-152): 合作者 lists the organizer (主理人, no remove),
+                // then each collaborator with its own remove button, then 添加合作者 (collaborator picker).
                 Section {
-                    Button { picker = "collaborator" } label: {
-                        chooserRow("publishModes.collaborators", value: draft.collaboratorMemberIDs.isEmpty ? nil : appLocalized("publishModes.selectedCount \(draft.collaboratorMemberIDs.count)", locale: locale), icon: "person.2")
+                    if let owner = organizerRead.owner {
+                        ActivityCollaboratorRow(name: owner.nickname, avatar: URL(string: owner.avatar), isOwner: true, onRemove: nil)
                     }
+                    ForEach(draft.collaboratorMemberIDs, id: \.self) { memberID in
+                        ActivityCollaboratorRow(name: collaboratorNames[memberID], avatar: nil, isOwner: false) {
+                            draft.collaboratorMemberIDs.removeAll { $0 == memberID }
+                        }
+                    }
+                    EditorAddRow(title: Text("publishModes.collaborator.add"), accessibilityID: "publishModes.collaborators") { picker = "collaborator" }
                     Text(verbatim: CoreLoopCopy(locale: locale).tr(ActivityPublishingWizard.collaboratorSettlementNotice))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     fieldError("collaborators")
-                } header: { Text(verbatim: CoreLoopCopy(locale: locale).t("合作与核销", "Collaborators")) }
+                } header: { Text("publishModes.collaborators") }
                 .disabled(!editable)
                 .task { await organizerRead.load() }
                 ForEach($draft.tickets) { $ticket in
@@ -663,6 +673,8 @@ extension QuickPublishingView {
                 if picker == "category" { draft.categoryIDs = values }
                 else if picker == "collaborator" { draft.collaboratorMemberIDs = values }
                 else { draft.playTemplateID = values.first.flatMap { AuthoringPlayTemplateID(rawValue: $0) } }; picker = nil
+            } onConfirmOptions: { options in
+                for option in options { collaboratorNames[option.id] = option.name }
             }
         }
     }
@@ -1143,6 +1155,8 @@ struct ActivityPublishingTimeRangeDraft {
     let kind: String
     @State var selected: [Int]
     var onConfirm: ([Int]) -> Void
+    /// The picked rows (names), for callers that list them (activity 合作者).
+    var onConfirmOptions: (([PublishingOption]) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var keyword = ""
     @State private var rows: [PublishingOption] = []
@@ -1167,13 +1181,13 @@ struct ActivityPublishingTimeRangeDraft {
                 if failed {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(isCollaborator ? "publishModes.collaborator.failed" : "publishModes.readFailed"), systemImage: "exclamationmark.triangle")
-                    } actions: { Button("publishModes.retry") { Task { await load() } } }.controlSize(.large)
+                    } actions: { Button("publishModes.retry") { Task { await load() } } }.controlSize(.large).listRowBackground(Color.clear)
                 }
                 if !busy && !failed && rows.isEmpty {
                     if isCollaborator {
-                        ContentUnavailableView("publishModes.collaborator.empty", systemImage: "person.2")
+                        ContentUnavailableView("publishModes.collaborator.empty", systemImage: "person.2").listRowBackground(Color.clear)
                     } else {
-                        ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass")
+                        ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass").listRowBackground(Color.clear)
                     }
                 }
                 ForEach(rows) { row in
@@ -1201,7 +1215,7 @@ struct ActivityPublishingTimeRangeDraft {
             .onChange(of: keyword) { _, value in if value.isEmpty { Task { await load() } } }
             .navigationTitle(Text(LocalizedStringKey(kind == "category" ? "publishParity.activity.type" : kind == "collaborator" ? "publishModes.collaborator.title" : "publishModes.template")))
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("publishModes.cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("publishModes.done") { onConfirm(selected) } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("publishModes.cancel") { dismiss() } }; ToolbarItem(placement: .confirmationAction) { Button("publishModes.done") { onConfirmOptions?(rows.filter { selected.contains($0.id) }); onConfirm(selected) } } }
             .task { await load() }.onDisappear { generation += 1 }
         }
     }
@@ -1245,7 +1259,7 @@ struct ActivityPublishingTimeRangeDraft {
                         }
                     }
                 }
-                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse") }
+                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse").listRowBackground(Color.clear) }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await search() } }
             .onChange(of: keyword) { _, value in if value.isEmpty { generation += 1; selected = nil; rows = []; busy = false } }
             .navigationTitle(Text("publishModes.choosePlace")).navigationBarTitleDisplayMode(.inline)
@@ -1415,5 +1429,40 @@ struct ActivityPublishingTimeRangeDraft {
         let source = ancestry
         owner?.disappeared(departing: departing || parent == nil || source.contains { $0.isMovingFromParent || $0.isBeingDismissed },
                            coveredByPresentation: source.contains { $0.presentedViewController != nil })
+    }
+}
+
+/// mp-r3-publish K50: one MP 合作者 row (activity/index.wxml:139-149): avatar · nickname, then 主理人 for the
+/// organizer or a remove button for a collaborator.
+@MainActor struct ActivityCollaboratorRow: View {
+    let name: String?
+    let avatar: URL?
+    let isOwner: Bool
+    let onRemove: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: CYSpacing.sm) {
+            CYAvatarView(url: avatar, name: name ?? "", size: .sm)
+                .accessibilityHidden(true)
+            if let name, !name.isEmpty {
+                Text(verbatim: name).lineLimit(1)
+            } else {
+                Text("publishModes.collaborator.unnamed").foregroundStyle(.secondary)
+            }
+            Spacer(minLength: CYSpacing.sm)
+            if isOwner {
+                Text("publishModes.collaborator.owner").font(.footnote).foregroundStyle(.secondary)
+            } else if let onRemove {
+                Button(action: onRemove) {
+                    Label("publishModes.collaborator.remove", systemImage: "xmark.circle.fill")
+                        .labelStyle(.iconOnly)
+                        .foregroundStyle(.secondary)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(Text("publishModes.collaborator.removeNamed \(name ?? "")"))
+            }
+        }
     }
 }

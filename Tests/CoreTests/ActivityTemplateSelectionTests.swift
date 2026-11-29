@@ -71,4 +71,11 @@ final class ActivityTemplateSelectionTests: XCTestCase {
         XCTAssertEqual(request.path, "api/template/my-list"); XCTAssertEqual(request.fields["is_quote"], .string("1"))
         XCTAssertEqual(request.fields["keyword"], .string("exact name")); XCTAssertEqual(request.encoding, .form)
     }
+    /// mp-r3-publish K50: MP activity/index.js:1499-1502 tags draftStatus 1 + status 0 as 审核中 (not selectable).
+    func testTemplateUnderReviewIsListedButNotAvailable() throws {
+        let reviewing = try ActivityTemplateChoice(.object(["id": .number(5), "title": .string("夜游"), "draftStatus": .number(1), "status": .string("0")]))
+        XCTAssertEqual(reviewing.availability, .reviewing)
+        let approved = try ActivityTemplateChoice(.object(["id": .number(6), "title": .string("夜游"), "draftStatus": .number(1), "status": .number(1)]))
+        XCTAssertEqual(approved.availability, .available)
+    }
 }

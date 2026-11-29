@@ -81,7 +81,7 @@ struct RoamSessionToolsSheetView: View {
                 Text("roamTools.runners.needPresence").foregroundStyle(.secondary)
             } else if runners.isEmpty {
                 ContentUnavailableView("roamTools.runners.empty", systemImage: "figure.walk")
-                    .accessibilityIdentifier("roamTools.runners.empty")
+                    .accessibilityIdentifier("roamTools.runners.empty").listRowBackground(Color.clear)
             } else {
                 // MP f-multi: 「这片街区有 N 个人在点亮」 counts the walker too; 「你」 leads with the local 地盘 %.
                 Section {

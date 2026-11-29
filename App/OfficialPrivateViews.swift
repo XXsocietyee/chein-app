@@ -23,7 +23,7 @@ import SwiftUI
                 // PC-C-5-3: the current MP inbox has only the page title (drawn by the bar); the stale oi-hero preamble is gone.
                 if page == .empty {
                     ContentUnavailableView("official.inbox.empty", systemImage: "tray")
-                        .accessibilityIdentifier("official.inbox" + ".empty")
+                        .accessibilityIdentifier("official.inbox" + ".empty").listRowBackground(Color.clear)
                 }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     // R7-PC-C5-3 (MP official-inbox/index.wxml:14-32): one card per invite, its buttons inside it;
