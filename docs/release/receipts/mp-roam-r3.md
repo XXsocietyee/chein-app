@@ -951,6 +951,14 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - All k60-states `→ roam` rows for the A half are done. Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar (compiled pass); P1-22 (owner value). **A half done.**
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (83) — re-scan; no new mp-roam finding
+
+- Base: `origin/mp/r3-roam` already contains `origin/ui/combined-r7` (452279df3). Brief unchanged since 04:50 (no new mp-roam coordinator finding); latest sweep still 8b103a0d8.
+- Page coverage: every `pages/roam/*` and `subpackageRoam/*` `.wxml` (27) has a row or a covered-by note (continue 48, rows 30/88/90).
+- Sweep 8b103a0d8 re-read (`mp-roam/sheet-en.jpg`): map sheet, stamp album, city sticker (dates in order since continue 69), official routes read correctly. Section 开始漫游 over ticket 开始漫游 is MP content (`introTabs[0]` + `introCards[0]`), kept.
+- String audit over `App/Roam*.swift` + `App/NativeR2/MapHome/*.swift`: every literal key resolves (`primer.location.allow` lives in `DesignR1.xcstrings`); no roam key lacks en or zh-Hans; no raw CJK / English literals in `Text`/`Button`/`Label`.
+- Remaining open rows unchanged (all need a compiled pass or an owner value): P2-7 map POI 点亮 (`MapFeature` tap), citystamp exchange coordinator, P21 mini bar, P1-22.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
