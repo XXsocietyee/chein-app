@@ -59,7 +59,7 @@ previous|Previous page|上一页
 next|Next page|下一页
 refresh|Refresh|刷新
 delegatedEvents|Delegated event access|已委派场次
-eventID %lld|Event #%lld|场次 #%lld
+eventID %@|Session %@|场次 %@
 hostMerchantBlocked|Merchant accounts cannot apply as club hosts|商家账号不能申请成为俱乐部主理人
 hostExisting|This account is already a club host|此账号已成为主理人
 identityGate|Host submission requires an approved identity-registration flow. Identity documents are not collected here|主理人提交需要已批准的实名登记流程，此处不采集证件号码
