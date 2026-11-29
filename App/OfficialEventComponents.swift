@@ -117,10 +117,6 @@ struct OfficialIssueView: View {
         Key(scope: reader.scope, configured: reader.isConfigured, authenticated: reader.isAuthenticated,
             requestID: requestID, isPrivate: isPrivate)
     }
-    private var isShowingLoad: Bool {
-        if isPrivate && !reader.isAuthenticated { return false }
-        return reader.isConfigured && (loadedKey != key || loading)
-    }
     private var refreshLine: Text {
         if !refreshing { return Text("official.refreshFailed") }
         if let refreshingLabel { return Text(refreshingLabel) }
@@ -132,7 +128,9 @@ struct OfficialIssueView: View {
         ZStack(alignment: .topLeading) {
                 if isPrivate && !reader.isAuthenticated { OfficialIssueView(issue: .unauthorized, onLogin: onLogin, label: issueLabel?(.unauthorized)) }
                 else if !reader.isConfigured { OfficialIssueView(issue: .unconfigured) }
-                else if loadedKey != key || loading { Color.clear }
+                // k60-states P42: first load draws the row skeleton in place; a same-key refresh keeps the cards
+                // and shows the 正在更新… line instead, so this branch is first-load only.
+                else if loadedKey != key || loading { CYSkeleton(variant: .row, label: "official.loading") }
                 else if let issue { OfficialIssueView(issue: issue, onLogin: onLogin, retry: { Task { await refresh() } }, copy: copy, onBack: onBack,
                                                      label: issueLabel?(issue)) }
                 else if let value {
@@ -146,9 +144,6 @@ struct OfficialIssueView: View {
                         content(value)
                     }
                 }
-        }
-        .overlay {
-            if isShowingLoad { ProgressView { Text("official.loading") } }
         }
         .task(id: key) { await refresh() }
         .refreshable { await refresh() }
