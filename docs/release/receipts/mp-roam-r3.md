@@ -783,6 +783,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, stopped per the 15:45 collision rule.
 
+## Round 3 continue (69) — merge `ui/combined-r7`; 00:55 sweep City sticker dates (P3)
+
+- Merged `origin/ui/combined-r7`. Brief: 00:55 sweep (build 7261f0bc4, mp-roam en) has one mp-roam finding (P3 City sticker dates); no roam regressions.
+- | `subpackageRoam/citystamp` ③ 换票 → `App/DesignFixtures/RoamStampCollectedFixture.swift` (`e5b-stamp`) | MP sections unchanged (date · place → slip: 出发/票号, 留下的人/留于, photo, 保存到相册, 留给你的一句 → 收下，出发) | **Fixed (coordinator P3):** the binding was already right: the header is the opening moment (`openedAt`) and 留于 / Left at is the stamp's own `createTime` via `RoamStampSlip.leftAtText`. The fixture hard-coded `createTime` `2026-01-02T12:00:00`, so the shot read "Nov 28 · Old street" over "Jan 2, 2026 at 12:00 PM". The fixture now writes `createTime` as two days and three hours before `openedAt` (local wall-clock, the civil `yyyy-MM-dd'T'HH:mm:ss` shape the backend sends), so Left at is always before the header date. Synthetic only; production unchanged. Screenshot: `docs/sweeps/latest/mp-roam/en-e5b-stamp.jpg`. |
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

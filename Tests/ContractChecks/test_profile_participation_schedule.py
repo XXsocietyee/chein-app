@@ -28,7 +28,8 @@ class ProfileParticipationScheduleSourceTests(unittest.TestCase):
   s=(W/'App/AppSession.swift').read_text();self.assertIn('PlayerJourneyService(configuration: $0, transport: runtimeHTTPTransport, readsEnabled: composition.reviewed?.playerWritesEnabled == true && composition.reviewed?.regional.market == .china)',s)
  def test_20_owner_approval_unchanged_boundary(self):self.assertIn('until the backend null-principal guard is independently accepted and deployed',(W/'Core/OwnedOrderRead.swift').read_text())
  def test_21_native_inventory(self):
-  for path,count in [('CoreTests/ProfileParticipationScheduleTests.swift',16),('AppUnitTests/ProfileParticipationScheduleAppTests.swift',6),('AppUITests/ProfileParticipationScheduleFlowTests.swift',6)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
+  # mp-mine B K50 mycanyuinfo: +3 Core tests for the MP under-24-hours countdown.
+  for path,count in [('CoreTests/ProfileParticipationScheduleTests.swift',19),('AppUnitTests/ProfileParticipationScheduleAppTests.swift',6),('AppUITests/ProfileParticipationScheduleFlowTests.swift',6)]:self.assertEqual(len(re.findall(r'func test\w+\(', (W/'Tests'/path).read_text())),count)
  def test_22_bilingual(self):
   f=json.loads((W/'Resources/ProfileParticipationScheduleLocalizations.fragment.json').read_text())['strings'];self.assertEqual(len(f),4)
   for v in f.values():self.assertEqual(set(v['localizations']),{'en','zh-Hans'})

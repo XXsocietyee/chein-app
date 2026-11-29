@@ -5,6 +5,9 @@ public struct ProfileParticipationSchedule: Equatable {
     public struct Presentation: Equatable {
         public let range: String?
         public let reminderDays: Int?
+        /// MP scene-member-participation-detail `calculateTimeStatus`: under 24 h before the start, the reminder
+        /// counts hours (rounded up, at least 1) instead of the calendar-day difference.
+        public var reminderHours: Int? = nil
     }
     private let start: Date?
     private let end: Date?
@@ -33,6 +36,8 @@ public struct ProfileParticipationSchedule: Equatable {
         let today = calendar.startOfDay(for: now), startDay = calendar.startOfDay(for: start)
         let days = calendar.dateComponents([.day], from: today, to: startDay).day
         let reminder = days.flatMap { (1...3).contains($0) ? $0 : nil }
-        return .init(range: range, reminderDays: reminder)
+        let hoursLeft = start.timeIntervalSince(now) / 3600
+        let hours = reminder != nil && hoursLeft < 24 ? max(1, Int(hoursLeft.rounded(.up))) : nil
+        return .init(range: range, reminderDays: reminder, reminderHours: hours)
     }
 }
