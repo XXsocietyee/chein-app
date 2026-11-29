@@ -111,10 +111,10 @@ struct PassMembershipView: View {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry", action: onRetry)
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("membership.error")
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "tray")
@@ -456,11 +456,11 @@ struct PassLibraryView: View {
                     }
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { onLoad(kind) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("passLibrary.retry")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "key")

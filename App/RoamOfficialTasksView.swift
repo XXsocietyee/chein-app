@@ -287,11 +287,11 @@ private struct RoamTasksStaleEmpty: View {
             Label("roam.tasks.staleTitle", systemImage: "exclamationmark.triangle")
         } description: {
             Text("roam.tasks.staleLine")
-        } actions: {
+        } actions: { CYStateActions {
             Button("official.retry", action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("roam.tasks.staleRetry")
-        }.controlSize(.large)
+        } }
     }
 }
 #if DEBUG

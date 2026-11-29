@@ -397,13 +397,13 @@ private struct TemplateOwnShelfEmptyState: View {
             Label { Text("templateOwnShelf.read.empty") } icon: { Image(systemName: "square.stack.3d.up") }
         } description: {
             Text("templateOwnShelf.read.emptyHint")
-        } actions: {
+        } actions: { CYStateActions {
             if let destination {
                 NavigationLink { destination } label: { Text("templateOwnShelf.read.create") }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("templateOwnShelf.read.create")
             }
-        }.controlSize(.large)
+        } }
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
         .accessibilityIdentifier("templateOwnShelf.read.empty")

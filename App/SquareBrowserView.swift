@@ -26,6 +26,7 @@ import SwiftUI
     /// mp-nav r3: false when the page is pushed onto a tab stack (a link landed on 首页), so it never nests a second stack.
     var embedsNavigationStack = true
     @Environment(\.squareReportContext) private var reportContext
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var query = SquareQuery()
     @State private var keyword = ""
     @State private var cityCode = ""
@@ -68,11 +69,11 @@ import SwiftUI
                         Label { Text("square.xcx.closedTitle").accessibilityIdentifier("square.communityClosed") } icon: { Image(systemName: "lock") }
                     } description: {
                         Text("square.xcx.closedDetail")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("square.retry")
-                    }.controlSize(.large).listRowBackground(Color.clear)
+                    } }.listRowBackground(Color.clear)
                 }
                 else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
                 else if loadedKey != key { loadingRow }
@@ -145,8 +146,8 @@ import SwiftUI
                 }
                 if let actions {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("social.editor.createPost", systemImage: "square.and.pencil") { if workspace != nil { showsWorkspace = true } else { showsComposer = true } }
-                            .disabled(actions.identity.accountID == nil).accessibilityIdentifier("social.compose")
+                        Button("social.editor.createPost", systemImage: "square.and.pencil") { compose(signedIn: actions.identity.accountID != nil) }
+                            .disabled(actions.identity.accountID == nil && !rootSignIn.isAvailable).accessibilityIdentifier("social.compose")
                     }
                 }
             }
@@ -184,6 +185,15 @@ import SwiftUI
         }
         .cyDomainScreen(.player)
     }
+    /// mp-states r3: MP 发帖 runs `ensureLoginFor('post')` first; a guest gets the root sign-in sheet, not a disabled button.
+    private func compose(signedIn: Bool) {
+        if !signedIn {
+            rootSignIn()
+            return
+        }
+        if workspace != nil { showsWorkspace = true } else { showsComposer = true }
+    }
+
     private func postDetail(_ id: Int) -> some View {
         SquareDetailView(id: id, contentGeneration: .communityV1, reader: reader, accountReader: accountReader, actions: actions, governanceContext: governanceContext(postID: id), workspace: workspace)
     }
@@ -206,9 +216,9 @@ import SwiftUI
             Label { Text(squareIssueKey(error)).accessibilityIdentifier("square.error") } icon: { Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle") }
         } description: {
             if let message { Text(verbatim: message) }
-        } actions: {
+        } actions: { CYStateActions {
             if let retry { Button("square.retry", action: retry).buttonStyle(.bordered).accessibilityIdentifier("square.retry") }
-        }.controlSize(.large)
+        } }
     }
 
     private func feedEmpty(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, messageIdentifier: String) -> some View {

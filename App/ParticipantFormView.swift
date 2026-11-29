@@ -375,13 +375,13 @@ struct ParticipantFormView: View {
                     Label("profile.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
                 } description: {
                     Text("auth.expired")
-                } actions: {
+                } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("mp.common.signIn") { signInFromSheet() }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("participantForm.signIn")
                     }
-                }.controlSize(.large)
+                } }
             } else if model.showsOwnedUnknown {
                 Form {
                     ParticipantOriginalCreateRetrySection(model: model) {
@@ -489,11 +489,11 @@ struct ParticipantLoadFailureView: View {
         } description: {
             if let issue { ParticipantIssueText(issue: issue) }
             else { Text("participant.form.sessionChanged") }
-        } actions: {
+        } actions: { CYStateActions {
             Button("action.retry", action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("participant.form.reload")
-        }.controlSize(.large)
+        } }
     }
 }
 
@@ -521,11 +521,11 @@ struct ParticipantOperationSections: View {
                     if let message = failure.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                         Text(verbatim: message)
                     } else { Text("participant.form.rejectedHint") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("participant.form.retrySave") { saveRetry?() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("participant.form.retrySave")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("participant.form.saveRejected")
                 if let row = RequestReferenceRow(pathFragment: "/api/user/") { row }
             }

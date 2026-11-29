@@ -311,10 +311,10 @@ import UIKit
                 Label("pages.crop.openFailed", systemImage: "photo.badge.exclamationmark")
             } description: {
                 Text("pages.crop.openFailed.reason")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.cancel", action: cancel)
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("profile.avatar.crop.failed")
         }
     }

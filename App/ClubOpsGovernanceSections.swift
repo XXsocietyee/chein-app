@@ -373,12 +373,12 @@ struct ClubOpsGovernanceDeniedNote: View {
                 Label { ClubOpsGovernanceCopy.text(title) } icon: { Image(systemName: "lock") }
             } description: {
                 message
-            } actions: {
+            } actions: { CYStateActions {
                 // CLB-governance-08 / CLB-roles-06 (parity r2): the MP denial offers 返回 (cta="返回").
                 Button { dismiss() } label: { ClubOpsGovernanceCopy.text("clubOpsGov.back") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOpsGov.denied.back")
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("clubOpsGov.denied." + operation.rawValue)
         }
     }

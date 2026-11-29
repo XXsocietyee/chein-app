@@ -188,9 +188,9 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("d7.channelRoles.loadFailed",systemImage:"person.badge.key")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelRoles.tryAgain") { Task { await open() } }
-                }.controlSize(.large)
+                } }
             }
         }
         .nativeChannelFlowPage()

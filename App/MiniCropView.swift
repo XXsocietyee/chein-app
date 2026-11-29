@@ -75,11 +75,11 @@ import UIKit
                     ContentUnavailableView {
                         Label(LocalizedStringKey(CropPageModel.Copy.error), systemImage: "photo.badge.exclamationmark")
                             .accessibilityIdentifier("miniCrop.failed")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("common.retry", action: retrySource)
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("miniCrop.retry")
-                    }.controlSize(.large)
+                    } }
                 }
             }
             .overlay {

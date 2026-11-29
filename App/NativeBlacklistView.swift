@@ -32,12 +32,12 @@ import SwiftUI
                 ContentUnavailableView {
                     Label { Text(LocalizedStringKey(flow.issue ?? "blacklist.readFailure"), tableName: "NativeBlacklist") } icon: { Image(systemName: "exclamationmark.triangle") }
                         .accessibilityIdentifier("blacklist.issue")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { performPresented { await flow.load() } } label: { text("blacklist.retry") }
                         .buttonStyle(.bordered)
                         .disabled(flow.busy)
                         .accessibilityIdentifier("blacklist.retry")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if let issue = flow.issue, !(flow.pendingCommand != nil && issue == "blacklist.unknown") {
                 Section {
                     Label(localized(issue), systemImage: "exclamationmark.triangle")

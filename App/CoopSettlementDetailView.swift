@@ -116,12 +116,13 @@ import SwiftUI
                     CoopSettlementToneBadge(status: detail.status, tone: detail.tone)
                 }
                 Text("cooperation.settlement.line.income").cyText(.label).foregroundStyle(CYColor.textSecondary).padding(.top, CYSpacing.md)
-                Text(verbatim: detail.amount.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? "—").cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
+                Text(verbatim: detail.amount.map { LocaleDisplay.money($0, negative: false, locale: locale) } ?? appLocalized("merchantCoop.settlement.pendingNet", locale: locale)).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                     .cyWrapText()
                     .accessibilityLabel(detail.amount.map { Text(verbatim: LocaleDisplay.money($0, negative: false, locale: locale)) } ?? Text("coopflow.amount.unknown"))
                     .accessibilityIdentifier("cooperation.settlement.amount")
             }.padding(.vertical, CYSpacing.xs)
         }
+        if !detail.lines.isEmpty {
         Section("cooperation.settlement.breakdown") {
             ForEach(Array(detail.lines.enumerated()), id: \.offset) { _, line in
                 LabeledContent { Text(verbatim: valueText(line.value)).monospacedDigit().cyText(line.strong ? .bodyMedium : .label).foregroundStyle(CYColor.textPrimary) } label: {
@@ -129,6 +130,8 @@ import SwiftUI
                 }.accessibilityIdentifier("cooperation.settlement.line.\(line.key)")
             }
         }
+        }
+        if !detail.timeline.isEmpty {
         Section("cooperation.settlement.progress") {
             ForEach(Array(detail.timeline.enumerated()), id: \.offset) { _, step in
                 LabeledContent { Text(verbatim: valueText(step.value)).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textSecondary) } label: {
@@ -144,6 +147,7 @@ import SwiftUI
                     }
                 }.accessibilityIdentifier("cooperation.settlement.step.\(step.key)")
             }
+        }
         }
         Section { CoopFlowSafetyNotice() }
     }
@@ -280,29 +284,84 @@ import SwiftUI
         case .ready(let detail):
             List {
                 Section {
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(verbatim: detail.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                        Text("merchantCoop.settlement.clubPerspective").cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        Text(verbatim: detail.amountLabel).cyText(.meta).foregroundStyle(CYColor.textSecondary)
-                        Text(verbatim: LocaleDisplay.yuanAmounts(in: detail.amountText, locale: locale)).cyText(.display, monospacedDigit: true).foregroundStyle(CYColor.textPrimary)
-                        Text(verbatim: detail.statusText).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    // MP `cy-settlement-detail` hero: perspective over the title, status badge trailing, then amount label + amount.
+                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                                Text("merchantCoop.settlement.clubPerspective").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                                Text(verbatim: detail.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                            }
+                            Spacer(minLength: CYSpacing.sm)
+                            CYMiniBadge(Text(LocalizedStringKey(Self.statusKey(detail.statusText))), tone: Self.statusTone(detail.statusText))
+                                .accessibilityIdentifier("cooperation.settlement.club.status")
+                        }
+                        Text(LocalizedStringKey(Self.amountLabelKey(detail.amountLabel))).cyText(.label).foregroundStyle(CYColor.textSecondary).padding(.top, CYSpacing.md)
+                        Text(verbatim: heroAmount(detail.amountText)).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary).cyWrapText()
                     }
+                    .padding(.vertical, CYSpacing.xs)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("cooperation.settlement.club.hero")
                 }
-                Section {
-                    line("merchantCoop.settlement.lineType", detail.lineTypeText)
-                    line("merchantCoop.settlement.original", detail.originalAmountText)
-                    line("merchantCoop.settlement.adjustment", detail.executedAdjustmentText)
-                    line("merchantCoop.settlement.net", detail.netAmountText).fontWeight(.semibold)
+                if !(detail.lineTypeText + detail.originalAmountText + detail.executedAdjustmentText + detail.netAmountText).isEmpty {
+                    Section("cooperation.settlement.breakdown") {
+                        if let lineType = Self.lineTypeKey(detail.lineTypeText) {
+                            LabeledContent { Text(LocalizedStringKey(lineType)) } label: { Text("merchantCoop.settlement.lineType") }
+                        }
+                        line("merchantCoop.settlement.original", detail.originalAmountText)
+                        line("merchantCoop.settlement.adjustment", detail.executedAdjustmentText)
+                        line("merchantCoop.settlement.net", detail.netAmountText).fontWeight(.semibold)
+                    }
                 }
-                Section {
-                    line("merchantCoop.settlement.arrived", detail.arrivedText)
-                    line("merchantCoop.settlement.paid", detail.paidText)
+                if !(detail.arrivedText + detail.paidText).isEmpty {
+                    Section("cooperation.settlement.progress") {
+                        line("merchantCoop.settlement.arrived", detail.arrivedText)
+                        line("merchantCoop.settlement.paid", detail.paidText)
+                    }
                 }
             }
             .cyGroupedSurface()
             .accessibilityIdentifier("cooperation.settlement.club.detail")
+        }
+    }
+
+    private func heroAmount(_ text: String) -> String {
+        if text == CoopClubSettlementDetail.pendingNet { return appLocalized("merchantCoop.settlement.pendingNet", locale: locale) }
+        return LocaleDisplay.yuanAmounts(in: text, locale: locale)
+    }
+
+    /// `CoopClubSettlementDetail` keeps the MP's Chinese status / label words; these map them to catalog keys so en reads English.
+    static func statusKey(_ text: String) -> String {
+        switch text {
+        case "已作废": return "club.settlementDetail.status.void"
+        case "待入账": return "club.settlementDetail.status.pending"
+        case "待核验": return "club.settlementDetail.status.unverified"
+        case "已入账": return "club.settlementDetail.status.credited"
+        default: return "cooperation.settlement.status.unknown"
+        }
+    }
+
+    static func statusTone(_ text: String) -> CYMiniBadgeTone {
+        switch text {
+        case "已作废": return .rejected
+        case "待入账": return .pending
+        case "已入账": return .accepted
+        default: return .muted
+        }
+    }
+
+    static func amountLabelKey(_ text: String) -> String {
+        switch text {
+        case "待入账金额": return "club.settlementDetail.amount.pending"
+        case "作废前核算净额": return "club.settlementDetail.amount.void"
+        default: return "club.settlementDetail.amount.credited"
+        }
+    }
+
+    static func lineTypeKey(_ text: String) -> String? {
+        switch text {
+        case "主办保底": return "merchantCoop.settlement.lineType.guarantee"
+        case "主办分成": return "merchantCoop.settlement.lineType.margin"
+        default: return nil
         }
     }
 

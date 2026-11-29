@@ -20,13 +20,13 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
         return ContentUnavailableView {
             Label("roam.signInRequired", systemImage: "person.crop.circle")
-        } actions: {
+        } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("roam.serverHistory.signIn")
             }
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("roam.serverHistory.signedOut")
     }
 }

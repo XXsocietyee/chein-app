@@ -88,10 +88,10 @@ enum WorkshopLicenseLibraryPresentation {
                     Section {
                         ContentUnavailableView {
                             Label { licenseLibraryText("library.unavailable") } icon: { Image(systemName: "icloud.slash") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await read() } } label: { licenseLibraryText("library.reopen") }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                     }
                 }
             }

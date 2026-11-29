@@ -411,6 +411,25 @@ Merged `origin/ui/combined-r7` (same `App/ParticipationParityViews.swift` field-
 |---|---|---|---|
 | 活动详情 signed out (`ActivityDetailView`, `.failed(.signIn)`) — code read, no sweep fixture (level B) | MP `scene-play-activity-detail` reads are guest-readable; a 401 falls to cy-error · 重新读取, sign-in happens before writes (`ensureLoginFor('signup')`) | 登录 and 重新读取 were both `.bordered`: two equal buttons, no primary action | 登录 `.borderedProminent` (the one primary), 重新读取 stays `.bordered`; ids unchanged |
 
+## Run 11-29 ~02:15 (A lane, sweep d70797fe2)
+
+Merged `origin/ui/combined-r7` (same `App/ParticipationParityViews.swift` field-order conflict; kept ours, both callers use labels). Open rows at start: none (no coordinator row for mp-states after 00:30/00:55). Sweep d70797fe2 `mp-states/sheet-zh-Hans.jpg` / `sheet-en.jpg` checked: Messages signed out shows only 登录后查看消息 · 登录 (picker and search hidden, B lane fix confirmed), zh sign-in offers Apple, Home hero en reads "Find events"; no new findings. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 渠道兑换 sheet signed out (`ChannelRedeemSheet`, from 我的 · 账户 渠道兑换; fixture `cur5-channel`) — code read (level C) | MP `subpackageMember/market/passes` 兑换码 is only offered with a session (`loadRedeem` → `login.hasSession`), sign-in through `ensureLoginFor` | `ContentUnavailableView` 登录后继续 with a person glyph and no action: a dead end inside a sheet | lock glyph (as the other signed-out states) + `.borderedProminent` 登录 (`mp.common.signIn`, id `channelRedeem.signIn`) that closes the sheet and then opens the root sign-in sheet (`signInFromSheet`, same as `ParticipantFormView`); hidden when root sign-in is unavailable |
+| 漫游 · 瓦片记忆 + 漫游恢复 signed out (`RoamTileMemoryContent` in `App/RoamExperienceHubView.swift`, `RoamRecoveryView`, from 漫游 · 体验) — code read, no sweep fixture (level B / C) | MP global cy-access-gate login / cy-empty no-permission · 登录 (same as row 404's roam reads) | a bare 请先登录 text row under disabled 读取 / 检查 buttons: a dead end | the shared `RoamExperienceIssue(error: APIError.unauthorized)`: `ContentUnavailableView` 请先登录 with `.borderedProminent` 登录 (`RootSignIn.signedOutAction`, sign-in sheet over the page; nil host → no button), same as `RoamStampViews` |
+| 俱乐部详情 加入 / 申请 signed out (`ClubActionPanel`, list section + bottom bar) from the entries that pass no `onSignIn` (订单来源 `ProfileOrderSourceDetailSections`, 完成回访 `ExploreCompletionRevisitSection`, 合作关系 `CoopRelationDiscoveryView`, routed `AppSession` club detail) — code read (level B) | `pages/club/detail` js:2531 guests sign in first (ensureLoginFor → 加入 / 申请) | the section showed 登录后加入俱乐部 with no button and the bottom bar was hidden: a dead end | `signInAction` = the host's `onSignIn`, else `RootSignIn.signedOutAction` (root sign-in sheet over the page, 我的 tab fallback); the section's 登录 and the bar's `.borderedProminent` 加入 / 申请 capsule now show for these entries too; nil only when no host can sign in. Ids unchanged (`club.action.signIn`) |
+
+## Run 11-29 ~03:40 (A lane, sweep d70797fe2)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after 00:55; latest sweep still d70797fe2, mp-states sheets unchanged; no `k60-states` branch or receipt yet; B receipt half done, no overlap). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 广场 · 新建帖文 composer signed out (`SquareCloudComposerView`, sheet from 广场 toolbar and own profile) — code read, no sweep fixture (level B) | MP `pages/square/components/cy/post-compose/index.js:576` publish runs `app.ensureLoginFor('post', …)` → global sign-in | `ContentUnavailableView` 登录后才能发帖 with the invented line 这一页不会替你发出去 and no button: a dead end inside a sheet | lock glyph + 登录后，你的帖文会发布到广场。 (Once you sign in, your post goes to the square.) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `square.cloud.signIn`): closes the sheet, then opens the root sign-in sheet (`signInFromSheet`, as `TicketPassSheet`); hidden when root sign-in is unavailable |
+| 广场 toolbar 发帖 for a guest (`SquareBrowserView`, id `social.compose`) — code read (level B) | same `ensureLoginFor('post')`: tapping 发帖 as a guest opens sign-in | button disabled for guests (no way to learn why or sign in) | enabled when root sign-in is available; a guest's tap opens the root sign-in sheet (`compose(signedIn:)`), a member's tap opens the workspace / composer as before |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

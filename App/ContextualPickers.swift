@@ -19,9 +19,9 @@ import SwiftUI
             if failed, rows.rows.isEmpty {
                 ContentUnavailableView {
                     Label("context.route.failed", systemImage: "map")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load(reset: true) } }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("context.route.failed").listRowBackground(Color.clear)
             } else if failed { Button("action.retry") { Task { await load(reset: false) } } }
             if !busy, !failed, loadedScope != nil, rows.rows.isEmpty {

@@ -628,7 +628,7 @@ struct TopicXcxRouteSection: View {
                 ContentUnavailableView {
                     Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "map") }
                         .accessibilityIdentifier("topic.route.empty")
-                } actions: {
+                } actions: { CYStateActions {
                     // R7-PC-B1-17 (MP index.wxml:358, js:1120 `goTopicList` → pages/template/index, the 发布/模板 tab).
                     if rootTabSwitch.isAvailable {
                         Button { rootTabSwitch(.publish) } label: {
@@ -637,7 +637,7 @@ struct TopicXcxRouteSection: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("topic.route.browseOthers")
                     }
-                }.controlSize(.large)
+                } }
             }
             ForEach(Array(topic.chapters.enumerated()), id: \.offset) { _, chapter in
                 if !chapter.nodes.isEmpty { Text(verbatim: chapter.title).font(.headline) }
@@ -868,7 +868,7 @@ struct TopicXcxStoryEmpty: View {
     var body: some View {
         ContentUnavailableView {
             Label { Text("u9cde.topic.routeConfiguring") } icon: { Image(systemName: "book.closed") }
-        } actions: {
+        } actions: { CYStateActions {
             if rootTabSwitch.isAvailable {
                 Button { rootTabSwitch(.publish) } label: {
                     Text("topicXcx.route.browseOthers")
@@ -876,7 +876,7 @@ struct TopicXcxStoryEmpty: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("topic.story.browseOthers")
             }
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("topic.story.empty")
     }
 }

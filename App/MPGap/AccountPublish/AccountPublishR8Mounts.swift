@@ -748,11 +748,11 @@ enum ProjectEditLook {
                     Label("fixr8.activity.organizerFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text("fixr8.activity.organizerFailedDetail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("重试") { Task { await read.load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activityPublish.organizer.retry")
-                }.controlSize(.large)
+                } }
                 .disabled(read.loading)
             }
         }
@@ -846,11 +846,11 @@ enum ProjectEditLook {
             case .failed:
                 ContentUnavailableView {
                     Label("fixr8.settings.identityPicker.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("重试") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("settings.identityPicker.retry")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             case .ready:
                 if let profile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
                     SettingsIdentityApplicationEntries(session: session, profile: profile)

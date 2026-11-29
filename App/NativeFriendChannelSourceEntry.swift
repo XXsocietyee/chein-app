@@ -17,9 +17,9 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label("d7.channelMembers.unavailable", systemImage: "person.2.slash")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }.cyText(.body)
             .privacySensitive()

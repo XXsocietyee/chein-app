@@ -406,11 +406,11 @@ struct SquareCloudJoinedActivityList: View {
             Label { Text(verbatim: copy(zh, en)).accessibilityIdentifier(identifier) } icon: { Image(systemName: symbol) }
         } description: {
             Text(verbatim: copy(hint.0, hint.1))
-        } actions: {
+        } actions: { CYStateActions {
             Button { Task { await reload() } } label: { Text(verbatim: copy("重试", "Retry")) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("square.cloud.activity.retry")
-        }.controlSize(.large)
+        } }
     }
 
     private func reload() async {
@@ -531,11 +531,11 @@ struct SquareCloudCompletedActivityPicker: View {
             Label { Text(verbatim: copy(zh, en)).accessibilityIdentifier(identifier) } icon: { Image(systemName: symbol) }
         } description: {
             Text(verbatim: copy(hint.0, hint.1))
-        } actions: {
+        } actions: { CYStateActions {
             Button { Task { phase = await load() } } label: { Text(verbatim: copy("重试", "Retry")) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("square.cloud.completed.retry")
-        }.controlSize(.large)
+        } }
     }
 
     private func choose(_ item: SquareCompletedActivity) {

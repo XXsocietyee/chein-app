@@ -29,13 +29,13 @@ private struct ActivityListDestination: Hashable { let id: Int }
                 } else if model.failed && model.items.isEmpty {
                     ContentUnavailableView {
                         Label { Text("activity.loadFailed").accessibilityIdentifier("activity.list.error") } icon: { Image(systemName: "wifi.exclamationmark") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button {
                             loads.start { await model.load(reader: reader, reset: true, keyword: query) }
                         } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activity.list.retry")
-                    }.controlSize(.large)
+                    } }
                 } else if model.items.isEmpty {
                     ContentUnavailableView {
                         Label { Text("activity.empty").accessibilityIdentifier("activity.list.empty") } icon: { Image(systemName: "map") }

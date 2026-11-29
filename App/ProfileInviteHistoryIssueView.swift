@@ -19,7 +19,7 @@ struct ProfileInviteHistoryIssueView: View {
                   systemImage: kind == .signIn ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
         } description: {
             if let detail = kind.detailKey { Text(LocalizedStringKey(detail)) }
-        } actions: {
+        } actions: { CYStateActions {
             if let action {
                 Button(action: action) {
                     Text(LocalizedStringKey(kind == .signIn ? "auth.signIn" : "action.retry"))
@@ -27,7 +27,7 @@ struct ProfileInviteHistoryIssueView: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("profile.inviteHistory.issue.action")
             }
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("profile.inviteHistory.issue")
     }
     private func inline(_ kind: ProfileInviteHistoryIssueKind) -> some View {

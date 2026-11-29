@@ -186,15 +186,15 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 if issue == .missing {
                     ContentUnavailableView {
                         Label { Text("activity.detail.missing") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { dismiss() } label: { Text("activity.cancelled.backToList") }
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("activity.detail.missing")
                 } else if issue == .signIn {
                     ContentUnavailableView {
                         Label { Text("auth.expired") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         if let onRequestSignIn {
                             // mp-states r3: one primary action — 登录 is prominent, 重新读取 stays secondary.
                             Button(action: onRequestSignIn) { Text("auth.signIn") }
@@ -204,7 +204,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.detail.retry")
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("activity.detail.signInState")
                 } else {
                     ContentUnavailableView {
@@ -212,12 +212,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                             Text("activity.detail.openFailed")
                                 .accessibilityIdentifier("activity.detail.error")
                         } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         // mp-states r3: scene-play-activity-detail cy-error 活动详情无法打开 · 重新读取.
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.detail.retry")
-                    }.controlSize(.large)
+                    } }
                 }
             case .loaded(let access):
                 switch access {

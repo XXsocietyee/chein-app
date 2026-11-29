@@ -56,9 +56,9 @@ import SwiftUI
                     if flow.state == .unavailable {
                         ContentUnavailableView {
                             Label("d7.channelAudit.loadFailed", systemImage: "exclamationmark.triangle")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("d7.channelAudit.tryAgain") { Task { await flow.refresh() } }
-                        }.controlSize(.large).listRowBackground(Color.clear)
+                        } }.listRowBackground(Color.clear)
                     }
                     if flow.canLoadMore, flow.state != .unavailable { CYLoadMoreRow("d7.channelAudit.loadMore") { Task { await flow.more() } } }
                 }
@@ -66,9 +66,9 @@ import SwiftUI
             } else if unavailable {
                 ContentUnavailableView {
                     Label("d7.channelAudit.unavailable", systemImage: "lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelAudit.tryAgain") { Task { await open() } }
-                }.controlSize(.large)
+                } }
             } else {
                 CYLoadingState().frame(maxHeight: .infinity)
             }

@@ -101,8 +101,8 @@ struct CreatorStudioIssueView: View {
             Label(title, systemImage: systemImage)
         } description: {
             if let detail { Text(verbatim: detail) }
-        } actions: {
+        } actions: { CYStateActions {
             Button("creatorStudio.retry", action: retry).buttonStyle(.bordered)
-        }.controlSize(.large)
+        } }
     }
 }

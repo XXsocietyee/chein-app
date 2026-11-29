@@ -80464,7 +80464,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The play version is not labelled yet. This guide explains how to play; the play page decides the actual tasks, completion conditions and rewards."
+            "value": "The play version is not labeled yet. This guide explains how to play; the play page decides the actual tasks, completion conditions and rewards."
           }
         },
         "zh-Hans": {
@@ -162722,6 +162722,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录后查看本场招募"
+          }
+        }
+      }
+    },
+    "orientLobby.segment.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场招募"
+          }
+        }
+      }
+    },
+    "orientLobby.segment.openCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场招募 · %lld"
           }
         }
       }
@@ -305120,6 +305154,40 @@
         }
       }
     },
+    "merchantCoop.settlement.lineType.guarantee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer guarantee"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办保底"
+          }
+        }
+      }
+    },
+    "merchantCoop.settlement.lineType.margin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer share"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办分成"
+          }
+        }
+      }
+    },
     "merchantCoop.settlement.missing": {
       "extractionState": "manual",
       "localizations": {
@@ -305184,6 +305252,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始应结"
+          }
+        }
+      }
+    },
+    "merchantCoop.settlement.pendingNet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To be calculated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核算"
           }
         }
       }
@@ -371909,7 +371994,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The player taps when the screen changes colour"
+            "value": "The player taps when the screen changes color"
           }
         },
         "zh-Hans": {
