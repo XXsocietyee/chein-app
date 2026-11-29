@@ -340,6 +340,29 @@ Slice notes:
 - Money: none in this slice. The official actions are free signup / attendance / party responses; `OfficialActionService` stays dormant by default and the tests open `enabled: true` explicitly, with one test checking nothing is sent while it is closed.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 and 12:40 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality, `try` on every `APIConfiguration(...)` and throwing helper (`actions(_:)`, `configuration()`), and every Core symbol was grepped for its signature.
 
+## Slice 11 (11-29): IM inbox and chat (conversations, messages, start, send, send-receipt, read, mute) and club channel moderation: 12 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/conversations` | POST multipart, no fields | `K60IMMessagingContractTests.testConversationsIsPostFormWithoutFieldsAndDecodesCounterpartyUnreadMutedAndChannelContext` | pinned |
+| `/api/im/messages` | POST multipart `conversation_id, cursor_id, size` | `K60IMMessagingContractTests.testMessagesIsPostFormWithConversationCursorSizeAndDecodesPageAndBlockFlags`, `testMessagesOlderPageSendsTheCursorAndRefusesRowsFromAnotherConversation` | pinned |
+| `/api/im/start` | POST multipart `target_member_id` | `K60IMMessagingContractTests.testStartIsPostFormWithTargetMemberIDAndDecodesConversationID`, `testWritesSendNothingWhileTheWriteSwitchIsClosed` | pinned (write switch) |
+| `/api/im/send` | POST multipart `conversation_id, msg_type, content, client_message_id` (+ `extra_json` for cards) | `K60IMMessagingContractTests.testTextSendIsPostFormWithConversationTypeContentClientIDAndDecodesSentRow`, `testImageSendIsPostFormWithMsgTypeTwoAndApprovedURLAndDecodesEchoedRow`, `testLocationCardSendIsPostFormWithExtraJSONAndDecodesLocationCard` | pinned (text, image, location card) |
+| `/api/im/send-receipt` | POST multipart `conversation_id, client_message_id` | `K60IMMessagingContractTests.testTextSendReceiptIsPostFormWithConversationAndClientIDAndDecodesFoundOrNil`, `testSendReceiptForAnImageIsPostFormAndAForeignClientIDIsMalformed` | pinned |
+| `/api/im/read` | POST multipart `conversation_id` | `K60IMMessagingContractTests.testReadIsPostFormWithConversationIDOnly` | pinned (MP `im/list` onRowRead) |
+| `/api/im/mute` | POST multipart `conversation_id, muted` (`1`/`0`) | `K60IMMessagingContractTests.testMuteIsPostFormWithConversationAndMutedFlag` | pinned (MP `im/list` onRowMute) |
+| `/api/im/moderation/actions` | GET `guild_kind, guild_id, limit` (+ `cursor` for older pages) | `K60IMModerationContractTests.testActionsIsGetWithGuildKindGuildIDLimitAndDecodesRowsAndCursor` | pinned |
+| `/api/im/moderation/timeout` | POST JSON `guild_kind, guild_id, target_member_id, scope_type, scope_id, duration_sec, reason_code, reason_text, request_id, delete_message_sec` | `K60IMModerationContractTests.testTimeoutIsPostJSONWithExactBodyAndDecodesAppliedAction` | pinned (channel scope) |
+| `/api/im/moderation/kick` | POST JSON, same keys, `duration_sec` 0, guild scope | `K60IMModerationContractTests.testKickIsPostJSONWithGuildScopeAndZeroDuration` | pinned |
+| `/api/im/moderation/ban` | POST JSON, same keys, `delete_message_sec` window | `K60IMModerationContractTests.testBanIsPostJSONWithDeleteMessageWindow` | pinned |
+| `/api/im/moderation/{}/revoke` | POST JSON `request_id, version, reason` | `K60IMModerationContractTests.testRevokeIsPostJSONToTheActionWithRequestVersionReason` | pinned |
+
+Slice notes:
+- `MessagingConversation` decodes `lastMsgType` / `lastMsgText` keys but deliberately keeps them `nil`: the list row has no status provenance and can carry recalled text (comment in `Core/MessagingContracts.swift`). The MP `im/list` row shows `previewText`; the app shows `IMConversationPreviewPolicy` (default `.redactedPlaceholder`, 打开会话查看消息), not the server preview. The test pins that the preview is withheld. This is a security choice, not a dropped field, so no model change.
+- Moderation writes go out only after `prepare` then `confirm`, and the flow journals the original command before sending; the tests use an in-memory store and open every permission explicitly (`TIMEOUT_MEMBER`, `KICK_MEMBER`, `BAN_MEMBER`, `VIEW_AUDIT`). The tests also check that `prepare` refuses a kick with a duration and a direct `.revoke`.
+- No money route. No Core model change in this slice.
+- Not compiled here (no Swift compiler in the cloud). Traps followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality (values cast to `String` / `NSNumber`), `try` on every `APIConfiguration(...)`, and every Core symbol was grepped for its signature (`MessagingService`, `MessageActionService`, `IMExpandedService.perform/readSent`, `NativeChannelModerationFlow.prepare/prepareRevoke/confirm/loadMore`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/mod-installation`, `api/mod-owned-report`, `api/onboarding/get|submit`, and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/im/roles*`, `api/im/members/{}/roles` (`NativeChannelRoleFlow`, same harness as slice 11), `api/im/appeals*`, `api/im/moderation/me`, `api/im/webhook*`, `api/im/audit-log`, `api/im/channel`, `api/im/channel/checkin|checkin-request`, `api/im/message/{}/attachment`, `api/im/pin`, `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/mod-installation`, `api/mod-owned-report*`, `api/onboarding/get|submit`, `api/native/home`. After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
