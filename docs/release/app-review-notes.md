@@ -17,8 +17,8 @@ Chein is a real-world city exploration and events app. Players join in-person wa
 - **Audio (background):** OWNER, before submitting: in this build no audio keeps playing after the screen locks. The story-narration driver that would (`NativePlatformAudioDriver.storyNarration()`) has no caller, and the session builds `PlatformConsumerSessionOwner` without an audio driver. App Review tests this mode, so either wire narration first and then use this line: "Spoken narration of route stories and stop guidance keeps playing during a started walk or round with the screen locked. Demo: <exact path in the demo account> → play the narration → lock the screen.", or remove `audio` from `UIBackgroundModes` and delete this bullet. See release-readiness receipt, owner blocker 6.
 
 ## Account and safety
-- Sign in with Apple, phone number (China +86, US +1) or WeChat (China). Account deletion: Me → Settings → Delete account (账号注销), next to the user agreement and About.
-- User-generated content: every post, comment, profile, club post and chat has Report and Block. Reports are reviewed by our trust team; blocked users disappear from feeds and chats. The content safety contact is in Settings → Complaints & feedback.
+- Sign in with Apple or phone number (China +86, US +1). WeChat sign-in is not in this version. Account deletion: Me → Settings → Delete account (账号注销), next to the user agreement and About.
+- User-generated content: every post, comment, profile, club post and chat has Report and Block. Reports are reviewed by our trust team; blocked users disappear from feeds and chats. Players can contact us in Me → Settings → About → Contact (customer service number), and see their reports in Settings → My reports.
 - Age rating: 18+ (matches the privacy policy).
 
 ## Demo account (owner fills in before submitting)
