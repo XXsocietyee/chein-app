@@ -158,7 +158,7 @@ import SwiftUI
     private func teamsLine(_ teams: [PlayWireValue]) -> some View {
         let parts: [Text] = teams.compactMap { team in
             guard let id = team["teamId"].tolerantInteger else { return nil }
-            let base = Text("club.topic.genericOps.team \(id)")
+            let base = Text("club.topic.genericOps.team \(id.description)")
             return team["exited"].bool == true ? base + Text("club.topic.genericOps.teamExited") : base
         }
         return parts.enumerated().reduce(Text(verbatim: "")) { partial, item in

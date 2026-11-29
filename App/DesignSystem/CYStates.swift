@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
 
 /// Icon + one line + one action. Domain-aware sibling of `CYEmptyStateView`/`CYErrorStateView`
 /// (those keep their legacy callers). The action stays secondary unless the caller makes it the screen's one primary.
@@ -157,8 +160,14 @@ struct CYErrorState: View {
         self.init(message, retryTitle: retryTitle, offline: kind == .network, onRetry: onRetry)
     }
 
+    /// mp-states r3: a load that failed while the device has no path shows the offline art (MP `cy-offline-banner` signal),
+    /// so every screen's own error copy reads as "offline" without each caller threading reachability through its phase.
+    private var showsOffline: Bool { offline || !SharedNetworkReachabilityState.shared.isOnline }
+
     var body: some View {
-        CYEmptyState(systemImage: "exclamationmark.triangle", message, actionTitle: retryTitle, kind: offline ? .offline : .failure, action: onRetry)
+        CYEmptyState(systemImage: showsOffline ? "wifi.slash" : "exclamationmark.triangle", message,
+                     detail: showsOffline ? "cy.error.offlineDetail" : nil, actionTitle: retryTitle,
+                     kind: showsOffline ? .offline : .failure, action: onRetry)
     }
 }
 

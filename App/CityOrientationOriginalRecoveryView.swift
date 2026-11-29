@@ -46,10 +46,12 @@ import SwiftUI
                 symbol: receipt.succeeded ? "checkmark.circle.fill" : "xmark.circle.fill",
                 tone: receipt.succeeded ? .success : .danger
             )
-            Text(verbatim: shown(receipt.message))
-                .cyText(.body)
-                .foregroundStyle(palette.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
+            if let message = Self.shown(receipt.message) {
+                Text(verbatim: message)
+                    .cyText(.body)
+                    .foregroundStyle(palette.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         } else {
             switch model.phase {
             case .loading:
@@ -75,9 +77,9 @@ import SwiftUI
         }
     }
 
-    /// A missing server line is unknown. A real message is shown unchanged.
-    private func shown(_ message: String?) -> String {
+    /// A missing server line hides the row (the banner above already says applied / failed); a real message is shown unchanged.
+    static func shown(_ message: String?) -> String? {
         let trimmed = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? "—" : trimmed
+        return trimmed.isEmpty ? nil : trimmed
     }
 }
