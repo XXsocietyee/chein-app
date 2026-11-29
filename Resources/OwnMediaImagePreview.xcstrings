@@ -58,13 +58,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Independent image-preview access is unavailable. Existing list and status actions are unchanged."
+            "value": "This image can’t be previewed right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "独立图片预览权限暂不可用，媒体列表及查询状态仍按原权限使用。"
+            "value": "暂时无法预览这张图片"
           }
         }
       }
@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The image could not be previewed. Retry only if you want to request a new preview."
+            "value": "This image couldn’t load."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片预览失败。需要时可明确重试，重新请求本人预览。"
+            "value": "图片加载失败"
           }
         }
       }
@@ -109,13 +109,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local preview window ended. You can explicitly request a new preview."
+            "value": "This preview has ended."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次本地预览时间已结束，可明确重新请求预览。"
+            "value": "本次预览已结束"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current record or preview access changed."
+            "value": "This media item changed. Close the preview and open it again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前记录或预览权限已变化。"
+            "value": "这条媒体记录已变化，请关闭预览后重新打开"
           }
         }
       }
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request a new preview"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新请求预览"
+            "value": "重试"
           }
         }
       }
