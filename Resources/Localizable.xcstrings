@@ -183302,6 +183302,23 @@
         }
       }
     },
+    "playkit.timedRound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed challenge · the server calls time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限时挑战 · 到点由服务器判定"
+          }
+        }
+      }
+    },
     "playkit.shout.continuous": {
       "extractionState": "manual",
       "localizations": {

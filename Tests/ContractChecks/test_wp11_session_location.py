@@ -82,11 +82,13 @@ class WP11SessionLocationContracts(unittest.TestCase):
 
     def test_own_opt042b_countdown_does_not_tick_from_the_device_clock(self):
         screen = self.read('App/PlayKitScreen.swift')
-        self.assertIn('Text(verbatim: "—")', screen)
+        # mp-journey r3: the static dash became a "Timed challenge" line (MP play-stage timer bar); still no device-clock tick.
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', screen)
         self.assertNotIn('TimelineView(.periodic(from: .now, by: 1))', screen)
         advanced = self.read('App/PlayAdvancedView.swift')
         # a11y-dt r3 run 63: the static "—" now also carries a spoken "Unknown" label; still no device-clock tick.
-        self.assertIn('LabeledContent("playx.advanced.remaining") { Text(verbatim: "—").accessibilityLabel(', advanced)
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', advanced)
+        self.assertNotIn('remainingSeconds(nowMilliseconds: Int64(Date()', advanced)
         self.assertNotIn('timeIntervalSince1970 * 1000', advanced)
         window = self.read('Core/NativeTimeWindowContract.swift')
         self.assertIn('nextOpenAt.timeIntervalSince1970 - serverNow.timeIntervalSince1970', window)
