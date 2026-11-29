@@ -149,8 +149,15 @@ extension AppSession {
         let userInfo = response.notification.request.content.userInfo
         var payload: [String: String] = [:]
         for key in Self.routeKeys { if let value = userInfo[key] as? String { payload[key] = value } }
+        // mp-nav r3: a City protection notice names its place. A tap opens that place on the City board, and the
+        // 开护盾 action opens its shield step; before, both only switched to 漫游 and the action shielded nothing.
+        let territoryId = userInfo[CityNotifications.territoryKey] as? String
+        let shield = response.actionIdentifier == CityNotifications.shieldAction
         completionHandler()
-        Task { @MainActor in MPNotificationTapRouter.shared.route(payload) }
+        Task { @MainActor in
+            if let territoryId, !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
+            MPNotificationTapRouter.shared.route(payload)
+        }
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,

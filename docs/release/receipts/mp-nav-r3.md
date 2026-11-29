@@ -742,3 +742,19 @@ Fetched; `origin/mp/r3-nav` a80e4487a already contains `origin/ui/combined-r7` 4
 Other F10 hits checked and left: `NativeNotificationDeliveryLogView.swift:58` is the in-place reread spinner (k60 recipe keeps it); `IMVoiceViews.swift:271` is voice-playback loading (busy, P10). Channel/club spinners belong to mp-club.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~12:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` a9a3cbaca already contains `origin/ui/combined-r7` 452279df3 (no new combined commit). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 21, 53, 137 all done; no new ones. B receipt: B half empty. Re-ran the k60 F10 `page spinner` gate (from `origin/mp/r3-k60-states`) filtered to nav files: no nav-owned hit left. `NativeChannelNotificationConversationView.swift:25` is channel notification *settings* (reached from channel context, not a notification tap destination) → mp-club; `RoamMapHomeRoutes` / `OfficialRouteViews` → mp-roam; `SearchRoutePreviewView` → mp-home; `IMVoiceViews.swift:271` stays (voice playback busy, P10).
+
+For other lanes: mp-club — `App/NativeChannelNotificationConversationView.swift:25` preference first load is a centred `ProgressView` inside the Form; P42 recipe `CYSkeleton(variant: .row, label:)` + `.listRowBackground(Color.clear)`.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~12:3x UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` c8df9f6f3 already contains `origin/ui/combined-r7` (no new combined commit). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean); contract cleanup `/api/compliance/usage-records` stays closed (H-16). `k60-states` `→ nav` rows 21, 53, 137 all done. B half empty. Next page in the area without a row: notification destinations, local City notifications' actions (OWNER GOAL P0, "a button that does nothing").
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (6) City 保护还剩 1 小时 notification, action 开护盾 · 60 积分 and plain tap; 保护结束了 reminder; 被拿走 notice | notification destinations → App/MPParityDeepLinkEntry.swift `MPNotificationTapRouter.didReceive`, App/CityKit/CityNotifications.swift, CityTerritoryNoticeCard.swift `CityDeepLinks`, CityRoamRootView.swift `openDeepLink` | the 开护盾 action (`.foreground`) and a plain tap both only switched to 漫游 (`page = pages/roam/index`): the action shielded nothing and the player had to find the place again; the `territoryId` in userInfo was never read, and the 保护结束了 / 被拿走 notices carried none | the router reads `territoryId` (`CityNotifications.territoryKey`) and hands it to `CityDeepLinks.openProperty(_:shield:)` before routing the page: a tap opens that place's property sheet on the City board (same path as the cityTerritory IM card), 开护盾 opens its shield step (`CitySheetRoute.shield`, where the player confirms the 60 积分 — nothing is charged from the notification). 保护结束了 and 被拿走 now carry the territory too. 稍后 still opens nothing. Level C | done → fixed |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
