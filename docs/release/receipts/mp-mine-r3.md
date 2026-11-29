@@ -1366,3 +1366,14 @@ Merged `origin/ui/combined-r7` (`acc8cbab0`; only other lanes' receipts conflict
 
 Compile check: `RootSignInAction.signedOutAction(fallback:) -> (() -> Void)?` (`App/RootSignInEnvironment.swift:17`); `\.rootSignIn` / `\.rootTabSwitch` environment keys as in `MemberTemplateDetailView.swift:30-31`; `if … else if needsSignIn, let signIn = …` inside the `CYStateActions` `@ViewBuilder` closure. No `//` before a closing brace. No test reads `WalletIssueView`'s body.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 104 (11-29, half-hourly run): scan only, no new Me-area defect
+
+Rebased on `origin/mp/r3-mine` (tip `b95ce8baf`, continue 103); merged `origin/ui/combined-r7` (`5ff89a510`, clean). `origin/mp/r3-mine-b` has nothing new (`d9d8f6332`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8 (re-checked `zh-Hans-e4-member.jpg`: no issue). `k60-states-r3.md` tip still `74131556b` (batch 18, no `→ mine` row). Every `pages/member` / `subpackageMember` page (57 dirs in `origin/mp-source`) already has a row in the A or B receipt.
+
+Scans this run (OWNER GOAL P0 order), none left a Me-area defect:
+- Signed-out dead ends (`.unauthorized` / `signedOut` in Me files without a sign-in action): `SettingsView:78` row already opens sign-in (B-SZ-04); `ProfileSettingsProfileEntry` (`ProfileSettingsProfileRoute.swift:80`) has no caller; `WalletIncomeAnalysisView:25` has 登录; `WalletFundsStagesInline` signed-out line sits inside the page whose `WalletIssueView` got 登录 in continue 103.
+- First-load spinners (P42): `AccountComplianceViews`, `MemberReportProgressDetailView`, `MemberScoreAppealDetailView`, `ProfileComplaintPreparationView`, `ProfileFollowListView`, `SocialInviteHistoryView`, `ProfileSelfOrdersSection` all use `CYSkeleton` first and keep the inline spinner only for re-reads (P10).
+- Empty-action buttons: `OrderPassPreviewView:60` / `OrderLifecycleView:421` are disabled hard-off labels (purchase/verification off), `MemberHomeFixture` alert is `#if DEBUG` only.
+
+Out of area, not touched: `NativeBlacklistView` `.closed` state (friends, under `NativeFriendHomeView`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
