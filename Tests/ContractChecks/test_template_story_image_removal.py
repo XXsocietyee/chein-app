@@ -12,7 +12,8 @@ class StoryImageRemovalContracts(unittest.TestCase):
         self.assertIn('.onDisappear { editor.retire() }', source)
         self.assertIn('.onDisappear { media.retire() }', source)
         self.assertIn('ForEach(Array(beat.imgs.enumerated()), id: \\.offset)', source)
-        self.assertIn('Text(verbatim: reference)', source)
+        self.assertIn('DiscoveryArtwork(source: reference, height: 96)', source)  # MP pgrid thumbnails, not the raw reference string
+        self.assertNotIn('Text(verbatim: reference)', source)
         self.assertIn('.buttonStyle(.borderless)', source)
 
     def test_editor_uses_local_commit_and_existing_lease(self):
