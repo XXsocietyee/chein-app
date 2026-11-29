@@ -275,3 +275,34 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 1 Core change and 4 new/extended K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 15 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. The newest Mac result is still the 12:40 UTC note: 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`1748c70aa`) cleanly. Since run 14 it changes Core in one place:
+- **`FreeExploreLaunchOrder.Bundle.fulfilledMerchants` (MP 已使用的商家 → 商家评价):** a new field read with `decodeIfPresent ?? []` in the existing custom `init(from:)`. A missing key stays empty. The type has no memberwise init, so no caller has to change.
+
+It also adds 6 Core test files that no Mac run has covered yet: K60 CouponUsability (2 tests), Verify (3), StripePay (3), FreeExploreBundle, TopicWrite and ExternalGamePlay. I read them against Core without a compiler:
+- **Compile:** every call matches its Core declaration in labels, `try`/`await`, optionality, actor isolation and access. That includes:
+  - the throwing `APIConfiguration`, `OperationEndpointApproval`, `PlayExperienceSession`, `StripeIntentRequest` and `ProjectEditSession` inits
+  - the `@MainActor` `VerificationCodeHTTPService` and `PlayerGapService` called from `@MainActor` test classes
+  - `validatedCode` (internal), reached through `@testable`
+  - the `#if DEBUG` ProjectEdit fixtures, which exist because `swift test` builds debug
+
+  None of the 03:10, 12:40 or 15:00 UTC traps is present, and none of the raw strings contains `"#`.
+- **Runtime:** I traced the expected values against the production code and found them right. That covers:
+  - **Coupon usability:** a bodyless POST with no Content-Type. Rows are trimmed, the `historyId: 0` row is dropped, face values read `10` and `5.5`, `couponDeductYuan` is 0, and the `401001` business code is thrown.
+  - **Verify:** the multipart `registrationId` and `poiId` fields. The ticket and city codes validate at `requestedAt == serverIssuedAt`, and a city code shown to another account is refused. The seat-receipt form is `activityId=5&registrationId=88&seatNo=2`, and only a replayed receipt for the same registration counts as recovered.
+  - **Stripe:** with the switch closed, `makeRequest` throws (`notConfigured`) before building a request. The switch opens only through `testDerivation` and is restored in `defer`. The form fields are sorted and percent-encoded, and no `tokenId` is sent. `2450` cents shows as 24.5 USD, a CNY intent is refused, and a checkout URL off `checkout.stripe.com` is refused.
+  - **Free-explore bundle:** paths, bodies, receipt matching and the empty `fulfilledMerchants`. With the gate closed, reserve sends nothing, and refund apply sends nothing because `allowsRefundApply` is hard-coded false.
+  - **Topic write:** the create, v2 create, update and edit-request submit/read routes, and the committed receipt.
+  - **External game:** the catalog and package GETs, `../etc` and foreign URLs never sent, and the signed result POST.
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 1 Core change and 6 new K60 test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
