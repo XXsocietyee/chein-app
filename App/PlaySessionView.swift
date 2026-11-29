@@ -159,7 +159,7 @@ struct PlaySessionView: View {
                                     }
                                 }
                                 Spacer(minLength: 4)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary).accessibilityHidden(true)
                             }.padding(.vertical, 6).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("play.node.\(node.id)")
                     }
