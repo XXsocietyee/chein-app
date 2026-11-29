@@ -946,7 +946,16 @@ On `origin/mp/r3-home` (continue 92) with `origin/ui/combined-r7` merged (clean)
 
 On `origin/mp/r3-home` (continue 93) with `origin/ui/combined-r7` merged (clean). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8. Level B (Crafted).
 
+## Round 3 continue (95) — topic self-play "Unlock now" with nothing to sell (release-readiness 14, OWNER GOAL P0/P1)
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` paywall 解锁完整体验 · price · 立即解锁 · 已购？去票夹 + bar 随时开玩 (`topic/index.wxml:292-296`) → `App/TopicDetailView.swift`, `App/TopicXcxSections.swift` `TopicXcxActionBar`, `App/PlatformConsumerSessionOwner.swift`, `App/AppSession.swift` | `release-readiness-r3.md` item 14 (→ mp-home): no App/Core caller sets `selfPlayExternalCheckoutApproved`, so `topicSelfPlayFlow` is always nil, yet topic detail shows ¥ price + 立即解锁, a 自玩通行证 button under 可玩时段, tappable locked chapters and a prominent 随时开玩 in the bar. Every one opens 通行证购买暂不可用 (a dead end; 2.1 incomplete feature; 3.1.1 risk of a priced unlock for digital story content). | **Fixed** — new `AppSession.topicSelfPlayOnSale` (the build-level half of the flow guard: checkout approval, the four self-play permits, signup document; builds no flow). `SessionTopicDetailView` passes it as `selfPlayOffered`. When false: no 自玩通行证金额 row or 自玩通行证 button, no paywall price or 立即解锁 (the section keeps the lock notice, locked count, detail line and 已购？去票夹), locked chapters do nothing, and the bar shows no price and a secondary 暂未开售 / "Not on sale yet" (`topic.cta.selfPlayNotOnSale`) instead of the buy button; 查看场次 stays. When the owner turns self-play on (StoreKit or approved checkout), everything renders as the MP again with no further change. Fixtures / hosts without the closure keep today's behaviour. Contract test `test_topic_selfplay_not_on_sale.py`. Level B. |
+
+On `origin/mp/r3-home` (continue 94) with `origin/ui/combined-r7` merged (receipt conflicts in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 15:00); sweep still build 8b103a0d8; no open k60-states `→ home` row (batch 15 hands nothing to home).
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 95): self-play topic in the sweep build shows no price / 立即解锁, the bar reads 暂未开售 and 查看场次 still opens sessions (en + zh-Hans, AX5 stack). Owner: when self-play goes on sale it must be IAP (3.1.1), see release-readiness 14.
 - Needs a simulator pass (continue 93): `d2-home` stream card with no price shows 价格 ¥0 起 / "From ¥0" (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 91): `rep3-activity-detail` with a linked topic shows 主题路线 · 查看路线 › as the last fact row and opens the topic; a shop-hosted activity shows 商家 under the shop name (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 90): topic 随时开玩 → 确认订单 bar shows 合计 · 1 人 + 支付 / Pay; with consent on, 支付 shows the spinner and goes to the payment result with no second sheet (en + zh-Hans, AX5 stacks).
