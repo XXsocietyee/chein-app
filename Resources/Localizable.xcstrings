@@ -304402,7 +304402,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select Session"
+            "value": "Choose a session"
           }
         },
         "zh-Hans": {
@@ -304419,7 +304419,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No sessions available"
+            "value": "No sessions you can lead"
           }
         },
         "zh-Hans": {
@@ -304494,6 +304494,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "导出"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeEnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束日期"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日期"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeUnset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未设置"
           }
         }
       }

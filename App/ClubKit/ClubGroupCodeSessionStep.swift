@@ -61,7 +61,7 @@ struct ClubGroupCodeSessionStep: View {
         case .sessions(let sessions) where sessions.isEmpty:
             // MP `<cy-empty fill kind="empty" title="暂无可带队的场次" />` under the 选择场次 title.
             ClubMPEmptyState(title: Text("gap.club.groupCode.empty"), messageIdentifier: "club.groupCode.sessions.empty")
-                .cyPageTitle(verbatim: ClubRound4Copy.groupCodeSelectTitle)
+                .cyPageTitle("gap.club.groupCode.select")
         case .sessions(let sessions):
             ClubGapGroupCodeSessionPickerView(state: .selecting(sessions),
                                               onSelectSession: { pickedID = $0.id },
