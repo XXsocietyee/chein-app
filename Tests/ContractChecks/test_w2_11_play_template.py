@@ -51,9 +51,14 @@ class W211PlayTemplateGuards(unittest.TestCase):
     def test_localizations_are_bilingual(self):
         pairs = json.loads(read("docs/w2-11-localizations.json"))
         catalog = json.loads(read("Resources/Localizable.xcstrings"))["strings"]
-        for key, (en, zh) in pairs.items():
+        for key, (en, zh, *one) in pairs.items():
             self.assertTrue(en and zh, key)
-            self.assertEqual(catalog[key]["localizations"]["en"]["stringUnit"]["value"], en)
+            english = catalog[key]["localizations"]["en"]
+            # en-layout r3: count strings with an English `one` form carry plural variations; `en` is the `other` form.
+            if one:
+                self.assertEqual(english["variations"]["plural"]["one"]["stringUnit"]["value"], one[0])
+            unit = english.get("stringUnit") or english["variations"]["plural"]["other"]["stringUnit"]
+            self.assertEqual(unit["value"], en)
             self.assertEqual(catalog[key]["localizations"]["zh-Hans"]["stringUnit"]["value"], zh)
 
 

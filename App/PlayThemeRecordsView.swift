@@ -18,7 +18,15 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playx.themeRecords.empty")
             }
-            if model.busy, model.cardSessionID == nil { ProgressView("playx.themeRecords.loading") }
+            if model.busy, model.cardSessionID == nil {
+                if model.rows.isEmpty {
+                    CYSkeleton(variant: .row, label: "playx.themeRecords.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("playx.themeRecords.loading")
+                } else {
+                    ProgressView("playx.themeRecords.loading")
+                }
+            }
             if model.cardSessionID == nil, let issue = model.issue { issueText(issue) }
             if PlayThemeRecordsPagination.isOffered(model) {
                 if model.issue == .historyFailed {

@@ -30,6 +30,7 @@ struct CityGamePanel: View {
     /// Night-city board layout (ring of tiles + turn HUD + verdict). Default keeps the plain list.
     var boardLayout = false
     @State private var selectedProperty: String?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("cityGame.title", tableName: "CityGame").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
@@ -70,7 +71,8 @@ struct CityGamePanel: View {
             )
         }
         if boardLayout { boardSection(snapshot) }
-        HStack(alignment: .top, spacing: CYSpacing.sm) {
+        let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.sm))
+        statLayout {
             statTile("cityGame.rules.actions", value: { () -> String? in
                 if let remaining = snapshot.rules.actionsRemaining, let total = snapshot.rules.actionsPerRound { return "\(remaining) / \(total)" }
                 return nil
