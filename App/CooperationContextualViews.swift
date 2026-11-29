@@ -174,9 +174,8 @@ import SwiftUI
         Group {
             if showsRequests {
                 Section {
-                    sectionTitle(locale.pick("原请求", "Original requests"))
-                    Text(verbatim: locale.pick("以下邀请结果待确认，请勿重复发送。记录未出现也不能证明未发送；无法确认时请联系平台处理。",
-                                               "These invitations are not confirmed yet. Do not send them again. A missing record does not prove nothing was sent; contact the platform if you cannot confirm."))
+                    sectionTitle(appLocalized("coop.inviteRequests.title", locale: locale))
+                    Text("coop.inviteRequests.warning")
                         .cyText(.meta).foregroundStyle(CYColor.warningText).fixedSize(horizontal: false, vertical: true)
                     requestBody
                 }
@@ -197,22 +196,22 @@ import SwiftUI
         if reader.session == nil { Text("cooperation.login").cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
         else {
             switch requests {
-            case .idle, .loading: CYSkeleton().accessibilityLabel(Text(verbatim: locale.pick("读取中", "Loading")))
+            case .idle, .loading: CYSkeleton(variant: .row, label: "coop.inviteRequests.loading")
             case .empty:
-                Text(verbatim: locale.pick("未查到本次发送记录；仍可能已经发出，请勿重复发送", "No original send was found. It may still have been sent. Do not send again."))
+                Text("coop.inviteRequests.empty")
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             case .failed:
                 // MP wxml:24 cy-empty kind=error: title 邀请结果仍待确认 over the reason.
                 VStack(alignment: .leading, spacing: rowGap) {
                     Label("mpr3.coop.invite.receiptPending", systemImage: "exclamationmark.triangle")
                         .cyText(.bodyMedium).foregroundStyle(CYColor.warningText)
-                    Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
+                    Text("coop.inviteRequests.failed")
                         .cyText(.body).foregroundStyle(CYColor.textSecondary)
                 }
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("cooperation.invite.receiptPending")
-                CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
+                CYPillButton(verbatim: appLocalized("action.retry", locale: locale), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
             case .ready:
                 // MP coop/invite/index.wxml:24: human copy per row; raw state / requestId stay hidden.
                 ForEach(Array(requestRows.enumerated()), id: \.offset) { _, row in
@@ -236,8 +235,8 @@ import SwiftUI
         }
     }
     private func stateLine(_ state: String?) -> String {
-        state == "CREATED" ? locale.pick("邀请已创建", "Invitation created")
-                           : locale.pick("结果仍待确认，请勿重复发送", "Still unconfirmed. Do not send again.")
+        state == "CREATED" ? appLocalized("coop.inviteRequests.created", locale: locale)
+                           : appLocalized("coop.inviteRequests.unconfirmed", locale: locale)
     }
     private func valueLine(_ text: String?, style: CYTextStyle, color: Color) -> some View {
         Text(verbatim: text ?? "—")
