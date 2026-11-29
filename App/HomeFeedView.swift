@@ -433,12 +433,7 @@ import UIKit
     /// One label for the grouped feed card: name, then the price, time, and place lines already on the card.
     /// 编辑精选 also speaks Beta 试玩, the category tags, the status and the club when the list row has them.
     private func feedCardLabel(_ item: HomeFeedItem, includeFeaturedFacts: Bool = false) -> Text {
-        let price: Text
-        if let amount = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale) {
-            price = Text("activity.pinned.price \(amount)")
-        } else {
-            price = PageTemplateVoiceOver.spoken(HomeFeedSurfaceState.unknownText, locale: locale)
-        }
+        let price = Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
         let time: Text
         if let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone) {
             time = Text(verbatim: date)
@@ -719,11 +714,7 @@ struct HomeFeedCard: View {
     }
     private var priceRow: some View {
         statusRow("homeFeed.status.price", tabular: true) {
-            if let amount = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale) {
-                Text("activity.pinned.price \(amount)")
-            } else {
-                Text(verbatim: HomeFeedSurfaceState.unknownText)
-            }
+            Text("activity.pinned.price \(HomeFeedMoney.streamPrice(item.amount, currencyCode: item.currencyCode, locale: locale))")
         }
     }
     private var timeRow: some View {
@@ -1069,6 +1060,12 @@ enum HomeFeedMoney {
     static func display(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
         return LocaleDisplay.money(value, currencyCode: currencyCode, locale: locale)
+    }
+    /// MP `index.wxml:228,265` `money.amount(item.minAmout)` + 起: an empty amount prints ¥0 (owner D-119 in
+    /// `utils/wxs/money.wxs`, "金额也写 0"), never a dash, so the stream 价格 row always reads as a price.
+    static func streamPrice(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String {
+        if let shown = display(value, currencyCode: currencyCode, locale: locale) { return shown }
+        return LocaleDisplay.money(Decimal.zero, currencyCode: currencyCode, locale: locale)
     }
 }
 

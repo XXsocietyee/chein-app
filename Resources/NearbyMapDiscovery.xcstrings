@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected filter retained. Refresh or clear it; it is not a current result."
+            "value": "Your previous filter is still applied. Refresh or clear it to see current results."
           }
         },
         "zh-Hans": {

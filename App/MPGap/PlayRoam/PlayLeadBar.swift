@@ -5,6 +5,7 @@ import SwiftUI
 /// A failed team-progress read shows 网络状态暂未刷新 · 点击重试 instead.
 struct PlayLeadBar: View {
     @Bindable var model: PlayExperienceCoordinator
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         if model.leadReadFailed {
@@ -27,21 +28,28 @@ struct PlayLeadBar: View {
     }
 
     private func bar(_ lead: PlayLeadProgress) -> some View {
-        HStack(spacing: 8) {
-            Circle().fill(lead.ended ? Color.secondary : Color.green).frame(width: 8, height: 8)
-                .accessibilityHidden(true)
-            left(lead)
-                .font(.footnote.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(1)
-            Spacer(minLength: 8)
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let barLayout = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: 8))
+        return barLayout {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Circle().fill(lead.ended ? Color.secondary : Color.green).frame(width: 8, height: 8)
+                    .accessibilityHidden(true)
+                left(lead)
+                    .font(.footnote.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(stacked ? 3 : 1)
+            }
+            if !stacked {
+                Spacer(minLength: 8)
+            }
             if !lead.ended {
                 Text(lead.isLeader ? "playx.leadBar.leader" : "playx.leadBar.member")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .lineLimit(stacked ? 2 : 1)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
         .background(.regularMaterial)

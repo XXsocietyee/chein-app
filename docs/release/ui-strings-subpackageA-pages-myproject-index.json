@@ -72,7 +72,7 @@
     },
     "creatorContent.loading": {
       "en": "Loading…",
-      "zh-Hans": "正在加载…"
+      "zh-Hans": "加载中…"
     },
     "creatorContent.network": {
       "en": "Connection failed. Try again.",

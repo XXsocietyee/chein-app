@@ -124,7 +124,7 @@ import SwiftUI
                 memberID = String(focusMemberID)
                 applySelection(memberID, roleCode)
             }
-            if model.loading || permit == nil { ProgressView("club.loading").accessibilityIdentifier("club.rolePicker.loading") }
+            if model.loading || permit == nil { CYSkeleton(variant: .row, label: "club.loading").accessibilityIdentifier("club.rolePicker.loading") }
             if permit != nil, let failure = model.failure {
                 Label { Text(LocalizedStringKey(failure.localizationKey)).fixedSize(horizontal: false, vertical: true) } icon: {
                     Image(systemName: failure == .forbidden ? "lock.shield" : "exclamationmark.triangle").accessibilityHidden(true)
