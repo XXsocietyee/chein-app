@@ -484,6 +484,14 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 主题创作 launch list signed out (`ProjectEditLaunchView`, from 我的 · 创作 and the home feed toolbar) — code read, no sweep fixture (level C) | MP 登录后创建主题 + 去登录 (C-F9, the editor's own gate) | bare row 登录后创建主题 with no button (guests can still draft locally) | same row + `.borderedProminent` 登录 (`mp.common.signIn`, id `projectEdit.launch.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; the guest draft links below stay |
 | 优惠券出示 expired session (`CouponCodeView` `.login`, pushed from 我的优惠券 · 出示) — code read (level B) | `subpackageMember/components/cy/scene-qr-coupon/index.js:108` 登录已过期，请重新进入 in the voucher error state | bare line 登录已过期，请重新进入 in the code section, no action | `ContentUnavailableView` with the same MP copy + `.borderedProminent` 登录 (id `couponCode.signIn`) through the root sign-in sheet; the phase is terminal, so after sign-in the page shows the existing 账号已变化 · reopen line (no auto retry) |
 
+## Run 11-29 ~10:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 04:57, no overlap). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 主题详情 · 我的游玩记录 signed out (`TopicThemeRecordsView`, pushed from the 我的游玩记录 row on topic detail, shown to guests too) — code read, no sweep fixture (level B) | `utils/theme-records.js` reads `api/play/theme/history` with the login flag (`req(…, true)`), so a guest goes to the global 登录; `401/403` are not read failures (`themeRecordsReadFailure` false) | a guest got `APIError.unauthorized` → `ContentUnavailableView` 游玩记录暂未加载，请稍后重试 + 重新加载, a retry loop that can never succeed (the entry row comment claimed the page handled sign-in) | `ContentUnavailableView` 登录后查看游玩记录 / “Sign in to see your play records” (id `topic.records.signedOut`) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `topic.records.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `.task(id: reader.scope)` reloads the list after sign-in. Other failures keep the MP failure copy + 重新加载 |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

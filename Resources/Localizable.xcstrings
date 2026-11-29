@@ -280198,6 +280198,22 @@
         }
       }
     },
+    "topicXcx.records.signedOut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to see your play records"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后查看游玩记录"
+          }
+        }
+      }
+    },
     "topicXcx.records.items": {
       "localizations": {
         "en": {
