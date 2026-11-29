@@ -232060,6 +232060,23 @@
         }
       }
     },
+    "roam.live.recoveryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your roam result needs confirming"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游结果需要确认"
+          }
+        }
+      }
+    },
     "roam.live.resume": {
       "extractionState": "manual",
       "localizations": {

@@ -883,6 +883,18 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B). Remaining A-half rows need a compiled pass (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag) or an owner value (P1-22). **A half done.**
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0 · check_nearby_team_module OK. No Swift build here.
 
+## Round 3 continue (77) — merge `ui/combined-r7` (39 commits, clean); core-test failure + mp-states finish-error row
+
+- Brief re-read: OWNER GOAL 11-29 03:45 order (P0 → P1 → P2 → P3); no new coordinator finding for mp-roam (sweep index still 8b103a0d8, read last run). New `docs/release/core-test-failures-1129.md` lists two roam-area tests.
+
+| Item → native | Gap | Fix | Level |
+|---|---|---|---|
+| `Tests/CoreTests/RoamOfficialTasksTests.swift:63-64` `testUnavailableOrUnsignedSceneNeverReads` (coordinator Mac run 04:03) | stale pin: ROAM-r11-2 / owner decision **D-73** opened the roam task list 全部 to guests (`Core/RoamOfficialTasks.swift` `load()`, MP `scene-roam-task-list/index.js:40-75` `mineDone = !signedIn`), so a signed-out load reads `all` once; line 64 then failed only because `calls` was never reset | test now pins the D-73 behaviour: signed out → `calls == ["all"]` and an empty 我的; `calls` reset before the no-identity case (still no read, no snapshot). Code unchanged. | Core test |
+| mp-states note (receipt :473) MP `pages/roam/index.wxml:926-930` `settleErr` cy-error → `App/RoamLiveSessionView.swift` `.recoveryRequired` section | the native recovery card had only the hint line and 核对本次漫游; the MP error title was missing | title row `roam.live.recoveryTitle` 漫游结果需要确认 / Your roam result needs confirming (warning glyph, `.bodyMedium`) above the existing hint (`.bodyCompact`, secondary), combined for VoiceOver (`roam.live.recoveryCard`); button and its identifier unchanged. The `eventErr` (活动进度) branch has no native counterpart: the native finish sends no activity-progress report, so there is nothing to show. | B · Crafted |
+
+- For mp-nav / core-green: `InboundLinkCatalogTests.swift:79` and `Core/InboundLinkCatalogPages.swift:260` use `shareToken=tok`, but `MiniProgramPageLink` accepts only an opaque 32-hex token (RSESS-1, `:320`), so the decision is "no navigation". Use a 32-hex sample token in both places. Not edited here (route table is mp-nav's).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
