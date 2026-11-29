@@ -167,7 +167,7 @@
       "key": "wallet.earnings.stages.loading",
       "table": "WalletEarningsOverview",
       "en": "Loading…",
-      "zh-Hans": "正在加载…",
+      "zh-Hans": "加载中…",
       "accessibilityIdentifier": "wallet.earnings.stages.loading"
     },
     {

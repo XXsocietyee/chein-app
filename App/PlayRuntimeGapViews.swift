@@ -141,7 +141,7 @@ import SwiftUI
     var body: some View {
         Group {
             if makeClient != nil {
-                if loading { Section { Text(verbatim: CYKitCopy(locale: locale)("Loading…", "正在加载…")).foregroundStyle(CYColor.textSecondary) } }
+                if loading { Section { Text(verbatim: CYKitCopy(locale: locale)("Loading…", "加载中…")).foregroundStyle(CYColor.textSecondary) } }
                 else if case .failed = read {
                     Section {
                         Button { Task { await load() } } label: {
