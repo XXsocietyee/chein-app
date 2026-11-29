@@ -349,8 +349,7 @@ enum ObjectBadgeShowroomMode: Equatable {
     var body: some View {
         Group {
             if currentScope() != expectedScope {
-                CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "objects.sessionChanged")
-                    .accessibilityIdentifier("objects.badge3d.error.session")
+                ObjectSessionChangedState(systemImage: "arrow.triangle.2.circlepath", identifier: "objects.badge3d.error.session")
             } else if force2DFallback || mode == .twoDFallback {
                 ObjectBadgeRoutePreview(
                     parameters: parameters,
