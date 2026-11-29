@@ -45,8 +45,9 @@ import SwiftUI
                                    source: source,
                                    onClose: onClose)
             } else {
-                CYEmptyState(systemImage: "hourglass", "h5.launchTicket")
-                    .padding().frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "h5.launchTicket")
+                    .padding().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .accessibilityIdentifier("h5.launchTicket.loading")
             }
         }
         .task(id: loadIdentity) { await readBack() }
