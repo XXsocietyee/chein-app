@@ -6,13 +6,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing node photos"
+            "value": "Stop photos"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现有节点照片"
+            "value": "节点照片"
           }
         }
       }
@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove this photo"
+            "value": "Remove"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "移除此照片"
+            "value": "移除"
           }
         }
       }
@@ -141,6 +141,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法安全地将此已保存列表拆分成单张照片，原始值保持不变。"
+          }
+        }
+      }
+    },
+    "projectNodePhotos.item %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 张"
           }
         }
       }

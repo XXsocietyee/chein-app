@@ -1023,8 +1023,6 @@ Continued the `wx.navigateBack`-after-action sweep from row (30), every non-merc
 - `pages/privacy`, `pages/agreement`, `pages/addressinfo`, `pages/club/notify|roles|topic-detail`, `subpackageRoam/citynode-code`: root-stack fallbacks only (MP has no native back on a deep-linked first page); the native stack always has system back or the landing's own close, so no edge.
 Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/MiniProgramPageLink.swift` except `pages/club/settlement|payout-receiver` (owner money pages) and three `pages/merchant/*` pages (merchant, out of scope); `pages/club/badges|customers|edit|workbench` are keyed by the `clubKeyed` loop (line 66). Pattern re-scan after the merge: `.navigationBarTitleDisplayMode(.large)` only on the 首页 root and `CYPlayerKit` root header; no player view with a title lacks a display mode / pushed chrome. Contract checks: `test_mp_nav*` 42 OK, plus the deep-link / universal-link / push-tap / team files OK.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Run 11-29 ~21:3x UTC (half-hourly, A lane) — `origin/mp/r3-nav` 36d8dbf7a (holds combined-r7 80f25aa02)
 Fetched; branch already at `origin/mp/r3-nav` 36d8dbf7a, combined-r7 80f25aa02 already merged (nothing to rebase). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (aef379415): half done, nothing in progress.
@@ -1033,4 +1031,12 @@ Re-scan for edges without a row:
 - MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
 - MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
 No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
->>>>>>> origin/mp/r3-activity
+
+## Run 11-29 ~22:xx UTC (hourly, A lane) — merged combined-r7 a0ed12c5c (clean)
+Fetched; branch at `origin/mp/r3-nav` dfa7562c1, merged `origin/ui/combined-r7` a0ed12c5c (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (21:5x): half done, nothing in progress. No new `→ nav` rows.
+Re-scan, MP result-passing edges (`navigateTo` `events:` / `getOpenerEventChannel`, non-merchant), continuing the row (30) back-navigation sweep:
+- `pages/activity/baoming` 添加参与人 → `pages/addressinfo?mode=participant` `addressAdded` (reload list, select the new row, hide popup): already `RegistrationSheetView` add-participant sheet `onCreated` → `flow.selectCreatedParticipant`, `onSaved` → `loadParticipants`. No change.
+- `pages/activity/baoming` 选择参与人 → `pages/address?mode=participant` `addressSelected`: in-sheet participant picker on native (no push), selection applies directly. No change.
+- `pages/topic/index` self-play checkout 去补全 → `pages/address?mode=participant` `addressSelected` (stores the selected id): native follows the MP 1122 in-sheet path (`TopicDetailView` 还差姓名和手机号 → 去填写 contact sheet, no page switch, order resumes). No change.
+- `pages/crop`, `pages/publish/*`, `pages/play/index`, `pages/club/customers|customer-detail|join-requests`: in-page tool returns of mp-publish / mp-journey / mp-club (customers = merchant); not navigation edges.
+Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
