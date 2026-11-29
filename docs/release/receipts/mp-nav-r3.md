@@ -712,3 +712,8 @@ Fetched; checked out `origin/mp/r3-nav` a4c36e34e and merged `origin/ui/combined
 | (3) k60-states row 53 → nav: 聊天 chat first-page loading (P42) | MP `subpackageB/pages/im/chat` → App/MessagingHistoryView.swift `ChatHistoryLoading` (`fills: true`, call sites :166, :183) | first page showed a centred `ProgressView(messaging.loading)` | `CYSkeleton(variant: .row, label: labelKey)` with `.padding()` and top alignment (same recipe as row 21), identifier `messaging.history.loading` kept, VoiceOver still reads the loading words; load-earlier (`fills: false`, :321) keeps the inline spinner as k60 asks. Level B | done → fixed |
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~07:xx UTC (half-hourly, A lane) — merged combined-r7 052f5c7b9
+Fetched; checked out `origin/mp/r3-nav` 0aca0922a and merged `origin/ui/combined-r7` 052f5c7b9 (clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). Contract cleanup `/api/compliance/usage-records` stays repointed here; the PrivacyProtectionPageModel route-grant question in `docs/release/core-test-failures-1129.md` belongs to core-green, not this lane. `InboundLinkCatalogTests` roam share-link failure was fixed by the coordinator (04:27). Chat-info `read_to` (00:30 row) still in place (`Core/IMExpandedService.swift:64`). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. B receipt: no new rows. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
