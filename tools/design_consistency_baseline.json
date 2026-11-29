@@ -297,6 +297,12 @@
     },
     "App/ClubBadgeManagementView.swift": {
       "badge art": "club admin (level C): a club-defined badge with no uploaded iconUrl gets the club crest family art (MC-30); uploaded art shows the image. Club lane owns the file"
+    },
+    "App/ClubChannelMessagingView.swift": {
+      "monogram avatar": "system-message sender (isSystemGroup): not a person, so no face; the orange warning disc marks a channel system notice"
+    },
+    "App/ProfileParticipantsView.swift": {
+      "monogram avatar": "saved registration participant (a contact card, not an app account; no avatar field). MP pages/address lists name + phone only: mp-mine may drop the disc"
     }
   },
   "baseline": {

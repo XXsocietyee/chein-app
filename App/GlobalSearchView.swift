@@ -299,7 +299,8 @@ import SwiftUI
         if categoryLoading || categoryFailed || !categories.isEmpty {
             Section {
                 if categoryLoading {
-                    ProgressView("search.r3.loading.categories").frame(maxWidth: .infinity).accessibilityIdentifier("globalSearch.category.loading")
+                    // MP search2 §3.12: the 类别 first load draws the capsules' own shape (skeleton), not loading text.
+                    categorySkeleton
                 } else if categoryFailed {
                     SearchMapIssue(key: "searchMap.categoryFailed") {
                         guard !showsFilters, let context else { return }
@@ -383,6 +384,30 @@ import SwiftUI
             traits: .isButton
         )
         .accessibilityIdentifier("searchMap.more")
+    }
+    /// P42: redacted capsules in the same wrapping row as the loaded 类别, no shimmer, not hittable.
+    private var categorySkeleton: some View {
+        capsuleLayout {
+            ForEach(0..<4, id: \.self) { _ in
+                Label {
+                    Text(verbatim: "Category")
+                } icon: {
+                    Image(systemName: "square.grid.2x2")
+                }
+                .labelStyle(.titleAndIcon)
+                .lineLimit(1)
+                .fixedSize()
+                .padding(.horizontal, CYSpacing.md)
+                .padding(.vertical, CYSpacing.sm)
+                .background(.fill.tertiary, in: Capsule())
+            }
+        }
+        .padding(.vertical, 4)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.categories"))
+        .accessibilityIdentifier("globalSearch.category.loading")
     }
     /// Wrapping capsule row; a plain column at accessibility sizes so no capsule is clipped (P12).
     private var capsuleLayout: AnyLayout {

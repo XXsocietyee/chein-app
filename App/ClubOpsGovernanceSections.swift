@@ -345,7 +345,7 @@ struct ClubOpsGovernanceDeniedNote: View {
     /// Reads whose denial is this page's own note, so the generic 当前权限不允许访问此内容 is not stacked on it (X3).
     static func covers(_ operation: ClubGovernanceRead) -> Bool {
         switch operation {
-        case .bans, .members, .roles, .audienceCounts: return true
+        case .bans, .members, .roles, .audienceCounts, .topicSettings: return true
         default: return false
         }
     }
@@ -359,6 +359,9 @@ struct ClubOpsGovernanceDeniedNote: View {
             note("clubOpsGov.roles.denied.title", ClubOpsGovernanceCopy.text("clubOpsGov.roles.denied.body"))
         case .audienceCounts:
             Section { ClubOpsNotifyDeniedText() }
+        case .topicSettings:
+            // K50 club/topic-detail wxml:475: cy-empty 暂时不能查看主题设置 with the denial reason under it.
+            note("clubOpsGov.topicSettings.denied.title", Text(LocalizedStringKey(ClubGovernanceFailure.forbidden.localizationKey)))
         case .access:
             if let cases { Section { ClubOpsGovernanceCopy.text("clubOpsGov.appeal.entry").font(.footnote); cases } }
         default: EmptyView()

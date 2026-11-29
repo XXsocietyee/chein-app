@@ -56,14 +56,11 @@ enum ClubR1RowAccessory: Equatable {
     case tag(String)
 }
 
-/// Native list row: leading symbol or initial, title, one supporting line, one trailing element.
+/// Native list row: leading symbol, title, one supporting line, one trailing element.
 struct ClubR1Row<Trailing: View>: View {
     let title: String
     var subtitle: String?
-    var initial: String?
     var systemImage: String?
-    /// a11y-dt r3: the initial grows with Dynamic Type instead of clipping in a fixed 32 pt circle.
-    @ScaledMetric(relativeTo: .headline) private var initialSide: CGFloat = 32
     @Environment(\.dynamicTypeSize) private var typeSize
     @ViewBuilder var trailing: () -> Trailing
 
@@ -77,13 +74,7 @@ struct ClubR1Row<Trailing: View>: View {
                     Text(verbatim: subtitle).lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
                 }
             } icon: {
-                if let initial {
-                    Text(verbatim: String(initial.prefix(1)))
-                        .font(.headline)
-                        .frame(width: initialSide, height: initialSide)
-                        .background(.fill.tertiary, in: Circle())
-                        .accessibilityHidden(true)
-                } else if let systemImage {
+                if let systemImage {
                     Image(systemName: systemImage)
                         .accessibilityHidden(true)
                 }

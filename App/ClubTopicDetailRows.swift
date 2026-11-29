@@ -191,3 +191,25 @@ struct ClubTopicStoryCard: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// K50 club/topic-detail wxml:594: `cy-empty` for the 报名参与者 list. No rows at all reads 还没有人报名; with a status
+/// filter on it reads 这一档还没有人 with 换个筛选试试 under it.
+struct ClubTopicCustomersEmpty: View {
+    let filtered: Bool
+
+    var body: some View {
+        if filtered {
+            ContentUnavailableView {
+                Label("club.topic.customers.filteredEmpty", systemImage: "line.3.horizontal.decrease.circle")
+            } description: {
+                Text("club.topic.customers.filteredEmptyHint")
+            }
+            .accessibilityIdentifier("club.topic.customers.empty")
+        } else {
+            ContentUnavailableView {
+                Label("club.topic.customers.empty", systemImage: "person.2")
+            }
+            .accessibilityIdentifier("club.topic.customers.empty")
+        }
+    }
+}

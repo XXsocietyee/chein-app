@@ -196,8 +196,10 @@ import UIKit
                 Spacer(minLength: 8)
                 // Measured UTF-16 length from StampCameraPageReady; an over-limit caption shows its real count.
                 let units = StampCameraPageReady.captionUnits(captionText)
-                Text(verbatim: "\(units.phase == .ready ? units.text : String(captionText.utf16.count))/30")
+                let used: String = units.phase == .ready ? units.text : String(captionText.utf16.count)
+                Text(verbatim: used + "/30")
                     .monospacedDigit()
+                    .accessibilityLabel(Text("a11y.value.ofTotalText \(used) \("30")"))
                     .accessibilityIdentifier("media.stamp.caption.remaining")
             }
         }
@@ -228,7 +230,13 @@ import UIKit
                     LabeledContent("roamSub.w208.stamp.departure") { Text("roamSub.w208.stamp.defaultPlace") }
                     LabeledContent("roamSub.w208.stamp.serialLabel") { Text(verbatim: slip.serial).monospacedDigit() }
                     LabeledContent("roamSub.w208.stamp.leftBy") { Text("roamSub.w208.stamp.someone") }
-                    LabeledContent("roamSub.w208.stamp.leftAt") { Text(verbatim: slip.leftAt.map { LocaleDisplay.civil($0, locale: locale) } ?? "—").monospacedDigit() }
+                    LabeledContent("roamSub.w208.stamp.leftAt") {
+                        if let leftAt = slip.leftAt {
+                            Text(verbatim: LocaleDisplay.civil(leftAt, locale: locale)).monospacedDigit()
+                        } else {
+                            Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
+                        }
+                    }
                 }
                 Section("roamSub.w208.stamp.forYou") {
                     if let caption = slip.caption { Text(verbatim: caption) } else { Text("roamSub.w208.stamp.noCaption") }

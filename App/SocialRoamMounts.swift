@@ -284,6 +284,7 @@ extension EnvironmentValues {
     var onRows: (Bool) -> Void = { _ in }
     let destination: (SearchMapDestination) -> Destination
     @Environment(\.socialRoamCapabilities) private var capabilities
+    @Environment(\.locale) private var locale
     @State private var items: [MapSearchPlayerService.SearchItem] = []
     @State private var page = 0
     @State private var hasMore = false
@@ -301,7 +302,8 @@ extension EnvironmentValues {
                         NavigationLink { target(item) } label: {
                             VStack(alignment: .leading) {
                                 Text(verbatim: item.title).font(.body)
-                                Text(verbatim: (MapSearchPlayerService.typeLabels[item.type] ?? item.type) + " · " + item.detail)
+                                // MP TYPE_META label + detail, localized (the service keeps the MP zh copy for contracts).
+                                Text("searchMap.unified.row \(typeLabel(item.type)) \(detailText(item))")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         }
@@ -326,6 +328,20 @@ extension EnvironmentValues {
             guard capabilities != nil, keywordOnly, !text.isEmpty else { return }
             await load(1)
         }
+    }
+
+    private func typeLabel(_ type: String) -> String {
+        switch type {
+        case "topic": return appLocalized("searchMap.unified.type.topic", locale: locale)
+        case "activity": return appLocalized("searchMap.unified.type.activity", locale: locale)
+        case "post": return appLocalized("searchMap.unified.type.post", locale: locale)
+        default: return type
+        }
+    }
+
+    private func detailText(_ item: MapSearchPlayerService.SearchItem) -> String {
+        guard let key = item.fallbackKey else { return item.detail }
+        return appLocalized(String.LocalizationValue(key), locale: locale)
     }
 
     @ViewBuilder private func target(_ item: MapSearchPlayerService.SearchItem) -> some View {

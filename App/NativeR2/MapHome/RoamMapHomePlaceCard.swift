@@ -28,6 +28,13 @@ import QuestifyCore
         let run: () -> Void
     }
 
+    /// a11y-dt r3: a failed rating read shows "—"; VoiceOver says "Rating Unknown" / "评分 未知", not "dash".
+    private var ratingSpoken: Text {
+        let unknown = String(localized: LocalizedStringResource("growth.unknownValue", locale: locale))
+        let value: String = rating ?? unknown
+        return Text("nativeR2.mapHome.card.rating \(value)")
+    }
+
     var body: some View {
         List {
             Section {
@@ -35,7 +42,11 @@ import QuestifyCore
                     Text(verbatim: pin.title)
                         .font(.title2.bold())
                         .accessibilityAddTraits(.isHeader)
-                    HStack(spacing: 4) {
+                    // a11y-dt r3: at accessibility sizes the facts go one per line (same order), without the dots.
+                    let factsLayout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(spacing: 4))
+                    factsLayout {
                         // MP rpc__row: rating first, then distance.
                         if rating != nil || ratingFailed {
                             Label {
@@ -44,13 +55,13 @@ import QuestifyCore
                                 Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar)
                             }
                             .labelStyle(.titleAndIcon)
-                            .accessibilityLabel(Text("nativeR2.mapHome.card.rating \(rating ?? "—")"))
+                            .accessibilityLabel(ratingSpoken)
                             .accessibilityIdentifier("roam.mapHome.card.rating")
-                            Text(verbatim: "·").accessibilityHidden(true)
+                            if !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
                         }
                         Text(pin.kindKey)
                         if let meters = pin.distanceMeters {
-                            Text(verbatim: "·").accessibilityHidden(true)
+                            if !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
                             Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
                         }
                     }
@@ -345,7 +356,10 @@ import QuestifyCore
                     LabeledContent("nativeR2.mapHome.card.leader") { Text(verbatim: team.leaderName) }
                 }
                 if let joined = team.reportedJoinedCount, let maximum = team.reportedMaxMembers {
-                    LabeledContent("nativeR2.mapHome.card.members") { Text(verbatim: String(joined) + "/" + String(maximum)) }
+                    LabeledContent("nativeR2.mapHome.card.members") {
+                        Text(verbatim: String(joined) + "/" + String(maximum)).monospacedDigit()
+                            .accessibilityLabel(Text("a11y.value.ofTotal \(Int(joined)) \(Int(maximum))"))
+                    }
                 }
             }
         case .officialStop(let node):
