@@ -931,3 +931,12 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
 - ~~en-layout / fixtures: `D4Fixtures.swift:108-109` channel categories~~ fixed in pass 12.
 - ~~mp-mine / mp-roam: d4-badges and d4-stamps~~ (badges fixed in pass 14; stamps fixed by mp-roam): d4-badges and d4-stamps (same readers as e5b-badge-wall / e2-stamp-album) still show English data in zh-Hans: `App/ProfileFixtureSupport.swift:50-52` (Fixture city medal, Synthetic unlock condition) and the `RoamExperienceFixtureReader` stamp names. `RoamBadgeWallFlowTests` pins "Fixture city medal" in English, so use a design-only flag like `ClubFixtureReader.designCopy`.
+
+## Pass 96: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states list unchanged for club (ends #432; #352–#357 #360 re-checked in code: skeleton + `RouteUnavailableState` in place); k60 batch 14 "`Club*` ops sections" scan for bare in-section loaders (P42)
+
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/roles` 分配固定角色 member/role pickers (level C) | `App/ClubRoleAssignmentPicker.swift:127` | Unchanged | **Fixed (P42).** Bare `ProgressView("club.loading")` → `CYSkeleton(variant: .row, label: "club.loading")`; id `club.rolePicker.loading` kept |
+| `pages/club/series` 系列活动负责人 (level C) | `App/ClubSeriesLeadPicker.swift:101` | Unchanged | **Fixed (P42).** Same change; id `club.seriesLead.loading` kept |
+| `pages/club/series` 场次列表 (level C) | `App/ClubSeriesOccurrenceBrowser.swift:264` | Unchanged (场次 rows; 刷新/重试 button already present) | **Fixed (P42).** List loader → `.row` skeleton; id `club.occurrences.loading` kept |
+| `pages/club/members` 入会申请 / 成员 detail (level C) | `App/ClubManagementView.swift:210` | Unchanged | **Fixed (P42).** Form loader → `.row` skeleton on a clear row, shown only on the first read (`snapshot == nil`, same rule as the list at `:80`); a refresh no longer pushes a spinner row above the request detail (actions stay disabled while loading). Id kept |
