@@ -75,7 +75,7 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                         if flow.hasMoreTickets { CYPillButton("listMore", style: .secondary, tableName: "SupportTicketRead") { run(rendered) { await $0.loadHistory($1, next: true) } }.disabled(flow.busy) }
                     } header: { supportTicketReadText("list") }
                 }
-                if flow.busy { CYLoadingStateView(rows: 1) }
+                if flow.busy { CYLoadingStateView(rows: 1).listRowBackground(Color.clear) }
                 if let failure = flow.failure { supportTicketReadText("error.\(failure)").accessibilityIdentifier("support.read.error") }
                 CYPillButton("reloadList", style: .secondary, tableName: "SupportTicketRead") { resumeNumber = nil; run(rendered) { await $0.loadHistory($1) } }.disabled(flow.busy || !flow.reader.allows(.history))
             } else { supportTicketReadText("error.disabled") }

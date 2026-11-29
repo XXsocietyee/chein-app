@@ -14,7 +14,7 @@ class ProtectedTextLifecycleSourceContracts(unittest.TestCase):
         # native r2: view diff vs origin/ui/combined-r7 is presentation-only (CYLoadingStateView -> ProgressView,
         # CYPillButton -> Button with the same offerReload action/identifier, RevolutInsetRow -> LabeledContent)
         # ds-consistency r3: only .pickerStyle(.segmented) -> .cyAdaptiveSegmented() on the comparison picker.
-        expected = {'App/WorkshopPaidInstalledTextView.swift': 'f139ecb8df17c19f07a18781d88a5c0c5c9fb3735106069432ebf1e4adff99e7',  # ds-consistency r3: loader -> CYLoadingState (look only)
+        expected = {'App/WorkshopPaidInstalledTextView.swift': '6bfd9efab368fa74a07ce3848475bae6f640b87f272058739efc5ef806fa93fc',  # ds-consistency r3 run 67: only `.listRowBackground(Color.clear)` on the loader (was f139ecb8). ds-consistency r3: loader -> CYLoadingState (look only)
                     'Core/WorkshopPaidInstalledTextController.swift': '13883b1365777e129cd8ccfa4c0e3b9c5ca6129896d5f73c8ab50e46f9118a73',
                     'Core/WorkshopPaidInstalledTextService.swift': '22b0d6fb506275c791fe7a478af14f4ce9bd0a8d05d4f6c3fa1a3ce983529703'}
         for p, expected_hash in expected.items():
