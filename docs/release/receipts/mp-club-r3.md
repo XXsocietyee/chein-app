@@ -624,6 +624,8 @@ Merged `origin/ui/combined-r7`. Method: every "Visible copy" line of the 21 club
 
 Remaining K50 copy misses for the next run: `club/topic-detail` (主题设置获取失败, 暂时不能查看主题设置, 报名名单获取失败, 报名趋势获取失败, 这一档还没有人), `talent/list` feed states. `club/detail` 商家 / 合作邀约 / AI 策划 lines are **deferred-merchant**.
 
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
