@@ -2509,16 +2509,23 @@ MP sections / order / copy unchanged; look only.
 Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS,
 `contract_ratchet --check` 46 failing, baseline 46, **new 0** (no re-pins needed).
 
-### For other lanes
-- mp-home: `HomeSearchTabParityViews.swift:386` continuation availability row still uses a `.bordered` Retry pill next to a
-  secondary footnote; candidate for `CYInlineError` next run (ds-consistency will take it with a checker kind).
+### Batch 2 — the other hand-rolled section failures
+
+| Where (MP → native) · level | Change |
+|---|---|
+| — kit `CYInlineError(text:…)` | + `retryText: Text?` (retry title from another table, e.g. MemberProfile 重新加载 / Reload) |
+| `pages/index/index` continuation read failed → `App/HomeSearchTabParityViews.swift` · A | failed branch = `CYInlineError` (ids `homeIndex.continuation.availability.failed` / `.retry` kept); the info / unavailable notes stay a secondary footnote |
+| city favourites failed → `App/PlayerGapViews.swift` · B | `CYInlineError` with 重试; ids `playerGap.cityFavorites.failed` / `.retry` kept |
+| `pages/member/index` card failed → `App/MemberHomeHeader.swift` · A | failed / unavailable = `CYInlineError` (MP 重新加载, id `member.card.retry`); signed-out stays a plain secondary line (not an error) |
+
+Left on purpose: `ProfileEditView.swift:749` and `NativeChannelNotificationConversationView.swift:268` are form save /
+validation errors with the page's own large retry or save button, not section load failures.
 
 ### Not done (next run)
 - Simulator look at the next sweep: Home rail failure in the kit look (`d2-home-failed`); ticket wallet loading on the page
   (run 67); state actions large on `mp-states` (run 66); `en-e4-wallet-balance` `¥128.50` (run 65); `d4-channel-chat` (run 64).
-- Hand-rolled section errors left (`exclamationmark.triangle` label + own retry): `HomeSearchTabParityViews.swift:378`,
-  `PlayerGapViews.swift:648`, `MemberHomeHeader.swift:269`, `NativeChannelNotificationConversationView.swift:268`,
-  `ProfileEditView.swift:749` → `CYInlineError`, then a checker kind "section error".
+- Checker kind "section error" (a `Label` with `exclamationmark.triangle` followed by a retry `Button` in a List row →
+  `CYInlineError`), then sweep other glyphs (`exclamationmark.circle`, `wifi.exclamationmark`) for the same shape.
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

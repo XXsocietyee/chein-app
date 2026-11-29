@@ -108,6 +108,7 @@ public struct CYInlineError: View {
     private let verbatim: String?
     private let text: Text?
     private let retryTitle: LocalizedStringKey?
+    private let retryText: Text?
     private let retryIdentifier: String?
     private let onRetry: (() -> Void)?
     public init(
@@ -119,6 +120,7 @@ public struct CYInlineError: View {
         self.verbatim = nil
         self.text = nil
         self.retryTitle = retryTitle
+        self.retryText = nil
         self.retryIdentifier = nil
         self.onRetry = onRetry
     }
@@ -128,6 +130,7 @@ public struct CYInlineError: View {
     public init(
         text message: Text,
         retryTitle: LocalizedStringKey? = "cy.state.offline.retry",
+        retryText: Text? = nil,
         retryIdentifier: String? = nil,
         onRetry: (() -> Void)? = nil
     ) {
@@ -135,6 +138,7 @@ public struct CYInlineError: View {
         self.verbatim = nil
         self.text = message
         self.retryTitle = retryTitle
+        self.retryText = retryText
         self.retryIdentifier = retryIdentifier
         self.onRetry = onRetry
     }
@@ -148,6 +152,7 @@ public struct CYInlineError: View {
         self.verbatim = message
         self.text = nil
         self.retryTitle = retryTitle
+        self.retryText = nil
         self.retryIdentifier = nil
         self.onRetry = onRetry
     }
@@ -187,11 +192,18 @@ public struct CYInlineError: View {
         .foregroundStyle(CYColor.dangerText)
     }
 
+    /// A retry title from another strings table (`retryText`) wins over the `Localizable` key.
+    private var retryLabel: Text? {
+        if let retryText { return retryText }
+        if let retryTitle { return Text(retryTitle) }
+        return nil
+    }
+
     @ViewBuilder
     private var retryButton: some View {
-        if let retryTitle, let onRetry {
+        if let retryLabel, let onRetry {
             Button(action: onRetry) {
-                Text(retryTitle)
+                retryLabel
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
