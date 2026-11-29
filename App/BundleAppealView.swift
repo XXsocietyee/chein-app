@@ -12,6 +12,7 @@ import SwiftUI
     @State private var reason: BundleAppealReason = .merchantForgotScan
     @State private var note = ""
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.rootSignIn) private var rootSignIn
 
     private func phrase(_ key: String) -> String {
         String(localized: String.LocalizationValue(stringLiteral: key), table: "BundleCommerce")
@@ -108,11 +109,18 @@ import SwiftUI
                 tone: .danger
             )
         case .loginRequired:
-            Cloud03Note(
-                text: text("bundle.appeal.signIn"),
-                symbol: "person.crop.circle.badge.exclamationmark",
-                tone: .warning
-            )
+            if rootSignIn.isAvailable {
+                // k60-states #413: the signed-out state carries its own 登录 action (sheet over this page).
+                CYStateLayout(kind: .generic, title: text("bundle.appeal.signIn"),
+                              primary: (title: "mp.common.signIn", action: { rootSignIn() }),
+                              primaryIdentifier: "bundleAppeal.signIn")
+            } else {
+                Cloud03Note(
+                    text: text("bundle.appeal.signIn"),
+                    symbol: "person.crop.circle.badge.exclamationmark",
+                    tone: .warning
+                )
+            }
         case .storageFailed:
             Cloud03Note(
                 text: text("bundle.appeal.storageFailed"),

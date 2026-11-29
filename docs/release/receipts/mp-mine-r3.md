@@ -1234,3 +1234,29 @@ Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPComm
 ## Continue 92 (11-29, half-hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `5f1a245ad`, continue 91); `origin/ui/combined-r7` (`945e58742`) already contained. Brief tip still `b9bd8f468`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` unchanged since batch 11 (`cac67613c`, no `→ mine` row). P0 re-scan of the non-fixture Me-area files: `fatalError` / `try!` / force-unwrap / `as!` only in UIKit `init?(coder:)` stubs (`ProfileCoverGesturePreview.swift:96`, `ProfileCurrentMediaPreview.swift:422`, never called); empty-action buttons only alert cancel roles (`MemberAreaPopupSurfaces.swift:30`, `SettingsPrivacyLocationView.swift:349`, correct); no bare English `Text("…")` literal. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
+
+## Continue 93 (11-29, hourly run): k60-states batch 13 #420 (host tips signed-out dead end)
+
+Merged `origin/ui/combined-r7` (`5afaa0689`) and `origin/mp/r3-mine-b` (`40404c660`, run 26). Brief tip now `fceaa6afd` (15:00 raw-string note, k60 lanes only): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 13 (`48cd820d1`) hands one row `→ mine` (#420). Split at run start (15:45 rule): one open row → A half.
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #420 打赏设置 / 我的打赏 | Me → 账户链接 → host tip config / player tips (pushed) | `App/HostTipViews.swift:32,200` | C | **Fixed.** Signed-out was `CYEmptyState("hostTip.signedOut")` with no action (dead end). Both screens now show `CYStateLayout(kind: .generic, title: Text("hostTip.signedOut"), primary: 登录 / Sign in)` (`mp.common.signIn`, ids `hostTip.config.signIn` / `hostTip.player.signIn`); the action is `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, the same as `CouponManagementView:54`, so it opens root sign-in, or the Me tab when sign-in is not wired; with neither, the state shows without a button (no dead button). Same words; no test reads the removed message ids. |
+
+Compile check: `CYStateLayout(kind:title:primary:primaryIdentifier:)` memberwise (`App/DesignSystem/CYStateKit.swift:125–133`, same shape as `FreeExploreTopicCatalogScreen.swift:59`); `signedOutAction(fallback:)` returns `(() -> Void)?` (`App/RootSignInEnvironment.swift:17`); the helper is a typed computed property returning `(title: LocalizedStringKey, action: () -> Void)?`. No `//` before a closing brace. (`tools/current_ci_manifest.json` hashes this file, but the pin was already stale before this change: on-disk sha `542065e1…` ≠ manifest `9decd3f3…`.)
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 13 `→ mine` done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 94 (11-29, half-hourly run): Settings → About player-code double loader
+
+Rebased on `origin/mp/r3-mine` (tip `e1176f337`, continue 93) and merged `origin/ui/combined-r7` (`80f23f52d`: legal drafts, review login docs, K60 IM webhook tests; nothing in the Me area except `test_mine_p1_15_inviter_binding.py`, which pins mp-nav files). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `48cd820d1` (batch 13; #420 closed in continue 93), no batch 14. Re-scan of the non-fixture Me-area files for unlabelled `ProgressView()`:
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP settings 关于 → 玩家码 (player code voucher) | `App/SettingsAboutView.swift` `playerCodeVoucher` | C | **Fixed.** While `.loading`, the 168 pt tile showed a bare unlabelled `ProgressView()` AND the labelled `CYSkeleton(variant: .row, label: "settingsNative.loading")` row sat under it: two loaders, the spinner silent to VoiceOver (P42: one skeleton, never a spinner on a first read). The tile now shows the same `qrcode` placeholder glyph (hidden from VoiceOver) as the error / empty phases, and the skeleton row stays the one labelled loader. Image, error and empty paths unchanged. |
+
+Checked, no change: `ProfileParticipantsView:256` (refresh row, combined with its text label), `ProfileCurrentAvatarView:64` (labelled), `ProfileOrdersView:203` (labelled), `ProfileEditView:765` (inside a labelled `Label`), `SettingsAccountEntries:28` (inline, next to its row label), `MemberTemplateDetailView:85` / `SettingsAboutView` `AsyncImage` placeholders (image loads, the parent carries the label).
+
+Compile check: removed one `if case` branch; the `if let url = phase.imageURL { … } else { … }` chain is the existing one. No `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

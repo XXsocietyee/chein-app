@@ -3327,3 +3327,74 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`).
 - Next word scan: Share / Copy / Send / Submit (分享 / 复制 / 发送 / 提交) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 91 (2026-11-29): Share / Copy / Send / Submit word scan
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en starts
+with Share / Copy / Send / Submit / Resend or whose zh starts with 分享 / 复制 / 发送 / 提交 / 转发. House pairs: **Submit ↔ 提交** (17),
+**Share ↔ 分享** (10), **Send ↔ 发送** (7), **Copied ↔ 已复制** (5), **Publish ↔ 发布** (5), **Copy ↔ 复制** (4), **Copy link ↔ 复制链接**,
+**Share link ↔ 分享链接**, **Repost ↔ 转发**, **Resend ↔ 重新发送**, **Submitting… ↔ 提交中…**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `mp.feedback.sending` (`JourneyFeedbackSheet:120`, busy label of the Submit button) | en Sending… → **Submitting…** (zh 提交中…; button is Submit ↔ 提交) |
+| `memberPopup.reportAppealConfirmSheet.3` (`MemberAreaPopupSurfaces:215`, confirm button) | en Submit → **Submit appeal** (zh 提交申诉 = MP report-detail wxml:55; + `native-r2-l8.json` mirror) |
+| `topicShare.qrCode` (`PlayerContentRound4Views:480`, a11y label) | en Share QR Code → **Share QR code** (sentence case; + `gap-g1-player.json` mirror) |
+| `cityValue.retryExact` (`CityPlayerValuePanel:66`, retry button) | zh 重试相同反馈 → **重新发送反馈** (en Send feedback again; request jargon) |
+
+Kept: MP words `orientScore.review.send` 确认提交 (orient-score js:289 confirmText), `coopflow.submit.confirm` 确认提交 (coop wxml comment),
+`mp.vb.form.submit` 提交投稿, `share.send` / `share.title` 转发 (WeChat forward idiom on the post share sheet), `playerGap.trail.start`
+共享我的路线 (location sharing), `mp.pass.giftReady.send` 发给好友. Unused keys (`playerGap.signup.retry`, `orientScore.review.begin`,
+`nativePlatform.steps.phase.review`, `club.refund.error.disabled`) left alone. Merchant keys out of scope.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
+
+### Run 91b (2026-11-29): Add / Create / New word scan
+Scan of every non-merchant label whose en starts with Add / Create / New or whose zh starts with 添加 / 创建 / 新建 / 新增.
+House pairs: **Add ↔ 添加** (the large majority), **Create ↔ 创建**, **New draft ↔ 新建草稿**, **Created ↔ 创建时间** (row labels),
+**Create poll ↔ 发起投票** / **New chat ↔ 发起聊天** (WeChat 发起 idiom). Odd ones out (Title Case on player labels):
+| Key (used at) | Before → now |
+|---|---|
+| `projectRuntimeEndings.add` (`ProjectRuntimeEndingsSheet:56`) | en Add Ending → **Add ending** (+ `mp-r3-publish-b.json` mirror) |
+| `gap.publish.addPrologue` (pair of `fixr8.fabu.addPrologue` Add prologue) | en Add Prologue → **Add prologue** (+ `gap-g2-ops.json` mirror) |
+
+Kept: `activity.calendar.add` Add to Calendar (the iOS system phrase), `d7.channelMembers.add` Add ↔ 加好友 (compact row button),
+`club.player.createIntroTitle` 建一个俱乐部, `poll.create` 发起投票, `topicReveal.addToWallet` 放进票夹 (each reads its own screen).
+Gates: `check_a11y_lint` 0 new, `contract_ratchet --check` new 0, `check_design_consistency` PASS.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
+- Next word scan: Search / Filter / Sort (搜索 / 筛选 / 排序) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 92 (2026-11-29): Search / Filter / Sort word scan
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en starts
+with Search / Filter / Sort / Reset / Clear filters or whose zh starts with 搜索 / 筛选 / 排序 / 查找 / 重置. House pairs: **Search ↔ 搜索** (13 +
+every "Search …" prompt), **Filter(s) ↔ 筛选**, **Sort ↔ 排序**, **Clear filters ↔ 清除筛选**, **Reset ↔ 重置**, **Search radius ↔ 搜索半径**
+(`roam.radius`). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `search.clear` (`NativeChannelMessageSearchView:102`, empty-state action that clears keyword, author and dates) | zh 清除搜索条件 → **清除筛选** (en Clear filters) |
+| `nearby.radius` (`NearbyAndHistoryGapViews:54,62`, `NearbyTeamViews:352`) | zh 查询范围 → **搜索半径** (pair of `roam.radius`; + `NearbyTeamLocalizations.fragment.json`) |
+| `npcData.search` (`NPCChatDataView:232`, `.searchable` prompt) | en Search loaded questions and replies → **Search questions and replies**, zh 检索已读取的问题和回复 → **搜索问题和回复** (no "loaded" jargon) |
+| `nativeR2.mapHome.searchMap` (`RoamMapHomeSheet:535`) | zh 在搜索地图中查找 → **在地图上搜索** (en Search on the map) |
+| `nativeR2.mapHome.search.failed` (`RoamMapHomeSheet:496,508,521`) | zh 搜索失败,请重试 → **搜索失败，请重试** (full-width comma; + `native-r2-p1-map-explore.json`) |
+
+Kept: `d7.deliveryLog.search` 查询 (log lookup by event code, club admin C level), `score.filter.title` 范围 (unused key), editor order fields
+Order / Position ↔ 排序 (sort-order value), `playkit.kind.sort` Put in order ↔ 排序 (game kind), `search.r3.recent` Recent searches ↔ 搜索历史
+(MP search2 wxml:24 heading), `club.gov.sort` Sort by ↔ 排序. Merchant keys out of scope.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
+- Next word scan: Delete / Remove / Leave / Cancel (删除 / 移除 / 退出 / 取消) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).

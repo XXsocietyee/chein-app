@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Application accepted. Sign in again before checking or cancelling it."
+            "value": "Application accepted. Sign in again to check or cancel it."
           }
         },
         "zh-Hans": {

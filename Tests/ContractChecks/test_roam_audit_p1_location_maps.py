@@ -19,6 +19,15 @@ class RoamAuditLocationMapsChecks(unittest.TestCase):
         # _syncRoamPermission on onShow: re-read the status when returning from Settings.
         self.assertIn('if phase == .active { Task { await syncLocation(automatic: true) } }', sheet)
 
+    def test_location_priming_follows_p40(self):
+        # P40: first roam open primes location (gain title, privacy line, one prominent 开启定位, quiet area picker);
+        # after a denial the one action is 打开设置, never a second prompt.
+        sheet = self.read('NativeR2/MapHome/RoamMapHomeSheet.swift')
+        self.assertIn('Label("nativeR2.mapHome.location.prime.title", systemImage: "location.circle")', sheet)
+        self.assertIn('Label("nativeR2.mapHome.location.privacy", systemImage: "lock.fill")', sheet)
+        self.assertIn('.buttonStyle(.borderless)\n                            .accessibilityIdentifier("roam.mapHome.area")', sheet)
+        self.assertIn('.accessibilityIdentifier("roam.mapHome.location.openSettings")', sheet)
+
     def test_session_supplies_the_apple_maps_driver(self):
         # MP roam-place-card / utils/open-address.js wx.openLocation: 导航 must not stay hidden in Release.
         self.assertIn('PlatformConsumerSessionOwner(maps: PlatformConsumerSessionOwner.appleMaps)', self.read('AppSession.swift'))

@@ -111,9 +111,7 @@ import UIKit
         let phase = model.playerCode
         VStack {
             ZStack {
-                if case .loading = phase {
-                    ProgressView()
-                } else if let url = phase.imageURL {
+                if let url = phase.imageURL {
                     AsyncImage(url: url) { image in
                         image.resizable().interpolation(.none).scaledToFit().padding()
                     } placeholder: { ProgressView() }

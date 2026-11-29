@@ -229,18 +229,31 @@ import SwiftUI
                     LabeledContent("templateStory.imageCount", value: "\(beat.imgs.count) / \(TemplateAuthoringStory.maximumImagesPerBeat)")
                         .accessibilityIdentifier("templateStory.beat.\(index).imageCount")
                     if beat.imgs.count > TemplateAuthoringStory.maximumImagesPerBeat { Text("templateStory.historicalImages").cyText(.meta).foregroundStyle(.secondary) }
-                    ForEach(Array(beat.imgs.enumerated()), id: \.offset) { imageIndex, reference in
-                        HStack(alignment: .top) {
-                            Text(verbatim: reference).cyText(.meta).textSelection(.enabled)
-                            Spacer()
-                            Button("templateStory.removeImage", role: .destructive,
-                                   action: editor.removeImageAction(beat.id, at: imageIndex))
-                                .buttonStyle(.borderless)
-                                .accessibilityIdentifier("templateStory.beat.\(index).removeImage.\(imageIndex)")
-                                .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
+                    if !beat.imgs.isEmpty {
+                        // MP temp/index.wxml:1185-1192 pgrid: three square thumbnails per row, each with its own delete.
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3), spacing: CYSpacing.sm) {
+                            ForEach(Array(beat.imgs.enumerated()), id: \.offset) { imageIndex, reference in
+                                DiscoveryArtwork(source: reference, height: 96)
+                                    .clipShape(.rect(cornerRadius: CYRadius.md, style: .continuous))
+                                    .overlay(alignment: .topTrailing) {
+                                        Button(role: .destructive, action: editor.removeImageAction(beat.id, at: imageIndex)) {
+                                            Image(systemName: "xmark.circle.fill")
+                                                .symbolRenderingMode(.palette)
+                                                .foregroundStyle(.white, .black.opacity(0.6))
+                                                .font(.title3)
+                                                .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                                        }
+                                        .buttonStyle(.borderless)
+                                        .accessibilityIdentifier("templateStory.beat.\(index).removeImage.\(imageIndex)")
+                                        .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
+                                    }
+                            }
                         }
+                        .padding(.vertical, CYSpacing.xs)
                     }
+                    #if DEBUG
                     TemplateMediaReviewFields(controller: media, beatID: beat.id, accessibilityPrefix: "templateMedia.open.beat.\(index)")
+                    #endif
                 }
             }.onDelete { editor.remove($0) }.onMove { editor.move($0, to: $1) }
                 .deleteDisabled(editor.beats.count <= 1)

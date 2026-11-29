@@ -198,6 +198,8 @@ public struct ClubChannelMessagingView: View {
             } else {
                 conversationColumn
                     .toolbar { channelTopBar }
+                    // Discord: an open channel is read. The first channel opens without `selectChannel`, so clear it here too.
+                    .onAppear { markOpenChannelRead() }
             }
         }
         .confirmationDialog(
@@ -510,7 +512,8 @@ public struct ClubChannelMessagingView: View {
                     Image(systemName: channel.symbolName)
                         .foregroundStyle(isSelected ? CYColor.brand : Color.secondary)
                 }
-                .foregroundStyle(.primary)
+                // Discord: unread channels in full ink and semibold, read or muted ones dimmed; never link-blue.
+                .foregroundStyle(isUnread || (isSelected && !isCompact) ? Color.primary : Color.secondary)
                 Spacer()
                 if badgeText == nil && channel.isMuted {
                     Image(systemName: "bell.slash")
@@ -520,8 +523,10 @@ public struct ClubChannelMessagingView: View {
             }
             .contentShape(Rectangle())
         }
+        .tint(Color.primary)
         .badge(badgeText.map { Text(verbatim: $0) })
-        .listRowBackground(isSelected ? Color(uiColor: .tertiarySystemFill) : nil)
+        // The selected-row fill only means something beside an open conversation (iPad); on iPhone the list is its own screen.
+        .listRowBackground(isSelected && !isCompact ? Color(uiColor: .tertiarySystemFill) : nil)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
         .contextMenu {
@@ -780,6 +785,13 @@ public struct ClubChannelMessagingView: View {
         refreshDirectoryProjection()
     }
 
+    private func markOpenChannelRead() {
+        guard (unreadByChannelID[selectedChannelID] ?? -1) != 0 || (mentionByChannelID[selectedChannelID] ?? -1) != 0 else { return }
+        unreadByChannelID[selectedChannelID] = 0
+        mentionByChannelID[selectedChannelID] = 0
+        refreshDirectoryProjection()
+    }
+
     private func refreshDirectoryProjection() {
         directoryProjection = ChannelCategoryDirectoryProjection(
             listing: rawListing,
@@ -947,12 +959,11 @@ private struct ChannelBurstGroupCard: View {
                                 .font(.caption)
                                 .foregroundStyle(.tint)
                         }
-                        if group.precedingDividerText == nil {
-                            Text(group.headerTimestampText)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .cyWrapText()
-                        }
+                        // Discord: every author header shows its time; the day lives in the divider.
+                        Text(group.headerTimestampText)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .cyWrapText()
                     }
                 }
                 // a11y-dt r3: author, role and time read as one header element before the messages.
