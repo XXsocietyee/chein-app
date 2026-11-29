@@ -10,22 +10,24 @@ struct ObjectBadgeWallParityHeader: View {
     let wall: ProfileBadgeWall
     let focusBadgeCode: String?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var summaryLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.lg))
+    }
     var body: some View {
         let summary = ObjectBadgeWallSummary(wall: wall)
         Section {
             if !wall.isPartial {
                 // Album cover: the ring counts up unlocked / total (received rows only); the tiles keep the honest split.
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .center, spacing: CYSpacing.lg) {
-                        ring(summary)
-                        CYCollectedLockedSummary(collected: summary.unlocked, locked: summary.locked)
-                            .accessibilityIdentifier("objects.badge.summary")
-                    }
-                    VStack(alignment: .leading, spacing: CYSpacing.md) {
-                        ring(summary)
-                        CYCollectedLockedSummary(collected: summary.unlocked, locked: summary.locked)
-                            .accessibilityIdentifier("objects.badge.summary")
-                    }
+                // a11y-dt r3 (sweep 7261f0bc4, a11y-badges-ax5): ViewThatFits kept the side-by-side row because the
+                // summary can always wrap, so at AX5 "Unlocked" broke mid-word beside the ring. At accessibility sizes
+                // the ring goes above the summary (same order, one place for the identifier).
+                summaryLayout {
+                    ring(summary)
+                    CYCollectedLockedSummary(collected: summary.unlocked, locked: summary.locked)
+                        .accessibilityIdentifier("objects.badge.summary")
                 }
                 .listRowBackground(Color.clear)
             } else {
