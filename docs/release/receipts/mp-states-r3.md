@@ -447,6 +447,14 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 玩法详情 signed out (`MemberTemplateDetailView`, pushed from 我的节点玩法 / 发布 · 我的项目 / club story) — code read, no sweep fixture (level B) | MP global cy-empty no-permission · 登录 (session expired on a member read) | `ContentUnavailableView` 登录后查看这份玩法 with a warning triangle plus a 重试 row: retry fails again while signed out, no way to sign in | lock glyph, same title, `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `memberTemplate.signIn`) via `RootSignIn.signedOutAction` (sign-in sheet over the page, 我的 tab fallback, nil → no button); no retry for this case. The view is `.id`-keyed on the reader scope, so it reloads after sign-in. Failure / not-configured unchanged |
 | 官方活动详情 · 参与 section for a guest (`OfficialEventDetailView`) from the entries that pass no `onLogin` (广场 upcoming `SessionSquareBrowserView`, player gap `PlayerGapViews`) — code read (level B) | MP official-detail guests see 登录后查看我的进度 with the global 登录 | the line showed with no button: a dead end | `onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)`: the `.bordered` 登录 (id `OfficialDetailID.leaf("signIn")` = `official.detail.signIn`) now shows for every entry that can sign in; hosts with `onLogin` keep theirs |
 
+## Run 11-29 ~06:40 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep, which confirmed the Messages signed-out fix; `mp-states/sheet-en.jpg` 8b103a0d8 re-checked, no new findings; `k60-states-r3.md` has no `→ states` rows; B receipt half done, no overlap). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 设置 · 帖文处置与申诉 sheet (`SettingsPostGovernanceSheet` in `App/SettingsPostGovernanceView.swift`, from 设置) — code read, no sweep fixture (level C) | MP `pages/shezhi/components/post-governance/index.wxml:3-6`: intro 复核前的处置不是最终结论 → loading 正在加载… → login 登录后查看处置记录 (global 登录) → cy-inline-error 处置记录暂未取回 · 重试 → empty 暂无处置记录。 | signed out: `ContentUnavailableView` 登录后查看处置记录 with no button (dead end); failure: the 重试 button sat as a loose row under the error view | signed out: `.borderedProminent` 登录 (`mp.common.signIn`, id `settings.postGov.signIn`) in the state's `CYStateActions`: closes the sheet, then opens the root sign-in (same hand-off as `ParticipantFormView.signInFromSheet`), hidden when root sign-in is unavailable; failure: `.bordered` 重试 moved into the state's actions (one state view, kit size). MP order (intro, loading, login, error, empty, list) unchanged |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
