@@ -101,7 +101,9 @@ import SwiftUI
                 if model.leaderboardPhase == "loading" && model.leaderboard.isEmpty {
                     CYSkeleton(variant: .row, label: "advancedBoard.loading").accessibilityIdentifier("advancedBoard.loading")
                 } else if model.leaderboardPhase == "loading" {
-                    ProgressView { Text("advancedBoard.loading") }.frame(maxWidth: .infinity)
+                    // mp-journey r3: a re-read keeps the rows on screen; the MP 正在读取排行榜… words stay as a small busy note (no page spinner).
+                    CYBusyLabel(busy: true) { Text("advancedBoard.loading").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                        .accessibilityIdentifier("advancedBoard.reloading")
                 } else {
                     switch LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) {
                     case .error:
