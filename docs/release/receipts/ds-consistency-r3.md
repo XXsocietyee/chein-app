@@ -2843,3 +2843,27 @@ zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new, co
   nav title case check (`roamHistory.title` "Roam History" vs sentence-case titles) across tab/pushed titles.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 75 (2026-11-29, merged combined-r7, already up to date; rebased on the twin's run 74b)
+
+No new sweep or brief change since run 74. The twin run (9a343ca27) already took 自由探索 / 继续编辑 / 开始漫游; this run
+adds what that commit left out.
+
+| Where · level | Before | Now |
+|---|---|---|
+| `club.postEditExit.keep` source fragment (`Resources/ClubPostEditExitLocalizations.fragment.json`) · B | Keep Editing | Keep editing (the catalog already said so; the fragment would have restored the old word on regeneration) |
+| 待审核 `review.pending` (`PublishClarity.xcstrings`; `TopicPublicationViews.swift:231`) · C | Waiting for review | Pending review (the word on the other 6 待审核 keys) |
+
+Not pinned in tests/tools. zh unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new, ratchet new 0.
+
+### Checked, left as is
+- 待审核 "Awaiting approval" (`d7.friendInvite.state.pendingReview`) and "Pending" (`projectSubmission.pending`,
+  `publishModes.filter.pending` filter chips) are context words; kept.
+- Note for the twin's `profile.complaint.continueEditing` change: the old value "Continue editing" also appears verbatim in
+  `tools/run138_editor_readiness_contract.json` and `tools/run_targeted_native.py` (historic run scripts, not gates;
+  the ratchet still reads new 0). Left as is.
+
+### Not done (next run)
+- Next word scan: 已拒绝 Rejected / Declined / Refused (漫游记录 and 手机号 done by the twin, cfd6acfeb).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
