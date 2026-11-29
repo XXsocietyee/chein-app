@@ -103,7 +103,7 @@ PAIRS = {
 'social.media.disabled': ('Images can\'t be loaded right now.', '图片暂时无法加载。'),
 'social.media.purpose': ('Loading connects to the media host below without account credentials. No upload is performed.', '加载时会连接下方媒体站点，不发送账号凭据，也不会上传内容。'),
 'social.media.load': ('Load image', '加载图片'),
-'social.media.failed': ('The image could not be loaded or decoded safely.', '图片无法加载或安全解码。'),
+'social.media.failed': ("Couldn't load the image.", '图片无法加载或安全解码。'),
 'social.media.invalid': ('This message does not contain a supported secure image address.', '这条消息不包含支持的安全图片地址。'),
 }
 if __name__ == '__main__':
