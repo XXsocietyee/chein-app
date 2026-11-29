@@ -66,8 +66,8 @@ import SwiftUI
                         }
                         if controller.state == .ready && controller.rows.isEmpty { ContentUnavailableView("projectStoryTemplate.empty", systemImage: "text.book.closed") }
                         if controller.nextPage != nil {
-                            Button("projectStoryTemplate.more") { _ = controller.loadMore(original) }
-                                .disabled(controller.busy).accessibilityIdentifier("projectStoryTemplate.more")
+                            CYLoadMoreRow("projectStoryTemplate.more", isLoading: controller.busy) { _ = controller.loadMore(original) }
+                                .accessibilityIdentifier("projectStoryTemplate.more")
                         }
                     }
                 }
