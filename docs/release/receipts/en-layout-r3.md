@@ -716,6 +716,17 @@ Merged `origin/ui/combined-r7` (clean except `docs/release/core-test-failures-11
 
 Left (scan hits that are merchant co-op or creator, or not mounted): `ClubGapActivityAndScanActions` 邀约承接 (merchant invitation), `ClubGapCoopPoolSection` 可对接的活动 / 我的合作 / 提交申请 (merchant co-op), `ClubGapReferenceSettlementView` / `ClubGapFEReferenceRangeBar` (settlement, not mounted / ops), `ProjectEditGapCastAndLookSection` 主题配色 / 画面风格 and `AccountPublishGapRound4Views` (creator editor), `SocialPublicProfileGapCoopBar`, `SquareDetailGapPlayCardSection`, `TeamJoinGapManualCodeSection`, `SettingsGapComplaintRow`, `ActivityPublishGapOrganizerAndPOISection` (not mounted). `AccountGapOwnProfileComposerRow` join date is mounted with `joinDateText: nil`, so its Chinese label never shows. → mp-club / mp-publish: if any of these is mounted later, pass catalog keys.
 
+### Run 72 (2026-11-29, half-hourly)
+
+`origin/ui/combined-r7` unchanged since run 61 (452279df3, already merged). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; the 04:50 merge notes name no en-layout item. Not done rows unchanged (owner / coordinator decisions). New scan: Core computed `var …: String { … }` bodies that return Chinese literals without a localization call, rendered through `Text(verbatim:)` / `Text(String)` in mounted player and club-host views.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 204 | `pages/club/detail` `OWNER_STAGE_COPY` (Manage tab "Now" card, MP order unchanged) → `Core/ClubOwnerStageCopy.swift` read by `App/ClubKit/ClubWorkbenchKit.swift:126-129` and `App/ClubLeadPrimaryActionView.swift:93-96` | Every owner-stage headline and hint was a bare Chinese literal (开一场, 发布主题, 去招商, 有 N 条合作邀约待确认, "… 还没有合作单，不能开售"), so club hosts saw **Chinese in the English Manage tab** | `W8Text.t(zh, en)` on all 15 labels, 8 hints and the 2 built hints (singular/plural invite count; station list joined with ", "); English matches the existing catalog terms ("Publish a topic", "Invite merchants", "Manage projects", "Event operations", "Confirm final price", "Send invites"). zh unchanged; XCTest keeps zh, so `ClubOwnerStageMerchantGateTests` / `ClubCoreClubContractTests` pins hold | Done |
+| 205 | play session 游玩工具 sheet 心念 rows (MP order unchanged) → `Core/MPGap/PlayRoam/PlayRoamGapModels.swift:57` `PlayStoryThoughtItem.statusText`, shown by `App/MPGap/PlayRoam/PlayToolsAndLeadSheetView.swift:166` | Status column read 已应验 / "2/3 步" / 还没应验 in English | `W8Text.t`: "Came true", "2/3 steps", "Not yet"; zh unchanged (`MPGapG1Round2Tests:142` pin holds under XCTest) | Done |
+| 206 | `pages/official-inbox` invite row service window (MP order unchanged) → `App/OfficialActionViews.swift:276` | `Text(verbatim: window.sourceText)` showed "9月22日 09:00 — 不限" / 未限定服务时段 in English | Uses the existing localized `OfficialPrivateFactsText.window(window, locale:)` (same as the party inbox in `OfficialPrivateViews`): en "9/22 9:00 AM (Beijing time) — Open", "No service window set"; zh unchanged | Done |
+| 207 | `subpackageMember/tixian` (MP order unchanged) → `App/WithdrawalApplyParitySection.swift:20` reading `Core/WithdrawalHistory.swift:37` | Denied role notice 当前身份暂不支持提现 in English | `W8Text.t` en "Withdrawals aren’t available for this account"; zh unchanged (`WithdrawalHistoryTests:87` holds). The 商家提现 badge (merchant theme only) left: merchant out of scope | Done |
+
 ## Not done
 
 | Item | Why |
