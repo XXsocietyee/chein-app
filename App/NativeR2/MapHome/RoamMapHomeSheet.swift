@@ -616,7 +616,7 @@ import QuestifyCore
         dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 4))
     }
     /// Walking minutes at about 80 m a minute (4.8 km/h), rounded up; nil past 3 km, where walking is not the hint.
-    static func walkMinutes(_ meters: Double) -> Int? {
+    nonisolated static func walkMinutes(_ meters: Double) -> Int? {
         guard meters >= 0, meters <= 3000 else { return nil }
         return max(1, Int((meters / 80).rounded(.up)))
     }
