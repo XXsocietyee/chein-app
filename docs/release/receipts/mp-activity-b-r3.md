@@ -127,3 +127,9 @@ Merged `origin/mp/r3-activity` (af935275a, clean) and `origin/ui/combined-r7` (c
 - B run 11-29 (k60 #22 route card): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** (the first draft's `Color(uiColor:)` fill tripped the raw-colour ratchet; it is now `.fill(.fill.tertiary)`)
 
 B half done for this run: #22 route card was the only open `→ activity` item not already in a receipt. The B half of the A Not done list is still documented keeps or blocked.
+
+## Run 11-29 (hourly, after A's 81st–83rd sessions)
+Merged `origin/mp/r3-activity` (060078867, clean) and `origin/ui/combined-r7` (8ec130e67, clean). The 04:50 merge note stays resolved: `App/SquareCloudComposerView.swift` is identical to combined (A's `appLocalized("square.compose.*")` keys). `k60-states-r3.md` batch 9 (9e474445b, #270–#300) has no `→ activity` row; #286 报名支付 and #297 通行证 entries carry no hand-off. Every earlier `→ activity` row (#192, #203, #204/#205, #212–#222, #260, #22 route card, `ActivityDetailView:293,310`) is in the A or B receipt. The latest sweep is still 8b103a0d8 (02:51), with no new mp-activity finding. A's 81st–83rd sessions did area re-scans (player wording, raw codes, pass-market price foot) and did not change the Not done list.
+
+B half done for this run: the B half of the A Not done list (Owner check 05:35, Attendance, Square completion card, Official detail, Baoming, Coop) is still documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
+- B run 11-29 (after A 83rd): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
