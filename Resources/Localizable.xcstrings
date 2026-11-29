@@ -264301,6 +264301,23 @@
         }
       }
     },
+    "publishing.field.requiredSuffix": {
+      "comment": "VoiceOver suffix after a required publish form field label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", required"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，必填"
+          }
+        }
+      }
+    },
     "templateAuthor.receipt.note": {
       "localizations": {
         "en": {
