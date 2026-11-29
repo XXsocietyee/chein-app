@@ -804,6 +804,14 @@ Merged `origin/ui/combined-r7` (clean, 70 files). Sweep index still build 8b103a
 | 228 | Club › channel › progress overview privacy (entry `NativeChannelManagementClubEntry.swift:23`; section order unchanged) → `App/NativeProgressPrivacyView.swift` | "This server read confirmed that no policy row exists. It establishes the current default factor…", "the original progress consumer has not confirmed this factor", "Prepare an overview scope change", "Original request recovery", "Original channel revision", "Read current channel permissions again" | 27 `p31.*` en values in `Resources/NativeChannelProgress.xcstrings` rewritten plainly ("Who can see your progress overview", "Change who can see it", "Last change", "Channel version", "Your setting is saved, but it may not be in effect everywhere yet."); zh unchanged; no test pins the values. `tools/check_native_channel_progress_restoration.py` fails the same way before and after (unresolved `NativeChannelProgressPrivacyResolver`, not this lane) | Done |
 
 
+### Run 79 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (945e58742, clean, 69 files). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; the 12:40 section is Core tests only. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the keys new or changed in this merge (loading labels, saved / bookmark, a11y values: fine), then the newly catalogued `Resources/BundleCommerce.xcstrings` (177 keys, mp-activity moved the bundle screens' copy there).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 229 | `subpackagePass` / `subpackageMember/free-explore` bundle screens (wallet, swap merchant, transfer, renewal; entry list `BundleCommerceMount.swift:70`; MP order unchanged) → `App/BundleWalletView.swift`, `BundleExitSwapView.swift`, `BundleTransferSendView.swift`, `BundleRenewalIntentView.swift` | Developer wording / British spelling shown to players: "Unit #12", "Units", "Total units", "This order has no pass entitlements", "Transfer impact", picker "SMS (shown when available)", "The code is invalid or no longer valid (the reason isn't shown)", "retry the same request", "Unrecognised choice", "Renewal intent" vs "Renewal intention", "Submit intention"; entry titles "Shelf", "Refund quote" | en → "Pass #12", "Uses", "Total uses", "This order has no passes", "What changes when you transfer", "Text message", "This code is invalid or has expired.", "…Check the result, or try again.", "Unrecognized choice", "Renewal plans" / "Will you renew?" / "Save my choice" / "You haven't made a choice yet."; entry titles "Bundles", "Refund amount", "Renewal plans" (14 catalog values + 3 `ChannelCopy` en literals); zh unchanged; no test pins the values (`BundleCommerceMountTests` checks entries only) | Done |
+
 ## Not done
 
 | Item | Why |
