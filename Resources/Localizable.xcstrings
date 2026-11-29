@@ -280337,6 +280337,23 @@
         }
       }
     },
+    "topicXcx.cta.selfPlayNotOnSale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not on sale yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未开售"
+          }
+        }
+      }
+    },
     "topicXcx.cta.confirmPrice": {
       "localizations": {
         "en": {

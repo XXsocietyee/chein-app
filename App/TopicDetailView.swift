@@ -15,6 +15,9 @@ struct TopicDetailView: View {
     var guestSignIn: (() -> Void)? = nil
     @State private var showsReview = false
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
+    /// mp-home r3 (release-readiness 14, P27): whether this build can sell the self-play pass at all. When it cannot,
+    /// the price, 立即解锁 and the bar's buy button render nothing instead of opening the "unavailable" sheet. Nil = on sale.
+    var selfPlayOffered: ((TopicDetail) -> Bool)? = nil
     var ticketWalletDestination: ((Int) -> AnyView)? = nil
     /// mp-nav r3 (MP im/chat index.js:1084-1088, P-36): opened from a signup card, a topic that is no longer
     /// readable still offers the ticket wallet, because the ticket itself stays valid.
@@ -544,9 +547,9 @@ struct TopicDetailView: View {
                     Text(LocalizedStringKey("topic.availability." + String(value.availability.rawValue)))
                 }
                 // R7-PC-B1-14: 商家暂停营业 is said once, in the bar.
-                if value.selfPlay == 1 {
+                if value.selfPlay == 1 && selfPlayOnSale(value) {
                     TopicPrice(value: value.selfPlayPrice, label: "topic.selfPlayPrice")
-                    if value.canOfferPurchase && !saleClosed(value) {
+                    if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("contextSelfPlay.title") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("contextSelfPlay.open")
@@ -586,7 +589,7 @@ struct TopicDetailView: View {
                     if chapter.locked {
                         // A locked chapter does not open. When self-play purchase is offered, the row is the paywall.
                         Button {
-                            if value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) { asSignedIn { showingSelfPlay = true } }
+                            if sellsSelfPlay(value) { asSignedIn { showingSelfPlay = true } }
                         } label: {
                             chapterSummary(chapter, locked: true)
                         }
@@ -609,12 +612,12 @@ struct TopicDetailView: View {
                     LabeledContent("topic.lockedChapters", value: String(value.lockedChapterCount)).accessibilityIdentifier("topic.lockedChapters")
                     Text(TopicXcxFacts.showsInStorePerks(value) ? "topicXcx.paywall.detail" : "topicXcx.paywall.detailNoPerks").cyText(.bodyCompact)
                     // PC-B-1-15: the price of what unlocks (MP paywall price row); unknown price → row hidden.
-                    if value.selfPlay == 1, let price = value.selfPlayPrice {
+                    if value.selfPlay == 1, selfPlayOnSale(value), let price = value.selfPlayPrice {
                         Text(verbatim: LocaleDisplay.money(price, locale: locale))  // owner decision 9: ¥12.50
                             .cyText(.numericTitle)
                             .accessibilityIdentifier("topic.paywall.price")
                     }
-                    if value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) {
+                    if sellsSelfPlay(value) {
                         Button { asSignedIn { showingSelfPlay = true } } label: { Text("topicXcx.paywall.unlock").frame(maxWidth: .infinity) }
                             .buttonStyle(.borderedProminent).controlSize(.large)
                             .accessibilityIdentifier("topic.paywall.unlock")
@@ -657,6 +660,7 @@ struct TopicDetailView: View {
                               openPricing: pricingDestination == nil ? nil : { barSheetOrigin = .pricing; showsPricing = true },
                               openEditor: editorDestination == nil ? nil : { showsEditor = true },
                               preferSession: preferSession,
+                              selfPlayOnSale: selfPlayOnSale(value),
                               openTickets: ticketWalletDestination == nil ? nil : { barSheetOrigin = .tickets; showingTickets = true },
                               heroNamespace: barHero)
         }
@@ -844,6 +848,10 @@ struct TopicDetailView: View {
         }
     }
 
+    private func selfPlayOnSale(_ value: TopicDetail) -> Bool { selfPlayOffered?(value) ?? true }
+    private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
+        value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
+    }
     private func saveContactBeforeSelfPlay() {
         guard let save = popupCloseActions.saveUserPhoneAndName else {
             contactSaveError = PlayCloseCopy.text("暂时无法保存，请稍后再试", "Can't save right now. Try again later", locale)

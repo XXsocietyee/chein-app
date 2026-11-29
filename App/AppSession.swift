@@ -4374,7 +4374,7 @@ final class AppSession: ObservableObject {
             return selfPlayAllowed || self.orderLifecyclePaymentProviderAllowed || self.registrationAppPayAllowed
         }, context: { [weak self] in self?.currentRuntimeDependencyContext })
     private let selfPlayOperationGate = TopicSelfPlayOperationGate()
-    private var retainedSelfPlayFlows: [String: TopicSelfPlayFlow] = [:]
+    private var retainedSelfPlayFlows: [String: TopicSelfPlayFlow] = [:]; var topicSelfPlayOnSale: Bool { TopicSelfPlaySaleGate.onSale(factory: businessRuntimeFactory, hasAPI: regionalConfiguration?.apiConfiguration != nil, hasDocument: runtimeDependencies.signupDocument != nil) }
     func topicSelfPlayFlow(topic: TopicDetail) -> TopicSelfPlayFlow? {
         guard let factory = businessRuntimeFactory, let configuration = regionalConfiguration?.apiConfiguration,
               factory.configuration.selfPlayExternalCheckoutApproved, factory.permits(.topicSelfPlayRead), factory.permits(.topicSelfPlayCreate),
