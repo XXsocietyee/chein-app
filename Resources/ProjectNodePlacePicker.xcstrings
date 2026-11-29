@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a manual GCJ-02 search centre. Search does not change your node and does not use device location."
+            "value": "Enter a manual GCJ-02 search center. Search does not change your node and does not use device location."
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search-centre latitude"
+            "value": "Search-center latitude"
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search-centre longitude"
+            "value": "Search-center longitude"
           }
         },
         "zh-Hans": {

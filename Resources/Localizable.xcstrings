@@ -80464,7 +80464,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The play version is not labelled yet. This guide explains how to play; the play page decides the actual tasks, completion conditions and rewards."
+            "value": "The play version is not labeled yet. This guide explains how to play; the play page decides the actual tasks, completion conditions and rewards."
           }
         },
         "zh-Hans": {
@@ -371943,7 +371943,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The player taps when the screen changes colour"
+            "value": "The player taps when the screen changes color"
           }
         },
         "zh-Hans": {

@@ -575,6 +575,12 @@ Second parallel run 54 (merged after the other run's row 171). Merged `origin/ui
 |---|---|---|---|---|
 | 174 | `pages/search2/index` empty result (`en-d2-search-empty`: "No results for “Lantern”.") → `globalSearch.emptyQuery %@`; same pattern on template preview (`discovery.templateDetail.preview.unsupported*`), predict game result (`playkit.predict.lostLine`, straight quotes), bingo panel, Alipay switch hint, coop invite sent (`mpr3.coop.invite.sent*`), club refund window (`ClubOpsEvent`), store-day consent (`PlayStoreDay`) | British quote punctuation (period outside the closing quote) in the US UI; the predict line also used straight quotes | US style: period inside the curly quote ("No results for “Lantern.”", "The answer is “A.” You picked “B.”"); 10 en values (catalogs + `docs/w2-11-localizations.json`, `mp-journey-r3.json`, `mp-activity-r3-coop.json`, `tools/build_play_store_day_catalog.py`). No test pins these values; zh unchanged. Note: `build_play_store_day_catalog.py` fails its own key assertion on the base (`playStoreDay.cta.supplyAdjusting` / `.navigateHere`) and rewrites the catalog before asserting; not run for the commit → For other lanes | Done |
 
+`origin/ui/combined-r7` merged (678996ef1, clean; brings template-author result feedback, search map unified rows, club topic customers, invite next-page failure). Sweep index still build d70797fe2: no coordinator finding for en-layout after 01:30 (02:15 items are mp-journey / mp-mine). Not done rows unchanged (owner / coordinator decisions). Scanned the English of the ~80 keys new in this merge: read well except below; then a catalog-wide British-spelling scan of player en values.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 175 | `pages/publishkit` result feedback (MP order unchanged) → `App/MPGap/AccountPublish/TemplateAuthoringOutcomeFeedbackSection.swift`; `subpackageA/pages/infomation` guide → `guideXcx.detailDisclaimer`; friend metadata settle → `friendMeta.settleExplanation`; topic stop picker → `App/ProjectNodePlacePicker.swift` | British spelling in the US UI: "colour", "labelled", "cancelled", "search centre" (×3) | en → "color", "labeled", "canceled", "search center" / "Search-center latitude/longitude" (catalogs only; no source or test pins). Merchant / ops keys ("organiser", "Cancelled") left. zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
