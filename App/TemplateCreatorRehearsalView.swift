@@ -54,7 +54,9 @@ import SwiftUI
                                 Text(verbatim: item.object?["text"]?.string ?? "")
                             }
                         }
-                    }.accessibilityIdentifier("creator.compare.item." + id)
+                    }
+                    .accessibilityAddTraits(selected.contains(id) ? .isSelected : [])
+                    .accessibilityIdentifier("creator.compare.item." + id)
                 }
             }
             evaluateButton
