@@ -18249,13 +18249,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community member"
+            "value": "Chein player"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区用户"
+            "value": "城瘾玩家"
           }
         }
       }
@@ -18869,6 +18869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看完整评论"
+          }
+        }
+      }
+    },
+    "club.discussion.loadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论加载失败"
           }
         }
       }
@@ -34161,6 +34178,22 @@
         }
       }
     },
+    "club.settlementDetail.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading settlement details…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载结算详情…"
+          }
+        }
+      }
+    },
     "club.settlementDetail.missing": {
       "localizations": {
         "en": {
@@ -34173,6 +34206,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这条结算记录不存在或已不可见。"
+          }
+        }
+      }
+    },
+    "club.settlementDetail.missingTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement record not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到这条结算记录"
           }
         }
       }
@@ -34365,6 +34414,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "结算详情"
+          }
+        }
+      }
+    },
+    "club.settlementDetail.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement data isn’t available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算数据暂不可用"
           }
         }
       }
@@ -81281,6 +81346,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "进度已保存在本设备，不作为权威结果。"
+          }
+        }
+      }
+    },
+    "h5.receiptFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the install record. The game stays open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装记录没有读取成功，游戏仍可继续。"
           }
         }
       }
@@ -135170,7 +135252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending…"
+            "value": "Submitting…"
           }
         },
         "zh-Hans": {
@@ -149624,7 +149706,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询范围"
+            "value": "搜索半径"
           }
         }
       }
@@ -151835,7 +151917,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检索已读取的问题和回复"
+            "value": "搜索问题和回复"
           }
         }
       }
@@ -264301,6 +264383,23 @@
         }
       }
     },
+    "publishing.field.requiredSuffix": {
+      "comment": "VoiceOver suffix after a required publish form field label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", required"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，必填"
+          }
+        }
+      }
+    },
     "templateAuthor.receipt.note": {
       "localizations": {
         "en": {
@@ -303878,7 +303977,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share QR Code"
+            "value": "Share QR code"
           }
         },
         "zh-Hans": {
@@ -304507,7 +304606,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Prologue"
+            "value": "Add prologue"
           }
         },
         "zh-Hans": {
@@ -320949,7 +321048,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在搜索地图中查找"
+            "value": "在地图上搜索"
           }
         }
       }
@@ -329041,7 +329140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索失败,请重试"
+            "value": "搜索失败，请重试"
           }
         }
       }
@@ -329458,7 +329557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit"
+            "value": "Submit appeal"
           }
         },
         "zh-Hans": {
@@ -365774,7 +365873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Ending"
+            "value": "Add ending"
           }
         },
         "zh-Hans": {
@@ -377811,6 +377910,533 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录后继续，这张码会带你开始游玩。"
+          }
+        }
+      }
+    },
+    "activity.topicRoute.view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看路线"
+          }
+        }
+      }
+    },
+    "activity.people.shopRole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel event & refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消活动并退款"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host management"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办管理"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.footerPaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling issues a full refund to all unredeemed paid attendees and unlists the event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消后将给所有未核销的已付款玩家原路全额退款，活动同时下架。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.footerUnpaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling unlists the event and notifies registered attendees."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消后活动将下架，已报名玩家会收到取消通知。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.blockedFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot cancel right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前无法取消"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.blockedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event can't be canceled right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不能取消这场活动"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.recheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.countUnknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify paid attendee count. Please try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认已付款人数，请稍后再试"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.countUnknownDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查网络后重新检查"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.cancelledTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已取消"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.cancelledNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full refund submitted; arrival depends on payment provider notification"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交全额退款，到账时间以微信通知为准"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this event and refund?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消这场活动并退款?"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再想想"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel and refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消并退款"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名活动"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.summaryUnpaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event will be unlisted. This can't be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动将下架，不可撤销。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.notifyAttendees": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registered attendees will be notified of the cancellation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已报名玩家将收到取消通知"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.refundOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid orders will be refunded in full to the original payment method"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已支付订单将原路全额退回"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.unlistedFinal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event will be unlisted and cannot be restored"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动下架后不可恢复"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.consequencesHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consequences"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作影响"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter cancellation reason (shown to registered attendees)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写取消原因（会展示给已报名用户）"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消原因"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.submitFailedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't cancel the event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动取消失败"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation reason cannot exceed 100 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消原因不超过 100 字"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please enter a cancellation reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写取消原因"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.confirmButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm cancel & refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认取消并退款"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.prime.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on location to find stories near you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启定位，发现身边的故事"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.prime.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, places and teams near you appear on the map."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近的活动、地点和队伍会显示在地图上。"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location is only used to match places nearby."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置只用于匹配附近的地点。"
           }
         }
       }

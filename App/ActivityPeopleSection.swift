@@ -21,8 +21,13 @@ import SwiftUI
             Section("activity.people.organizerShop") {
                 HStack(spacing: 12) {
                     PeopleMark(url: MemberIdentityCardSection.remoteAvatarURL(organizerShopLogo), systemImage: "storefront.circle.fill")
-                    Text(verbatim: shop)
+                    // MP activity-host__role 「商家」 under the shop name (wxml:51, hostIsShop).
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: shop)
+                        Text("activity.people.shopRole").font(.footnote).foregroundStyle(.secondary)
+                    }
                 }
+                .frame(minHeight: 44)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("activity.people.organizerShop")
             }

@@ -48,7 +48,13 @@ import SwiftUI
     }
 
     @ViewBuilder private var currentBody: some View {
-        if model.busy {
+        if model.busy && model.latest == nil && model.failure == nil {
+            Section {
+                CYSkeleton(variant: .formSection, labelText: text("renewal.loading"))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("bundleRenewal.loading")
+            }
+        } else if model.busy {
             Section {
                 HStack(spacing: CYSpacing.sm) {
                     ProgressView()

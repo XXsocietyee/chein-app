@@ -294,8 +294,14 @@ enum NativeWebhookSheet: String, Identifiable {
                 } else { Text(nativeWebhookNoticeText(notice)).accessibilityIdentifier("webhook.notice") }
             }
         }
-        if model.coordinator?.busy == true {
-            Section { ProgressView(nativeWebhookLocalized("d7.webhook.loading")).accessibilityIdentifier("webhook.loading") }
+        if let coordinator = model.coordinator, coordinator.busy {
+            if coordinator.resources.isEmpty {
+                CYSkeleton(variant: .row, labelText: Text(nativeWebhookLocalized("d7.webhook.loading")))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("webhook.loading")
+            } else {
+                Section { ProgressView(nativeWebhookLocalized("d7.webhook.loading")).accessibilityIdentifier("webhook.loading") }
+            }
         }
     }
 }

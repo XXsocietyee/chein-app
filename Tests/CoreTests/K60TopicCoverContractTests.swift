@@ -5,7 +5,8 @@ import FoundationNetworking
 #endif
 @testable import QuestifyCore
 
-/// K60-B API contract pins for `api/topic/cover/selection` and `api/topic/cover/selection/status`
+/// K60-B API contract pins for `api/topic/cover/selection`, `api/topic/cover/selection/status`,
+/// `api/topic/cover/selection/current`, `api/topic/cover/upload` and `api/topic/cover/{assetId}/content`
 /// (receipt `docs/release/receipts/k60-contracts-d-r3.md`). Drives the real `OwnedTopicCoverClient`
 /// through a recording transport; pins method, JSON body names and the decoded selection receipt.
 @MainActor final class K60TopicCoverContractTests: XCTestCase {
@@ -40,7 +41,7 @@ import FoundationNetworking
     private func coverClient(_ t: CoverRecorder, session: ProjectEditSession) throws -> OwnedTopicCoverClient {
         let configuration = try APIConfiguration(baseURL: URL(string: "https://cover.test")!)
         let approval = try OwnedTopicCoverApproval(baseURL: configuration.baseURL, namespace: session.storageNamespace, accountID: 7,
-                                                   operations: [.readCurrent, .select, .status])
+                                                   operations: [.readCurrent, .upload, .select, .status, .readAsset])
         return OwnedTopicCoverClient(configuration: configuration, approval: approval, jsonTransport: t, imageTransport: t,
                                      currentCredentials: { try? OwnedTopicCoverCredentials(session: session, token: "test-token") },
                                      currentApproval: { approval })
@@ -112,5 +113,85 @@ import FoundationNetworking
         XCTAssertEqual(receipt.configVersion, 5)
         XCTAssertEqual(receipt.selectionVersion, 1)
         XCTAssertEqual(receipt.asset.contentHash, coverHash)
+    }
+    // MARK: current, upload, content (slice 15)
+
+    func testSelectionCurrentIsGetWithTopicIDAndDecodesAvailableDisplay() async throws {
+        let session = try ProjectEditSession(accountID: 7, epoch: 1, storageNamespace: "k60-cover")
+        let t = CoverRecorder()
+        let client = try coverClient(t, session: session)
+        let displayPath = "/api/topic/cover/\(coverAssetID)/content?sourceVersion=\(coverSourceVersion)&contentHash=\(coverHash)"
+        let display: ProjectEditJSON = .object([
+            "assetReference": coverAssetFields(),
+            "displayReference": .object(["kind": .string("OWNED_TOPIC_COVER_AUTHENTICATED_CONTENT_V1"), "audience": .string("AUTHOR_ONLY"),
+                                         "path": .string(displayPath), "contentHash": .string(coverHash)])])
+        try t.envelope(.object(["topicId": .number(101), "topicConfigVersion": .number(6), "selectionVersion": .number(2), "contentSlotId": .number(51),
+                                "selectedAtConfigVersion": .number(6), "selectionState": .string("CURRENT"),
+                                "assetAvailability": .string("AVAILABLE"), "display": display]))
+        let current = try await client.current(topicID: 101, session: session)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(t.requests.count, 1)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/topic/cover/selection/current")
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(items.map(\.name), ["topicId"])
+        XCTAssertEqual(items.first?.value, "101")
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "test-token")
+        XCTAssertEqual(current.topicID, 101)
+        XCTAssertEqual(current.configVersion, 6)
+        XCTAssertEqual(current.selectionVersion, 2)
+        XCTAssertEqual(current.contentSlotID, 51)
+        XCTAssertEqual(current.selectedAtConfigVersion, 6)
+        XCTAssertEqual(current.selection, .current)
+        XCTAssertEqual(current.availability, .available)
+        XCTAssertEqual(current.asset?.assetID, coverAssetID)
+        XCTAssertEqual(current.asset?.contentHash, coverHash)
+    }
+
+    func testUploadIsMultipartPostWithSingleFilePartAndDecodesAsset() async throws {
+        let session = try ProjectEditSession(accountID: 7, epoch: 1, storageNamespace: "k60-cover")
+        let t = CoverRecorder()
+        let client = try coverClient(t, session: session)
+        let jpeg = Data([255, 216, 255, 224, 0, 16, 74, 70, 73, 70, 0, 1])
+        let selection = try RetainedSelectedImage(jpeg: jpeg, width: 1200, height: 675)
+        try t.envelope(coverAssetFields())
+        let asset = try await client.upload(selection, session: session)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(t.requests.count, 1)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/topic/cover/upload")
+        XCTAssertNil(request.url?.query)
+        let contentType = request.value(forHTTPHeaderField: "Content-Type") ?? ""
+        XCTAssertTrue(contentType.hasPrefix("multipart/form-data; boundary="))
+        let body = String(decoding: try XCTUnwrap(request.httpBody), as: UTF8.self)
+        XCTAssertTrue(body.contains("name=\"file\"; filename=\"cover.jpg\""))
+        XCTAssertTrue(body.contains("Content-Type: image/jpeg"))
+        XCTAssertEqual(body.components(separatedBy: "Content-Disposition: form-data;").count, 2)
+        XCTAssertEqual(asset.assetID, coverAssetID)
+        XCTAssertEqual(asset.sourceVersion, coverSourceVersion)
+        XCTAssertEqual(asset.contentHash, coverHash)
+        XCTAssertEqual(asset.ownerMemberID, 7)
+    }
+
+    func testContentIsGetOnAssetPathWithSourceVersionAndHashAndReturnsVerifiedBytes() async throws {
+        let session = try ProjectEditSession(accountID: 7, epoch: 1, storageNamespace: "k60-cover")
+        let t = CoverRecorder()
+        let client = try coverClient(t, session: session)
+        let bytes = Data([255, 216, 255, 224, 1, 2, 3, 4])
+        let hashOfBytes = ProjectEditRequestContract.digest(bytes)
+        let fields: ProjectEditJSON = .object(["kind": .string("OWNED_TOPIC_COVER_V1"), "id": .string(coverAssetID), "assetId": .string(coverAssetID),
+                                               "sourceVersion": .string(coverSourceVersion), "contentHash": .string(hashOfBytes),
+                                               "owner": .number(7), "ownerMemberId": .number(7), "policyVersion": .string("OWNED_TOPIC_COVER_V1")])
+        let asset = try OwnedTopicCoverAsset.decode(fields, owner: 7)
+        t.reply = bytes
+        let content = try await client.content(asset, session: session)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/topic/cover/\(coverAssetID)/content")
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(Set(items.map(\.name)), ["sourceVersion", "contentHash"])
+        XCTAssertEqual(items.first { $0.name == "contentHash" }?.value, hashOfBytes)
+        XCTAssertEqual(content, bytes)
     }
 }

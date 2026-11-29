@@ -202,8 +202,8 @@ extension EnvironmentValues {
             Section {
                 switch phase {
                 case .loading:
-                    HStack(spacing: 8) { ProgressView(); Text("mpd.review.loading") }
-                        .foregroundStyle(.secondary)
+                    CYSkeleton(variant: .row, label: "mpd.review.loading")
+                        .listRowBackground(Color.clear)
                         .accessibilityIdentifier("im.review.record.loading")
                 case .failed:
                     CYSectionFailure {
