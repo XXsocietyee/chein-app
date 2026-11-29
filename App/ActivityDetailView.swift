@@ -905,8 +905,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     .accessibilityIdentifier("activity.detail.meetingPointMap")
             }
             LabeledContent {
-                if let count = facts.registrationCount { Text("activityParity.header.registeredCount \(count)") }
-                else { Text(verbatim: "—") }
+                // MP UI-04 (scene-play-activity-detail index.js `countText`): a count that was not read shows 0 人, never a dash.
+                let count = facts.registrationCount ?? 0
+                Text("activityParity.header.registeredCount \(count)")
             } label: { factLabel("activityParity.header.registered", systemImage: "person.2") }
             .font(.body)
             .accessibilityIdentifier("activity.detail.registeredCount")

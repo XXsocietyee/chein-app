@@ -330,6 +330,8 @@ import UIKit
                                 .accessibilityIdentifier("homeFeed.upcoming.countdown.\(item.accessibilityKey)")
                         }
                     }
+                    // OWNER RULE 3 level B quiet motion: cards ease in from 0.96 / 0.6 at the rail edges; static under Reduce Motion.
+                    .cyScrollReveal()
                 }
             }
             .scrollTargetLayout()
