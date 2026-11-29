@@ -36198,7 +36198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm clear"
+            "value": "Clear message"
           }
         },
         "zh-Hans": {
@@ -36246,7 +36246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm save"
+            "value": "Save"
           }
         },
         "zh-Hans": {
@@ -36262,7 +36262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The text will be checked and saved by the service; the server read-back is authoritative."
+            "value": "New members will see this message when they join. It’s checked before it’s saved."
           }
         },
         "zh-Hans": {

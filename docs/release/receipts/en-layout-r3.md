@@ -631,6 +631,14 @@ Merged `origin/ui/combined-r7` (clean except `docs/release/core-test-failures-11
 | 182 | `pages/member` 填写邀请人 → `App/DoorReferralViews.swift` | "Bind inviter", "Review binding", "Bind this inviter", "Could not bind … Binding is one-time", "this attempt is locked to your account" | en → "Add inviter", "Review inviter", "Add this inviter", "Couldn’t add the inviter… An inviter can be added only once, so retrying won’t help.", "You can add an inviter only once…", "…this request is tied to your account." (catalog + `Resources/DoorReferralLocalizations.fragment.json`, 6 keys; no pins) | Done |
 | 183 | registration payment readiness → `App/RegistrationPaySection.swift`, `App/RegistrationPaymentReadinessSection.swift`; account closure SMS → `deregister.sms.bindPhone` | "Payment is not open in this release; only a free sign-up can be submitted." (reads as a build note to App Review; "sign-up" = account per the 00:55 rule); "Bind a phone number…" | en → "Payments aren’t available yet. You can register for free events only."; "Add a phone number before requesting a verification code" (catalog + `docs/port/strings/cursor-core-account-publish.json`) | Done |
 
+### Run 63 (2026-11-29, hourly)
+
+`origin/ui/combined-r7` unchanged since run 61 (452279df3, already merged). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; the 04:50 merge notes name no en-layout item. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Continued the run-62 jargon scan ("read-back", "original request", "endpoint", "UNKNOWN") on player and club-host screens.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 184 | `pages/club/detail` 入会欢迎语 row (wxml 851-861, owner-only; MP order unchanged: row → editor → save) → `App/ClubWelcomeNoteEditor.swift` (level C) | Engineering voice across the editor and its history page: "Current read-back:", "Read back original request and refresh", "Newer requests recover through their original receipt; older requests have no original identity and stay UNKNOWN", "this endpoint isn't approved for writes yet. Read access does not authorize saving", "Original audit ID", "UNKNOWN · original identity kept…", "Confirm save" / "Confirm clear", "the server read-back is authoritative" | en → plain player voice: "Current message:", "Refresh", "We couldn’t confirm whether your change was saved, and it won’t be sent again automatically. Refresh to check.", "Edit the message to save it.", "Record ID", "Not confirmed · refresh to check", "Save" / "Clear message", "New members will see this message when they join. It’s checked before it’s saved."; history page "Welcome message changes" / "Your changes" / "No saved changes yet." (27 inline pairs + 3 catalog keys; no test pins these values); zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
