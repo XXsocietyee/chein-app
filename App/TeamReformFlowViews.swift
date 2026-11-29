@@ -90,7 +90,7 @@ struct TeamReformSheetHost: View {
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.invite.unavailable") } icon: { Image(systemName: "lock") }
                     }.listRowBackground(Color.clear)
-                case .loading: ProgressView { Text("teamReform.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                case .loading: CYSkeleton(variant: .row, label: "teamReform.loading").listRowBackground(Color.clear)
                 case .failed:
                     Label { Text("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
                         .accessibilityElement(children: .combine)
@@ -202,7 +202,7 @@ struct TeamReformSheetHost: View {
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.meeting.unavailable") } icon: { Image(systemName: "lock") }
                     }.listRowBackground(Color.clear)
-                case .loading: ProgressView { Text("teamReform.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                case .loading: CYSkeleton(variant: .row, label: "teamReform.loading").listRowBackground(Color.clear)
                 case .notEligible:
                     ContentUnavailableView {
                         Label { Text("teamReform.meeting.notEligible").accessibilityIdentifier("teamReform.meeting.notEligible") } icon: { Image(systemName: "person.crop.circle.badge.xmark") }

@@ -26,7 +26,7 @@ struct RoamHomeTabPicker: View {
     var teamsLive: Int? = nil
     private struct Spec: Identifiable {
         let id: String
-        let title: LocalizedStringKey, sub: LocalizedStringKey
+        let title: LocalizedStringKey, sub: LocalizedStringKey?
         let symbol: String
         /// MP `images/roam/intro-ticket-*.svg`; the official-routes ticket has no MP art and keeps its symbol.
         var art: Image? = nil
@@ -35,11 +35,11 @@ struct RoamHomeTabPicker: View {
         var live: Int? = nil
     }
     private var specs: [Spec] {
-        var list = [Spec(id: "roam.home.intro.start", title: "roam.w208.intro.start", sub: "roam.w208.intro.start.sub",
+        var list = [Spec(id: "roam.home.intro.start", title: "roam.w208.intro.start", sub: nil,
                          symbol: "point.topleft.down.to.point.bottomright.curvepath", art: MPAsset.FeatureIcon.introTicketRoute, spine: .green, destination: start)]
         if let nearby { list.append(Spec(id: "roam.home.intro.map", title: "roam.w208.intro.map", sub: "roam.w208.intro.map.sub",
                                          symbol: "map", art: MPAsset.FeatureIcon.introTicketMap, spine: .blue, destination: nearby, live: teamsLive)) }
-        if let myTeams { list.append(Spec(id: "roam.home.intro.teams", title: "roam.w208.intro.teams", sub: "roam.w208.intro.teams.sub",
+        if let myTeams { list.append(Spec(id: "roam.home.intro.teams", title: "roam.w208.intro.teams", sub: nil,
                                           symbol: "person.3", art: MPAsset.FeatureIcon.introTicketTeam, spine: .orange, destination: myTeams)) }
         if let officialRoutes { list.append(Spec(id: "roam.home.intro.officialRoutes", title: "officialRoute.intro", sub: "officialRoute.intro.sub",
                                                  symbol: "signpost.right.and.left", spine: .teal, destination: officialRoutes)) }
@@ -55,7 +55,7 @@ struct RoamHomeTabPicker: View {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(spec.title)
-                    Text(spec.sub).font(.footnote).foregroundStyle(.secondary)
+                    if let sub = spec.sub { Text(sub).font(.footnote).foregroundStyle(.secondary) }
                     if let live = spec.live, live > 0 {
                         Text("roam.w208.intro.live \(live)").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                             .accessibilityIdentifier("roam.home.intro.live")
@@ -156,13 +156,12 @@ struct RoamHomeTabPicker: View {
                 CYSkeleton(variant: .row, label: "roam.nearbyEvents.teamsLoading")
                     .accessibilityIdentifier("roam.home.peek.teamsLoading")
             } else if !showsCityTab, model.visibleTeamState(reader: reader) == .failed {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label { Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .cyText(.meta).foregroundStyle(.secondary)
-                    Button("action.retry", action: refresh).frame(minHeight: 44)
-
+                CYSectionFailure {
+                    Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents")
+                } actions: {
+                    Button("action.retry", action: refresh)
                         .accessibilityIdentifier("roam.home.peek.teamsRetry")
-                }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.home.peek.teamsFailed")
+                }.accessibilityIdentifier("roam.home.peek.teamsFailed")
             }
         }
         .task(id: reader.readKey) { await load() }

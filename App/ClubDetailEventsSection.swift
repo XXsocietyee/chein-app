@@ -37,8 +37,7 @@ import SwiftUI
             switch summary.state {
             case .loading:
                 // a11y-dt r3 (P10): the spinner says what it loads; VoiceOver reads the words, not only "in progress".
-                ProgressView { Text("cy.state.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
                     .accessibilityIdentifier("club.detail.events.loading")
             case .failed(let key):
                 Text(LocalizedStringKey(key)).foregroundStyle(.secondary).accessibilityIdentifier("club.detail.events.error")

@@ -18,6 +18,8 @@ import SwiftUI
 /// Add only at the existing merchant published-coupon entry. The host owns feature visibility.
 @MainActor struct CouponManagementView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: CouponManagementScreenModel
     let sessionKey: CouponManagementSession?
     let isSourceVisible: Bool
@@ -44,7 +46,18 @@ import SwiftUI
     var body: some View {
         Group {
             if !isSourceVisible { ContentUnavailableView("couponManagement.unavailable", systemImage: "ticket") }
-            else if sessionKey == nil { ContentUnavailableView("couponManagement.signIn", systemImage: "person.crop.circle") }
+            // mp-states r3: MP coupon.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
+            else if sessionKey == nil {
+                ContentUnavailableView {
+                    Label("couponManagement.signIn", systemImage: "person.crop.circle")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("couponManagement.signIn")
+                    }
+                } }
+            }
             // MKT-10-5: a refused read is the MP no-permission state with one way out (coupon.wxml:10): 返回 for a
             // merchant member, 申请入驻 (`/pages/merchant/apply/index`) for anyone else.
             else if model.core.issue == .forbidden, model.core.rows.isEmpty, !model.core.loading, !model.working {

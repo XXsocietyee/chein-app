@@ -96,8 +96,8 @@ import SwiftUI
 enum WithdrawalAmountDisplay {
     static func text(_ row: WithdrawalHistoryRow, locale: Locale) -> String {
         guard let amount = row.receivedAmount else { return "—" }
-        let signed: Decimal = amount == 0 ? 0 : -amount
-        return signed.formatted(.currency(code: "CNY").locale(locale).precision(.fractionLength(2)))
+        // Shared money policy: narrow `¥` in every locale (en never `CN¥`), the minus as U+2212 like the ledger.
+        return LocaleDisplay.money(amount, negative: amount != 0, locale: locale)
     }
 }
 

@@ -894,20 +894,25 @@ import QuestifyCore
     @ViewBuilder private var nearbySection: some View {
         Section("roam.live.nearby") {
             if owner.nearbyReadFailed {
-                if owner.placesReadError != nil {
-                    Label("roam.liveRead.placesFailed", systemImage: "exclamationmark.triangle")
-                        .accessibilityIdentifier("roam.liveRead.placesFailed")
+                // ds-consistency r3 run 70: kit section failure (which reads failed, then the shared hint).
+                CYSectionFailure(detail: Text("roam.liveRead.failed")) {
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        if owner.placesReadError != nil {
+                            Text("roam.liveRead.placesFailed")
+                                .accessibilityIdentifier("roam.liveRead.placesFailed")
+                        }
+                        if owner.registeredShopsReadError != nil {
+                            Text("roam.liveRead.shopsFailed")
+                                .accessibilityIdentifier("roam.liveRead.shopsFailed")
+                        }
+                    }
+                } actions: {
+                    if owner.canRetryNearbyRead {
+                        Button("action.retry") { Task { await owner.retryNearbyRead() } }
+                            .accessibilityIdentifier("roam.liveRead.retry")
+                    }
                 }
-                if owner.registeredShopsReadError != nil {
-                    Label("roam.liveRead.shopsFailed", systemImage: "exclamationmark.triangle")
-                        .accessibilityIdentifier("roam.liveRead.shopsFailed")
-                }
-                Text("roam.liveRead.failed").cyText(.body).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("roam.liveRead.failed")
-                if owner.canRetryNearbyRead {
-                    Button("action.retry") { Task { await owner.retryNearbyRead() } }
-                        .accessibilityIdentifier("roam.liveRead.retry")
-                }
+                .accessibilityIdentifier("roam.liveRead.failed")
             } else if owner.places.isEmpty && owner.registeredShops.isEmpty {
                 Text("roam.live.noPlaces").foregroundStyle(.secondary)
             }
