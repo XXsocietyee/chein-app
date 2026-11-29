@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No current approved snapshot could be verified. Review may be pending, changed, unsupported or unavailable. This check did not create or retry a release; any saved request is retained."
+            "value": "We couldn't confirm the approved version. Review may still be in progress, the content may have changed, or the service is unavailable. Nothing was published, and your saved request is kept."
           }
         },
         "zh-Hans": {
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured release-head revision"
+            "value": "Current release version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的当前发布头版本"
+            "value": "当前发布版本"
           }
         }
       }
@@ -143,13 +143,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local publication record could not be safely read or saved. Existing bytes were not cleared. No new request is authorized by this error."
+            "value": "The publishing record on this device can't be read right now. Nothing was deleted. To avoid publishing twice, you can't publish again yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法安全读取或保存本地发布记录。现有字节没有被清除，此错误不授权发送新请求。"
+            "value": "这台设备上的发布记录暂时读不到。记录没有被删除；为避免重复发布，现在不能再次发布。"
           }
         }
       }
@@ -160,13 +160,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating an immutable release records this exact approved version. It does not by itself prove public listing, player eligibility or successful play."
+            "value": "Publishing locks this approved version; it can't be changed afterwards. It does not by itself prove public listing, player eligibility or successful play."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建不可变发布版本会记录这份已审核的准确内容。此回执本身不代表已公开展示、玩家具备参与资格或已成功游玩。"
+            "value": "发布会固定这份已通过审核的内容，之后无法再修改。发布版本本身不代表已上架，也不代表玩家已可报名或游玩。"
           }
         }
       }
@@ -211,13 +211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact saved request"
+            "value": "Retry this publish"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试已保存的准确请求"
+            "value": "重试这次发布"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The publication result is unconfirmed. The exact request is retained; check its result before creating another request."
+            "value": "The publishing result isn't confirmed yet. Your request is saved. Check its result before publishing again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布结果尚未确认。准确请求已保留；请先查询该请求结果，再创建其他请求。"
+            "value": "发布结果还没有确认。这次发布请求已保存，请先查询结果，再重新发布。"
           }
         }
       }

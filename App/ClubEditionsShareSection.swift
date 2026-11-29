@@ -23,8 +23,7 @@ import SwiftUI
             DisclosureGroup(isExpanded: $expanded) {
                 switch phase {
                 case .loading:
-                    ProgressView { Text("club.editions.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "club.editions.loading")
                 case .failed:
                     ContentUnavailableView {
                         Label("club.editions.loadFailed", systemImage: "exclamationmark.triangle")

@@ -231,4 +231,108 @@ import FoundationNetworking
         XCTAssertEqual(items.first?.meter.percent, 37)
         XCTAssertEqual(items.first?.meter.completed, false)
     }
+
+    // MARK: NativeFriendService pages (slice 4)
+
+    func testListIsGetWithCursorLimitAndDecodesFriendsGroupsAndCursor() async throws {
+        let c = try context(), t = Recorder()
+        t.reply = envelope(#"{"viewer_id":2,"incoming":[],"outgoing":[],"friends":[{"peer_id":9,"nickname":"Qing","state":1,"version":4,"msg":"","expires_at_ms":0,"friend_remark":"阿青","group_id":31,"starred":1},{"peer_id":12,"nickname":"Lin","state":1,"version":2,"msg":"","expires_at_ms":0}],"has_more":1,"next_cursor":12,"groups":{"viewer_id":2,"list":[{"id":null,"name":"","position":0,"version":0,"is_default":1,"friend_count":1},{"id":31,"name":"Climbers","position":1,"version":2,"is_default":0,"friend_count":1}]}}"#)
+        let page = try await friendService(c, t).page(requests: false, cursor: 0)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/friend/list")
+        XCTAssertEqual(queryNames(request), ["cursor", "limit"])
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(page.viewerID, 2)
+        XCTAssertEqual(page.friends.count, 2)
+        XCTAssertEqual(page.friends[0].peerID, 9)
+        XCTAssertEqual(page.friends[0].nickname, "Qing")
+        XCTAssertEqual(page.friends[0].friendRemark, "阿青")
+        XCTAssertEqual(page.friends[0].displayName, "阿青")
+        XCTAssertEqual(page.friends[0].groupID, 31)
+        XCTAssertEqual(page.friends[0].starred, 1)
+        XCTAssertEqual(page.friends[1].displayName, "Lin")
+        XCTAssertNil(page.friends[1].groupID)
+        XCTAssertTrue(page.hasMore)
+        XCTAssertEqual(page.nextCursor, 12)
+        XCTAssertEqual(page.groups?.list.count, 2)
+        XCTAssertNil(page.reviews)
+    }
+
+    func testRequestsIsGetWithCursorLimitAndDecodesIncomingOutgoingAndReviews() async throws {
+        let c = try context(), t = Recorder(), reviewID = UUID().uuidString
+        t.reply = envelope("{\"viewer_id\":2,\"incoming\":[{\"peer_id\":9,\"nickname\":\"Qing\",\"state\":3,\"version\":1,\"msg\":\"同队的阿青\",\"expires_at_ms\":1796000000000}],\"outgoing\":[{\"peer_id\":14,\"nickname\":\"Mo\",\"state\":2,\"version\":1,\"msg\":\"hi\",\"expires_at_ms\":1796000000000}],\"friends\":[],\"has_more\":false,\"next_cursor\":null,\"reviews\":[{\"id\":5,\"peer_id\":15,\"request_id\":\"\(reviewID)\",\"state\":\"PENDING_REVIEW\",\"version\":1,\"msg\":\"hello\",\"expires_at_ms\":1796000000000}],\"review_has_more\":0,\"review_next_cursor\":null}")
+        let page = try await friendService(c, t).page(requests: true, cursor: 0)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/friend/requests")
+        XCTAssertEqual(queryNames(request), ["cursor", "limit"])
+        XCTAssertEqual(page.incoming.count, 1)
+        XCTAssertEqual(page.incoming.first?.state, .pendingIncoming)
+        XCTAssertEqual(page.incoming.first?.message, "同队的阿青")
+        XCTAssertEqual(page.incoming.first?.expiresAtMS, 1_796_000_000_000)
+        XCTAssertEqual(page.outgoing.first?.state, .pendingOutgoing)
+        XCTAssertEqual(page.outgoing.first?.peerID, 14)
+        XCTAssertFalse(page.hasMore)
+        XCTAssertNil(page.nextCursor)
+        XCTAssertEqual(page.reviews?.count, 1)
+        XCTAssertEqual(page.reviews?.first?.id, 5)
+        XCTAssertEqual(page.reviews?.first?.state, .pending)
+        XCTAssertEqual(page.reviews?.first?.message, "hello")
+        XCTAssertEqual(page.reviewHasMore, false)
+    }
+
+    func testRequestsReviewPageAddsReviewCursorOnly() async throws {
+        let c = try context(), t = Recorder()
+        t.reply = envelope(#"{"viewer_id":2,"incoming":[],"outgoing":[],"friends":[],"has_more":false,"reviews":[],"review_has_more":false}"#)
+        let page = try await friendService(c, t).reviewPage(cursor: 7)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/friend/requests")
+        XCTAssertEqual(queryNames(request), ["cursor", "limit", "review_cursor"])
+        XCTAssertEqual(page.reviews?.count, 0)
+    }
+
+    // MARK: NativeFriendDirectoryService (slice 4)
+
+    func testDirectoryDetailIsGetWithPeerIDAndDecodesItemAndConversation() async throws {
+        let c = try context(), t = Recorder()
+        let a = try NativeFriendDirectoryApproval(endpoint: endpoint(c, NativeFriendDirectoryApproval.paths), expiresAt: Date().addingTimeInterval(600))
+        let service = try NativeFriendDirectoryService(context: c, approval: a, currentApproval: { a }, transport: t, current: { c })
+        t.reply = envelope(#"{"viewer_id":2,"item":{"peer_id":9,"nickname":"Qing","state":1,"version":4,"msg":"","expires_at_ms":0,"friend_remark":"阿青","group_id":31,"starred":0},"conversation_id":77}"#)
+        let detail = try await service.detail(peerID: 9)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/friend/directory/detail")
+        XCTAssertEqual(queryNames(request), ["peer_id"])
+        XCTAssertEqual(detail.viewerID, 2)
+        XCTAssertEqual(detail.item.peerID, 9)
+        XCTAssertEqual(detail.item.nickname, "Qing")
+        XCTAssertEqual(detail.item.friendRemark, "阿青")
+        XCTAssertEqual(detail.item.groupID, 31)
+        XCTAssertEqual(detail.item.starred, 0)
+        XCTAssertEqual(detail.conversationID, 77)
+    }
+
+    // MARK: NativeFriendRemovalService (slice 4)
+
+    func testRemovalReceiptIsGetWithPeerVersionRequestIDAndDecodesOutcome() async throws {
+        let c = try context(), t = Recorder()
+        let a = try NativeFriendRemovalApproval(endpoint: endpoint(c, NativeFriendRemovalApproval.readPaths), expiresAt: Date().addingTimeInterval(600))
+        let service = try NativeFriendRemovalService(context: c, approval: a, currentApproval: { a }, transport: t, current: { c })
+        let command = NativeFriendRemovalCommand(peerID: 9, expectedVersion: 4)
+        t.reply = envelope("{\"viewer_id\":2,\"peer_id\":9,\"expected_version\":4,\"request_id\":\"\(command.requestID.uuidString)\",\"action\":\"remove\",\"payload_hash\":\"\(command.fingerprint)\",\"outcome\":\"APPLIED\",\"reason\":\"REMOVED\",\"removed_version\":5,\"current_relationship\":{\"viewer_id\":2,\"peer_id\":9,\"state\":0,\"version\":5}}")
+        let receipt = try await service.receipt(command)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/friend/removal/receipt")
+        XCTAssertEqual(queryNames(request), ["peer_id", "expected_version", "request_id"])
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(receipt.outcome, "APPLIED")
+        XCTAssertEqual(receipt.reason, "REMOVED")
+        XCTAssertEqual(receipt.removedVersion, 5)
+        XCTAssertEqual(receipt.action, "remove")
+        XCTAssertEqual(receipt.currentRelationship?.state, NativeFriendRelation.none)
+        XCTAssertEqual(receipt.currentRelationship?.version, 5)
+    }
 }

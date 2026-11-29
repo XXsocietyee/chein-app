@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 MARKETS = {'China': 'CN', 'UnitedStates': 'US'}
 CHINA_PRODUCTION_API = 'https://www.chengyinhub.com/prod-api/'
 ENVIRONMENTS = ('Development', 'Staging', 'Production')
-CONFIG_FILES = ('Base.xcconfig', 'China.xcconfig', 'UnitedStates.xcconfig') + tuple(
+CONFIG_FILES = ('Base.xcconfig', 'OwnerValues.xcconfig', 'China.xcconfig', 'UnitedStates.xcconfig') + tuple(
     f'{market}.{environment}.xcconfig' for market in MARKETS for environment in ENVIRONMENTS)
 
 def tracked_inputs(root=ROOT):

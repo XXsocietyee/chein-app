@@ -220,7 +220,7 @@ import SwiftUI
     }
 
     private var payHint: String {
-        c.t("金额以订单为准，由服务器确认支付结果。", "The order sets the amount. The server confirms the payment.")
+        c.t("金额以订单为准，付款成功后会显示确认结果。", "The amount comes from your order. You'll see a confirmation once the payment goes through.")
     }
 
     // MARK: Actions

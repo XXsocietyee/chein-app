@@ -20,7 +20,7 @@ import SwiftUI
     var body: some View {
         Group {
             if originatingReadKey != readKey { SearchMapIssue(key: "searchMap.notConfigured") }
-            else if loading { ProgressView("searchMap.loading").frame(maxWidth: .infinity, maxHeight: .infinity) }
+            else if loading { CYSkeleton(variant: .detail, label: "searchMap.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).accessibilityIdentifier("searchMap.loading") }
             else if let issue { SearchMapIssue(key: issue) { startLoad() } }
             else if let detail {
                 List {
@@ -98,7 +98,7 @@ import SwiftUI
     @State private var gate = SearchMapQueryGate()
     var body: some View {
         Group {
-            if loading { ProgressView("searchMap.loading").frame(maxWidth: .infinity, maxHeight: .infinity) }
+            if loading { CYSkeleton(variant: .detail, label: "searchMap.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top).accessibilityIdentifier("searchMap.loading") }
             else if let issue { SearchMapIssue(key: issue) { Task { await load() } } }
             else if let detail {
                 List {

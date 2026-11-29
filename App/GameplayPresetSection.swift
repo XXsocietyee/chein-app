@@ -83,7 +83,7 @@ import SwiftUI
     }
 
     private var retry: some View {
-        Button { Task { await reload() } } label: { Text(verbatim: W8Text.t("重试", "Try again")) }
+        Button { Task { await reload() } } label: { Text(verbatim: W8Text.t("重试", "Retry")) }
             .accessibilityIdentifier("preset.gameplay.retry")
     }
 
@@ -148,6 +148,7 @@ import SwiftUI
                 }
             default:
                 TextField("", text: textBinding(field.key))
+                    .accessibilityLabel(Text(verbatim: field.label))
             }
         }
         .accessibilityIdentifier("preset.gameplay.field.\(field.key)")

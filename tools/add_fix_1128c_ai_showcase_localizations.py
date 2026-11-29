@@ -124,7 +124,7 @@ STRINGS = {
                                      '安全预检暂不可用，本次跳过（不影响发布）。'),
     'aiSafety.blocked.title': ('Fix before publishing', '发布前请先修改'),
     'aiSafety.blocked.footer': ('AI found content that may be unsafe. Edit it, then tap Next again.', 'AI 发现了可能有安全风险的内容，修改后再点「下一步」。'),
-    'aiSafety.blocked.keepEditing': ('Keep Editing', '继续修改'),
+    'aiSafety.blocked.keepEditing': ('Keep editing', '继续修改'),
 }
 
 

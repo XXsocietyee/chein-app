@@ -85,7 +85,7 @@ import SwiftUI
                 }
             }
             LabeledContent {
-                Text(verbatim: priceText ?? "—")
+                Text(verbatim: priceText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: priceText))
                     .cyText(.numericTitle)
                     .foregroundStyle(.primary)
             } label: {

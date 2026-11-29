@@ -59,10 +59,10 @@ import SwiftUI
     var body: some View {
         List {
             Section {
-                Text(verbatim: "原投票结果 · 只读")
+                Text("poll.original.readOnly")
                     .fixedSize(horizontal: false, vertical: true)
             } footer: {
-                Text(verbatim: "结果读取不代表仍可参与；本页不创建、投票、关闭或重试任何原操作。")
+                Text("poll.original.footer")
             }
             if !model.isCurrent {
                 ContentUnavailableView("poll.disabled", systemImage: "lock").listRowBackground(Color.clear)
@@ -73,14 +73,14 @@ import SwiftUI
                     Label("poll.failed", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
                     Button(action: reload) {
-                        Label { Text(verbatim: "重新读取原投票结果") } icon: { Image(systemName: "arrow.clockwise") }
+                        Label { Text("poll.original.reload") } icon: { Image(systemName: "arrow.clockwise") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
-                    .accessibilityLabel(Text(verbatim: "重新读取原投票结果"))
+                    .accessibilityLabel(Text("poll.original.reload"))
                 } }.listRowBackground(Color.clear)
             }
-            if model.loading { loadingBlock("poll.loading") }
+            if model.loading { loadingBlock("poll.loading").listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("poll.title"))
         .navigationBarTitleDisplayMode(.inline)
@@ -176,8 +176,6 @@ import SwiftUI
     }
 
     private func loadingBlock(_ key: LocalizedStringKey) -> some View {
-        ProgressView { Text(key) }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: key)
     }
 }

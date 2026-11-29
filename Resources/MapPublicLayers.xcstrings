@@ -160,7 +160,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Review"
+            "value" : "Under review"
           }
         },
         "zh-Hans" : {
@@ -330,7 +330,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "City Board"
+            "value" : "City board"
           }
         },
         "zh-Hans" : {
@@ -364,7 +364,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Side Quest"
+            "value" : "Side quest"
           }
         },
         "zh-Hans" : {
@@ -398,7 +398,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Story Nodes"
+            "value" : "Story nodes"
           }
         },
         "zh-Hans" : {
@@ -670,7 +670,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OK (Empty)"
+            "value" : "Loaded (no places here)"
           }
         },
         "zh-Hans" : {
@@ -704,7 +704,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Idle"
+            "value" : "Not loaded yet"
           }
         },
         "zh-Hans" : {
@@ -721,7 +721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OK"
+            "value" : "Loaded"
           }
         },
         "zh-Hans" : {

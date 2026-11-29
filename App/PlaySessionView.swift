@@ -105,7 +105,7 @@ struct PlaySessionView: View {
                     Label(LocalizedStringKey(snapshot.availability.titleKey), systemImage: statusSymbol(snapshot.availability))
                         .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary).accessibilityIdentifier("play.status")
                     if let total = snapshot.result.total, let done = snapshot.displayedDoneCount, total > 0 {
-                        ProgressView(value: Double(min(done, total)), total: Double(total))
+                        ProgressView(value: Double(min(done, total)), total: Double(total)).accessibilityHidden(true)
                         LabeledContent("play.progress") { Text(verbatim: "\(done) / \(total)").cyText(.numericBody).monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotalText \(String(describing: done)) \(String(describing: total))")) }
                     } else {
                         // UNKNOWN progress is the em dash (PlayIndexPageReadiness.unknownMark), not a sentence or 0/0.

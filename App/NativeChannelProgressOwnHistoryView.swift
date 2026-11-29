@@ -64,7 +64,7 @@ import SwiftUI
 
 private struct NativeChannelProgressHistoryLoading: View {
     var body: some View {
-        ProgressView { Text("cy.state.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
 }

@@ -117,16 +117,15 @@ struct OfficialSignupCommandSection: View {
                 }
                 Text("playerGap.signup.unknown").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 VStack(alignment: .leading, spacing: 8) {
-                    Button { run { await flow.query() } } label: { Text(verbatim: copy.t("查询原请求", "Query the original request")) }
+                    Button { run { await flow.query() } } label: { Text("playerGap.signup.queryOriginal") }
                         .accessibilityIdentifier("gap.signup.query")
-                    Button { run { await flow.retry() } } label: { Text(verbatim: copy.t("按原输入重试", "Retry with the original input")) }
+                    Button { run { await flow.retry() } } label: { Text("playerGap.signup.retryOriginal") }
                         .accessibilityIdentifier("gap.signup.retry")
                     Button(role: .destructive) { run { await flow.cancel() } } label: {
-                        Text(verbatim: copy.t("终止尚未执行的请求", "Stop the request that has not run"))
+                        Text("playerGap.signup.stopOriginal")
                     }
                     .accessibilityIdentifier("gap.signup.cancel")
-                    Text(verbatim: copy.t("终止只针对未执行的原请求；已经提交的业务不会撤销。",
-                                          "Stopping applies only to an original request that has not run. Work already submitted is not undone."))
+                    Text("playerGap.signup.stopNote")
                         .font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("gap.signup.cancelNote")
@@ -136,7 +135,7 @@ struct OfficialSignupCommandSection: View {
                 requestIDRow(flow.requestID, copy: copy)
                 settled(state, message: message)
                 if flow.safetyBlocked { Text("playerGap.signup.safetyBlocked").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                Button { flow.acknowledge() } label: { Text(verbatim: copy.t("确认结果", "Confirm the result")) }
+                Button { flow.acknowledge() } label: { Text("playerGap.signup.acknowledge") }
                     .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
                     .accessibilityIdentifier("gap.signup.acknowledge")
             case .storageError:
@@ -157,7 +156,7 @@ struct OfficialSignupCommandSection: View {
                     UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
                                                   options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
                 } label: {
-                    Text(verbatim: copy.t("复制请求号", "Copy request ID"))
+                    Text("playerGap.signup.copyRequest")
                 }
                 .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
                 .accessibilityIdentifier("gap.signup.copyRequest")
@@ -231,7 +230,7 @@ struct OfficialRoamActiveCardView: View {
             if ObjectIdentifier(roamReader) == ObjectIdentifier(session.roamExperienceReader), roamReader.identity != nil {
                 OfficialEventDetailView(id: eventID, reader: session.officialEventReader, actions: session.officialActionCoordinator)
                     .id(session.sessionRevision)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
         } else {
             RoamOfficialTasksDestination(roamReader: roamReader)
         }
@@ -268,7 +267,11 @@ struct TeamInviteQRSection: View {
                 case nil:
                     EmptyView()
                 }
-                if loading, view == nil { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                if loading, view == nil {
+                    // k60-states #176 (P42): the invite card's own placeholder while the code is read, not a centred spinner.
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("gap.teamQR.loading")
+                }
                 if !loadsOnAppear || view == nil || failed {
                     Button("playerGap.teamQR.load") { load() }
                     .disabled(loading)
@@ -648,8 +651,9 @@ struct CityFavoriteNodesSection: View {
                     CYInlineError(text: Text("playerGap.cityFavorites.loadFailed"), retryTitle: "playerGap.retry", retryIdentifier: "playerGap.cityFavorites.retry") { Task { await load() } }
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
                 } else {
-                    ProgressView { Text("playerGap.cityFavorites.loading") }
-                        .frame(maxWidth: .infinity)
+                    // k60-states #176 (P42): first load is the section's own row skeleton.
+                    CYSkeleton(variant: .row, label: "playerGap.cityFavorites.loading")
+                        .listRowBackground(Color.clear)
                         .accessibilityIdentifier("playerGap.cityFavorites.loading")
                 }
             }
@@ -733,7 +737,10 @@ struct MerchantCityNodeFavoriteRow: View {
                     Spacer()
                     Button { toggle(node.poiID) } label: {
                         Image(systemName: favorited ? "star.fill" : "star")
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }

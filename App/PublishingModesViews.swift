@@ -1190,11 +1190,8 @@ struct ActivityPublishingTimeRangeDraft {
                     Section { Text("activityPublishing.review.collaboratorNotice").font(.footnote).foregroundStyle(.secondary) }
                 }
                 if busy {
-                    if isCollaborator {
-                        ProgressView { Text("publishModes.collaborator.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                    } else {
-                        CYLoadingState().listRowBackground(Color.clear)
-                    }
+                    CYSkeleton(variant: .row, label: isCollaborator ? "publishModes.collaborator.loading" : "cy.state.loading")
+                        .listRowBackground(Color.clear)
                 }
                 if failed {
                     ContentUnavailableView {

@@ -147,6 +147,7 @@ extension PlayKitScreen {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(title).cyText(.caption).foregroundStyle(.secondary)
             Text(verbatim: value).cyText(.numericBody).monospacedDigit()
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         }
         .frame(maxWidth: .infinity, alignment: .leading).padding(CYSpacing.md)
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))

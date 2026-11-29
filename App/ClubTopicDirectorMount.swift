@@ -70,8 +70,7 @@ extension EnvironmentValues {
                                           onExportRecap: { Task { if let text = await model.exportRecap() { LocalPasteboard.copy(text) } } })
         } else if model.phase == "loading" {
             Section {
-                ProgressView { Text("club.topic.director.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .card, label: "club.topic.director.loading")
                     .accessibilityIdentifier("club.topic.director.loading")
             }
         } else if let state = Self.loadState(phase: model.phase, issue: model.issue) {

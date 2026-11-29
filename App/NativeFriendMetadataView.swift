@@ -49,7 +49,11 @@ import SwiftUI
             if flow.canPresentPeer { Section {
                 Label(nickname, systemImage: "person.crop.circle")
             } }
-            if flow.busy {
+            if flow.busy && flow.metadata == nil && flow.groups.isEmpty {
+                // k60 #145 (P42): the first read is the form's own skeleton; busy over loaded data stays inline (P10).
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("friendMeta.loading").listRowBackground(Color.clear)
+            } else if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("friendMeta.loading").listRowBackground(Color.clear)
@@ -260,8 +264,8 @@ import SwiftUI
                 LabeledContent { text(starred == 1 ? "friendMeta.starredOn" : "friendMeta.starredOff") } label: { text("friendMeta.starred") }
             }
         case .groupSave:
-            LabeledContent { Text(verbatim: command.name ?? "—") } label: { text("friendMeta.groupName") }
-            LabeledContent { Text(verbatim: command.position.map(String.init) ?? "—").monospacedDigit() } label: { text("friendMeta.position") }
+            LabeledContent { Text(verbatim: command.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: command.name)) } label: { text("friendMeta.groupName") }
+            LabeledContent { Text(verbatim: command.position.map(String.init) ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: command.position.map(String.init))).monospacedDigit() } label: { text("friendMeta.position") }
         case .groupDelete:
             LabeledContent { groupNameLabel(command.targetID) } label: { text("friendMeta.delete") }
             LabeledContent { groupNameLabel(command.groupID) } label: { text("friendMeta.moveTo") }

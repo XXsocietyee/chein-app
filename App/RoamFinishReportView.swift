@@ -197,7 +197,7 @@ struct RoamFinishReport: Equatable {
         .padding(.top, CYSpacing.xl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("design.roam.footprints"))
-        .accessibilityValue(Text(verbatim: footprints.map(String.init) ?? "—"))
+        .accessibilityValue(PageTemplateVoiceOver.spoken(optional: footprints.map(String.init)))
         .accessibilityIdentifier("roam.finishReport.footprints")
     }
     private var grid: some View {
@@ -277,7 +277,7 @@ struct RoamFinishReport: Equatable {
     }
     private func cell(_ value: String?, _ label: LocalizedStringKey, id: String) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: value ?? "—").cyText(.dataXL).italic().foregroundStyle(CYColor.textPrimary)
+            Text(verbatim: value ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value)).cyText(.dataXL).italic().foregroundStyle(CYColor.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(label).cyText(.bodyCompact).foregroundStyle(CYColor.textTertiary)
         }

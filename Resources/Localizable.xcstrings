@@ -6867,13 +6867,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured category IDs"
+            "value": "Categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的分类 ID"
+            "value": "分类"
           }
         }
       }
@@ -6918,7 +6918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No current approved snapshot could be verified. Review may be pending, changed, unsupported or unavailable. This check did not create or retry a release; any saved request is retained."
+            "value": "We couldn't confirm the approved version. Review may still be in progress, the content may have changed, or the service is unavailable. Nothing was published, and your saved request is kept."
           }
         },
         "zh-Hans": {
@@ -7054,13 +7054,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No current approved snapshot could be verified. Review may still be pending, changed, unsupported or unavailable. Nothing was published."
+            "value": "We couldn't confirm the approved version. Review may still be in progress, the content may have changed, or the service is unavailable. Nothing was published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实当前已审核快照。审核可能仍在等待、已变更，或内容暂不支持、服务不可用。本次操作未发布任何内容。"
+            "value": "暂时无法确认已通过的版本：审核可能还在进行、内容有变化，或服务暂不可用。没有发布任何内容。"
           }
         }
       }
@@ -7071,13 +7071,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured release-head revision"
+            "value": "Current release version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的当前发布头版本"
+            "value": "当前发布版本"
           }
         }
       }
@@ -7088,13 +7088,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image reference (not fetched)"
+            "value": "Image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片引用（未加载）"
+            "value": "图片"
           }
         }
       }
@@ -7105,13 +7105,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local publication record could not be safely read or saved. Existing bytes were not cleared. No new request is authorized by this error."
+            "value": "The publishing record on this device can't be read right now. Nothing was deleted. To avoid publishing twice, you can't publish again yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法安全读取或保存本地发布记录。现有字节没有被清除，此错误不授权发送新请求。"
+            "value": "这台设备上的发布记录暂时读不到。记录没有被删除；为避免重复发布，现在不能再次发布。"
           }
         }
       }
@@ -7207,13 +7207,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating an immutable release records this exact approved version. It does not by itself prove public listing, player eligibility or successful play."
+            "value": "Publishing locks this approved version; it can't be changed afterwards. It does not by itself prove public listing, player eligibility or successful play."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建不可变发布版本会记录这份已审核的准确内容。此回执本身不代表已公开展示、玩家具备参与资格或已成功游玩。"
+            "value": "发布会固定这份已通过审核的内容，之后无法再修改。发布版本本身不代表已上架，也不代表玩家已可报名或游玩。"
           }
         }
       }
@@ -7326,13 +7326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact saved request"
+            "value": "Retry this publish"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试已保存的准确请求"
+            "value": "重试这次发布"
           }
         }
       }
@@ -7428,13 +7428,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template activity category IDs"
+            "value": "Play activity categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的玩法活动分类 ID"
+            "value": "玩法活动分类"
           }
         }
       }
@@ -7445,13 +7445,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template category ID"
+            "value": "Play category"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的玩法分类 ID"
+            "value": "玩法分类"
           }
         }
       }
@@ -7496,13 +7496,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template title"
+            "value": "Template title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的模板标题"
+            "value": "模板标题"
           }
         }
       }
@@ -7581,13 +7581,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The publication result is unconfirmed. The exact request is retained; check its result before creating another request."
+            "value": "The publishing result isn't confirmed yet. Your request is saved. Check its result before publishing again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布结果尚未确认。准确请求已保留；请先查询该请求结果，再创建其他请求。"
+            "value": "发布结果还没有确认。这次发布请求已保存，请先查询结果，再重新发布。"
           }
         }
       }
@@ -9077,7 +9077,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -10233,7 +10233,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bundle Units"
+            "value": "Bundle units"
           }
         },
         "zh-Hans": {
@@ -13667,7 +13667,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -14755,7 +14755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return"
+            "value": "Back"
           }
         },
         "zh-Hans": {
@@ -15316,7 +15316,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City orientation"
+            "value": "City orienteering"
           }
         },
         "zh-Hans": {
@@ -26132,13 +26132,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partner not supplied"
+            "value": "Unnamed partner"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合作对象待补充"
+            "value": "未命名合作方"
           }
         }
       }
@@ -26276,7 +26276,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rejected"
+            "value": "Declined"
           }
         },
         "zh-Hans": {
@@ -26372,13 +26372,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic name not supplied"
+            "value": "Untitled project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目名称待补充"
+            "value": "未命名项目"
           }
         }
       }
@@ -30478,7 +30478,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -30846,7 +30846,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City orientation"
+            "value": "City orienteering"
           }
         },
         "zh-Hans": {
@@ -31168,7 +31168,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep Editing"
+            "value": "Keep editing"
           }
         },
         "zh-Hans": {
@@ -35162,7 +35162,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free to join"
+            "value": "No joining fee"
           }
         },
         "zh-Hans": {
@@ -35866,7 +35866,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In review"
+            "value": "Under review"
           }
         },
         "zh-Hans": {
@@ -37031,7 +37031,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "知道了"
+            "value": "完成"
           }
         }
       }
@@ -37091,7 +37091,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back"
+            "value": "Back"
           }
         },
         "zh-Hans": {
@@ -40595,13 +40595,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI helps draft your route. Review all content and confirm every place before continuing."
+            "value": "AI helps draft your route. What you type is sent to the Chengyin AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 仅协助起草。请检查内容，并逐个确认地点后继续。"
+            "value": "AI 仅协助起草。你输入的内容会发送到城瘾 AI 服务生成草稿，请勿填写个人信息。请检查内容，并逐个确认地点后继续。"
           }
         }
       }
@@ -57948,7 +57948,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -61372,7 +61372,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -62348,7 +62348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dismiss"
+            "value": "Got it"
           }
         },
         "zh-Hans": {
@@ -63341,7 +63341,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -63783,7 +63783,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -66719,7 +66719,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -66889,7 +66889,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -67518,7 +67518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -67535,7 +67535,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -68946,7 +68946,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -69099,7 +69099,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -69745,7 +69745,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -70704,7 +70704,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -71129,7 +71129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -73560,7 +73560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -75041,13 +75041,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This service requires a current account. Return to sign-in and try again."
+            "value": "Your session has ended. Sign in to see this again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此服务需要有效的登录状态。请返回登录后再试。"
+            "value": "登录状态已失效，登录后即可继续查看。"
           }
         }
       }
@@ -78975,7 +78975,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chapter Release"
+            "value": "Chapter release"
           }
         },
         "zh-Hans": {
@@ -78992,7 +78992,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live Events"
+            "value": "Live events"
           }
         },
         "zh-Hans": {
@@ -79009,7 +79009,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparation Overview"
+            "value": "Preparation overview"
           }
         },
         "zh-Hans": {
@@ -79026,7 +79026,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit & Resubmit"
+            "value": "Edit & resubmit"
           }
         },
         "zh-Hans": {
@@ -79043,7 +79043,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Role Assignment"
+            "value": "Role assignment"
           }
         },
         "zh-Hans": {
@@ -79060,7 +79060,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Targeted Broadcast"
+            "value": "Targeted broadcast"
           }
         },
         "zh-Hans": {
@@ -79077,7 +79077,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team Progress"
+            "value": "Team progress"
           }
         },
         "zh-Hans": {
@@ -85018,7 +85018,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -86164,7 +86164,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Channel Unavailable"
+            "value": "Channel unavailable"
           }
         },
         "zh-Hans": {
@@ -88555,7 +88555,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public Map Layers"
+            "value": "Public map layers"
           }
         },
         "zh-Hans": {
@@ -136097,7 +136097,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free explore"
+            "value": "Free exploration"
           }
         },
         "zh-Hans": {
@@ -136716,7 +136716,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to sign-up"
+            "value": "Go to registration"
           }
         },
         "zh-Hans": {
@@ -136801,7 +136801,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This product is bought through event sign-up"
+            "value": "This product is bought through event registration"
           }
         },
         "zh-Hans": {
@@ -155628,7 +155628,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event Leaderboard"
+            "value": "Event leaderboard"
           }
         },
         "zh-Hans": {
@@ -157413,7 +157413,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event sign-up"
+            "value": "Event registration"
           }
         },
         "zh-Hans": {
@@ -159954,7 +159954,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official Routes"
+            "value": "Official routes"
           }
         },
         "zh-Hans": {
@@ -162987,7 +162987,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All Ranks"
+            "value": "All scores"
           }
         },
         "zh-Hans": {
@@ -163021,7 +163021,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My Rank"
+            "value": "My rank"
           }
         },
         "zh-Hans": {
@@ -164057,13 +164057,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核验的所选封面"
+            "value": "所选封面"
           }
         }
       }
@@ -164073,13 +164073,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only this account can read this selected asset. This image is not a player grant or a publication receipt."
+            "value": "Only you can see this image for now. It isn't shown to players yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅此账号可读取这项所选素材。此图片不代表玩家访问许可或发布回执。"
+            "value": "这张图片目前只有你能看到，还没有对玩家公开。"
           }
         }
       }
@@ -164105,13 +164105,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local image"
+            "value": "Don't use this image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消这张本地图片"
+            "value": "不用这张图片"
           }
         }
       }
@@ -164121,13 +164121,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original selection request"
+            "value": "Check the cover result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原封面选择请求"
+            "value": "查看封面设置结果"
           }
         }
       }
@@ -164169,13 +164169,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current content revision"
+            "value": "Content version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前内容版本"
+            "value": "内容版本"
           }
         }
       }
@@ -164185,13 +164185,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply this exact cover selection"
+            "value": "Use this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用此精确封面选择"
+            "value": "使用这张封面"
           }
         }
       }
@@ -164201,13 +164201,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply exactly this asset to the captured topic, content revision and CONTENT ownership record. This changes the next review input, not existing releases."
+            "value": "This image becomes the cover for the next review. Published versions aren't affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将这项精确素材应用到已捕获的主题、内容版本和 CONTENT 权属记录。此操作变更下一次审核的输入，已发布版本保持原样。"
+            "value": "这张图片会成为下一次审核的封面，已发布的版本不受影响。"
           }
         }
       }
@@ -164233,13 +164233,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -164249,13 +164249,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details before reviewing this image. No content or ownership revision has been inferred."
+            "value": "Refresh the cover details before confirming this image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先读取当前封面详情，再审阅这张图片。系统尚未推断任何内容版本或权属版本。"
+            "value": "请先刷新封面信息，再确认这张图片。"
           }
         }
       }
@@ -164281,13 +164281,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The action could not be verified. Existing cover and submission records are retained."
+            "value": "That didn't go through. Your current cover and submissions are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实此次操作。现有封面和提交记录已保留。"
+            "value": "操作没有完成，现有封面和提交记录都已保留。"
           }
         }
       }
@@ -164313,13 +164313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This exact image is unavailable. No other version or image URL will be substituted."
+            "value": "This image can't be shown right now. No other image will be used instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这张精确版本的图片暂不可用。不会改用其他版本或图片网址。"
+            "value": "这张图片暂时无法显示，不会替换成其他图片。"
           }
         }
       }
@@ -164329,13 +164329,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This preview uses only the selected, sanitized image on this device. It has not been uploaded."
+            "value": "This is a preview on this device. The image hasn't been uploaded yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此预览仅使用本机所选且已净化的图片，尚未上传。"
+            "value": "这是本机预览，图片还没有上传。"
           }
         }
       }
@@ -164361,13 +164361,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this selected cover image"
+            "value": "View this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取此所选封面图片"
+            "value": "查看这张封面"
           }
         }
       }
@@ -164377,13 +164377,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the saved cover image"
+            "value": "View the saved cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已保存的封面图片"
+            "value": "查看已保存的封面"
           }
         }
       }
@@ -164393,13 +164393,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the checked uploaded image"
+            "value": "View the uploaded image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已检查的上传图片"
+            "value": "查看已上传的图片"
           }
         }
       }
@@ -164409,13 +164409,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received receipt on this device before reading current cover details."
+            "value": "Save the upload result before refreshing the cover details."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先在本机保存已收到的回执，再读取当前封面详情。"
+            "value": "请先保存上传结果，再刷新封面信息。"
           }
         }
       }
@@ -164441,13 +164441,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details"
+            "value": "Refresh cover details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取当前封面详情"
+            "value": "刷新封面信息"
           }
         }
       }
@@ -164457,13 +164457,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this exact image again"
+            "value": "Load the image again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取此精确图片"
+            "value": "重新加载图片"
           }
         }
       }
@@ -164473,13 +164473,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry exactly the original selection"
+            "value": "Retry setting the cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原请求重试封面选择"
+            "value": "重试设置封面"
           }
         }
       }
@@ -164489,13 +164489,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this cover selection"
+            "value": "Confirm this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "审阅此封面选择"
+            "value": "确认这张封面"
           }
         }
       }
@@ -164505,13 +164505,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received asset receipt"
+            "value": "Save the upload result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的素材回执"
+            "value": "保存上传结果"
           }
         }
       }
@@ -164521,13 +164521,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received selection receipt"
+            "value": "Save the cover choice"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的选择回执"
+            "value": "保存封面设置"
           }
         }
       }
@@ -164537,7 +164537,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current cover bytes are unavailable. The saved selection has not been cleared."
+            "value": "The current cover image isn't available. Your saved choice hasn't been cleared."
           }
         },
         "zh-Hans": {
@@ -164553,13 +164553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a cover for a future reviewed release. Picking a photo stays local. Uploading and selecting are separate explicit actions; existing releases keep their original image."
+            "value": "Choose a cover for the next reviewed version. Your pick stays on this device until you upload it, and you confirm upload and use separately. Published versions keep their original image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为后续经审核的发布版本选择封面。选图仅保留在本机，上传和应用选择均需分别确认；现有发布版本继续使用原图片。"
+            "value": "为下一个审核版本选择封面。选图只保存在本机，上传和使用需要分别确认；已发布的版本继续使用原图片。"
           }
         }
       }
@@ -164601,13 +164601,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current cover revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前封面版本"
+            "value": "封面版本"
           }
         }
       }
@@ -164617,13 +164617,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cover selection is unconfirmed. Its original request is saved. A different current revision does not prove it failed."
+            "value": "We haven't received the cover result yet. Your choice is saved. Check the result or try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "封面选择的结果尚未确认，原始请求已保存。当前版本发生变化并不能证明原请求失败。"
+            "value": "还没收到封面设置结果，原设置已保存。可以查看结果或重试。"
           }
         }
       }
@@ -164633,13 +164633,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved cover selection belongs to an earlier content or ownership revision. Review an explicit replacement before applying it."
+            "value": "The saved cover belongs to an earlier version. Confirm the cover again before using it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的封面选择属于较早的内容或权属版本。请审阅明确的替换选择后再应用。"
+            "value": "已保存的封面属于较早的版本。请重新确认封面后再使用。"
           }
         }
       }
@@ -164665,13 +164665,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved topic"
+            "value": "Topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的主题"
+            "value": "主题"
           }
         }
       }
@@ -164681,13 +164681,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before reading or changing the cover."
+            "value": "Sign in again to view or change the cover."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再读取或更改封面。"
+            "value": "请重新登录后再查看或更改封面。"
           }
         }
       }
@@ -164713,13 +164713,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this image for checks"
+            "value": "Upload image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此图片以供检查"
+            "value": "上传图片"
           }
         }
       }
@@ -164745,13 +164745,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These bytes were read through this account's exact asset reference and matched its SHA-256. This does not approve or publish the topic."
+            "value": "The image was uploaded and checked. This doesn't mean the topic has passed review or been published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此图片通过该账号的精确素材引用读取，字节与其 SHA-256 一致。此步骤不代表主题审核通过或已发布。"
+            "value": "图片已上传并通过校验。这还不代表主题已通过审核或已发布。"
           }
         }
       }
@@ -167711,7 +167711,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refund Reason"
+            "value": "Refund reason"
           }
         },
         "zh-Hans": {
@@ -169495,7 +169495,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -172122,13 +172122,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detail to come"
+            "value": "Details unavailable"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "明细待补"
+            "value": "暂无明细"
           }
         }
       }
@@ -176735,13 +176735,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity details pending"
+            "value": "Untitled activity"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活动信息待补充"
+            "value": "未命名活动"
           }
         }
       }
@@ -176837,13 +176837,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Details pending"
+            "value": "Untitled activity"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "信息待补充"
+            "value": "未命名活动"
           }
         }
       }
@@ -180273,7 +180273,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit Arrangement"
+            "value": "Submit arrangement"
           }
         },
         "zh-Hans": {
@@ -180594,7 +180594,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image Guess"
+            "value": "Image guess"
           }
         },
         "zh-Hans": {
@@ -180610,7 +180610,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jigsaw Puzzle"
+            "value": "Jigsaw puzzle"
           }
         },
         "zh-Hans": {
@@ -180830,7 +180830,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scratch Card"
+            "value": "Scratch card"
           }
         },
         "zh-Hans": {
@@ -180965,7 +180965,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "True or False"
+            "value": "True or false"
           }
         },
         "zh-Hans": {
@@ -182614,7 +182614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -182765,7 +182765,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal Directly"
+            "value": "Reveal directly"
           }
         },
         "zh-Hans": {
@@ -195661,7 +195661,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -197731,13 +197731,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop ends that session's location on this device now. Your location is never shared with other players."
+            "value": "Stop ends that session's location on this device now. Other players see your rough location only while nearby sharing is on during a roam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止后本机立即结束该行程的定位。你的位置不会分享给其他玩家。"
+            "value": "停止后本机立即结束该行程的定位。只有在漫游中开启附近可见时，其他玩家才会看到你的大致位置。"
           }
         }
       }
@@ -199984,7 +199984,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Continue editing"
+            "value": "Keep editing"
           }
         },
         "zh-Hans": {
@@ -205778,7 +205778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {
@@ -208359,7 +208359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City orientation"
+            "value": "City orienteering"
           }
         },
         "zh-Hans": {
@@ -221979,7 +221979,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Child Age"
+            "value": "Child age"
           }
         },
         "zh-Hans": {
@@ -222251,7 +222251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up isn't available right now."
+            "value": "Registration isn't available right now."
           }
         },
         "zh-Hans": {
@@ -222659,7 +222659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {
@@ -223373,7 +223373,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel Request"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
@@ -223390,7 +223390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment Deadline"
+            "value": "Payment deadline"
           }
         },
         "zh-Hans": {
@@ -223407,7 +223407,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request Host"
+            "value": "Request host"
           }
         },
         "zh-Hans": {
@@ -223441,7 +223441,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host Reservation"
+            "value": "Host reservation"
           }
         },
         "zh-Hans": {
@@ -223560,7 +223560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up submitted"
+            "value": "Registration submitted"
           }
         },
         "zh-Hans": {
@@ -223577,7 +223577,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed up"
+            "value": "Registered"
           }
         },
         "zh-Hans": {
@@ -224566,7 +224566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to Edit"
+            "value": "Back to edit"
           }
         },
         "zh-Hans": {
@@ -224583,7 +224583,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Later"
+            "value": "Check later"
           }
         },
         "zh-Hans": {
@@ -224617,7 +224617,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Submit"
+            "value": "Confirm and submit"
           }
         },
         "zh-Hans": {
@@ -224668,7 +224668,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appeal Reason"
+            "value": "Appeal reason"
           }
         },
         "zh-Hans": {
@@ -227264,7 +227264,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -228287,7 +228287,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roaming history"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -230614,7 +230614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -236498,7 +236498,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free explore"
+            "value": "Free exploration"
           }
         },
         "zh-Hans": {
@@ -237059,7 +237059,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam records"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -252635,7 +252635,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In review"
+            "value": "Under review"
           }
         },
         "zh-Hans": {
@@ -254820,13 +254820,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save server draft"
+            "value": "Save draft to cloud"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存服务器草稿"
+            "value": "保存云端草稿"
           }
         }
       }
@@ -254900,13 +254900,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server drafts"
+            "value": "Cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器草稿"
+            "value": "云端草稿"
           }
         }
       }
@@ -255124,13 +255124,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw this post’s location? The current server version will be checked first."
+            "value": "Withdraw this post’s location? We’ll check the latest version of the post first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "撤回此帖地点？将先核实当前服务器版本。"
+            "value": "撤回此帖地点？会先核对帖子的最新版本。"
           }
         }
       }
@@ -259195,13 +259195,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have reached the number the server allows for one invitation."
+            "value": "You’ve reached the most people you can invite at once."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已达到服务器允许的单次邀请人数。"
+            "value": "已达到单次邀请人数上限。"
           }
         }
       }
@@ -259212,13 +259212,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not accepted by the server"
+            "value": "Not accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器未接受"
+            "value": "未被接受"
           }
         }
       }
@@ -259756,13 +259756,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed you met."
+            "value": "Confirmed: you’ve met."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器已确认你们见面。"
+            "value": "已确认你们见过面。"
           }
         }
       }
@@ -259841,13 +259841,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the server to confirm."
+            "value": "Waiting for confirmation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待服务器确认。"
+            "value": "等待确认。"
           }
         }
       }
@@ -259943,13 +259943,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meetings happen only inside a team the server has confirmed. There is no interest matching and no location is shared here."
+            "value": "You can only meet within a confirmed team. There’s no interest matching, and no location is shared here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有服务器确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
+            "value": "只有确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
           }
         }
       }
@@ -274989,7 +274989,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -275977,7 +275977,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free explore"
+            "value": "Free exploration"
           }
         },
         "zh-Hans": {
@@ -277778,7 +277778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Details"
+            "value": "View details"
           }
         },
         "zh-Hans": {
@@ -277829,7 +277829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Per-Ticket Pricing"
+            "value": "Per-ticket pricing"
           }
         },
         "zh-Hans": {
@@ -277931,13 +277931,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture this draft"
+            "value": "Use this draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获当前草稿"
+            "value": "使用当前草稿"
           }
         }
       }
@@ -277948,13 +277948,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured category IDs"
+            "value": "Categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的分类 ID"
+            "value": "分类"
           }
         }
       }
@@ -277965,13 +277965,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This review context is no longer current. Any saved request is retained."
+            "value": "The draft has changed. Close and reopen this. Your earlier request is kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次审核上下文已失效。已保存的请求仍保留。"
+            "value": "草稿已有变化，请关闭后重新打开。之前的申请仍保留。"
           }
         }
       }
@@ -277999,13 +277999,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check saved request"
+            "value": "Check request status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询已保存的请求"
+            "value": "查看申请状态"
           }
         }
       }
@@ -278067,13 +278067,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cover reference (not fetched)"
+            "value": "Cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "封面引用（不加载）"
+            "value": "封面"
           }
         }
       }
@@ -278099,13 +278099,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected asset ID"
+            "value": "Image number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选资产 ID"
+            "value": "图片编号"
           }
         }
       }
@@ -278131,13 +278131,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified asset byte SHA-256"
+            "value": "Image check code"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已验证图片字节 SHA-256"
+            "value": "图片校验码"
           }
         }
       }
@@ -278147,13 +278147,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image bytes are not loaded by this record view. The author-only locator is not opened as an arbitrary URL."
+            "value": "The image preview isn't shown here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此记录页没有加载图片字节，也不会把作者专用地址当作任意图片链接打开。"
+            "value": "这里不显示图片预览。"
           }
         }
       }
@@ -278179,13 +278179,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selection revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的选择版本"
+            "value": "封面版本"
           }
         }
       }
@@ -278195,13 +278195,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -278211,13 +278211,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的所选封面"
+            "value": "所选封面"
           }
         }
       }
@@ -278275,13 +278275,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task now references a different capture. The original submitted request has not been changed."
+            "value": "This request now refers to a different version. Your original request hasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务现已对应另一份内容。原提交请求没有被改写。"
+            "value": "该申请现在对应另一版内容，你的原申请没有被修改。"
           }
         }
       }
@@ -278291,13 +278291,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current task could not be verified. Your saved request is unchanged. Close and reopen if its context has changed."
+            "value": "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法核验当前任务。已保存的请求未改变；如上下文已变更，请关闭后重新打开。"
+            "value": "暂时无法查看审核状态，你的申请没有变化。请稍后重试，或关闭后重新打开。"
           }
         }
       }
@@ -278323,13 +278323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task still references your submitted capture."
+            "value": "The content under review matches what you submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务仍对应你提交时捕获的内容。"
+            "value": "审核中的内容与你提交时一致。"
           }
         }
       }
@@ -278387,13 +278387,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task state when checked"
+            "value": "Current status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务状态"
+            "value": "当前状态"
           }
         }
       }
@@ -278451,13 +278451,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task version when checked"
+            "value": "Current review version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务版本"
+            "value": "当前审核版本"
           }
         }
       }
@@ -278519,13 +278519,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image reference (not fetched)"
+            "value": "Image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片引用（不加载）"
+            "value": "图片"
           }
         }
       }
@@ -278553,13 +278553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured current title"
+            "value": "Title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前捕获的标题"
+            "value": "标题"
           }
         }
       }
@@ -278672,13 +278672,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This recovered receipt belongs to an earlier submitted draft. You can now capture the current acknowledged draft."
+            "value": "This record belongs to an earlier draft. You can now start a new request with the current draft."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次恢复的回执属于此前提交的草稿。现在可捕获当前已确认提交的草稿。"
+            "value": "这条记录属于之前提交的草稿。现在可以用当前草稿发起新的申请。"
           }
         }
       }
@@ -278723,13 +278723,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read saved state and retry"
+            "value": "Refresh and try again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取保存状态并重试"
+            "value": "刷新并重试"
           }
         }
       }
@@ -278740,13 +278740,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved request ID"
+            "value": "Request number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的请求 ID"
+            "value": "申请编号"
           }
         }
       }
@@ -278757,13 +278757,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact saved request"
+            "value": "Retry submission"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原样重试已保存的请求"
+            "value": "重试提交"
           }
         }
       }
@@ -278774,13 +278774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this exact request"
+            "value": "Review the request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对本次精确请求"
+            "value": "核对申请内容"
           }
         }
       }
@@ -278910,13 +278910,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task version when submitted"
+            "value": "Version when submitted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交时的任务版本"
+            "value": "提交时的版本"
           }
         }
       }
@@ -278944,13 +278944,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member play template ID"
+            "value": "Play template number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "个人玩法模板 ID"
+            "value": "玩法模板编号"
           }
         }
       }
@@ -278961,13 +278961,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template activity category IDs"
+            "value": "Play activity categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩法活动分类 ID"
+            "value": "玩法活动分类"
           }
         }
       }
@@ -278978,13 +278978,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template category ID"
+            "value": "Play category"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩法分类 ID"
+            "value": "玩法分类"
           }
         }
       }
@@ -279012,13 +279012,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template title"
+            "value": "Play title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的玩法标题"
+            "value": "玩法标题"
           }
         }
       }
@@ -279046,13 +279046,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic ID"
+            "value": "Topic number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 ID"
+            "value": "主题编号"
           }
         }
       }
@@ -279063,13 +279063,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before reading this review request."
+            "value": "Sign in again to view this review request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再读取本次审核申请。"
+            "value": "请重新登录后查看此审核申请。"
           }
         }
       }
@@ -279097,13 +279097,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm your review was sent. It’s saved here: check its status or send the same review again."
+            "value": "We haven't received the result yet. Your request is saved. Check its status or retry; no duplicate request will be created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚未确认，原请求已保存。可查询状态或原样重试该请求，不会自动生成新的申请。"
+            "value": "还没收到提交结果，申请已保存。可以查看状态或重试提交，不会重复生成新的申请。"
           }
         }
       }
@@ -279918,7 +279918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The merchant is closed; sign-up is paused"
+            "value": "The merchant is closed; registration is paused"
           }
         },
         "zh-Hans": {
@@ -281332,7 +281332,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam records"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -286203,7 +286203,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -291104,13 +291104,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current original view has no shared plan."
+            "value": "This event doesn’t have a shared plan yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前原视图没有共同方案。"
+            "value": "这场活动还没有共同方案。"
           }
         }
       }
@@ -294793,13 +294793,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requires the current event's original PLAYER read, receipt and safe-recovery configuration; public map and staff permissions cannot substitute."
+            "value": "This event’s shared plan isn’t open yet. Check back later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要当前活动原 PLAYER 读取、回执与安全恢复配置；公共地图和工作人员权限不能代替。"
+            "value": "这场活动的共同方案还没有开放，稍后再来看看。"
           }
         }
       }
@@ -294810,13 +294810,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This needs a valid plan ticket, permission to read it and safe storage to resume from."
+            "value": "This question set isn’t ready yet. Go back to the shared plan and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要有效的方案票据、读取权限和可恢复的本机存储。"
+            "value": "题组还没有准备好，请返回共同方案后再试。"
           }
         }
       }
@@ -295643,7 +295643,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City orientation"
+            "value": "City orienteering"
           }
         },
         "zh-Hans": {
@@ -301330,7 +301330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Again"
+            "value": "Check again"
           }
         },
         "zh-Hans": {
@@ -303302,7 +303302,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam History"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -303353,7 +303353,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity Director"
+            "value": "Activity director"
           }
         },
         "zh-Hans": {
@@ -303370,7 +303370,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session Tools"
+            "value": "Session tools"
           }
         },
         "zh-Hans": {
@@ -303387,7 +303387,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roster & Verification"
+            "value": "Roster & verification"
           }
         },
         "zh-Hans": {
@@ -303404,7 +303404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assign Leader"
+            "value": "Assign leader"
           }
         },
         "zh-Hans": {
@@ -312070,7 +312070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {
@@ -313471,7 +313471,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open settings"
+            "value": "Open Settings"
           }
         },
         "zh-Hans": {
@@ -317329,7 +317329,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event Leaderboard"
+            "value": "Event leaderboard"
           }
         },
         "zh-Hans": {
@@ -318151,7 +318151,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我知道了"
+            "value": "知道了"
           }
         }
       }
@@ -318162,7 +318162,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OK"
+            "value": "Got it"
           }
         },
         "zh-Hans": {
@@ -320112,7 +320112,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start roaming"
+            "value": "Head out"
           }
         },
         "zh-Hans": {
@@ -324435,7 +324435,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Again"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -324452,7 +324452,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Again"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -329383,7 +329383,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See All"
+            "value": "View all"
           }
         },
         "zh-Hans": {
@@ -332448,7 +332448,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only arrivals after you sign up count."
+            "value": "Only arrivals after you register count."
           }
         },
         "zh-Hans": {
@@ -334365,7 +334365,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start roam"
+            "value": "Start Roaming"
           }
         },
         "zh-Hans": {
@@ -345809,7 +345809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back"
+            "value": "Back"
           }
         },
         "zh-Hans": {
@@ -351371,7 +351371,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free roam"
+            "value": "Free exploration"
           }
         },
         "zh-Hans": {
@@ -361406,7 +361406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -363645,7 +363645,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep Editing"
+            "value": "Keep editing"
           }
         },
         "zh-Hans": {
@@ -364621,7 +364621,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run Endings"
+            "value": "Run endings"
           }
         },
         "zh-Hans": {
@@ -374553,6 +374553,1962 @@
           "stringUnit": {
             "state": "translated",
             "value": "品"
+          }
+        }
+      }
+    },
+    "club.calendar.dayCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld activity"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld activities"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个活动"
+          }
+        }
+      }
+    },
+    "context.ai.dataNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your idea is sent to the Chengyin AI service to make the plan, so leave out personal details. AI text is a suggestion."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你填写的想法会发送到城瘾 AI 服务生成方案，请勿填写个人信息。AI 文本仅为建议。"
+          }
+        }
+      }
+    },
+    "playx.prefab.walk.progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walking animation progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步行动画进度"
+          }
+        }
+      }
+    },
+    "publisherPricing.goBack": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回上一页"
+          }
+        }
+      }
+    },
+    "publisherPricing.partnerDetailsMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner details are missing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少合作方信息"
+          }
+        }
+      }
+    },
+    "publisherPricing.partnerInfoFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load partner info"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作信息加载失败"
+          }
+        }
+      }
+    },
+    "square.xcx.commentsUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comments unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论数未知"
+          }
+        }
+      }
+    },
+    "square.xcx.likesUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点赞数未知"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.change": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变化方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.checkResult": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定结果"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.comparison": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparison"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比较方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.matchMode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "满足方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.negation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is or is not"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是否满足"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.target": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标"
+          }
+        }
+      }
+    },
+    "topicXcx.records.signedOut": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to see your play records"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后查看游玩记录"
+          }
+        }
+      }
+    },
+    "unifiedSearch.a11y.mapScope": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map range"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地图范围"
+          }
+        }
+      }
+    },
+    "unifiedSearch.a11y.mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示方式"
+          }
+        }
+      }
+    },
+    "mp.report.photos.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo couldn’t load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张照片没能打开"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation created"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请已创建"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No original send was found. It may still have been sent. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未查到本次发送记录；仍可能已经发出，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original request cannot be read right now. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求暂无法查询，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取中"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original requests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still unconfirmed. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果仍待确认，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These invitations are not confirmed yet. Do not send them again. A missing record does not prove nothing was sent; contact the platform if you cannot confirm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以下邀请结果待确认，请勿重复发送。记录未出现也不能证明未发送；无法确认时请联系平台处理。"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The read receipt did not stick. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读没有记下，请重试"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.marking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marking as read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在标记已读"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening your own invite does not mark it read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发起方查看不算已读"
+          }
+        }
+      }
+    },
+    "activityR3.bundle.exit.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading your passes…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取权益…"
+          }
+        }
+      }
+    },
+    "activityR3.template.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading current templates…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取当前模板…"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.signedOutTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to manage this event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后管理活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.signedOutDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer tools need your account first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办操作需要先确认你的账号。"
+          }
+        }
+      }
+    },
+    "playerGap.signup.queryOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Query the original request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询原请求"
+          }
+        }
+      }
+    },
+    "playerGap.signup.retryOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry with the original input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按原输入重试"
+          }
+        }
+      }
+    },
+    "playerGap.signup.stopOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the request that has not run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止尚未执行的请求"
+          }
+        }
+      }
+    },
+    "playerGap.signup.stopNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping applies only to an original request that has not run. Work already submitted is not undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+          }
+        }
+      }
+    },
+    "playerGap.signup.acknowledge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认结果"
+          }
+        }
+      }
+    },
+    "playerGap.signup.copyRequest": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy request ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制请求号"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking paid attendee count…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对已付款人数…"
+          }
+        }
+      }
+    },
+    "team.orient.progressTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队伍进度"
+          }
+        }
+      }
+    },
+    "team.orient.progressLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading team progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载队伍进度"
+          }
+        }
+      }
+    },
+    "team.orient.progressFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load team progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队伍进度加载失败"
+          }
+        }
+      }
+    },
+    "team.orient.summary %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team completed %1$lld / %2$lld nodes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全队已完成 %1$lld / %2$lld 个节点"
+          }
+        }
+      }
+    },
+    "team.orient.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No nodes yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无节点"
+          }
+        }
+      }
+    },
+    "team.orient.member": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Member"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队员"
+          }
+        }
+      }
+    },
+    "team.orient.completed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "team.orient.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成"
+          }
+        }
+      }
+    },
+    "team.orient.team": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全队"
+          }
+        }
+      }
+    },
+    "team.orient.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
+          }
+        }
+      }
+    },
+    "team.orient.rankingTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session team ranking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场队伍排名"
+          }
+        }
+      }
+    },
+    "team.orient.rankingLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading team ranking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载队伍排名"
+          }
+        }
+      }
+    },
+    "team.orient.rankingFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load the team ranking"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队伍排名加载失败"
+          }
+        }
+      }
+    },
+    "team.orient.rankingEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No team ranking yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无队伍排名"
+          }
+        }
+      }
+    },
+    "team.orient.myTeam": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的队伍"
+          }
+        }
+      }
+    },
+    "registration.sheet.activityHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.alreadySubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already submitted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交报名"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.channelUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The payment channel isn't ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付通道未就绪"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.childAge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the child's age"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择儿童年龄"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.invalidForm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete the participant details to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先补全参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.missingConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick the confirmation above to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先勾选上方的确认项"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法继续"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.paymentRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online payment isn't available right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持在线支付，请稍后再试"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.soldOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This ticket is sold out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该票种已售罄"
+          }
+        }
+      }
+    },
+    "registration.sheet.checkingPrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the price…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对价格…"
+          }
+        }
+      }
+    },
+    "registration.sheet.footnote.chooseParticipant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a participant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.footnote.sharingConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on sharing consent first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先勾选信息共享同意"
+          }
+        }
+      }
+    },
+    "registration.sheet.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.consentBeforePrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to the registration notice, then get the price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先同意报名告知，再获取价格"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.paymentUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment service unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付服务暂不可用"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.priceNeeded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the price again to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新获取价格后继续"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.priceRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't get the price. Try again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法获取价格，请重试"
+          }
+        }
+      }
+    },
+    "registration.sheet.opensInMaps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens in Maps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图中打开"
+          }
+        }
+      }
+    },
+    "registration.sheet.participantHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.priceDetailsHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "费用明细"
+          }
+        }
+      }
+    },
+    "registration.sheet.priceTBC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price to be confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格待定"
+          }
+        }
+      }
+    },
+    "registration.sheet.refetchPrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the price again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新获取价格"
+          }
+        }
+      }
+    },
+    "registration.sheet.signupClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registration is closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名已截止"
+          }
+        }
+      }
+    },
+    "registration.sheet.submit.confirmPriceAndPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm price and pay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认价格并付款"
+          }
+        }
+      }
+    },
+    "registration.sheet.submit.confirmSignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认报名"
+          }
+        }
+      }
+    },
+    "poll.original.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seeing the results doesn't mean you can still vote. Nothing is changed from this page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结果不代表仍可参与，本页不会改动投票。"
+          }
+        }
+      }
+    },
+    "poll.original.readOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original poll results · view only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原投票结果 · 只读"
+          }
+        }
+      }
+    },
+    "poll.original.reload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload poll results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取原投票结果"
+          }
+        }
+      }
+    },
+    "club.badges.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading badges…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取勋章…"
+          }
+        }
+      }
+    },
+    "club.badges.membersLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading members…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取成员名单…"
+          }
+        }
+      }
+    },
+    "poll.retryCreate.confirmTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this poll again?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新发送这个投票？"
+          }
+        }
+      }
+    },
+    "poll.retryCreate.confirmMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll retry with the same question, options and deadline. It won't create a second poll."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将使用相同的问题、选项和截止时间重试，不会重复创建投票。"
+          }
+        }
+      }
+    },
+    "poll.retryCreate.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新发送"
+          }
+        }
+      }
+    },
+    "clubChannels.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading club channels…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载俱乐部频道…"
+          }
+        }
+      }
+    },
+    "topic.sessionSelection.anyTime %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play any time · until %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时可玩 · 至 %@"
+          }
+        }
+      }
+    },
+    "official.list.clearSearch": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear search"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除搜索"
+          }
+        }
+      }
+    },
+    "searchMap.clearFilters": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选"
+          }
+        }
+      }
+    },
+    "searchMap.filteredEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing here matches your filters. Clear them to see everything in this area."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前筛选条件下没有结果，清除筛选后可查看这一带的全部内容。"
+          }
+        }
+      }
+    },
+    "playkit.timedRound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed challenge · the server calls time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限时挑战 · 到点由服务器判定"
+          }
+        }
+      }
+    },
+    "nativeR2.freeExplore.bundle.store.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作商家"
+          }
+        }
+      }
+    },
+    "ticketPass.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening your pass"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在打开票券"
+          }
+        }
+      }
+    },
+    "im.coopStrip.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooperation invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.direction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invite direction"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请方向"
+          }
+        }
+      }
+    },
+    "im.coopStrip.direction.received": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Received"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到"
+          }
+        }
+      }
+    },
+    "im.coopStrip.direction.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发出"
+          }
+        }
+      }
+    },
+    "im.coopStrip.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载合作邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.empty.received": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invites received yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有收到合作邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.empty.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No invites sent yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有发出的邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.openHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens invite details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开邀请详情"
+          }
+        }
+      }
+    },
+    "im.coopStrip.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled project"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名主题"
+          }
+        }
+      }
+    },
+    "im.coopStrip.partner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作方"
+          }
+        }
+      }
+    },
+    "im.coopStrip.from %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "From %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@"
+          }
+        }
+      }
+    },
+    "im.coopStrip.to %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发给 %@"
+          }
+        }
+      }
+    },
+    "im.coopStrip.respond": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open to respond"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点开处理"
+          }
+        }
+      }
+    },
+    "im.coopStrip.a11y %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooperation invite: %1$@, %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作邀请：%1$@，%2$@"
+          }
+        }
+      }
+    },
+    "im.coopStrip.error.forbidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't view cooperation invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无权限查看合作邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.error.login": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to see cooperation invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后查看合作邀请"
+          }
+        }
+      }
+    },
+    "im.coopStrip.error.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cooperation invites are unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作邀请暂不可用"
+          }
+        }
+      }
+    },
+    "im.coopStrip.error.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load cooperation invites"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作邀请加载失败"
+          }
+        }
+      }
+    },
+    "topic.detail.backHome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to home"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回首页"
           }
         }
       }

@@ -57,14 +57,28 @@ import SwiftUI
     @StateObject private var navigation: NativeFriendHomeNavigation
     @State private var selected: NativeFriendChannelMember?
     @State private var message = ""
+    @Environment(\.dismiss) private var dismiss
     init(source: NativeFriendChannelSourceFlow) { self.source = source; _navigation = StateObject(wrappedValue: NativeFriendHomeNavigation(source.friend)) }
     private var friend: NativeFriendFlow { navigation.flow }
     var body: some View {
         List {
             Section {
-                if source.busy || friend.busy { CYLoadingState() }
-                if source.unavailable { Text("d7.channelMembers.loadFailure") }
-                if !source.isCurrent { Text("d7.friendInvite.expired") }
+                if (source.busy || friend.busy) && source.members.isEmpty {
+                    CYSkeleton(variant: .row, label: "cy.state.loading")
+                        .listRowBackground(Color.clear)
+                } else if source.busy || friend.busy { CYLoadingState() }
+                if source.unavailable && source.isCurrent {
+                    CYStateLayout(kind: .failure, title: Text("d7.channelMembers.loadFailure"),
+                                  primary: (title: "action.retry", action: { Task { await source.refresh() } }),
+                                  primaryIdentifier: "friend.channelSource.retry")
+                        .listRowBackground(Color.clear)
+                }
+                if !source.isCurrent {
+                    CYStateLayout(kind: .generic, title: Text("d7.friendInvite.expired"),
+                                  primary: (title: "action.back", action: { dismiss() }),
+                                  primaryIdentifier: "friend.channelSource.back")
+                        .listRowBackground(Color.clear)
+                }
                 if friend.pending != nil {
                     Text("friend.unknown", tableName: "NativeFriend")
                     Button { Task { await source.recover() } } label: { Text("friend.recover", tableName: "NativeFriend") }.disabled(!friend.canRecover || !source.isCurrent)
