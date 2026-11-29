@@ -690,6 +690,13 @@ Fetched; `origin/mp/r3-activity` (2589e7c87) is current and `origin/ui/combined-
 | k60-states #215: 套票取消 (`subpackagePass` cancel reservation) | `App/BundleCancelView.swift` `.failed` | states idle → quoting → confirm → cancelling → cancelled / failed / awaiting server ✓ | The failure state had only 返回; it now also offers 重试 / Retry (id `bundle.cancel.retry`), which re-runs the cancel quote (`FreeExploreCancelModel.requestQuote` accepts `.failed`; nothing is cancelled until the player confirms again). The `quoting` / `cancelling` spinners are write progress after a tap with their own words (P10), kept. View is still unmounted (header note). Level C; unbuilt here |
 | k60-states #217: 套票换商家 (MP `subpackageMember/free-explore` wxml:12 refresh) | `App/BundleExitSwapView.swift` `unitsState` | MP loading → 这笔订单没有套票权益 → entitlement rows → merchant targets ✓ | P42: first load is a `.ticket` `CYSkeleton` (`.listRowBackground(Color.clear)`, id `bundle.exit.loading` kept) instead of a centred spinner; the words 正在读取权益… / "Loading your passes…" move from inline `PlayerCapabilityCopy.text` to catalog key `activityR3.bundle.exit.loading`. Level C; unbuilt here |
 
+## Seventy-ninth session (11-29 hourly, k60-states #166 i18n rest)
+Fetched; `origin/mp/r3-activity` (a837898ea) current, `origin/ui/combined-r7` already merged (up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` unchanged since 2996c619e: #219–#222 stay with the B lane (not started on its branch yet, so A does not take them). Not done rows are blocked or documented keeps. Area re-scan for first-load centred spinners found none left in this area (`OfficialRouteViews` list/detail spinners are `subpackageRoam`, listed under For other lanes). So this run takes the open ⚠ half of k60-states #166: the registration sheet's inline zh/en strings.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #166 rest: `pages/activity/baoming` inline copy (⚠ 32 `copy.t(zh, en)`) | `App/RegistrationSheetView.swift` (`RegistrationSheetView`, `RegistrationAmountRow`); 25 new catalog keys `registration.sheet.*` (en + zh-Hans) in `Resources/Localizable.xcstrings` | sections and order unchanged ✓ | All 32 inline `copy.t` / `CoreLoopCopy(locale:).t` literals (section headers 活动信息 / 参与人信息 / 费用明细, 免费 / 价格待定, the block reasons, footnote reasons, submit labels, footer price notices, 重新获取价格, the venue map hint) now come from the string catalog via `appLocalized(_:locale:)`; same zh and en words, so the sweep reads the same. Three now-unused `CoreLoopCopy` locals removed; server-message `copy.tr(...)` passthroughs unchanged. Level B; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -706,6 +713,7 @@ Fetched; `origin/mp/r3-activity` (2589e7c87) is current and `origin/ui/combined-
 
 ## For other lanes
 - en-layout: ADA glossary — Square tab/page title reads "Square" in en but 动态 in zh (`square.xcx.navTitle`); ADA suggests "Posts". Many UI tests pin "Square", so rename together.
+- mp-roam: `App/OfficialRouteViews.swift:21,95` (`subpackageRoam` official routes list/detail) first loads are still centred `ProgressView`s; the comment says the MP draws cy-skeleton feed-card ×3 (P42 → `CYSkeleton(.card)` / `.detail`).
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates

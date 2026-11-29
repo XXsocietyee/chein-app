@@ -410,7 +410,6 @@ struct RegistrationSheetView: View {
     /// out of this card into 票种 / 费用明细, so the card only answers which activity this is.
     private var activitySection: some View {
         let checkout = RegistrationCheckoutFacts(activity: flow.activity, ticket: flow.selectedTicket)
-        let copy = CoreLoopCopy(locale: locale)
         let summary = flow.activity.summary
         let name = summary.name.trimmingCharacters(in: .whitespacesAndNewlines)
         let start = summary.startDate.flatMap { $0.isEmpty ? nil : $0 }
@@ -448,7 +447,7 @@ struct RegistrationSheetView: View {
                                     .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                             }
                             .buttonStyle(.borderless)
-                            .accessibilityHint(Text(verbatim: copy.t("在地图中打开", "Opens in Maps")))
+                            .accessibilityHint(Text(verbatim: appLocalized("registration.sheet.opensInMaps", locale: locale)))
                             .accessibilityIdentifier("registration.activity.venue")
                         } else {
                             Label {
@@ -464,7 +463,7 @@ struct RegistrationSheetView: View {
             }
             .cyDomainCard(radius: CYRadius.lg, padding: 0)
             .listRowInsets(EdgeInsets(top: CYSpacing.xs, leading: 0, bottom: CYSpacing.xs, trailing: 0)).listRowBackground(Color.clear)
-        } header: { E1IconHeader(systemImage: "calendar", title: copy.t("活动信息", "Activity")) }
+        } header: { E1IconHeader(systemImage: "calendar", title: appLocalized("registration.sheet.activityHeader", locale: locale)) }
     }
     /// Apple Maps link for the venue: the activity's coordinate when valid, else an address search (MP `openAddress`).
     private func venueMapURL(_ venue: String) -> URL? {
@@ -478,16 +477,15 @@ struct RegistrationSheetView: View {
         return parts?.url
     }
     private func ticketPriceText(_ price: Decimal?) -> String {
-        let copy = CoreLoopCopy(locale: locale)
-        guard let price, !price.isNaN, price >= .zero else { return copy.t("价格待定", "Price to be confirmed") }
-        if price == .zero { return copy.t("免费", "Free") }
+        guard let price, !price.isNaN, price >= .zero else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
+        if price == .zero { return appLocalized("registration.sheet.free", locale: locale) }
         return RegistrationUIMoney.display(price, locale: locale, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
-            ?? copy.t("价格待定", "Price to be confirmed")
+            ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
     private func gatedPayAmount(_ amount: Decimal?) -> String {
         guard let amount else { return "—" }
         if amount > .zero, !paymentsOpen { return "—" }
-        if amount == .zero { return CoreLoopCopy(locale: locale).t("免费", "Free") }
+        if amount == .zero { return appLocalized("registration.sheet.free", locale: locale) }
         return RegistrationUIMoney.display(amount, locale: locale) ?? "—"
     }
     /// R10-PC-C-N8: confirm, 本单不可退 and 退出候补 are system dialogs (MP uses `wx.showModal`, a native alert).
@@ -638,19 +636,19 @@ struct RegistrationSheetView: View {
         if let notice = flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness) { return footerNoticeText(notice, copy) }
         guard let block = flow.confirmationBlock else { return nil }
         switch block {
-        case .missingConsent: return copy.t("请先勾选上方的确认项", "Tick the confirmation above to continue")
-        case .invalidForm: return copy.t("请先补全参与人信息", "Complete the participant details to continue")
-        case .soldOut: return copy.t("该票种已售罄", "This ticket is sold out")
-        case .signupClosed: return copy.t("报名已截止", "Registration is closed")
-        case .quoteUnavailable: return copy.t("正在核对价格…", "Checking the price…")
+        case .missingConsent: return appLocalized("registration.sheet.block.missingConsent", locale: locale)
+        case .invalidForm: return appLocalized("registration.sheet.block.invalidForm", locale: locale)
+        case .soldOut: return appLocalized("registration.sheet.block.soldOut", locale: locale)
+        case .signupClosed: return appLocalized("registration.sheet.signupClosed", locale: locale)
+        case .quoteUnavailable: return appLocalized("registration.sheet.checkingPrice", locale: locale)
         // fix/1128-cn-pay P0-1: shown only while the payment switch is off.
-        case .paymentRequired: return copy.t("暂不支持在线支付，请稍后再试", "Online payment isn't available right now. Try again later.")
-        case .intentAlreadySubmitted: return copy.t("已提交报名", "Already submitted")
+        case .paymentRequired: return appLocalized("registration.sheet.block.paymentRequired", locale: locale)
+        case .intentAlreadySubmitted: return appLocalized("registration.sheet.block.alreadySubmitted", locale: locale)
         // R7-PC-C2-1: MP baoming.js:1717 toast('请选择儿童年龄').
-        case .childAgeRequired: return copy.t("请选择儿童年龄", "Choose the child's age")
+        case .childAgeRequired: return appLocalized("registration.sheet.block.childAge", locale: locale)
         // R11-PC-C-5: MP baoming.js:1425 paymentChannelState 'unavailable'.
-        case .paymentChannelUnavailable: return copy.t("支付通道未就绪", "The payment channel isn't ready")
-        default: return copy.t("暂时无法继续", "Not available right now")
+        case .paymentChannelUnavailable: return appLocalized("registration.sheet.block.channelUnavailable", locale: locale)
+        default: return appLocalized("registration.sheet.block.other", locale: locale)
         }
     }
     /// mp-activity r3 (MP baoming.wxml bmbottom cy-btn): when nothing blocks, the button says what it will do —
@@ -666,8 +664,8 @@ struct RegistrationSheetView: View {
             quotePayAmount: quote?.payAmount,
             paymentsOpen: paymentsOpen
         ) {
-        case .confirmSignup: return copy.t("确认报名", "Confirm registration")
-        case .confirmPriceAndPay: return copy.t("确认价格并付款", "Confirm price and pay")
+        case .confirmSignup: return appLocalized("registration.sheet.submit.confirmSignup", locale: locale)
+        case .confirmPriceAndPay: return appLocalized("registration.sheet.submit.confirmPriceAndPay", locale: locale)
         case .pay:
             guard let amount = quote?.payAmount else { return nil }
             return payWithLabel(amount: amount, currency: quote?.currency)
@@ -694,20 +692,20 @@ struct RegistrationSheetView: View {
         if flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness) != nil { return blockReason(copy) }
         // MP baoming.wxml:329 reasons sit above the disabled button. They are not the button title.
         switch RegistrationCheckoutPayUX.footnote(flow.confirmationBlock) {
-        case .sharingConsent: return copy.t("请先勾选信息共享同意", "Turn on sharing consent first")
-        case .chooseParticipant: return copy.t("请选择参与人信息", "Choose a participant")
-        case .signupClosed: return copy.t("报名已截止", "Registration is closed")
+        case .sharingConsent: return appLocalized("registration.sheet.footnote.sharingConsent", locale: locale)
+        case .chooseParticipant: return appLocalized("registration.sheet.footnote.chooseParticipant", locale: locale)
+        case .signupClosed: return appLocalized("registration.sheet.signupClosed", locale: locale)
         case .blockReason, nil: return blockReason(copy)
         }
     }
     private func footerNoticeText(_ notice: RegistrationCheckoutFooterNotice, _ copy: CoreLoopCopy) -> String {
         switch notice {
-        case .checkingPrice: return copy.t("正在核对价格…", "Checking the price…")
+        case .checkingPrice: return appLocalized("registration.sheet.checkingPrice", locale: locale)
         case .priceRefused(let message?): return copy.tr(message)
-        case .priceRefused(.none): return copy.t("暂时无法获取价格，请重试", "Couldn't get the price. Try again")
-        case .priceNeeded: return copy.t("请重新获取价格后继续", "Get the price again to continue")
-        case .consentBeforePrice: return copy.t("请先同意报名告知，再获取价格", "Agree to the registration notice, then get the price")
-        case .paymentUnavailable(let message): return message.map { copy.tr($0) } ?? copy.t("支付服务暂不可用", "Payment service unavailable")
+        case .priceRefused(.none): return appLocalized("registration.sheet.notice.priceRefused", locale: locale)
+        case .priceNeeded: return appLocalized("registration.sheet.notice.priceNeeded", locale: locale)
+        case .consentBeforePrice: return appLocalized("registration.sheet.notice.consentBeforePrice", locale: locale)
+        case .paymentUnavailable(let message): return message.map { copy.tr($0) } ?? appLocalized("registration.sheet.notice.paymentUnavailable", locale: locale)
         }
     }
     @State private var blockedTaps = 0
@@ -744,7 +742,7 @@ struct RegistrationSheetView: View {
                             .accessibilityIdentifier("registration.form.blockReason")
                     }
                     if flow.checkoutFooterNotice(paymentReadiness: effectivePaymentReadiness)?.offersQuoteRetry == true {
-                        CYPillButton(verbatim: copy.t("重新获取价格", "Get the price again"), style: .secondary, compact: true) {
+                        CYPillButton(verbatim: appLocalized("registration.sheet.refetchPrice", locale: locale), style: .secondary, compact: true) {
                             Task { await flow.requestQuote() }
                         }
                         .disabled(!flow.canEdit || flow.isQuoting)
@@ -845,7 +843,7 @@ struct RegistrationSheetView: View {
                     Text("registration.form.phoneHint").cyText(.meta).foregroundStyle(CYColor.dangerText)
                 }
             }
-        } header: { E1IconHeader(systemImage: "person.crop.circle", title: CoreLoopCopy(locale: locale).t("参与人信息", "Participant")) }
+        } header: { E1IconHeader(systemImage: "person.crop.circle", title: appLocalized("registration.sheet.participantHeader", locale: locale)) }
         .disabled(!flow.canEdit)
     }
     /// The saved participant the draft still holds (name and phone unchanged); nil while the player types their own.
@@ -1210,7 +1208,7 @@ struct RegistrationSheetView: View {
             CYPillButton("registration.form.refreshQuote", style: .secondary) { Task { await flow.requestQuote() } }
                 .disabled(!flow.quoteEnabled || !flow.canEdit || flow.isQuoting)
                 .accessibilityIdentifier("registration.form.refreshQuote")
-        } header: { E1IconHeader(systemImage: "yensign.circle", title: CoreLoopCopy(locale: locale).t("费用明细", "Price details")) }
+        } header: { E1IconHeader(systemImage: "yensign.circle", title: appLocalized("registration.sheet.priceDetailsHeader", locale: locale)) }
     }
     private static func positive(_ amount: Decimal?) -> Bool { (amount ?? .zero) > .zero }
     private func showsPointsRow(_ quote: RegistrationQuote) -> Bool {
@@ -1324,11 +1322,10 @@ private struct RegistrationAmountRow: View {
         }
     }
     private var listedText: String {
-        let copy = CoreLoopCopy(locale: locale)
-        guard let amount, !amount.isNaN, amount >= .zero else { return copy.t("价格待定", "Price to be confirmed") }
-        if amount == .zero { return copy.t("免费", "Free") }
+        guard let amount, !amount.isNaN, amount >= .zero else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
+        if amount == .zero { return appLocalized("registration.sheet.free", locale: locale) }
         return RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode)
-            ?? copy.t("价格待定", "Price to be confirmed")
+            ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
 }
 
