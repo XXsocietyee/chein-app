@@ -1184,6 +1184,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Re-scan: the merge touched no roam view. Chinese `Text` literals left in roam files (`附近活动 · %@`, `%lld 支队伍在线`, `队长 %@` in `App/MPGap/PlayRoam/*`) are catalog keys with en + zh-Hans; no change needed.
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
+## Round 3 continue (116) — merge `ui/combined-r7`; k60 batch 21 #551 already closed; A half done
+
+- Base `origin/mp/r3-roam` (682998594) + merged `ui/combined-r7` (1748c70aa; mp-states receipt conflict taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. B lane head aa8d71bbf (B half done).
+- `mp/r3-k60-states` batch 21 (cf5666d2a) still lists #551 (`NearbyTeamMapViews:297` recruiting empty has no action) → roam. Answer for k60-states: closed in continue 108 by MP ruling. `subpackageRoam/my-teams` shows the recruiting empty as one `mt-state` line, with no 发起组队 (9-08 ruling: no start entry on the map page). The next step is the 去地图找队伍 action right above it (`nearby.mine.findOnMap`). Re-checked on combined 1748c70aa: unchanged and correct. **no change needed**
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
