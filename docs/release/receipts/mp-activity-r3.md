@@ -523,7 +523,7 @@ Merged `origin/ui/combined-r7` (6498c4026, clean). Latest sweep is still 6778563
 | same, wxml:73 活动信息加载失败 (page error, auto-back on first load) | `App/RegistrationSheetView.swift` via `SessionRegistrationSheet` | kept | The native sheet is only presented from a loaded activity detail (`ActivityDetailView.swift:321`, `RegistrationUIFlow.activity` is a `let`), so it has no first-load moment to fail; the detail page owns its own load failure. Documented keep |
 
 ## Fifty-ninth session (11-29 hourly)
-Merged `origin/ui/combined-r7` (clean). Sweep beb1e5567 (00:14) `mp-activity/sheet-zh-Hans.jpg` checked: Square (varied people, relative times), baoming (支付方式 row, method-labelled disabled button, consent footnote, cover) and the pass market are clean; the 00:30 notes have no mp-activity finding. No `cursor-k60-a*` lane-layout rows exist. Not done rows are blocked or documented keeps, so this session takes the coop invite send-result titles from the fifty-eighth session.
+Rebased onto the other run's 58b commits and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: key union of both sides). Sweep beb1e5567 (00:14) `mp-activity/sheet-zh-Hans.jpg` checked: Square (varied people, relative times), baoming (支付方式 row, method-labelled disabled button, consent footnote, cover) and the pass market are clean; the 00:30 notes have no mp-activity finding. No `cursor-k60-a*` lane-layout rows exist. Not done rows are blocked or documented keeps, so this session takes the coop invite send-result titles from the fifty-eighth session.
 
 | MP page | Native view | MP sections | Change |
 |---|---|---|---|
