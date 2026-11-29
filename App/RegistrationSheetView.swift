@@ -812,6 +812,7 @@ struct RegistrationSheetView: View {
                     RegistrationChoiceRow(title: "registration.form.savedParticipant", value: participantRowValue,
                                           detail: selectedParticipantRow.map { Self.maskedPhone($0.mobilePhone) })
                 }
+                .tint(.primary)
                 .disabled(!flow.canEdit)
                 .accessibilityIdentifier("registration.form.participantPicker")
                 if flow.participantsStale {
@@ -940,6 +941,7 @@ struct RegistrationSheetView: View {
                             }
                         } label: { Text(verbatim: ticket.name).foregroundStyle(.primary) }
                     }
+                    .tint(.primary)
                     .disabled(!flow.canEdit)
                     .accessibilityHint(Text("registration.form.ticket"))
                     .accessibilityIdentifier("registration.form.ticketPicker")
@@ -1273,6 +1275,7 @@ struct RegistrationSheetView: View {
 }
 
 /// R10-PC-C-N8: a system list row with a trailing checkmark for the picked value.
+/// Hosted in a `Button`, where `.primary` / `.secondary` resolve to the tint: explicit `Color` keeps the title black, the checkmark tinted.
 private struct RegistrationPickerRow: View {
     let title: String
     let subtitle: String?
@@ -1280,8 +1283,8 @@ private struct RegistrationPickerRow: View {
     var body: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: title).foregroundStyle(.primary)
-                if let subtitle, !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary) }
+                Text(verbatim: title).foregroundStyle(Color.primary)
+                if let subtitle, !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(Color.secondary) }
             }
             Spacer()
             if selected { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
@@ -1672,6 +1675,7 @@ private struct RegistrationPlayerSheetHeader: ViewModifier {
 }
 
 /// One list row for a choice made in a sheet: title leading, current value trailing, disclosure chevron.
+/// Callers wrap it in a `Button` tinted `.primary`, so the title reads as a Settings row, not a blue link.
 private struct RegistrationChoiceRow: View {
     let title: LocalizedStringKey
     let value: String
