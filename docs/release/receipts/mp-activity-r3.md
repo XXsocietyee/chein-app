@@ -660,6 +660,7 @@ Rebased onto `origin/mp/r3-activity` (c679dbfc9; already contains `origin/ui/com
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · official + coop contract suites OK (46)
 - Seventy-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0 · activity design + list scope suites OK
 - Sixty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_w2_07_guide_parity` + `test_pages_activity_baoming_baoming` OK
 - Sixty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0 · composer item: same gates, `check_en_strings` blocking 0 (problems 3010, non-blocking), appsec + square parity suites OK
