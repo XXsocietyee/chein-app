@@ -900,6 +900,13 @@ Merged `origin/ui/combined-r7` (clean, 49 files: K60 journey narrative / play pr
 
 Note (run 89): a plain `git rebase` onto this branch after merging `ui/combined-r7` replayed the 20 merged combined commits as new commits (same content; `git diff origin/ui/combined-r7` shows only this lane's files). Later runs: use `git rebase --rebase-merges` or `git merge` when catching up with another run of this lane.
 
+### Run 90 (2026-11-29)
+Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combined; 17 new keys: `a11y.label.moreFor %@`, registration price TBC, story-template states, workshop professional loading: all resolve and read fine). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Catalog-wide punctuation scan (`...`, double spaces, space before punctuation): no player hit. Then the developer-jargon scan over the account-deletion screen.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 249 | `pages/deregister` impact list, request result and completion states (MP order unchanged) → `App/AccountDeregistrationImpactSection.swift:9-12,37,52-59`, `App/AccountComplianceViews.swift:315,487-502,535,614,644` (`Resources/AccountDeregistrationPresentation.xcstrings`) | Engineering text on a screen App Review opens: "The original result remains UNKNOWN. Check it read-only, without resending or treating current PENDING status as an original receipt.", "Unconfirmed coverage:", "Impact version:", "Original season participation source is not enabled", "not zero rewards", "The server confirmed that account deletion is complete." | 21 en values in plain words, e.g. "The result of your request isn’t known yet. You can check its status; it won’t be sent again.", "Not yet checked:", "List version:", "Request ID:", "Your account has been deleted.", "Your deletion request was withdrawn."; the deletion / closure term is kept as is (Not done decision below). No pins (UI tests check identifiers). zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
