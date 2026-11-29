@@ -88385,7 +88385,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some layers failed; current cursor and loaded items are retained."
+            "value": "Some map layers didn't load. What's already on the map stays."
           }
         },
         "zh-Hans": {
@@ -368596,7 +368596,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Max characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
@@ -368885,7 +368885,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tries limit (1–10)"
+            "value": "Attempt limit (1–10)"
           }
         },
         "zh-Hans": {
@@ -369378,7 +369378,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
