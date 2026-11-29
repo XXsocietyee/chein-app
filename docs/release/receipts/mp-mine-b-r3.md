@@ -296,3 +296,16 @@ No test pins these spinners (`grep` over `Tests`, `tools`). Compile check: only 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
 
 **Half done** (B half of k60 batch 8: #252, #264, #267; #209 closed; A's #249 compile break fixed). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 23 (11-29, hourly): kit label init for #209 / #249
+
+Merged `origin/mp/r3-mine` (A continue 85, `f5379328f`, fast-forward) and `origin/ui/combined-r7` (`8ec130e67`, Core suite green; clean merge). Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` still batch 9 (`9e474445b`); no new `→ mine` row. Combined now carries `CYSkeleton(variant:labelText:)` (`App/DesignSystem/CYSkeleton.swift:33`), which run 22 had worked around.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #209 收益概览 (follow-up) | (wallet earnings) | `App/WalletEarningsOverview.swift:63` | C | **Fixed.** `CYSkeleton(.merchantMetric)` + outer `.accessibilityLabel(…)` → the kit form k60 asked for, `CYSkeleton(variant: .merchantMetric, labelText: Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))`; id kept. |
+| #249 我的 identity card (follow-up) | `pages/member/index` | `App/MemberHomeHeader.swift:248` | B | **Fixed.** Same change: `CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))`; id kept. |
+
+Same words and ids, so VoiceOver reads the same; no test pins either line. `check_wallet_earnings_overview.py` has 2 failures that are pre-existing and unrelated (`WalletProductsView` `model.loading = true` token; `CoopFinanceSummarySection` digest), identical with this change stashed.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. **Half done** (B half has no open row). A receipt row P2-5c stays blocked (backend + legal).
