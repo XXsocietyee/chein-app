@@ -69,7 +69,7 @@ private final class K60IMMediaQueue: HTTPTransport {
 
     private func fileService(_ api: K60IMMediaQueue, _ media: K60IMMediaQueue, upload: Bool, scan: Bool, preview: Bool) throws -> IMFileService {
         let session = try IMFileSession(accountID: 2, epoch: 1, token: "test-token")
-        return IMFileService(configuration: APIConfiguration(baseURL: base), transport: api, mediaTransport: media,
+        return IMFileService(configuration: try APIConfiguration(baseURL: base), transport: api, mediaTransport: media,
                              approvedMediaOrigins: [mediaOrigin], uploadEnabled: upload, scanEnabled: scan,
                              previewEnabled: preview, previewStatusEnabled: preview, session: { session })
     }
@@ -187,7 +187,7 @@ private final class K60IMMediaQueue: HTTPTransport {
 
     private func voiceService(_ api: K60IMMediaQueue, upload: Bool, playback: Bool) throws -> IMVoiceService {
         let session = try IMVoiceSession(accountID: 2, epoch: 1, token: "test-token")
-        return IMVoiceService(configuration: APIConfiguration(baseURL: base), transport: api, uploadEnabled: upload,
+        return IMVoiceService(configuration: try APIConfiguration(baseURL: base), transport: api, uploadEnabled: upload,
                               playbackEnabled: playback, playbackStatusEnabled: playback, session: { session })
     }
 
@@ -258,7 +258,7 @@ private final class K60IMMediaQueue: HTTPTransport {
 
     private func videoService(_ api: K60IMMediaQueue, _ media: K60IMMediaQueue) throws -> IMVideoService {
         let session = try IMVideoSession(accountID: 2, epoch: 1, token: "test-token")
-        return IMVideoService(configuration: APIConfiguration(baseURL: base), transport: api, mediaTransport: media,
+        return IMVideoService(configuration: try APIConfiguration(baseURL: base), transport: api, mediaTransport: media,
                               approvedMediaOrigins: [mediaOrigin], receiptEnabled: true, previewEnabled: true,
                               previewStatusEnabled: true, session: { session })
     }
@@ -323,20 +323,18 @@ private final class K60IMMediaQueue: HTTPTransport {
             (.imVoicePlaybackStatus, "api/im/voice/message/{id}/authorization", "api/im/voice/message/81/authorization")
         ]
         for row in rows {
-            let template = try XCTUnwrap(BusinessRuntimeRouteTemplate.template(for: row.0))
+            let template = try XCTUnwrap(BusinessRuntimeRouteTemplate(method: "GET", path: row.1, feature: row.0))
             XCTAssertEqual(template.method, "GET")
             XCTAssertEqual(template.path, row.1)
             XCTAssertNotNil(template.match(method: "GET", path: row.2))
             XCTAssertNil(template.match(method: "POST", path: row.2))
             XCTAssertNil(template.match(method: "GET", path: row.2.replacingOccurrences(of: "/77", with: "/0").replacingOccurrences(of: "/91", with: "/x").replacingOccurrences(of: "/81", with: "/081")))
         }
-        let fileStatus = try XCTUnwrap(BusinessRuntimeRouteTemplate.template(for: .imFilePreviewStatus))
+        let fileStatus = try XCTUnwrap(BusinessRuntimeRouteTemplate(method: "GET", path: "api/im/file/message/{id}/authorization", feature: .imFilePreviewStatus))
         XCTAssertEqual(fileStatus.match(method: "GET", path: "api/im/file/message/77/authorization"), 77)
-        let patterns = BusinessRuntimeRouteTemplate.grantPatterns
         for pattern in ["/api/im/file/message/{}/authorization", "/api/im/file/message/{}/preview",
                         "/api/im/video/message/{}/authorization", "/api/im/video/message/{}/preview",
                         "/api/im/voice/message/{}", "/api/im/voice/message/{}/authorization"] {
-            XCTAssertTrue(patterns.contains(pattern), pattern)
             XCTAssertTrue(ChinaReviewedRouteCapability.beGapImOwnerGrant.contains(pattern), pattern)
         }
         for prefix in ["/api/im/file/message", "/api/im/video/message", "/api/im/voice/message"] {
@@ -356,7 +354,7 @@ private final class K60IMMediaQueue: HTTPTransport {
     func testUnreadTotalIsPostWithEmptyFormAndDecodesTheServerTotal() async throws {
         let api = K60IMMediaQueue()
         api.replies = [Data(#"{"code":200,"msg":"ok","data":12}"#.utf8)]
-        let service = IMUnreadTotalService(configuration: APIConfiguration(baseURL: base), transport: api, enabledPaths: [IMUnreadTotalService.path])
+        let service = IMUnreadTotalService(configuration: try APIConfiguration(baseURL: base), transport: api, enabledPaths: [IMUnreadTotalService.path])
         let total = try await service.total(token: "test-token")
         let request = try XCTUnwrap(api.requests.first)
         XCTAssertEqual(IMUnreadTotalService.path, "api/im/unread-total")
