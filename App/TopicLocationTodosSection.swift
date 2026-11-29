@@ -153,7 +153,10 @@ import QuestifyCore
                     Text(W8Text.t("待复核", "To review")).font(.caption).foregroundStyle(.secondary)
                 }
             }
-            if let mapped { Text(mapped.node.place).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+            if let mapped {
+                Text(mapped.node.place).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(TopicLocationTodos.statusText(row.status)).font(.subheadline)
                 .foregroundStyle(row.blocking ? CYColor.dangerText : Color.secondary)
             // MP b4-u02-03: each row is name + current address + status, then its actions (no extra lines).

@@ -521,7 +521,7 @@ struct PlayCloseResultSheet: View {
                         .frame(maxWidth: 240, maxHeight: 240)
                         .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("我的签到码", "My check-in code", locale)))
                 } else if busy || !loaded {
-                    ProgressView { Text(verbatim: PlayCloseCopy.text("正在加载…", "Loading…", locale)) }
+                    ProgressView { Text(verbatim: PlayCloseCopy.text("加载中…", "Loading…", locale)) }
                 } else {
                     Button { claimCode() } label: {
                         Text(verbatim: PlayCloseCopy.text("加载失败 · 轻点重试", "Didn't load · Tap to retry", locale))

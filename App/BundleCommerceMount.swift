@@ -111,7 +111,7 @@ enum BundleCommerceCopy {
 
     static func headline(_ phase: BundleCommercePhase, _ locale: Locale) -> String {
         switch phase {
-        case .loading: return ChannelCopy.text("正在读取", "Loading", locale: locale)
+        case .loading: return ChannelCopy.text("加载中", "Loading", locale: locale)
         case .empty: return ChannelCopy.text("没有可显示的内容", "Nothing to show", locale: locale)
         case .error: return ChannelCopy.text("读取失败", "Couldn't load this", locale: locale)
         case .permission: return ChannelCopy.text("没有读取权限", "Read permission is required", locale: locale)
