@@ -489,6 +489,7 @@ private struct ParticipationCoverPlaceholder: View {
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
+    @Environment(\.dismiss) private var dismiss
     /// R7-MEM-23-1: nil until the probe answers (row hidden), then the MP `characterEntry`.
     @State private var characterEntry: Bool?
     @State private var detail: ParticipationDetail?
@@ -500,7 +501,7 @@ private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         List {
             if loading { ProgressView("playerJourney.parity.detailLoading") }
-            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }) }
+            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }) }
             if let detail {
                 // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
                 // 我的角色卡, 定向成绩, 核销 stats, template, rules. No 参与日程 block (the date lives in the title row).
