@@ -37,13 +37,13 @@ struct SocialIssueView: View {
             }
         } description: {
             if let rejectedText { Text(verbatim: rejectedText) }
-        } actions: {
+        } actions: { CYStateActions {
             if let retry {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(identifierPrefix + "retry")
             }
-        }.controlSize(.large)
+        } }
     }
 }
 /// Includes the reader instance because its immutable deployment may have changed.

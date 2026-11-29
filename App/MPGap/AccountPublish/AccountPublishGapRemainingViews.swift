@@ -157,10 +157,10 @@ public struct ActivityPublishGapOrganizerAndPOISection: View {
                 if organizerLoadFailed {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(AccountPublishRemainingCopy.organizerLoadFailed), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(LocalizedStringKey(AccountPublishRemainingCopy.retryLoad), action: onRetryOrganizer)
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                 } else if let organizerName, !organizerName.isEmpty {
                     LabeledContent(AccountPublishRemainingCopy.organizerInfoTitle, value: organizerName)
                 }

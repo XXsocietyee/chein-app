@@ -113,10 +113,10 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("messaging.retry") { search() }
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                     .disabled(!model.isCurrent || model.loading || phase != .active)
                 }
             }

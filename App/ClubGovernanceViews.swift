@@ -700,13 +700,13 @@ struct ClubGovernanceReadView: View {
                     Label { Text("club.host.signIn.title").accessibilityIdentifier("club.host.signIn") } icon: {
                         Image(systemName: "person.crop.circle.badge.plus")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if rootTabSwitch.isAvailable {
                         Button { dismissPage(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if operation == .nodeAnswer, let failure, failure != .forbidden, failure != .signedOut {
                 // CLB-topic-story-03: 答案没取到 + 重试, with the server reason when it sent one.
                 ContentUnavailableView {
@@ -717,13 +717,13 @@ struct ClubGovernanceReadView: View {
                     if let message = failure.message {
                         Text(verbatim: message).accessibilityIdentifier("club.story.answer.reason")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if !loading {
                         Button("action.retry") { Task { await load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.gov.refresh")
                     }
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if case .checkin = operation, let failure, failure != .signedOut {
                 // Round 4 (CLB-checkin-detail-03): a failed read clears the snapshot, so the MP full-page states
                 // (核销记录不可见 / the server sentence + 返回 / 核销凭证加载失败 + 重新加载) are drawn here, not the generic block.
@@ -2616,11 +2616,11 @@ struct ClubGovernanceEventView: View {
                     }
                 } description: {
                     Text(LocalizedStringKey(failure.localizationKey))
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await reload() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.refresh")
-                }.controlSize(.large)
+                } }
                     .disabled(loading).listRowBackground(Color.clear)
             } else if let presentation {
                 Picker("club.story.sections", selection: $tab) {

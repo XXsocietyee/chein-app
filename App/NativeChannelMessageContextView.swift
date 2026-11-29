@@ -59,11 +59,11 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
                 stateRow {
                     ContentUnavailableView {
                         Label("d7.channelContext.failed", systemImage: "exclamationmark.bubble")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("messaging.retry") { open() }
                             .buttonStyle(.bordered)
                             .disabled(model.loading || phase != .active)
-                    }.controlSize(.large).listRowBackground(Color.clear)
+                    } }.listRowBackground(Color.clear)
                 }
             }
             if model.loading { stateRow { loading } }

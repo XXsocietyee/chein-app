@@ -157,13 +157,13 @@ private struct OwnerDraftFailureView: View {
     var body: some View {
         ContentUnavailableView {
             Label { Text(LocalizedStringKey(key)).accessibilityIdentifier("ownerDraft.error") } icon: { Image(systemName: "exclamationmark.triangle") }
-        } actions: {
+        } actions: { CYStateActions {
             if let retry {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(retryIdentifier)
             }
-        }.controlSize(.large)
+        } }
     }
 }
 

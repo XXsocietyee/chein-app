@@ -72,14 +72,14 @@ struct PlayIssueView: View {
         } description: {
             if let message = issue.message, !message.isEmpty { Text(verbatim: message) }
             else { Text(LocalizedStringKey(issue.detailKey)) }
-        } actions: {
+        } actions: { CYStateActions {
             if issue.retryable, let retry {
                 Button("play.retry", action: retry)
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("play.retry")
             }
-        }.controlSize(.large)
+        } }
         .frame(maxWidth: .infinity)
         .tint(Theme.Color.accent(in: domain))
     }

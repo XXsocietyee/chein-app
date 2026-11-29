@@ -71,14 +71,14 @@ import SwiftUI
             } else if model.failed {
                 ContentUnavailableView {
                     Label("poll.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(action: reload) {
                         Label { Text(verbatim: "重新读取原投票结果") } icon: { Image(systemName: "arrow.clockwise") }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
                     .accessibilityLabel(Text(verbatim: "重新读取原投票结果"))
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
             if model.loading { loadingBlock("poll.loading") }
         }

@@ -83,10 +83,10 @@ struct ChannelRedeemSheet: View {
                 } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { Task { await redeem() } }
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
         case .pending:
             Text("channelRedeem.pending")
         case .signedOut:

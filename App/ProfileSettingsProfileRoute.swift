@@ -156,9 +156,9 @@ struct ProfileSettingsProfileRoute: Hashable {
             } else {
                 ContentUnavailableView {
                     Label("profile.selfEdit.changed", systemImage: "person.crop.circle.badge.exclamationmark")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.profile.closeChanged")
-                }.controlSize(.large)
+                } }
             }
         }.accessibilityIdentifier("settingsNative.profile.destination")
     }

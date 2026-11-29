@@ -256,14 +256,14 @@ import UIKit
                     }
                 } description: {
                     if !submittedKeyword.isEmpty { Text("homeFeed.emptyHint") }
-                } actions: {
+                } actions: { CYStateActions {
                     // Next step (07:05 sweep): the other 首页 feed tab, the MP's own second tab.
                     Button(kind == .topics ? LocalizedStringKey("homeFeed.empty.seeActivities") : LocalizedStringKey("homeFeed.empty.seeTopics")) {
                         kind = kind == .topics ? .activities : .topics
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("homeFeed.empty.switchKind")
-                }.controlSize(.large)
+                } }
             } else if model.loadingPage {
                 ProgressView("homeFeed.loadingMore")
                     .frame(maxWidth: .infinity)
@@ -473,12 +473,12 @@ import UIKit
             }
         } description: {
             if offline { Text("cy.kit.offline.body") }
-        } actions: {
+        } actions: { CYStateActions {
             // Sweep 15:50: the page's one action reads as the primary (.borderedProminent); size from the state (.large).
             Button("homeFeed.retry", action: action)
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("homeFeed.retry.feed")
-        }.controlSize(.large)
+        } }
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("homeFeed.feedFailed")
     }

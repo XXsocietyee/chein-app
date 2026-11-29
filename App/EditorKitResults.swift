@@ -130,12 +130,12 @@ struct EditorStateView: View {
                     Label { title ?? defaultTitle } icon: { Image(systemName: kind.symbol) }
                 } description: {
                     if let text = message ?? defaultMessage { text }
-                } actions: {
+                } actions: { CYStateActions {
                     if let action {
                         Button(action: action) { actionTitle ?? defaultAction }
                             .buttonStyle(.bordered)
                     }
-                }.controlSize(.large)
+                } }
                 .frame(maxWidth: .infinity)
             }
         }

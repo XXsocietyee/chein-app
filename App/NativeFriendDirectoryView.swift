@@ -67,11 +67,11 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(localized(flow.paginationFailed ? "friendDirectory.retryPage" : "friendDirectory.refresh")) { Task { await flow.retry() } }
                             .buttonStyle(.bordered)
                             .disabled(flow.busy)
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("friendDirectory.issue")
                 }
             }
@@ -328,11 +328,11 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label(localized(issue), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(localized("friendDirectory.refresh")) { Task { await flow.load() } }
                             .buttonStyle(.bordered)
                             .disabled(flow.busy)
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("friendDirectory.detailIssue")
                 }
             }

@@ -40,11 +40,11 @@ import SwiftUI
             if failed {
                 ContentUnavailableView {
                     Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("ncm47.revisions.retry")
-                }.controlSize(.large)
+                } }
                 .disabled(retryBlocked).listRowBackground(Color.clear)
             }
         }

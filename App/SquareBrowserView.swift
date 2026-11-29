@@ -68,11 +68,11 @@ import SwiftUI
                         Label { Text("square.xcx.closedTitle").accessibilityIdentifier("square.communityClosed") } icon: { Image(systemName: "lock") }
                     } description: {
                         Text("square.xcx.closedDetail")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("square.retry")
-                    }.controlSize(.large).listRowBackground(Color.clear)
+                    } }.listRowBackground(Color.clear)
                 }
                 else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
                 else if loadedKey != key { loadingRow }
@@ -206,9 +206,9 @@ import SwiftUI
             Label { Text(squareIssueKey(error)).accessibilityIdentifier("square.error") } icon: { Image(systemName: offline ? "wifi.slash" : "exclamationmark.triangle") }
         } description: {
             if let message { Text(verbatim: message) }
-        } actions: {
+        } actions: { CYStateActions {
             if let retry { Button("square.retry", action: retry).buttonStyle(.bordered).accessibilityIdentifier("square.retry") }
-        }.controlSize(.large)
+        } }
     }
 
     private func feedEmpty(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, messageIdentifier: String) -> some View {
