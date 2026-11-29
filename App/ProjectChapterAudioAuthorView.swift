@@ -27,7 +27,7 @@ import SwiftUI
                 if let review {
                     Section {
                         Text(verbatim: review.audio.filename)
-                        LabeledContent("projectStoryAudio.bytes", value: String(review.audio.bytes.count))
+                        LabeledContent("projectStoryAudio.bytes", value: Int64(review.audio.bytes.count).formatted(.byteCount(style: .file)))
                         Text("projectStoryAudio.inspection")
                         Button { model.upload(review) } label: { Text("projectStoryAudio.upload") }.disabled(!flow.canUpload(review))
                             .accessibilityIdentifier("projectChapterAudio.upload")

@@ -246,6 +246,15 @@ struct RoamExperienceNotice: View {
         if let failureTitle { return failureTitle }
         return "roam.experience.readFailed"
     }
+    /// mp-states r3: a generic read failure while the device has no path reads as offline (MP `cy-offline-banner`
+    /// signal), like `CYErrorState`: `wifi.slash` and 当前离线，联网后再试一次 under the page's own MP title.
+    private var showsOffline: Bool {
+        isGenericFailure && !SharedNetworkReachabilityState.shared.isOnline
+    }
+    private var symbol: String {
+        if showsOffline { return "wifi.slash" }
+        return isGenericFailure ? "exclamationmark.triangle" : "exclamationmark.circle"
+    }
     var body: some View {
         let canRetry = retry != nil && error as? APIError != .unauthorized && error as? APIError != .notConfigured
         var items = [RoamHostedAccessibilityItem(identifier: "roam.experience.error")]
@@ -258,7 +267,11 @@ struct RoamExperienceNotice: View {
         }
         // mp-states r3: the one state pattern — system ContentUnavailableView, one bordered retry.
         return ContentUnavailableView {
-            Label(key, systemImage: isGenericFailure ? "exclamationmark.triangle" : "exclamationmark.circle")
+            Label(key, systemImage: symbol)
+        } description: {
+            if showsOffline {
+                Text("cy.error.offlineDetail")
+            }
         } actions: {
             if canRetry, let retry {
                 Button(action: retry) { Text(retryTitle) }

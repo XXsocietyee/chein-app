@@ -945,6 +945,52 @@ Batch 20 shared-cause check: no new shared cause. The two dead ends (#647, #655)
 inline-`(zh, en)` candidate (i18n lane). Gates on this branch: design consistency PASS (page spinner 0 new, 216 allowed), a11y lint 0 new,
 en strings blocking 0.
 
+## Matrix — batch 21 (re-check of batch 20 hand-offs + next 30 uncovered view files: story audio, games, club parts, bundles, AI safety, location share)
+
+Re-check on `combined-r7` @ `1748c70aa` (by file): **closed** #619 (`SupportTicketReadView:90` `CYSignInRequiredState`, empty states now have
+actions), #623 (`ProjectChapterAudioAuthorView:59` 登录 button), #624 (`ProjectEditDetailForms:268` `CYSignInRequiredState`). **Still open:**
+#616/#635 (`WorkshopCreatorConsentView:45` first-read spinner, `:164` signed-out → changed text), #622 (`ProjectStoryAudioAuthorView:128`),
+#655 (`TemplateSensorDraftConfigurationView:66`), #656 (`TemplateScanResponseEditor:156`) → publish; #647 (`BundleOrderStatusView:106`),
+#661 (`SquarePostLocalMediaPresentation:194`), #507 (`MarketingConsentOfferRow:43`) → activity; #638 (`ClubTopicDetailRows:207`) → club;
+#551 (`NearbyTeamMapViews:297`) → roam.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 666 | 步骤清单 Step checklist (shared NativeR2 component) | `CYStepChecklist` | ✓ | ✓ `:117` mini busy on the running step (P10) | n/a | ✓ result card | n/a | n/a | ⚠ `:343` `done/total` ring count `lineLimit(1)` + `minimumScaleFactor(0.5)` (numeric in a fixed ring; acceptable) | ✓ | ✓ | — |
+| 667 | 位置共享 Personal location share (Settings, public profile) | `PersonalLocationShareHost` | ✓ | via `PersonalLocationShareView` | n/a | ✗ `:336` unavailable `ContentUnavailableView` with no action on a pushed page (Settings → 位置共享, profile → 共享位置) | via root | via host | ✓ | ✓ | ✓ tabled | **→ mine**: F11 one-liner `RouteUnavailableState(identifier: "personalLocationShare.unavailable", title: Text("personalLocationShare.unavailable.title", tableName: "PersonalLocationShare"))` (keep the nav title) |
+| 668 | 故事音频播放 Story audio transport | `NR2StoryAudioTransport` | ✓ | ✓ `:164` determinate playback bar (not a loader) | n/a | via host | n/a | via host | ✓ | ✓ | ✓ | — |
+| 669 | 故事阅读部件 Story reader parts (opener, narration, mini player) | `NR2StoryReaderParts` | ✓ | ✓ `:229` buffering in the 44 pt play button (busy) | n/a | via host | n/a | via host | ⚠ `:201,203,217` mini-player title/subtitle `lineLimit(1)` (mini bar, P21 pattern; acceptable) | ✓ | ✓ | — (story flow on hold) |
+| 670 | 俱乐部打卡轨道 Club check-in rail | `ClubCheckinRailView` | ✓ | via host | ✓ `:21` missing state + 返回 | ✓ error + 重新加载 `:36` | via root | ✓ denied + 返回 | ✓ | ✓ | ✓ | — |
+| 671 | 新游戏表单 Play kit new game forms (reveal, jigsaw) | `PlayKitNewGameForms` | ✓ | ✓ `:57` determinate reveal bar | n/a | via `PlayKitScreen` | via root | via host (F19) | ✓ | ✓ | ✓ | — |
+| 672 | 游戏提示 Game hint sheet | `NativeGameHintSheet` | ✓ | ✓ `:123` sending busy (labelled) | n/a | ✓ message | via root | via host | ✓ | ✓ | ✓ | — |
+| 673 | 频道入群审核 Channel admission governance | `ChannelAdmissionGovernanceView` | ✓ | ✓ `:79` `admission.sending` busy (P10) | n/a | ✓ `:83` message | via root | via host | ✓ `fixedSize` | ✓ | ✓ | — |
+| 674 | 游戏中工具 Play in-play tools (help, chapter picker, menu) | `PlayInPlayTools` | ✓ | ✓ `:77` copying busy | ✓ chapter picker list | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 675 | 官方线路 Official route card / detail | `E1OfficialRouteParts` | ✓ | via `OfficialReadScreen` (F6) | ✓ `:148` 这条线路还没有节点 (MP cy-empty, informational inside a loaded detail) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 676 | 渐进模糊插画 Progressive blur artwork | `QuestifyProgressiveBlurArtwork` | ✓ | ✓ placeholder until loaded | n/a | ✓ `:171` failure keeps the placeholder | n/a | n/a | ✓ | ✓ `:199` black tint over art (scrim on imagery, Reduce Transparency off) | ✓ | — |
+| 677 | 骰子 Dice D20 (game) | `DiceD20View` | ✓ | n/a | n/a | via host | n/a | n/a | ✓ `:33` canvas height (graphic, not text) | ✓ `:118` gold / white face numerals (game art, Level A) | ✓ `DC` verbatim | — |
+| 678 | 定向评分复核 Orienteering score review | `OrientScoreReviewSection` | ✓ | ✓ `:156` submitting busy | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 679 | 俱乐部名册卡 Club roster card | `ClubRosterCardKit` | ✓ | via host | via host | via host | via root | via host | ✓ | ✓ `statusColor` semantic | ✓ | — |
+| 680 | AI 安全预检 AI safety precheck gate | `AISafetyPrecheckGate` | ✓ | ✓ `:85` running row (labelled, in a form section) | n/a | ✓ issue list + report sheet | via root | via host | ✓ | ✓ | ✓ | — |
+| 681 | 旅程反馈 Journey feedback sheet | `JourneyFeedbackSheet` | ✓ | ✓ `:119` sending (labelled, 44 pt) | n/a | ✓ failure footer | via root | via host | ✓ | ✓ | ✓ | — |
+| 682 | 主题线路地图与队伍 Topic route map + teams | `TopicRouteMapAndTeamsSection` (`TopicXcxSections:611`) | ✓ | via topic detail (F26) | ✓ teams hidden when none | via host | via root | via host | ✓ `:80` 220 pt map (not text) | ✓ | ✓ `%lld 人` / `还差 %lld 人` are catalog keys (en "Members: %lld" / "Needs %lld more") | — |
+| 683 | 物件卡分类 / 重命名 Object card category + rename sheets | `ObjectCardCategoryAndRenameSheets` | ✓ | ✓ `:135` save busy in the toolbar | ✓ category list | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 684 | 平台音频 / 外部地图 Platform consumer views | `PlatformConsumerViews` | ✓ | ✓ `:13` `CYSkeleton` | n/a | ✓ state line `platform.audio.<state>` | via root | ✓ gated state | ✓ | ✓ | ✓ | — |
+| 685 | 营销同意原始回执 Marketing consent original receipt | `MarketingConsentOriginalPresentation` | ✓ | via host | ✓ `:56` unconfirmed `CYEmptyState` (informational fact row) | via host | via root | via host (#507) | ✓ | ✓ | ✓ tabled | — |
+| 686 | 找不同 Play compare | `PlayCompareView` | ✓ | via `PlayKitScreen` | ✓ `:54` invalid question line | ✓ `:52` `PlayExperienceIssueView` (F19 sign-in) | via root | ✓ F19 | ✓ | ✓ | ✓ | — |
+| 687 | 套餐下单摘要 Bundle order summary sheet | `BundleOrderSummarySheet` | ✓ | ✓ `:30` paying busy in the Pay button (P10; payment moment → OWNER RULE 3) | n/a | via host | via root | via host (F14) | ✓ | ✓ | ⚠ `:31,33` `copy.t("处理中…", …)` / `copy.t("确认支付", …)` inline | **→ activity** (copy-only): catalog keys |
+| 688 | 我的项目操作状态 My project mutation status | `MyProjectMutationViews` | ✓ | ✓ `:33` `CYSkeleton` while working | n/a | ✓ `:43` failed label | via root | via host | ✓ `fixedSize` | ✓ | ⚠ `W8Text.t("已完成", "Done")` inline | **→ mine** (copy-only): catalog key |
+| 689 | 主理人资质图片 Club host cert images | `ClubHostCertImagesSection` | ✓ | ✓ `:51` uploading (labelled, in place) | ✓ add picker | ✓ `:64` failed count footer | via root | ⚠ `:68` `club.host.cert.signIn` footer text, add button disabled, no 登录 action | ✓ | ✓ | ✓ | **→ club** (low): footer → a `Button("mp.common.signIn")` via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (F21 pattern) |
+| 690 | 游玩空状态卡 Play empty state card | `PlayEmptyStateCard` | ✓ | n/a | ✓ `:31` `ContentUnavailableView` + per-kind action (报名 / 返回 / 去购买) | n/a | via root | ✓ signup kind | ✓ | ✓ | ✓ | — |
+| 691 | 发现模板 部件 Discovery template browser parts | `DiscoveryTemplateBrowserView+Port` | ✓ | ✓ `:72` `CYSkeleton(variant: .card)` | ✓ `:79` 刷新 action | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 692 | 套餐预约时段 Bundle reserve window | `BundleReserveWindowView` | ✓ | via host (F14) | ⚠ `:34` 暂无可预约时段 `ContentUnavailableView` with no action (P41) | via host | via root | via host | ✓ | ✓ | ✓ | **→ activity** (low): add 刷新 / 返回 if the MP empty has one |
+| 693 | 俱乐部原始操作恢复 Club action original recovery | `ClubActionOriginalRecoveryView` | ✓ | ✓ `:53` working busy | n/a | ✓ status text | via root | via host | ✓ `fixedSize` | ✓ `.bar` material | ✓ tabled | — |
+| 694 | 入场码 Play entry code destination | `PlayEntryCodeSection` `PlayEntryCodeDestination` | ✓ | via `VerificationCodeView` | n/a | ✗ `:53` no code factory → `verificationCode.phase.disabled` `ContentUnavailableView` with no action on a pushed page | via root | via host | ✓ | ✓ | ✓ | **→ journey**: F11 one-liner `RouteUnavailableState(identifier: "verificationCode.disabled", title: Text("verificationCode.ticket.title"))` |
+| 695 | 物件卡揭晓 Play object card reveal | `PlayObjectCardRevealView` | ✓ | ✓ `:10` `CYSkeleton` while minting | ✓ `:14` no receipt + detail | ✓ degraded line | via root | via host (F19) | ✓ | ✓ | ✓ | — |
+
+Batch 21 shared-cause check: no new shared cause. Two dead ends (#667 → mine, #694 → journey) are F11 one-liners; #689 is the F21 pattern
+inside a form footer; #687 / #688 are the standing inline-`(zh, en)` candidate (i18n lane). Gates on this branch: design consistency PASS
+(page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -973,6 +1019,13 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 21 done (#666–#695) plus the re-check of batch 20: #619, #623, #624 closed by the area lanes. No new shared cause. New
+  hand-offs: #667 → mine (location share unavailable, F11), #694 → journey (entry code disabled, F11), #689 → club (low, cert sign-in
+  footer), #692 → activity (low), #687 → activity / #688 → mine (copy). Still open: #616/#635 #622 #655 #656 → publish; #647 #661 #507 →
+  activity; #638 → club; #551 → roam.
+- Batch 22: re-check of batch 21 hand-offs, then the next 30 uncovered view files (~503 left, nearly all 0–1 state markers = parts):
+  `NativeChannelNotificationHostEntry`, `NativeAuthorPresentation`, `NativeWebhookOneTimeCredentialView`,
+  `CityArrivalEvidenceRuntimeHostView` …
 - Batch 20 done (#636–#665) plus the re-check of batches 16–19: 14 hand-offs closed by the area lanes, #507 partial. No new
   shared cause. New hand-offs: #647 → activity (bundle order empty dead end), #655 → publish (sensor draft F11), #638 → club (low),
   #656 → publish (low), #661 → activity (copy). Still open: #616/#635 #622 #623 #624 → publish; #619 → mine; #507 → activity (low);

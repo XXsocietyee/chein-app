@@ -559,7 +559,7 @@ private struct SettingsSearchResults: View {
                     HStack {
                         label
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true)
                     }
                 }
                 .foregroundStyle(.primary)
