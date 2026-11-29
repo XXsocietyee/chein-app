@@ -173,7 +173,7 @@ struct RoamFinishReport: Equatable {
     @ViewBuilder private var dateLine: some View {
         if let date = report.recordedAt {
             if Calendar.current.isDateInToday(date) {
-                Text("u10.roamFinish.today \(date.formatted(date: .omitted, time: .shortened))")
+                Text("u10.roamFinish.today \(LocaleDisplay.time(date, locale: locale))")
             } else {
                 Text(date, format: .dateTime.month().day().hour().minute())
             }

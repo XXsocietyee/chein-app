@@ -57,7 +57,7 @@ import SwiftUI
         let progress = row.levelProgress
         VStack(alignment: .leading, spacing: 6) {
             LabeledContent {
-                Text(verbatim: "Lv\(row.level)" + (seasonDelta.map { $0 > 0 ? copy("（本赛季 +\(Int($0))）", " (+\(Int($0)) this season)") : "" } ?? ""))
+                Text(verbatim: CYLevelText.text(row.level) + (seasonDelta.map { $0 > 0 ? copy("（本赛季 +\(Int($0))）", " (+\(Int($0)) this season)") : "" } ?? ""))
             } label: {
                 Text(verbatim: name)
             }
@@ -79,7 +79,7 @@ import SwiftUI
             }
             if let unlock = row.nextUnlock {
                 LabeledContent {
-                    Text(verbatim: (unlock.level.map { "Lv\($0) " } ?? "") + unlock.display(chinese: chinese))
+                    Text(verbatim: (unlock.level.map { CYLevelText.text($0) + " " } ?? "") + unlock.display(chinese: chinese))
                 } label: {
                     Text(verbatim: copy("下一个解锁", "Next unlock"))
                 }

@@ -612,6 +612,7 @@ extension RoamGoalState {
     @State private var period: RoamGoalPeriod.Kind = .month
     @State private var startDate = ""
     @State private var endDate = ""
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool, allowsWrites: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
@@ -631,6 +632,11 @@ extension RoamGoalState {
             return Text(verbatim: "\(progress) / ") + amountText(row.metric, row.target)
         }
         return amountText(row.metric, row.target)
+    }
+    /// a11y-dt r3: VoiceOver read "3 / 5" as "3 slash 5"; spoken "3 of 5 Distinct routes" / "3，共 5 不同路线数".
+    private func goalCountSpoken(_ metric: RoamGoalMetric, progress: Int?, target: Int) -> Text {
+        guard let progress else { return amountText(metric, target) }
+        return Text("a11y.value.ofTotal \(progress) \(target)") + Text(verbatim: " ") + Text(metric.titleKey)
     }
     var body: some View {
         List {
@@ -671,9 +677,13 @@ extension RoamGoalState {
                 ForEach(model.rows) { row in
                     Button { page.read { await model.open(row.id) } } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                            HStack {
+                            // a11y-dt r3: at accessibility sizes the state chip goes under the count instead of squeezing it.
+                            (typeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                                : AnyLayout(HStackLayout())) {
                                 goalCount(row).cyText(.cardTitle).monospacedDigit()
-                                Spacer()
+                                    .accessibilityLabel(goalCountSpoken(row.metric, progress: row.progress, target: row.target))
+                                if !typeSize.isAccessibilitySize { Spacer() }
                                 CYStatusChip(row.state.titleKey, tone: row.state == .achieved ? .success : .neutral)
                             }
                             if let percent = row.knownPercent {
@@ -809,7 +819,9 @@ extension RoamGoalState {
         Section {
             (Text(detail.metric.titleKey) + Text(verbatim: " · ") + Text(detail.state.titleKey)).cyText(.meta).foregroundStyle(.secondary)
             (Text(verbatim: "\(detail.progress ?? 0)").cyText(.dataXL) + Text(verbatim: " / \(detail.target)").cyText(.sheetTitle))
-                .monospacedDigit().accessibilityIdentifier("roam.goals.detail.progress")
+                .monospacedDigit()
+                .accessibilityLabel(goalCountSpoken(detail.metric, progress: detail.progress ?? 0, target: detail.target))
+                .accessibilityIdentifier("roam.goals.detail.progress")
             ProgressView(value: Double(detail.percent), total: 100).accessibilityLabel(Text(detail.metric.titleKey))
             Text("roam.goals.range \(detail.startDate) \(detail.endDateExclusive)").cyText(.meta).foregroundStyle(.secondary)
             Button("roam.goals.collapse") { model.closeDetail() }.accessibilityIdentifier("roam.goals.collapse")

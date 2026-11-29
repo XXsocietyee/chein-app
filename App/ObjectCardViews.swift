@@ -147,7 +147,7 @@ extension EnvironmentValues {
                 } else {
                     ObjectCardDetailView(card: cards[selected.offset], reader: reader, expectedScope: selected.scope, media: effectiveMedia)
                 }
-            } else { Text("objects.sessionChanged") }
+            } else { ObjectSessionChangedState() }
         }
         .onChange(of: scope) { _, _ in pileSelection = nil }
         .onDisappear { model.cancel() }
@@ -170,7 +170,7 @@ extension EnvironmentValues {
     private var shownTitle: String { renamedTitle ?? ObjectCardTitleOverrides.shared.title(for: card) }
     var body: some View {
         List {
-            if reader.scope != expectedScope || !reader.isAuthenticated { Text("objects.sessionChanged") }
+            if reader.scope != expectedScope || !reader.isAuthenticated { ObjectSessionChangedState() }
             else {
                 Section {
                     // N-OCARDS (r10): an image row (drag still turns the frames) and the card's facts as a row below;
@@ -399,5 +399,22 @@ extension ObjectCardCategory {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         titles[id] = trimmed
+    }
+}
+
+/// mp-states r3: the account-changed state of a card / badge detail. "请重新登录后打开此物件" was a bare line with
+/// no way forward; it now offers 登录 (the root sign-in sheet over the page, or the 我的 tab), as every other
+/// signed-out state does. No button when the host has neither, so there is never a dead control.
+@MainActor struct ObjectSessionChangedState: View {
+    var systemImage: String = "person.crop.circle.badge.exclamationmark"
+    var identifier: String = "objects.sessionChanged"
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    private var signIn: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
+    var body: some View {
+        CYEmptyState(systemImage: systemImage, "objects.sessionChanged",
+                     actionTitle: signIn == nil ? nil : "auth.signIn", actionIdentifier: identifier + ".signIn",
+                     actionStyle: .primary, action: signIn)
+            .accessibilityIdentifier(identifier)
     }
 }

@@ -60,6 +60,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
     @State private var teamID: Int64?
     @State private var section = "top"
     @StateObject private var selections = NativeChannelProgressSelectionQueue()
+    @Environment(\.locale) private var locale
     @StateObject private var actions = NativeChannelProgressActionLifetime()
     private var boardTitle: String {
         let trimmed = board.title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -136,7 +137,7 @@ public struct NativeChannelProgressTeamOption: Identifiable, Equatable {
                     }
                 } footer: {
                     if let asOf = page.asOf {
-                        Text("d7.channelProgress.updated \(NativeChannelProgressDateText.text(asOf))", tableName: "NativeChannelProgress")
+                        Text("d7.channelProgress.updated \(NativeChannelProgressDateText.text(asOf, locale: locale))", tableName: "NativeChannelProgress")
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
@@ -349,10 +350,10 @@ private struct NativeChannelProgressMeterSection: View {
 
 /// Server timestamps are ISO 8601; unparseable values are shown as received.
 enum NativeChannelProgressDateText {
-    static func text(_ raw: String) -> String {
+    static func text(_ raw: String, locale: Locale) -> String {
         let fractional = ISO8601DateFormatter()
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         guard let date = ISO8601DateFormatter().date(from: raw) ?? fractional.date(from: raw) else { return raw }
-        return date.formatted(date: .abbreviated, time: .shortened)
+        return LocaleDisplay.dayTime(date, locale: locale)
     }
 }
