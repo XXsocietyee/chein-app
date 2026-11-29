@@ -35,7 +35,10 @@ struct ProjectEditBingoPage: View {
     let editable: Bool
     @State private var editing: Int?
     @ScaledMetric(relativeTo: .headline) private var cellHeight: CGFloat = 88
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3)
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3)
+    }
 
     private var issue: String? {
         guard let key = rules.issueKey, ProjectEditCompletionRules.bingoIssueKeys.contains(key) else { return nil }
