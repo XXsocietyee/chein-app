@@ -85,7 +85,7 @@ import SwiftUI
                         .disabled(!model.canSettle)
                         .accessibilityIdentifier("play.check.settle")
                 }
-                if model.loading { ProgressView() }
+                if model.loading { ProgressView { Text(verbatim: c("Checking the result…", "正在确认结果…")) } }
                 // A failed check still advances: closing never blocks the stop.
                 Button { shown = false } label: { Text(verbatim: c("Close", "关闭")) }
                     .cyText(.label).foregroundStyle(CYColor.textSecondary)
@@ -141,13 +141,21 @@ import SwiftUI
     var body: some View {
         Group {
             if makeClient != nil {
-                if loading { Section { Text(verbatim: CYKitCopy(locale: locale)("Loading…", "加载中…")).foregroundStyle(CYColor.textSecondary) } }
+                if loading {
+                    Section {
+                        CYSkeleton(variant: .row, labelText: Text(verbatim: CYKitCopy(locale: locale)("Loading…", "加载中…")))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("play.prep.loading")
+                    }
+                }
                 else if case .failed = read {
                     Section {
-                        Button { Task { await load() } } label: {
-                            Label { Text(verbatim: CYKitCopy(locale: locale)("Pre-game prep failed to load · tap to retry", "开局前准备加载失败 · 轻点重试")) }
-                                icon: { Image(systemName: "exclamationmark.triangle") }
-                        }.accessibilityIdentifier("play.prep.retry")
+                        CYSectionFailure {
+                            Text(verbatim: CYKitCopy(locale: locale)("Pre-game prep failed to load", "开局前准备加载失败"))
+                        } actions: {
+                            Button { Task { await load() } } label: { Text(verbatim: CYKitCopy(locale: locale)("Retry", "重试")) }
+                                .accessibilityIdentifier("play.prep.retry")
+                        }
                     }
                 } else if case .loaded(let setup) = read {
                     Section {
@@ -399,7 +407,7 @@ import SwiftUI
                     }.disabled(preview.pack.overflow || flow.previewStale || flow.busy).accessibilityIdentifier("play.gameplay.confirm")
                     Button { flow.cancelPreview() } label: { Text(verbatim: CYKitCopy(locale: locale)("Cancel", "取消")) }
                 }
-                if flow.busy { ProgressView() }
+                if flow.busy { ProgressView { Text(verbatim: CYKitCopy(locale: locale)("Checking the result…", "正在确认结果…")) } }
                 if !flow.error.isEmpty {
                     Text(verbatim: flow.error).foregroundStyle(flow.unknown ? CYColor.warningText : CYColor.dangerText)
                         .accessibilityIdentifier("play.gameplay.error")
