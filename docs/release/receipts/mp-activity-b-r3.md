@@ -133,3 +133,9 @@ Merged `origin/mp/r3-activity` (060078867, clean) and `origin/ui/combined-r7` (8
 
 B half done for this run: the B half of the A Not done list (Owner check 05:35, Attendance, Square completion card, Official detail, Baoming, Coop) is still documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
 - B run 11-29 (after A 83rd): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly, after A's 84th–85th sessions)
+Merged `origin/mp/r3-activity` (4742df713, fast-forward); `origin/ui/combined-r7` already contained. The 04:50 merge note stays resolved (`App/SquareCloudComposerView.swift` uses A's `appLocalized("square.compose.*")` keys). `k60-states-r3.md` batch 10 (6cb75ec46, #301–#332) has one `→ activity` row, **#315** (Square workspace revisions loader), which A's 85th session already took (4742df713), so B does not duplicate it. A's 84th session fixed the `d2-square` guest like state. The latest sweep is still 8b103a0d8 (02:51), with no new mp-activity finding.
+
+B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged, all documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
+- B run 11-29 (after A 84th–85th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
