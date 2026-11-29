@@ -1130,3 +1130,5 @@ Rebased on `origin/mp/r3-mine` (tip `e075852bf`); `origin/ui/combined-r7` (`4522
 | #198 成长 (Me section) | Me → 成长 | `App/ProfileSelfGrowthSection.swift:40` | B | **Fixed.** `ProgressView("growth.loading")` `minHeight: 88` → `CYSkeleton(.row, label: "growth.loading")` + clear row; id `profile.selfGrowth.loading` kept. |
 
 Compile check: `CYSkeleton(variant:label:)` with existing variants (`App/DesignSystem/CYSkeleton.swift:25`); `CYStateLayout(kind:title:primary:primaryIdentifier:)` matches its memberwise fields (`CYStateKit.swift:126–133`, same call shape as `RouteUnavailableState`); `@Environment(\.dismiss)` added to the private list view; the closures are `() -> Void` with `Task { }` inside. No `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 6 done except H1 (waits for F11 in combined); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
