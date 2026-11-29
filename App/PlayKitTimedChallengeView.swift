@@ -86,14 +86,10 @@ import SwiftUI
     @ViewBuilder private var timedStage: some View {
         if let known = sourceSeconds, known >= 0 {
             LabeledContent("playkit.challenge.target") { Text(verbatim: PlayTimedDisplayLocalization.seconds(known, locale: locale)).monospacedDigit() }
-        } else if sourceSeconds == nil {
-            LabeledContent("playkit.challenge.target") { Text(verbatim: "—").monospacedDigit() }
         }
         if kind == .stopwatch {
             if let tolerance = segment["toleranceMs"].integer {
                 LabeledContent("playkit.stopwatch.tolerance") { Text(verbatim: PlayTimedDisplayLocalization.tolerance(tolerance, locale: locale)) }
-            } else {
-                LabeledContent("playkit.stopwatch.tolerance") { Text(verbatim: "—").monospacedDigit() }
             }
         }
         if kind == .typeIn {
@@ -115,9 +111,7 @@ import SwiftUI
                 PlayKitHowToButton(text: howTo, identifier: "playkit.type.howTo")
             }
             if let attempts = segment["attempts"].integer, attempts >= 0 { LabeledContent("playkit.attempts") { Text(verbatim: PlayTimedDisplayLocalization.count(attempts, locale: locale)) } }
-            else { LabeledContent("playkit.attempts") { Text(verbatim: "—").monospacedDigit() } }
             if let cap = segment["tries"].integer, cap >= 0 { LabeledContent("playkit.attemptLimit") { Text(verbatim: PlayTimedDisplayLocalization.count(cap, locale: locale)) } }
-            else { LabeledContent("playkit.attemptLimit") { Text(verbatim: "—").monospacedDigit() } }
             if let result = PlayKitScreenProjection(kind: kind, segment: segment).typeInResultKey {
                 Text(LocalizedStringKey(result)).accessibilityIdentifier("playkit.type.result")
             }
