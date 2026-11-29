@@ -102,10 +102,12 @@ extension AppSession {
 
     /// Universal links (P1-1). The WeChat SDK callbacks (`/app/wx<AppID>/oauth`, `/pay`) are claimed first, and only while
     /// an attempt is pending. Any other link on the verified origin (`appLinkRouter`, `QUESTIFY_APP_LINK_DOMAIN`) routes like
-    /// a chein link. An unroutable link is ignored: Safari already showed the page, so no error sheet is raised.
+    /// a chein link. mp-nav r3 (25): a link it cannot route follows the MP `onPageNotFound` (retired collection detail →
+    /// its topic, anything else → home) instead of opening the app on nothing; no error sheet is raised.
     func receiveUniversalLink(_ activity: NSUserActivity) {
         if receiveWeChatUserActivity(activity) { return }
-        if let url = activity.webpageURL, let destination = appLinkRouter.route(url) { receiveAppLink(destination) }
+        guard let url = activity.webpageURL else { return }
+        if let destination = appLinkRouter.route(url) ?? appLinkRouter.fallback(url) { receiveAppLink(destination) }
     }
 
     /// A referral, gift or seat landing opens the journey landing page. Opening it claims, pays or starts nothing.
