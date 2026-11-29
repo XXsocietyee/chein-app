@@ -679,7 +679,9 @@ struct ClubGovernanceReadView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             } else if loading {
-                CYLoadingState("club.loading", messageIdentifier: "club.gov.loading").listRowBackground(Color.clear)
+                // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
+                CYSkeleton(variant: .row, label: "club.loading")
+                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             }
             if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
                readback.source.live(context: readContext, access: access) {
