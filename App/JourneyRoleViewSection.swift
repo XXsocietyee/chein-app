@@ -140,7 +140,7 @@ import SwiftUI
             ForEach(view.items) { item in
                 CYListRow(
                     verbatim: item.label.trimmingCharacters(in: .whitespacesAndNewlines),
-                    meta: item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : item.text,
+                    meta: Self.itemMeta(item.text),
                     trailing: .none
                 ) {
                     CYRowIcon(systemImage: "text.alignleft")
@@ -154,6 +154,11 @@ import SwiftUI
 
     private static var gutter: EdgeInsets {
         EdgeInsets(top: CYSpacing.md, leading: CYSpacing.pageHorizontal, bottom: CYSpacing.sm, trailing: CYSpacing.pageHorizontal)
+    }
+
+    /// An item without text keeps its label only; no "—" meta line.
+    static func itemMeta(_ text: String) -> String? {
+        text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 }
 
