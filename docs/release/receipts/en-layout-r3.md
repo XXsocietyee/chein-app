@@ -613,6 +613,14 @@ Merged `origin/ui/combined-r7` (clean; Core-test fixes, roam share link, refund 
 |---|---|---|---|---|
 | 179 | Official event invite inbox, service window (MP `oi-scope`, order unchanged) → `App/OfficialPrivateFactsText.swift` `bound` | The window clock was a fixed 24-hour `String(format: "%02d:%02d")`, so US English read "9/22 14:00 (Beijing time)" | Clock now `LocaleDisplay.time` of the server's wall time (built and printed in UTC, never shifted): en-US "9/22 2:00 PM (Beijing time)", zh unchanged `14:00`. `window(_:locale:)` takes `locale` with a `.current` default, so the pinned call site `OfficialPrivateFactsText.window(facts.window)` is unchanged | Done |
 
+### Run 61 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (clean except `docs/release/core-test-failures-1129.md`: both sides' notes kept). Sweep index still build 8b103a0d8 (checked in run 58): no coordinator finding for en-layout after 01:30. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the 94 keys new in this merge (mostly the Square composer / feed moved to `square.cloud.*` / `square.compose.*` catalog keys by mp-activity; run-176 copy carried over): read well except below.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 180 | `pages/square/components/cy/post-compose` + square feed route card / activity pickers (MP order unchanged) → `App/SquareCloudComposerView.swift:43,90-92,157-172,239,341,442-446,551`, `App/SquareCloudFeedViews.swift:60-64,396,493,516` (level B) | Engineering wording on player screens: "No permission to read this route / activities / cleared activities", "The route did not open", "Square publishing is not open for this account", "No publish channel is available", "Photos are not sent with the post in this version", "A place cannot be submitted in this version", "The club page picks the play record", "Club posts use the club confirm screen", "This version cannot attach an activity. Clear it, then publish the text.", "Confirm publish", "Submitting"; "Done 3/5 · cleared" (number glued after a verb); straight apostrophe in "You're offline" | en → "You can’t view this route / these activities / your cleared activities", "Couldn’t open the route", "Posting to Square isn’t available for this account", "Posting isn’t available right now.", "Photos can’t be added to posts yet.", "Places can’t be added to posts yet.", "Choose the play record on the club page.", "Club posts are confirmed on the club page.", "Activities can’t be attached to posts yet. Remove it to post your text.", route-preview notice in the same voice, "Confirm post", "Posting…", "3/5 stops · Cleared", "You’re offline", "This draft can’t be opened". 17 keys (catalog + `docs/port/strings/mp-activity-r3-square.json`); no test pins these values; zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |

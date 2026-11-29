@@ -480,7 +480,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read this route"
+            "value": "You can’t view this route"
           }
         },
         "zh-Hans": {
@@ -497,7 +497,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The route did not open"
+            "value": "Couldn’t open the route"
           }
         },
         "zh-Hans": {
@@ -548,7 +548,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read activities"
+            "value": "You can’t view these activities"
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read cleared activities"
+            "value": "You can’t view your cleared activities"
           }
         },
         "zh-Hans": {
@@ -752,7 +752,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done %@ · cleared"
+            "value": "%@ stops · Cleared"
           }
         },
         "zh-Hans": {
@@ -837,7 +837,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're offline"
+            "value": "You’re offline"
           }
         },
         "zh-Hans": {
@@ -1075,7 +1075,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting"
+            "value": "Posting…"
           }
         },
         "zh-Hans": {
@@ -1126,7 +1126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm publish"
+            "value": "Confirm post"
           }
         },
         "zh-Hans": {
@@ -1194,7 +1194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Square publishing is not open for this account"
+            "value": "Posting to Square isn’t available for this account"
           }
         },
         "zh-Hans": {
@@ -1211,7 +1211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No publish channel is available"
+            "value": "Posting isn’t available right now."
           }
         },
         "zh-Hans": {
@@ -1245,7 +1245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos are not sent with the post in this version"
+            "value": "Photos can’t be added to posts yet."
           }
         },
         "zh-Hans": {
@@ -1279,7 +1279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A place cannot be submitted in this version"
+            "value": "Places can’t be added to posts yet."
           }
         },
         "zh-Hans": {
@@ -1330,7 +1330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The club page picks the play record"
+            "value": "Choose the play record on the club page."
           }
         },
         "zh-Hans": {
@@ -1398,7 +1398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No route preview was made. Only the name is kept, and this version still cannot save the activity on the post."
+            "value": "Couldn’t make a route preview. Only the activity name is kept, and activities can’t be attached to posts yet."
           }
         },
         "zh-Hans": {
@@ -1466,7 +1466,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club posts use the club confirm screen"
+            "value": "Club posts are confirmed on the club page."
           }
         },
         "zh-Hans": {
@@ -1483,7 +1483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This version cannot attach an activity. Clear it, then publish the text."
+            "value": "Activities can’t be attached to posts yet. Remove it to post your text."
           }
         },
         "zh-Hans": {
@@ -1551,7 +1551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This draft cannot be opened"
+            "value": "This draft can’t be opened"
           }
         },
         "zh-Hans": {
