@@ -916,6 +916,17 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (80) — merge `ui/combined-r7`; official route: stop pictures + MP feed-card skeleton
+
+- Merged `origin/ui/combined-r7` (clean). Brief unchanged for mp-roam since 00:55; sweep index still 8b103a0d8 (`mp-roam/sheet-en.jpg` re-read: map home, stamp album, City sticker, official routes; no P0/P1). Every roam MP page has a row, so this run re-read `subpackageRoam/official-route(s)` wxml against the shipping route views.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/official-route/index.wxml` `.orr-node__img` (`item.img` = node `imgUrl`, trailing thumbnail after name · address · 参考停留) → `App/NativeR2/MapHome/RoamMapHomeRoutes.swift` `RoamMapHomeRouteCard.stopRow` | Stop rows dropped the node picture (Core already decodes `imageURL`). | Row = the numbered `Label` text column + a trailing 56 pt (`@ScaledMetric`) rounded `E1CoverArt` thumbnail when the stop has an image (VoiceOver-hidden, like the route cover). MP order, destinations and identifiers unchanged; no new strings. | B · Crafted / `r3-roam-routes` (detail not in sweep) |
+| `subpackageRoam/official-routes` + `official-route` `cy-skeleton type="feed-card"` → `RoamMapHomeRoutesList` / `RoamMapHomeRouteCard` `.loading` | Both shipping route pages still showed a centred `ProgressView` (P42). | `CYSkeleton(variant: .feedCard, label: "nativeR2.mapHome.loading")` with `.listRowBackground(Color.clear)` (OWNER GOAL loading rule). Same VoiceOver words. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
