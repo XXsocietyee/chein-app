@@ -540,7 +540,9 @@ extension PlayKitScreen {
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("playkitLegacy.silent.performed \(String(format: "%02d:%02d", seconds / 60, seconds % 60))"))
+                .accessibilityLabel(Text("playkit.silent.performing"))
+                .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
+                .accessibilityAddTraits(.updatesFrequently)
             }
             if gaveUp {
                 Label("playkitLegacy.silent.stopped", systemImage: "stop.circle")
