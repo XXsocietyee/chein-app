@@ -369890,6 +369890,23 @@
         }
       }
     },
+    "club.read.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新…"
+          }
+        }
+      }
+    },
     "club.tab.updating": {
       "extractionState": "manual",
       "localizations": {
