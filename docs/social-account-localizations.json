@@ -501,7 +501,7 @@
   },
   {
     "key": "social.media.failed",
-    "en": "The image could not be loaded or decoded safely.",
+    "en": "Couldn't load the image.",
     "zh-Hans": "图片无法加载或安全解码。"
   },
   {

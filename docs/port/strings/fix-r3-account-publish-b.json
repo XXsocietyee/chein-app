@@ -260,7 +260,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Comments failed to load"
+          "value": "Couldn't load comments"
         }
       },
       "zh-Hans": {
@@ -294,7 +294,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "More comments failed to load"
+          "value": "Couldn't load more comments"
         }
       },
       "zh-Hans": {

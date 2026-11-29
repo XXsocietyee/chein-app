@@ -404,8 +404,6 @@ No Core model change: every field in these fixtures was already decoded. `api/ve
 
 No Core model change: every MP baoming / mycanyu / order-detail field in these fixtures was already decoded. Merchant registration paths (`api/registration/merchant/{list,info,select,create,update,cancel}`, `scan_dynamic_code`, `scan_qr_code{,_chapter,_station}`) are merchant desk / content tools: deferred-merchant.
 
-<<<<<<< HEAD
-=======
 ## Slice 17 (11-29): Alipay app pay, 2 paths
 
 | path | method / params | test | status |
@@ -415,15 +413,42 @@ No Core model change: every MP baoming / mycanyu / order-detail field in these f
 
 No Core model change. Switches unchanged.
 
->>>>>>> origin/ui/combined-r7
+## Slice 18 (11-29): play experience reads, hints, help ladder, tag revoke, orient session lifecycle, 25 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/play/nodes` | GET `topicId` (or `activityId`) | `K60PlayExperienceContractTests.testNodesIsGetWithTopicIDAndDecodesRouteAndExtras` | pinned |
+| `/api/play/history` | GET `topicId, activityId` (0 for self-play) | `K60PlayExperienceContractTests.testHistoryIsGetWithTopicAndZeroActivityAndDecodesVisitedChapters` | pinned |
+| `/api/play/route-state` | GET `activityId` (or `topicId`) | `K60PlayExperienceContractTests.testRouteStateIsGetWithActivityIDAndDecodesBranchGraph` | pinned |
+| `/api/play/ending` | GET `topicId` (or `activityId`) | `K60PlayExperienceContractTests.testEndingIsGetWithTopicIDAndDecodesOpenerAndFragments` | pinned |
+| `/api/play/leaderboard` | GET `activityId` (or `topicId`) | `K60PlayExperienceContractTests.testLeaderboardIsGetWithActivityIDAndDecodesRowsAndMe` | pinned |
+| `/api/play/run-session` | GET `topicId` (or `activityId`) | `K60PlayExperienceContractTests.testRunSessionIsGetWithTopicIDAndDecodesPausedRecord` | pinned |
+| `/api/play/run-session/list` | GET, no query | `K60PlayExperienceContractTests.testRunSessionListIsGetWithoutQueryAndDecodesContinueRows` | pinned |
+| `/api/play/os/{topicId}` | GET, topic in path | `K60PlayExperienceContractTests.testOperatingSystemIsGetOnTopicPathAndKeepsTopicEcho` | pinned (raw `PlayWireValue`, topic echo checked) |
+| `/api/play/action-context` | GET scope + `nodeId` | `K60PlayExperienceContractTests.testActionContextIsGetWithScopeAndNodeAndDecodesSharedRuntime` | pinned |
+| `/api/play/content-manifest` | GET scope + `revisionId` | `K60PlayExperienceContractTests.testContentManifestIsGetWithTopicAndRevisionAndDecodesStationsAndAssets` | pinned |
+| `/api/play/action-receipt` | GET scope + `nodeId, routeActionId` | `K60PlayExperienceContractTests.testActionReceiptIsGetWithScopeNodeAndActionIDAndDecodesConfirmedAndPending` | pinned (code 520 stays pending) |
+| `/api/play/hint/unlock` | POST multipart scope + `nodeId` | `K60PlayExperienceContractTests.testHintUnlockIsMultipartPostWithScopeAndNodeAndDecodesHints` | pinned |
+| `/api/play/puzzle/hint` | POST multipart scope + `nodeId, level` | `K60PlayExperienceContractTests.testPuzzleHintIsMultipartPostWithLevelAndDecodesScoreCap` | pinned |
+| `/api/play/puzzle/reveal` | POST multipart scope + `nodeId, routeActionId, expectedRouteVersion` | `K60PlayExperienceContractTests.testPuzzleRevealIsMultipartPostWithRouteAdvanceFields` | pinned |
+| `/api/play/help` | GET `runId, nodeId` | `K60PlayExperienceContractTests.testHelpIsGetWithRunAndNodeAndReturnsLayer` | pinned |
+| `/api/play/help/receipt` | GET `runId, nodeId` | `K60PlayExperienceContractTests.testHelpReceiptIsGetWithRunAndNodeAndReturnsUsedLevels` | pinned |
+| `/api/play/help/use` | POST JSON `runId, nodeId, level, action=HELP, requestId` | `K60PlayExperienceContractTests.testHelpUseIsJSONPostWithLevelActionAndRequestID` | pinned (hint spend: request shape + reply, no switch changed) |
+| `/api/play/help/skip` | POST JSON `runId, nodeId, requestId` | `K60PlayExperienceContractTests.testHelpSkipIsJSONPostWithRunNodeAndRequestIDAndKeepsRefusalReason` | pinned (4xx refusal keeps `reasonCode`) |
+| `/api/play/tag/{tagId}/revoke` | POST, no body | `K60PlayExperienceContractTests.testTagRevokeIsPostWithoutBodyOnTagPathAndKeepsRevokedEcho` | pinned |
+| `/api/play/orient/session/current` | GET `topicId, activityId` (c6 contract only) | `K60OrientSessionContractTests.testCurrentIsGetWithTopicAndActivityAndDecodesAllSessions` | pinned |
+| `/api/play/orient/session/prepare` | POST form `idempotencyKey, topicId, activityId` | `K60OrientSessionContractTests.testPrepareIsFormPostWithScopeAndIdempotencyKeyAndDecodesPreparedView` | pinned |
+| `/api/play/orient/session/start` | POST form `idempotencyKey, sessionId, ackConfigVersion` | `K60OrientSessionContractTests.testStartIsFormPostWithSessionAckVersionAndKeyAndDecodesRunningView` | pinned |
+| `/api/play/orient/session/abandon` | POST form `idempotencyKey, sessionId` | `K60OrientSessionContractTests.testAbandonIsFormPostWithSessionAndKeyAndDecodesAbandonedView` | pinned |
+| `/api/play/orient/session/task/{taskId}/result` | POST form `idempotencyKey, sessionId` (+ `alternativeTaskType`) | `K60OrientSessionContractTests.testTaskResultIsFormPostOnTaskPathAndDecodesTaskReceipt` | pinned |
+| `/api/play/orient/session/receipt` | GET `sessionId, idempotencyKey` (after a scoped view read) | `K60OrientSessionContractTests.testReceiptReadsViewThenGetsReceiptWithSessionAndKey` | pinned |
+
+No Core model change: every field the play page reads from these replies is already decoded. Switches unchanged; the services stay dormant unless the host enables the capability.
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
 - **Team prefixes:** `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
-<<<<<<< HEAD
-- **Next runs, by domain:** `api/play/*` (~98), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only), `api/support/tickets*`, `api/video-bounty/campaign`.
-=======
-- **Next runs, by domain:** `api/play/*` (~98), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only; left: `create`, `stripe/{intent,applepay,checkout}`), `api/support/tickets*`, `api/video-bounty/campaign`.
->>>>>>> origin/ui/combined-r7
+- **Next runs, by domain:** `api/play/*` (~73 left after slice 18: theme/*, journey/*, seat-invitations/*, player-journey/*, check/*, advanced/*, preference/tag, run-session save/clear and sensor-result (need the journaled recovery transport), store-day answer/arrive/checkin/photo), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only; left: `create`, `stripe/{intent,applepay,checkout}`), `api/support/tickets*`, `api/video-bounty/campaign`.
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.
