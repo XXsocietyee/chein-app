@@ -475,6 +475,15 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 设置 · 选择要申请的身份 signed out (`SettingsIdentityPickerHost` in `App/MPGap/AccountPublish/AccountPublishR8Mounts.swift`, MP `pages/shezhi/shezhi?scene=settings-identity-picker`) — code read, no sweep fixture (level C) | `pages/shezhi/shezhi.wxml:14` signed out = 登录后查看账号信息 → `goUserInfo` opens the global 登录 | `ContentUnavailableView` 登录后申请身份 with no button (dead end); after signing in elsewhere the page stayed signed out (`.task` ran once) | `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `settings.identityPicker.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (hidden with no sign-in path); `.task(id: session.account?.id)` re-reads once the account arrives, so the rows appear after sign-in |
 | 玩法 / 主题模板详情 expired session (shared `DiscoveryErrorView` in `App/DiscoveryComponents.swift`, 5 call sites: template detail, template browser …) — code read (level B) | MP global cy-empty no-permission · 登录 on a member read that lost its session | `ContentUnavailableView` 请登录后继续 · “此服务需要有效的登录状态。请返回登录后再试。” with **no button** (the copy asked the player to go back and find sign-in); 重试 had no button style | 登录 `.borderedProminent` `.controlSize(.large)` (id `discovery.signIn`, root sign-in sheet, 我的 tab fallback, nil → none); hint now 登录状态已失效，登录后即可继续查看。 / “Your session has ended. Sign in to see this again.”; 重试 `.bordered` (id `discovery.retry` kept) |
 
+## Run 11-29 ~09:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 04:57, no overlap). Next pages without a row (signed-out text rows with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 主题创作 launch list signed out (`ProjectEditLaunchView`, from 我的 · 创作 and the home feed toolbar) — code read, no sweep fixture (level C) | MP 登录后创建主题 + 去登录 (C-F9, the editor's own gate) | bare row 登录后创建主题 with no button (guests can still draft locally) | same row + `.borderedProminent` 登录 (`mp.common.signIn`, id `projectEdit.launch.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; the guest draft links below stay |
+| 优惠券出示 expired session (`CouponCodeView` `.login`, pushed from 我的优惠券 · 出示) — code read (level B) | `subpackageMember/components/cy/scene-qr-coupon/index.js:108` 登录已过期，请重新进入 in the voucher error state | bare line 登录已过期，请重新进入 in the code section, no action | `ContentUnavailableView` with the same MP copy + `.borderedProminent` 登录 (id `couponCode.signIn`) through the root sign-in sheet; the phase is terminal, so after sign-in the page shows the existing 账号已变化 · reopen line (no auto retry) |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
