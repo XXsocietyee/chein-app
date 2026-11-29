@@ -100,6 +100,19 @@ Latest sweep 6778563ac (23:40 coordinator rows are a11y-dt / mp-journey only); n
 `cursor-k60-a*` branch or receipt exists; no `cursor-k50-p*` `lane-layout` row for mp-states.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~00:50 (twelfth B run, split by half)
+
+Merged `origin/mp/r3-states` (255e85370). A receipt open rows at start: none ("Not done" = P1-9, Cursor K50-R1). New coordinator rows
+for mp-states from the 11-29 00:30 sweep (build beb1e5567), in brief order: (1) P2 Home sign-up hero shown to a signed-in user — **A half**;
+(2) P3 Messages signed out shows the picker + search above the locked state — **B half**, taken here. No `lane-layout` rows for mp-states
+in `cursor-k50-*` / `cursor-k60-a*`.
+
+| A row / brief row | MP | Native before | Native after |
+|---|---|---|---|
+| Sweep 00:30 P3 · 消息 signed out (`MessagingHomeView`, `mp-states/en-d2-inbox-signed-out.jpg`; level B) | `subpackageB/pages/im/list` cy-empty no-permission 登录后查看消息 · 登录; invite rows hidden on `loginRequired` | Inbox/Outbox segmented control and the search field sat above the "Sign in to view messages" state | signed out (configured reader, no identity): the whole content area is one `MessagingIssueView` (lock · 登录后查看消息 · `.borderedProminent` 登录), no picker, prediction entry, invite strip or `.searchable`; title, theme and hidden tab bar unchanged; id `messaging.list.signedOut` kept (same as the list's own signed-out state). Signed in unchanged |
+
+**Half done (run 11-29 ~00:50):** the B half (one row) is closed. Run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
