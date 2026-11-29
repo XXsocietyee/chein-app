@@ -67,22 +67,30 @@ struct GlobalTemplateResultRow: View {
     }
 }
 struct SearchMapIssue: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let key: String
     var retry: (() -> Void)? = nil
     var body: some View {
         // Native r2: the system unavailable view (symbol, title, one bordered retry) instead of a drawn card.
+        // k60-states F27: signed out (`searchMap.unauthorized`) shows one 登录 instead of a retry (`partialSignIn` hosts draw their own).
         ContentUnavailableView {
             Label(LocalizedStringKey(key), systemImage: key.contains("unauthorized") ? "lock" : "exclamationmark.circle")
         } description: {
             EmptyView()
         } actions: { CYStateActions {
-            if let retry {
+            if Self.needsSignIn(key), let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("searchMap.signIn")
+            } else if let retry {
                 Button(action: retry) { Text("searchMap.retry") }
                     .buttonStyle(.bordered)
             }
         } }
             .accessibilityElement(children: .contain).accessibilityIdentifier("searchMap.issue")
     }
+    static func needsSignIn(_ key: String) -> Bool { key == "searchMap.unauthorized" }
     static func key(_ error: Error) -> String {
         switch error as? APIError {
         case .unauthorized: return "searchMap.unauthorized"
