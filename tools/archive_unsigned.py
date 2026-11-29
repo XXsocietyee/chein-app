@@ -185,7 +185,7 @@ def check_apple_entitlement(failures):
     if app_slot != 2 or widget_slot != 2 or project.count("CODE_SIGN_ENTITLEMENTS") != 4:
         failures.append("entitlement slots are not exactly the app and widget Debug and Release settings")
         return
-    keys = xcconfig_keys((ROOT / "Config/Base.xcconfig").read_text())
+    keys = dict(re.findall(r"^(QUESTIFY_\w+)\s*=\s*(.*?)\s*$", (ROOT / "Config/Base.xcconfig").read_text(), re.M))
     files = {"NO": "Config/Questify.entitlements", "YES": "Config/QuestifyAssociatedDomains.entitlements"}
     if keys.get("QUESTIFY_ASSOCIATED_DOMAINS") not in files or any(keys.get("QUESTIFY_APP_ENTITLEMENTS_" + k) != v for k, v in files.items()):
         failures.append("Base.xcconfig does not map QUESTIFY_APP_ENTITLEMENTS_NO/YES to the two app entitlement files")

@@ -58,7 +58,8 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
         finishMedalName = Self.completionMedalName(c)
         let medalImage = ((try? c.decodeIfPresent(String.self, forKey: .finishMedalImg)) ?? nil)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        finishMedalImg = (medalImage?.isEmpty ?? true) ? nil : medalImage
+        // Drawn beside the medal name only: no valid name, no image.
+        finishMedalImg = (finishMedalName == nil || (medalImage?.isEmpty ?? true)) ? nil : medalImage
         let merchantViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsMerchant) ?? false
         let publisherViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsPublisher) ?? false
         viewerIsMerchant = merchantViewer

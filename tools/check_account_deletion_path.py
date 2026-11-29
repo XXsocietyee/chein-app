@@ -88,6 +88,8 @@ def check_shipped_composition(failures):
             "        let base = build.baseURL ?? \"\"\n"
             "        let bundle = build.bundleIdentifier ?? \"\"\n"
             "        let realm = build.realm ?? \"\"\n"
+            "        // US launch r1: a US build on the reviewed production host composes the same backend deployment\n"
+            "        // (backend market CN). `storefrontMarket` keeps the build's US market for presentation.\n"
             "        guard let market, ReviewedMarketLaunch.admitsShippedChina(\n"
             "            market: market, baseURL: base, bundleIdentifier: bundle, realm: realm\n"
             "        ) || ReviewedMarketLaunch.admitsShippedUnitedStates(\n"
