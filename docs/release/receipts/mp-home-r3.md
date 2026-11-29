@@ -708,6 +708,14 @@ Merged `origin/ui/combined-r7` (one `Localizable.xcstrings` conflict: kept every
 | K50 `pages/topic/index` (`docs/mp-pages/pages/topic/index/index.md`) → `App/TopicDetailView.swift`, `App/TopicXcxSections.swift`, `App/TopicChapterCardsSection.swift`, `App/PlayRuntimeGapViews.swift` `PlayTopicPrepSection`, `App/TopicSelfPlaySheet.swift` | Checked every spec copy line and action against the native page: hero intro + 查看场次 gate (continues 50–51), owner-only Beta 转正 and 移交给俱乐部 (`isOwner`, `TopicDetailView.swift:284-286`), 商家暂停营业，暂不可报名, 节点介绍 chapter cards, 活动内容, 出发前 (自玩门票 row), 场次 + 场次内自由顺序，不带队, 参与品牌, 组队 / 查看本场全部队伍, 评价 (empty card is the write entry, continue 15), 人物, paywall 立即解锁 / 已购？去票夹, 参与商家, 开局前准备 + 可玩时段 + 开始游玩 with the safety line (joined viewers only), 路线配置中 empty tabs (continue 48), self-play sheet 合计. Open items stay the two coordinator checks already listed (free-explore stop list, native `topic.activities` section). | **K50: done** (coordinator checks stay in Not done) |
 | sweep `zh-Hans-d2-search.jpg` (MP `search2/index` §3.12) → `App/GlobalSearchView.swift` | The frame was taken during the launch fade, before the scene was active: the 类别 read had not started (`.idle`), so the whole 类别 section was missing (en, taken later, shows it) and pops in once loaded. | **Fixed** — `categoryPending` (loading, or configured + idle + nothing yet) shows the four-capsule skeleton until the directory settles; an empty directory still hides the section, failure still shows 类别加载失败 + 重试. Needs a simulator pass (zh + en, AX5). |
 
+## Round 3 continue (65) — sweep 01:51 (build d70797fe2) `mp-home/sheet-en.jpg` / `sheet-zh-Hans.jpg`
+
+Rebased onto `origin/mp/r3-home`, merged `origin/ui/combined-r7` (one `Localizable.xcstrings` conflict, HEAD hunk empty: took combined-r7's keys; all 29 `mp-home-r3.json` keys still in the catalog). No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 name mp-activity, mp-nav, mp-mine, mp-journey); no `k60-states-r3.md` yet (`mp/r3-k60-states` not pushed). K50: every `pages/index`, `search2`, `searchmap`, `topic/index` page has a row here; `activity/*` is mp-activity's / Cursor p02, `topic/catalog` is mp-publish's (redirect stub). Sheets: d2-home hero with 去报名 / Find events, greeting, 编辑精选, search rows + chips, d2-search with 类别 in zh now, ended activity, wave-today-club read clean. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` cy-empty kind `offline` → `App/HomeFeedView.swift` `feedDownState` (`en-d2-home-offline.jpg`, `zh-Hans-d2-home-offline.jpg`) | 重试 / Retry still draws as a small pill although the state carries `.controlSize(.large)` (ds-consistency run 61): the size set on the `ContentUnavailableView` does not reach its action inside the List row. | **Fixed** — the button carries `.controlSize(.large)` itself (the outer modifier stays for the ds gate). Same id, style, action. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
 - Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
@@ -793,10 +801,12 @@ Merged `origin/ui/combined-r7` (one `Localizable.xcstrings` conflict: kept every
 
 - Needs a simulator pass (continue 62): searchmap 全部结果 sheet first load shows two skeleton cards (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 63): search 类别 first load shows four redacted capsules (en + zh-Hans, AX5 column).
+- Needs a simulator pass (continue 65): `d2-home-offline` 重试 / Retry at large control size (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 64): `d2-search` first frame shows the 类别 skeleton (never a missing section), then six capsules (zh + en).
 - Needs a simulator pass (continue 63): en signed-in keyword search shows unified rows as "Topic · City topic" (no Chinese labels).
 
 ## For other lanes
+- ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
 - mp-states: the 07:05 `d2-home-empty` next-step item is done on `mp/r3-home` (continue 30); `r3-roam-routes-empty` stays yours / mp-roam.
