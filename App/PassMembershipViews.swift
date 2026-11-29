@@ -104,8 +104,17 @@ struct PassMembershipView: View {
         Group {
             switch phase {
             case .loading:
-                CYLoadingState(messageIdentifier: "membership.loading")
-                    .frame(maxHeight: .infinity)
+                List {
+                    Section {
+                        CYSkeleton(variant: .card)
+                            .listRowBackground(Color.clear)
+                    }
+                    Section {
+                        CYSkeleton(variant: .row)
+                            .listRowBackground(Color.clear)
+                    }
+                }
+                .accessibilityIdentifier("membership.loading")
             case .failed:
                 ContentUnavailableView {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
@@ -446,7 +455,9 @@ struct PassLibraryView: View {
             }
             switch phase {
             case .loading:
-                CYLoadingState(messageIdentifier: "passLibrary.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .ticket)
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("passLibrary.loading")
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
