@@ -38720,7 +38720,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your idea is sent to the Chengyin AI service to make the plan, so leave out personal details. AI text is a suggestion."
+            "value": "Your idea is sent to the Chein AI service to make the plan, so leave out personal details. AI text is a suggestion."
           }
         },
         "zh-Hans": {
@@ -40641,7 +40641,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI helps draft your route. What you type is sent to the Chengyin AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
+            "value": "AI helps draft your route. What you type is sent to the Chein AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
           }
         },
         "zh-Hans": {
@@ -73255,7 +73255,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "前往设置"
+            "value": "打开设置"
           }
         }
       }
@@ -79310,7 +79310,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ready-to-Play Template"
+            "value": "Ready-to-play template"
           }
         },
         "zh-Hans": {
@@ -134988,7 +134988,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -163747,7 +163747,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -166149,7 +166149,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存供给角色"
+            "value": "保存"
           }
         }
       }
@@ -181272,7 +181272,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -214010,18 +214010,34 @@
         }
       }
     },
-    "projectRemote.stale": {
+    "projectRemote.signedOut": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This owned-content selection has expired. Return to your content list."
+            "value": "Sign in to edit this project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自己的内容选择已失效，请返回内容列表。"
+            "value": "登录后编辑这个项目"
+          }
+        }
+      }
+    },
+    "projectRemote.stale": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project isn't open here anymore. Go back to My projects and open it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目已不在这里打开，请返回我的项目重新进入。"
           }
         }
       }
@@ -228726,7 +228742,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City-node ID"
+            "value": "City spot ID"
           }
         },
         "zh-Hans": {
@@ -229327,7 +229343,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City-node voucher"
+            "value": "City spot voucher"
           }
         },
         "zh-Hans": {
@@ -229359,7 +229375,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A city-node ID is required"
+            "value": "A city spot ID is required"
           }
         },
         "zh-Hans": {
@@ -229375,7 +229391,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this from a known city node. Retrying cannot supply a missing ID."
+            "value": "Open this from a city spot. Retrying can't fill in a missing ID."
           }
         },
         "zh-Hans": {
@@ -242927,7 +242943,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a route stop. Its node ID is not a city POI ID."
+            "value": "This is a route stop, not a city place."
           }
         },
         "zh-Hans": {
@@ -250119,6 +250135,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "开启"
+          }
+        }
+      }
+    },
+    "square.gov.enforcement.appeal": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appeal"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申诉"
+          }
+        }
+      }
+    },
+    "square.gov.enforcement.rule": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rule"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "涉及规则"
+          }
+        }
+      }
+    },
+    "square.gov.enforcement.status": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态"
+          }
+        }
+      }
+    },
+    "square.gov.enforcement.type": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理措施"
           }
         }
       }
@@ -281489,13 +281569,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to Settings"
+            "value": "Open Settings"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -288318,7 +288398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Any Can Match"
+            "value": "Any can match"
           }
         },
         "zh-Hans": {
@@ -298575,7 +298655,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -303559,7 +303639,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Topic"
+            "value": "View topic"
           }
         },
         "zh-Hans": {
@@ -304567,7 +304647,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manage My Club"
+            "value": "Manage my club"
           }
         },
         "zh-Hans": {
@@ -312566,6 +312646,23 @@
         }
       }
     },
+    "topic.teams.scope %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ 场"
+          }
+        }
+      }
+    },
     "topic.teams.title": {
       "extractionState": "manual",
       "localizations": {
@@ -320069,7 +320166,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -329140,7 +329237,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI Chat Records"
+            "value": "AI chat records"
           }
         },
         "zh-Hans": {
@@ -334747,7 +334844,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开城因页面"
+            "value": "打开城瘾页面"
           }
         }
       }
@@ -346219,7 +346316,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event node arrival"
+            "value": "Event point arrival"
           }
         },
         "zh-Hans": {
@@ -346236,7 +346333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Walk to the event's designated node and your arrival is confirmed automatically"
+            "value": "Walk to the designated event point and your arrival is confirmed automatically"
           }
         },
         "zh-Hans": {
@@ -346253,7 +346350,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam node arrival"
+            "value": "Roam spot arrival"
           }
         },
         "zh-Hans": {
@@ -359634,7 +359731,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出"
+            "value": "取消"
           }
         }
       }
@@ -362729,7 +362826,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wet streets glow at night. Some story nodes only open in the rain."
+            "value": "Wet streets glow at night. Some story spots only open in the rain."
           }
         },
         "zh-Hans": {
@@ -365156,7 +365253,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出"
+            "value": "取消"
           }
         }
       }
@@ -375262,7 +375359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team completed %1$lld / %2$lld nodes"
+            "value": "Stops done by the team: %1$lld/%2$lld"
           }
         },
         "zh-Hans": {
@@ -375279,7 +375376,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No nodes yet"
+            "value": "No stops yet"
           }
         },
         "zh-Hans": {
@@ -376475,6 +376572,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回首页"
+          }
+        }
+      }
+    },
+    "wallet.income.badge.creation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创"
+          }
+        }
+      }
+    },
+    "wallet.income.badge.brand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品"
+          }
+        }
+      }
+    },
+    "playx.circle.shareMessage %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join my walk on Chein. Invite code: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起加入我的城瘾同行，邀请码：%@"
+          }
+        }
+      }
+    },
+    "social.profile.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share profile"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享主页"
+          }
+        }
+      }
+    },
+    "social.profile.shareTitle %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@'s city page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的城市主页"
+          }
+        }
+      }
+    },
+    "social.profile.shareFallbackTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chein · City exploring"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城瘾 · 城市探索"
           }
         }
       }

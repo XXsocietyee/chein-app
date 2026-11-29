@@ -21,8 +21,9 @@ import SwiftUI
                 Section("cooperation.list.chapter.title") {
                     if loading { Text("cooperation.list.chapter.loading").cyText(.label).foregroundStyle(CYColor.textSecondary) }
                     if failed {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("cooperation.list.chapter.failed").cyText(.label, weight: .semibold).foregroundStyle(CYColor.dangerText)
+                        CYSectionFailure {
+                            Text("cooperation.list.chapter.failed")
+                        } actions: {
                             Button("cooperation.refresh") { refresh = UUID() }.accessibilityIdentifier("cooperation.list.chapter.retry")
                         }.accessibilityIdentifier("cooperation.list.chapter.failed")
                     }
@@ -82,8 +83,11 @@ import SwiftUI
             if failed || (loadedSession == reader.session && !rows.isEmpty) {
                 Section("cooperation.list.official.title") {
                     if failed {
-                        Text("cooperation.list.official.failed").accessibilityIdentifier("cooperation.list.official.failed")
-                        Button("cooperation.refresh") { refresh = UUID() }
+                        CYSectionFailure {
+                            Text("cooperation.list.official.failed").accessibilityIdentifier("cooperation.list.official.failed")
+                        } actions: {
+                            Button("cooperation.refresh") { refresh = UUID() }.accessibilityIdentifier("cooperation.list.official.retry")
+                        }
                     }
                     ForEach(rows) { row in
                         VStack(alignment: .leading, spacing: 6) {

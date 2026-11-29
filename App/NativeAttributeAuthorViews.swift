@@ -66,7 +66,14 @@ private func nativeAttributeText(_ key: String) -> String {
                     Label(nativeAttributeText("nativeAttribute.frozen"), systemImage: "lock.fill")
                         .foregroundStyle(CYColor.warningText)
                 }
-                if coordinator.busy {
+                // k60-states 251 (B half): first read draws the page skeleton; a later reload keeps the inline words.
+                // 检查并保存 shows its busy state on its own button (CYBusyLabel); sending keeps the inline words
+                // because the review section with 确认 unmounts while the request is out.
+                if coordinator.busy && coordinator.draft == nil {
+                    CYSkeleton(variant: .formSection, labelText: Text(verbatim: nativeAttributeText("nativeAttribute.loading")))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("nativeAttribute.loading")
+                } else if coordinator.busy && coordinator.phase != .validating {
                     ProgressView { Text(verbatim: nativeAttributeText("nativeAttribute.loading")) }
                         .frame(maxWidth: .infinity)
                 }
@@ -123,8 +130,10 @@ private func nativeAttributeText(_ key: String) -> String {
                 if !coordinator.binding.isLocked && !coordinator.localDraftOnly {
                     Section {
                         Button { Task { await coordinator.prepareSave() } } label: {
-                            Label(nativeAttributeText("nativeAttribute.checkSave"), systemImage: "checkmark.circle")
-                                .fontWeight(saveIsPrimary ? .semibold : .regular)
+                            CYBusyLabel(busy: coordinator.phase == .validating) {
+                                Label(nativeAttributeText("nativeAttribute.checkSave"), systemImage: "checkmark.circle")
+                                    .fontWeight(saveIsPrimary ? .semibold : .regular)
+                            }
                         }
                         .disabled(!coordinator.canSave)
                         .accessibilityIdentifier("nativeAttribute.checkSave")

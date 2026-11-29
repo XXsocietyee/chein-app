@@ -239,9 +239,70 @@ No Core model change. `docs/mp-pages` lists these routes without field detail, s
 
 `api/user/address` and `api/user/deregister` are catalog prefixes whose children are pinned above. No Core model change: every field the MP pages (`addressinfo`, `address`, `gerenziliao`, member pages) show was already decoded. Note for the owner of `AccountPublishLaneAContractTests.testCollaboratorListPinsPageNumPageSizeAndKeyword`: its name says `pageNum, pageSize`, but the real `api/user/list` builder sends only `user_type` and `keyword`.
 
+## Slice 11 (11-29): roam map reads, session + album + tiles, roam session writes, territory, roam extras, 25 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/roam/pois` | GET `lat, lng, radius` | `K60RoamMapContractTests.testPoisIsGetWithLatLngRadiusAndDecodesSupportedPlaces` | pinned (`id, name, lat/lng, type, radiusM, address, description, tags, coverImg, xp, found, pendingRedeem, nodeLevel`; unknown `type` dropped) |
+| `/api/roam/hangout/nearby` | GET `lat, lng, radius` | `K60RoamMapContractTests.testHangoutNearbyIsGetWithLatLngRadiusAndDecodesEventsWithoutRetiredHangouts` | pinned (items `id, kind, title/name, description, latitude/lat, addressName, startDate, distance, productType`; `radius, suggestedRadius, suggestedCount`; retired `hangout` rows dropped) |
+| `/api/roam/nearby-runners` | POST multipart `lat, lng, radius` | `K60RoamMapContractTests.testNearbyRunnersIsMultipartPostWithLatLngRadiusAndDecodesCoarseRunners` | pinned (`memberId, nickname, explorePct, shops, elapsedSec`; coordinates cut to 3 decimals) |
+| `/api/roam/nearby-exploreday` | GET `lat, lng` | `K60RoamMapContractTests.testNearbyExploreDayIsGetWithLatLngOnlyAndDecodesCandidate` | pinned (`activityId` string or number, `title, subtitle, meetingPoint, distanceM`) |
+| `/api/roam/entry/nearby` | GET `lat, lng, radius=3000` (guest variant has no `Authorization`) | `K60RoamMapContractTests.testEntryNearbyIsGetWithFixedRadiusAndDecodesActivityPeek` | pinned (`name, picUrl, topicId, productType, viewerHasTicket, addressName, distance, startDate, endDate, postImages`; echoed radius) |
+| `/api/roam/session` | GET `sessionId` (or `clientSessionKey`) | `K60RoamMapContractTests.testSessionIsGetWithSessionIDAndDecodesFinishedSettlement` | pinned (`state, sessionId, clientSessionKey, resultComplete`, result `tileXp, poiXp, totalXp, newTiles, newPois, tilesEver, medal, sessionShops, shopMedal, routeStory`) |
+| `/api/roam/stamp/list` | POST multipart `pageNum, pageSize` | `K60RoamMapContractTests.testStampListIsMultipartPostWithPageAndDecodesVisibleAlbum` | pinned (`total, pageNum, pageSize`, list `id, picUrl, caption, kind, checkState, createTime`) |
+| `/api/roam/tiles/page` | GET `afterId, limit` | `K60RoamMapContractTests.testTilesPageIsGetWithAfterIDAndLimitAndDecodesCursor` | pinned (`tiles, nextAfterId, hasMore`) |
+| `/api/roam/tiles` | GET optional `limit` | `K60RoamMapContractTests.testTilesIsGetWithOptionalLimitAndDecodesStringAndObjectRows` | pinned (string rows and `tileKey`/`key` objects) |
+| `/api/roam/reveal` | POST multipart `sessionId, tiles` (live service adds `clientSessionKey`) | `K60RoamMapContractTests.testRevealIsMultipartPostWithSessionIDAndTilesAndDecodesNewlyRevealed` | pinned (`sessionId, newlyRevealed`; descriptor `productionEnabled` stays false) |
+| `/api/roam/poi/discover` | POST multipart `sessionId, poiId, lat, lng` | `K60RoamMapContractTests.testPoiDiscoverIsMultipartPostWithSessionPoiAndFixAndDecodesDiscovery` | pinned (`discovered, poiId, meaning`; `xp` deliberately not exposed) |
+| `/api/roam/shop/visit` | POST multipart `sessionId, sourceType, sourceId, lat, lng` | `K60RoamMapContractTests.testShopVisitIsMultipartPostWithSessionSourceAndFixAndDecodesRecorded` | pinned (`recorded`) |
+| `/api/roam/finish` | POST multipart `sessionId, poiIds, distanceM, track` | `K60RoamMapContractTests.testFinishIsMultipartPostWithSessionPoisDistanceAndTrack` | pinned (envelope-only reply; settlement read back from `/session`) |
+| `/api/roam/presence` | POST multipart `sessionId, lat, lng, explorePct` | `K60RoamMapContractTests.testPresenceIsMultipartPostWithSessionFixAndExplorePctAndStaysOff` | request shape (envelope-only; `RoamExperienceCapabilities.presence` stays false) |
+| `/api/roam/checkin` | POST multipart `name, poiLat, poiLng, curLat, curLng` | `K60RoamMapContractTests.testCheckinIsMultipartPostWithNamePoiAndCurrentFixAndDecodesLitDisposition` | pinned (`tooFar, participating, poiId, firstVisit, xp` → disposition) |
+| `/api/roam/stamp/create` | POST multipart `picUrl, caption, idempotencyKey` | `K60RoamMapContractTests.testStampCreateIsMultipartPostWithPictureCaptionAndIdempotencyKeyAndDecodesID` | pinned (`id, idempotent`) |
+| `/api/roam/stamp/exchange` | POST multipart `givenStampId` | `K60RoamMapContractTests.testStampExchangeIsMultipartPostWithGivenStampIDAndDecodesReceivedStamp` | pinned (`exchanged, reason, idempotent`, `stamp{id, picUrl, caption, kind, checkState, createTime}`) |
+| `/api/roam/territory/nearby` | GET `lat, lng, radius, boardId, regionId` (+`seasonId`) | `K60RoamMapContractTests.testTerritoryNearbyIsGetWithLatLngRadiusRegionAndDecodesLiveTerritoriesKey` | pinned (live `territories` key; owner, status, protection, toll/revenue points, district name/colour, deed serial) |
+| `/api/roam/territory/claim` | POST JSON `requestId, lat, lng, accuracyM, photoUrl, poiId, boardId` (nil keys omitted) | `K60RoamMapContractTests.testTerritoryClaimIsJSONPostWithRequestFixPhotoAndPlaceAndDecodesProtection` | pinned (points only; `plausibilityStatus, proofMethod, protectionSeconds, protectedUntilMillis`) |
+| `/api/roam/territory/checkin` | POST JSON `requestId, territoryId, lat, lng` | `K60RoamMapContractTests.testTerritoryCheckinIsJSONPostWithRequestTerritoryAndFixAndDecodesPointsToll` | pinned (`selfVisit, cooldownActive, visitorPointsSpent, ownerRevenuePoints, revenueMode=POINTS`) |
+| `/api/roam/territory/leaderboard` | GET `regionId, limit` (+`boardId, seasonId`) | `K60RoamMapContractTests.testTerritoryLeaderboardIsGetWithRegionAndLimitAndDecodesLeadersAndTopTerritories` | pinned (`leaders`, `topTerritories`) |
+| `/api/roam/territory/my` | GET, no query/body | `K60RoamMapContractTests.testTerritoryMyIsBodylessGetWithoutQueryAndDecodesOwnedRows` | pinned (`territoryId, title, claimPhotoUrl, revenueMode, version, claimedAtMillis`…) |
+| `/api/roam/session/records` | POST url-encoded `sessionId, clientSessionKey, records` | `K60RoamMapContractTests.testSessionRecordsIsFormPostWithSessionKeyAndRecordsAndRequiresEcho` | pinned (accepted only on `sessionId` + `CLIENT_REPORTED` + `acceptedRecords` echo) |
+| `/api/roam/share/revoke` | POST url-encoded, empty body | `K60RoamMapContractTests.testShareRevokeIsEmptyFormPostAndReportsSuccess` | pinned (envelope-only reply) |
+| `/api/roam/shop/visitors` | POST url-encoded `sourceType, sourceIds` (comma list, ≤20) | `K60RoamMapContractTests.testShopVisitorsIsFormPostWithSourceTypeAndIDsAndDecodesFaceStack` | pinned (`sourceId, total, avatars`; http(s) faces only, ≤5; `total ≤ 0` dropped) |
+
+Roam writes go through `RoamService.writeMutation`, the same transport path the live client uses; no `productionEnabled` value or `RoamExperienceCapabilities` switch changed. Territory is points only (`revenueMode == POINTS`). No Core model change: the fields the MP `pages/roam/index` page shows (runner card, place card, entry peek, shop visitors, settlement) were already decoded; the runner card's avatar is intentionally not held (privacy whitelist).
+
+## Slice 12 (11-29): roam passport, template adoption + location todos, public template reads, template report catalog, 20 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/roam/passport/history` | GET `before` (optional, Long-ID string), `limit=30` | `K60RoamPassportContractTests.testPassportHistoryIsGetWithBeforeAndLimitAndDecodesLongIDRows`, `testPassportHistoryFirstPageSendsOnlyLimit` | pinned (through `RoamPassportHistoryReader` + read grant; decodes `items[sessionId, startedAt, finishedAt, distanceM, shops, track]`, `hasMore`, `nextBefore`) |
+| `/api/roam/passport/record` | GET `sessionId` | `K60RoamPassportContractTests.testPassportRecordIsGetWithSessionIDAndDecodesOneFact` | pinned |
+| `/api/roam/passport/summary` | GET (no query) | `K60RoamPassportContractTests.testPassportSummaryIsBareGetAndDecodesServerTotals` | pinned (decodes `trips, distanceM, days, shops`; also the Roam home passport card text) |
+| `/api/template/adoption-source` | GET `originalTemplateId, scope` | `K60TemplateAdoptionContractTests.testAdoptionSourceDraftAndDetailPinMethodsParamsAndDecodedDraft` | pinned |
+| `/api/template/adopt-draft` | POST JSON `requestId, originalTemplateId, sourceVersion, scope` | same test | pinned (request ID minted once and journaled before send) |
+| `/api/template/adoption-detail` | GET `requestId, scope` | same test | pinned (decodes `id, title, advancedConfigJson`) |
+| `/api/template/adoption-receipt` | GET `requestId, scope` | `K60TemplateAdoptionContractTests.testAdoptionReceiptIsGetWithRequestIDAndScopeAndDecodesRejectedReason` | pinned (`REJECTED` + `ADOPTION_CAPABILITY_LOCKED` → MP copy; no resubmit) |
+| `/api/template/author-myinfo` | POST form `id, scope` (my scope) | `K60TemplateAdoptionContractTests.testAuthorMyInfoIsFormPostWithIDAndMyScopeAndDecodesOwnTemplate` | pinned |
+| `/api/template/author-info` | POST form `id, scope=""` | `K60TemplateAdoptionContractTests.testAuthorInfoIsFormPostWithIDAndEmptyScopeAndDecodesPublicTemplate` | pinned |
+| `/api/template/topic-template/binding-status` | POST form `topicId, scope` | `K60TemplateAdoptionContractTests.testBindingStatusIsFormPostWithTopicAndScopeAndDecodesLocationTodos` | pinned (decodes slots, bindings, issues, source topic/revision, `bindingIntent`) |
+| `/api/template/topic-template/binding` | POST form `topicId, scope, slotKey, nodeId, expectedRevision?` | `K60TemplateAdoptionContractTests.testBindingIsFormPostWithTopicScopeSlotNodeAndExpectedRevision` | pinned (envelope-only reply) |
+| `/api/template/topic-template/save-as` | POST form `id, scope` | `K60TemplateAdoptionContractTests.testSaveAsIsFormPostWithIDAndScopeOnly` | pinned (envelope-only reply) |
+| `/api/template/{id}/market-submit` | POST form `scope` | `K60TemplateAdoptionContractTests.testMarketSubmitIsFormPostWithIDInPathAndScopeOnly` | pinned (envelope-only reply) |
+| `/api/template/homeData` | POST JSON `{}` | `K60TemplateDiscoveryContractTests.testTemplateHomeIsJSONPostWithEmptyObjectAndDecodesAllShelves` | pinned (decodes `total`, `categoryList`, banner/latest/recommend/mustPlay/hot lists) |
+| `/api/template/list` | POST multipart `pageNum, pageSize=50, keyword?, pack_type?` | `K60TemplateDiscoveryContractTests.testPlayTemplateListIsMultipartPostWithPagingKeywordPackAndDecodesRows` | pinned (guest read: no `Authorization`) |
+| `/api/template/info` | POST multipart `id` | `K60TemplateDiscoveryContractTests.testPlayTemplateInfoIsMultipartPostWithIDOnlyAndDecodesDetailAndExtras`, `testPlayTemplateInfoRefusalMapsTheServerMessage` | pinned (MP `templatedetail` fields: rules, story, question, rating, commentCount, validationMethodStr, options A–D, categories, gallery, memberId, productType) |
+| `/api/template/topic-template/list` | POST JSON `{}` | `K60TemplateDiscoveryContractTests.testTopicTemplateListIsJSONPostWithEmptyObjectAndDecodesRouteRows` | pinned |
+| `/api/template/topic-template/info` | POST multipart `id` | `K60TemplateDiscoveryContractTests.testTopicTemplateInfoIsMultipartPostWithIDOnlyAndDecodesPublicDetail` | pinned (incl. `finishMedalName/Img`, `playerPromise`, `isOfficial`) |
+| `/api/template/report` | catalog (library target) | `K60TemplateDiscoveryContractTests.testTemplateReportPathsArePinnedPerTargetKind` | catalog pin (MP P-42 removed the report row; no player sender) |
+| `/api/template/personal-report` | catalog (member target) | same test | catalog pin |
+
+No Core model change: the MP `templatedetail` and passport fields are all already decoded.
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
+- **Roam leftovers (next run):** `api/roam/presence-visibility`, `api/roam/share/snapshot`, `api/roam/stamp/received`; `api/roam/session/records` and the rest of the roam map are pinned in slice 11.
 - **Team leftovers:** `api/team/original-request` (sender `NativeFriendTeamInviteService`, already pinned by `NativeFriendTeamInviteRecoveryTests`; K60 row next run). `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
+- **Template leftovers (next run):** `api/template/{draft,publish,delete,updateLibraryStatus,my-list,myinfo,personal-report sender}`, `api/template/author-requests/{read,submit}`, `api/template/topic-template/use` (authoring coordinator + offline queue).
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.

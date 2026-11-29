@@ -43,7 +43,7 @@ STRINGS = {
     'aiShowcase.guide.cloudy.2': ('Clouds overhead. A short loop with a café stop fits today.', '今天多云，走一小圈再找家咖啡店歇脚正合适。'),
     'aiShowcase.guide.cloudy.3': ('Good walking weather. Light up three new tiles on your map.', '很适合走路的天气，去地图上点亮三个新格子。'),
     'aiShowcase.guide.rain.1': ('Rain today: try a covered route through arcades and shops.', '今天有雨，试试穿过骑楼和商场的避雨路线。'),
-    'aiShowcase.guide.rain.2': ('Wet streets glow at night. Some story nodes only open in the rain.', '雨后的街道很好看，有些剧情节点只在下雨时开放。'),
+    'aiShowcase.guide.rain.2': ('Wet streets glow at night. Some story spots only open in the rain.', '雨后的街道很好看，有些剧情节点只在下雨时开放。'),
     'aiShowcase.guide.rain.3': ('Stay dry: pick an in-store game and chat with the shop NPC.', '别淋湿了，选一个店内玩法，和店里的 NPC 聊聊。'),
     'aiShowcase.guide.snow.1': ('Snow on the ground: short routes, warm stops, careful steps.', '下雪了，选短一点的路线，中途找个暖和的地方歇歇，注意脚下。'),
     'aiShowcase.guide.snow.2': ('A snowy city looks new. Revisit a favorite place and see it change.', '雪中的城市像换了个样子，回一个喜欢的地方看看。'),

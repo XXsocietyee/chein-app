@@ -196,6 +196,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
             Text(verbatim: cell.character)
                 .font(.system(.title, design: .serif).weight(.bold))
                 .foregroundStyle(CYColor.textPrimary)
+                // a11y-dt r3: the letter box is a fixed 34 x 44 tile (a word must stay on one line), so the letter stops
+                // growing at Large instead of truncating to an ellipsis; VoiceOver and the Large Content Viewer keep the letter.
+                .dynamicTypeSize(...DynamicTypeSize.large)
                 .frame(width: 34, height: 44)
                 .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous)
                     .fill(given ? CYColor.bgRaised : CYColor.bgElevated))
@@ -205,6 +208,9 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 .scaleEffect(popped == cell.slot.index && !reduceMotion ? 1.12 : 1)
         }
         .buttonStyle(.plain)
+        .accessibilityShowsLargeContentViewer {
+            Text(verbatim: cell.character)
+        }
         .disabled(given || projection.solved)
         .accessibilityLabel(cell.character.isEmpty
             ? Text("playkit.hangman.cellEmpty \(cell.slot.index + 1)")

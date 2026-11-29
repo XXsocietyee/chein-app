@@ -39,7 +39,11 @@ import SwiftUI
         Form {
             Section { CYHeroHeader("privateHome.title", subtitle: "privateHome.boundary") }.e1HeroRow()
             Section {
-                Text(LocalizedStringKey("privateHome.phase." + model.phase.rawValue)).accessibilityIdentifier("privateHome.phase")
+                if model.phase == .loading && model.home == nil {
+                    CYSkeleton(variant: .row, label: "privateHome.phase.loading").listRowBackground(Color.clear).accessibilityIdentifier("privateHome.phase")
+                } else {
+                    Text(LocalizedStringKey("privateHome.phase." + model.phase.rawValue)).accessibilityIdentifier("privateHome.phase")
+                }
                 if let home = model.home {
                     Text(LocalizedStringKey(home.status == .active ? "privateHome.active" : "privateHome.empty"))
                     if let label = home.label { Text(verbatim: label).cyText(.sectionTitle).fixedSize(horizontal: false, vertical: true).privacySensitive() }

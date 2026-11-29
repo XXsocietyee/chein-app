@@ -202,7 +202,7 @@ final class Finding4LocalizationTests: XCTestCase {
             XCTAssertNil(en.tr(s).range(of: "[\\u4e00-\\u9fff]", options: .regularExpression), "still Chinese: \(en.tr(s))")
             XCTAssertEqual(zh.tr(s), s)
         }
-        XCTAssertEqual(en.tr("全队已完成 3 / 5 个节点"), "Team completed 3 / 5 nodes")
+        XCTAssertEqual(en.tr("全队已完成 3 / 5 个节点"), "Team completed 3 / 5 stops")
         let detail = TeamOrientBoardDetail(tasks: [], members: [], completedCount: 0)
         XCTAssertNotEqual(en.tr(detail.summaryText), detail.summaryText)
         XCTAssertEqual(MoneyRefundPolicy.evaluate(ownerType: nil, paymentStatus: 1, verificationStatus: nil, ticketMode: nil,

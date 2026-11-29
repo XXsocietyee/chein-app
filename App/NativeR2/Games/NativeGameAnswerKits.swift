@@ -45,7 +45,7 @@ extension PlayKitScreen {
             let multi = raw["multi"].bool == true
             if let pictures = PlayKitImageOption.read(raw) {
                 Section {
-                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                         ForEach(pictures) { option in nativePictureOption(option, multi: multi) }
                     }
                     .accessibilityIdentifier("playkit.qa.pictures")
@@ -163,7 +163,7 @@ extension PlayKitScreen {
                 PlayKitArtwork(source: option.image, approvedHosts: approvedArtworkHosts, alt: option.spokenDescription)
                     .frame(maxWidth: .infinity)
                 Label {
-                    Text(verbatim: option.key + " " + option.label).lineLimit(2)
+                    Text(verbatim: option.key + " " + option.label).lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 } icon: {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                 }
@@ -361,7 +361,7 @@ extension PlayKitScreen {
         // Recomputed from the current accepted state; never from a local pick or a cached receipt.
         let result = model.isCurrent && !["stale", "disabled"].contains(model.phase) ? PlayKitPricePairResult(segment: raw) : nil
         Section {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
                 ForEach(projection.options) { option in nativePriceOption(option, result: result) }
             }
         }

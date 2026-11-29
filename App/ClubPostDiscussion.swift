@@ -104,8 +104,11 @@ import SwiftUI
                     case .idle, .loading:
                         CYSkeleton(variant: .conversation, label: "club.discussion.loading")
                     case .failed:
-                        Text("club.community.loadError")
-                        Button("action.retry") { load(reader.page) }.accessibilityIdentifier("club.discussion.retry")
+                        CYSectionFailure {
+                            Text("club.community.loadError")
+                        } actions: {
+                            Button("action.retry") { load(reader.page) }.accessibilityIdentifier("club.discussion.retry")
+                        }
                     case .ready:
                         if reader.comments.isEmpty { Text("club.community.noComments") }
                         ForEach(reader.comments) { comment in

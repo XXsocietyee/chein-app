@@ -10,8 +10,8 @@ final class CoreLoopCopyPluralTests: XCTestCase {
         XCTAssertEqual(en.tr("3 天内过期"), "Expires in 3 days")
         XCTAssertEqual(en.tr("剩余可发布 1 个主题"), "1 topic publish left")
         XCTAssertEqual(en.tr("剩余可发布 2 个主题"), "2 topic publishes left")
-        XCTAssertEqual(en.tr("全队已完成 1 个节点"), "Team completed 1 node")
-        XCTAssertEqual(en.tr("全队已完成 4 个节点"), "Team completed 4 nodes")
+        XCTAssertEqual(en.tr("全队已完成 1 个节点"), "Team completed 1 stop")
+        XCTAssertEqual(en.tr("全队已完成 4 个节点"), "Team completed 4 stops")
     }
 
     func testPaidAttendeeRefundSentence() {

@@ -162,6 +162,7 @@ import QuestifyCore
     @State private var newKeyKind = "clue"
     @State private var renaming: TopicStateKeyRow?
     @State private var renameText = ""
+    @State private var publishing = false
     @State private var termsChapter: Int64?
     @State private var termsMode = TopicChapterSupplyTerms.Mode.perk
     @State private var termsMax = 0
@@ -219,7 +220,9 @@ import QuestifyCore
                         let topicName = model.detail?.name
                         let hadReceipt = model.publishReceipt != nil
                         Task {
+                            publishing = true
                             await model.publish()
+                            publishing = false
                             guard !hadReceipt, model.publishReceipt != nil else { return }
                             var properties: [String: PlayWireValue] = [:]
                             if let topicName { properties["name"] = .string(topicName) }
@@ -227,8 +230,11 @@ import QuestifyCore
                                 bizID: MiniProgramAnalytics.bizID(Int(exactly: model.topicID)), pagePath: "/pages/publish/fabu/index", properties: properties)
                         }
                     } label: {
-                        if model.publishUnknown { Text("creatorEditor.publish.retry", tableName: "CreatorEditorUI") }
-                        else { Text("creatorEditor.publish", tableName: "CreatorEditorUI") }
+                        // k60-states 266 (B half): the publish request shows its busy state on the button (P10).
+                        CYBusyLabel(busy: publishing) {
+                            if model.publishUnknown { Text("creatorEditor.publish.retry", tableName: "CreatorEditorUI") }
+                            else { Text("creatorEditor.publish", tableName: "CreatorEditorUI") }
+                        }
                     }.accessibilityIdentifier("creatorEditor.publish")
                 } else {
                     Text("creatorEditor.draft.published", tableName: "CreatorEditorUI").foregroundStyle(.secondary)
@@ -238,8 +244,10 @@ import QuestifyCore
                     if let revision = receipt.contentRevisionNo { LabeledContent { Text(verbatim: "#" + revision) } label: { Text("creatorEditor.publish.revision", tableName: "CreatorEditorUI") } }
                 }
             } else if model.busy {
-                ProgressView { Text("cy.state.loading") }
-                    .frame(maxWidth: .infinity)
+                // k60-states 266 (B half): first read of the draft is the form skeleton, same words (P42).
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("creatorEditor.loading")
             }
         } header: { Text("creatorEditor.draft", tableName: "CreatorEditorUI") }
     }

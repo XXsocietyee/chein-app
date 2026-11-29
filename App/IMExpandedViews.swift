@@ -361,8 +361,11 @@ func imShownName(_ name: String) -> String {
             }
         } else if directoryFailed, directory != nil {
             Section {
-                Text("d7.chatInfo.membersFailed").accessibilityIdentifier("admission.unavailable")
-                Button("messaging.retry") { directoryFailed = false }
+                CYSectionFailure {
+                    Text("d7.chatInfo.membersFailed").accessibilityIdentifier("admission.unavailable")
+                } actions: {
+                    Button("messaging.retry") { directoryFailed = false }
+                }
             }
         }
     }

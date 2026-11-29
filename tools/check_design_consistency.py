@@ -280,6 +280,9 @@ PAGE_SPINNER_LOADER = re.compile(r'\b(?:ProgressView\s*(?:\{|\(\s*(?:"|Localized
 PAGE_SPINNER_PAGE = re.compile(r'\.listRowBackground\(\s*Color\.clear|\.frame\(maxWidth:\s*\.infinity')
 PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Section\s*\{\s*$|isLoading|\bloading\s*\{|firstLoad|initialLoad')
 PAGE_SPINNER_SECTION = re.compile(r'^\s*Section\s*\{\s*CYLoadingState')
+# F17 (k60-states r3): a first-load guard on the SAME line as the loader (`if model.isLoading || model.loadedScope == nil { ProgressView(...) }`).
+PAGE_SPINNER_SAME_LINE = re.compile(r'\bif\b[^{]*(?:isLoading|firstLoad|initialLoad|![\w.]*[Ll]oaded\b|loadedScope\s*==\s*nil)[^{]*\{\s*$'
+                                    r'|\bcase\s+(?:\.idle\s*,\s*)?\.loading\b[^:]*:\s*$')
 PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
                                  r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
                                  r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
@@ -1046,8 +1049,9 @@ def scan_file(rel, text):
             if PAGE_SPINNER_LOADER.search(code):
                 nxt = lines[index + 1][1] if index + 1 < len(lines) else ''
                 before = lines[index - 1][1] if index else ''
+                head = code[:PAGE_SPINNER_LOADER.search(code).start()]
                 if PAGE_SPINNER_PAGE.search(code) or PAGE_SPINNER_PAGE.search(nxt) or PAGE_SPINNER_BEFORE.search(before) \
-                        or PAGE_SPINNER_SECTION.match(code):
+                        or PAGE_SPINNER_SECTION.match(code) or PAGE_SPINNER_SAME_LINE.search(head):
                     window = ' '.join(c for _, c in lines[max(0, index - 4):index + 2])
                     if not PAGE_SPINNER_EXEMPT.search(window):
                         hits.append((number, PAGE_SPINNER, code.strip()))

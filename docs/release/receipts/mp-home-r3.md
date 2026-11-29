@@ -851,7 +851,29 @@ On `origin/mp/r3-home` (continue 80; `ui/combined-r7` merged, up to date). Gates
 |---|---|---|
 | `pages/topic/index` stat row 营业时间 → `App/TopicXcxSections.swift` `TopicXcxStatBar` `open` tile | The open-hours tile joined start and end with a hyphen-minus ("09:00-18:00"), which reads as a minus sign and is not a range mark in either language. | **Fixed** — en dash ("09:00–18:00"), the range mark used in zh-Hans and en; label, id `topic.statBar` and layout unchanged. |
 
+## Round 3 continue (82) — area re-scan, nothing new
+
+On `origin/mp/r3-home` (continue 81) with `origin/ui/combined-r7` merged (clean; release notes only). Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8 (`en-d2-search.jpg`, `zh-Hans-rep3-activity-detail.jpg` re-checked). k60-states `→ home` rows #1, #9, #168, #169, #262 and H1 all closed; no new `→ home` rows. OWNER GOAL order re-scan of Home-reachable files (`Home*`, `SessionHome*`, `GlobalSearch*`, `SearchMap*`, `SearchRoute*`, `Topic*`, `E1Activity*`, `ActivityDetailView`): no `.font(.system(size:))` / `.tracking` / `Color(red:)` (the only `UIColor(red:)` is the map overlay stroke in `SearchMapCanvas.swift:112`), no visible debug/fixture text outside fixtures, no empty-action buttons except the two MP-pinned disabled ones (host 取消活动并退款 in Release, sign-up blocked pill with its reason) and an alert cancel. `HomeAIShowcaseCard` is the ai-showcase worker's and is mounted by the host above 编辑精选 (left as is). The activity-detail map snippet in the sweep is MapKit's loading grid caught before first render (sweep timing; the snippet draws one `Marker`). Level B (Crafted). Open rows stay the simulator/device and coordinator-check items below.
+
+## Round 3 continue (83) — topic contact sheet: save failure shows in the sheet
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` 补全姓名和手机号 popup (before self-play 建单) → `App/TopicDetailView.swift` contact sheet + `saveContactBeforeSelfPlay` | P0: a failed save set the page toast, which draws under the open sheet, so 保存并继续 looked like it did nothing; with no save action the sheet just closed and self-play never opened (dead end). | **Fixed** — the reason shows as a `CYColor.dangerText` footer in the sheet (id `topic.contactSheet.error`): 保存失败，请检查姓名与手机号 / "Save failed. Check name and phone", or 暂时无法保存，请稍后再试 / "Can't save right now. Try again later" when saving isn't available; the sheet stays open. Cleared on each save and when 去填写 reopens it. Success path unchanged (closes, toast, opens self-play). |
+
+On `origin/mp/r3-home` (continue 82) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows.
+
+## Round 3 continue (84) — topic 组队 card vs MP `buildTeams`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` 组队 (`index.wxml:286-298`, `topic-motion.js buildTeams`, `index.js openTeamLobby`) → `App/TopicTeamsCard.swift`, `Core/NearbyTeamContracts.swift` `NearbyTeam` | P0 wrong data: `/api/team/nearby` sends faces as the comma string `memberAvatarsJoined` (MP `subpackageRoam/utils/map-team.js:80`, L05-146), but `NearbyTeam` read only a `memberAvatars` array, so every team showed one face (roam nearby list too). The row's sub line had only the place; the MP shows `M/D HH:mm · 地点`. The lobby scope was the topic name; the MP passes `主题 · M月D日 HH:mm 场`. | **Fixed** — `NearbyTeam` reads `memberAvatarsJoined` first (trimmed, empties dropped, max 3), the array stays the fallback, and keeps `startDate` (`NearbyServerTime`, absent stays absent). Card sub line = start time (China time, locale format) · place, either part optional; lobby scope = `topic.teams.scope` "%1$@ · %2$@ 场" / "%1$@ · %2$@ session" when the team has a start time, else the topic name. Test `NearbyTeamJoinedFacesTests` (csv faces capped at 3, array fallback, startDate kept / absent). |
+
+On `origin/mp/r3-home` (continue 83) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; k60-states `→ home` rows all closed. Picked the topic sub-views with no receipt row (`TopicTeamsCard` first). Level B (Crafted).
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 84): topic 组队 card rows show up to three faces and "12/5 19:30 · 地点" (en "12/5, 7:30 PM · Place"); the lobby title carries the session time (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 83): topic contact sheet with a failing save shows the red footer and stays open (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).

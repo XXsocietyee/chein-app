@@ -3082,7 +3082,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team completed %1$lld / %2$lld nodes"
+            "value": "Stops done by the team: %1$lld/%2$lld"
           }
         },
         "zh-Hans": {
@@ -3099,7 +3099,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No nodes yet"
+            "value": "No stops yet"
           }
         },
         "zh-Hans": {

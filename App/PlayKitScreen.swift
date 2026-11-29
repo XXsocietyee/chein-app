@@ -21,6 +21,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var spatialApproval = PlayKitSpatialApproval()
     /// Override for the accusation confirm. Nil publishes the existing SUBMIT_QA review when UG-03 is publishable.
     var ugAccusationWrite: PlayKitAccusationWrite? = nil
+    /// Bingo board drops from three columns to one at accessibility sizes.
+    @Environment(\.dynamicTypeSize) var dynamicTypeSize
     @State var text = ""
     @State var selected = Set<String>()
     @State var answers: [String: String] = [:]
