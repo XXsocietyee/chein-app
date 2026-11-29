@@ -108,11 +108,11 @@
     "请先作答再完成预览"
   ],
   "discovery.templateDetail.preview.unsupported %@": [
-    "This play is verified by “%@”. Sign up for an activity to try it.",
+    "This play is verified by “%@.” Sign up for an activity to try it.",
     "该玩法验证方式为「%@」，请报名参与活动后体验。"
   ],
   "discovery.templateDetail.preview.unsupportedOther": [
-    "This play is verified by “Other”. Sign up for an activity to try it.",
+    "This play is verified by “Other.” Sign up for an activity to try it.",
     "该玩法验证方式为「其他」，请报名参与活动后体验。"
   ],
   "discovery.templateDetail.preview.close": [

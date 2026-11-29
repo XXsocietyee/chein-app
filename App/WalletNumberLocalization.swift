@@ -43,7 +43,7 @@ struct WalletFormatting {
             + (currency ?? appLocalized("wallet.currencyUnknown", locale: locale))
     }
 
-    /// mp-mine r3 (20:25 sweep): MP money reads ¥128.50, not "128.50 CNY"; English reads CN¥128.50 like every
+    /// mp-mine r3 (20:25 sweep): MP money reads ¥128.50, not "128.50 CNY"; English reads ¥128.50 like every
     /// other money label (ds-consistency r3). Returns nil when the currency has no drawn symbol, so callers keep
     /// the code suffix.
     func symbolMoney(_ formatted: String, currency: String?) -> String? {

@@ -403,6 +403,14 @@ Merged `origin/ui/combined-r7` (conflict in `App/ParticipationParityViews.swift`
 | K50 `subpackageTools/monthly-recap/index` 月度回顾 (`RoamMonthlyRecapView` in `App/RoamPassportToolsViews.swift`, from 漫游记录 month title) — code read, no sweep fixture (level B) | `index.wxml` cy-access-gate login; tu-msg error/conflict/no-permission `message \|\| 暂时没读到，请重试` · 重试; tu-loading 正在读取当月记录…; tu-empty 这一类本月没有记录 (title only, hidden on error); all-zero month hides the hero | loading ✓, empty ✓, all-zero hero hidden ✓; a failed read showed the generic 加载失败，请重试。; an expired session showed 请先登录 with **no button** (dead end on a pushed page) | failure title = MP 暂时没读到，请重试 (Couldn’t read this month. Try again.) via `failureTitle: "roam.tools.recap.failed"`, `.bordered` 重试 unchanged; signed out → see next row |
 | Every roam read using `RoamExperienceIssue` (19 sites: 月度回顾, 漫游记录, 集邮册, 收到的邮票, session, summary …) signed out (`App/RoamExperienceComponents.swift`) — code read (level B) | MP global cy-access-gate login / cy-empty no-permission · 登录 | `APIError.unauthorized` → `ContentUnavailableView` 请先登录 with no action | same title plus a `.borderedProminent` `.controlSize(.large)` 登录 (`auth.signIn`, id `roam.experience.signIn`, also in the hosted accessibility group) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (sign-in sheet over the page, else 我的; nil → no button). Failure / not-configured unchanged |
 
+## Run 11-29 ~03:10 (A lane, sweep b787844f1)
+
+Merged `origin/ui/combined-r7` (same `App/ParticipationParityViews.swift` field-order conflict as last run; took the integration order `back` then `signIn`, both callers use labels in that order). Open rows at start: none (no coordinator row for mp-states after 00:30; the latest sweep is still b787844f1, mp-states sheets unchanged). B receipt: half done, no overlap. No `lane-layout` rows for states in `cursor-k50-*` / `cursor-k60-a*`.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 活动详情 signed out (`ActivityDetailView`, `.failed(.signIn)`) — code read, no sweep fixture (level B) | MP `scene-play-activity-detail` reads are guest-readable; a 401 falls to cy-error · 重新读取, sign-in happens before writes (`ensureLoginFor('signup')`) | 登录 and 重新读取 were both `.bordered`: two equal buttons, no primary action | 登录 `.borderedProminent` (the one primary), 重新读取 stays `.bordered`; ids unchanged |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

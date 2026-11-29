@@ -196,8 +196,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Label { Text("auth.expired") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
                     } actions: {
                         if let onRequestSignIn {
+                            // mp-states r3: one primary action — 登录 is prominent, 重新读取 stays secondary.
                             Button(action: onRequestSignIn) { Text("auth.signIn") }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("activity.detail.signIn")
                         }
                         Button { loads.start { await load() } } label: { Text("parityB.alt.reload") }

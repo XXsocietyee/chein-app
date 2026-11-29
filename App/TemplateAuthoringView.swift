@@ -587,6 +587,8 @@ extension EnvironmentValues {
                     NavigationLink("templateAuthor.advanced") { TemplateAuthoringAdvancedView(model: model) }.accessibilityIdentifier("creatorComposition.open")
                 }
                 TemplateAuthoringGapRound4Section(model: model, part: .afterSettings)
+                // mp-publish-b: MP temp/index.wxml:1090 结果反馈 sits after 玩法设置 and before 玩法规则.
+                TemplateAuthoringOutcomeFeedbackSection(model: model)
             }
             // MP temp/index.wxml:1213 (owner 2026-11-19): 玩法 → 参与方式 → 玩法设置 → 结果反馈 → 玩法规则 → 封面 / 模板信息 →
             // 高级设置. The rules and the cover / template info follow the gameplay blocks, as in the MP.

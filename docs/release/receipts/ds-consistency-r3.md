@@ -2363,3 +2363,41 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 65 (2026-11-29, merged combined-r7)
+
+Merge clean (50 files). No new coordinator row for this lane (latest sweep is still b787844f1, 01:17Z, so run 63/64
+are not on a sheet yet; the sweep-gated rows wait). Next cross-screen row from the ADA audit §3 **Currency**
+("EN: CN¥ (Me, wallet, order) vs ¥ (passes, registration)").
+
+### Batch 1 — one currency glyph in English
+
+US r2 (`b0b25e54e`) moved `LocaleDisplay.money` to the narrow symbol (`¥12.50` for CNY in every locale, never `CN¥`),
+but `LocaleDisplay.currencySymbol` still asked `NumberFormatter.currencySymbol`, which is `CN¥` in en_US. So in
+English the wallet hero / ledger rows (`WalletCurrencySymbol.symbol(_:locale:)` → `currencySymbol`) and the coop fee
+prefix read `CN¥128.50` while passes, registration, Me balance and orders read `¥…`.
+
+| MP page → native view · level | Before → after |
+|---|---|
+| `subpackageA/components/scene-asset-income-detail` 余额流水 hero + rows (`e4-wallet-balance`) → `WalletCommerceViews` `WalletCurrencySymbol.symbol(_:locale:)`, `WalletNumberLocalization.symbolMoney` · C | en `CN¥128.50` / `+CN¥58.00` → `¥128.50` / `+¥58.00`, same glyph as every other amount; zh unchanged |
+| coop invite fee input prefix + fee line → `CooperationContextualViews.swift:408, :666` · C | en `CN¥` prefix → `¥` |
+| — `Core/LocaleDisplay.swift` `currencySymbol(currencyCode:locale:)` | CNY → `¥` in every locale; other codes take the narrow symbol from `Decimal.FormatStyle.Currency(...).presentation(.narrow)` (the same style `money` uses), code as fallback |
+
+Tests: `LocaleDisplayTests` adds `currencySymbol(locale: us) == "¥"` and USD → `$`; `LocaleDisplayR2Tests`
+`testYuanAmountsRelabelsOnlyOutsideChineseAndNeverTwice` asserted `CN¥30.00` / `CN¥1.20`, which contradicted US r2's
+own `testMoneyKeepsChineseLookAndNamesTheCurrencyInEnglish` (never `CN`); now `¥30.00` and no `CN`. Stale `CN¥` doc
+comments updated (E1Money, ProfileOrderYuan, external game prices, coop summary, topic price, wallet, checker).
+MP sections / copy / order / identifiers unchanged.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (locale money 0, manual paging 18, 189 allowed), `contract_ratchet --check` 46 failing,
+baseline 46, **new 0**.
+
+### Not done (next run)
+- Simulator look at the next sweep: `en-e4-wallet-balance` hero / rows now `¥128.50` (was `CN¥`), channel chat sender
+  face (`d4-channel-chat`), run 63 page states without the card (`mp-states`), run 61 state action size.
+- Loading rows: `ProgressView` as a direct List row still draws a white card (137 candidate sites, e.g.
+  `TicketWalletView.swift:45`); same rule as states once the sweep confirms run 63 batch 1 reads right.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
