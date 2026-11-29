@@ -907,7 +907,14 @@ On `origin/mp/r3-home` (continue 87) with `origin/ui/combined-r7` merged (97 com
 
 On `origin/mp/r3-home` (continue 88) with `origin/ui/combined-r7` merged (other lanes' Club files and receipts resolved to combined). Brief last updated 12:40 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows.
 
+## Round 3 continue (90) — topic 确认订单 (self-play checkout) vs MP `self-play-checkout`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/components/cy/self-play-checkout/index.wxml` 确认订单 (主题头 → 单次购买 → 城市通票 → 参与人 → 明细 → 须知; bar: 单独同意 → 合计 · 1 人 + `ck__pay` 支付 (`checkout-view.js:147` payLabel, 处理中… while loading) → `onPay` creates the order) → `App/TopicSelfPlaySheet.swift` | Extra step: the bar button read 通行证订单 / "Pass order" and opened a second sheet (name, phone, price, consent copy, 确认并建单 as plain list buttons) before the order was created; the MP pays from the 确认订单 page. A separate 正在处理已核对的订单… row also duplicated the busy state. | **Fixed** — the bar button is 支付 / "Pay" (`contextSelfPlay.pay`, en + zh-Hans, `CYBusyLabel` while creating, id `contextSelfPlay.review` kept), and it runs `prepare()` then `confirm(review)` directly; the nested preview sheet and the duplicate progress row are gone. Same Core guards (consent recorded before create, fresh price check, operation gate); existing-order 继续支付 review sheet unchanged. Level C (form). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 90): topic 随时开玩 → 确认订单 bar shows 合计 · 1 人 + 支付 / Pay; with consent on, 支付 shows the spinner and goes to the payment result with no second sheet (en + zh-Hans, AX5 stacks).
 - Needs a simulator pass (continue 89): activity 写评价 opens 评价场次 with the hint first and 发布评价 at the bottom; topic 评价路线 the same without the hint; a failed post shows 评价没有发布 + 重试 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 88): `rep3-activity-detail` 评价 shows 写评价 under the count and above the reviews / 还没有评价, note as footer (en + zh-Hans, AX5); `ActivityFlowTests` still finds `activity.openReview` and `activity.detail.readOnly`.
 - Needs a simulator pass (continue 87): `rep3-activity-detail` 票种 with one ticket opens the lineup; with two tickets both closed, 查看阵容与截止时间 expands / 收起阵容 collapses; undated ticket shows 场次时间待定 (en + zh-Hans, AX5). (No UI test reads the deadline or lineup ids.)
