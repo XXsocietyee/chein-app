@@ -166318,7 +166318,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kilometres"
+            "value": "Kilometers"
           }
         },
         "zh-Hans": {
@@ -187645,7 +187645,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld–%2$lld people"
+            "value": "%1$lld–%#@person@"
+          },
+          "substitutions": {
+            "person": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg person"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg people"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -188016,7 +188038,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmed by the shop on %1$@ · 30-day review due in %2$lld days"
+            "value": "Confirmed by the shop on %1$@ · 30-day review due in %#@day@"
+          },
+          "substitutions": {
+            "day": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg day"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg days"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -188451,7 +188495,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Put the mum duties down for a while and keep some time for yourself with friends your age."
+            "value": "Set Mom duties aside for a while and save some time for yourself with friends your age."
           }
         },
         "zh-Hans": {
@@ -188485,7 +188529,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip the landmarks: try a few everyday things with a Shanghai flavour, with friends."
+            "value": "Skip the landmarks: try a few everyday things with a Shanghai flavor, with friends."
           }
         },
         "zh-Hans": {
@@ -360823,7 +360867,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose the centre on the map"
+            "value": "Choose the center on the map"
           }
         },
         "zh-Hans": {
@@ -362178,7 +362222,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A snowy city looks new. Revisit a favourite place and see it change."
+            "value": "A snowy city looks new. Revisit a favorite place and see it change."
           }
         },
         "zh-Hans": {

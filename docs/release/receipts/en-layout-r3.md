@@ -560,6 +560,14 @@ Merged `origin/ui/combined-r7` (clean). Sweep build b787844f1 (01:17Z): looked a
 |---|---|---|---|---|
 | 171 | City tab rules entry + rules page (no MP page; app-only City game, `en-d2-city` / `en-e2-city`) → `App/CityPlayerView.swift:121`, `App/CityPlayerRulesView.swift` (`Resources/CityPlayerRules.xcstrings`) | Entry row "Read published rules and participation requirements" wraps to two lines; page title "Published public rules", header "…from this exact frozen version", "Your current participation facts", "Frozen content hash", "CITY participation unit", "Minor currency units", "authorize any game action" (engineering wording) | 84 en values in plain words with the same meaning: entry "Rules and how to take part" (one line at 375 pt), title "City rules", status "Your status", "Rules fingerprint", "City team", "Smallest currency unit", section / field / policy values shortened. No test or fragment pins these values; zh unchanged | Done |
 
+### Run 54b (11-29)
+Second parallel run 54 (merged after the other run's row 171). Merged `origin/ui/combined-r7` (d70797fe2, clean). Sweep build b787844f1 (01:17Z): looked at `mp-activity`, `mp-roam`, `mp-home` `sheet-en.jpg`; no coordinator finding for en-layout (01:30 Price details header = mp-activity). The stamp serial "NO. 0902" (`en-e5b-stamp`) is the MP ticket-stub serial style shared by both languages (`Core/RoamSubpagePresentation.swift:312`), left. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the ~70 keys new or changed in this merge (circle shops, coop, refund, publish collaborators).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 172 | `pages/play/circle` (MP order unchanged) → `App/PlayPlayerAndCircleViews.swift:361,386` | `check_locale_format.py` FAILED on the merged base: "1–1 people" / "review due in 1 days" (no plural substitutions), and a fixed `dateFormat` literal in the supply-review parser | `tools/add_i18n_r2_substitutions.py`: `playx.circle.fact.people %lld %lld`, `playx.circle.review.date %@ %lld` now vary by plural (catalog + `docs/port/strings/mp-journey-r3.json`); the `yyyy-MM-dd` parser is an `ISO8601DateFormatter` with `.withFullDate` (same day, display still `LocaleDisplay.day`). Gate PASS | Done |
+| 173 | `pages/play/circle` themes; passport stats (`App/PlayerParityBViews.swift:86`); node place picker (`App/ProjectNodePlacePicker.swift:186`); AI showcase guide | British English in the US UI: "Put the mum duties down…", "a Shanghai flavour", "Kilometres", "Choose the centre on the map", "Revisit a favourite place" | en → "Set Mom duties aside for a while and save some time for yourself with friends your age.", "flavor", "Kilometers", "center", "favorite" (catalog + `mp-journey-r3.json`, `tools/add_fix_1128c_ai_showcase_localizations.py`); zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
