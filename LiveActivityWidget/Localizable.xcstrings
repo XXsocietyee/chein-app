@@ -1503,7 +1503,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld unread · %2$lld posts"
+            "value": "%1$lld unread · %#@posts@"
+          },
+          "substitutions": {
+            "posts": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg post"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg posts"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {

@@ -137,8 +137,17 @@ struct WorkshopPurchasedAccountLink: View {
                 WorkshopPaidInstallEntry(item: item, makeController: makeInstall, makeProfessional: makeProfessional, makeText: makeText)
                 if let handlers = makeUpgrade() { WorkshopPurchasedUpgradeEntry(item: item, handlers: handlers) }
             } else if let issue = browser.detailIssue {
-                purchasedText(issue == .staleSession ? "sessionChanged" : issue == .notFound ? "notFound" : "failed")
-                if issue != .staleSession { Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") } }
+                ContentUnavailableView {
+                    Label { purchasedText(issue == .staleSession ? "sessionChanged" : issue == .notFound ? "notFound" : "failed") } icon: { Image(systemName: issue == .staleSession ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle") }
+                } actions: {
+                    if issue != .staleSession {
+                        Button { if paymentsOpen { navigation.scheduleDetail(rendered, licenseId: licenseId) } } label: { purchasedText("retry") }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("workshopPurchased.detailRetry")
+                    }
+                }
+                .listRowBackground(Color.clear)
             }
         }
         .modifier(PurchasedTitle("detail"))

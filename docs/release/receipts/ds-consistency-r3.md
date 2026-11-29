@@ -3196,13 +3196,6 @@ Kept (MP copy): `club.follow.failed` 关注没成功 (`pages/club/detail/index.j
 `registration.waitlist.confirmCancel` 确认退出候补 (destructive confirm). Merchant keys out of scope.
 Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
 
-### Not done (next run)
-- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
-- → mp-journey: `play.nr2.reader.viewRole` sentence case.
-- Next word scan: Delete / Remove / Cancel (删除 / 移除 / 取消) labels.
-- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
-  switch colour (owner).
-
 ### Save / Submit / Send scan (same run, second push)
 House pairs: **Save ↔ 保存**, **Submit ↔ 提交**, **Send ↔ 发送**, **Save on this device ↔ 保存到本机**, **Save to Photos ↔
 保存到相册**, **Save to Files ↔ 保存到“文件”** (Apple's zh name for the Files app). Odd ones out:
@@ -3221,3 +3214,29 @@ Kept: `square.bookmark.add` / `topic.favorite.add` / `i18nR3.favorite` en Save �
 `g6.promo.save` Save ¥%@ ↔ 省 (discount); confirm-dialog buttons 确认提交 / 确认保存. Merchant keys (`PublicMerchantHomeView`) out of scope.
 Pin updated: `docs/square-journey-chat/packets/native-square-workspace-new/docs/square-workspace-localizations.json` `squareWorkspace.saveLocal` zh → 保存到本机 (packet mirrors the catalog; house pair).
 Gates: all PASS, ratchet 46 / 46, **new 0**.
+
+### Run 87 (2026-11-29): Saved / Sent / 收藏 follow-up to the scan above
+Merged combined-r7 (626669f62); no new sweep. Disjoint keys from the push above. House pairs: **Save ↔ 保存**, **Saved ↔ 已保存**,
+**Unsaved ↔ 未保存**, **Submit / Submitted ↔ 提交 / 已提交**, **Send / Sent ↔ 发送 / 已发送**; favourites **Save ↔ 收藏**,
+**Saved ↔ 已收藏**, **Remove from saved ↔ 取消收藏** (3 keys already). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `editorKit.save.saved` / `.unsaved` (`EditorSaveState`, editor save chip) | zh 已存 / 未存 → **已保存 / 未保存** |
+| `coopflow.submit.sent` (`CooperationFlowEditors:38`, `CooperationContextualViews:719`) | en Sent → **Submitted** (zh 已提交; submit flow) |
+| `square.cloud.bookmark` / `.removeBookmark` (`SquareCloudFeedViews:308`) | en Bookmark / Remove bookmark → **Save / Remove from saved** (zh 收藏 / 取消收藏) |
+| `roamSub.w208.poi.favorite` (`RoamSubpageParityViews:433`, state label next to 已收藏) | zh 收藏 → **未收藏** (en Not saved; it is a state, not the action) |
+| `收藏` (`NativeGalleryScreens:118`, action row 点赞 · 评论 · 收藏 · 转发) | en Not saved → **Save** |
+| `marketingOriginal.outcome.recorded` (`MarketingConsentOriginalPresentation:14`) | en Saved / zh 原请求事件已记载 → **Recorded / 已记录** (an audit outcome, not a save) |
+
+Kept: `official.w206.broadcast.status.sent` 已发 (pinned as backend `sourceStatusText` in 3 Core tests), `club.welcome.save`
+确认保存 (confirm dialog button), timestamp labels (Submitted ↔ 提交时间 / 申请时间), `roam.poi.action.*` Add to / Remove from
+favorites (a consistent pair on its own screen). Merchant keys out of scope.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair (owner of the POI sheet decides).
+- Next word scan: Delete / Remove / Cancel (删除 / 移除 / 取消) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

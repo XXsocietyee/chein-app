@@ -34,7 +34,7 @@ struct NativeChannelNotificationGlobalNavigation {
         let ticket = screenGeneration
         Form {
             NativeChannelNotificationStatusSection(model: model, perform: { perform($0, expected: ticket) })
-            Section { NativeChannelUnreadSummaryContent(model: model) }
+            Section { NativeChannelUnreadSummaryContent(model: model, onRetry: { retryUnread(expected: ticket) }) }
             Section {
                 NativeChannelNotificationPermissionRow(permission: permission)
                     .accessibilityIdentifier("notification.global.permission")
@@ -100,6 +100,10 @@ struct NativeChannelNotificationGlobalNavigation {
         if let accountDefault = model.accountDefaultScope { scopes.append(accountDefault) }
         navigation.open(scope, currentScopes: scopes,
             canOpen: owns(expected) && screenTask == nil && model.isCurrent && !model.isBusy)
+    }
+    private func retryUnread(expected: UInt64) {
+        guard !model.isBusy else { return }
+        perform({ await $0.refresh() }, expected: expected)
     }
     private func pullToRefresh(expected: UInt64) async {
         guard !model.isBusy else { return }
