@@ -3647,5 +3647,10 @@ Baseline `--update`: manual paging 3. Gates: `generate_project`, `check_scaffold
 ### Not done (next run)
 - 3 manual paging left: `MessagingHistoryView:334` (Label "messaging.earlier" — chat history loads upward; check whether an onAppear at the top fits),
   `RoamCreatedStampView:139`, `RoamExperienceHubView:253` (`CYPillButton` secondary load-more; the hub one doubles as "read tiles" first read).
+  Reviewed this run, not changed (screen semantics belong to the area lanes): → mp-roam `RoamCreatedStampView:139` (`.more` case: hint + pill; auto-load on
+  appear fits the MP `onReachBottom`, keep the hint as footer) and `RoamExperienceHubView:253` (first read "read tiles" is gated on identity, so only the
+  `pager.loaded` half can become `CYLoadMoreRow`); → mp-nav `MessagingHistoryView:334` (earlier messages: MP loads on scroll to top; an `.onAppear`
+  on a short thread would chain-load, needs a "user scrolled" guard).
+- Carried → lane rows from run 98 unchanged. Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
 - Carried → lane rows from run 98 unchanged (mp-club channel 频道加载失败, mp-publish load-failed keys, creator lane Title Case, mp-journey / mp-roam / mp-club keys).
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
