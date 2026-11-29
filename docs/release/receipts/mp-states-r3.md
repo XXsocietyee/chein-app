@@ -839,3 +839,15 @@ Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (98 commits, 
 | 漫游 · 印章交换结果 (`exchangeSection` in `App/NativeR2/FreeExplore/NativeStampCaptureView.swift`) stamp picture — code read (level C) | MP image load = 加载中 / failed image keeps the slip readable | (P0) the received-stamp `AsyncImage` showed a silent spinner while loading and forever if the image failed | loading = `ProgressView { 加载中… }` (`cy.state.loading`); failure = a secondary `seal` glyph in place, so the slip below still reads; a11y label kept |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_mp_nav_attendance_directions`, `test_mp_nav_phone_dial_link` OK.
+
+## Run 11-29 ~21:10 UTC (A lane, hourly, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; B half done at 19:54, no overlap). Scan: `AsyncImage` placeholders that stay a spinner forever when the image fails (P0 "a state that never resolves"; story-flow `ChapterVideoCover` skipped, on hold). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 队伍 · 邀请码卡 (`TeamInviteQRSection` in `App/PlayerGapViews.swift`, team detail sheet / inline) — code read, no sweep fixture (level C) | MP team/detail 邀请卡: image loading, cy-inline-error 加载失败 · 重试 | (P0) the QR `AsyncImage` placeholder was a silent spinner that also never ended when the image failed; a read failure was a grey line above a separate full-width 获取邀请码 pill | image: loading = `ProgressView { 加载中… }` (`cy.state.loading`), failure = `CYSectionFailure` 邀请码加载失败 (`playerGap.teamQR.failed`) + borderless 重试 that reloads the image (`.id(imageAttempt)`, id `gap.teamQR.imageRetry`); read failure = one `CYSectionFailure` (server sentence or the same copy) + 重试 (id `gap.teamQR.retry`), and the separate load pill is hidden while failed. No new keys |
+| 模板详情 · 封面 (`MemberTemplateDetailView`, MP `pages/templatedetail`) — code read (level B) | MP cover image: failed image keeps the page readable | (P0) failed cover = endless spinner in the 16:10 header | failure = system `photo` glyph (`.secondary`) on `CYColor.bgSurfaceSubtle`; loading / loaded unchanged |
+| 设置 · 关于 · 玩家码 (`SettingsAboutView.playerCodeVoucher`) — code read (level C) | MP about page code image | (P0) a failed code image = endless spinner | failure = the same tertiary `qrcode` glyph the page uses when there is no URL; loading / ready unchanged |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
