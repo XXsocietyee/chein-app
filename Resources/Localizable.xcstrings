@@ -11525,7 +11525,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fill a chapter whose supply has exited. A successful invitation only creates a pending invitation. It does not accept, list a replacement supply, or move any payment or refund."
+            "value": "Fill a chapter whose partner has left. Sending an invite only asks them; it doesn’t accept for them, add a replacement listing, or move any payment or refund."
           }
         },
         "zh-Hans": {
@@ -11576,7 +11576,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This will invite member %1$lld to fill chapter %2$lld, original supply %3$lld."
+            "value": "This will invite member %1$lld to take over chapter %2$lld (previous listing %3$lld)."
           }
         },
         "zh-Hans": {
@@ -11593,7 +11593,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending only creates a pending invitation (PENDING). It does not accept automatically or fill the supply."
+            "value": "Sending only creates an invite that waits for a reply. It isn’t accepted automatically and doesn’t fill the chapter yet."
           }
         },
         "zh-Hans": {
@@ -11678,7 +11678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result not yet verified"
+            "value": "Result not confirmed yet"
           }
         },
         "zh-Hans": {
@@ -11695,7 +11695,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exited supply / vacancies"
+            "value": "Chapters that need a partner"
           }
         },
         "zh-Hans": {
@@ -11712,7 +11712,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified"
+            "value": "Confirmed"
           }
         },
         "zh-Hans": {
@@ -11763,7 +11763,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was sent but the exact result is unknown (%@). Do not send it again; verify only by reading back the full target."
+            "value": "The invite was sent, but we couldn’t confirm the result (%@). Don’t send it again; check its status instead."
           }
         },
         "zh-Hans": {
@@ -11797,7 +11797,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chapter %1$lld · original supply %2$lld"
+            "value": "Chapter %1$lld · previous listing %2$lld"
           }
         },
         "zh-Hans": {
@@ -234417,13 +234417,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add to favorites"
+            "value": "Save"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收藏此据点"
+            "value": "收藏"
           }
         }
       }
@@ -234434,7 +234434,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove from favorites"
+            "value": "Remove from saved"
           }
         },
         "zh-Hans": {
@@ -243297,13 +243297,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provided road-route preview"
+            "value": "Route details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已提供的道路路线预览"
+            "value": "路线详情"
           }
         }
       }
@@ -243313,13 +243313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live route planning, location tracking and external navigation aren't available right now."
+            "value": "Route preview only, without live navigation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "实时路线规划、位置跟踪及外部导航暂不可用"
+            "value": "仅预览路线，不含实时导航"
           }
         }
       }

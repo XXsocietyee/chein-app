@@ -41,7 +41,13 @@ import SwiftUI
                             Text(creatorString("workshopCreator.unknown")).fixedSize(horizontal: false, vertical: true)
                         }
                     }
-                    if controller.phase == .loading || controller.phase == .submitting { ProgressView { Text(verbatim: creatorString("workshopCreator.loading")) }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                    if controller.phase == .loading {
+                        CYSkeleton(variant: .row, labelText: Text(verbatim: creatorString("workshopCreator.loading")))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("workshopPending.loading")
+                    } else if controller.phase == .submitting {
+                        ProgressView { Text(verbatim: creatorString("workshopCreator.loading")) }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
                     if let issue = controller.issue { Label(creatorString(issueKey(issue)), systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.warningText).accessibilityIdentifier("workshopPending.issue") }
                     if let pending = controller.pending {
                         Section(creatorString("workshopPending.saved")) {
