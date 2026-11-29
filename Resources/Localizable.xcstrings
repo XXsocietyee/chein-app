@@ -32688,6 +32688,23 @@
         }
       }
     },
+    "club.refund.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款没有完成"
+          }
+        }
+      }
+    },
     "club.refund.title": {
       "localizations": {
         "en": {
@@ -32700,6 +32717,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "清退退款"
+          }
+        }
+      }
+    },
+    "club.refund.unknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund result pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款结果待确认"
           }
         }
       }
@@ -234942,6 +234976,23 @@
         }
       }
     },
+    "roam.tools.recap.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read this month. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时没读到，请重试"
+          }
+        }
+      }
+    },
     "roam.tools.recap.kind": {
       "extractionState": "manual",
       "localizations": {
@@ -260257,13 +260308,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Correct text answer"
+            "value": "Correct answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正确文字答案"
+            "value": "正确答案"
           }
         }
       }
@@ -320815,6 +320866,23 @@
         }
       }
     },
+    "clubR8b.badges.createUnknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creation result not confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建结果未确认"
+          }
+        }
+      }
+    },
     "club.enroll.refreshing": {
       "extractionState": "manual",
       "localizations": {
@@ -370312,6 +370380,173 @@
           "stringUnit": {
             "state": "translated",
             "value": "血量低时猜数字误差放宽一倍"
+          }
+        }
+      }
+    },
+    "playerJourney.parity.countdown.activity %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activity starts in %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activity starts in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离活动开始还剩%lld天"
+          }
+        }
+      }
+    },
+    "playerJourney.parity.countdownHours %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Route starts in %lld hour"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Route starts in %lld hours"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离路线开始还剩%lld小时"
+          }
+        }
+      }
+    },
+    "playerJourney.parity.countdownHours.activity %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activity starts in %lld hour"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Activity starts in %lld hours"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离活动开始还剩%lld小时"
+          }
+        }
+      }
+    },
+    "playerJourney.parity.detail.gone": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This link is no longer valid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接已失效"
+          }
+        }
+      }
+    },
+    "playerJourney.parity.detail.goneBack": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回"
+          }
+        }
+      }
+    },
+    "im.card.navigate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get directions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航过去"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What year was this bridge built?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：这座桥建于哪一年？"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What does the pattern on the stone tablet stand for?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：石碑上的图案象征什么？"
           }
         }
       }
