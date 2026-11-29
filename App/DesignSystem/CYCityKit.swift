@@ -135,6 +135,24 @@ struct CYCollectedLockedSummary: View {
         } label: {
             Label(label, systemImage: symbol)
         }
+        .labeledContentStyle(CYTrailingCountStyle())
+    }
+}
+
+/// a11y-dt r3 (sweep 6778563ac, P49): the default `LabeledContent` outside a List stacks the count under its label at
+/// accessibility sizes ("Unlocked" / "3" on two lines). The count stays trailing on the label's line so the pair reflows
+/// as one row; a long label wraps, the count keeps its width.
+struct CYTrailingCountStyle: LabeledContentStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+            configuration.label
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: CYSpacing.sm)
+            configuration.content
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: true, vertical: false)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
