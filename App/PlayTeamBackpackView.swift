@@ -175,6 +175,7 @@ import SwiftUI
                         LabeledContent("playTeam.trade.take") { Text(verbatim: row.takeText) }.cyText(.meta)
                         if row.confirmed && row.status == "OPEN" { Text("playTeam.trade.confirmedWaiting").cyText(.meta) }
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
         }

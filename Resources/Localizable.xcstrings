@@ -21265,19 +21265,19 @@
         }
       }
     },
-    "club.gov.eventID %lld": {
+    "club.gov.eventID %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session %lld"
+            "value": "Session %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "场次 %lld"
+            "value": "场次 %@"
           }
         }
       }
@@ -208701,6 +208701,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "章节"
+          }
+        }
+      }
+    },
+    "projectEdit.chapterGone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This chapter is no longer in the draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个章节已不在草稿中"
+          }
+        }
+      }
+    },
+    "projectEdit.chapterGoneDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It was removed or the draft was reloaded. Go back to the story to pick a chapter."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它已被删除，或草稿已重新加载。返回剧情重新选择章节。"
           }
         }
       }
