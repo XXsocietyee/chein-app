@@ -192,3 +192,8 @@ Gates: docs only (no Swift change). **Half done.** Run stopped.
 Merged `origin/mp/r3-nav` (dfa7562c1, clean; A's scanCode / guest-login replay / app.js lifecycle re-scan, no code) and `origin/ui/combined-r7` a0ed12c5c (clean; `generate_project.py` no diff). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done (same on `origin/mp/r3-k60-states`); no other receipt hands a row to nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 Gates: docs only (no Swift change). **Half done.** Run stopped.
+
+## Run 11-29 ~23:xx UTC (hourly, after A's half-hourly re-scan)
+Merged `origin/mp/r3-nav` (a5af82137, clean; A's MP eventChannel result-passing and quick actions / Spotlight / Handoff re-scans, no code; combined-r7 92a6b3daf included). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (combined-r7 and `mp/r3-k60-states`) `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row in any receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: docs only (no Swift change). **Half done.** Run stopped.
