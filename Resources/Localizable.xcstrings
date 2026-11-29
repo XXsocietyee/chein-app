@@ -369796,6 +369796,23 @@
           }
         }
       }
+    },
+    "im.card.navigate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get directions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航过去"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

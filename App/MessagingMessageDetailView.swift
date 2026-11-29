@@ -257,7 +257,8 @@ struct MessagingMessageContent: View {
             Label("messaging.imagePlaceholder", systemImage: "photo").foregroundStyle(.secondary)
                 .accessibilityIdentifier("messaging.message.image")
         case 3:
-            if let card = message.card { MessagingCardContent(card: card, isTrustedSystem: message.senderID == 0, showsRespondHint: inTranscript) }
+            if let card = message.card { MessagingCardContent(card: card, isTrustedSystem: message.senderID == 0, showsRespondHint: inTranscript,
+                showsNavigateFoot: inTranscript && MessagingCardTap.opensMaps(message)) }
             else { Label("messaging.cardUnavailable", systemImage: "rectangle.slash").foregroundStyle(.secondary) }
         case 4:
             if message.pollReference != nil {
@@ -285,6 +286,9 @@ private struct MessagingCardContent: View {
     let isTrustedSystem: Bool
     /// Design pass P11: in the transcript a card that carries answers says so, since the row opens the answers.
     var showsRespondHint = false
+    /// MP im/chat index.wxml:81 `rcard-foot` 导航过去: in the transcript a location card opens Maps in one tap
+    /// (`MessagingCardTap.mapItem`), and its foot says so.
+    var showsNavigateFoot = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .headline) private var tileSide: CGFloat = 36
     var body: some View {
@@ -305,6 +309,13 @@ private struct MessagingCardContent: View {
                     Text("messaging.card.location").font(.footnote.weight(.semibold)).foregroundStyle(tint)
                     if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
                     if let address = card.address { Text(verbatim: address).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+                    if showsNavigateFoot {
+                        Label("im.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("messaging.card.navigate")
+                    }
                 case .route:
                     Text("messaging.card.route").font(.footnote.weight(.semibold)).foregroundStyle(tint)
                     if let title = card.title { Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true) }
