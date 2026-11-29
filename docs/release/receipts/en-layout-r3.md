@@ -766,6 +766,7 @@ Merged `origin/ui/combined-r7` (154 commits, clean). Sweep index still build 8b1
 |---|---|---|---|---|
 | 218 | Roam walk celebration + share card (`pages/roam/*` 漫游结束; MP order unchanged) → `App/DesignSystem/CYCelebrationViews.swift` `CYCelebrationCopy` / `CYRoamSummaryView`, `CYCelebrationShare.swift` `CYShareCardContent.walk` | US English hero stat, summary line and share card read "4.2 km" while Growth and the City map read miles for the same walk | `kmUnit` → "mi" when `LocaleDisplay.usesMiles(locale)`; the number goes through `LocaleDisplay.roadNumber` (hero roll-up, summary line, share stat). Chinese and metric English unchanged; unknown stays "—" | Done |
 | 219 | `pages/roam/index` 漫游护照 stat strip (trips · shops · days · km; MP order unchanged) → `App/RoamHomeTabsView.swift` `RoamHomePassportView.stats` | US English showed the distance in km on the Roam hero surface | View-side conversion (`roadDistanceText`, 1 dp) and new key `roam.w208.passport.stat.mi` (en "mi", zh 英里) when the locale uses miles; Core `kilometersText` unchanged so its pins (`RoamPassportOverviewTests`, `K60RoamPassportContractTests`) hold | Done |
+| 220 | City participation form loading (`CityParticipationFormView.swift`, skeleton label + VoiceOver) | Loading label read "Reading or confirming participation request" (literal word-for-word of 正在读取或确认参与请求) | en → "Checking your request…" (catalog only; zh unchanged; no pins) | Done |
 
 ## Not done
 
