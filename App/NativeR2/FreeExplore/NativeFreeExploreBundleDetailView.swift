@@ -36,9 +36,10 @@ enum NativeFreeExploreBundleState: Equatable {
     @ViewBuilder private var content: some View {
         switch state {
         case .loading:
-            // mp-states r3: the one loading pattern, a labelled ProgressView.
-            ProgressView { Text("cy.state.loading") }
-                .frame(maxWidth: .infinity)
+            // mp-journey r3 (k60-states row 254, P42): the page skeleton with the loading words.
+            CYSkeleton(variant: .detail, label: "cy.state.loading")
+                .padding(.horizontal)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("freeBundle.topicCatalog.loading")
         case .signedOut:
             ContentUnavailableView {
