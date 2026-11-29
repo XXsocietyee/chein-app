@@ -598,7 +598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This UUID did not create a new deletion application. Applying again requires reading, verification and explicit confirmation again."
+            "value": "No new deletion request was created. To apply again, read the list, verify and confirm again."
           }
         },
         "zh-Hans": {
@@ -630,7 +630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request needs verification. After signing in again, recover it read-only using the same UUID. No automatic submission."
+            "value": "Your original request needs checking. Sign in again to see it (read only). Nothing is submitted automatically."
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This UUID was accepted, not finally deleted. The independent current status is shown below."
+            "value": "Your request was received. The account isn't deleted yet; its current status is shown below."
           }
         },
         "zh-Hans": {

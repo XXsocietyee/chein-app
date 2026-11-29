@@ -317,6 +317,17 @@ no `cursor-k60-a*` receipt yet. Next page without a row (scan of signed-out `Con
 
 **Half done (run 11-28 ~22:40):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~23:10 (A lane, sweep f2154c521)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). 22:30 sweep: mp-states items all "Closed"; no new coordinator row for this lane.
+Skipped `CouponManagementView` signed out (merchant-facing publish list, out of scope). Next page without a row (scan of signed-out `ContentUnavailableView` without 登录):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 票夹 pass sheet signed out (`TicketPassSheet` `.failed` + not authenticated, from 我的 票夹 card) — code read; the sweep's `e4-tickets-guest` is the wallet page, not this sheet (level B) | MP 票夹 (`signup/index`) signed out = global 登录 (cy-empty no-permission · 登录) | `ContentUnavailableView` 登录后查看票券 whose only button was 关闭, duplicating the toolbar 关闭: no way to sign in | same title + description with one `.borderedProminent` 登录 (`mp.common.signIn`, id `ticketPass.signIn`): closes the sheet, then opens the root sign-in sheet (`signInFromSheet`, as `ParticipantFormView`); host without root sign-in keeps the old 关闭 (`cy.state.empty.action`) |
+
+**Half done (run 11-28 ~23:10):** the one new row is closed. Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

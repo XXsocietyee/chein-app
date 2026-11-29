@@ -295,10 +295,10 @@ private struct CheckinAvatar: View {
         .accessibilityHidden(true)
     }
     private var placeholder: some View {
-        Image(systemName: "person.crop.circle.fill")
+        // One avatar fallback app-wide: the MP default face `/images/d_profile.png` (as `MPAvatar`).
+        MPAsset.AvatarDefault.dProfile
             .resizable()
-            .scaledToFit()
-            .foregroundStyle(.secondary)
+            .scaledToFill()
             .accessibilityHidden(true)
     }
 }

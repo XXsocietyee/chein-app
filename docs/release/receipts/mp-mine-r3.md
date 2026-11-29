@@ -856,3 +856,21 @@ B lane run 10 (`bdaf9d974`): continue 56 "Refresh medals / 刷新勋章 link row
 Half split at run start (open rows in file order): 1 `CharacterCardReadbackView` byte pin (pin owner) · 2 `pass-unlock` rest (`MPCommerceGate.purchasesEnabled` false) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule. Coordinator: unblock row 1 or 2, or post new mp-mine sweep rows (re-sweep `d2-me` and `e4-self-medals` once B runs 9–10 are merged).
+
+## Continue 58 (11-28, hourly run)
+
+Merged `origin/ui/combined-r7` (6778563ac). Brief: no mp-mine coordinator rows after 20:40 (21:30 = roam / home, 22:30 = club / states); no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows; no `cursor-k60-a*` receipts exist. B lane: no commit since run 10.
+
+New sweep build 6778563ac (23:19Z, includes B runs 9–10). Checked `docs/sweeps/latest/mp-mine/sheet-en.jpg` and `sheet-zh-Hans.jpg`: `d2-me` / `e4-member` now show Records (7.7 mi · 5 walks · 3 stamps) and Badges 3 of 6 above the tabs, with "···" in the card corner and two equal buttons (P44 and 23:20 rows closed). `e4-self-medals` opens on 成就 with 已点亮勋章 / "Medals earned" 2 and no refresh row. `e5b-badge-wall` light, 3 / 6 ring matching the Me badge row. Ledger / order lookup keep `yyyy-MM-dd HH:mm` in zh and a formatted date in en (project rule, `SettingsPostGovernanceView.swift:55`). Settings "Become a merchant" is the DEBUG build (20:40 "not a bug"). Ticket wallet placeholder art is accepted until covers load (20:40). **No new findings.**
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule. Coordinator: unblock row 1 or 2, or post new mp-mine rows; the mp-mine sheets for 6778563ac look clean.
+
+## Continue 59 (11-28, half-hourly run)
+
+Merged `origin/ui/combined-r7` (6778563ac; no file changes, only merge commits). Brief unchanged since continue 58 (handoff-r2 f0ec48eec): no mp-mine coordinator rows after 20:40, no [mp-mine] Contract cleanup row. Sweep still build 6778563ac (checked clean in continue 58). B lane: no new commit.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule.
