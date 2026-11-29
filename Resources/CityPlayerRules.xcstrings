@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前规则…"
+            "value": "正在加载当前规则…"
           }
         }
       }

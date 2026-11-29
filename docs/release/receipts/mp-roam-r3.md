@@ -1113,6 +1113,20 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - | `pages/roam/index` → 地盘 (`App/RoamTerritoryView.swift`, roam browser territory destination) | Owner fell back to `#<memberId>` (nearby rows and the season board); point values were `N pts` in the Chinese UI. | **Fixed:** owner fallback 一位玩家 / A player; values `N 积分` (zh) / `N pts` (en) via the file's `copy(zh, en)`. **done** |
 - No Swift build here; integrator compiles.
 
+## Round 3 continue (104) — MP onReachBottom paging on roam lists (design gate `manual paging`)
+
+- Base `origin/mp/r3-roam` (3d51b5971) + merged `ui/combined-r7` (clean). Brief re-read (last section 11-29 15:00; no new roam finding); sweep still 8b103a0d8 (`mp-roam/sheet-en.jpg`: map home, stamp album, city sticker dates, official routes all correct). Every MP roam page has a row (A or B receipt). B lane owns 地盘 (`125eeeee3`).
+- | `subpackageRoam` 收集册 / received stamps / time capsule / exploration goals (MP `onReachBottom`) → `NativeR2/FreeExplore/NativeStampAlbumView.swift`, `RoamStampViews.swift`, `RoamReceivedStampMetadataView.swift`, `RoamPassportPrivateToolsViews.swift` (capsule + goals) | The next page only loaded on a tapped "加载更多" button (`check_design_consistency` `manual paging`). | **Fixed:** `CYLoadMoreRow` (loads when the row scrolls in, button kept for VoiceOver); each row now also hides while a page error is up (`pager.error == nil` / `model.phase == .ready`) so a failed page never auto-retries in a loop — the existing retry rows handle it. Ids unchanged. No new strings. **done** |
+- Not converted on purpose: 纪念日 anniversary more (`RoamPassportToolsViews`) — `RoamAnniversaryReadIntentTests` / `RoamAnniversaryHistoryRecoveryTests` drive it by tap and count cursors; `RoamCreatedStampView` `.more` (MP state with its own hint) and `RoamExperienceHubView` 读取地块 (first read, not paging).
+- No Swift build here; integrator compiles.
+
+## Round 3 continue (105) — P41 next step on the empty 已报名章节 list
+
+- Base `origin/mp/r3-roam` (954e428fc) + merged `ui/combined-r7` (b3f7e9148, clean). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00 raw-string note; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 15 (989fe06ef) has no `→ roam` rows; batches 1–14 roam rows all done. No new principle after P52.
+- Re-scan of roam empty states for dead ends (OWNER GOAL P0 / P41): most roam empties already carry an action or sit under a page that has one (map home, history, capsule, goals, export, shared footprint, POI, voucher).
+- | 已报名章节 (passport tools → `App/RoamEnrolledChaptersView.swift` `RoamEnrolledChaptersContent`) | 还没有报名的主题 / "No enrolled topics yet" was a bare `CYEmptyState` on a pushed page: no way forward. | **Fixed (P41):** the empty state now offers 去首页看看主题 / "Browse topics on Home" (`roam.chapters.empty.browse`, id `roam.chapters.empty.browse`), which switches to the 首页 tab through `rootTabSwitch` (MP `wx.switchTab` equivalent, same pattern as `JourneyLandingViews` / `CityTerritoryNoticeCard`). Hosts without a root tab bar (fixtures, sheets) keep the plain state. Ids unchanged; new key in `Localizable.xcstrings` + `docs/port/strings/mp-r3-roam.json` (en + zh-Hans). **done** |
+- No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

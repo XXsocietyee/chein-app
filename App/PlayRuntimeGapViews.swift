@@ -379,6 +379,8 @@ import SwiftUI
                                     .cyText(.bodyCompact)
                             }
                             .disabled(flow.busy)
+                            .accessibilityLabel(Text(verbatim: copy("Give up \(reward.name)", "放弃 \(reward.name)")))
+                            .accessibilityValue(Text("a11y.value.ofTotal \(reward.discard) \(reward.quantity)"))
                             .accessibilityIdentifier("play.gameplay.discard.\(reward.itemId)")
                         }
                         LabeledContent(copy("Backpack", "背包")) { Text(verbatim: "\(owner.finalUsed) / \(owner.capacity)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(owner.finalUsed) \(owner.capacity)")) }

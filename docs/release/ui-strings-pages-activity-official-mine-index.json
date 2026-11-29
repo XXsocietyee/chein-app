@@ -238,7 +238,7 @@
     },
     {
       "key": "official.failed",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载",
       "accessibilityIdentifier": "official.published.error"
     },
@@ -331,7 +331,7 @@
     },
     {
       "id": "official.published.error",
-      "en": "Official-event content could not be loaded",
+      "en": "Couldn't load the official event",
       "zh-Hans": "官方活动内容未能加载"
     },
     {

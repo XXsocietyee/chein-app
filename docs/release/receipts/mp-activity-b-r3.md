@@ -163,3 +163,11 @@ Merged `origin/mp/r3-activity` (fb2d90a8d) and `origin/ui/combined-r7` (8496c3ab
 
 B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged. Every row is a documented keep or is blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
 - B run 11-29 (after A 93rd–94th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly, after A's 95th–96th sessions; k60-states #507)
+Merged `origin/mp/r3-activity` (5c9a1725d, fast-forward; contains `origin/ui/combined-r7`). The 04:50 merge note stays resolved. A's 96th session read `k60-states-r3.md` batch 15 and split the two new `→ activity` rows: A took #476 (contextual pickers), **B takes #507**. Latest sweep is still 8b103a0d8 (02:51), no new mp-activity finding.
+
+| A/k60 row | MP page → item | Native file | MP sections | Change |
+|---|---|---|---|---|
+| k60-states #507: 营销授权 offer row `.unauthorized` | `utils/marketing-consent-entry.js:52-100` (opt-in after `pages/activity/baoming` and `pages/topic/index` orders) | `App/MarketingConsentOfferRow.swift`, catalog `marketingConsent.sessionExpired` | toggle → saving → saved / failed ✓ (unchanged) | `.unauthorized` (and a service that no longer exists because the account is gone) used to show 网络连接失败，请重试 with a 重试 button that can never succeed signed out. It is now its own state: 登录状态已过期，请重新登录后再开启 / "Your session expired. Sign in again to turn this on." (footnote, warning colour, `person.crop.circle.badge.exclamationmark`, id `marketingConsent.sessionExpired`) with no retry. No 登录 button: the row sits inside the registration / self-play result sheets, where the root sign-in sheet can't open, and with a stale token the account is still set so `requestSignIn` would run as a no-op; a dead button is worse than the instruction. `.refused` / `.retryable` / `.unknown` keep 重试. Level C; unbuilt here |
+- B run 11-29 (#507): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · xcstrings JSON ok

@@ -551,13 +551,17 @@ import SwiftUI
     }
 
     private func describeError(_ error: Error) -> String {
+        // MP shows the server message, else a sentence; never the raw code or the system error text.
+        let language: BackendErrorLanguage = locale.identifier.hasPrefix("zh") ? .zhHans : .en
         switch error {
         case RoamTerritoryError.rejected(_, let code, let message):
-            return message?.isEmpty == false ? "\(code): \(message!)" : code
+            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !text.isEmpty { return text }
+            return BackendErrorCatalog.sentence(code: code, language: language)
         case CityGameServiceError.rejected(_, let code):
-            return code
+            return BackendErrorCatalog.sentence(code: code, language: language)
         default:
-            return error.localizedDescription
+            return BackendErrorCatalog.generic.text(language)
         }
     }
 }
