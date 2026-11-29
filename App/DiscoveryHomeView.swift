@@ -35,16 +35,20 @@ struct DiscoveryHomeView: View {
                                 DiscoveryErrorView(error: error) { Task { await loadHome() } }
                             }
                         }
-                        if home.isLoading {
+                        if home.isLoading && home.value == nil {
                             Section {
-                                ProgressView("discovery.loading")
-                                    .frame(maxWidth: .infinity)
+                                CYSkeleton(variant: .card, label: "discovery.loading")
+                                    .listRowBackground(Color.clear)
                             }
                         }
                         if let value = home.value {
                             if value.isEmpty && !home.isLoading && home.error == nil {
                                 Section {
-                                    ContentUnavailableView("discovery.emptyGames", systemImage: "sparkles.rectangle.stack")
+                                    ContentUnavailableView {
+                                        Label("discovery.emptyGames", systemImage: "sparkles.rectangle.stack")
+                                    } actions: {
+                                        CYStateActionButton(style: .secondary, action: { Task { await loadHome() } }) { Text("action.retry") }
+                                    }
                                 }
                             }
                             // Preserve the server's five separate sections without merging/relabeling rows.
@@ -92,8 +96,8 @@ struct DiscoveryHomeView: View {
             }
         } else if banners.isLoading && banners.value == nil {
             Section {
-                ProgressView("discovery.loading")
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .card, label: "discovery.loading")
+                    .listRowBackground(Color.clear)
             } header: {
                 Text("discovery.banners")
             }
