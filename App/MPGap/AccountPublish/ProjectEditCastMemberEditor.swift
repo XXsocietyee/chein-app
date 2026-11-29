@@ -29,6 +29,7 @@ struct ProjectEditCastMemberEditor: View {
     let voiceUpload: ProjectEditCastVoiceUpload?
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var member: TopicCastMemberDraft
     @State private var issue: Issue?
     @State private var confirmingDelete = false
@@ -276,7 +277,7 @@ struct ProjectEditCastMemberEditor: View {
     /// MP cast-sheet.wxml:107-110: 用自己的声音录 / 录音中，点一下停止, with 已录好 on the right once uploaded.
     private var recordRow: some View {
         Button { toggleRecord() } label: {
-            HStack(spacing: CYSpacing.sm) {
+            recordRowLayout {
                 Label {
                     Text(recorder.isRecording ? LocalizedStringKey("castMember.voice.recording") : LocalizedStringKey("castMember.voice.record"))
                         .foregroundStyle(recorder.isRecording ? CYColor.dangerText : Color.primary)
@@ -285,7 +286,9 @@ struct ProjectEditCastMemberEditor: View {
                         .foregroundStyle(recorder.isRecording ? CYColor.dangerText : CYColor.brand)
                         .symbolEffect(.pulse, isActive: recorder.isRecording)
                 }
-                Spacer(minLength: CYSpacing.xs)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Spacer(minLength: CYSpacing.xs)
+                }
                 if uploadingVoice {
                     ProgressView { Text("castMember.voice.uploading") }
                         .font(.footnote)
@@ -297,7 +300,22 @@ struct ProjectEditCastMemberEditor: View {
         }
         .disabled(uploadingVoice)
         .accessibilityLabel(recorder.isRecording ? Text("castMember.voice.stopLabel") : Text("castMember.voice.record"))
+        .accessibilityValue(recordStateText)
         .accessibilityIdentifier("projectEdit.castMember.record")
+    }
+
+    /// a11y-dt r3: at accessibility sizes 已录好 / 上传中 goes under the record label instead of squeezing it.
+    private var recordRowLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
+
+    /// a11y-dt r3: the button label replaced the row text, so VoiceOver never heard 已录好 / 上传中.
+    private var recordStateText: Text {
+        if uploadingVoice { return Text("castMember.voice.uploading") }
+        if member.voiceRecordingURL != nil && !recorder.isRecording { return Text("castMember.voice.recorded") }
+        return Text(verbatim: "")
     }
 
     private var voiceIssueText: LocalizedStringKey? {
@@ -442,7 +460,9 @@ struct ProjectEditCastMemberEditor: View {
     private func endingRow(_ band: LocalizedStringKey, placeholder: LocalizedStringKey, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(band).font(.subheadline).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField(placeholder, text: text, axis: .vertical)
+                .accessibilityLabel(Text(band))
                 .onChange(of: text.wrappedValue) { _, value in
                     if value.count > ProjectEditCastConfig.endingLineMax { text.wrappedValue = String(value.prefix(ProjectEditCastConfig.endingLineMax)) }
                 }

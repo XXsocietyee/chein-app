@@ -92,6 +92,7 @@ import QuestifyCore
                 .foregroundStyle(CYColor.textPrimary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             CurA11yDashText(shown: meta(row), font: CYTypography.meta, color: CYColor.textSecondary)
             CurA11yDashText(shown: dash(row.summary), font: CYTypography.body, color: CYColor.textPrimary)
             if let cfg = model.monetizationByGame[row.gameID] {
@@ -264,6 +265,7 @@ import QuestifyCore
                 .foregroundStyle(CYColor.textPrimary)
                 .lineLimit(nil)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
             CurA11yDashText(shown: "v\(row.version) · " + ExternalGameCatalogSection.reviewStatusText(row.status?.rawValue), font: CYTypography.meta, color: CYColor.textSecondary)
             CurA11yDashText(shown: W8Text.t("驳回原因", "Reject reason") + " " + (row.rejectReason ?? "—"), font: CYTypography.body, color: CYColor.textPrimary)
                 .accessibilityIdentifier("externalGame.rejectReason.\(row.submissionID)")

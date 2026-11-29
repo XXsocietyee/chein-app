@@ -121,6 +121,7 @@ struct CYCollectedLockedSummary: View {
     let collected: Int
     let locked: Int
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             line(collected, ChannelCopy.text("已收集", "Unlocked", locale: locale), symbol: "checkmark.seal.fill")
@@ -134,8 +135,24 @@ struct CYCollectedLockedSummary: View {
             Text(verbatim: String(n)).monospacedDigit()
         } label: {
             Label(label, systemImage: symbol)
+                .labelStyle(CYSummaryLabelStyle(iconVisible: !dynamicTypeSize.isAccessibilitySize))
         }
         .labeledContentStyle(CYTrailingCountStyle())
+    }
+}
+
+/// a11y-dt r3 (sweep d70797fe2, `a11y-badges-ax5`): at accessibility sizes the seal / lock glyph took a quarter of
+/// the row and "Unlocked" broke mid-word ("Un- / locked"). The glyph is decorative (the word says it), so it drops
+/// there and the word gets the width; below AX sizes the row is unchanged.
+struct CYSummaryLabelStyle: LabelStyle {
+    let iconVisible: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+            if iconVisible {
+                configuration.icon
+            }
+            configuration.title
+        }
     }
 }
 

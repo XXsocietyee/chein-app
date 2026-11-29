@@ -162,6 +162,12 @@ extension EnvironmentValues {
 }
 
 /// CLB-G12: one reviewed MP route opened from the topic 更多 menu.
+/// a11y-dt r3: a missing name / count shows "—" (MP) but VoiceOver said "dash" → spoken "Unknown" / "未知".
+func clubDirectorSpokenName(_ name: String?) -> Text {
+    guard let name, !name.isEmpty else { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+    return Text(verbatim: name)
+}
+
 struct ClubTopicMoreRoute: Hashable {
     let page: String
     let query: [String: String]
@@ -201,7 +207,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         Text(Self.key("club.director.stationStatus.", station["status"].text, known: Self.stationCodes))
                     } label: {
-                        Text(verbatim: Self.firstText(station, ["name", "stationName", "nodeName"]) ?? "—")
+                        clubDirectorSpokenName(Self.firstText(station, ["name", "stationName", "nodeName"]))
                         if let issue = Self.firstText(station, ["issue", "blockedReason", "pauseReason", "exception"]) {
                             Text(verbatim: issue)
                         }
@@ -216,7 +222,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         teamProgress(team)
                     } label: {
-                        Text(verbatim: Self.firstText(team, ["name", "teamName"]) ?? "—")
+                        clubDirectorSpokenName(Self.firstText(team, ["name", "teamName"]))
                         Text(Self.key("club.director.teamStatus.", team["status"].text, known: Self.teamCodes))
                     }
                 }
@@ -250,7 +256,7 @@ struct ClubTopicMoreRoute: Hashable {
         if let ready = readiness["readyStations"].integer, let required = readiness["requiredStations"].integer {
             Text("club.director.ready.readiness \(ready) \(required)")
         } else {
-            Text(verbatim: "—")
+            clubDirectorSpokenName(nil)
         }
     }
 
@@ -259,7 +265,7 @@ struct ClubTopicMoreRoute: Hashable {
         if let done = team["completedNodes"].integer, let total = team["totalNodes"].integer {
             Text("club.director.ready.progress \(done) \(total)")
         } else {
-            Text(verbatim: "—")
+            clubDirectorSpokenName(nil)
         }
     }
 
@@ -438,7 +444,7 @@ struct ClubTopicMoreRoute: Hashable {
                 Section {
                     ForEach(Array(stations.enumerated()), id: \.offset) { _, station in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: station["nodeName"].text ?? "—")
+                            clubDirectorSpokenName(station["nodeName"].text)
                             let subtitle = stationSubtitle(station)
                             if !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary) }
                         }
