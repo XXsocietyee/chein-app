@@ -80,6 +80,8 @@ and `#Preview { ... }` blocks; comments are ignored) and counts, per file:
                   Load-more / refresh / busy / submit indicators (P10) are not page loaders and are exempt.
                   Also a host / entry view whose loading branch is only a bare spinner (`} else { ProgressView() }`,
                   F18); a spinner swapped into a button label is a busy state and is exempt.
+                  Also the row form `HStack { ProgressView(); Text("k.loading") }` right after a `case .loading:` /
+                  `Section {` / `isLoading` line (F20).
   busy swap       a button label that swaps its title for a bare `ProgressView()` while the action runs
                   (`if busy { ProgressView() } else { Text(title) }`): the button shrinks, the words vanish (P10).
                   Use `CYBusyLabel(busy:) { title }` (small system spinner before the kept title). A toolbar
@@ -287,6 +289,10 @@ PAGE_SPINNER_SAME_LINE = re.compile(r'\bif\b[^{]*(?:isLoading|firstLoad|initialL
                                     r'|\bcase\s+(?:\.idle\s*,\s*)?\.loading\b[^:]*:\s*$')
 # F18 (k60-states r3): a host / entry view whose whole loading branch is a bare spinner (`} else { ProgressView() }`).
 PAGE_SPINNER_HOST = re.compile(r'^\s*(?:\}\s*)?else\s*\{\s*ProgressView\(\)(?:\s*\.accessibilityLabel\([^{}]*\))?\s*\}\s*$')
+# F20 (k60-states r3 batch 13): the same first-load loader spelled as a row, `HStack { ProgressView(); Text("k.loading") }`,
+# right after a `case .loading:` / `Section {` / `isLoading` line (#364 play circle, club story host answer, bundle transfer).
+PAGE_SPINNER_HSTACK = re.compile(r'\bHStack\b[^{]*\{\s*(?:ProgressView\(\)|$)')
+PAGE_SPINNER_HSTACK_WORDS = re.compile(r'"[\w.]*[Ll]oading[\w.]*"')
 PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
                                  r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
                                  r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
@@ -1059,6 +1065,13 @@ def scan_file(rel, text):
                     window = ' '.join(c for _, c in lines[max(0, index - 4):index + 2])
                     if not PAGE_SPINNER_EXEMPT.search(window):
                         hits.append((number, PAGE_SPINNER, code.strip()))
+            if PAGE_SPINNER_HSTACK.search(code) and not PAGE_SPINNER_LOADER.search(code):
+                body = [c for _, c in lines[index:index + 4]]
+                spinner = 'ProgressView()' in code or (len(body) > 1 and body[1].strip().startswith('ProgressView()'))
+                before = lines[index - 1][1] if index else ''
+                if spinner and PAGE_SPINNER_HSTACK_WORDS.search(' '.join(body)) and PAGE_SPINNER_BEFORE.search(before) \
+                        and not PAGE_SPINNER_EXEMPT.search(' '.join(body)):
+                    hits.append((number, PAGE_SPINNER, code.strip()))
             if PAGE_SPINNER_HOST.match(code):
                 window = [c for _, c in lines[max(0, index - 4):index]]
                 image = any('AsyncImage' in c for _, c in lines[max(0, index - 12):index])

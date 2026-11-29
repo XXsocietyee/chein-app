@@ -86,7 +86,8 @@ struct CitySheetTitle: View {
                 Text(verbatim: title).cyText(.sheetTitle).foregroundStyle(palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader)
                 if !tags.isEmpty || district != nil {
-                    HStack(spacing: CYSpacing.xs) {
+                    // a11y-dt: status tags + district chip wrap at accessibility sizes instead of clipping.
+                    TemplateChipFlow(spacing: CYSpacing.xs) {
                         ForEach(tags, id: \.self) { CityStatusTag(text: $0) }
                         if let district { CityDistrictChip(index: districtIndex, text: district) }
                     }
