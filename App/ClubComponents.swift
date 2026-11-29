@@ -8,16 +8,32 @@ struct ClubName: View {
     }
 }
 
+/// Design fixtures and App Store screenshots run offline, so they hand club rows bundled MP art by club id
+/// (design review 11-29: club logos were all the app mark). Production never sets it; rows keep the logo URL.
+private struct ClubRowFixtureArtKey: EnvironmentKey {
+    static let defaultValue: [Int: Image] = [:]
+}
+extension EnvironmentValues {
+    var clubRowFixtureArt: [Int: Image] {
+        get { self[ClubRowFixtureArtKey.self] }
+        set { self[ClubRowFixtureArtKey.self] = newValue }
+    }
+}
+
 /// Shared club list thumbnail (club home rows and the club directory): logo or cover over the system fill,
 /// the MP default club logo (`talent/list/index.js:28` `/images/d_logo.png`, the same fallback as the club detail header)
 /// while the image loads or when there is none. One size and radius for every club list.
 struct ClubRowThumbnail: View {
     let url: URL?
+    var clubID: Int? = nil
+    @Environment(\.clubRowFixtureArt) private var fixtureArt
 
     var body: some View {
         ZStack {
             MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
-            if let url {
+            if let clubID, let art = fixtureArt[clubID] {
+                art.resizable().scaledToFill()
+            } else if let url {
                 PlayerFeedRemoteImage(url: url, maxPixel: 168, placeholder: { Color.clear }, failure: { Color.clear })
             }
         }
