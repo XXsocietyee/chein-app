@@ -160,19 +160,27 @@ import SwiftUI
             }
         }
     }
+    /// Round 3 P0/P1: the confirm sheet names the change in words. It used to print the account id, "#<id>" targets and
+    /// the comment's expected version (−1 when unknown), which a player can't check against anything they see.
     @ViewBuilder private func reviewDetails(_ review: SquareGovernanceReview) -> some View {
-        Text("square.gov.account"); Text("#\(review.snapshot.identity.accountID)")
         switch review.action {
-        case .appeal(let id, let reason): Text("square.gov.appeal"); Text("#\(id)"); Text(reason)
-        case .markRead(let id): Text("square.gov.markRead"); Text("#\(id)")
+        case .appeal(_, let reason):
+            Text("square.gov.appeal").font(.headline)
+            LabeledContent { Text(verbatim: reason) } label: { Text("square.gov.reason") }
+        case .markRead(let id):
+            Text("square.gov.markRead").font(.headline)
+            if let notice = review.snapshot.notifications.first(where: { $0.id == id }) { Text(LocalizedStringKey(notificationKey(notice.action))) }
         case .preferences(let values):
             ForEach(SquarePreference.allCases, id: \.rawValue) { key in
-                if let value = values[key] { Text(LocalizedStringKey("square.gov." + key.rawValue)); Text(LocalizedStringKey(value ? "square.gov.enabled" : "square.gov.disabled")) }
+                if let value = values[key] {
+                    LabeledContent { Text(LocalizedStringKey(value ? "square.gov.enabled" : "square.gov.disabled")) } label: { Text(LocalizedStringKey("square.gov." + key.rawValue)) }
+                }
             }
-        case .approveComment(let post, let comment):
-            Text("square.gov.approveComment"); Text("#\(post) / #\(comment)")
-            Text("square.gov.version"); Text(String(review.snapshot.comments.first(where: { $0.id == comment })?.version ?? -1))
-        case .deleteOwnComment(let id): Text("square.gov.deleteComment"); Text("#\(id)"); Text("square.gov.deleteWarning")
+        case .approveComment:
+            Text("square.gov.approveComment").font(.headline)
+        case .deleteOwnComment:
+            Text("square.gov.deleteComment").font(.headline)
+            Text("square.gov.deleteWarning").foregroundStyle(.secondary)
         }
     }
     private func notificationKey(_ action: String) -> String {
