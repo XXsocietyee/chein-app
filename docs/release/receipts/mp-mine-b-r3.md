@@ -274,3 +274,7 @@ All labels/titles are existing default-table keys (`ticketTeam.loading`, `ticket
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
 
 **Half done** (B half of k60 batch 6 + #180 member + H1 B sites); #209 waits for `CYSkeleton(labelText:)` in combined. A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 21 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 81, `611b8747a`). Brief tip still the 04:50 merge notes (`8f1f0021b`): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `origin/ui/combined-r7` still `452279df3` (already merged) and still lacks `CYSkeleton(labelText:)`; `k60-states-r3.md` still batch 7 (`2996c619e`), with no new `→ mine` row. A continue 81 marks every area row done in one of the two receipts. B half: only **#209 收益概览** is left, and it still waits for k60-states to merge into combined. A receipt row P2-5c stays blocked (backend + legal). **Half done**: no code change this run.
