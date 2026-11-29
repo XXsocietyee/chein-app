@@ -292,9 +292,6 @@
     "App/RoamPassportPrivateToolsViews.swift": {
       "section failure": "private-tool issue with two actions (重试 + 知道了 dismiss) in the passport tools sheet; not a section load"
     },
-    "App/RoamShareLinkRow.swift": {
-      "section failure": "share-link publish command failed (a write), retry republishes; not a section load (run 69)"
-    },
     "App/RoamSubpageParityViews.swift": {
       "raw radius": "MP stamp printer art (printer slot 2 pt, paper 12.5 pt sized to the 63.5 pt printer image) and the scratch-to-reveal foil; drawn art, not cards"
     },
@@ -476,6 +473,9 @@
       "page spinner": 1
     },
     "App/CommunityTrustPlayerViews.swift": {
+      "page spinner": 2
+    },
+    "App/ContextualPickers.swift": {
       "page spinner": 2
     },
     "App/CooperationComponents.swift": {
@@ -739,6 +739,9 @@
     },
     "App/PlayerGapViews.swift": {
       "page spinner": 3
+    },
+    "App/PlayerJourneyViews.swift": {
+      "page spinner": 1
     },
     "App/PlayerParityBViews.swift": {
       "page spinner": 3

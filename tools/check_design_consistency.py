@@ -282,7 +282,10 @@ PAGE_SPINNER = 'page spinner'
 # P42 (k60-states r3): a page / first-load loader is a skeleton (`CYSkeleton`), not a labelled spinner.
 PAGE_SPINNER_LOADER = re.compile(r'\b(?:ProgressView\s*(?:\{|\(\s*(?:"|LocalizedStringKey|Text|verbatim))|CYLoadingState\s*\()')
 PAGE_SPINNER_PAGE = re.compile(r'\.listRowBackground\(\s*Color\.clear|\.frame\(maxWidth:\s*\.infinity')
-PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Section\s*\{\s*$|isLoading|\bloading\s*\{|firstLoad|initialLoad')
+# F22 (k60-states r3 batch 15): a labelled loader as the FIRST row of a `List {` (`List { if busy { ProgressView("topic.loading") }`)
+# is the page's first-load state (#415 club settlement, contextual topic / route pickers, participation detail).
+PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Section\s*\{\s*$|isLoading|\bloading\s*\{|firstLoad|initialLoad'
+                                 r'|^\s*List\s*\{\s*$')
 PAGE_SPINNER_SECTION = re.compile(r'^\s*Section\s*\{\s*CYLoadingState')
 # F17 (k60-states r3): a first-load guard on the SAME line as the loader (`if model.isLoading || model.loadedScope == nil { ProgressView(...) }`).
 PAGE_SPINNER_SAME_LINE = re.compile(r'\bif\b[^{]*(?:isLoading|firstLoad|initialLoad|![\w.]*[Ll]oaded\b|loadedScope\s*==\s*nil)[^{]*\{\s*$'

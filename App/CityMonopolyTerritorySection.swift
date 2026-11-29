@@ -35,6 +35,10 @@ import SwiftUI
     private var chinese: Bool { ChannelCopy.isChinese(locale) }
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
     private func points(_ value: Int64) -> String { CityMonopolyFormat.points(value, chinese: chinese) }
+    private func seasonBoardName(_ name: String?) -> String {
+        let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy("一位玩家", "A player") : trimmed
+    }
 
     private var focusedItem: RoamTerritoryItem? {
         guard let focusedItemID else { return nil }
@@ -439,7 +443,8 @@ import SwiftUI
             CYSectionHeader(LocalizedStringKey(copy("赛季个人榜", "Season solo board")))
             if let board = model.seasonBoard {
                 ForEach(board.rows) { row in
-                    CYFactRow(label: Text(verbatim: "#\(row.rank) " + (row.name ?? row.subjectId ?? "—") + (row.isMe == true ? copy("（我）", " (me)") : "")),
+                    // OWNER GOAL P1: never the raw subject id; a nameless row reads 一位玩家 / A player (same as 地盘).
+                    CYFactRow(label: Text(verbatim: "#\(row.rank) " + seasonBoardName(row.name) + (row.isMe == true ? copy("（我）", " (me)") : "")),
                               value: "\(Int(row.score.rounded()))")
                 }
                 if board.rows.isEmpty {

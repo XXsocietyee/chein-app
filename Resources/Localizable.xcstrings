@@ -632,7 +632,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载这个内容。请检查网络连接。"
+            "value": "加载失败，请检查网络连接。"
           }
         }
       }
@@ -4034,7 +4034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load this content"
+            "value": "Couldn't load this content"
           }
         },
         "zh-Hans": {
@@ -10477,7 +10477,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请检查网络"
+            "value": "加载失败，请检查网络连接。"
           }
         }
       }
@@ -17690,13 +17690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load. Please refresh."
+            "value": "Couldn't load. Refresh to try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请刷新"
+            "value": "加载失败，请刷新重试。"
           }
         }
       }
@@ -152630,7 +152630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load your cards"
+            "value": "Couldn't load your cards"
           }
         },
         "zh-Hans": {
@@ -164690,13 +164690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This image can't be shown right now. No other image will be used instead."
+            "value": "This image can't be shown right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这张图片暂时无法显示，不会替换成其他图片。"
+            "value": "这张图片暂时无法显示"
           }
         }
       }
@@ -164834,13 +164834,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load the image again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新加载图片"
+            "value": "重试"
           }
         }
       }
@@ -229130,7 +229130,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This didn't load. Try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
@@ -234862,13 +234862,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't read this yet. Try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时没读到，请重试"
+            "value": "加载失败，请重试。"
           }
         }
       }
@@ -236360,13 +236360,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t read this month. Try again."
+            "value": "Couldn't load this month. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时没读到，请重试"
+            "value": "本月记录加载失败，请重试。"
           }
         }
       }
@@ -243866,13 +243866,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load. Tap here to retry"
+            "value": "Couldn't load. Tap to retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能加载出来，点这里重试"
+            "value": "加载失败，点按重试"
           }
         }
       }
@@ -286401,7 +286401,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没加载出来，记录未被更改"
+            "value": "加载失败，记录未被更改"
           }
         }
       }
@@ -359483,13 +359483,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load. Please try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有读取成功，请再试一次。"
+            "value": "加载失败，请重试。"
           }
         }
       }
@@ -378437,6 +378437,805 @@
           "stringUnit": {
             "state": "translated",
             "value": "位置只用于匹配附近的地点。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.link": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报这个版本"
+          }
+        }
+      }
+    },
+    "modOwnedReport.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报版本"
+          }
+        }
+      }
+    },
+    "modOwnedReport.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This report covers only the version you bought. The platform reviews it; a report alone doesn't mean removal or a refund."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报只针对你购买的这个版本，提交后由平台审核。举报本身不代表下架或退款。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't confirm whether your report went through. Refresh to check."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法确认举报是否已提交，请刷新查看结果。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "modOwnedReport.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reporting this version isn't available right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法举报这个版本，请稍后再试。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.confirm.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit this report?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交举报？"
+          }
+        }
+      }
+    },
+    "modOwnedReport.confirm.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交"
+          }
+        }
+      }
+    },
+    "modOwnedReport.confirm.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消"
+          }
+        }
+      }
+    },
+    "modOwnedReport.confirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The platform will review it. Nothing is removed or refunded automatically."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台会进行审核，不会自动下架或退款。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报"
+          }
+        }
+      }
+    },
+    "modOwnedReport.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "modOwnedReport.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报原因"
+          }
+        }
+      }
+    },
+    "modOwnedReport.reason.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择"
+          }
+        }
+      }
+    },
+    "modOwnedReport.reason.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a reason, then submit. To try again, choose the same reason as before."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择原因后提交。如需重试，请选择与上次相同的原因。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your report"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报记录"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We've received your report and will review it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报已收到，平台会进行审核。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.alreadyReported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You've already reported this version in this review round."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在本轮审核中已举报过这个版本。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.reviewTask": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review task"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核任务"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.reviewRecord": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review record"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核记录"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.reviewStatus": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核状态"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.statusUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The review status hasn't updated yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核状态暂未更新。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.receipt.noResult": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No result yet. Refresh in a moment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没收到结果，请稍后刷新。"
+          }
+        }
+      }
+    },
+    "modOwnedReport.state.submitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submitted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交"
+          }
+        }
+      }
+    },
+    "modOwnedReport.state.alreadyReported": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already reported"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已举报过"
+          }
+        }
+      }
+    },
+    "modOwnedReport.state.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待确认"
+          }
+        }
+      }
+    },
+    "modOwnedReport.state.recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录"
+          }
+        }
+      }
+    },
+    "modInstalledText.entry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read the installed text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已安装的文字内容"
+          }
+        }
+      }
+    },
+    "modInstalledText.entryUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The installed text can't be read right now. Your installation and purchase are not changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法查看已安装的文字内容，安装和购买记录不受影响。"
+          }
+        }
+      }
+    },
+    "modInstalledText.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装的文字"
+          }
+        }
+      }
+    },
+    "modInstalledText.scope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the text as you installed it, not your current draft. It's for reading only."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是你安装时的文字内容，不是当前编辑稿，仅供查看。"
+          }
+        }
+      }
+    },
+    "modInstalledText.hidden": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Content hidden while the app is in the background"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用在后台时已隐藏内容"
+          }
+        }
+      }
+    },
+    "modInstalledText.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text couldn't be loaded. Your installation is not affected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字内容加载失败，不影响已安装的内容。"
+          }
+        }
+      }
+    },
+    "modInstalledText.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重试"
+          }
+        }
+      }
+    },
+    "modInstalledText.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "modInstalledText.identity.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Installed version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装版本"
+          }
+        }
+      }
+    },
+    "modInstalledText.identity.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本"
+          }
+        }
+      }
+    },
+    "modInstalledText.text.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字内容"
+          }
+        }
+      }
+    },
+    "modInstalledText.text.picker": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本"
+          }
+        }
+      }
+    },
+    "modInstalledText.text.installed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装时"
+          }
+        }
+      }
+    },
+    "modInstalledText.text.purchased": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As purchased"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买时"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms of use"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用条款"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.version": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terms version"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条款版本"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.duration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use period"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用期限"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.updates": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新方式"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.redistribution": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sharing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "转发分享"
+          }
+        }
+      }
+    },
+    "modInstalledText.terms.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading needs a valid license. If the creator takes this content down, these terms still apply."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看需要有效的使用许可。创作者下架内容后，这些条款仍然有效。"
           }
         }
       }

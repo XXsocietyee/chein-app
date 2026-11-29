@@ -51,6 +51,9 @@ private struct RoamLiveFogBadge: View {
     var body: some View {
         if let fog {
             CYFogCoverageBadge(reading: CYFogCoverageReading(fog.coverage))
+                // a11y-dt: one-line capsule over the live map; capped so it never runs past the screen edge at AX sizes.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
                 .padding(.top, CYSpacing.xxl * 2)
                 .padding(.trailing, CYSpacing.md)
         }
