@@ -12,6 +12,8 @@ struct TopicBrowserView: View {
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
     var makeExternalMaps: (@MainActor () -> PlatformExternalMaps)? = nil
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
+    /// release-readiness r3 run 15 (3.1.1): the build's self-play sale gate, passed to topic detail.
+    var selfPlayOffered: ((TopicDetail) -> Bool)? = nil
     @State private var keyword = ""
     @State private var recommend = false
     @State private var pagination = TopicPagination()
@@ -53,7 +55,7 @@ struct TopicBrowserView: View {
                     }
                     ForEach(pagination.rows) { item in
                         NavigationLink {
-                            TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination)
+                            TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered)
                         } label: {
                             // Same card as home: cover, title, one date · place line, starting price.
                             QuestifyImageEntityCard(imageSource:item.imageURL,title:item.name,
