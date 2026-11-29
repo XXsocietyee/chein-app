@@ -307,6 +307,7 @@ struct VideoBountyView: View {
                         }
                     } label: {
                         Text(verbatim: MPText.orDash(row.amountText.map { LocaleDisplay.yuanAmounts(in: $0, locale: locale) }))
+                            .accessibilityLabel(row.amountText == nil ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: row.amountText ?? "", locale: locale)))
                     }
                 }
             }

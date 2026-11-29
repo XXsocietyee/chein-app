@@ -31,7 +31,7 @@ import SwiftUI
             if reader.isOfflineExample { Label("social.offline", systemImage: "wifi.slash").foregroundStyle(.secondary) }
             if reader.identity.accountID == nil { ProfileInviteHistoryIssueView(error: APIError.unauthorized) }
             else if !reader.isConfigured { SocialIssueView(error: APIError.notConfigured) }
-            else if !model.matches(reader) { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            else if !model.matches(reader) { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
             else if model.accessDenied, let error = model.error {
                 ProfileInviteHistoryIssueView(error: error)
             }
@@ -71,7 +71,8 @@ import SwiftUI
                     }
                 }
                 if !model.loading && model.pagination.members.isEmpty && model.error == nil { ProfileInviteHistoryEmptyView() }
-                if model.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                if model.loading && model.pagination.members.isEmpty { CYSkeleton(variant: .row, label: "social.loading").listRowBackground(Color.clear) }
+                else if model.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
                 // K50 myinvite (MP scene-member-invite-history wxml:57-59): a next-page failure is one row where 加载更多
                 // sat, 没加载出来 · 重试, which reads the same page again (no second error card above it).

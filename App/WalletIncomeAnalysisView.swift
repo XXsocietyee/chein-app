@@ -32,7 +32,7 @@ import Accessibility
             }
             else if model.loading {
                 Section {
-                    ProgressView { text("loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
                 }.accessibilityIdentifier("wallet.analysis.loading")
             }
             else if model.unavailable { text("unavailable") }
