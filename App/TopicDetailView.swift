@@ -84,7 +84,13 @@ struct TopicDetailView: View {
     var body: some View {
         Group {
             if !reader.isConfigured { TopicIssueView(issue: .notConfigured) }
-            else if phase.isLoading || loadedKey != key { ProgressView("topic.loading").frame(maxWidth: .infinity, maxHeight: .infinity) }
+            else if phase.isLoading || loadedKey != key {
+                // P42: the first read shows the page's own shape (cover, title, facts), not a centred spinner.
+                CYSkeleton(variant: .detail, label: "topic.loading")
+                    .padding(.horizontal, CYSpacing.md)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .accessibilityIdentifier("topic.loading")
+            }
             else {
                 switch phase {
                 case .failed(let issue, _): TopicDetailIssueState(issue: issue, wallet: unavailableWallet) { loads.start { await load() } }

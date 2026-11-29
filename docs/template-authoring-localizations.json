@@ -80,8 +80,8 @@
     "zh-Hans": "剧情"
   },
   "templateAuthor.voice": {
-    "en": "Audio",
-    "zh-Hans": "语音"
+    "en": "Audio narration",
+    "zh-Hans": "语音讲解"
   },
   "templateAuthor.storyTimeline": {
     "en": "Story timeline",
@@ -480,8 +480,12 @@
     "zh-Hans": "音频引用"
   },
   "templateAuthor.field.audioDuration": {
-    "en": "Audio duration",
-    "zh-Hans": "音频时长"
+    "en": "Duration (optional)",
+    "zh-Hans": "时长（选填）"
+  },
+  "templateAuthor.prompt.audioDuration": {
+    "en": "e.g. 45",
+    "zh-Hans": "例如：45"
   },
   "templateAuthor.field.beatTag": {
     "en": "Moment tag",
