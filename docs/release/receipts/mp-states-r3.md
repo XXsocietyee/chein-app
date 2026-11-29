@@ -492,6 +492,14 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 主题详情 · 我的游玩记录 signed out (`TopicThemeRecordsView`, pushed from the 我的游玩记录 row on topic detail, shown to guests too) — code read, no sweep fixture (level B) | `utils/theme-records.js` reads `api/play/theme/history` with the login flag (`req(…, true)`), so a guest goes to the global 登录; `401/403` are not read failures (`themeRecordsReadFailure` false) | a guest got `APIError.unauthorized` → `ContentUnavailableView` 游玩记录暂未加载，请稍后重试 + 重新加载, a retry loop that can never succeed (the entry row comment claimed the page handled sign-in) | `ContentUnavailableView` 登录后查看游玩记录 / “Sign in to see your play records” (id `topic.records.signedOut`) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `topic.records.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `.task(id: reader.scope)` reloads the list after sign-in. Other failures keep the MP failure copy + 重新加载 |
 
+## Run 11-29 ~06:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half, no overlap). Scans this run: signed-out `ContentUnavailableView` / text rows with no action, and failure states with no retry. Hits that were already fine: settings 401 row (a `Button` in `SettingsView`; `ProfileSettingsProfileEntry` has no callers), club lead progress (retry row below), square detail (重试). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 编辑资料 first read failed (`ProfileEditView`, pushed from 我的 / `pages/gerenziliao`) — code read, fixture `e4-profile-edit` shows the loaded form (level B) | `pages/gerenziliao/gerenziliao.wxml:11-13` `cy-state-shell` title loadError · sub · primary 重新加载 | `ContentUnavailableView` 资料暂时不可用 with no action; the 重新加载 was a separate full-width form button further down | `.borderedProminent` `.controlSize(.large)` 重新加载 (`profile.edit.reload`, id `profile.edit.loadRetry`) inside the state; the form-bottom reload is hidden while the first read has failed (`firstReadFailed`) and returns once a snapshot exists. Both go through one `reloadTapped()` → `requestReload()` (the reload-discard contract still sees one entry) |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
