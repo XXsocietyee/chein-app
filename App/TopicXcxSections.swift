@@ -527,6 +527,8 @@ struct TopicXcxRouteSection: View {
     @Environment(\.locale) private var locale
     /// a11y-dt r3: stop addresses wrap to 3 lines at AX sizes instead of truncating after a few glyphs.
     @Environment(\.dynamicTypeSize) private var addressTypeSize
+    /// Stop photo grows with the text beside it (capped so the stop name keeps the row width at AX sizes).
+    @ScaledMetric(relativeTo: .body) private var stopImageSide: CGFloat = 56
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.openURL) private var openURL
     /// R7-PC-B1-6: MP `_loadProgress` reads the buyer's own `/api/play/nodes` total/doneCount (bought only; otherwise 0, no fake
@@ -684,7 +686,7 @@ struct TopicXcxRouteSection: View {
                             // R7-PC-B1-18: MP stop image.
                             if let image = stop.node.images.first, let url = QuestifyCardArtwork.safeURL(image) {
                                 PlayerFeedRemoteImage(url: url, maxPixel: 160, placeholder: { Color.secondary.opacity(0.15) }, failure: { Color.secondary.opacity(0.15) })
-                                    .frame(width: 56, height: 56)
+                                    .frame(width: min(stopImageSide, 88), height: min(stopImageSide, 88))
                                     // R10-PC-B-N7: plain image bounds, no custom corner clip.
                                     .clipped()
                                     .accessibilityHidden(true)

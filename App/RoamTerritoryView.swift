@@ -126,6 +126,21 @@ import SwiftUI
         return trimmed.isEmpty ? copy("未命名地点", "Unnamed place") : trimmed
     }
 
+    /// OWNER GOAL P1: the server's status word (`AVAILABLE`, `HELD`, `PROTECTED`, …) is never shown raw.
+    /// Known words read like the city game board; anything else falls back to the row's own claimed / protected flags.
+    private func statusLabel(_ wire: String?, claimed: Bool, isProtected: Bool) -> String {
+        switch CityPropertyStatus(rawValue: (wire ?? "").uppercased()) {
+        case .available?: return copy("可占领", "Open to claim")
+        case .held?: return copy("已被占领", "Claimed")
+        case .protected?: return copy("保护中", "Protected")
+        case .paused?: return copy("商户暂停", "Paused by the venue")
+        case .safetyBlocked?: return copy("因安全原因关闭", "Closed for safety")
+        case nil:
+            if isProtected { return copy("保护中", "Protected") }
+            return claimed ? copy("已被占领", "Claimed") : copy("可占领", "Open to claim")
+        }
+    }
+
     /// k60 #311: the unavailable state is never a dead end. Signed out: 登录 (sheet over this page, or the 我的 tab);
     /// signed in but outside an open region: 返回.
     private var unavailableAction: (title: String, action: () -> Void) {
@@ -238,7 +253,7 @@ import SwiftUI
                         .foregroundStyle(CYColor.textPrimary)
                     // a11y-dt r3: up to six chips wrap onto new lines instead of running off the card (long English, AX sizes).
                     ClubR1WrapLayout(spacing: CYSpacing.sm) {
-                        CYStatusChip(verbatim: item.status, tone: item.isProtected ? .warning : (item.claimed ? .info : .success))
+                        CYStatusChip(verbatim: statusLabel(item.status, claimed: item.claimed, isProtected: item.isProtected), tone: item.isProtected ? .warning : (item.claimed ? .info : .success))
                         if let track = item.trackIndex {
                             CYStatusChip(verbatim: copy("格 #\(track)", "Tile #\(track)"), tone: .neutral)
                         }
@@ -312,8 +327,9 @@ import SwiftUI
                     Text(verbatim: placeTitle(row.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
-                    CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: row.status ?? "—")
-                        .accessibilityLabel(Text(verbatim: copy("状态 \(row.status ?? copy("未知", "Unknown"))", "Status \(row.status ?? "Unknown")")))
+                    let rowStatus = statusLabel(row.status, claimed: true, isProtected: (row.protectedUntilMillis ?? 0) > Int64(Date().timeIntervalSince1970 * 1000))
+                    CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: rowStatus)
+                        .accessibilityLabel(Text(verbatim: copy("状态 \(rowStatus)", "Status \(rowStatus)")))
                     CYFactRow(label: Text(verbatim: copy("累计积分收益", "Total revenue (pts)")), value: copy("\(row.revenueTotalPoints ?? 0) 积分", "\(row.revenueTotalPoints ?? 0) pts"))
                     CYFactRow(label: Text(verbatim: copy("打卡次数", "Check-ins")), value: "\(row.checkinCount ?? 0)")
                 }
