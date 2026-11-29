@@ -765,8 +765,15 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Merged `origin/ui/combined-r7`. Brief: no new mp-roam finding after 21:30 (22:30 sweep is club / states). No `cursor-k60-a*` receipts on any branch; `cursor-k50-p01..p03` have no new roam lane-layout rows. B lane: nothing new (`665412515`, B half done).
 - Sweep 6778563ac (23:19, contains continue 64), `mp-roam/sheet-en.jpg`, `sheet-zh-Hans.jpg`: **peek row fixed**. `d2-roam` / `d6-roam` collapsed sheet now shows Start roaming · Wherever you walk, the fog clears + Start (zh 开始漫游 · 走到哪，雾散到哪 + 开始). The stamp album, city sticker and official routes read correctly in both languages.
 - Seen, no change: zh city sticker 留于 shows `2026-01-02 12:00`. This is the shared `Core/LocaleDisplay.civilChineseMinutes` MP date style (yyyy-MM-dd HH:mm for zh), not roam code.
-- Gates: see commit. No Swift build here.
+- Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, stopped per the 15:45 collision rule.
+
+## Round 3 continue (67) — merge `ui/combined-r7`; P49 stamp album grid at AX sizes
+
+- Merged `origin/ui/combined-r7`. Brief: 23:40 sweep (build 6778563ac) "no regressions on Roam (AX5)"; no new mp-roam finding. New principle **P49** (badge collection) names the stamp album.
+- | `subpackageRoam/components/cy/scene-roam-stamp-album` 我的 grid → `App/NativeR2/FreeExplore/NativeStampAlbumView.swift` `grid` | MP sections unchanged (tabs → 共 N 枚 one header line → grid → 还没收到 dashed cell → album-mini) | **Fixed (P49):** the `LazyVGrid` adaptive minimum was a fixed 96 pt while the tile diameter is `@ScaledMetric` 88 pt, so at accessibility sizes the tiles were wider than their columns and overlapped. The minimum is now `@ScaledMetric` 96 pt, so the grid drops to 2 then 1 column at AX sizes. The count already is one header line (P49); locked = the MP dashed 还没收到 cell. Level B. Screenshot: `docs/sweeps/latest/mp-roam/*-e2-stamp-album.jpg` (default size; no AX album fixture). |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
 ## Not done / next
 

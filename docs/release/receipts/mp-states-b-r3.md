@@ -92,6 +92,14 @@ mp-states sheets; 22:30 coordinator lists only closed items for mp-states). `cur
 publish / roam / play / activity placement or copy, none in mp-states; no `cursor-k60-a*` receipt exists yet.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-28 (eleventh B run, split by half)
+
+A receipt open rows at start (`origin/mp/r3-states` 584d5e9a9, merged): **none** ("Not done" = None; P1-9 is Cursor K50-R1). The A lane's
+23:10 and 23:40 runs closed their own new rows (票夹 pass sheet signed out; 参与人详情 signed out + loading) and wrote "half done".
+Latest sweep 6778563ac (23:40 coordinator rows are a11y-dt / mp-journey only); no coordinator row for mp-states after 17:30; no
+`cursor-k60-a*` branch or receipt exists; no `cursor-k50-p*` `lane-layout` row for mp-states.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |

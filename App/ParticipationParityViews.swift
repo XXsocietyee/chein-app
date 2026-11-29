@@ -46,6 +46,7 @@ struct ParticipationDetailHeader: View {
                     .cyText(.sectionTitle)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
                     TimelineView(.periodic(from: Date(), by: 60)) { clock in
                         ParticipationScheduleBadge(presentation: ProfileParticipationSchedule(
                             start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date))

@@ -194,6 +194,7 @@ struct PassMarketState: Equatable {
 
 struct PassMarketView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     let state: PassMarketState
     var initialTab: PassMarketTab = .shop
     let onReload: (_ quiet: Bool) -> Void
@@ -381,24 +382,35 @@ struct PassMarketView: View {
         }
     }
 
+    /// Order rows: name column beside amount + time; stacked (same order, leading) at accessibility sizes.
+    private var orderColumns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+    }
+
     /// `market/passes` 通行证订单 group: name + sub, status (and refund progress), amount, then `time` under it. Tap opens the order.
     private func passOrders(_ rows: [PlatformPassSubscriptionOrder]) -> some View {
         ForEach(rows) { row in
-            let line = LabeledContent {
-                VStack(alignment: .trailing, spacing: 2) {
-                    Text(verbatim: row.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)).monospacedDigit()
-                    if !row.time.isEmpty {
-                        Text(verbatim: LocaleDisplay.civil(row.time, locale: locale)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                    }
-                }
-            } label: {
+            // a11y-dt r3: at accessibility sizes amount + time go under the name (same order) instead of squeezing it;
+            // a missing amount is spoken "Unknown" / "未知", not "dash".
+            let line = orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: row.name)
                     Text(verbatim: [row.sub, row.refundText.isEmpty ? row.stateText : row.refundText]
                         .filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
+                    Text(verbatim: row.amount.isEmpty ? MPText.unknown : LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)).monospacedDigit()
+                        .accessibilityLabel(row.amount.isEmpty ? Text("growth.unknownValue") : Text(verbatim: LocaleDisplay.yuanAmounts(in: MPParityBindings.moneyText(row.amount), locale: locale)))
+                    if !row.time.isEmpty {
+                        Text(verbatim: LocaleDisplay.civil(row.time, locale: locale)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                    }
+                }
             }
+            .accessibilityElement(children: .combine)
             Group {
                 if let onOpenPassOrder {
                     actionRow({ onOpenPassOrder(row.orderNo) }) { line }
@@ -412,13 +424,13 @@ struct PassMarketView: View {
 
     private func catalogOrders(_ rows: [PassOrderRow]) -> some View {
         ForEach(rows) { row in
-            HStack(alignment: .top) {
+            orderColumns {
                 VStack(alignment: .leading, spacing: 2) {
                     (row.name.map { Text(verbatim: $0) } ?? Text("mp.pass.order.fallbackName"))
                     row.state.text.font(.subheadline).foregroundStyle(.secondary)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 2) {
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                     if let amount = row.amountText { Text(verbatim: LocaleDisplay.yuanAmounts(in: amount, locale: locale)).monospacedDigit() }
                     if let time = row.timeText { Text(verbatim: time).font(.subheadline).foregroundStyle(.secondary) }
                 }
@@ -861,14 +873,16 @@ struct PassUnlockStepsView: View {
                 VStack(spacing: 8) {
                     Text(verbatim: step.eyebrow).font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                     Text(verbatim: step.title).font(.title.weight(.bold)).foregroundStyle(.primary).multilineTextAlignment(.center)
+                        .accessibilityAddTraits(.isHeader)
                     if let line = step.line { Text(verbatim: line).font(.subheadline).foregroundStyle(.secondary) }
                     ForEach(step.rows, id: \.self) { Text(verbatim: $0).font(.subheadline).foregroundStyle(.secondary) }
                 }
                 .id(step.id)
                 .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
+                // a11y-dt r3: the step progress is spoken "2 of 4" / "第 2 项，共 4 项" instead of a percentage.
                 ProgressView(value: Double(min(index, steps.count - 1) + 1), total: Double(max(steps.count, 1)))
                     .frame(maxWidth: 160)
-                    .accessibilityHidden(true)
+                    .accessibilityValue(Text("a11y.value.ofTotal \(Int(min(index, steps.count - 1) + 1)) \(Int(max(steps.count, 1)))"))
                 Button {
                     if !isLast {
                         withAnimation(reduceMotion ? nil : .snappy) { index += 1 }
@@ -1395,6 +1409,7 @@ extension EnvironmentValues {
                     .listRowInsets(EdgeInsets())
                     .listRowBackground(Color.clear)
                     .disabled(working || code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .accessibilityLabel(Text("platformCode.submit"))
                     .accessibilityIdentifier("platformCode.submit")
                 }
             }
@@ -1455,6 +1470,10 @@ extension EnvironmentValues {
             apply(envelope)
         } catch {
             titleKey = "platformCode.unknown"
+        }
+        // a11y-dt r3: the result line sits above the field, away from VoiceOver focus on 兑换; say it.
+        if !titleKey.isEmpty {
+            AccessibilityNotification.Announcement(String(localized: String.LocalizationValue(titleKey))).post()
         }
     }
 

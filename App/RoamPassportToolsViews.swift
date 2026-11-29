@@ -181,6 +181,7 @@ struct RoamAnniversaryReadIntent {
     let reader: (any RoamPassportToolsReading)?
     let routeDestination: ((String) -> AnyView)?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var isVisible = false
     @State private var visit = UUID()
     @State private var pickerDate = Date()
@@ -194,6 +195,18 @@ struct RoamAnniversaryReadIntent {
     private static let shanghai: Calendar = {
         var calendar = Calendar(identifier: .gregorian); calendar.timeZone = TimeZone(secondsFromGMT: RoamShanghaiCalendar.offsetSeconds)!; return calendar
     }()
+    /// a11y-dt r3: "11.28" was read "eleven point two eight"; VoiceOver says the month and day ("November 28" / "11月28日").
+    private var dateSpoken: String {
+        let month: Int, day: Int
+        if let shown = state.displayedDay { month = shown.month; day = shown.day } else {
+            let today = RoamShanghaiCalendar.today(); month = today.month; day = today.day
+        }
+        // Year 2000 is a leap year, so 2.29 still makes a date.
+        guard let date = Self.shanghai.date(from: DateComponents(year: 2000, month: month, day: day)) else { return dateLabel }
+        var style = Date.FormatStyle.dateTime.month(.wide).day()
+        style.timeZone = Self.shanghai.timeZone
+        return date.formatted(style)
+    }
     private var dateLabel: String {
         if let day = state.displayedDay { return "\(day.month)." + String(format: "%02d", day.day) }
         let today = RoamShanghaiCalendar.today()
@@ -209,10 +222,15 @@ struct RoamAnniversaryReadIntent {
         List {
             // TANNIV-1: no second 那年今日 under the bar title (the cover header drew the page-type title again).
             Section {
-                HStack(alignment: .firstTextBaseline) {
+                // a11y-dt r3: at accessibility sizes the date picker goes under the big date instead of squeezing it.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                     Text(verbatim: dateLabel).cyText(.pageTitle).monospacedDigit()
+                        .accessibilityLabel(Text(verbatim: dateSpoken))
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.anniversary.date")
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     DatePicker("roam.tools.anniversary.change", selection: $pickerDate, displayedComponents: .date)
                         .environment(\.timeZone, Self.shanghai.timeZone)
                         .environment(\.calendar, Self.shanghai)
@@ -745,6 +763,7 @@ struct RoamAnniversaryReadIntent {
                         .accessibilityIdentifier("roam.tools.recap.previous")
                     Spacer()
                     Text(monthDate, format: .dateTime.year().month(.wide)).cyText(.cardTitle)
+                        .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("roam.tools.recap.month")
                     Spacer()
                     // TRECAP-4: MP 88rpx round month buttons → a 44 pt circle hit target.

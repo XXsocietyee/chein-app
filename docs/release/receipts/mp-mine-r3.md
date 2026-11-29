@@ -874,3 +874,11 @@ Merged `origin/ui/combined-r7` (6778563ac; no file changes, only merge commits).
 Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched. **Half done**; run stops per the 15:45 split rule.
+
+## Continue 60 (11-29, hourly run)
+
+Merged `origin/ui/combined-r7` (30 files, clean). Brief unchanged for mp-mine: the 23:40 sweep rows are mp-journey / a11y-dt only, no new mp-mine coordinator rows after 20:40, no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows; no `cursor-k60-a*` receipts on any branch. Sweep still build 6778563ac (checked clean in continue 58). B lane run 11 (`f7f1edb9f`): nothing new to mark.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched; design consistency PASS. **Half done**; run stops per the 15:45 split rule.
