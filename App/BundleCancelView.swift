@@ -96,8 +96,8 @@ import SwiftUI
             Section {
                 Cloud03Note(
                     text: Text(verbatim: phrase(
-                        "正在等待服务器确认，请勿重复提交",
-                        "Waiting for the server to confirm. Please don't submit again."
+                        "正在确认，请勿重复提交",
+                        "Confirming. Please don't submit again."
                     )),
                     symbol: "clock",
                     tone: .warning

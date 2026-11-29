@@ -255007,13 +255007,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save server draft"
+            "value": "Save draft to cloud"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存服务器草稿"
+            "value": "保存云端草稿"
           }
         }
       }
@@ -255087,13 +255087,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server drafts"
+            "value": "Cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器草稿"
+            "value": "云端草稿"
           }
         }
       }
@@ -255311,13 +255311,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw this post’s location? The current server version will be checked first."
+            "value": "Withdraw this post’s location? We’ll check the latest version of the post first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "撤回此帖地点？将先核实当前服务器版本。"
+            "value": "撤回此帖地点？会先核对帖子的最新版本。"
           }
         }
       }
@@ -259382,13 +259382,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have reached the number the server allows for one invitation."
+            "value": "You’ve reached the most people you can invite at once."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已达到服务器允许的单次邀请人数。"
+            "value": "已达到单次邀请人数上限。"
           }
         }
       }
@@ -259399,13 +259399,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not accepted by the server"
+            "value": "Not accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器未接受"
+            "value": "未被接受"
           }
         }
       }
@@ -259943,13 +259943,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed you met."
+            "value": "Confirmed: you’ve met."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器已确认你们见面。"
+            "value": "已确认你们见过面。"
           }
         }
       }
@@ -260028,13 +260028,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the server to confirm."
+            "value": "Waiting for confirmation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待服务器确认。"
+            "value": "等待确认。"
           }
         }
       }
@@ -260130,13 +260130,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meetings happen only inside a team the server has confirmed. There is no interest matching and no location is shared here."
+            "value": "You can only meet within a confirmed team. There’s no interest matching, and no location is shared here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有服务器确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
+            "value": "只有确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
           }
         }
       }
