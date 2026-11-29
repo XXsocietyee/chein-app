@@ -244,10 +244,13 @@ private struct ProfileFavoriteRemovalLifecycleEvidence: ViewModifier {
                                 }.accessibilityIdentifier("profile.favoriteRemoval.confirm")
                             }
                         case .failed:
-                            Text("profile.favoriteRemoval.failed")
-                            Button("action.retry") {
-                                Task { guard scenePhase == .active, current else { return }; await controller.retryPreparation(presentation.id) }
-                            }.accessibilityIdentifier("profile.favoriteRemoval.retry")
+                            CYSectionFailure {
+                                Text("profile.favoriteRemoval.failed")
+                            } actions: {
+                                Button("action.retry") {
+                                    Task { guard scenePhase == .active, current else { return }; await controller.retryPreparation(presentation.id) }
+                                }.accessibilityIdentifier("profile.favoriteRemoval.retry")
+                            }
                         case .unknown:
                             Text("profile.favoriteRemoval.unknown")
                             Button("profile.favoriteRemoval.check") {

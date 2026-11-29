@@ -621,6 +621,7 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 模板编辑 · 分类/场地选择 (`TemplateAuthoringMetadataSelector` in `App/TemplateAuthoringMetadataSelectors.swift`, from the template editor's metadata fields) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed option read was a bare `Text` row with a loose 重试 row under it in the List | one `CYSectionFailure` row: warning glyph + `templateMetadata.failed` with the borderless 重试 beside it (id `templateMetadata.retry` kept) |
 | 游玩 · 出发 (`PlayOpeningCompletionSection` in `App/PlayOpeningCompletionSection.swift`, the opening-chapter section in play) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | a failed read was a bare `Text` line followed by a loose 刷新 button with no identifier | one `CYSectionFailure` row: warning glyph + `playx.opening.loadFailed` with the borderless 刷新 beside it (new id `playx.opening.refresh`) |
+| 我的 · 取消收藏 (`ProfileFavoriteRemovalView` in `App/ProfileFavoriteRemovalView.swift`, sheet from a favorited post) — code read, no sweep fixture (level C) | MP cy-inline-error 操作失败 · 重试 | a failed preparation was a bare `Text` row with a loose 重试 row under it | one `CYSectionFailure` row: warning glyph + `profile.favoriteRemoval.failed` with the borderless 重试 beside it (id `profile.favoriteRemoval.retry` kept); the 无法确认 · 核对 row stays its own reconcile action |
 
 ## Gates
 
