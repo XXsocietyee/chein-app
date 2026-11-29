@@ -1106,6 +1106,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - **Not done (structure, compiled pass):** the MP history list IS the server page (`merge(local, remote)`: server sessions, local archives only supplement them; `加载更多漫游记录` pages with `before`). Native still shows the local list with a separate 云端记录 page behind the top inset button. Merging needs a mixed row type (`RoamHistoryRecord` + `RoamPassportHistoryFact`), the summary over both, and `RoamHistoryDetailView` for server-only rows — too large to land without a compiler.
 - No Swift build here; integrator compiles.
 
+## Round 3 continue (103) — internal IDs and English units on 本次漫游 / 地盘 (OWNER GOAL P1)
+
+- Base `origin/mp/r3-roam` (81d50a1c3) + merged `ui/combined-r7` (832c613b9, clean). Brief re-read (handoff-r2, last section 11-29 15:00 raw-string note; no new roam finding); sweep still 8b103a0d8; `mp/r3-k60-states` batches 13–14 have no `→ roam` rows; B lane head df01437c7 (B half done). Every roam K50 page has a row (A: index, citynode-code, citystamp, history, my-teams; B: nearby, official-route(s), poi-detail, session). Re-scan of roam files for internal IDs shown to players (OWNER GOAL P1).
+- | `subpackageRoam/session` (`scene-roam-session`, MP title 本次漫游) → `App/RoamPassportHistoryView.swift` `RoamPassportRecordView` | The record's first row was the raw `#<sessionId>`, same P1 as continue 102 on the list. A 重试 button stayed under a loaded record (and under the 404 / error states, which already carry their own action). | **Fixed:** first row 城市漫游 / City walk (`roam.experience.cityWalk`, same as the list RunCard), date line now includes the weekday; the bare 重试 shows only when nothing has loaded and no error/missing state is up. No new strings. **done** |
+- | `pages/roam/index` → 地盘 (`App/RoamTerritoryView.swift`, roam browser territory destination) | Owner fell back to `#<memberId>` (nearby rows and the season board); point values were `N pts` in the Chinese UI. | **Fixed:** owner fallback 一位玩家 / A player; values `N 积分` (zh) / `N pts` (en) via the file's `copy(zh, en)`. **done** |
+- No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

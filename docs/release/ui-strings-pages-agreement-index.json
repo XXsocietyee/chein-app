@@ -45,7 +45,7 @@
     {
       "key": "settingsNative.loading",
       "en": "Loading…",
-      "zh-Hans": "正在读取…"
+      "zh-Hans": "加载中…"
     },
     {
       "key": "settingsNative.retry",
@@ -82,7 +82,7 @@
     {
       "id": "settingsNative.legal.loading",
       "en": "Loading…",
-      "zh-Hans": "正在读取…"
+      "zh-Hans": "加载中…"
     },
     {
       "id": "settingsNative.legal.error",
