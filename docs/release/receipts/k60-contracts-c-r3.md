@@ -78,6 +78,40 @@ Slice notes:
 - MP fields checked: growth center (`growthcenter/index`, badges `iconUrl`/`name`), leaderboard, badge wall (`获得时间` = `getTime`), monthly recap (`title`, `dateText`, weekly bars), appeal-mine (`topicId`, `sessionId`, `title`). Every field these pages show is decoded, so no Core model change in this slice.
 - `/api/npc/chat/delete` has no Core caller (only the audit constant `NPCChatAndSceneAISafetyAudit.remoteChatDeleteRoute`), so there is no request to drive (row above).
 
+## Slice 3 (11-29, run 3): invoice, login/logout, join-request submit, live-activity token: 24 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/invoice` | prefix (capability key) | covered by every `K60InvoiceContractTests` row below | pinned (prefix) |
+| `/api/invoice/` | prefix of `InvoiceLaunchRoute.path` | covered by every `K60InvoiceContractTests` row below | pinned (prefix) |
+| `/api/invoice/titles` | POST JSON `{}` | `K60InvoiceContractTests.testTitlesIsPostEmptyJSONAndDecodesMaskedTitles` | pinned |
+| `/api/invoice/titles/save` | POST JSON `id?, titleType, titleName, taxNo?, isDefault` | `K60InvoiceContractTests.testSaveTitleIsPostJSONWithDraftFieldsAndDecodesTitle` | pinned (mutation switch) |
+| `/api/invoice/titles/delete` | POST JSON `id` (data `null`) | `K60InvoiceContractTests.testDeleteTitleIsPostJSONWithIDAndAcceptsNullData` | pinned (mutation switch) |
+| `/api/invoice/orders/eligible` | POST JSON `{}` | `K60InvoiceContractTests.testEligibleOrdersIsPostEmptyJSONAndDecodesIssuerAmountAndTitle` | pinned |
+| `/api/invoice/apply` | POST JSON `requestId, titleId, orderIds` | `K60InvoiceContractTests.testApplyIsPostJSONWithRequestTitleOrderIDsOnlyAndDecodesApplication`, `testWritesAndReceiptReadsStayOffWithoutTheirSwitches` | pinned (mutation switch; no amount sent) |
+| `/api/invoice/list` | POST JSON `{}` | `K60InvoiceContractTests.testListIsPostEmptyJSONAndDecodesSummaryWithIssuerAndReconciliation` | pinned |
+| `/api/invoice/detail` | POST JSON `id` | `K60InvoiceContractTests.testDetailIsPostJSONWithIDAndDecodesEveryMPDetailField` | pinned |
+| `/api/invoice/cancel` | POST JSON `id` | `K60InvoiceContractTests.testCancelIsPostJSONWithIDAndDecodesCancelled` | pinned (mutation switch) |
+| `/api/invoice/request` | POST JSON `requestId` | `K60InvoiceContractTests.testOriginalRequestIsPostJSONWithOnlyRequestIDAndDecodesApplication`, `testOriginalRequestNotFoundIsAMissNotARollback` | pinned (original-receipt switch) |
+| `/api/invoice/titles/save-request` | POST JSON flattened draft + `requestId` | `K60InvoiceContractTests.testSaveTitleRequestIsPostJSONWithFlattenedDraftAndRequestIDAndDecodesReceipt` | pinned (original-receipt switch) |
+| `/api/invoice/titles/request` | POST JSON `requestId` | `K60InvoiceContractTests.testTitleRequestIsPostJSONWithOnlyRequestIDAndDecodesReceipt` | pinned |
+| `/api/invoice/cancel-request` | POST JSON `requestId, id` (string) | `K60InvoiceContractTests.testCommandRoutesSendRequestIDAndStringTargetAndDecodeReceipt` | pinned (command-receipt switch) |
+| `/api/invoice/titles/delete-request` | POST JSON `requestId, id` (string) | same test | pinned (command-receipt switch) |
+| `/api/invoice/commands/request` | POST JSON `requestId` | same test | pinned (command-receipt switch) |
+| `/api/login` | POST multipart `password, username` | `K60LoginContractTests.testPasswordLoginIsPostFormWithUsernamePasswordAndDecodesTokenAndAccount`, `testLoginWithoutTokenOrAccountIsMalformed` | pinned |
+| `/api/login/phone` | POST multipart `code, phone` | `K60LoginContractTests.testPhoneLoginIsPostFormWithPhoneAndCodeAndDecodesTokenAndAccount` | pinned |
+| `/api/login/apple` | POST multipart `identityToken` (+ `givenName`, `familyName`) | `K60LoginContractTests.testAppleLoginIsPostFormWithIdentityTokenAndNamePartsAndDecodesAccount`, `testAppleLoginWithoutNameSendsOnlyIdentityToken` | pinned |
+| `/api/login/wechat/app` | POST multipart `code` | `K60LoginContractTests.testWeChatAppLoginIsPostFormWithCodeAndDecodesLinkedMiniProgram` | pinned |
+| `/api/login/code` | POST urlencoded `code` (request builder only, `Cov3AMPContract`) | `K60LoginContractTests.testLoginCodeRequestIsPostURLEncodedWithOnlyCode` | pinned (no Core sender) |
+| `/api/logout` | POST multipart (no fields) + raw `Authorization` | `K60LoginContractTests.testLogoutIsPostEmptyFormWithRawAuthorization` | pinned |
+| `/api/join-request/submit` | POST JSON `guild_kind, guild_id, request_id` (+ `invite_id`, `message`) | `K60JoinRequestContractTests.testSubmitIsPostWithGuildKindIDRequestIDInviteMessageAndDecodesPending`, `testSubmitWithoutInviteOrMessageSendsOnlyKindIDRequestID` | pinned (non-China host; the China host maps club join to `api/club/join`) |
+| `/api/live-activity/token` | POST JSON `scope, token?, attributesType, planKey?, activityId?, environment, bundleId, locale` | `K60LiveActivityContractTests.testActivityTokenIsPostJSONWithEveryFieldAndAcceptsCode200`, `testPushToStartOmitsPlanKeyAndEndedOmitsToken`, `testRejectedEnvelopeIsNotAcceptedAndSignedOutSendsNothing` | pinned |
+
+Slice notes:
+- **Core model fix (additive):** `InvoiceLaunchApplication` dropped two fields the MP shows. `subpackageMember/invoice-detail` renders `detail.issuerName` (开票单位) and the invoice list renders `issuerName · N 笔订单`. `utils/user-invoice.js` also reads `reconciliationStatus` (REQUIRED / NO_ISSUE_CONFIRMED / TAX_REVIEW_REQUIRED, the 退款核对中 notice). Both are now decoded as optional `issuerName` / `reconciliationStatus` (`Core/InvoiceLaunchContracts.swift`); validation is unchanged and older servers that omit them still decode. No app screen was touched; the invoice lane can show them.
+- Invoice is not a money write (no amount, tax or payment is sent; amounts are server-owned). Writes still run only behind `mutationsEnabled` / `originalReceiptsEnabled` / `commandReceiptsEnabled`, which the tests open explicitly. One test checks that nothing is sent while they are closed.
+- `api/onboarding/submit` was left for a later slice: it needs an `OperationEndpointApproval` plus a `RuntimeDependencyContext` harness.
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/game/session/*` (8), `api/host-tip/*` (money: request shape only), `api/invoice/*`, `api/join-request/submit`, `api/location-share/personal*`, `api/login*`/`api/logout`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, the rest of `api/orient/*` (safety, scoring appeal/dispute/receipt/sync/settle/leaderboard, task, team), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/game/session/*` (8), `api/host-tip/*` (money: request shape only), `api/location-share/personal*`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, the rest of `api/orient/*` (safety, scoring appeal/dispute/receipt/sync/settle/leaderboard, task, team), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
