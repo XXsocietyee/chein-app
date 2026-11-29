@@ -710,44 +710,37 @@ extension QuickPublishingView {
                     submitFailure(reason: reason.isEmpty ? appLocalized("publishModes.rejected", locale: locale) : reason)
                 }
                 if submission.canReadReceipt {
-                    Button(chinese ? "查看本次创建结果" : "Read this creation request's outcome") { Task { await submission.readReceipt() } }
+                    Button(chinese ? "刷新发布结果" : "Check publish status") { Task { await submission.readReceipt() } }
                         .accessibilityIdentifier("publishModes.activity.result.request")
                 }
                 if submission.receipt?.terminal == true {
-                    Button(chinese ? "明确新建另一场活动" : "Explicitly create another activity") {
+                    Button(chinese ? "再发布一场活动" : "Publish another activity") {
                         guard submission.startAnotherActivity() else { return }
                         draft = ActivityPublishDraft(); draftID = UUID(); wizardStep = 0; wizardBlock = nil
                         review = nil; localReview = false; message = ""
                     }.disabled(submission.busy)
                 }
-                if submission.receiptReadUnavailable { Text(chinese ? "本次回读暂不可用，保留原结果，不重发创建请求。" : "Readback is temporarily unavailable. Retain the original outcome without resending creation.") }
+                if submission.receiptReadUnavailable { Text(chinese ? "暂时无法刷新发布结果，请稍后再试。活动不会重复创建。" : "Can't check the publish status right now. Try again later; the activity won't be created twice.") }
                 if let receipt = submission.receipt {
+                    // MP result sheet (publish/activity/index.js:695): 活动已发布 · 发布成功，活动已进入项目列表。 Internal audit task IDs,
+                    // callback flags and raw review codes stay out of the player's view.
                     if let id = receipt.activityID, receipt.committed {
-                        Text(chinese ? "原请求创建的活动：\(id)。已创建不等于审核通过或上架。" : "Activity created by the original request: \(id). Creation does not mean approval or listing.")
+                        Text(chinese ? "活动已发布，已进入我的项目。审核通过后玩家才能看到。" : "Activity published. It's in My projects, and players see it once it passes review.")
                         if let openResource, let resource = try? PublishedResource(kind: .activity, value: id) {
-                            Button(chinese ? "打开本次创建的活动" : "Open the activity created by this request") { openResource(resource) }.disabled(!submission.canReadProjects)
+                            Button(chinese ? "查看活动" : "View activity") { openResource(resource) }.disabled(!submission.canReadProjects)
                         }
                     }
                     if let processing = receipt.processing {
-                        Text((chinese ? "原抽检：" : "Original spot check: ") + processingLabel(processing.spotCheckState))
-                        ForEach(processing.audits, id: \.taskID) { audit in
-                            Text((chinese ? "原抽检任务 \(audit.taskID)：" : "Original spot-check task \(audit.taskID): ") + processingLabel(audit.state))
-                            ForEach(Array(audit.actions.enumerated()), id: \.offset) { _, action in Text(processingLabel(action)) }
-                        }
-                        ForEach(processing.media, id: \.mediaSHA256) { media in
-                            Text((chinese ? "原媒体送检：" : "Original media review: ") + processingLabel(media.state))
-                            if let risky = media.risky { Text(risky ? (chinese ? "原回调判定有风险" : "Original callback flagged risk") : (chinese ? "原回调未标记风险" : "Original callback did not flag risk")) }
-                        }
+                        Text(reviewSummary(processing)).foregroundStyle(.secondary)
                         if submission.canResumeProcessing {
-                            Button(chinese ? "继续本请求尚未完成的送检处理" : "Continue this request's unfinished review processing") { Task { await submission.readReceipt(resume: true) } }
+                            Button(chinese ? "继续内容审核" : "Continue content review") { Task { await submission.readReceipt(resume: true) } }
                                 .accessibilityIdentifier("publishModes.activity.result.resumeProcessing")
-                            Text(chinese ? "只继续原后处理，不重建活动，不重复发送结果未知的媒体。" : "Continue original post-processing only, without recreating the activity or resending media with unknown outcomes.")
+                            Text(chinese ? "上次的内容审核没有完成。继续不会重复创建活动，也不会重复上传图片。" : "The last content review didn't finish. Continuing won't create the activity again or re-upload images.")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                     } else if receipt.postProcessing != nil {
-                        Text(chinese ? "原后处理关联暂不可用，已提交的活动事实仍保留。" : "The original post-processing link is temporarily unavailable. The submitted activity facts remain intact.")
+                        Text(chinese ? "审核进度暂时读不到，活动已保存。" : "Review progress isn't available right now. Your activity is saved.").foregroundStyle(.secondary)
                     }
-                    if let state = receipt.auditState { Text((chinese ? "原审核轮次：" : "Original review round: ") + state) }
-                    if let actions = receipt.auditActions, !actions.isEmpty { Text(actions.joined(separator: "、")) }
                 }
                 if resultProjectsAvailable {
                     NavigationLink {
@@ -770,35 +763,16 @@ extension QuickPublishingView {
         guard let account, let service, openResource != nil || makeProjects != nil else { return false }
         return submission.canReadProjects && service.currentSession == account
     }
-    private func processingLabel(_ code: String) -> String {
-        if chinese { return ProjectEditPostProcessingReceipt.label(code) }
-        switch code {
-        case "PENDING": return "Waiting for processing"
-        case "FAILED": return "Unfinished; processing can continue"
-        case "NOT_REQUIRED": return "Not required for this request"
-        case "DEFERRED_DRAFT": return "Draft markers retained without public review submission"
-        case "RECORDED": return "Original processing record saved"
-        case "STALE_SOURCE": return "Content changed; the old request was not continued"
-        case "SUPERSEDED": return "A later submission round exists"
-        case "AWAITING_NEW_RECORD": return "Waiting for the original review workflow's next record"
-        case "RECORDED_DECISION": return "Associated review decision read back"
-        case "WAITING", "PROCESSING": return "Waiting for the media review callback"
-        case "DONE": return "Media callback processed"
-        case "RETRYABLE_CALLBACK": return "Original callback queue awaits recovery"
-        case "IGNORED_STALE": return "Stale media callback ignored"
-        case "MANUAL_REVIEW": return "Manual review in the original workflow is needed"
-        case "NOT_CONFIGURED": return "Review service is not configured"
-        case "REGISTERED": return "Original review receipt registered"
-        case "WRITER_BUNDLE_SUBMISSION": return "Combined review submission for this request"
-        case "SPOT_CHECK_REUSED": return "Reused the original open spot check without a new submission"
-        case "SPOT_CHECK_CREATED": return "Created the original spot check for this request"
-        case "APPROVE": return "Approved"
-        case "REJECT": return "Rejected"
-        case "REVERT": return "Original decision reverted"
-        case "CANCEL": return "Canceled"
-        case "ESCALATE": return "Escalated for review"
-        default: return "Status is uncertain; nothing was resent"
+    /// One player-facing line for the content review behind a created activity (no task IDs or raw codes).
+    private func reviewSummary(_ processing: ProjectEditPostProcessingReceipt) -> String {
+        let rejected = processing.media.contains { $0.risky == true } || processing.audits.contains { $0.actions.contains("REJECT") || $0.state == "REJECT" }
+        if rejected { return chinese ? "部分内容未通过审核，请在我的项目查看并修改。" : "Some content didn't pass review. Open My projects to check and edit it." }
+        let approved = processing.audits.contains { $0.actions.contains("APPROVE") || $0.state == "APPROVE" }
+        if approved { return chinese ? "内容审核已通过。" : "Content review passed." }
+        if processing.spotCheckState == "NOT_REQUIRED" && processing.audits.isEmpty && processing.media.isEmpty {
+            return chinese ? "这次发布无需内容审核。" : "No content review is needed for this activity."
         }
+        return chinese ? "内容审核中，结果会显示在我的项目。" : "Content review in progress. The result will appear in My projects."
     }
     private func goNext() {
         if let next = ActivityPublishingWizard.advance(from: wizardStep, draft: draft) {
