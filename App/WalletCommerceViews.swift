@@ -301,6 +301,7 @@ enum WalletPayoutCapability {
                                 Text(verbatim: format.signed(row, points: false, income: true) + " " + (row.currency.flatMap { WalletCurrencySymbol.symbol($0, locale: format.locale) } ?? ""))
                                     .monospacedDigit().privacySensitive()
                             }.padding(.vertical, 8)
+                                .accessibilityElement(children: .combine)
                         }
                     }.accessibilityIdentifier("wallet.month.rows")
                 }
