@@ -2486,3 +2486,39 @@ SUFFIX_SHA, `test_club_leaderboard_member_navigation` customers span, `test_work
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 68 (2026-11-29, merged combined-r7)
+
+Merge clean. Sweep is still **d70797fe2** (01:51Z): no new coordinator row for this lane; the run 64–67 looks wait for the
+next sweep. Took the run 67 Not done row "首页 `d2-home-failed` 编辑精选 inline Retry".
+
+### Batch 1 — a failed rail is the kit's section error (`CYInlineError`)
+
+Seen in `mp-states/en-d2-home-failed.jpg` (d70797fe2): 编辑精选 failure was a hand-rolled row (grey
+`exclamationmark.triangle` subheadline + a `.bordered` pill "Retry"), while every other section failure (coop invite,
+registration participants, nearby merchant, play meeting info, publishing modes) uses the kit's `CYInlineError`
+(red `exclamationmark.circle` footnote + borderless Retry). Same page state, two looks.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| — design kit `App/DesignSystem/CYSharedStates.swift` | `CYInlineError(text:retryTitle:retryIdentifier:onRetry:)`: a message from another strings table (`Text`) and a stable id on the retry button. With a retry the element is `.contain` (label + Retry button stay separate for VoiceOver / UI tests); without one it stays `.combine` |
+| `pages/index/index` cy-error (wxml:92) → `App/HomeFeedView.swift` `retry(_:id:action:)` · A | 编辑精选 / 附近活动 / 即将上线 rail failures and the feed stream failure render `CYInlineError`; MP copy (`mpfresh.home.sectionFailed.*` / `streamFailed.*`), "homeFeed.retry" title and `homeFeed.retry.<id>` button ids (UI test `homeFeed.retry.page`) unchanged |
+
+MP sections / order / copy unchanged; look only.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS,
+`contract_ratchet --check` 46 failing, baseline 46, **new 0** (no re-pins needed).
+
+### For other lanes
+- mp-home: `HomeSearchTabParityViews.swift:386` continuation availability row still uses a `.bordered` Retry pill next to a
+  secondary footnote; candidate for `CYInlineError` next run (ds-consistency will take it with a checker kind).
+
+### Not done (next run)
+- Simulator look at the next sweep: Home rail failure in the kit look (`d2-home-failed`); ticket wallet loading on the page
+  (run 67); state actions large on `mp-states` (run 66); `en-e4-wallet-balance` `¥128.50` (run 65); `d4-channel-chat` (run 64).
+- Hand-rolled section errors left (`exclamationmark.triangle` label + own retry): `HomeSearchTabParityViews.swift:378`,
+  `PlayerGapViews.swift:648`, `MemberHomeHeader.swift:269`, `NativeChannelNotificationConversationView.swift:268`,
+  `ProfileEditView.swift:749` → `CYInlineError`, then a checker kind "section error".
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
