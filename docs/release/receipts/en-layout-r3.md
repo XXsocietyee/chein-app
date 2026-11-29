@@ -846,6 +846,12 @@ Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8: no co
 
 Left (creator / owner surfaces, not player): `NativeAttributeAuthor`, `NativeConditionAuthor`, `WorkshopPaid*`, `ownerDraft.receipts.*`, `club.topic.genericOps.*` still say "readback" / "revision".
 
+Merged `origin/ui/combined-r7` (832c613b9, clean, 42 files: mod upgrade receipt, roam passport history, sign-in-required state, external game review). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the 24 new `ModUpgrade` keys (fine) and the new Swift literals of the merge.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 236 | HTML game catalog / my submissions (Explore → games, `ExternalGameImportView`) → `App/ExternalGameReviewScreens.swift:48,245` | Error lines "The catalog did not load." / "Submissions did not load." read stiff next to the app's "Couldn't load …" voice, and "catalog" is internal | "Couldn't load the games." / "Couldn't load your submissions." (zh unchanged); UI test label pin `WorkflowJourneyGoldenPathUITests.swift:183,193` updated | Done |
+
 ## Not done
 
 | Item | Why |
