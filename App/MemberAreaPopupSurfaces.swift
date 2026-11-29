@@ -704,7 +704,7 @@ struct MemberCoopInviteSheet: View {
                     ContentUnavailableView(
                         appLocalized("memberPopup.coopInviteSheet.1", locale: locale),
                         systemImage: "doc.text"
-                    )
+                    ).listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(topics, id: \.id) { topic in

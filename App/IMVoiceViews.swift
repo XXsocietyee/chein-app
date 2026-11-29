@@ -30,7 +30,7 @@ import SwiftUI
         let _ = revision
         Form {
             if !available {
-                ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock")
+                ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock").listRowBackground(Color.clear)
             } else {
                 Section { composeBody }
                 Section { sendRecovery }
@@ -265,7 +265,7 @@ import SwiftUI
                     .accessibilityLabel(Text("d7.imVoice.stop"))
                 }
             } else {
-                ContentUnavailableView("d7.imVoice.messageUnavailable", systemImage: "lock")
+                ContentUnavailableView("d7.imVoice.messageUnavailable", systemImage: "lock").listRowBackground(Color.clear)
             }
             if loading {
                 ProgressView { Text("d7.imCompose.loading") }

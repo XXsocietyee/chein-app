@@ -14,7 +14,7 @@ import SwiftUI
                 NativeChannelWelcomeView(flow: flow, selectChannel: { if parentRouteIsActive() { selection.selected = $0 } })
             } else {
                 List {
-                    ContentUnavailableView("d7.channelWelcome.unavailable", systemImage: "signpost.right")
+                    ContentUnavailableView("d7.channelWelcome.unavailable", systemImage: "signpost.right").listRowBackground(Color.clear)
                 }
                 .navigationTitle(Text("d7.channelWelcome.title"))
                 .navigationBarTitleDisplayMode(.inline)
@@ -71,7 +71,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelWelcome.expired", systemImage: "lock.shield")
+                ContentUnavailableView("d7.channelWelcome.expired", systemImage: "lock.shield").listRowBackground(Color.clear)
             }
         }
         .refreshable { await flow.refresh() }

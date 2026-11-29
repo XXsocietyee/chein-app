@@ -16,7 +16,7 @@ import SwiftUI
                     if owner.attempted {
                         ContentUnavailableView {
                             Label { Text("d7.channelProgress.closed", tableName: "NativeChannelProgress") } icon: { Image(systemName: "hand.raised") }
-                        }
+                        }.listRowBackground(Color.clear)
                     } else {
                         ProgressView { Text("cy.state.loading") }
                             .frame(maxWidth: .infinity)

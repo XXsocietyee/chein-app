@@ -96,7 +96,7 @@ extension EnvironmentValues {
                         }
                     }
                     if case .mine = mode, flow.offers.isEmpty, !flow.busy, flow.receipt == nil, flow.pending == nil, flow.issue == nil {
-                        ContentUnavailableView { Label("d7.teamInvite.empty", systemImage: "person.3") }
+                        ContentUnavailableView { Label("d7.teamInvite.empty", systemImage: "person.3") }.listRowBackground(Color.clear)
                     }
                     if flow.canMore { Button { Task { await flow.loadMine(more: true) } } label: { Text("d7.friendInvite.loadMore") }.disabled(flow.busy) }
                 }

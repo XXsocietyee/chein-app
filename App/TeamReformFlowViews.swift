@@ -89,7 +89,7 @@ struct TeamReformSheetHost: View {
                 case .closed:
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.invite.unavailable") } icon: { Image(systemName: "lock") }
-                    }
+                    }.listRowBackground(Color.clear)
                 case .loading: ProgressView { Text("teamReform.loading") }.frame(maxWidth: .infinity)
                 case .failed:
                     Label { Text("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
@@ -201,12 +201,12 @@ struct TeamReformSheetHost: View {
                 case .closed:
                     ContentUnavailableView {
                         Label { Text("teamReform.unavailable").accessibilityIdentifier("teamReform.meeting.unavailable") } icon: { Image(systemName: "lock") }
-                    }
+                    }.listRowBackground(Color.clear)
                 case .loading: ProgressView { Text("teamReform.loading") }.frame(maxWidth: .infinity)
                 case .notEligible:
                     ContentUnavailableView {
                         Label { Text("teamReform.meeting.notEligible").accessibilityIdentifier("teamReform.meeting.notEligible") } icon: { Image(systemName: "person.crop.circle.badge.xmark") }
-                    }
+                    }.listRowBackground(Color.clear)
                 case .failed:
                     Label { Text("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
                     Button("action.retry") { Task { await box.run { await $0.open() } } }

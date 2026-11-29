@@ -289,6 +289,23 @@
           }
         }
       }
+    },
+    "reviewing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In review. You can choose it once it is approved."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核中，审核通过后才能选用"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

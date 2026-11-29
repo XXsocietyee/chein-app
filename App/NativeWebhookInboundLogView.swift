@@ -51,7 +51,7 @@ import SwiftUI
                     Label(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle")
                 } description: {
                     Text(nativeWebhookLocalized("d7.webhook.goBack"))
-                }
+                }.listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()

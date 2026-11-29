@@ -160,7 +160,7 @@ extension EnvironmentValues {
                         // MP components/cy/category-sheet/index.wxml:14 cy-empty 暂无分类 (no sub).
                         ContentUnavailableView {
                             Label { Text("projectCategoryPicker.emptyTitle", tableName: "ProjectCategoryPicker") } icon: { Image(systemName: "tag") }
-                        }
+                        }.listRowBackground(Color.clear)
                     case .failed:
                         // MP category-sheet:15 cy-inline-error kind network · 重试.
                         ContentUnavailableView {
@@ -170,7 +170,7 @@ extension EnvironmentValues {
                         } actions: {
                             Button("action.retry") { Task { await controller.load(original) } }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        }.controlSize(.large).listRowBackground(Color.clear)
                     case .unavailable: Text("projectCategoryPicker.unavailable", tableName: "ProjectCategoryPicker")
                     case .loaded: EmptyView()
                     }

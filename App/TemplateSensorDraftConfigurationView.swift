@@ -63,7 +63,7 @@ import SwiftUI
         List {
             if model.canEdit, model.draft.id == nil, model.draft.validationMethod.rawValue == 7 {
                 TemplateSensorDraftPreviewContent(draft: model.draft.sensorDraft ?? .init())
-            } else { ContentUnavailableView { Label("sensorDraft.unavailable", systemImage: "sensor") } }
+            } else { ContentUnavailableView { Label("sensorDraft.unavailable", systemImage: "sensor") }.listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("sensorDraft.preview"))
         .navigationBarTitleDisplayMode(.inline)

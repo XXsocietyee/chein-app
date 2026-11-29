@@ -1368,7 +1368,7 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
                     Button("accountCollection.refresh") { Task { await model.loadStoreAwards(entry: entry) } }
                         .accessibilityIdentifier("rewards.pledge.retry")
                 } else if model.awards.isEmpty {
-                    ContentUnavailableView("rewards.empty", systemImage: "gift")
+                    ContentUnavailableView("rewards.empty", systemImage: "gift").listRowBackground(Color.clear)
                 }
                 ForEach(model.awards) { row in
                     Button { Task { await model.previewAward(row, entry: entry) } } label: {
