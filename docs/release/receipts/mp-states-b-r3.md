@@ -183,6 +183,14 @@ Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchan
 `k60-states-r3.md` has no `→ states` rows.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~17:10 (twenty-second B run, split by half)
+
+Merged `origin/mp/r3-states` (3f6c33ff5). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+16:40 / 17:40 UTC runs closed their own new rows (sound & haptics first-read failure, explore completion failure / denied, channel
+pins empty failure, roam location settings status failure). Brief: no coordinator row for mp-states after the 03:12 sweep
+(handoff-r2 unchanged since 04:51); latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
