@@ -862,8 +862,6 @@ Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/c
 |---|---|---|---|
 | `subpackagePass` 套票取消 (cancel reservation) quote / refusal copy | `App/BundleCancelCanceler.swift`, `App/BundleCancelView.swift`, `Resources/BundleCommerce.xcstrings` | states idle → quoting → confirm → cancelling → cancelled / failed / awaiting server ✓ (unchanged) | The last 9 inline `W8Text.t(zh, en)` pairs behind the mounted cancel sheet (quote outcome lines 可免费取消 / 迟到取消 / 豁免, refusals 条件已变化 / 豁免已用完 / 请先登录 / 登录已过期, unknown outcome) are now `bundle.cancel.*` keys in the `BundleCommerce` catalog (en + zh-Hans, same meaning). en now matches the sheet's US spelling and voice ("Sign in to cancel this reservation." instead of "Please sign in before cancelling."), and "Free cancellation up to %lld hour(s)" has an en plural. Both the canceler and the view look up with `LocalizedStringResource(…, locale:)`: the canceler follows the in-app language (`AppLanguageRuntime.active`, as `W8Text` did), the view its environment locale, so the sheet never mixes languages when the in-app language differs from the system. `BNDCancelTransportTests` late-cancel assertion (迟到 / "late") still holds. Level C; unbuilt here |
 
-<<<<<<< HEAD
-=======
 ### Session (11-29 run after 71016e9ba, bundle transfer dashes)
 Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/combined-r7` (15b76d486, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (d17064009, batch 19) has no `→ activity` row after #588 (done). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P0, bare dashes / raw codes a player reads) on the mounted 套票转赠 screen (`BundleCommerceMount.swift:804`).
 
@@ -871,7 +869,12 @@ Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/c
 |---|---|---|---|
 | `subpackagePass` 套票转赠 (send a bundle) | `App/BundleTransferSendView.swift` | preview → phone → channel → confirm → code / recovered / revoked / unknown / failed ✓ (unchanged) | Three bare dashes gone: (1) 转赠影响 printed a lone "—" when the server listed no impact lines (and "—" for each dotted-key line); the section is now left out when nothing readable remains. (2) The 口令 slot showed a big "—" when the code isn't in memory; it now shows the catalog line `transfer.code.unavailable` (本机未看到口令…/"The code isn't available on this device…"), same id `bundleTransfer.code`. (3) The failed state's footer printed the raw server code (or "—"); it now shows server text only when it's readable (blank, dotted keys and SCREAMING_CASE codes dropped), so 操作未完成 stands alone. Unbuilt here |
 
->>>>>>> origin/ui/combined-r7
+Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/combined-r7` (80f25aa02, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (d17064009) has no `→ activity` row after #588 (done). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P0, bare dashes a player reads): the remaining bundle-screen dashes (`BundleWalletView`, `BundleVoucherView`, `BundleShelfView`, `BundleRenewalIntentView`) sit behind `Unavailable*` clients in `BundleCommerceMount`, so a player never sees them; the activity detail ticket card is reached by every player.
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `pages/activity/detail` 票种 card (`index.wxml:85` ticket head + ticket__meta) | `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | name · price → 场次时间 · 余票 · window ✓ (unchanged) | A ticket without a server price printed a bare "—" as the headline price. It now reads 价格待确认 / "Price unavailable" (catalog `activity.priceUnknown`, the same words as the activity list and order cards) in secondary subheadline; known prices and 免费 unchanged. Matches `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` (`label == "Price unavailable"`), which the dash could not satisfy. Identifier `activity.ticket.price.<id>` kept. Level B; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -893,6 +896,7 @@ Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-29 run after 5d31b8c66 (ticket price): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure` OK (10)
 - 11-29 run after 71016e9ba (bundle transfer): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Ninety-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** (receipt only)

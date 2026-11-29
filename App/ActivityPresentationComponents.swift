@@ -187,9 +187,12 @@ struct ActivityTicketCard: View {
     private var name: some View {
         Text(verbatim:ticket.name).font(.headline).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
     }
+    /// Unknown price reads 价格待确认 / "Price unavailable" in secondary (same key as the activity list), never a bare dash.
     private var price: some View {
-        Text(verbatim: ticket.price == 0 ? copy.t("免费", "Free") : (E1Money.yuan(ticket.price, locale: locale) ?? "—"))
-            .font(.headline).monospacedDigit().foregroundStyle(.primary)
+        let figure: String? = ticket.price == 0 ? copy.t("免费", "Free") : E1Money.yuan(ticket.price, locale: locale)
+        return Text(verbatim: figure ?? appLocalized("activity.priceUnknown", locale: locale))
+            .font(figure == nil ? .subheadline : .headline).monospacedDigit()
+            .foregroundStyle(figure == nil ? Color.secondary : Color.primary)
             .accessibilityIdentifier("activity.ticket.price.\(ticket.id)")
     }
 }

@@ -1377,8 +1377,6 @@ Scans this run (OWNER GOAL P0 order), none left a Me-area defect:
 - Empty-action buttons: `OrderPassPreviewView:60` / `OrderLifecycleView:421` are disabled hard-off labels (purchase/verification off), `MemberHomeFixture` alert is `#if DEBUG` only.
 
 Out of area, not touched: `NativeBlacklistView` `.closed` state (friends, under `NativeFriendHomeView`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 105 (11-29, hourly run): Me identity card city placeholder
 
@@ -1391,4 +1389,14 @@ Merged `origin/ui/combined-r7` (`15b76d486`, clean) onto `origin/mp/r3-mine` (`5
 
 Compile check: `MemberIdentitySnapshot.city` is `String` (`Core/MemberHome.swift:37`); `if let cityName { … }` inside the existing `VStack`; no `//` before a closing brace. No test or contract reads `member.card.city`.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 106 (11-29, half-hourly run): support tickets signed-out dead end + empty action (k60 #619)
+
+Rebased on `origin/mp/r3-mine` (`9515caa41`, continue 105 gates); merged `origin/ui/combined-r7` (`80f25aa02`; only `mp-roam-r3.md` / `mp-states-r3.md` receipts conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`9995d14ac`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 19 (`d17064009`) hands one row `→ mine` (#619). Split at run start (15:45 rule): one open row → A half.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 设置 → 我的客服工单 (support ticket read, pushed), k60 #619 | `App/SupportTicketReadView.swift:72-91` | C | **Fixed (F21).** Signed out, the page showed only "当前读取权限不可用或已变化，请返回后重新打开" with no action. Now, when no reader exists and `session.isSignedIn` is false, it shows `CYSignInRequiredState(identifier: "support.read.signIn")` (请先登录 + 登录 `.borderedProminent`); a signed-in player whose read access is off keeps the old text. The empty list's `ContentUnavailableView` now carries its one action 重新读取工单列表 (`actions:`), and the separate reload pill below hides while that empty state shows, so there is one action, not two (P41). Detail / list / error paths unchanged. |
+
+Compile check: `CYSignInRequiredState(identifier:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted); `AppSession.isSignedIn` (`App/AppSession.swift:6706`); `ContentUnavailableView { } actions: { }` form as in `CYSignInRequiredState`; `rendered` / `resumeNumber` already in scope. No `//` before a closing brace. No test reads the view body (`SupportTicketR463HostTests` covers the session host only).
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

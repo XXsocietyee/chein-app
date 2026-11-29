@@ -397,7 +397,7 @@ import SwiftUI
         .accessibilityIdentifier("clubOpsEvent.series.row.\(row.id)")
     }
     private var title: Text {
-        var text = row.topicName.map { Text(verbatim: $0) } ?? Text("clubOpsEvent.series.topicID \(row.topicID)", tableName: "ClubOpsEvent")
+        var text = row.topicName.map { Text(verbatim: $0) } ?? Text("clubOpsEvent.series.topicID \(row.topicID.description)", tableName: "ClubOpsEvent")
         text = text + Text(verbatim: " · ") + Text(LocalizedStringKey("club.gov.choice." + row.recurrence))
         guard !row.suffix.isEmpty else { return text }
         text = text + Text("i18nR3.parenOpen")
@@ -405,8 +405,8 @@ import SwiftUI
             if index > 0 { text = text + Text(verbatim: " · ") }
             switch part {
             case .firstDate(let month, let day): text = text + Text("clubOpsEvent.series.firstDate \(month) \(day)", tableName: "ClubOpsEvent")
-            case .topic(let id): text = text + Text("clubOpsEvent.series.topicID \(id)", tableName: "ClubOpsEvent")
-            case .series(let id): text = text + Text("clubOpsEvent.series.seriesID \(id)", tableName: "ClubOpsEvent")
+            case .topic(let id): text = text + Text("clubOpsEvent.series.topicID \(id.description)", tableName: "ClubOpsEvent")
+            case .series(let id): text = text + Text("clubOpsEvent.series.seriesID \(id.description)", tableName: "ClubOpsEvent")
             }
         }
         return text + Text("i18nR3.parenClose")
