@@ -29,7 +29,7 @@ import SwiftUI
                     ContentUnavailableView {
                         Label { Text("followList.unavailable", tableName: "ProfileFollowList") } icon: { Image(systemName: "person.2") }
                     }
-                    .accessibilityIdentifier("profile.followList.unavailable")
+                    .accessibilityIdentifier("profile.followList.unavailable").listRowBackground(Color.clear)
                 } else {
                     Picker(selection: Binding(get: { flow.kind }, set: { flow.selectKind($0) })) {
                         Text("followList.following", tableName: "ProfileFollowList").tag(ProfileFollowListKind.following)
@@ -71,7 +71,7 @@ import SwiftUI
                                 Text(flow.kind == .following ? "followList.emptyFollowing" : "followList.emptyFollowers", tableName: "ProfileFollowList")
                             } icon: { Image(systemName: "person.2") }
                         }
-                        .accessibilityIdentifier("profile.followList.empty")
+                        .accessibilityIdentifier("profile.followList.empty").listRowBackground(Color.clear)
                     }
                     if flow.hasMore && !flow.loading && flow.error == nil {
                         // ADA 11-28 §3: the shared paging row (loads when it scrolls in, MP onReachBottom).

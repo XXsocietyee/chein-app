@@ -22,7 +22,7 @@ import SwiftUI
         List {
             if canRead {
                 if rows.isEmpty && !loading && !failed && !hasMore {
-                    ContentUnavailableView("d7.channelRevisions.empty", systemImage: "clock.arrow.circlepath")
+                    ContentUnavailableView("d7.channelRevisions.empty", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
                 } else {
                     ForEach(rows) { row in
                         Section { revisionRow(row) }
@@ -45,7 +45,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("ncm47.revisions.retry")
                 }.controlSize(.large)
-                .disabled(retryBlocked)
+                .disabled(retryBlocked).listRowBackground(Color.clear)
             }
         }
         .nativeChannelScreen()

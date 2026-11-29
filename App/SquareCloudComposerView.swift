@@ -257,7 +257,7 @@ import SwiftUI
                     }
                 } description: {
                     Text(verbatim: copy("写到一半退出时会自动存成草稿，回到这里就能接着写。", "Leaving mid-write keeps a draft. Come back and continue."))
-                }
+                }.listRowBackground(Color.clear)
             } else {
                 Section {
                     ForEach(drafts) { row in

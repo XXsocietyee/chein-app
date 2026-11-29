@@ -96,7 +96,7 @@ import SwiftUI
                 if model.rows.isEmpty && model.query != nil && !model.loading && !model.failed {
                     ContentUnavailableView {
                         Label { Text("search.empty", tableName: "NativeChannelMessage") } icon: { Image(systemName: "magnifyingglass") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 if model.hasMore {
                     Button { more() } label: { Text("search.more", tableName: "NativeChannelMessage") }
@@ -106,7 +106,7 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label { Text("access.closed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "lock") }
-                }
+                }.listRowBackground(Color.clear)
             }
             if model.loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
             if model.failed {

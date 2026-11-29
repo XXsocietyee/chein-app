@@ -126,7 +126,7 @@ import UIKit
             LabeledContent("playx.advanced.version") { Text(verbatim: String(projection.revision)) }
             let readiness = projection.club["readiness"]
             if let ready = readiness["readyStations"].integer, let required = readiness["requiredStations"].integer {
-                LabeledContent("playx.director.stationProgress") { Text(verbatim: "\(ready) / \(required)") }
+                LabeledContent("playx.director.stationProgress") { Text(verbatim: "\(ready) / \(required)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(ready) \(required)")) }
             } else { Text("playx.director.unknownCounts") }
             ForEach(Array((readiness["blockers"].array ?? []).enumerated()), id: \.offset) { _, blocker in if let text = blocker.text { Text(verbatim: text) } }
         }
@@ -137,6 +137,12 @@ import UIKit
         directorStationsAndTeamsSections(projection)
         directorBroadcastsAndSubmissionsSections(projection)
         directorRecapSection(projection)
+    }
+
+    /// a11y-dt r3 run 58: a missing name shows "—" but VoiceOver says "Unknown" / "未知", never "dash".
+    static func nameText(_ name: String?) -> Text {
+        guard let name, !name.isEmpty else { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: name)
     }
 
     /// MP D6 merges 角色接管 into the 角色分配 sheet, so TAKEOVER_ROLE has no own entry while ASSIGN_ROLES is offered.
@@ -185,7 +191,7 @@ import UIKit
         Section("playx.director.stations") {
             ForEach(Array(projection.stations.enumerated()), id: \.offset) { _, station in
                 VStack(alignment: .leading, spacing: 5) {
-                    Text(verbatim: station["nodeName"].text ?? station["stationName"].text ?? station["name"].text ?? "—").cyText(.cardTitle)
+                    Self.nameText(station["nodeName"].text ?? station["stationName"].text ?? station["name"].text).cyText(.cardTitle)
                     if let status = station["status"].text { Text(verbatim: status) }
                     if let reason = station["pauseReason"].text ?? station["blockedReason"].text ?? station["issue"].text { Text(verbatim: reason) }
                     if let eta = station["resumeEta"].text { LabeledContent("playx.player.resumeETA") { Text(verbatim: eta) } }
@@ -197,7 +203,7 @@ import UIKit
         Section("playx.director.teams") {
             ForEach(Array(projection.teams.enumerated()), id: \.offset) { _, team in
                 VStack(alignment: .leading) {
-                    Text(verbatim: team["name"].text ?? team["teamName"].text ?? "—").cyText(.cardTitle)
+                    Self.nameText(team["name"].text ?? team["teamName"].text).cyText(.cardTitle)
                     if let completed = team["completedNodes"].integer, let total = team["totalNodes"].integer { Text(verbatim: "\(completed) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(completed) \(total)")) }
                     if let stuck = team["blockedReason"].text ?? team["issue"].text { Text(verbatim: stuck) }
                     if let event = team["recentEvent"]["action"].text { Text(verbatim: event).cyText(.meta) }
@@ -207,7 +213,7 @@ import UIKit
         }
         Section("playx.director.roles") {
             ForEach(Array(projection.roles.enumerated()), id: \.offset) { _, role in
-                LabeledContent { Text(verbatim: role["roleName"].text ?? role["roleLabel"].text ?? "—") } label: { Text(verbatim: role["memberName"].text ?? role["name"].text ?? "—") }
+                LabeledContent { Self.nameText(role["roleName"].text ?? role["roleLabel"].text) } label: { Self.nameText(role["memberName"].text ?? role["name"].text) }
             }
         }
     }
@@ -228,7 +234,7 @@ import UIKit
             Text("playx.director.noEvidence").cyText(.bodyCompact)
             ForEach(Array(projection.submissions.enumerated()), id: \.offset) { _, submission in
                 VStack(alignment: .leading) {
-                    Text(verbatim: submission["nodeName"].text ?? "—")
+                    Self.nameText(submission["nodeName"].text)
                     if let status = submission["status"].text { Text(verbatim: status) }
                     if let reason = submission["decisionReason"].text { Text(verbatim: reason) }
                 }
@@ -248,7 +254,14 @@ import UIKit
                     }
                 }
                 if recap["exportAvailable"].bool == true {
-                    Button("playx.director.copyRecap") { Task { if let export = await model.exportRecap() { LocalPasteboard.copy(export) } } }
+                    Button("playx.director.copyRecap") {
+                        Task {
+                            if let export = await model.exportRecap() {
+                                LocalPasteboard.copy(export)
+                                toastMessage = PlayCloseCopy.text("已复制复盘", "Recap copied", locale)
+                            }
+                        }
+                    }
                         .disabled(model.phase != "ready").accessibilityIdentifier("playx.director.copyRecap")
                 }
             } else { Text("playx.director.recapPending") }

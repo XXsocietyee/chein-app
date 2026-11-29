@@ -3660,7 +3660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -144719,6 +144719,23 @@
         }
       }
     },
+    "mpr3.coop.detail.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action didn't complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个操作没完成"
+          }
+        }
+      }
+    },
     "myProject.cta.activity": {
       "localizations": {
         "en": {
@@ -162613,13 +162630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No open teams for this run yet"
+            "value": "No teams recruiting for this run yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本场暂时没有可加入的队伍"
+            "value": "本场暂无招募中的队伍"
           }
         }
       }
@@ -163650,13 +163667,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "—"
+            "value": "Your last step is still being confirmed. Check back later for the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果待确认，请勿重复提交"
+            "value": "上一步还在确认中，稍后回来看结果"
           }
         }
       }
@@ -175504,7 +175521,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up"
+            "value": "Register"
           }
         },
         "zh-Hans": {
@@ -277125,7 +277142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -279344,7 +279361,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -348017,7 +348034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven't signed up for this session"
+            "value": "You haven't registered for this session"
           }
         },
         "zh-Hans": {
@@ -348034,7 +348051,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up"
+            "value": "Register"
           }
         },
         "zh-Hans": {
@@ -351521,6 +351538,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打开拨号界面"
+          }
+        }
+      }
+    },
+    "mpr3.coop.nearby.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作未完成"
           }
         }
       }
@@ -371261,6 +371295,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "例如：石碑上的图案象征什么？"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主理人"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.removeNamed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove collaborator %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除合作者 %@"
           }
         }
       }

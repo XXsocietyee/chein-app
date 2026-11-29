@@ -77,7 +77,7 @@ import SwiftUI
                     if model.working || model.core.loading { CYLoadingState() }
                     // A failed read is an error notice above, not an empty list.
                     else if model.core.rows.isEmpty, model.core.issue == nil {
-                        ContentUnavailableView("couponManagement.empty", systemImage: "tray")
+                        ContentUnavailableView("couponManagement.empty", systemImage: "tray").listRowBackground(Color.clear)
                     }
                     ForEach(model.core.rows) { row in
                         // MKT-10-3: MP coupon/coupon.wxml:46 opens 优惠券详情 in a `cy-sheet`, not a page.

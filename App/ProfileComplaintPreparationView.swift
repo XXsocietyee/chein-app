@@ -150,7 +150,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
                         editor(topics).disabled(!model.canEdit)
                     }
                 }
-                if model.contextMatches { ProfileComplaintProgressSection(model: progress) }
+                // K50 (MP complaint wxml:85 `cp-history wx:if="{{!readAccess}}"`): 我的处理进展 is hidden while the page
+                // asks to sign in or the identity is denied; a topics read failure still shows it.
+                if model.contextMatches && model.issue != .signIn && model.issue != .denied {
+                    ProfileComplaintProgressSection(model: progress)
+                }
             }
         }
         .cyPushedChrome(domain: .player)

@@ -371,6 +371,19 @@ Merged `origin/ui/combined-r7`. Open rows at start: the two 00:30 coordinator it
 
 **Half done (run 11-29 ~01:10):** row 1 closed; row 2 is the B half. Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
 
+## Run 11-29 ~02:10 (A lane, sweep 7261f0bc4)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (00:30 P2 corrected by the coordinator at 00:55 and closed in the 01:10 run;
+00:30 P3 closed by the B lane `f944d2ad6`). Sweep `mp-states/sheet-zh-Hans.jpg` / `sheet-en.jpg` (7261f0bc4): no new state findings.
+Next page in the area without a row: 我的参与 / 我走过的.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| K50 `subpackageMember/mycanyu/mycanyu` 我的参与 (`ParticipationHistoryView` in `App/PlayerJourneyViews.swift`, from 我的) + 参与详情 (`ParticipationDetailView`, `scene-member-participation-detail`) — code read, no sweep fixture (level B) | `mycanyu.wxml` cy-access-gate login; cy-skeleton; cy-error 参与记录没能打开 · sub errorMsg · 重试; cy-empty 暂无参与记录 / 当前筛选暂无参与记录 (title only); detail cy-empty loading 参与详情加载中 / cy-error 参与详情没能打开 · sub · 重试 | loading / failure titles already MP ✓; an expired session (401 after sign-in) showed 登录后查看参与记录 with a **重试** that cannot succeed; not-configured offered 重试 too; the empty state added an invented sub line (报名后，路线和活动会出现在这里 / 切换其他状态查看参与记录); signed-out 登录 was a plain borderless button | `ParticipationIssueView` (`App/ParticipationParityViews.swift`): expired session → primary 登录 (the page's `signIn`), not-configured → no button, failure → `.bordered` 重试 unchanged; the detail sheet (no sign-in host) shows the title with no dead retry; empty = title only (MP); signed-out 登录 `.borderedProminent` (next step). Identifiers `playerJourney.issue` / `.empty` / `.loading` kept |
+| 我走过的 (`CompletedPlayHistoryView`, same file) — code read (level C) | MP global states (cy-error · 重试, cy-access-gate login) | first-read failure = a bare sentence above a plain 重试 row (`PlayerJourneyIssue` VStack); an expired session showed 登录后查看参与记录 + 重试 | `PlayerJourneyIssue` is one `ContentUnavailableView`: failure (旅程记录没能加载，请重试) with `.bordered` 重试, expired session lock + `.borderedProminent` 登录, not configured title only; id `playerJourney.issue` on the failure. Refresh-failed line with rows kept |
+
+**Half done (run 11-29 ~02:10):** both new rows closed. Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS); stale pin `test_w2_04_participation.test_list_uses_fill_tabs_and_source_status_filter` now asserts the invented empty sub line is gone (MP title only).
+
 ## Run 11-29 ~01:40 (A lane, sweep 7261f0bc4)
 
 Merged `origin/ui/combined-r7`. Open rows at start: none. Coordinator 00:30 items: row 1 (Home hero) closed in the 01:10 run, row 2 (Messages signed out: picker + search hidden) closed **(B lane)** `f944d2ad6`; the 00:55 correction is en-layout's. Sweep 7261f0bc4 `mp-states/sheet-en.jpg` checked: pre-dates both fixes; the 票夹 signed-out "+" is 去探索 (works for guests), left as is. No `lane-layout` rows for states in `cursor-k50-*` / `cursor-k60-a*`.
@@ -379,7 +392,7 @@ Merged `origin/ui/combined-r7`. Open rows at start: none. Coordinator 00:30 item
 |---|---|---|---|
 | 俱乐部 · 成员 / 贡献榜 roster signed out (`ClubPublicRosterView`, pushed from 俱乐部详情 查看成员 / 贡献榜) — code read, no sweep fixture (level B) | `pages/club/detail/index.wxml:22-23` signed out = cy-empty no-permission 登录后查看俱乐部 · cta 登录 | the page is pushed while signed in; after a sign-out / account change it showed `ContentUnavailableView` 请登录后继续 with no button: a dead end on a pushed page | same title with a `.borderedProminent` 登录 (`mp.common.signIn`, id `club.publicRoster.signIn`) via `RootSignIn.signedOutAction(fallback:)` (sign-in sheet over the page, else 我的; nil → no button). The 未授权 `lock` gate is unchanged |
 
-Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
+Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Follow-up (run 02:10, merged head): the sign-in gate needed `.controlSize(.large)` for the design-consistency "state action size" rule (it failed 1 > 0 after the merge); added.
 
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 

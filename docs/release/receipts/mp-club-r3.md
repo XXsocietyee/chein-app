@@ -624,6 +624,15 @@ Merged `origin/ui/combined-r7`. Method: every "Visible copy" line of the 21 club
 
 Remaining K50 copy misses for the next run: `club/topic-detail` (主题设置获取失败, 暂时不能查看主题设置, 报名名单获取失败, 报名趋势获取失败, 这一档还没有人), `talent/list` feed states. `club/detail` 商家 / 合作邀约 / AI 策划 lines are **deferred-merchant**.
 
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 65b: K50 `pages/club/apply` post-submit done card (twin of pass 65; same hour)
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| K50 `pages/club/apply` done right after submit (js:407-411 `mode: 'done', doneState: 'ready'`, wxml:173-185: 已生效 → 主理人 → 可建俱乐部 · 最多 2 个 → 创建我的俱乐部) | `App/ClubGovernanceCommandForm.swift` `commandReceiptBlock` (hostApply) | The receipt after a successful 成为俱乐部主理人 showed 主理人 and 创建我的俱乐部 only | **gap → fixed.** Added 状态 · 已生效 (same `Label` as the status-read done card) above 主理人 and 可建俱乐部 below it (server `allowance` integer when the receipt carries one, else the MP copy 最多 2 个 / "Up to 2", existing key `club.host.done.limitValue`). Ids `club.host.receipt.status`, `club.host.receipt.allowance`; existing keys only |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

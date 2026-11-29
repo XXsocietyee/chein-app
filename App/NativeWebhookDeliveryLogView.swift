@@ -69,7 +69,7 @@ import SwiftUI
                         .disabled(coordinator.busy).accessibilityIdentifier("webhook.deliveryLogs.refresh")
                 }
             } else {
-                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle", description: Text(nativeWebhookLocalized("d7.webhook.goBack")))
+                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle", description: Text(nativeWebhookLocalized("d7.webhook.goBack"))).listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()

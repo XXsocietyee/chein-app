@@ -174,7 +174,7 @@ import SwiftUI
                 if row["effects"] == nil {
                     Button("nativeCondition.addEffect") { model.setField("effects", at: path, to: .array([])) }.disabled(!model.canEdit)
                 } else { NativeConditionAuthorExpressionSection(model: model, path: path.field("effects"), effect: true) }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text").listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("nativeCondition.branch"))
         .navigationBarTitleDisplayMode(.inline)
@@ -277,7 +277,7 @@ import SwiftUI
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text").listRowBackground(Color.clear) }
         }
         .navigationTitle(Text(LocalizedStringKey(effect ? "nativeCondition.effect" : "nativeCondition.condition")))
         .navigationBarTitleDisplayMode(.inline)
@@ -356,7 +356,7 @@ enum NativeConditionAuthorPresentation {
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text") }
+            } else { ContentUnavailableView("nativeCondition.unavailable", systemImage: "doc.text").listRowBackground(Color.clear) }
         }
         .navigationTitle(Text("nativeCondition.preview"))
         .navigationBarTitleDisplayMode(.inline)

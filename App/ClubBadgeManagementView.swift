@@ -27,7 +27,7 @@ import SwiftUI
                 } actions: {
                     Button("action.reload") { model.perform { await $0.refresh() } }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
         }
         .disabled(model.working)
