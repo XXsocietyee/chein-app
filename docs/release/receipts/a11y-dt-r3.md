@@ -1302,7 +1302,17 @@ Merged `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8 (already re
 | `pages/im` 频道 › 历史消息 title | `NativeChannelHistoryView.swift` (principal `VStack`) | ✓ (历史消息 + conversation name kept) | Same clipping: one line each, capped at xxxLarge, Large Content Viewer. Level B | Done |
 | other hits | `MessagingHistoryView` (run 77), `ClubChannelMessagingView` (run 77), `CityOrientationTeamLobbyView` (`cyAdaptiveSegmented` turns into a menu at AX sizes), `CooperationDirectoryViews` (merchant, hidden zero-size title) | — | Clean or out of scope. No change | Checked |
 
+### Run 88 (2026-11-29)
+Branch up to date with `origin/design/r3-a11y` (run 87); merged `origin/ui/combined-r7` (up to date). Sweep index is still build 8b103a0d8 (already read), no new coordinator a11y-dt finding. Worked the run 87 Not done item: `.safeAreaInset(edge: .top)` headers that hold text (14 hits read; route replay counters, city run controls (icon-only), offline banner, WeChat note, passport / received-stamp open bars, catalog header and template section bar already wrap or stack).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/play/index` 带领行进条 (`.leadbar`) | `MPGap/PlayRoam/PlayLeadBar.swift` | ✓ (到场 n/N · chapter, 队长带领中 / 队长带队中, ended line kept) | Both texts were `lineLimit(1)` in one row, so at AX sizes "到场 3/5 人 · chapter" and the leader note truncated to a few characters on the play screen. At accessibility sizes the bar stacks (status line up to 3 lines, role note under it, up to 2); default sizes unchanged. Level B | Done |
+| `pages/searchmap/index` location-denied banner | `MPGap/PlayerContent/SearchMapExplorerGapView.swift` | ✓ (notice + 去设置 kept) | Label + `Spacer` + button in one row squeezed the notice word by word at AX sizes. Stacks at accessibility sizes, notice wraps. Level C | Done |
+
+
 ## Not done (next run starts here)
+- Run 88 finished the top-inset header scan (2 stacked). Next: pages in the area without a row; candidate: `.overlay(alignment: .top)` / `.overlay(alignment: .bottom)` capsules on map screens holding text with `lineLimit(1)` at AX sizes.
 - Run 87 finished the `.principal` title scan (2 capped). Next: pages in the area without a row; candidate: `.safeAreaInset(edge: .top)` headers that hold text (they push content down at AX5; check they scroll or cap).
 - Run 86 finished the `Spacer` + bordered button row scan (2 stacked). Next: pages in the area without a row; the `Menu` / `Picker` beside a title scan is clean too; candidate: `.toolbar` `.principal` custom title views without `cyWrapText`.
 - Run 85 finished `TopicDetailView` sections (2 stacked), club tabs (clean) and the fixed chip-row scan (3 wrapped) and the trailing-value column scan (2 stacked) and the small-button-beside-text scan (2 fixed). Next: pages in the area without a row; candidate: `HStack` rows with a `.controlSize(.regular)` / `.borderedProminent` button and a `Spacer` beside a title (`Spacer()` + `Button` within 4 lines, not in a toolbar).

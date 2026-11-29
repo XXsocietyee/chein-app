@@ -44,11 +44,11 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
             Section {
                 Text(text("modSettlement.boundary")).cyText(.label).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(text("modSettlement.noPaymentAction")).cyText(.label).fixedSize(horizontal: false, vertical: true)
-                if !payoutOpen { Text(locale.language.languageCode?.identifier == "zh" ? "结算读取未开启。页面保留，本次不请求结算或收入。" : "Settlement reads are off. This page stays here and does not request settlement or income.").cyText(.label) }
+                if !payoutOpen { Text(verbatim: text("modSettlement.off")).cyText(.label) }
                 NavigationLink {
                     ModCreatorIncomeListView(reader: model.reader)
                 } label: {
-                    Label(locale.language.languageCode?.identifier == "zh" ? "读取原 MOD 交易分配与退款/拒付事实" : "Read original MOD allocations and reversal facts", systemImage: "doc.text.magnifyingglass")
+                    Label(text("modSettlement.incomeLink"), systemImage: "doc.text.magnifyingglass")
                 }.accessibilityIdentifier("modCreatorIncome.open")
             }
             if model.loading { CYSkeleton() }
@@ -71,7 +71,7 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
                             VStack(alignment: .leading, spacing: Theme.Space.s2) {
                                 Text(verbatim: record.orderKey).cyText(.label).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                                 Text(text(record.state.localizationKey)).cyText(.cardTitle)
-                                Text(verbatim: record.currency + " " + String(record.amount) + " · " + text("modSettlement.minorUnits")).cyText(.sectionTitle).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                                Text(verbatim: modCreatorIncomeAmount(record.amount, currency: record.currency, locale: locale)).cyText(.sectionTitle).monospacedDigit().fixedSize(horizontal: false, vertical: true)
                                 if record.frozen { Label(text("modSettlement.frozen"), systemImage: "exclamationmark.shield")
                             .cyText(.cardTitle).fixedSize(horizontal: false, vertical: true) }
                                 Text(record.updatedAt, style: .date).cyText(.label).foregroundStyle(.secondary)
@@ -79,7 +79,7 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
                         }.buttonStyle(.plain).accessibilityIdentifier("modSettlement.record." + record.id)
                     }
                     if model.hasMore {
-                        Button(locale.language.languageCode?.identifier == "zh" ? "读取下一页原结算记录" : "Read next original settlement page") {
+                        Button(text("modSettlement.more")) {
                             if payoutOpen { Task { await model.loadMore() } }
                         }.disabled(model.loading || model.loadingMore || !payoutOpen)
                     }
@@ -141,9 +141,9 @@ func modSettlementText(_ key: String, locale: Locale) -> String {
                         Text(text("modSettlement.frozenExplanation")).cyText(.label).fixedSize(horizontal: false, vertical: true)
                     }
                     LabeledContent(text(record.isProviderConfirmedPaid ? "modSettlement.confirmedAmount" : "modSettlement.proposedAmount"),
-                                   value: record.currency + " " + String(record.amount)).cyText(.sectionTitle).monospacedDigit()
+                                   value: modCreatorIncomeAmount(record.amount, currency: record.currency, locale: locale)).cyText(.sectionTitle).monospacedDigit()
                     Text(text("modSettlement.minorUnitsExplanation")).cyText(.label).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    LabeledContent(text("modSettlement.retainedAmount"), value: record.currency + " " + String(record.retainedAmount)).monospacedDigit()
+                    LabeledContent(text("modSettlement.retainedAmount"), value: modCreatorIncomeAmount(record.retainedAmount, currency: record.currency, locale: locale)).monospacedDigit()
                     Text(text("modSettlement.reserveExplanation")).cyText(.label).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Section(text("modSettlement.trace")) {
