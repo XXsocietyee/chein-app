@@ -885,6 +885,13 @@ Merged `origin/ui/combined-r7` (60 files). Sweep 6778563ac a11y sheets read (`sh
 | `subpackageTools/anniversary` (那年今日) | `RoamPassportToolsViews.swift` (`RoamAnniversaryContent`) | ✓ (date + 换一天 → loading → rows N 年前 · title · completed → 查看当前路线 → 空 → 加载更多) | Big date "11.28" was read "eleven point two eight" → spoken "November 28" / "11月28日" (Shanghai calendar), header trait. At accessibility sizes the date picker goes under the date instead of squeezing it (`AnyLayout`). Checked: rows combine, route button labelled with the title | Done |
 | `subpackageTools/monthly-recap` (月度回顾) | `RoamPassportToolsViews.swift` (`RoamMonthlyRecapContent`) | ✓ (‹ month › → share hero → kind picker → weekly bars → rows → 下一页) | Month title gets the header trait. Checked: ‹ › 44 pt with labels, week bars spoken per week (run 17), rows combine | Done |
 
+### Run 56 (11-29)
+Merged `origin/ui/combined-r7` (6498c4026). Open coordinator finding (brief, sweep 23:40, build 6778563ac, `en-a11y-badges-ax5.jpg`): "3 Unlocked / 3 Locked" counts break onto their own line under each label at AX5. Level per OWNER RULE 3: C.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/badge-wall` (我的徽章, summary header) | `DesignSystem/CYCityKit.swift` (`CYCollectedLockedSummary`, new `CYTrailingCountStyle`); used by `ObjectBadgeViews.swift`, `ObjectBadgeWallParityViews.swift` | ✓ (ring → 已收集 / 未解锁 → 已点亮 → 未解锁 sections, unchanged) | Default `LabeledContent` outside a List stacked the count under its label at accessibility sizes. Now a `LabeledContentStyle` keeps the count trailing on the label's line (secondary, fixed width), long labels wrap; the summary stays one VoiceOver element "3 unlocked, 3 locked". P49 summary as one line per pair. Re-check on the next sweep's `a11y-badges-ax5` | Done |
+
 ## Not done (next run starts here)
 - Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): `subpackageTools/exploration-goals`, `exploration-export`; `mycanyuinfo` bottom bar holds up to four full-width buttons pinned at AX5 (consider moving secondary actions into the list at accessibility sizes, MP footer order kept). Read `cursor-k60-a*.md` `lane-layout` rows once they exist.
 - `OrientScoreView` `.unknown` state shows "—" as the empty-state detail (`CYEmptyState detailVerbatim:`); VoiceOver reads "dash". Needs a spoken-label option in `CYStates` (K26 owns `App/DesignSystem`) — noted, not edited.
