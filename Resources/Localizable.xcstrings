@@ -252503,7 +252503,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The square is quiet"
+            "value": "Square is quiet"
           }
         },
         "zh-Hans": {
@@ -372851,7 +372851,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My square posts"
+            "value": "My Square posts"
           }
         },
         "zh-Hans": {
@@ -372868,7 +372868,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have no square posts"
+            "value": "You haven’t posted on Square yet"
           }
         },
         "zh-Hans": {
@@ -372885,7 +372885,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The list did not load. Try again."
+            "value": "Your posts didn’t load. Try again."
           }
         },
         "zh-Hans": {
