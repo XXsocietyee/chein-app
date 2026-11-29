@@ -640,6 +640,13 @@ Rebased onto `origin/mp/r3-activity` (c679dbfc9; already contains `origin/ui/com
 | k60-states #121: `pages/coop/invite-detail` read-receipt row | `App/CooperationInviteDetailView.swift` `CoopInviteReadReceiptRow`; 4 catalog keys `coop.readReceipt.{sent,marking,done,failed}`, reuses `action.retry` | sections unchanged ✓ | the five inline `locale.pick(zh, en)` strings (which ignored the in-app language) now come from the string catalog; the unused `locale` environment is gone. Same words; en retry reads "Retry" like every other retry. Unbuilt here |
 | k60-states #122: `pages/coop/invite` unconfirmed-request card (原请求) | `App/CooperationContextualViews.swift`; 7 catalog keys `coop.inviteRequests.*`, reuses `action.retry` | sections unchanged ✓ | the eight `locale.pick` strings (title, warning, loading, empty, failed, retry, two state lines) now come from the catalog (`Text("key")` in views, `appLocalized(_:locale:)` for `String` values); the skeleton gets its own label through `CYSkeleton(variant: .row, label:)` instead of an overriding `accessibilityLabel`. Same words; identifiers unchanged. Unbuilt here |
 
+## Seventy-third session (11-29 hourly)
+Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (closed by 9671440df). B lane (06:00) reports its half done, nothing new to mark. `k60-states-r3.md` row #135 (composer drafts loader **→ activity**) was in neither receipt, so this run takes it.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #135: `pages/square/components/cy/post-drafts` (composer 草稿 page) first load | `App/SquareCloudComposerView.swift` `draftsPage` | sections unchanged ✓ | P42: the centred `ProgressView` is now `CYSkeleton(variant: .row, label: "square.compose.loadingDrafts")` with `.listRowBackground(Color.clear)` (03:45 loading rule); same words for VoiceOver, identifier `square.cloud.drafts.loading` kept. The submit-lock spinner stays (in-place progress). Level B; unbuilt here |
+
 ## Not done
 - k60-states #110 rest: the organizer console still shows *denied* + 返回 for a signed-out player; the k60 row asks to route `unauthorized` to the root sign-in (needs the session sign-in hook in the console).
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -660,6 +667,7 @@ Rebased onto `origin/mp/r3-activity` (c679dbfc9; already contains `origin/ui/com
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · official + coop contract suites OK (46)
 - Seventy-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0 · activity design + list scope suites OK
 - Sixty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_w2_07_guide_parity` + `test_pages_activity_baoming_baoming` OK
