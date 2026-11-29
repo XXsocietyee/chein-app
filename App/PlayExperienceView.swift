@@ -111,7 +111,7 @@ struct PlayThemeMusicKey: Equatable {
     @Environment(\.playerGapService) private var playToolsGapService
     private func chapterTitle(_ name: String?) -> String {
         let trimmed = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? "—" : trimmed
+        return trimmed
     }
     private func journeyRunScope(_ topicID: Int?, _ topicName: String?) -> JourneyRunScope {
         var scope = JourneyRunScope(topicID: topicID.map(String.init), topicName: topicName)
@@ -464,7 +464,8 @@ struct PlayThemeMusicKey: Equatable {
             HStack {
                 Text("playx.nodes")
                 if let chapterFilter, let chapter = snapshot.result.chapters.first(where: { $0.id == chapterFilter }) {
-                    Text(verbatim: "· " + chapterTitle(chapter.name)).cyWrapText()
+                    let title = chapterTitle(chapter.name)
+                    if !title.isEmpty { Text(verbatim: "· " + title).cyWrapText() }
                     Spacer()
                     Button("mpd.chapters.all") { withAnimation(CYMotion.standard) { self.chapterFilter = nil } }
                         .font(CYTypography.meta).textCase(nil)
@@ -591,12 +592,15 @@ struct PlayThemeMusicKey: Equatable {
                 Section { CityGamePanel(model: cityGameModel, read: cityGameModel.read, boardLayout: true) }
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
+            #if DEBUG
+            // Not an MP section: endpoint coverage tools (device key, raw SMS send, product list). Debug builds only.
             Section {
                 NavigationLink { PlayGapMiscSurfaces() } label: {
                     Text("playGap.entry", tableName: "PlayGapMisc")
                 }
                 .accessibilityIdentifier("playGap.entry")
             }
+            #endif
             if model.unresolved {
                 Section("playx.unknown.title") {
                     Text(LocalizedStringKey(model.hasModeRecoveryBlock ? "playMode.recoveryBlocked" : "playx.unknown.body"))

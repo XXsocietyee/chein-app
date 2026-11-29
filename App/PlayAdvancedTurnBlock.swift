@@ -17,7 +17,9 @@ struct PlayAdvancedTurnBlock: View {
                 else { Text("advancedTeam.turn.position \(turn.position + 1) \(turn.size)").monospacedDigit() }
             }.accessibilityIdentifier("advancedTeam.turn.current")
             if !turn.finished {
-                LabeledContent("advancedTeam.turn.next") { nextText }.accessibilityIdentifier("advancedTeam.turn.next")
+                if turn.nextPosition != nil {
+                    LabeledContent("advancedTeam.turn.next") { nextText }.accessibilityIdentifier("advancedTeam.turn.next")
+                }
                 HStack(spacing: CYSpacing.sm) {
                     mineChip
                     Text("advancedTeam.turn.round \(turn.round)").cyText(.meta).foregroundStyle(CYColor.textTertiary).monospacedDigit()
@@ -41,8 +43,7 @@ struct PlayAdvancedTurnBlock: View {
     }
 
     @ViewBuilder private var nextText: some View {
-        if turn.nextPosition == nil { Text(verbatim: "—") }
-        else if let slot = turn.nextSlot { Text(verbatim: slot.display) }
+        if let slot = turn.nextSlot { Text(verbatim: slot.display) }
         else if turn.nextIsMine == true { Text("advancedTeam.turn.you") }
         else { Text("advancedTeam.turn.position \((turn.nextPosition ?? 0) + 1) \(turn.size)").monospacedDigit() }
     }

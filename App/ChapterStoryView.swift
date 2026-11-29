@@ -435,9 +435,7 @@ import UIKit
 
     @ViewBuilder private var chapterMissing: some View {
         if NativeR2Flags.storyFlow && model.phase == .loading && model.snapshot == nil {
-            ProgressView { Text("homeFeed.loading") }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 40)
+            CYSkeleton(variant: .detail, label: "homeFeed.loading")
                 .accessibilityIdentifier("chapterStory.loading")
         } else if NativeR2Flags.storyFlow && model.phase == .failed {
             ContentUnavailableView {

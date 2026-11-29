@@ -376004,6 +376004,40 @@
           }
         }
       }
+    },
+    "playkit.timedRound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timed challenge · the server calls time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限时挑战 · 到点由服务器判定"
+          }
+        }
+      }
+    },
+    "nativeR2.freeExplore.bundle.store.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作商家"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -81,7 +81,7 @@ struct ExploreCompletionProvider {
                 ExploreCompletionView(target: target.request, reader: provider.reader, identity: provider.owner.readIdentity,
                                       isCurrent: { provider.matches(origin: origin) })
                     .id(target.id)
-            } else { CYEmptyState(systemImage: "lock", "exploreCompletion.changed") }
+            } else { ExploreCompletionChangedState() }
         }
     }
     private func retire() { selected = nil; presentationID = UUID() }
@@ -103,7 +103,7 @@ struct ExploreCompletionProvider {
         let renderedPresentation = model.presentationID
         List {
             if !isCurrent() || reader.identity != identity || !reader.isConfigured {
-                CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
+                ExploreCompletionChangedState()
             } else if model.isLoading { CYSkeleton(label: "exploreCompletion.loading") }
             else if let error = model.error {
                 Section {
@@ -199,6 +199,21 @@ struct ExploreCompletionProvider {
         case .milliseconds(let value):
             let date = Date(timeIntervalSince1970: TimeInterval(value) / 1_000)
             Text(date, style: .date) + Text(verbatim: " ") + Text(date, style: .time)
+        }
+    }
+}
+
+/// k60-states H1: "页面内容已变化，请返回后重新打开" with 返回 / Back, so the pushed page is not a dead end.
+private struct ExploreCompletionChangedState: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
+    var body: some View {
+        if isPresented {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed", actionTitle: "action.back",
+                         actionIdentifier: "exploreCompletion.changed.back", action: { dismiss() })
+        } else {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
         }
     }
 }

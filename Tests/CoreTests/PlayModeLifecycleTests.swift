@@ -89,15 +89,15 @@ import FoundationNetworking
                          .location(longitude: 1, latitude: 1, coordinateSystem: "WGS84"), .photo(uploadedURL: "https://example.test/proof")] {
             XCTAssertThrowsError(try value.review(nodeID: 701, evidence: evidence))
         }
+        // MP fe-story-visit.js:10 normCheck: a store without visitCheck is checked in by GPS (默认到访方式), so a
+        // GCJ02 fix is store-arrival evidence in free mode (mode 2 = shopDay, index.js:4798), not an orientation GPS answer.
+        let gps = try value.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02"))
+        XCTAssertEqual(gps.gameplayMode, .freeExploration); XCTAssertNil(gps.advance)
+        value.cancelReview()
+        XCTAssertThrowsError(try value.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "WGS84")))
         let review = try value.review(nodeID: 701, evidence: .scan("store-code"))
         XCTAssertEqual(review.gameplayMode, .freeExploration); XCTAssertNil(review.advance)
         XCTAssertEqual(wire.requests.count, 1)
-        // Owner 11-24 GPS arrival: a store stop without a scan-only visit check also takes a GCJ-02 arrival.
-        let gpsWire = PlayRecoveryRecordingTransport()
-        gpsWire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(free()), 200)
-        let gps = try model(gpsWire, ModePauseSpy(), owner); await gps.load()
-        XCTAssertNoThrow(try gps.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02")))
-        XCTAssertEqual(gpsWire.requests.count, 1)
     }
     func testStoreArrivalDoesNotRequireAnOrientationAdvancedTaskFirst() async throws {
         let wire = PlayRecoveryRecordingTransport(), owner = try session()

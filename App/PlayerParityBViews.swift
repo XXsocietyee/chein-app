@@ -456,7 +456,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !probed {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .formSection, label: "cy.state.loading").listRowBackground(Color.clear)
             } else if let topic {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("parityB.circle.review").cyText(.cardTitle)

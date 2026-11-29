@@ -8,6 +8,13 @@ import SwiftUI
     let model: CharacterCardReadback
     @State private var login = false
     @Environment(\.dismiss) private var dismiss
+    /// k60-states row 126 (P42): the card's own skeleton, top-aligned, instead of a centred spinner.
+    private var loadingSkeleton: some View {
+        CYSkeleton(variant: .card, label: "characterCard.loading")
+            .padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .accessibilityIdentifier("characterCard.loading")
+    }
     var body: some View {
         let _ = session.account?.id
         let card = model.cardIfCurrent()
@@ -16,7 +23,7 @@ import SwiftUI
         Group {
             switch page.phase {
             case .loading:
-                CYLoadingState("characterCard.loading", messageIdentifier: "characterCard.loading")
+                loadingSkeleton
             case .error:
                 // R7-MEM-24-1: MP `failure()` states (user-character.js:121-131): 登录 / 无权查看 / 暂时无法查看该主题 /
                 // 链接已失效 / 登录状态已变更 / 请更新 / 角色卡暂时无法读取, each with the MP action or none.
@@ -53,7 +60,7 @@ import SwiftUI
                 if model.isCurrent, let card {
                     readyCard(card)
                 } else {
-                    CYLoadingState("characterCard.loading", messageIdentifier: "characterCard.loading")
+                    loadingSkeleton
                 }
             }
         }
