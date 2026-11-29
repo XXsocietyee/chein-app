@@ -697,6 +697,13 @@ Fetched; `origin/mp/r3-activity` (a837898ea) current, `origin/ui/combined-r7` al
 |---|---|---|---|
 | k60-states #166 rest: `pages/activity/baoming` inline copy (⚠ 32 `copy.t(zh, en)`) | `App/RegistrationSheetView.swift` (`RegistrationSheetView`, `RegistrationAmountRow`); 25 new catalog keys `registration.sheet.*` (en + zh-Hans) in `Resources/Localizable.xcstrings` | sections and order unchanged ✓ | All 32 inline `copy.t` / `CoreLoopCopy(locale:).t` literals (section headers 活动信息 / 参与人信息 / 费用明细, 免费 / 价格待定, the block reasons, footnote reasons, submit labels, footer price notices, 重新获取价格, the venue map hint) now come from the string catalog via `appLocalized(_:locale:)`; same zh and en words, so the sweep reads the same. Three now-unused `CoreLoopCopy` locals removed; server-message `copy.tr(...)` passthroughs unchanged. Level B; unbuilt here |
 
+## Eightieth session (11-29 half-hourly, k60-states #260)
+Fetched; `origin/mp/r3-activity` (d7b4fb1c0) current, `origin/ui/combined-r7` already merged (up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (04:50 merge note is for the B lane). Re-read `k60-states-r3.md` (04d24f0fd): one new `→ activity` row, **#260**, in neither receipt; A takes it. B has finished #219/#220 (3f5b7b0ff); #204/#205 are on B's receipt. Not done rows are blocked or documented keeps.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #260: 选择奖励 / 优惠券选择 sheet (MP `couponForm` picker) | `App/RewardCouponSelector.swift` `.loading` | MP order 优惠券 / 体验卡 tabs → 不发奖励 → loading / error + 重试 / empty / list ✓ | P42: the page loader `CYLoadingState` is a `.ticket` `CYSkeleton` with the same words `rewardCoupon.loading` as its VoiceOver label, `.listRowBackground(Color.clear)`, id `rewardCoupon.loading` kept. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -717,6 +724,7 @@ Fetched; `origin/mp/r3-activity` (a837898ea) current, `origin/ui/combined-r7` al
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eightieth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_reward_coupon_selector` OK (5)
 - Seventy-ninth session: `generate_project` ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · 14 registration contract suites OK (63 + 6 suites)
 - Seventy-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
