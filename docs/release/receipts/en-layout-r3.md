@@ -919,6 +919,16 @@ Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combin
 | 254 | Club channel management pending request (same channel settings pages) → `App/NativeChannelManagementViews.swift` (`NativeChannelManagement.xcstrings` `requestID`) | "Original request ID" | "Request ID" (no pins). `NativeChannelProgress` bare keys `originalPending` / `retryOriginal` … carry jargon but have no call site (the view uses `d7.channelProgress.*`, already plain); left | Done |
 | 255 | Play submit recovery and task outcome (`pages/play/*` 提交 / 任务结果; MP order unchanged) → `App/PlayRecoveryViews.swift:89,100`, `App/PlayTaskOutcomeSection.swift:28`; topic publish next step (`pages/publish/*`) → `App/TopicPublicationViews.swift` | "Checking the original result…", "The original submission went through.", "This status comes from the current progress record, not from a local animation or receipt alone.", "Read the current status; the original request is not sent again." | "Checking whether it went through…", "Your submission went through. It was counted once.", "Confirmed from your saved progress.", "We couldn't confirm the result. Check the current status; your request won't be sent again." (4 en values; zh unchanged; `test_play_task_outcome_journey.py` OK) | Done |
 
+### Run 92 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combined; also cleared stale `<<<<<<<` markers an earlier merge had left in 8 receipts and this one). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the "original result / receipt" scan, now matching each key against its own table's call sites (earlier scans had bare-key false positives).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 256 | `subpackagePass/*` free-explore pass reservations (MP order unchanged) → `App/FreeExploreBundleLaunchView.swift:69,90,133,201,205,410` (`Resources/FreeExploreBundleLaunch.xcstrings`); channel redeem sheet → `App/ChannelRedeemSheet.swift:113` (`channelRedeem.replayed`) | "The original reservation result is not yet known. A new reservation is locked until it is recovered.", "Original result verified against the current order.", "No bundle items returned.", "This record has no bundle ledger. It remains read-only.", "Sale status hasn't arrived yet. It isn't shown as off sale.", button "Cancel review", redeem header "Original receipt" | "We're still confirming your reservation. You can book again once it's confirmed.", "Your reservation is confirmed.", "No pass items yet.", "This booking has no pass items. You can view it, but not change it.", "Sale status isn't available yet.", "Cancel", "Already redeemed" (7 en values; zh unchanged; no pins) | Done |
+
+Left (creator surface, not player): `ApprovedReleaseOriginalRecovery.*` (topic author release recovery, mounted only in `ApprovedReleaseAuthorPresentation`), `ClubBadge.*` (club owner badge management).
+
 ## Not done
 
 | Item | Why |
