@@ -134,7 +134,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这次读取已结束。重新读取会建立新的只读页面。"
+            "value": "此页已过期，重新打开可查看最新内容。"
           }
         },
         "en": {
