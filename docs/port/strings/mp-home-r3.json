@@ -520,5 +520,22 @@
         }
       }
     }
+  },
+  "contextSelfPlay.pay": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Pay"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "支付"
+        }
+      }
+    }
   }
 }
