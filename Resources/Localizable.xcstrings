@@ -214010,18 +214010,34 @@
         }
       }
     },
-    "projectRemote.stale": {
+    "projectRemote.signedOut": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This owned-content selection has expired. Return to your content list."
+            "value": "Sign in to edit this project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自己的内容选择已失效，请返回内容列表。"
+            "value": "登录后编辑这个项目"
+          }
+        }
+      }
+    },
+    "projectRemote.stale": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This project isn't open here anymore. Go back to My projects and open it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目已不在这里打开，请返回我的项目重新进入。"
           }
         }
       }
