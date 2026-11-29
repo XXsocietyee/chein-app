@@ -632,7 +632,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载这个内容。请检查网络连接。"
+            "value": "加载失败，请检查网络连接。"
           }
         }
       }
@@ -4034,7 +4034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load this content"
+            "value": "Couldn't load this content"
           }
         },
         "zh-Hans": {
@@ -10477,7 +10477,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请检查网络"
+            "value": "加载失败，请检查网络连接。"
           }
         }
       }
@@ -17690,13 +17690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load. Please refresh."
+            "value": "Couldn't load. Refresh to try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请刷新"
+            "value": "加载失败，请刷新重试。"
           }
         }
       }
@@ -152630,7 +152630,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load your cards"
+            "value": "Couldn't load your cards"
           }
         },
         "zh-Hans": {
@@ -229130,7 +229130,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This didn't load. Try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
@@ -234862,13 +234862,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't read this yet. Try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时没读到，请重试"
+            "value": "加载失败，请重试。"
           }
         }
       }
@@ -236360,13 +236360,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t read this month. Try again."
+            "value": "Couldn't load this month. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时没读到，请重试"
+            "value": "本月记录加载失败，请重试。"
           }
         }
       }
@@ -243866,13 +243866,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load. Tap here to retry"
+            "value": "Couldn't load. Tap to retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能加载出来，点这里重试"
+            "value": "加载失败，点按重试"
           }
         }
       }
@@ -286401,7 +286401,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没加载出来，记录未被更改"
+            "value": "加载失败，记录未被更改"
           }
         }
       }
@@ -359483,13 +359483,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load. Please try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有读取成功，请再试一次。"
+            "value": "加载失败，请重试。"
           }
         }
       }

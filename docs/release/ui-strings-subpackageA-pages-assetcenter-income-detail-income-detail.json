@@ -52,7 +52,7 @@
     {
       "key": "wallet.failed",
       "en": "Couldn't load. Nothing was changed.",
-      "zh-Hans": "没加载出来，记录未被更改"
+      "zh-Hans": "加载失败，记录未被更改"
     },
     {
       "key": "wallet.login",
@@ -211,7 +211,7 @@
     {
       "id": "wallet.income.detail.retired",
       "en": "Couldn't load. Nothing was changed.",
-      "zh-Hans": "没加载出来，记录未被更改",
+      "zh-Hans": "加载失败，记录未被更改",
       "source": "App/WalletCommerceViews.swift"
     },
     {
@@ -253,7 +253,7 @@
     {
       "id": "wallet.issue",
       "en": "Couldn't load. Nothing was changed.",
-      "zh-Hans": "没加载出来，记录未被更改",
+      "zh-Hans": "加载失败，记录未被更改",
       "source": "App/WalletCommerceViews.swift"
     },
     {
@@ -265,7 +265,7 @@
     {
       "id": "wallet.income.detail.error",
       "en": "Couldn't load. Nothing was changed.",
-      "zh-Hans": "没加载出来，记录未被更改",
+      "zh-Hans": "加载失败，记录未被更改",
       "source": "Core/WalletIncomeDay.swift"
     },
     {
