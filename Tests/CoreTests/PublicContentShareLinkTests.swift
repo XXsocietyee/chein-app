@@ -115,6 +115,18 @@ final class PublicContentShareLinkTests: XCTestCase {
         XCTAssertNil(PublicContentShareLink.playInvite(topicID: 9, inviteCode: "A B"))
     }
 
+    func testPlayerProfileShareIsTheMiniProgramUserInfoLinkThatParsesBack() throws {
+        // mp-nav r3: MP userinfo.js:70-77 / cy/profile getSharePayload visitor path `/pages/userinfo/userinfo?userId=`.
+        let parser = UniversalLinkParser(verifiedHTTPSOrigins: ["https://www.chengyinhub.com"])
+        let url = try XCTUnwrap(PublicContentShareLink.playerProfile(memberID: 42))
+        XCTAssertEqual(url.absoluteString, "https://www.chengyinhub.com/pages/userinfo/userinfo?userId=42")
+        guard case .miniProgramPage(let page) = parser.parse(url) else { return XCTFail("profile share must parse back to userinfo") }
+        XCTAssertEqual(page.page, "pages/userinfo/userinfo")
+        XCTAssertEqual(page.query["userId"], "42")
+        XCTAssertNil(PublicContentShareLink.playerProfile(memberID: 0))
+        XCTAssertNil(PublicContentShareLink.playerProfile(memberID: -3))
+    }
+
     func testOfficialEventAndRouteSharesCarryTheMiniProgramLinkThatParsesBack() throws {
         // mp-nav r3: MP official-detail index.js:651 and official-route index.js:57-60 share paths.
         let parser = UniversalLinkParser(verifiedHTTPSOrigins: ["https://www.chengyinhub.com"])

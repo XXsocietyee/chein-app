@@ -181,6 +181,13 @@ public enum PublicContentShareLink {
                                                         URLQueryItem(name: "inviteCode", value: inviteCode)])
     }
 
+    /// MP pages/userinfo/userinfo.js:70-77 (cy/profile `getSharePayload`, visitor branch): another player's page as
+    /// `pages/userinfo/userinfo?userId=<id>`. mp-nav r3. Nil for a non-canonical id or a link that would not parse back.
+    public static func playerProfile(memberID: Int) -> URL? {
+        guard canonicalID(String(memberID)) != nil else { return nil }
+        return reviewedPage("pages/userinfo/userinfo", items: [URLQueryItem(name: "userId", value: String(memberID))])
+    }
+
     /// Path text when the information page is not a universal link. Not a URL.
     public static func informationCopyText(id: Int) -> String? {
         guard canonicalID(String(id)) != nil, information(id: id) == nil else { return nil }

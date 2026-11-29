@@ -848,3 +848,14 @@ Fetched; merged `origin/ui/combined-r7` 0b449b080 into `origin/mp/r3-nav` ef1150
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~21:xx UTC (half-hourly, A lane) — combined-r7 0b449b080 already in
+Fetched; `origin/mp/r3-nav` 757d6649e already holds `origin/ui/combined-r7` 0b449b080 (same content, rebased hashes). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (9e474445b) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (3443b9d6a): B half empty. Next edge without a row: MP `onShareAppMessage` pages (30 non-merchant) whose native page offers no share.
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (13) 分享 on another player's page | MP `pages/userinfo/userinfo.js:70-77` → `subpackageMember/components/cy/profile/index.js:2408-2431` `getSharePayload` visitor branch (title 「<昵称> 的城市主页」, path `/pages/userinfo/userinfo?userId=<id>`) → App/SocialPublicProfileView.swift toolbar, Core/PublicContentShareLink.swift `playerProfile(memberID:)` | a visitor had no way to share the page (only the 举报/拉黑 menu); the own-profile identity card is text-only by design and stays so | toolbar `ShareLink` (square.and.arrow.up, "Share profile" / 分享主页) next to the safety menu, only for someone else's page, sending `https://www.chengyinhub.com/pages/userinfo/userinfo?userId=<id>` (kept only when `UniversalLinkParser` reads the same page back; AASA already claims `/pages/userinfo/userinfo`), subject/message 「%@ 的城市主页」 / "%@'s city page" from the loaded nickname, fallback 「城瘾 · 城市探索」 / "Chein · City exploring". New keys `social.profile.share`, `social.profile.shareTitle %@`, `social.profile.shareFallbackTitle`. Test `testPlayerProfileShareIsTheMiniProgramUserInfoLinkThatParsesBack`. Other MP share pages checked: activity / official / club / square / team / template / topic / information / play circle / official route / POI / journey settle+report (topic) already share; `myinvite` + profile invite card (`?inviter=`) is `SocialInviteHistoryView` (FIN-20-6); `talent/list` shares per card (club post / topic links exist); `roam/session` footprint share is mp-roam's card. Level B | done → fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0 (social key-count pin 127 → 130 with the MP source note), design consistency PASS.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
