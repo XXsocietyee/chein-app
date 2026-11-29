@@ -44,19 +44,21 @@ import QuestifyCore
                     .accessibilityIdentifier("externalGame.killSwitch")
             }
             if model.catalogFailed, model.catalog.isEmpty {
-                Text(verbatim: W8Text.t("目录没有加载出来。", "The catalog did not load."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.dangerText)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.catalog.error")
+                CYSectionFailure {
+                    Text(verbatim: W8Text.t("目录没有加载出来。", "The catalog did not load."))
+                        .accessibilityIdentifier("externalGame.catalog.error")
+                } actions: {
+                    Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }
+                        .accessibilityIdentifier("externalGame.catalog.retry")
+                }
+                .accessibilityIdentifier("externalGame.catalog.failed")
             } else if model.catalog.isEmpty {
-                Text(verbatim: W8Text.t("还没有已通过的游戏。", "No approved games yet."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.catalog.empty")
+                CYEmptyState(
+                    systemImage: "gamecontroller",
+                    verbatimTitle: W8Text.t("还没有已通过的游戏", "No approved games yet"),
+                    verbatimSubtitle: W8Text.t("通过审核的 HTML 游戏会出现在这里。", "Approved HTML games show up here.")
+                )
+                .accessibilityIdentifier("externalGame.catalog.empty")
             } else {
                 ForEach(model.catalog, id: \.gameID) { row in catalogRow(row) }
             }
@@ -239,19 +241,22 @@ import QuestifyCore
                 )
             }
             if model.submissionsFailed, model.submissions.isEmpty {
-                Text(verbatim: W8Text.t("提交列表没有加载出来。", "Submissions did not load."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.dangerText)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.submissions.error")
+                CYSectionFailure {
+                    Text(verbatim: W8Text.t("提交列表没有加载出来。", "Submissions did not load."))
+                        .accessibilityIdentifier("externalGame.submissions.error")
+                } actions: {
+                    Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }
+                        .accessibilityIdentifier("externalGame.submissions.retry")
+                }
+                .accessibilityIdentifier("externalGame.submissions.failed")
             } else if model.submissions.isEmpty {
-                Text(verbatim: W8Text.t("还没有提交。", "No submissions yet."))
-                    .cyText(.body)
-                    .foregroundStyle(CYColor.textSecondary)
-                    .lineLimit(nil)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("externalGame.submissions.empty")
+                CYEmptyState(
+                    systemImage: "tray",
+                    verbatimTitle: W8Text.t("还没有提交", "No submissions yet"),
+                    verbatimSubtitle: W8Text.t("提交的 HTML 游戏和审核结果会出现在这里。", "Your HTML game submissions and their review results show up here.")
+                )
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("externalGame.submissions.empty")
             } else {
                 ForEach(model.submissions, id: \.submissionID) { row in submissionRow(row) }
             }
