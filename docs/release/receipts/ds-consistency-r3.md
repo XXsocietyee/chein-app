@@ -3654,14 +3654,6 @@ Baseline `--update`: manual paging 3. Gates: `generate_project`, `check_scaffold
 - Carried → lane rows from run 98 unchanged. Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
 - Carried → lane rows from run 98 unchanged (mp-club channel 频道加载失败, mp-publish load-failed keys, creator lane Title Case, mp-journey / mp-roam / mp-club keys).
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 101 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
 Merged combined-r7: one conflict in `App/ClubPayoutReceiverView.swift:483` (ledger skeleton label) resolved toward the area lane's newer
@@ -3674,12 +3666,6 @@ moments (OWNER RULE 3 expressive levels) — fine.
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 102 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
 Merged combined-r7 (55 files): one conflict in `App/ClubPayoutReceiverView.swift:483` (ledger skeleton label) — combined now carries the run-100
@@ -3691,9 +3677,6 @@ manual paging 3, handed to mp-roam / mp-nav in run 100). Non-gated drift unchang
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ### Run 103 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
 Merged combined-r7: the same `App/ClubPayoutReceiverView.swift:483` skeleton-label conflict a third time; took combined (area lane's
@@ -3704,4 +3687,3 @@ except manual paging 3, handed to mp-roam / mp-nav in run 100).
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
->>>>>>> origin/ui/combined-r7

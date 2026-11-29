@@ -1355,14 +1355,6 @@ Rebased on `origin/mp/r3-mine` (tip `75d8c807f`, continue 101); merged `origin/u
 
 Compile check: `RouteUnavailableState(identifier:title:)` matches `App/MemberMissingLinkState.swift:25-30`, same call as `IMVoiceViews.swift:34`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 17 `→ mine` (#556) done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Continue 103 (11-29, hourly run): wallet ledger signed-out dead end
 
@@ -1374,12 +1366,6 @@ Merged `origin/ui/combined-r7` (`acc8cbab0`; only other lanes' receipts conflict
 
 Compile check: `RootSignInAction.signedOutAction(fallback:) -> (() -> Void)?` (`App/RootSignInEnvironment.swift:17`); `\.rootSignIn` / `\.rootTabSwitch` environment keys as in `MemberTemplateDetailView.swift:30-31`; `if … else if needsSignIn, let signIn = …` inside the `CYStateActions` `@ViewBuilder` closure. No `//` before a closing brace. No test reads `WalletIssueView`'s body.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Continue 104 (11-29, half-hourly run): scan only, no new Me-area defect
 
@@ -1391,9 +1377,6 @@ Scans this run (OWNER GOAL P0 order), none left a Me-area defect:
 - Empty-action buttons: `OrderPassPreviewView:60` / `OrderLifecycleView:421` are disabled hard-off labels (purchase/verification off), `MemberHomeFixture` alert is `#if DEBUG` only.
 
 Out of area, not touched: `NativeBlacklistView` `.closed` state (friends, under `NativeFriendHomeView`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Continue 105 (11-29, hourly run): Me identity card city placeholder
 
@@ -1406,4 +1389,3 @@ Merged `origin/ui/combined-r7` (`15b76d486`, clean) onto `origin/mp/r3-mine` (`5
 
 Compile check: `MemberIdentitySnapshot.city` is `String` (`Core/MemberHome.swift:37`); `if let cityName { … }` inside the existing `VStack`; no `//` before a closing brace. No test or contract reads `member.card.city`.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7

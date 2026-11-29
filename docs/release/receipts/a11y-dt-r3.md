@@ -1416,21 +1416,9 @@ Not done item: per-row like / favourite / bookmark / rating toggles missing `.is
 | `subpackageJourney` explore completion (stamps / awards lists) | `ExploreCompletionView.swift` | ✓ (stamps then awards, MP order kept) | Each stamp row (title · collected · time) and award row (title · amount · time) were three separate VoiceOver stops; each row is now one combined element. Level C | Done |
 
 ## Not done (next run starts here)
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-- Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
->>>>>>> origin/ui/combined-r7
-=======
-- Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
-- Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
->>>>>>> origin/ui/combined-r7
-=======
 - Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
 - Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
 - Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
->>>>>>> origin/ui/combined-r7
 - Run 95 finished the `.contain` + label / trait / action scan (2 fixed, the rest clean). Next: pages in the area without a row; the `GroupBox` heading scan is clean too (6 player `GroupBox(label)` uses get the heading from the system; the one hand-built heading, team pool, already has `.isHeader`). Candidate: `DisclosureGroup` labels with extra text that speak twice.
 - Run 94 finished the swipe-action icon scan (clean), the tap-gesture trait scan (medal deck fixed) and the drag-only control scan (9 files without an accessibility action: both scratch cards have a Reveal directly button, the roam stamp note has Send and its tear / scratch switch to plain controls under VoiceOver, object pile has Gather + per-card buttons, mini bar has Collapse, ticket tilt / press wave / pile scatter are decorative, `EditorDragReorderStack` is creator-side with ⋯ menu + rotor; clean). `.contain` + label / trait / action scan started: play verdict fixed. Next: finish that scan (`SearchMapOfflineBanner`, `SessionOfflineRetrySupport`, `RequestReferenceRow`, `CityPropertySheet`, `TeamPoolHintSection`, `E1TicketCard`, `PersonalLocationShareView` hits: check whether the value / hint sits on the container or on a child), then pages in the area without a row.
 - Run 93 finished the per-row ⋯ label scan (3 fixed) and the per-row trash / pencil / remove icon scan (38 hits; 2 files fixed; creator / condition editors' remove buttons sit beside their own text field, read next; game import delete is a menu item). Per-row verb button scan (follow / remove / approve, 40 hits): team member 移出 fixed; creator editor remove buttons sit inside their own form row (read in context); club follow buttons are one per detail page. Next: pages in the area without a row; candidate: `swipeActions` rows whose only label is an icon (`Button { } label: { Image(...) }` inside `.swipeActions` with no text).

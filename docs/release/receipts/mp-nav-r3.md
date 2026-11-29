@@ -994,14 +994,6 @@ Fetched; branch at `origin/mp/r3-nav` d9713844e, merged `origin/ui/combined-r7` 
 |---|---|---|---|---|
 | (28) iOS Settings › 城瘾 › 通知 › "城瘾 通知设置" link | MP subscribe-message switches live on 设置 (`pages/shezhi/shezhi`); app: every `requestAuthorization` (App/NativeNotificationPermissionAdapter.swift, App/CityKit/CityNotifications.swift, App/IMInviteReminderController.swift, App/AppleLocalReminderProvider.swift) → `MPNotificationTapRouter` (App/MPParityDeepLinkEntry.swift) | the app never asked with `.providesAppNotificationSettings`, so iOS showed no in-app settings link, and the delegate had no `openSettingsFor`: a player turning notifications down in iOS had no way back to the app's own notification rows | all four requests add `.providesAppNotificationSettings` (no new prompt; the option rides the same request); `userNotificationCenter(_:openSettingsFor:)` opens `pages/shezhi/shezhi` through the tap router, so 设置 lands pushed on 首页 with system back like every landed page (`HomeLanding.page`). Pins updated: `test_im_coop_invite_strip_wiring.py`, `test_i03_notification_blacklist_closeout.py` (option added, one-line reason: this row). New test `Tests/ContractChecks/test_mp_nav_notification_settings_link.py` (3). Level C | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new test 3 OK + 2 updated pin files 16 OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~20:xx UTC (hourly, A lane) — merged combined-r7 acc8cbab0 (receipt conflict only: both runs kept)
 Fetched; branch at `origin/mp/r3-nav` fb9ae27cf, merged `origin/ui/combined-r7` acc8cbab0 (conflict only in this receipt; combined lacked the 19:3x run, kept). Brief re-read through the 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md`: no new `→ nav` rows. `mp-nav-b` (71dc4941a): half done, nothing in progress. Re-scan of widget / Live Activity / App Intent / control link targets (`QuestWidgetLinks`, `QuestWidgetBoard`, `QuestAppIntentRoute`, `QuestControlRouteIntent` + parked route on scene active): all land on reviewed pages; the event countdown Live Activity did not reach the ticket the home-screen widget reaches.
@@ -1010,12 +1002,6 @@ Fetched; branch at `origin/mp/r3-nav` fb9ae27cf, merged `origin/ui/combined-r7` 
 |---|---|---|---|---|
 | (29) Event countdown Live Activity ("Starts in mm:ss · 加入", Lock Screen + Dynamic Island) | MP has no Live Activity; the destination is the ticket's check-in pass (MP 票夹 `subpackageMember/signup/index` → pass), the same target row (9) gave the home-screen countdown widget (`chein://ticket/<id>`) | tap and 加入 opened the 票夹 list (`QuestWidgetLinks.wallet`): at the venue gate the player had to find the ticket again. The activity also used one fixed key (`event.next`), so when the next ticket changed only the timer updated and the old ticket's title / place stayed | `QuestLiveActivityAttributes.ticketID` (optional, so activities from an older build still decode; link target only, never shown); `QuestLiveActivityMapping.event` sets it from `TicketWalletTicket.id` and keys one activity per ticket (`eventActivityKey(ticketID:)`, the "no ticket in window" end now ends whichever is running); `QuestLiveActivityCenter` passes it into the attributes and re-adopts an orphan under its ticket key; widget `widgetURL` (×2) and 加入 use `QuestWidgetLinks.liveActivity(.event, ticketID:)` / `eventTicket(_:)` → `chein://ticket/<id>` (票夹 when absent). `chein://ticket` replay keeps its sign-in wait (`RootPresentationCoordinator.takeLink`). Swift test `QuestLiveActivityComponentsTests` updated (one-line reason: this row); new `Tests/ContractChecks/test_mp_nav_event_live_activity_ticket_link.py` (3). Level C | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK, `test_k50_r05_cold_start` OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~20:3x UTC (half-hourly, A lane) — merged combined-r7 (receipt conflict only: both runs kept)
 Fetched; branch at `origin/mp/r3-nav` 116ee0ab2, merged `origin/ui/combined-r7` (conflict only in this receipt; kept the 20:xx run). Brief re-read through the 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md`: no new `→ nav` rows. `mp-nav-b`: half done, nothing in progress. Contract cleanup `/api/compliance/usage-records` stays closed (H-16). Next edge without a row: MP `wx.navigateBack` after an action (row (11) swept only navigateTo / redirectTo / reLaunch / switchTab). MP has no `navigateToMiniProgram` / `web-view` edges; `open-type="contact"` edges are mp-mine / mp-club rows.
@@ -1024,9 +1010,6 @@ Fetched; branch at `origin/mp/r3-nav` 116ee0ab2, merged `origin/ui/combined-r7` 
 |---|---|---|---|---|
 | (30) 队伍详情 › 加入队伍 › 加入成功 › 查看队伍 | MP `pages/team/join/index.js:229-237` `goDetail`: page under join is `pages/team/detail/index` → `navigateBack` (detail re-reads in `onShow`, detail.js:82), else `redirectTo` detail → App/TeamHomeView.swift `TeamDetailView` (`teamPage.joinRoute` push, `invitationActions`) | from a team detail, 加入队伍 pushed the invitation; after joining, 查看队伍 pushed a second `TeamDetailView` on top (detail → join → detail): back went to the stale join page, then to the old detail | the invitation pushed by `teamPage.joinRoute` carries `returnsToTeamDetail: true`; once joined (post-join id or `joined == true`) its 查看队伍 is a `dismiss()` button (`team.invitation.backToDetail`), and the detail below reads again as it reappears (`.task`). Link / door / QR entries (`NativeEntryLandingView`, `NativeNavigationCompletionViews`) keep the push, matching MP `redirectTo`. Test `Tests/ContractChecks/test_mp_nav_team_join_back_to_detail.py` (3); the 9 other team contract files OK. Level C | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Run 11-29 ~21:xx UTC (hourly, A lane) — merged combined-r7 (receipt conflict only: kept both runs)
 Fetched; branch at `origin/mp/r3-nav` 07aae5caf, merged `origin/ui/combined-r7` 15b76d486 (conflict only in this receipt; kept the row (30) run). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row. `mp-nav-b`: half done, nothing in progress.
@@ -1040,4 +1023,3 @@ Continued the `wx.navigateBack`-after-action sweep from row (30), every non-merc
 - `pages/privacy`, `pages/agreement`, `pages/addressinfo`, `pages/club/notify|roles|topic-detail`, `subpackageRoam/citynode-code`: root-stack fallbacks only (MP has no native back on a deep-linked first page); the native stack always has system back or the landing's own close, so no edge.
 Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/MiniProgramPageLink.swift` except `pages/club/settlement|payout-receiver` (owner money pages) and three `pages/merchant/*` pages (merchant, out of scope); `pages/club/badges|customers|edit|workbench` are keyed by the `clubKeyed` loop (line 66). Pattern re-scan after the merge: `.navigationBarTitleDisplayMode(.large)` only on the 首页 root and `CYPlayerKit` root header; no player view with a title lacks a display mode / pushed chrome. Contract checks: `test_mp_nav*` 42 OK, plus the deep-link / universal-link / push-tap / team files OK.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
->>>>>>> origin/ui/combined-r7
