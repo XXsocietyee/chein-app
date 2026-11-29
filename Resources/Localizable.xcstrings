@@ -243297,13 +243297,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Provided road-route preview"
+            "value": "Route details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已提供的道路路线预览"
+            "value": "路线详情"
           }
         }
       }
@@ -243313,13 +243313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live route planning, location tracking and external navigation aren't available right now."
+            "value": "Route preview only, without live navigation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "实时路线规划、位置跟踪及外部导航暂不可用"
+            "value": "仅预览路线，不含实时导航"
           }
         }
       }
