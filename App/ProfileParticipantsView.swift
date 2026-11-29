@@ -243,9 +243,11 @@ enum ProfileParticipantDisplay {
         let page = page
         Group {
             if reader.isConfigured && page.phase == .loading {
-                ProgressView("participant.form.loadingFirst") // mp-settings r3: P10 — say what is loading (参与人信息)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("profile.participants.loading")
+                List {
+                    CYSkeleton(variant: .row, label: "participant.form.loadingFirst") // k60 #95, P42; label says what loads (参与人信息)
+                        .listRowBackground(Color.clear)
+                }
+                .accessibilityIdentifier("profile.participants.loading")
             } else {
             VStack(spacing: 0) {
                 if page.isRefreshing {
@@ -376,7 +378,10 @@ struct ParticipantListDeleteView: View {
             if model.showsOwnedUnknown {
                 Form { ParticipantOperationSections(state: model.coordinator.state, readback: model.coordinator.readbackState, canReadAgain: model.canReadBack, actionIssue: model.issue) { Task { await model.readBack() } } }
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
-                ProgressView { Text("cy.state.loading") }
+                Form {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading") // k60 #95 detail, P42
+                        .listRowBackground(Color.clear)
+                }
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {

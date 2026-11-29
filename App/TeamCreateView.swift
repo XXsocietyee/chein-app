@@ -17,7 +17,11 @@ import SwiftUI
     var body: some View {
         Form {
             Section { TeamNotice(coordinator: model.coordinator) }
-            if model.running { ProgressView { Text("team.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.running && model.coordinator.creation == nil {
+                CYSkeleton(variant: .formSection, label: "team.loading").listRowBackground(Color.clear)
+            } else if model.running {
+                ProgressView { Text("team.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            }
             if let context = model.coordinator.creation {
                 Section("team.create.activity") { Text(verbatim: context.title).font(.headline).fixedSize(horizontal: false, vertical: true) }
                 Section {

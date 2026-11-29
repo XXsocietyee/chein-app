@@ -22,6 +22,8 @@ import SwiftUI
         _model = StateObject(wrappedValue: navigation ?? NativeFriendHomeNavigation(flow)); self.conversation = conversation; self.directoryFactory = directoryFactory; self.metadataFactory = metadataFactory; self.groupsFactory = groupsFactory; self.removalFactory = removalFactory; self.blacklistFactory = blacklistFactory; self.publicProfile = publicProfile; self.progressCard = progressCard
     }
     private var flow: NativeFriendFlow { model.flow }
+    /// k60 #141 (P42): the first read draws the friend-row skeleton; a re-read above kept rows stays the inline busy spinner (P10).
+    private var hasFriendRows: Bool { !flow.friends.isEmpty || !flow.incoming.isEmpty || !flow.outgoing.isEmpty }
     private var canSendRequest: Bool {
         flow.canWrite && Int64(peer).map { $0 > 0 } == true && !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && message.unicodeScalars.count <= 60
     }
@@ -66,15 +68,25 @@ import SwiftUI
             }
             if flow.busy {
                 Section {
-                    ProgressView { Text("cloud31.loading.friends") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("friend.loading")
+                    if hasFriendRows {
+                        ProgressView { Text("cloud31.loading.friends") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("friend.loading")
+                    } else {
+                        CYSkeleton(variant: .row, label: "cloud31.loading.friends")
+                            .accessibilityIdentifier("friend.loading")
+                            .listRowBackground(Color.clear)
+                    }
                 }
             }
             if let issue = flow.issue {
                 Section {
                     ContentUnavailableView {
                         Label { Text(LocalizedStringKey(issue), tableName: "NativeFriend") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
+                        CYStateActionButton(style: .primary, action: { Task { await flow.load() } }) { Text("action.retry") }
+                            .disabled(flow.busy)
+                            .accessibilityIdentifier("friend.retry")
                     }
                 }
             }

@@ -32,9 +32,9 @@ class WP11SessionLocationContracts(unittest.TestCase):
     def test_own_d07a_zh_and_en_purpose_strings_describe_session_background_and_no_sharing(self):
         catalog = self.read('Resources/InfoPlist.xcstrings')
         self.assertIn('keeps recording in the background', catalog)
-        self.assertIn('never shared with other players', catalog)
+        self.assertIn('only if you turn on nearby sharing during a roam', catalog)
         self.assertIn('锁屏后仍会记录轨迹', catalog)
-        self.assertIn('不会把你的位置分享给其他玩家', catalog)
+        self.assertIn('只有在漫游中你开启附近可见后', catalog)
 
     def test_own_d07bc_play_and_roam_hold_the_tracker(self):
         play = self.read('App/PlayExperienceView.swift')

@@ -263,7 +263,7 @@ import SwiftUI
             // MP myproject.wxml:110 cy-empty no-permission has no CTA; pull to refresh stays.
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.denied", subtitle: "templateOwnShelf.read.deniedHint", systemImage: "lock")
         } else if appliedKeyword == keyword, busy, rows.isEmpty, readMessageKey == nil {
-            ProgressView { Text("templateOwnShelf.read.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("templateOwnShelf.read.loading")
+            CYSkeleton(variant: .row, label: "templateOwnShelf.read.loading").accessibilityIdentifier("templateOwnShelf.read.loading").listRowBackground(Color.clear)
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable", rows.isEmpty {
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.failed", action: "templateOwnShelf.read.retry", identifier: "templateOwnShelf.read.retry", systemImage: "exclamationmark.triangle") { Task { await refresh() } }
         } else if appliedKeyword == keyword, readMessageKey == "templateAuthor.listUnavailable" {

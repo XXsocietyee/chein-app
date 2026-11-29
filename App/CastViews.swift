@@ -67,7 +67,7 @@ struct ChapterStoryLineView: View {
                     if let onTapName {
                         Button(action: onTapName) { marginName(name) }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Text("cast.card.open \(name)"))
+                            .accessibilityRepresentation { Text(verbatim: name) }
                             .accessibilityIdentifier("cast.marginName")
                     } else { marginName(name) }
                 }
@@ -77,6 +77,12 @@ struct ChapterStoryLineView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+        // a11y-dt r3: the combined line reads "name, text"; opening the cast card is a named action.
+        .accessibilityActions {
+            if let name, let onTapName {
+                Button(action: onTapName) { Text("cast.card.open \(name)") }
+            }
+        }
     }
     private func marginName(_ name: String) -> some View {
         Text(verbatim: name).font(.caption).foregroundStyle(.tertiary)

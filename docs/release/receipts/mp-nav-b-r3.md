@@ -90,3 +90,35 @@ Merged `origin/mp/r3-nav` (a4c36e34e, clean). Brief re-read through the 03:12 sw
 | (2) k60-states row 21 → nav: 消息 Messages loading (P42) | MP `subpackageB/pages/im/list` → App/MessagingComponents.swift `MessagingReadScreen.body` (first-load branch) | first load (nothing on screen yet) showed a centred `ProgressView { messaging.loading }` | k60 recipe: `CYSkeleton(variant: .row, label: "messaging.loading")` with `.padding()` and top alignment (same as `ClubReadScreen`), identifier `<prefix>.loading` kept, VoiceOver still reads 正在加载消息 / the loading words. Pull-to-refresh keeps rows under the system control (unchanged, earlier B fix). Level B. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; `test_im_conversation_row_actions` + `test_im_history_bridge` OK | done → fixed |
 
 **Half done** (A half is only the owner-blocked hub sheet). Run stopped.
+
+## Run 11-29 ~08:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (f1b469322, clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8; mp-nav fixtures welcome / login-player / onboarding-1 / ia-tabs / d2-inbox read clean earlier). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.
+
+## Run 11-29 ~09:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (937acac21, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are done; no new ones. No `cursor-k50`/`k60` lane-layout row for mp-nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.
+
+## Run 11-29 ~11:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (a9a3cbaca, clean); it already contains `origin/ui/combined-r7` 452279df3. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav. `k60-states-r3.md` (da287f72f) `→ nav` rows 21 (B), 53 and 137 (A) are all done; no new ones. The A lane's rows (4) delivery-log skeleton and (5) coop-invite strip skeleton are done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.
+
+## Run 11-29 ~13:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (0f67fe38e, clean); it already contains `origin/ui/combined-r7`. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (29b08899b) `→ nav` rows 21 (B), 53 and 137 (A) are all done; no new ones. The A lane's new row (6) City protection notification destinations is done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. **Half done.** Run stopped.
+
+## Run 11-29 ~15:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (b8603ff04, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). The A lane split the two new `k60-states-r3.md` `→ nav` rows: A = 190 (`IMVoiceViews`, done there as row (8)), **B = 191**. A-half hub sheet (1) is still owner-blocked.
+
+| A-receipt row | MP → native | before | after | status |
+|---|---|---|---|---|
+| k60-states row 191 → nav: 私信合作邀请条 (split note under A row (8)) | MP `subpackageB/pages/im/list` index.wxml:9-120 (邀约提醒 strip, 收件箱/发件箱) → App/IMCoopInviteStripView.swift | MP sections unchanged ✓ (title, direction, skeleton, empty per direction wxml:106, error + 重试, cards with status chip / topic / partner / terms / 点开处理). The strip's 18 strings were inline `copy(zh, en)` (`ChannelCopy`) outside the catalog, and the VoiceOver label joined name and status with a full-width "，" in English too | every string now comes from `Resources/Localizable.xcstrings` (17 new keys `im.coopStrip.*`, also in `docs/port/strings/mp-nav-b-r3-coop-strip.json`; Retry reuses `action.retry`), read through `appLocalized(_:locale:)` so the in-app language still wins. Partner line and VoiceOver label are format keys (`im.coopStrip.from %@` / `to %@`, `im.coopStrip.a11y %@ %@`), so en reads "Cooperation invite: Mia, Pending" and zh keeps "合作邀请：Mia，待处理". Loading label is the catalog key directly. Identifiers unchanged. Level B | done → fixed |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, `check_missing_string_keys` missing 0 / incomplete 0, `check_en_strings` blocking 0; `test_im_coop_invite_strip_wiring` 4 OK. Not compiled here. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~18:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (6dd9ba656, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (2996c619e) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. A lane's new rows (9) ticket deep link and (10)–(11) are done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty. Docs only. **Half done.** Run stopped.

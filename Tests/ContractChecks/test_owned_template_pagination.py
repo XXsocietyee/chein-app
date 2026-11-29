@@ -28,7 +28,7 @@ class OwnedTemplatePagination(unittest.TestCase):
         factory=read('App/AppSession.swift').split('func templateAuthoringEditor')[1].split('\n    }')[0]
         self.assertIn('TemplateAuthoringAdapter()',factory)
         self.assertNotIn('TemplateAuthoringHTTPTransport',factory)
-        self.assertIn('descriptor == (try TemplateOwnShelfPage.request(page: page, keyword: keyword))',read('Core/TemplateAuthoringWireRequestBuilder.swift'))
+        self.assertIn('descriptor == (try TemplateOwnShelfPage.request(page: page, keyword: keyword, scope: fields["scope"]))',read('Core/TemplateAuthoringWireRequestBuilder.swift'))
     def test_authored_runtime_cases_present_not_executed_here(self):
         text=read('Tests/CoreTests/TemplateAuthoringHTTPTests.swift')
         for name in ['testNewKeywordRejectsOldSuccessAndError','testSameAccountEpochAndRoleRevisionClearContinuation','testLimitCannotIssuePage101','testContinuationRetryPreservesRowsAndPageThenStopsAtTotal','testMalformedEnvelopeAndServerRefusalDoNotFallBack']:

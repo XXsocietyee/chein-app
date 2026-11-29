@@ -9,6 +9,8 @@ import SwiftUI
     /// MP `scope`: "主题名 · 时间 场", shown under the title when present.
     var scopeTitle: String? = nil
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var phase: Phase = .loading
     private enum Phase { case loading, signedOut, failed, loaded([OrientSessionTeam]) }
 
@@ -30,7 +32,8 @@ import SwiftUI
             case .loading:
                 CYSkeleton(label: "orientLobby.loading")
             case .signedOut:
-                CYEmptyState(systemImage: "person.crop.circle", "orientLobby.signIn")
+                OrientLobbySignedOutState(signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch),
+                                          actionID: "orientLobby.signIn.action")
                     .accessibilityIdentifier("orientLobby.signIn")
             case .failed:
                 CYEmptyState(systemImage: "exclamationmark.triangle", "orientLobby.failed", messageIdentifier: "orientLobby.failed",

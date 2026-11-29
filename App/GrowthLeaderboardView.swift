@@ -34,8 +34,8 @@ import SwiftUI
             else if !reader.isConfigured { GrowthCenterIssueView(issue: .notConfigured) }
             else if model.isLoading || model.loadedKey != key {
                 // P10: MP cy-skeleton list ×3, with words saying what loads.
-                ProgressView { Text("growth.board.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "growth.board.loading")
+                    .accessibilityIdentifier("growth.board.loading").listRowBackground(Color.clear)
             }
             else if let issue = model.issue(key: key) {
                 if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }
@@ -335,8 +335,14 @@ private struct GrowthLeaderboardPodiumView: View {
         // LEADER-2: the place is the label; the combined name + score stay as the value.
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(place == 1 ? "growth.board.podium.first" : place == 2 ? "growth.board.podium.second" : "growth.board.podium.third"))
-        .accessibilityValue(Text(verbatim: (name ?? "—") + "，" + (GrowthCenterFormatting.nonnegative(entry.score).map(String.init) ?? "—") + " ")
-                                + Text(LocalizedStringKey("growth.unit." + metric.rawValue)))
+        .accessibilityValue(podiumSpokenValue(name: name, score: entry.score))
         .accessibilityIdentifier("growth.board.row.\(place - 1)")
+    }
+    /// a11y-dt run 65: the visible fallback name and "Unknown" instead of "dash"; one comma per locale.
+    private func podiumSpokenValue(name: String?, score: Int?) -> Text {
+        let who: Text = name.map { Text(verbatim: $0) } ?? Text("growth.explorer")
+        let points: Text = PageTemplateVoiceOver.spoken(optional: GrowthCenterFormatting.nonnegative(score).map(String.init))
+        let unit: Text = Text(LocalizedStringKey("growth.unit." + metric.rawValue))
+        return who + Text(verbatim: ", ") + points + Text(verbatim: " ") + unit
     }
 }

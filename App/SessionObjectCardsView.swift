@@ -51,7 +51,7 @@ import SwiftUI
             if reader.associationIsCurrent {
                 ObjectCardsView(reader: reader, media: session.makeObjectCardImageLoader()).id(reader.scope)
             }
-            else { CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "social.changed") }
+            else { RouteUnavailableState(identifier: "profile.objectCards.changed", title: Text("social.changed")) }
         }
         // Observe the live host even while the profile is covered by this route.
         // Replacing the underlying epoch removes retained collection/detail state.

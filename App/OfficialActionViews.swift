@@ -273,7 +273,7 @@ import SwiftUI
             }
             if let window {
                 LabeledContent("official.privateParity.inbox.window") {
-                    Text(verbatim: window.sourceText)
+                    OfficialPrivateFactsText.window(window, locale: locale)
                 }.font(.subheadline).accessibilityIdentifier("official.inbox.actionWindow.\(invite.id)")
             }
             if OfficialInboxPresentation.showsOrganizerTransferNotice(invite) {

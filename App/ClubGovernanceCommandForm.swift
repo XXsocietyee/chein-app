@@ -517,7 +517,7 @@ import SwiftUI
                         guard !busy, !locked else { return }
                         applyBlocked = false
                         setApplyStep(applyStep - 1)
-                    } label: { Text(verbatim: locale.pick("上一步", "Back")) }
+                    } label: { Text("publishModes.wizard.back") }
                     .disabled(busy || locked)
                     .accessibilityIdentifier("club.player.apply.back")
                 }

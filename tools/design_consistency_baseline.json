@@ -333,47 +333,567 @@
     "App/AccountCollectionFavoritesView.swift": {
       "manual paging": 2
     },
+    "App/AccountComplianceViews.swift": {
+      "page spinner": 1
+    },
     "App/ActivityBrowserView.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "page spinner": 1
+    },
+    "App/ActivityTemplateSelectionView.swift": {
+      "page spinner": 1
+    },
+    "App/BankWithdrawalView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleCancelView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleExitSwapView.swift": {
+      "page spinner": 1
+    },
+    "App/BundlePayResultView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleRedeemResultView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleReviewComposeView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleReviewListView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleShelfView.swift": {
+      "page spinner": 1
+    },
+    "App/BundleVoucherView.swift": {
+      "page spinner": 1
+    },
+    "App/ChannelRedeemSheet.swift": {
+      "page spinner": 1
+    },
+    "App/ChapterStoryView.swift": {
+      "page spinner": 1
+    },
+    "App/CharacterCardReadbackView.swift": {
+      "page spinner": 1
+    },
+    "App/CityFairnessView.swift": {
+      "page spinner": 1
+    },
+    "App/CityPlayerRulesView.swift": {
+      "page spinner": 1
+    },
+    "App/CloseW5dPageState.swift": {
+      "page spinner": 1
+    },
+    "App/ClubBadgeManagementView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubCalendarSessionRows.swift": {
+      "page spinner": 1
+    },
+    "App/ClubChannelMessagingView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubContextualViews.swift": {
+      "page spinner": 1
+    },
+    "App/ClubEditionsShareSection.swift": {
+      "page spinner": 1
+    },
+    "App/ClubEnrollmentView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubEventCalendarView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubFEReferenceSettlementHost.swift": {
+      "page spinner": 1
+    },
+    "App/ClubGovernanceViews.swift": {
+      "page spinner": 2
+    },
+    "App/ClubInvitationFeedbackView.swift": {
+      "page spinner": 2
+    },
+    "App/ClubKit/ClubGroupCodeSessionStep.swift": {
+      "page spinner": 1
+    },
+    "App/ClubManagementView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubNotificationAudienceView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubOperationsViews.swift": {
+      "page spinner": 1
+    },
+    "App/ClubOpsEventView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubOwnerFundsView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubParticipationTrendSection.swift": {
+      "page spinner": 1
+    },
+    "App/ClubPayoutReceiverView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubPersonalFundsStagesSection.swift": {
+      "page spinner": 1
+    },
+    "App/ClubPostDiscussion.swift": {
+      "page spinner": 1
+    },
+    "App/ClubProjectLaunchView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubPublicActivityListView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubSessionQuickStartView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubTabParityViews.swift": {
+      "page spinner": 1
+    },
+    "App/ClubTerminalSessionView.swift": {
+      "page spinner": 1
+    },
+    "App/ClubTopicDirectorMount.swift": {
+      "page spinner": 1
+    },
+    "App/CommunityMemberReportSheet.swift": {
+      "page spinner": 1
+    },
+    "App/CommunityTrustPlayerViews.swift": {
+      "page spinner": 2
+    },
+    "App/CooperationComponents.swift": {
+      "page spinner": 1
+    },
+    "App/CouponCodeView.swift": {
+      "page spinner": 1
+    },
+    "App/CouponManagementView.swift": {
+      "page spinner": 1
+    },
+    "App/CreatorMaintenanceViews.swift": {
+      "page spinner": 3
+    },
+    "App/CreatorPostGameOutcomeView.swift": {
+      "page spinner": 1
+    },
+    "App/DiscoveryHomeView.swift": {
+      "page spinner": 2
+    },
+    "App/DiscoveryTemplateBrowserView+Port.swift": {
+      "page spinner": 1
+    },
+    "App/DiscoveryTemplateBrowserView.swift": {
+      "page spinner": 1
+    },
+    "App/FreeExplorationViews.swift": {
+      "page spinner": 1
+    },
+    "App/FreeExploreBundleLaunchView.swift": {
+      "page spinner": 2
+    },
+    "App/GroupPollOriginalResultView.swift": {
+      "page spinner": 1
+    },
+    "App/GrowthCenterView.swift": {
+      "page spinner": 1
+    },
+    "App/GrowthLeaderboardView.swift": {
+      "page spinner": 1
+    },
+    "App/IMCoopInviteStripView.swift": {
+      "page spinner": 1
+    },
+    "App/IMVoiceViews.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/AccountPublish/AccountPublishGapViews.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/AccountPublish/ProjectEditTopicKeysRow.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/AccountPublish/ProjectInitialStateBindingSection.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/Club/ClubGapManageExtensions.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/Club/ClubGapRemainingViews.swift": {
+      "page spinner": 1
+    },
+    "App/MPGap/PlayRoam/PlayCompanionBoardView.swift": {
+      "page spinner": 1
+    },
+    "App/MPReviewedPageScreen.swift": {
+      "page spinner": 2
+    },
+    "App/MemberAreaPopupSurfaces.swift": {
+      "page spinner": 1
+    },
+    "App/MemberAttributesSection.swift": {
+      "page spinner": 1
+    },
+    "App/MemberHomeHeader.swift": {
+      "page spinner": 1
+    },
+    "App/MemberReportProgressDetailView.swift": {
+      "page spinner": 2
+    },
+    "App/MemberScoreAppealDetailView.swift": {
+      "page spinner": 1
+    },
+    "App/MemberScoreAppealListView.swift": {
+      "page spinner": 1
+    },
+    "App/MemberTemplateDetailView.swift": {
+      "page spinner": 1
     },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
     },
+    "App/NPCChatDataView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeAttributeAuthorViews.swift": {
+      "page spinner": 1
+    },
+    "App/NativeBlacklistView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelAttachmentPreviewEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelAuditEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelChainView.swift": {
+      "page spinner": 2
+    },
+    "App/NativeChannelCheckinView.swift": {
+      "page spinner": 3
+    },
+    "App/NativeChannelHistoryView.swift": {
+      "page spinner": 2
+    },
+    "App/NativeChannelManagementPermissionsView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelManagementViews.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessageContextView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessageEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessageHostDestination.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessagePinsView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessageRevisionView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelMessageSearchView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelModerationEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelNotificationConversationView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelPersonalStateEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelProgressBoardView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelProgressOwnHistoryView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeChannelProgressPrivacyView.swift": {
+      "page spinner": 2
+    },
+    "App/NativeChannelWelcomeView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendChannelSourceEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendDirectoryView.swift": {
+      "page spinner": 2
+    },
+    "App/NativeFriendHomeView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendMetadataView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendPickerView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendProgressCardView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendRemovalView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeFriendTeamInviteEntry.swift": {
+      "page spinner": 1
+    },
+    "App/NativeNotificationDeliveryLogView.swift": {
+      "page spinner": 3
+    },
+    "App/NativeR2/CityOrientation/CityOrientationHintSheet.swift": {
+      "page spinner": 1
+    },
+    "App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift": {
+      "page spinner": 2
+    },
+    "App/NativeR2/FreeExplore/NativeFreeExploreBundleDetailView.swift": {
+      "page spinner": 1
+    },
+    "App/NativeR2/FreeExplore/NativeFreeExploreMapView.swift": {
+      "page spinner": 2
+    },
     "App/NativeR2/FreeExplore/NativeStampAlbumView.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "page spinner": 1
+    },
+    "App/NativeR2/Games/NativeGameKitsB.swift": {
+      "page spinner": 1
+    },
+    "App/NativeR2/MapHome/RoamMapHomeRoutes.swift": {
+      "page spinner": 2
+    },
+    "App/ObjectBadgeWallParityViews.swift": {
+      "page spinner": 1
+    },
+    "App/ObjectCardViews.swift": {
+      "page spinner": 1
+    },
+    "App/OfficialOrganizerConsoleView.swift": {
+      "page spinner": 1
+    },
+    "App/OfficialRouteViews.swift": {
+      "page spinner": 2
+    },
+    "App/OrderCenterEntryView.swift": {
+      "page spinner": 1
+    },
+    "App/OrientScoreView.swift": {
+      "page spinner": 1
+    },
+    "App/ParticipantFormView.swift": {
+      "page spinner": 1
+    },
+    "App/PassMarketViews.swift": {
+      "page spinner": 3
+    },
+    "App/PassMembershipViews.swift": {
+      "page spinner": 2
+    },
+    "App/PlayAdvancedTeamViews.swift": {
+      "page spinner": 1
+    },
+    "App/PlayerGapViews.swift": {
+      "page spinner": 3
+    },
+    "App/PlayerParityBViews.swift": {
+      "page spinner": 3
+    },
+    "App/ProfileComplaintPreparationView.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileEditView.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileFollowListView.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileParticipantsView.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileSelfGrowthSection.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileWeeklyPointsSection.swift": {
+      "page spinner": 1
+    },
+    "App/ProjectEditFlowParity.swift": {
+      "page spinner": 1
+    },
+    "App/ProjectEditView.swift": {
+      "page spinner": 1
+    },
+    "App/ProjectInitialStateCarryPicker.swift": {
+      "page spinner": 1
     },
     "App/ProjectStoryTemplateView.swift": {
       "manual paging": 1
     },
+    "App/PublishingManagementViews.swift": {
+      "page spinner": 2
+    },
+    "App/PublishingModesViews.swift": {
+      "page spinner": 3
+    },
+    "App/RegistrationSheetView.swift": {
+      "page spinner": 1
+    },
+    "App/RewardCouponSelector.swift": {
+      "page spinner": 1
+    },
     "App/RoamCreatedStampView.swift": {
       "manual paging": 1
+    },
+    "App/RoamEnrolledChaptersView.swift": {
+      "page spinner": 1
     },
     "App/RoamExperienceHubView.swift": {
       "manual paging": 1
     },
+    "App/RoamExplorationExportView.swift": {
+      "page spinner": 1
+    },
     "App/RoamPassportPrivateToolsViews.swift": {
-      "manual paging": 2
+      "manual paging": 2,
+      "page spinner": 1
     },
     "App/RoamPassportToolsViews.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "page spinner": 1
+    },
+    "App/RoamPosterScanView.swift": {
+      "page spinner": 1
     },
     "App/RoamReceivedStampMetadataView.swift": {
       "manual paging": 1
     },
+    "App/RoamReceivedStampSectionView.swift": {
+      "page spinner": 1
+    },
     "App/RoamStampViews.swift": {
       "manual paging": 1
+    },
+    "App/SearchMapDetailViews.swift": {
+      "page spinner": 2
+    },
+    "App/SearchRoutePreviewView.swift": {
+      "page spinner": 1
+    },
+    "App/SessionCityPlayerValueView.swift": {
+      "page spinner": 1
+    },
+    "App/SettingsAboutView.swift": {
+      "page spinner": 1
+    },
+    "App/SettingsLegalDocumentView.swift": {
+      "page spinner": 1
     },
     "App/SettingsPostGovernanceView.swift": {
       "manual paging": 1
     },
+    "App/SocialGuideTemplateSection.swift": {
+      "page spinner": 1
+    },
+    "App/SquareBrowserView.swift": {
+      "page spinner": 1
+    },
+    "App/SquareCloudComposerView.swift": {
+      "page spinner": 1
+    },
+    "App/SquareCloudFeedViews.swift": {
+      "page spinner": 1
+    },
+    "App/SquareDetailView.swift": {
+      "page spinner": 1
+    },
     "App/SquareGovernanceViews.swift": {
-      "manual paging": 2
+      "manual paging": 2,
+      "page spinner": 1
+    },
+    "App/SquareReportProgressView.swift": {
+      "page spinner": 1
+    },
+    "App/SquareReportView.swift": {
+      "page spinner": 1
+    },
+    "App/TeamCreateView.swift": {
+      "page spinner": 1
+    },
+    "App/TeamHomeView.swift": {
+      "page spinner": 1
+    },
+    "App/TeamOrientBoardView.swift": {
+      "page spinner": 1
+    },
+    "App/TemplateAuthoringIntroExperience.swift": {
+      "page spinner": 1
     },
     "App/TemplateAuthoringMineView.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "page spinner": 1
+    },
+    "App/TemplateHotspotPlacementView.swift": {
+      "page spinner": 1
+    },
+    "App/TicketPassSheet.swift": {
+      "page spinner": 1
+    },
+    "App/TicketWalletTeamView.swift": {
+      "page spinner": 1
     },
     "App/TopicBrowserView.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "page spinner": 1
+    },
+    "App/TopicCreatorToolsView.swift": {
+      "page spinner": 1
+    },
+    "App/WalletCommerceViews.swift": {
+      "page spinner": 1
+    },
+    "App/WalletEarningsOverview.swift": {
+      "page spinner": 1
+    },
+    "App/WalletIncomeAnalysisView.swift": {
+      "page spinner": 1
+    },
+    "App/WithdrawalSupportContactView.swift": {
+      "page spinner": 1
+    },
+    "App/WorkshopCommerceView.swift": {
+      "page spinner": 1
+    },
+    "App/WorkshopLicenseLibraryView.swift": {
+      "page spinner": 1
+    },
+    "App/WorkshopOwnedLibraryView.swift": {
+      "page spinner": 2
+    },
+    "App/WorkshopOwnedPackageView.swift": {
+      "page spinner": 1
+    },
+    "App/WorkshopPaidInstalledTextView.swift": {
+      "page spinner": 1
+    },
+    "App/WorkshopPurchasedLibraryView.swift": {
+      "page spinner": 2
     }
   }
 }

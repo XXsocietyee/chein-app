@@ -781,7 +781,10 @@ struct PlayThemeMusicKey: Equatable {
                                 }
                             }
                         }
-                        LabeledContent("playx.leaderboard.me") { Text(verbatim: "\(board.me.rank.map(String.init) ?? "—") · \(board.me.score)") }
+                        LabeledContent("playx.leaderboard.me") {
+                            Text(verbatim: "\(board.me.rank.map(String.init) ?? "—") · \(board.me.score)")
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: board.me.rank.map(String.init)) + Text(verbatim: " · \(board.me.score)"))
+                        }
                     }
                 }
                 if case .activity = model.scope { PlayLeadSection(model: model) }

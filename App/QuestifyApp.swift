@@ -296,6 +296,8 @@ struct SessionRootView: View {
     @State private var selectedTab=RootTab.home
     /// W3-6: one-shot presentation requests from a chein:// link; the owning screen clears them when it consumes them.
     @State private var deepLinkTicketPass=false
+    /// mp-nav r3: the wallet ticket a chein://ticket/<id> link (event-countdown widget) names; the pass sheet leads with it.
+    @State private var deepLinkTicketID: Int?
     @State private var deepLinkClubID: Int?
     /// mp-nav r3: `talent/list?tab=feed|club` from a link / notification preselects the 发现 top tab.
     @State private var deepLinkClubTopTab: ClubTabPresentation.TopTab?
@@ -462,7 +464,7 @@ struct SessionRootView: View {
     @ViewBuilder private var mineTab: some View {
         deferredTab(.mine) {
                     Group {
-                        if let account=session.account { PassportView(account:account,privateHomeCoordinator:session.privateHomeCoordinator,nativeHomeReturnSelection:session.nativeHomeReturnSelection,onOpenGuideDestination:{ destination in selectedTab = destination == .roam ? .roam : .home },presentsTicketPass:$deepLinkTicketPass).id(session.sessionRevision) }
+                        if let account=session.account { PassportView(account:account,privateHomeCoordinator:session.privateHomeCoordinator,nativeHomeReturnSelection:session.nativeHomeReturnSelection,onOpenGuideDestination:{ destination in selectedTab = destination == .roam ? .roam : .home },ticketPassFocusID:deepLinkTicketID,presentsTicketPass:$deepLinkTicketPass).id(session.sessionRevision) }
                         else { WelcomeView() }
                     }
                         .environment(\.cyTabBarVisibility, mineTabBarVisibility)
@@ -583,7 +585,9 @@ struct SessionRootView: View {
         guard let link = presentation.takeLink(tabsVisible: session.account != nil || browsingAsGuest, signedIn: session.account != nil) else { return }
         selectedTab = link.rootTab
         switch link {
-        case .ticket: deepLinkTicketPass = true // pass sheet only; the ticket wallet reader keeps its own gating
+        case .ticket(let id):
+            // Pass sheet only, led by the linked ticket; the ticket wallet reader keeps its own gating.
+            deepLinkTicketID = id; deepLinkTicketPass = true
         case .clubJoin(let id): deepLinkClubID = id // club detail only; joining still needs the detail's confirmation
         case .roamGo: break
         case .referral, .gift, .seat:

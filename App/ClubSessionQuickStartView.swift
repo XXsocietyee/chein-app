@@ -195,8 +195,7 @@ import SwiftUI
         if let topics = accepted(scope) { topicChoices(topics, scope) }
     }
     private var sessionLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityIdentifier("club.sessionStart.loading")
     }
     private func sessionReload(_ scope: ClubSessionQuickStartContext) -> some View {

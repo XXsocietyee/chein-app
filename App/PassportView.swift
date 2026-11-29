@@ -10,12 +10,15 @@ import SwiftUI
     var privateHomeCoordinator: PrivateHomeCoordinator? = nil
     var nativeHomeReturnSelection: NativeHomeReturnSelectionCoordinator? = nil
     var onOpenGuideDestination: ((SocialGuideDestination) -> Void)? = nil
+    /// mp-nav r3: the wallet ticket id from chein://ticket/<id>; the pass sheet opens on it when it is in the wallet.
+    var ticketPassFocusID: Int? = nil
     /// chein://ticket/<id>: presents the existing ticket pass sheet once (AccountView clears it).
     var presentsTicketPass: Binding<Bool>? = nil
     var body: some View {
         AccountView(account: account, privateHomeCoordinator: privateHomeCoordinator,
                     nativeHomeReturnSelection: nativeHomeReturnSelection, onOpenGuideDestination: onOpenGuideDestination,
-                    showsPassportOverview: true, presentsTicketPass: presentsTicketPass)
+                    showsPassportOverview: true, ticketPassFocusID: ticketPassFocusID,
+                    presentsTicketPass: presentsTicketPass)
     }
 }
 

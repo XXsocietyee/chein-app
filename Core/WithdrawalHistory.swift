@@ -34,7 +34,7 @@ public enum WithdrawalRoleGatePresentation: String, Equatable, Sendable {
     public var noticeText: String? {
         switch self {
         case .denied:
-            return "当前身份暂不支持提现"
+            return W8Text.t("当前身份暂不支持提现", "Withdrawals aren’t available for this account")
         case .allowed, .unverified:
             return nil
         }

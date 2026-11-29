@@ -24,11 +24,15 @@ struct MemberMissingLinkState: View {
 /// presented (`isPresented`); a tab root shows the sentence alone because there is nowhere to go back to.
 struct RouteUnavailableState: View {
     var identifier = "mp.route.unavailable"
+    /// k60-states F11: the page's own "not available" words (e.g. `d7.checkin.unavailable`, a tabled
+    /// `Text("unavailable.title", tableName:)`), so a pushed page whose flow/context isn't set up can use this state and
+    /// get 返回 / Back instead of a bare `ContentUnavailableView` with no way forward.
+    var title: Text = Text("mp.route.unavailable")
     @Environment(\.dismiss) private var dismiss
     @Environment(\.isPresented) private var isPresented
 
     var body: some View {
-        CYStateLayout(kind: .generic, title: Text("mp.route.unavailable"),
+        CYStateLayout(kind: .generic, title: title,
                       primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
                       primaryIdentifier: "\(identifier).back")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
