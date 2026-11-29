@@ -131,7 +131,8 @@ import SwiftUI
                 Section {
                     switch owner.state {
                     case .reading:
-                        ProgressView { Text("recovery.reading", tableName: "NativeChannelReport") }
+                        CYSkeleton(variant: .row, labelText: Text("recovery.reading", tableName: "NativeChannelReport"))
+                            .listRowBackground(Color.clear)
                     case .acknowledged(_, let status):
                         Label { Text("recovery.confirmed", tableName: "NativeChannelReport") } icon: { Image(systemName: "checkmark.circle") }
                         LabeledContent {
