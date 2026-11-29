@@ -3240,3 +3240,28 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Next word scan: Delete / Remove / Cancel (删除 / 移除 / 取消) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+### Run 88 (2026-11-29): Delete / Remove / Discard / Cancel word scan
+Merged combined-r7 (receipt conflicts → combined side; `ClubComponents` / `ClubDirectoryView` → combined side, a superset with the fixture art).
+No new sweep (still build 8b103a0d8). Scan of every `Resources/*.xcstrings` label whose en is Delete / Remove / Clear / Discard / Cancel
+or whose zh is 删除 / 移除 / 清空 / 清除 / 放弃 / 取消. House pairs: **Cancel ↔ 取消** (106), **Delete ↔ 删除** (17), **Remove ↔ 移除** (12),
+**Clear ↔ 清空** (7), **Discard ↔ 放弃**, **Discard draft ↔ 放弃草稿**, **Discard this draft? ↔ 要放弃这份草稿吗？** (the UI-test-pinned title),
+**Delete draft ↔ 删除草稿** (MP action-ledger wording). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `club.community.draftDelete` (`ClubCommunityViews:1218`, destructive button in the save-draft dialog) | zh 不保存 → **删除草稿** (en Delete draft) |
+| `projectEdit.discardLocal` (`ProjectEditView`) | zh 丢弃草稿 → **放弃草稿** |
+| `projectEdit.discardTitle` (`ProjectEditView:788`) | zh 丢弃这份草稿？ → **要放弃这份草稿吗？** |
+| `templateAuthor.discard` | zh 丢弃草稿 → **放弃草稿** |
+| `aiTemplate.discard` (`AICreationHubView:359`, destructive) | zh 不使用 → **放弃** (+ the add-script pin) |
+
+Kept: `play.teamBackpack.discard` 丢弃 (dropping a game item), `workshopUpgrade.added/.removed` 新增 / 移除 (parallel headers),
+`settings.deregister.row` 账号注销 (MP shezhi.wxml:34), Remove ↔ 删除 for friends / search history (WeChat / iOS idiom),
+Remove role ↔ 撤销角色 / 撤销身份 (two club screens, each reads its own MP noun), `zeroHP.copy.031` Cancel ↔ 退出 (author tool, MP 退出).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出 (cancellationAction).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- Next word scan: Done / Close / Back / OK (完成 / 关闭 / 返回 / 确定) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).

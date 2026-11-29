@@ -17002,7 +17002,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不保存"
+            "value": "删除草稿"
           }
         }
       }
@@ -209131,7 +209131,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃草稿"
+            "value": "放弃草稿"
           }
         }
       }
@@ -209147,7 +209147,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃这份草稿？"
+            "value": "要放弃这份草稿吗？"
           }
         }
       }
@@ -260845,7 +260845,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃草稿"
+            "value": "放弃草稿"
           }
         }
       }
@@ -363713,7 +363713,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不使用"
+            "value": "放弃"
           }
         }
       }
