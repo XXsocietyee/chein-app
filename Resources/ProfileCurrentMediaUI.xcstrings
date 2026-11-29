@@ -132,7 +132,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前头像"
+            "value": "正在加载当前头像"
           }
         }
       }
