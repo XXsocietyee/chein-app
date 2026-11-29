@@ -105,10 +105,12 @@ extension AppSession {
 @MainActor struct SessionParticipationDetailHost: View {
     let id: Int
     @EnvironmentObject private var session: AppSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var route: PlayerJourneyRoute?
     var body: some View {
         ParticipationDetailView(id: id, reader: session.playerJourneyReader, lifecycle: session.orderLifecycleCoordinator,
-                                open: { route = $0 })
+                                open: { route = $0 }, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch))
             .environment(\.participationBundleEntryEnabled, session.freeExploreBundleReadProvider != nil)
             .environment(\.participationCharacterProbe, { [weak session] topicID in await session?.probeCharacterCard(topicID: topicID) ?? false })
             .environment(\.participationModifyEditor, { [weak session] id in session?.participationModifyEditor(registrationID: id) ?? AnyView(EmptyView()) })
@@ -483,6 +485,8 @@ private struct ParticipationCoverPlaceholder: View {
     let reader: any PlayerJourneyReading
     let lifecycle: OrderLifecycleCoordinator
     let open: (PlayerJourneyRoute) -> Void
+    /// mp-states r3: a signed-out read (deep-linked `mycanyuinfo?id=`) offers 登录 instead of a dead 需要登录 state.
+    var signIn: (() -> Void)? = nil
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
@@ -499,7 +503,7 @@ private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         List {
             if loading { ProgressView("playerJourney.parity.detailLoading") }
-            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }) }
+            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn) }
             if let detail {
                 // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
                 // 我的角色卡, 定向成绩, 核销 stats, template, rules. No 参与日程 block (the date lives in the title row).

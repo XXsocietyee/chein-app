@@ -28,15 +28,18 @@ import SwiftUI
     var body: some View {
         // Observe revisions without replacing the recording/upload presentation identity.
         let _ = revision
-        Form {
+        Group {
             if !available {
-                ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock").listRowBackground(Color.clear)
+                // k60-states row 190 (F11): the page's own words plus 返回 / Back, not a dead end.
+                RouteUnavailableState(identifier: "im.voice.compose.unavailable", title: Text("d7.imCompose.unavailable"))
             } else {
-                Section { composeBody }
-                Section { sendRecovery }
+                Form {
+                    Section { composeBody }
+                    Section { sendRecovery }
+                }
+                .imFlowForm()
             }
         }
-        .imFlowForm()
         .navigationTitle(Text("d7.imVoice.title"))
         .navigationBarTitleDisplayMode(.inline)
         .themeDomain(.player)
@@ -82,7 +85,7 @@ import SwiftUI
                     destructive("d7.imCompose.discard") { device?.cancel(); owner.discardDraft() }
                 }
             } else {
-                ContentUnavailableView("d7.imVoice.unavailable", systemImage: "mic.slash")
+                closedState("d7.imVoice.unavailable", systemImage: "mic.slash")
             }
         case .uploading:
             status("d7.imCompose.uploading", symbol: "arrow.up.circle", color: .secondary)
@@ -107,9 +110,18 @@ import SwiftUI
                 }
             }
         case .closed:
-            ContentUnavailableView("d7.imCompose.unavailable", systemImage: "lock")
+            closedState("d7.imCompose.unavailable", systemImage: "lock")
         }
         if error { status("d7.imVoice.deviceError", symbol: "exclamationmark.circle", color: .red) }
+    }
+
+    /// k60-states row 190 (F11): an inline closed state keeps one way out (关闭 / Close), not a bare message.
+    private func closedState(_ title: LocalizedStringKey, systemImage: String) -> some View {
+        ContentUnavailableView {
+            Label(title, systemImage: systemImage)
+        } actions: {
+            CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.close") }
+        }
     }
 
     @ViewBuilder private var sendRecovery: some View {
@@ -217,6 +229,26 @@ import SwiftUI
     private var available: Bool { current() && owner.isCurrent && message.conversationID == owner.scope.conversationID && IMVoiceReference.read(message) != nil }
     private var canPlay: Bool { owner.service.playbackEnabled && owner.service.playbackStatusEnabled }
     var body: some View {
+        Group {
+            if available { playbackForm } else {
+                // k60-states row 190 (F11): the page's own words plus 返回 / Back, not a dead end.
+                RouteUnavailableState(identifier: "im.voice.playback.unavailable", title: Text("d7.imVoice.messageUnavailable"))
+            }
+        }
+        .navigationTitle(Text("d7.imVoice.message"))
+        .navigationBarTitleDisplayMode(.inline)
+        .themeDomain(.player)
+        .privacySensitive()
+        .onReceive(NotificationCenter.default.publisher(for: IMVoiceCoordinator.consumptionRetiredNotification)) { event in
+            if let retired = event.object as? IMVoiceCoordinator, retired === owner { stop() }
+        }
+        .onAppear { device = IMVoiceDevice(enabled: { available }) }
+        .onDisappear { stop() }
+        .onChange(of: available) { _, value in if !value { stop() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+    }
+
+    private var playbackForm: some View {
         Form {
             if let voice = IMVoiceReference.read(message), available {
                 Section {
@@ -264,8 +296,6 @@ import SwiftUI
                     }
                     .accessibilityLabel(Text("d7.imVoice.stop"))
                 }
-            } else {
-                ContentUnavailableView("d7.imVoice.messageUnavailable", systemImage: "lock").listRowBackground(Color.clear)
             }
             if loading {
                 ProgressView { Text("d7.imCompose.loading") }
@@ -278,17 +308,6 @@ import SwiftUI
             }
         }
         .imFlowForm()
-        .navigationTitle(Text("d7.imVoice.message"))
-        .navigationBarTitleDisplayMode(.inline)
-        .themeDomain(.player)
-        .privacySensitive()
-        .onReceive(NotificationCenter.default.publisher(for: IMVoiceCoordinator.consumptionRetiredNotification)) { event in
-            if let retired = event.object as? IMVoiceCoordinator, retired === owner { stop() }
-        }
-        .onAppear { device = IMVoiceDevice(enabled: { available }) }
-        .onDisappear { stop() }
-        .onChange(of: available) { _, value in if !value { stop() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
     }
     private func monitorPlayback(stamp: UUID, durationMS: Int) {
         authorizationTask?.cancel()

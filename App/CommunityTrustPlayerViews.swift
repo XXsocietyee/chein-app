@@ -447,8 +447,19 @@ struct SquareMineListView: View {
                 }
                 .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
             }
+            if loading && items.isEmpty && !failed {
+                // k60-states #175 (P42): first load is the list's own row skeleton, not a blank list.
+                CYSkeleton(variant: .row, label: "square.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).loading")
+            }
             if hasMore { Button(PlayerCapabilityCopy.text("加载更多", "Load more", locale)) { Task { await load(reset: false) } }.disabled(loading) }
-            if failed { Text(verbatim: PlayerCapabilityCopy.text("加载失败，请重试", "Couldn't load", locale)).foregroundStyle(CYColor.textSecondary) }
+            if failed {
+                CYInlineError(text: Text(verbatim: PlayerCapabilityCopy.text("加载失败，请重试", "Couldn't load", locale)),
+                              retryTitle: "square.retry",
+                              retryIdentifier: "square.mine.\(list.rawValue).retry") { Task { await load(reset: items.isEmpty) } }
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).failed")
+            }
             if !loading && !failed && items.isEmpty {
                 Text(verbatim: list == .posts ? PlayerCapabilityCopy.text("还没有发过帖文", "No posts yet", locale)
                                               : PlayerCapabilityCopy.text("还没有收藏", "No bookmarks yet", locale))

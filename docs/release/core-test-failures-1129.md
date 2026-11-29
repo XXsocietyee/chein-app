@@ -85,3 +85,10 @@ Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreT
 - OfflineRetryPackage63Tests…: **bug fixed**, the offline queue matched routes on the raw path, so production (`/prod-api/api/...`) money writes were refused only as 'not idempotent' and no production write ever matched its idempotency rule. It now matches from the `/api/` segment (`Core/OfflineIdempotentWriteQueue.swift`).
 - StripePayContractsTests.testUSDQuote…: fixture sent payAmount as a string; the backend's RegistrationQuoteResult.payAmount is BigDecimal (JSON number) and the app rightly refuses string money. Fixture fixed.
 - PrivacyProtectionPageModelTests (3): usage-records is live since 5f15cb741, so the history shows ('—' unknown, '0' literal zero); money switches still asserted off.
+
+## 2026-11-29 11:45 UTC: full Core suite green
+`swift_package_test` on `ui/combined-r7` 6c9ac7e80: **19191 passed, 0 failed, 2 skipped** (PlayRecoveryH4 skips are intentional).
+Real bugs fixed on the way: public template info/list reads always refused (CRLF is one Swift Character, 23a74dae2);
+scoped (`scope=MERCHANT`) shelf pages refused by the wire builder; medal image shown without a valid medal name.
+Decisions: free-mode GPS arrival only on story-locked cards (MP fe-story-visit lock-card button), usage-records stays live (5f15cb741).
+Lane rule: run the Core tests you touch before pushing; a Core test that does not compile blocks the whole suite (K60 missing `try` twice today).

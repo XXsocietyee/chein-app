@@ -17,9 +17,12 @@ import SwiftUI
         Group {
             switch state {
             case .loading:
-                // MP cy-skeleton feed-card ×3; P10 says what is happening in words, never a bare spinner.
-                ProgressView { Text("officialRoute.list.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // MP cy-skeleton feed-card (P42); the loading words stay the VoiceOver label.
+                ScrollView {
+                    CYSkeleton(variant: .feedCard, label: "officialRoute.list.loading")
+                        .padding(.horizontal)
+                }
+                .scrollDisabled(true)
             case .failed:
                 // MP cy-error: 线路加载失败 + 重试 (no second line).
                 ContentUnavailableView {
@@ -92,8 +95,11 @@ import SwiftUI
         Group {
             switch state {
             case .loading:
-                ProgressView { Text("officialRoute.detail.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ScrollView {
+                    CYSkeleton(variant: .feedCard, label: "officialRoute.detail.loading")
+                        .padding(.horizontal)
+                }
+                .scrollDisabled(true)
             case .failed:
                 ContentUnavailableView {
                     Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")

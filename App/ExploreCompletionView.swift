@@ -81,7 +81,7 @@ struct ExploreCompletionProvider {
                 ExploreCompletionView(target: target.request, reader: provider.reader, identity: provider.owner.readIdentity,
                                       isCurrent: { provider.matches(origin: origin) })
                     .id(target.id)
-            } else { CYEmptyState(systemImage: "lock", "exploreCompletion.changed") }
+            } else { ExploreCompletionChangedState() }
         }
     }
     private func retire() { selected = nil; presentationID = UUID() }
@@ -103,20 +103,21 @@ struct ExploreCompletionProvider {
         let renderedPresentation = model.presentationID
         List {
             if !isCurrent() || reader.identity != identity || !reader.isConfigured {
-                CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
+                ExploreCompletionChangedState()
             } else if model.isLoading { CYSkeleton(label: "exploreCompletion.loading") }
             else if let error = model.error {
-                Section {
-                    if case ExploreCompletionFailure.rejected(_, let message) = error, let message, !message.isEmpty {
-                        Text(verbatim: message)
-                    } else if error as? APIError == .httpStatus(403) || error as? APIError == .businessCode(403) {
-                        Text("exploreCompletion.denied")
-                    } else { Text("exploreCompletion.failed") }
-                    Button("exploreCompletion.retry") {
+                // mp-states r3: one system failure state; a denied read has no retry (system back leaves).
+                if error as? APIError == .httpStatus(403) || error as? APIError == .businessCode(403) {
+                    CYEmptyState(systemImage: "lock", "exploreCompletion.denied", messageIdentifier: "exploreCompletion.denied", kind: .failure)
+                        .listRowBackground(Color.clear)
+                } else {
+                    CYEmptyState(systemImage: "exclamationmark.triangle", "exploreCompletion.failed", detailVerbatim: rejectedMessage(error),
+                                 messageIdentifier: "exploreCompletion.failed", actionTitle: "exploreCompletion.retry",
+                                 actionIdentifier: "exploreCompletion.retry", kind: .failure) {
                         guard let ticket = renderedPresentation else { return }
                         Task { await load(presentationID: ticket) }
                     }
-                        .accessibilityIdentifier("exploreCompletion.retry")
+                        .listRowBackground(Color.clear)
                 }
             } else if let value = model.value {
                 if value.hasTopic { facts(value) }
@@ -139,6 +140,12 @@ struct ExploreCompletionProvider {
         .onDisappear { model.endPresentation() }
         .accessibilityIdentifier("exploreCompletion.view")
     }
+    /// The server sentence of a rejected read, shown under the failure title.
+    private func rejectedMessage(_ error: Error) -> String? {
+        guard case ExploreCompletionFailure.rejected(_, let message) = error, let message, !message.isEmpty else { return nil }
+        return message
+    }
+
     private func load(presentationID: UUID) async {
         guard !Task.isCancelled, model.matchesPresentation(presentationID) else { return }
         guard isCurrent(), reader.identity == identity else { model.invalidate(); return }
@@ -199,6 +206,21 @@ struct ExploreCompletionProvider {
         case .milliseconds(let value):
             let date = Date(timeIntervalSince1970: TimeInterval(value) / 1_000)
             Text(date, style: .date) + Text(verbatim: " ") + Text(date, style: .time)
+        }
+    }
+}
+
+/// k60-states H1: "页面内容已变化，请返回后重新打开" with 返回 / Back, so the pushed page is not a dead end.
+private struct ExploreCompletionChangedState: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
+    var body: some View {
+        if isPresented {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed", actionTitle: "action.back",
+                         actionIdentifier: "exploreCompletion.changed.back", action: { dismiss() })
+        } else {
+            CYEmptyState(systemImage: "lock", "exploreCompletion.changed")
         }
     }
 }

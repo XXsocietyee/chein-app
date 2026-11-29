@@ -100,6 +100,7 @@ import SwiftUI
                             Label {
                                 VStack(alignment: .leading) {
                                     Text(verbatim: friendName(item)).foregroundStyle(.primary)
+                                        .accessibilityLabel(PageTemplateVoiceOver.spoken(friendName(item), locale: locale))
                                     if let remark = remarkLine(item) { Text(verbatim: remark).font(.subheadline).foregroundStyle(.secondary) }
                                 }
                             } icon: {
@@ -114,6 +115,7 @@ import SwiftUI
                 }
             } header: {
                 Text(verbatim: sectionHeading)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(sectionHeading, locale: locale))
             }
         }
         .listStyle(.insetGrouped)
@@ -163,7 +165,10 @@ import SwiftUI
                     Label { text("d7.friendDirectory.filter") } icon: {
                         Image(systemName: filterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     }
-                }.disabled(flow.busy)
+                }
+                // a11y-dt r3 run 77: only the icon fill showed an active filter; VoiceOver now hears "Filter on".
+                .accessibilityValue(filterActive ? Text(LocalizedStringKey("friendDirectory.filterOn"), tableName: "NativeFriendDirectory") : Text(verbatim: ""))
+                .disabled(flow.busy)
             }
         }
     }
@@ -304,6 +309,7 @@ import SwiftUI
                         VStack(alignment: .leading) {
                             Text(verbatim: name.isEmpty ? "—" : name)
                                 .font(.title2.bold())
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(name.isEmpty ? "—" : name, locale: locale))
                                 .accessibilityIdentifier("friendDirectory.detailName")
                                 .accessibilityAddTraits(.isHeader)
                             Text(verbatim: localized("friendDirectory.detail")).font(.subheadline).foregroundStyle(.secondary)

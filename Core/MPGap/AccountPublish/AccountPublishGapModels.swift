@@ -106,6 +106,39 @@ public struct TeamApplicantItem: Identifiable, Decodable, Equatable, Sendable {
         self.avatarURL = avatarURL
         self.message = message
     }
+
+    /// K60-B: `POST api/team/applications` rows are `{memberId, memberName, memberAvatar, applyMessage}` (the same row
+    /// `NearbyApplicant` reads; MP team detail shows name, avatar and message). The older `id / userID / nickname /
+    /// avatarURL / message` keys still decode. Ids may arrive as numbers or strings.
+    enum CodingKeys: String, CodingKey {
+        case id, userID, nickname, avatarURL, message, memberId, memberName, memberAvatar, applyMessage
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let member = Self.flexibleInt(c, .memberId)
+        let legacy = Self.flexibleInt(c, .id)
+        guard let rowID = member ?? legacy, rowID > 0 else {
+            throw DecodingError.dataCorrupted(.init(codingPath: c.codingPath, debugDescription: "applicant memberId"))
+        }
+        id = rowID
+        userID = Self.flexibleInt(c, .userID) ?? rowID
+        let memberName = try? c.decodeIfPresent(String.self, forKey: .memberName)
+        let legacyName = try? c.decodeIfPresent(String.self, forKey: .nickname)
+        nickname = memberName ?? legacyName ?? ""
+        let memberAvatar = try? c.decodeIfPresent(String.self, forKey: .memberAvatar)
+        let legacyAvatar = try? c.decodeIfPresent(String.self, forKey: .avatarURL)
+        avatarURL = memberAvatar ?? legacyAvatar
+        let applyMessage = try? c.decodeIfPresent(String.self, forKey: .applyMessage)
+        let legacyMessage = try? c.decodeIfPresent(String.self, forKey: .message)
+        message = applyMessage ?? legacyMessage
+    }
+
+    private static func flexibleInt(_ c: KeyedDecodingContainer<CodingKeys>, _ key: CodingKeys) -> Int? {
+        if let number = try? c.decode(Int.self, forKey: key) { return number }
+        if let text = try? c.decode(String.self, forKey: key) { return Int(text) }
+        return nil
+    }
 }
 
 public enum TeamGapCopy {

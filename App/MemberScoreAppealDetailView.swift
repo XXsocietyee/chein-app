@@ -13,7 +13,7 @@ import SwiftUI
         List {
             if let flow, let row = flow.detailRow {
                 Label {
-                    Text(verbatim: playerFactOrDash(row.title))
+                    Text(verbatim: playerFactOrDash(row.title)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(row.title)))
                 } icon: {
                     Image(systemName: row.kind == .appeal ? "text.bubble" : "flag")
                 }

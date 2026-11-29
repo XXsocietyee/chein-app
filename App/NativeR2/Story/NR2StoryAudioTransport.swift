@@ -268,6 +268,7 @@ enum NR2StoryAudioTime {
     @ViewBuilder private var controlButtons: some View {
         Button { jump(-15) } label: {
             Image(systemName: "gobackward.15").font(.title)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
         .buttonStyle(.borderless)
         .disabled(transport == nil)
@@ -285,6 +286,7 @@ enum NR2StoryAudioTime {
         .accessibilityIdentifier("play.nr2.reader.player.toggle")
         Button { jump(15) } label: {
             Image(systemName: "goforward.15").font(.title)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
         .buttonStyle(.borderless)
         .disabled(transport == nil)
@@ -292,6 +294,7 @@ enum NR2StoryAudioTime {
         .accessibilityIdentifier("play.nr2.reader.player.forward15")
         Button(action: skipClip) {
             Image(systemName: "forward.end.fill").font(.title2)
+                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
         }
         .buttonStyle(.borderless)
         .disabled(!canSkip)

@@ -57,11 +57,16 @@ struct ClubTopicCustomerRow: View {
                     Image(systemName: "phone").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text("club.topic.customer.call \(name)"))
+                .accessibilityHidden(true)
             }
             if !dynamicTypeSize.isAccessibilitySize { status }
         }
         .accessibilityElement(children: .combine)
+        .accessibilityActions {
+            if let callURL {
+                Button { openURL(callURL) } label: { Text("club.topic.customer.call \(name)") }
+            }
+        }
     }
 
     @ViewBuilder private var status: some View {
@@ -172,7 +177,7 @@ struct ClubTopicStoryCard: View {
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if !structureText.isEmpty {

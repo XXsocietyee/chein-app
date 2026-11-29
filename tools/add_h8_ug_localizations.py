@@ -55,7 +55,7 @@ S = {
     'playHelp.receipt.points': ('Points used on hints', '提示消耗积分'),
     'playHelp.receipt.level %lld': ('Layer %lld', '第 %lld 层'),
     'playHelp.receipt.detail': ('Detail', '明细'),
-    'playHelp.receipt.detailMissing': ('Detail to come', '明细待补'),
+    'playHelp.receipt.detailMissing': ('Details unavailable', '暂无明细'),
     'playHelp.receipt.skippedValue': ('Skipped · 0 points · assisted', '跳过 · 记 0 分 · 辅助完成'),
     'playHelp.receipt.revealedValue': ('Answer revealed, not solved yourself', '揭示答案，未自行解出'),
     # UG-02 picture options (pages/play/components/playkit-qa picGrid)

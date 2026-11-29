@@ -306,7 +306,7 @@ struct FreeExplorationStoreName: View {
                                     .accessibilityIdentifier("playFree.ending.retry")
                             }
                         } else if model.ending == nil {
-                            ProgressView { Text("playx.freeEnding.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("playFree.ending.loading")
+                            CYSkeleton(variant: .row, label: "playx.freeEnding.loading").accessibilityIdentifier("playFree.ending.loading")
                                 .task { await model.loadFreeExplorationEnding() }
                         }
                         if let ending = model.ending {
