@@ -264365,6 +264365,22 @@
         }
       }
     },
+    "publisherLifecycle.creatorApplication": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creator application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创作者申请"
+          }
+        }
+      }
+    },
     "templateAuthor.rejected": {
       "localizations": {
         "en": {
