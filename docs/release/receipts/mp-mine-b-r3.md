@@ -193,3 +193,84 @@ Merged `origin/mp/r3-mine` (A continue 69, ae4710f2a; fast-forward). Brief: no n
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No Swift compiler in the cloud: every change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer already used in the A half.
 
 **Half done** (B half of the k60 hand-off: #27–#30). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 16 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 71, fdb4b4d7d). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 71 split k60-states batch 2 and left **#63 membership, #65 report/appeal, #66 invite history** to the B half. Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #66 邀请记录 | `subpackageMember/myinvite` | `App/SocialInviteHistoryView.swift` | B | **Already done** in run 15 (#29): both page loaders (`:34`, `:74`) are `CYSkeleton(variant: .row)`; the `:75` next-page spinner stays (k60: load-more OK). |
+| #65 我的举报 / 申诉 | `subpackageMember/report-mine`, `appeal-mine` | `App/SquareReportProgressView.swift`, `App/MemberScoreAppealListView.swift` | C | **Fixed.** Report first-load `CYLoadingState()` → `CYSkeleton(variant: .row, label: "cy.state.loading")`, new id `report.progress.loading`, clear row (first load only, refresh over kept rows stays quiet as before). Appeal `listSkeleton` `ProgressView` → the same skeleton, id `score.mine.loading`, clear row; 账号信誉 still sits above it (MP order). Label moved to the shared default-table 加载中… key because `CYSkeleton` reads the default table. |
+| #63 会员 | `subpackageMember/market/membership` | `App/PassMembershipViews.swift` `PassMembershipView` `case .loading` | B | **Fixed.** `CYLoadingState` → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `membership.loading` kept, top-aligned with the page's horizontal inset (not in a List). Purchase stays gated (`MPCommerceGate.purchasesEnabled = false`). `passLibrary.loading` (`:449`) is the A half's `market/library` and was not handed off; left alone. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No contract check pins the old loaders. No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer.
+
+**Half done** (B half of k60 batch 2: #63, #65, #66). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 17 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 73, d7b2f3e04). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 72 split k60-states batch 3 and left **#97 marketing/compliance, #98 about, #99 profile edit, #100 sound settings, #101 legal document** to the B half (A continue 73 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #101 协议 / 隐私政策 | `pages/agreement` | `App/SettingsLegalDocumentView.swift` `.idle, .loading` | C | **Fixed.** `ProgressView("mpd.common.loading").padding(.vertical, 40)` → `CYSkeleton(variant: .detail, label: "mpd.common.loading")` inside the existing ScrollView/VStack; id `settingsNative.legal.loading` kept (Accept smoke marker + `test_pages_agreement_index`). |
+| #100 提示音设置 | (app settings) | `App/SettingsSupportSections.swift` `SettingsSoundPreferencesView` | C | **Fixed.** `ProgressView("settingsNative.loading")` → `Section { CYSkeleton(variant: .row, label: "settingsNative.loading") }`, id `settingsNative.sound.loading` kept. Error + 重试 section unchanged. |
+| #99 个人资料 | `pages/gerenziliao` | `App/ProfileEditView.swift` | C | **Fixed.** First read (`snapshot == nil && busy`) `Label { profile.edit.loadingFirst } icon: ProgressView` → `CYSkeleton(variant: .formSection, label: "profile.edit.loadingFirst")`, clear row, id kept. The `profile.edit.busy` `CYLoadingState` under 重新加载 now shows only over a loaded snapshot, so the first read shows one loader, not two. Saving row stays (k60 OK). |
+| #98 关于 | `pages/shezhi/about` | `App/SettingsAboutView.swift` player-code voucher `.loading` | C | **Fixed.** `ProgressView { settingsNative.loading }` → `CYSkeleton(variant: .row, label: "settingsNative.loading")`, new id `settingsNative.about.playerCodeLoading`. The QR placeholder inside the 168 pt frame is the code art slot and stays. |
+| #97 营销消息与优惠券 / 注销 | `pages/shezhi/marketing` (+ deregister) | `App/AccountComplianceViews.swift` `AccountComplianceSheet` | C | **Fixed.** First status read (`busy && status == nil`) → `CYSkeleton(variant: .formSection, label:)` with the MP's 正在核验注销条件 on cancellation and 加载中… elsewhere; id `compliance.loading` kept. Later busy reads over a known status keep the labelled inline `ProgressView` (k60: `:942` busy OK). |
+
+All labels are default-table keys (`Localizable.xcstrings`), which `CYSkeleton` reads. No test or contract check pins the old spinners (`grep` over `Tests/ContractChecks`, `tools`). No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer; the compliance label is a ternary of two string literals typed as `LocalizedStringKey`.
+
+**Half done** (B half of k60 batch 3: #97–#101). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 18 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 75, 78aefabba). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 74 split k60-states batch 4 and left **#129 orient score, #130 report detail, #131 coupons (player scope)** to the B half (A continue 75 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #131 优惠券 (player scope) | `subpackageMember/coupon` | `App/CouponManagementView.swift` | C | **Fixed.** List `:90` first read (`working || loading` with no rows) `CYLoadingState` → `CYSkeleton(variant: .card, label: "couponManagement.loading")`, new id `couponManagement.loading`, clear row; a re-read over kept rows is the labelled inline busy `ProgressView` (P10, "silent spinner" gate). Detail `:271` spinner → `CYSkeleton(variant: .detail)`, new id `couponManagement.detail.loading`. Editor state section `:488` loading → `CYSkeleton(variant: .formSection, label: LocalizedStringKey(key))` (key from `CouponInfoSettingsPage.stateKey`, all `couponManagement.*` in the default table); id `couponManagement.editor.state` kept on the Section. Merchant scope stays gated. |
+| #130 举报详情 | `subpackageMember/report-detail` | `App/MemberReportProgressDetailView.swift` | C | **Fixed.** Page state `.loading, .ready` `:299` → `ScrollView { CYSkeleton(variant: .detail, label: "cy.state.loading") }`, id `report.detail.pageLoading`. In-list busy section `:111`: first read (`flow.busy && flow.detail == nil`) → detail skeleton, id `report.detail.loading`, clear row; a re-read over a shown record keeps a labelled inline `ProgressView` (P10). Appeal section unchanged. |
+| #129 定向赛成绩 | `subpackageMember/orient-score` | `App/OrientScoreView.swift` `case .loading?, nil` | B | **Fixed.** `ProgressView` (`minHeight: 240`) → `CYSkeleton(variant: .row, label: "orientScore.loading")`, clear row, id `orientScore.loading` kept. |
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`; `test_coupon_info_page_ready` pins only the key in the Core page). No Swift compiler in the cloud: each change uses the existing `CYSkeleton(variant:label:)` initializer; the new `if/else if` branches are plain `ViewBuilder` conditions.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try caught two unlabelled re-read spinners; both now carry the page's loading words), contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 4: #129–#131). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 19 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 77). Brief: no new mp-mine coordinator row after 02:15; latest sweep still build 8b103a0d8. A continue 76 split k60-states batch 5 and left **#145 friend metadata, #146 progress card, #164 follow list, #165 ticket pass sheet** to the B half (A continue 77 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #165 票夹 (pass sheet) | `pages/activity/signup` | `App/TicketPassSheet.swift` | B | **Fixed.** `case .idle, .loading` spinner → `ScrollView { CYSkeleton(variant: .ticket, label: "ticketPass.loading") }` (360 pt wide like the pass card), id `ticketPass.loading` kept; new default-table key `ticketPass.loading` (正在打开票券 / Opening your pass). Nav title `c.t("票夹", …)` → the existing catalog key `ticketWallet.title`. The other 17 inline `c.t(zh, en)` strings in this file are ⚠ (they already read in both languages) and stay for the i18n lane. |
+| #164 关注 / 粉丝 | `pages/member/follow` | `App/ProfileFollowListView.swift` | B | **Fixed.** Not configured: the bare `ContentUnavailableView` → F11 `RouteUnavailableState(identifier: "profile.followList.unavailable", title: Text("followList.unavailable", tableName: "ProfileFollowList"))`, so it gets 返回 / Back. First read (`loading && visibleRows.isEmpty`) → `CYSkeleton(.row, label: "social.loading")`, new id `profile.followList.loading`; a re-read or next page over kept rows stays the labelled inline spinner (P10). Row state `locale.pick("互相关注","Mutual")…` → catalog keys `followList.state.mutual / .following / .notFollowing` in `ProfileFollowList.xcstrings` (en + zh-Hans); the now-unused `locale` environment removed. F11's `title:` parameter is taken byte-identical from `origin/mp/r3-k60-states` `29b08899b` (`App/MemberMissingLinkState.swift`) because `ui/combined-r7` doesn't have it yet, so the merge is clean. |
+| #146 好友进度卡 | (channel progress) | `App/NativeFriendProgressCardView.swift` `case .loading` | C | **Fixed.** Spinner in the chip slot → `CYSkeleton(variant: .row, label: "cy.state.loading")` (the rows it stands in for), new id `friendProgress.loading`. |
+| #145 好友备注 / 分组 | (friend metadata) | `App/NativeFriendMetadataView.swift` | C | **Fixed.** First read (`busy && metadata == nil && groups.isEmpty`) → `CYSkeleton(.formSection, label: "cy.state.loading")`, id `friendMeta.loading` kept, clear row; busy over loaded metadata (save / recover) stays the labelled inline spinner (P10). |
+
+No test or contract check pins these spinners, ids or the old `locale.pick` copy (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `RouteUnavailableState(identifier:title:)` matches the memberwise init order (`identifier`, `title`); `followStateKey(_:) -> LocalizedStringKey` returns string literals; `Text(_:tableName:)` with a `LocalizedStringKey` is the system init; new branches are plain `if / else if` in existing `List` / `Form` bodies.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 5: #145, #146, #164, #165). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 20 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 79, c5c739237). Brief tip still the 04:50 merge notes: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. A continue 78/79 split at run start and left to the B half: **#180 (member) `OrientScoreGapViews:35`**, k60 batch 6 **#199 weekly points, #208 ticket wallet team, #209 earnings overview**, and the H1 B sites **`SessionWalletCommerceView:149,170`, `TicketWalletTeamView:70,178`**. A said H1 waits for F11 in combined; this branch already carries F11 `title:` byte-identical from `origin/mp/r3-k60-states` (run 19, #164), so the B sites are done here. Taken bottom-up.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #209 收益概览 (wallet) | (wallet earnings) | `App/WalletEarningsOverview.swift:62` | C | **Waits.** k60 asks for `CYSkeleton(.merchantMetric, labelText: Text(…, tableName: "WalletEarningsOverview"))`; the `labelText:` init is only on `origin/mp/r3-k60-states` (`CYSkeleton.swift:33`, which also changes the stored `label` to `Text`). Not copied into the shared DS file from a lane branch; take it after the coordinator merges k60-states into combined. |
+| #208 票夹 队伍 + H1 `:70`, `:178` | `pages/team/detail` (wallet) | `App/TicketWalletTeamView.swift` | B | **Fixed.** First read (`loading`, no rows, no detail) → `CYSkeleton(.row, label: "ticketTeam.loading")`, new id `ticketTeam.loading`, clear row; a re-read over kept rows stays the labelled inline spinner (P10). Both "changed" dead ends (`ContentUnavailableView("ticketTeam.changed")` in the destination and in the list) → F11 `RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed"))`, so they get 返回 / Back. |
+| H1 `SessionWalletCommerceView:149,170` | Me → 个人工具 → 收益 / 投诉 | `App/SessionWalletCommerceView.swift` | C | **Fixed.** `CYEmptyState("social.changed")` ×2 → `RouteUnavailableState(identifier: "profile.personalTools.wallet.changed" / ".complaint.changed", title: Text("social.changed"))` (same words, plus 返回 / Back on the pushed page). |
+| #199 每周积分 (Me section) | `pages/member/index` | `App/ProfileWeeklyPointsSection.swift:107` | B | **Fixed (loader).** `ProgressView("profile.loading")` → `CYSkeleton(.row, label: "profile.loading")`, id `profile.weekly.loading` kept. `:111` unavailable stays ⚠: it's a section inside the Me tab root, where F11 shows no Back anyway. `:126` changed is the A half's H1 site, left alone. |
+| #180 (member) 定向赛排行 empty `:35` | `subpackageMember/orient-score` (board sheet) | `App/MPGap/Member/OrientScoreGapViews.swift` | B | **Fixed.** The empty board `ContentUnavailableView` carries its one action 关闭 / Close (`action.close` via `CYStateActionButton(style: .primary)` → `onClose`, id `orientScore.board.empty.close`), same shape as A's `MemberRound4Views:42` fix. |
+
+All labels/titles are existing default-table keys (`ticketTeam.loading`, `ticketTeam.changed`, `social.changed`, `profile.loading`, `action.close`). No test or contract check pins the changed views or ids (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `RouteUnavailableState(identifier:title:)` memberwise order; `ContentUnavailableView { label } actions: { }` system init; `CYStateActionButton(style:action:label:)` per `CYStateKit.swift:247`; new branches are plain `if / else if` in the existing `List`.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 6 + #180 member + H1 B sites); #209 waits for `CYSkeleton(labelText:)` in combined. A receipt row P2-5c stays blocked (backend + legal).

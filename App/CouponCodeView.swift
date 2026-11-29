@@ -117,9 +117,8 @@ extension EnvironmentValues {
         switch model.phase {
         case .review:
             // MKT-9-2: no 出示 step; the code is requested on appear (`issue`).
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .ready:
             if model.canDisplay {
                 // mp-mine r3: MP scene-qr-coupon voucher head (index.wxml:6): coupon name, then 出示给商家扫码核销.
@@ -157,9 +156,8 @@ extension EnvironmentValues {
                 retryButton("couponCode.refresh", identifier: "couponCode.refresh", presentation: presentation, appearance: appearance)
             }
         case .loading:
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .waiting:
             Label("couponCode.waiting", systemImage: "clock")
             if let start = AccountCollectionCoupon.calendarDay(model.receipt?.startTime) {

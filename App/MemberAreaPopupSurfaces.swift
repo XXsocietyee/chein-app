@@ -698,7 +698,8 @@ struct MemberCoopInviteSheet: View {
 
                 if loading {
                     Section {
-                        ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
                     }
                 } else if topics.isEmpty {
                     ContentUnavailableView(

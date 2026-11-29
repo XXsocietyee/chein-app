@@ -43,12 +43,13 @@ import SwiftUI
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if let failure = flow.failure {
-                    Label {
-                        memberScoreText("score.error.\(failure)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                    CYInlineError(
+                        text: memberScoreText("score.error.\(failure)"),
+                        retryTitle: "action.retry",
+                        retryIdentifier: "score.detail.retry"
+                    ) {
+                        load(readIntent())
                     }
-                    .foregroundStyle(.primary)
                 }
             } else {
                 ContentUnavailableView {

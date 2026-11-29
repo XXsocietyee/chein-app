@@ -237,7 +237,7 @@ struct PassMarketView: View {
             case .loading:
                 Section {
                     CYSkeleton(variant: .card, label: "cy.state.loading")
-                        .accessibilityIdentifier("passMarket.loading")
+                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
                 .listRowBackground(Color.clear)
             case .failed(let message):
@@ -681,10 +681,11 @@ struct PassDetailView: View {
         Group {
             switch state.product {
             case .loading:
-                CYSkeleton(variant: .detail, label: "cy.state.loading")
-                    .padding(.horizontal, CYSpacing.md)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .accessibilityIdentifier("passDetail.loading")
+                ScrollView {
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #88, P42
+                        .padding(.horizontal)
+                }
+                .accessibilityIdentifier("passDetail.loading")
             case .failed(let reason):
                 ContentUnavailableView {
                     Label { reason.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -1097,7 +1098,7 @@ struct PassOrderDetailView: View {
             switch phase {
             case .loading:
                 Section {
-                    CYSkeleton(variant: .detail, label: "cy.state.loading")
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
                         .accessibilityIdentifier("passOrder.loading")
                 }
                 .listRowBackground(Color.clear)
