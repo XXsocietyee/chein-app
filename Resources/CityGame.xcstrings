@@ -636,7 +636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取棋盘…"
+            "value": "正在加载棋盘…"
           }
         }
       }
