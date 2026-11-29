@@ -147,6 +147,49 @@ Slice notes:
 - **For the journey/member lanes:** the scoring appeal is sent in two shapes today. `OrientSessionService` posts a form with `idempotencyKey`; `MemberGapService` posts JSON without a key and with `entryId` as a string. Both are pinned as-is; whoever owns the appeal sheet should decide whether the second one is intended.
 - Orient writes run through `OrientSessionService` with its own `contract: .currentC6` switch; no money switch is touched. `PWaveReader` / `JourneyLoopSource` also send `team/detail` and `team/ranking` (already covered by `JourneyLoopSourceTests`).
 
+## Slice 5 (11-29, run 5): official events/actions/organizer, personal location share, host tip: 32 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/official/events` | GET `city` (optional; no query and no `Authorization` for a guest) | `K60OfficialContractTests.testEventsIsGetWithCityAndDecodesListFieldsAndDropsIncompleteRows`, `testEventsWithoutCityOrTokenSendsNoQueryAndNoAuthorization` | pinned |
+| `/api/official/events/{}` | GET (no query) | `K60OfficialContractTests.testDetailIsGetByIDAndDecodesSafetyNoticeParticipationAndLeaderboard`, `testEventStateFallsBackToMyPublishedForAV1RowAndDecodesControl` | pinned |
+| `/api/official/events/{}/signup` | POST, no body | `K60OfficialContractTests.testSignupIsBodilessPostToEventAndIsAcknowledged` | pinned (free signup, adapter `enabled` opened in the test) |
+| `/api/official/my-events` | GET (no query) | `K60OfficialContractTests.testMyEventsIsGetWithoutQueryAndDecodesSignedRows` | pinned |
+| `/api/official/can-publish` | GET (no query) | `K60OfficialContractTests.testCanPublishIsGetWithoutQueryAndDecodesFlag`, `testCanPublishPermissionSentenceIsANormalNoPermissionState` | pinned |
+| `/api/official/v2/party-inbox` | GET (no query) | `K60OfficialContractTests.testPartyInboxIsGetWithoutQueryAndDecodesRoleScopeCapacityAndWindow` | pinned |
+| `/api/official/my-published` | GET (no query) | `K60OfficialContractTests.testMyPublishedIsGetWithoutQueryAndDecodesEventsAndBroadcastRowFacts`, `testEventStateFallsBackToMyPublishedForAV1RowAndDecodesControl` | pinned |
+| `/api/official/broadcast/{}/stats` | GET (no query) | `K60OfficialContractTests.testBroadcastStatsIsGetByIDAndDecodesRecoverFlagAndDeliveryCounts` | pinned |
+| `/api/official/publish` | POST JSON `title, subtitle, city, category, activityStart, activityEnd, settleTime, collectiveEnabled, collectiveMetric, collectiveThreshold, rewardJson` | `K60OfficialContractTests.testPublishIsPostJSONWithDraftFieldsAndDecodesEventID` | pinned (adapter `enabled` opened in the test) |
+| `/api/official/broadcast` | POST JSON `eventId, title, audience, copyMode, contentJson, channels, city` | `K60OfficialContractTests.testBroadcastIsPostJSONWithAudienceChannelsCopyAndDecodesBroadcastID` | pinned |
+| `/api/official/broadcast/{}/click` | POST, query `channel`, no body | `K60OfficialContractTests.testBroadcastClickIsPostWithChannelQueryOnly` | pinned |
+| `/api/official/invites` | POST JSON `merchantIds`; GET `status` (tracking) | `K60OfficialContractTests.testInviteMerchantsIsPostJSONWithMerchantIDsAndDecodesInviteIDs`, `testInviteTrackingIsGetWithStatusAndKeepsScalarFacts`, `testActionWritesStayOffWhileTheAdapterIsDisabled` | pinned (both shapes) |
+| `/api/official/v2/events` | prefix of `publish-check` | `K60OfficialContractTests.testPublishCheckIsGetUnderV2EventsAndDecodesBlockersAndRisks` | pinned (prefix) |
+| `/api/official/v2/events/{}/publish-check` | GET (no query) | same test | pinned |
+| `/api/official/command` | POST JSON pause/resume fields + `targetId` (string), `action`, `requestId` | `K60OfficialContractTests.testCommandSubmitIsPostJSONWithFieldsTargetActionRequestIDAndDecodesReceipt` | pinned (organizer `enabled` closure) |
+| `/api/official/command/query` | POST JSON `requestId` only | `K60OfficialContractTests.testCommandQueryIsPostJSONWithOnlyRequestIDAndDecodesRejection` | pinned |
+| `/api/official/command/cancel` | POST JSON frozen command (fields + `targetId, action, requestId`) | `K60OfficialContractTests.testCommandCancelIsPostJSONWithFrozenCommandAndAReceiptForAnotherRequestIsUnknown` | pinned |
+| `/api/location-share/personal` | prefix of the routes below | every `K60LocationShareContractTests` row | pinned (prefix) |
+| `/api/location-share/personal/context` | GET `recipientId` | `K60LocationShareContractTests.testContextIsGetWithRecipientIDAndDecodesEligibilityAndPolicyChoices`, `testContextForSelfIsNotSent` | pinned |
+| `/api/location-share/personal/grants` | POST JSON `requestKey, recipientId, policyId, policyVersion, policyDigest, modeChoiceId, durationChoiceId, foregroundOnly, acknowledgedDisclosures` | `K60LocationShareContractTests.testCreateIsPostJSONToGrantsWithFrozenChoicesAndDecodesActiveReceipt`, `testCreateWithoutTheWriteApprovalIsNotSent` | pinned (write approval) |
+| `/api/location-share/personal/requests/{}` | GET (no query) | `K60LocationShareContractTests.testRequestStatusIsGetByRequestKeyAndDecodesReceipt` | pinned |
+| `/api/location-share/personal/requests/{}/revoke` | POST JSON `{}` | `K60LocationShareContractTests.testRevokeIsPostWithEmptyJSONAndDecodesRevokedReceipt` | pinned |
+| `/api/location-share/personal/owned` | GET (no query) | `K60LocationShareContractTests.testOwnedIsGetWithoutQueryAndDecodesGrants` | pinned |
+| `/api/location-share/personal/received` | GET (no query) | `K60LocationShareContractTests.testReceivedIsGetWithoutQueryAndDecodesSnapshotEntriesAndLeases` | pinned |
+| `/api/location-share/personal/received/events` | GET `cursor` | `K60LocationShareContractTests.testReceivedEventsIsGetWithCursorAndDecodesKindsAndReset` | pinned |
+| `/api/location-share/personal/grants/{}/observations` | POST JSON `sequence, observedAtMs, datum, latitude, longitude, foreground` | `K60LocationShareContractTests.testPublishIsPostJSONToGrantObservationsAndDecodesSequence` | pinned |
+| `/api/host-tip/config/mine` | GET, no body | `K60HostTipContractTests.testConfigMineIsGetWithoutBodyAndDecodesClubConfigs` | pinned |
+| `/api/host-tip/config` | POST JSON `clubId, enabled, minAmount, currency, channelFeeBearer` | `K60HostTipContractTests.testSaveConfigIsPostJSONWithExactFieldsAndNoShareOrPayout` | pinned (money: request shape only) |
+| `/api/host-tip/prepare` | POST JSON `hostMemberId, amount, requestId` (+ `clubId`, `note`) | `K60HostTipContractTests.testPrepareIsPostJSONWithHostAmountRequestIDClubNoteAndIsNeverAPayment`, `testPrepareWithoutClubOrNoteSendsOnlyHostAmountRequestIDAndChannelOffIsUnavailable` | pinned (money: request shape only; never a payment success) |
+| `/api/host-tip/intent/mine` | GET, no body | `K60HostTipContractTests.testIntentMineIsGetWithoutBodyAndDecodesStatusAmountAndCancelFlag` | pinned |
+| `/api/host-tip/intent/` | prefix of the cancel route | `K60HostTipContractTests.testCancelIsBodilessPostToIntentAndABadIDIsNotSent` | pinned (prefix) |
+| `/api/host-tip/intent/{}/cancel` | POST, no body | same test | pinned |
+
+Slice notes:
+- MP fields checked: `pages/activity/list` (`id`, `title`, `subtitle`, `city`, cover, status, time), `official-inbox` (`partyId`, `status`, role, window, capacity, paused, `responsibilitySummary`), `official-mine` (`_st`, `_city`, `_mode` = `copyMode`, `_aud` = `audience`, `_canRecover` = stats `canRecoverInapp`), `official-detail` (safety notice, participation state, leaderboard). Every field these pages show is decoded, so no Core model change in this slice.
+- Location share and host tip have no `docs/mp-pages/` or `docs/port/` spec (native-only); fields come from the Core wire v1 models and `HostTipSource`.
+- Writes: `OfficialActionService` and `OfficialInviteTrackingService` are dormant by default; the tests open `enabled: true` explicitly, and one test checks nothing is sent while it is off. The location-share create is refused without its write approval (tested). Host tip: request shape only; no switch touched, and the tests check that none of `hostSharePercent, payChannel, payAmount, price, payableAmount` is ever sent.
+- `api/official/command` is also sent by `OfficialAttendanceService` (attendance manage); this slice pins the organizer caller only.
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/host-tip/*` (money: request shape only), `api/location-share/personal*`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/marketing/*` (money: request shape only), `api/mod-*`, `api/media/asset/list`, `api/native/home`, `api/onboarding/get|submit`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
