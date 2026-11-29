@@ -120,11 +120,13 @@ import Observation
                     }
             }
             if failed {
-                Text("walking.saved.failed").font(.subheadline).accessibilityIdentifier("walking.saved.failed")
-                Button { load(offered) } label: { Label("walking.saved.retryRead", systemImage: "arrow.clockwise") }
-                    .buttonStyle(.bordered)
-                    .disabled(offered == nil || !factory.available)
-                    .accessibilityIdentifier("walking.saved.retryRead")
+                CYSectionFailure {
+                    Text("walking.saved.failed").accessibilityIdentifier("walking.saved.failed")
+                } actions: {
+                    Button { load(offered) } label: { Text("walking.saved.retryRead") }
+                        .disabled(offered == nil || !factory.available)
+                        .accessibilityIdentifier("walking.saved.retryRead")
+                }
             }
         }
         .onAppear { readGate.appear(active: scenePhase == .active); load(readGate.ticket) }
