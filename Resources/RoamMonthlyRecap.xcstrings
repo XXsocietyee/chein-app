@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时间按上海时区显示。本条记录来自服务端。"
+            "value": "时间按北京时间显示。"
           }
         }
       }

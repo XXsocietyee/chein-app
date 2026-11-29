@@ -12,21 +12,26 @@ import SwiftUI
     let openDetail: (MapLayerItem) -> Void
     let destination: (SearchMapDestination) -> Destination
 
+    /// The section's copy lives in `MapPublicLayers.xcstrings` (several keys exist only there).
+    static var table: String { "MapPublicLayers" }
+
+    static func label(_ key: String) -> Text {
+        Text(LocalizedStringKey(key), tableName: table)
+    }
+
+    /// mp-home r3 continue 106: no MP base, so a guest or an unconfigured route renders nothing
+    /// (P27 / OWNER RULE 2: no dead line, no toggles that cannot load).
     var body: some View {
+        if coordinator.isConfigured && coordinator.isAuthenticated {
+            panel
+        }
+    }
+
+    private var panel: some View {
         VStack(alignment: .leading, spacing: 12) {
             headerSection
             layerFilterBar
-            if !coordinator.isConfigured {
-                Text("mapPublicLayers.notConfigured")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.notConfigured")
-            } else if !coordinator.isAuthenticated {
-                Text("mapPublicLayers.signInRequired")
-                    .cyText(.bodyCompact)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.signInRequired")
-            } else {
+            Group {
                 if let errorKey = coordinator.errorKey {
                     SearchMapIssue(key: errorKey) {
                         if coordinator.canRetry {
@@ -39,14 +44,6 @@ import SwiftUI
                 }
                 if !coordinator.pages.isEmpty {
                     layerStatusList
-                }
-                if !coordinator.withheldItems.isEmpty {
-                    LabeledContent("mapPublicLayers.withheldCount") {
-                        Text(coordinator.withheldItems.count, format: .number)
-                    }
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("mapPublicLayers.withheldCount")
                 }
                 if !coordinator.visibleReadyItems.isEmpty {
                     readyItemsList
@@ -63,16 +60,18 @@ import SwiftUI
     private var headerSection: some View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
-                Text("mapPublicLayers.title")
+                Self.label("mapPublicLayers.title")
                     .cyText(.cardTitle)
-                Text("mapPublicLayers.datumNotice")
+                Self.label("mapPublicLayers.datumNotice")
                     .cyText(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            if coordinator.isConfigured && coordinator.isAuthenticated, let area {
-                Button("mapPublicLayers.load") {
+            if let area {
+                Button {
                     coordinator.loadManualArea(area)
+                } label: {
+                    Self.label("mapPublicLayers.load")
                 }
                 .buttonStyle(.bordered)
                 .frame(minHeight: 44)
@@ -90,10 +89,11 @@ import SwiftUI
                     Button {
                         coordinator.toggleLayer(source)
                     } label: {
-                        Label(
-                            LocalizedStringKey(Self.layerTitleKey(for: source)),
-                            systemImage: isSelected ? "checkmark.circle.fill" : "circle"
-                        )
+                        Label {
+                            Self.label(Self.layerTitleKey(for: source))
+                        } icon: {
+                            Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                        }
                         .cyText(.meta)
                     }
                     .buttonStyle(.bordered)
@@ -121,9 +121,9 @@ import SwiftUI
                 .accessibilityHidden(true).foregroundStyle(Self.statusColor(for: page.status))
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(LocalizedStringKey(Self.layerTitleKey(for: page.source)))
+                    Self.label(Self.layerTitleKey(for: page.source))
                         .cyText(.bodyMedium)
-                    Text(LocalizedStringKey(Self.statusTitleKey(for: page)))
+                    Self.label(Self.statusTitleKey(for: page))
                         .cyText(.meta)
                         .foregroundStyle(.secondary)
                 }
@@ -136,8 +136,10 @@ import SwiftUI
             }
             Spacer()
             if page.status == .failed && coordinator.canRetry {
-                Button("mapPublicLayers.retry") {
+                Button {
                     coordinator.retryFailedPage()
+                } label: {
+                    Self.label("mapPublicLayers.retry")
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -190,10 +192,10 @@ import SwiftUI
                                 .multilineTextAlignment(.leading)
                         }
                         HStack(spacing: 8) {
-                            Text(LocalizedStringKey(Self.clientTypeTitleKey(for: item.key.type)))
+                            Self.label(Self.clientTypeTitleKey(for: item.key.type))
                                 .cyText(.meta)
                                 .foregroundStyle(.secondary)
-                            CYStatusChip(LocalizedStringKey(Self.markerStateTitleKey(for: item.state)))
+                            CYStatusChip(LocalizedStringKey(Self.markerStateTitleKey(for: item.state)), tableName: Self.table)
                         }
                     }
                     Spacer()
@@ -251,27 +253,33 @@ import SwiftUI
     @ViewBuilder
     private var paginationControls: some View {
         if coordinator.isLoading {
-            ProgressView("mapPublicLayers.loading")
+            ProgressView {
+                Self.label("mapPublicLayers.loading")
+            }
                 .accessibilityIdentifier("mapPublicLayers.loading")
         } else if coordinator.canRetry {
             // ds-consistency r3 run 69: a failed next page is the kit section failure (rows above stay).
             CYSectionFailure {
-                Text("mapPublicLayers.failedRetainedCursor")
+                Self.label("mapPublicLayers.failedRetainedCursor")
             } actions: {
-                Button("mapPublicLayers.retry") {
+                Button {
                     coordinator.retryFailedPage()
+                } label: {
+                    Self.label("mapPublicLayers.retry")
                 }
                 .accessibilityIdentifier("mapPublicLayers.retry")
             }
         } else if coordinator.canLoadNextPage {
-            Button("mapPublicLayers.nextPage") {
+            Button {
                 coordinator.loadNextPage()
+            } label: {
+                Self.label("mapPublicLayers.nextPage")
             }
             .buttonStyle(.bordered)
             .frame(minHeight: 44)
             .accessibilityIdentifier("mapPublicLayers.nextPage")
         } else if coordinator.isComplete {
-            Text("mapPublicLayers.complete")
+            Self.label("mapPublicLayers.complete")
                 .cyText(.meta)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("mapPublicLayers.complete")

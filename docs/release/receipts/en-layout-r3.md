@@ -945,6 +945,16 @@ Merged `origin/ui/combined-r7` (44 files: reservation cancellation terms; mp-sta
 | # | MP page → native | Problem | Fix | Status |
 |---|---|---|---|---|
 | 264 | Friend location sharing (public profile / Settings row; no MP page, app-only, follows row 169) → `App/PersonalLocationShareView.swift` (`Resources/PersonalLocationShare.xcstrings`) | Picker, received-location rows and status lines still in engineering words: "Original sample (meter-level accuracy is not guaranteed)", "Representative coarse-area point, not the original location", "This observation is stale…", "Last-read snapshot, not live state.", "Refresh received snapshots", "Last read status: %@", "This foreground location was published. Updates continue only at the approved interval…" | 22 en values in plain words ("Exact location" / "Approximate area", "This location is out of date", "As of the last check; may not be live.", "Refresh", "Status: %@", "Seen: %@", "Your location was shared. It updates only while the app is open…"); `%@` unchanged. Consent texts still left for the owner / privacy lane (row 169). Only key-level pins (`tools/test_personal_location_share_checker_parser.py`; its one failure, missing `loadingEligibility` in an expected set, fails the same without this change → For other lanes). zh unchanged | Done |
+<<<<<<< HEAD
+=======
+
+### Run 95 (2026-11-29, hourly)
+Merged `origin/ui/combined-r7` (a0ed12c5c; mp-roam / mp-states receipt conflicts taken from combined). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("snapshot", "read", all-caps "CITY" in running text, coordinator 19:15 rule) on the player City page.
+
+| # | MP page → native | Problem | Fix | Status |
+|---|---|---|---|---|
+| 265 | Roam › City (`d2-city` / `e2-city`; MP order unchanged) → `App/CityPlayerView.swift:9-26` entries, `App/CityCurrentSnapshotView.swift`, `App/CityOrderedMapView.swift`; City sub-pages (`CityValue`, `CityTaskHistory`, `CityArrivalEvidence`, `CityNeutralTask`, `CityOnsiteTask` catalogs); in-game channel name | Entry rows "City map snapshot", "City map update", "City team participation", "City action budget"; map pages "Current read result; no navigation or game actions are provided.", "Re-reads the current area; no game action is submitted.", "Read again", "Points" (city spots, reads as score), "Snapshot expired"; all-caps CITY in running text: "CITY store visits", "My CITY task history", "CITY store check-in", "CITY quiz", "Join a CITY team first", "CITY team channel" | 22 en values: "City map", "Map updates", "Join a city team", "Actions left", "For viewing only. Navigation and game actions aren't available here.", "Reloads this area. Nothing is submitted.", "Reload", "Spots" / "No spots in this area" / "Spot details", "This map is out of date", "City store visits", "My city task history", "City store check-in", "City quiz", "Join a city team first", "City team channel" … zh unchanged (zh keeps CITY as written); no en pins | Done |
+>>>>>>> origin/ui/combined-r7
 
 ## Not done
 
