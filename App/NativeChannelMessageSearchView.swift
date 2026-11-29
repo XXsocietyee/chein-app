@@ -108,7 +108,7 @@ import SwiftUI
                     Label { Text("access.closed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "lock") }
                 }.listRowBackground(Color.clear)
             }
-            if model.loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             if model.failed {
                 Section {
                     ContentUnavailableView {

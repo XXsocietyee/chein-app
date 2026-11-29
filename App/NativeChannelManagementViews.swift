@@ -42,8 +42,8 @@ private func ncmChevron() -> some View {
 }
 
 private func ncmLoading() -> some View {
-    ProgressView { Text("cy.state.loading") }
-        .frame(maxWidth: .infinity)
+    CYSkeleton(variant: .row, label: "cy.state.loading")
+        .listRowBackground(Color.clear)
 }
 
 /// Optional destinations reuse the host's existing message consumer and original 8's Webhook UI.
