@@ -53,10 +53,16 @@ struct RoamHistoryMonthHead: View {
 /// RunCard date `8月9日 周六 · 晚上` (dateCard); the day part follows the record's hour in quarters.
 struct RoamRunCardDateText: View {
     let record: RoamHistoryRecord
+    var body: some View { RoamRunCardDateLine(date: record.recordedAt) }
+}
+
+/// MP `dateCard`: `M月D日 周X · 凌晨/上午/下午/晚上`, or 日期不可用.
+struct RoamRunCardDateLine: View {
+    let date: Date?
     private static let daypartKeys = ["roamSub.w208.history.daypart.0", "roamSub.w208.history.daypart.1",
                                       "roamSub.w208.history.daypart.2", "roamSub.w208.history.daypart.3"]
     var body: some View {
-        if let date = record.recordedAt {
+        if let date {
             let hour = Calendar.current.component(.hour, from: date)
             (Text(date, format: .dateTime.month().day().weekday(.abbreviated)) + Text(verbatim: " · ")
              + Text(LocalizedStringKey(Self.daypartKeys[min(3, max(0, hour / 6))])))
