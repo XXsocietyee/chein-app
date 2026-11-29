@@ -104,8 +104,12 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
     def test_fresh_form_section_order_matches_source(self):
         body = self.view.split("var body: some View {")[1].split("private var recoveredOrderSection")[0]
         fresh = body.split("} else {\n                        // Source order")[1].split(".scrollDismissesKeyboard")[0]
-        ordered(self, fresh, ("participantSection", "activitySection", "ticketSection",
+        ordered(self, fresh, ("participantSection", "activitySection",
                               "quoteSection", "waitlistSection", "confirmationSection"))
+        # MP baoming.wxml:142-209: one 费用明细 card led by the ticket row and 儿童年龄 (sweep 01:30: no stranded header).
+        quote = self.view.split("private var quoteSection: some View {")[1]
+        ordered(self, quote, ("Section {", "ticketSection", "childAgeRow", 'key: "registrationParity.orderAmount"'))
+        self.assertNotIn('t("票种", "Ticket")', self.view)
         self.assertLess(body.index("alreadyRegisteredSection"), body.index("if flow.hasRetainedIntent"))
         # Retained and pending outcomes still show the activity before their status sections.
         retained = body.split("if flow.hasRetainedIntent {")[1].split("} else if case .pending")[0]
