@@ -370017,6 +370017,304 @@
           }
         }
       }
+    },
+    "templateAuthor.relaxPick.timer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 more seconds at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时多给 30 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.typingTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 more seconds to type at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时打字多给 15 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shakeTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 more seconds for the ball at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时弹球多给 5 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.moreTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 more tries at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时多 2 次机会"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.unlimitedTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited tries at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时次数不限"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.quiet %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少坚持 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shout %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shout %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shout %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少喊 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.countdown %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wait %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wait %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少等 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.compassHold %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold steady %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold steady %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时对准后少稳 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shakeGoal %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fewer hit at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fewer hits at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少撞 %lld 次"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.reaction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "150 ms more reaction time at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时反应达标线放宽 150 毫秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.compassTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15° more direction tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时方向误差多放 15°"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.stopwatchTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double the stopwatch tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时停表误差放宽一倍"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.estimateTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double the guess tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时猜数字误差放宽一倍"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -325,6 +325,28 @@ public struct ProjectEditGapChapterExtrasSection: View {
         model.draft = draft
         model.changed()
     }
+    /// MP advanced-game-config.js `relaxChoices` `pick`: one sentence per preset (血量低时多给 30 秒 …),
+    /// not the field name plus the raw operation.
+    private func relaxPickLabel(_ option: TemplateLowHPPresetConfiguration.Option) -> Text {
+        let amount = Int(option.operation.dropFirst()) ?? 0
+        switch option.field {
+        case .timer: return Text("templateAuthor.relaxPick.timer")
+        case .typingTime: return Text("templateAuthor.relaxPick.typingTime")
+        case .shakeTime: return Text("templateAuthor.relaxPick.shakeTime")
+        case .sortAttempts, .pictureAttempts, .typingAttempts, .qaAttempts, .hiddenAttempts, .stopwatchAttempts:
+            if option.operation == "=0" { return Text("templateAuthor.relaxPick.unlimitedTries") }
+            return Text("templateAuthor.relaxPick.moreTries")
+        case .quiet: return Text("templateAuthor.relaxPick.quiet \(amount)")
+        case .shout: return Text("templateAuthor.relaxPick.shout \(amount)")
+        case .countdown: return Text("templateAuthor.relaxPick.countdown \(amount)")
+        case .compassHold: return Text("templateAuthor.relaxPick.compassHold \(amount)")
+        case .shakeGoal: return Text("templateAuthor.relaxPick.shakeGoal \(amount)")
+        case .reaction: return Text("templateAuthor.relaxPick.reaction")
+        case .compassTolerance: return Text("templateAuthor.relaxPick.compassTolerance")
+        case .stopwatchTolerance: return Text("templateAuthor.relaxPick.stopwatchTolerance")
+        case .estimateTolerance: return Text("templateAuthor.relaxPick.estimateTolerance")
+        }
+    }
     private var triggerableOutcomes: TemplateTriggerableOutcomes.Result { TemplateTriggerableOutcomes.extract(model.draft) }
     @ViewBuilder private func outcomeLabel(_ label: TemplateTriggerableOutcomes.Label) -> some View {
         switch label {
@@ -366,7 +388,7 @@ public struct ProjectEditGapChapterExtrasSection: View {
                     if !relaxConfiguration.selectedID.isEmpty {
                         Picker("templateAuthor.round4.relaxLevel", selection: relaxPick) {
                             ForEach(relaxConfiguration.options) { option in
-                                Text("\(Text(LocalizedStringKey(option.field.labelKey))) \(option.operation)").tag(option.id)
+                                relaxPickLabel(option).tag(option.id)
                             }
                         }
                         .accessibilityIdentifier("templateAuthor.relaxLevel")
