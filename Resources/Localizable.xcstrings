@@ -32688,6 +32688,23 @@
         }
       }
     },
+    "club.refund.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款没有完成"
+          }
+        }
+      }
+    },
     "club.refund.title": {
       "localizations": {
         "en": {
@@ -32700,6 +32717,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "清退退款"
+          }
+        }
+      }
+    },
+    "club.refund.unknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund result pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款结果待确认"
           }
         }
       }
@@ -320811,6 +320845,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "勋章没有创建"
+          }
+        }
+      }
+    },
+    "clubR8b.badges.createUnknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creation result not confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建结果未确认"
           }
         }
       }
