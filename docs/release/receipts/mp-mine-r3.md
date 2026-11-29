@@ -1088,3 +1088,18 @@ Pages without a row: every `pages/member*`, `subpackageMember/*`, `pages/shezhi*
 OWNER GOAL P0/P1 scan of the Me files (`App/Account*`, `Profile*`, `Member*`, `PassM*`, `Settings*`, `Coupon*`, `Invoice*`): no `Text("—" / "?" / TODO / Synthetic)` reaches Release. The two English notices (`ProfileEditFixtureSupport.swift:39`, `ProfileParticipationScheduleFixture.swift:24`) are inside `#if DEBUG` UI-test hosts, pinned by `Tests/AppUITests/Profile*FlowTests.swift`, and not in the mp-mine sweep fixtures, so they stay. The empty `Button(role: .cancel) {}` at `MemberAreaPopupSurfaces.swift:30` and `SettingsPrivacyLocationView.swift:322` are dialog cancel actions (the system dismisses them), so they aren't dead controls.
 
 Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
+
+## Continue 76 (11-29, hourly run): k60-states batch 5 hand-off rows (friends), A half
+
+Merged `origin/ui/combined-r7` (already up to date). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. B lane `1c06b2a9e` closed batch 4 B half (#129 orient score, #130 report detail, #131 coupons): **done (B lane)**. New input: `k60-states-r3.md` batch 5 (`29b08899b`) hands 8 rows `→ mine`: #141–#146, #164, #165. Split at run start (15:45 rule): **A half = #141 friends home, #142 friend directory, #143 friend picker, #144 pending removal; B half = #145 friend metadata, #146 progress card, #164 follow list (F11 + catalog keys), #165 ticket pass sheet** (→ `mp/r3-mine-b`).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #141 好友 home | Me → 好友 | `App/NativeFriendHomeView.swift` | B | **Fixed.** First read (no friend / incoming / outgoing rows) → `CYSkeleton(variant: .row, label: "cloud31.loading.friends")`, id `friend.loading` kept, clear row; a re-read above kept rows stays the inline busy spinner (P10). The issue `ContentUnavailableView` gets the one action 重试 / Retry (`action.retry` via the kit `CYStateActionButton(style: .primary)`, large prominent, disabled while busy, id `friend.retry`) → `flow.load()`. (k60 named `cy.state.retry`, which isn't in the catalog; `action.retry` has en + zh-Hans.) |
+| #142 好友目录 | Me → 好友 → 目录 | `App/NativeFriendDirectoryView.swift:56` | B | **Fixed.** First read (`items.isEmpty`) → `CYSkeleton(.row)`, id kept, clear row; re-read and the detail busy (`:309`) stay inline. |
+| #143 选择好友 | picker sheet | `App/NativeFriendPickerView.swift:28` | B | **Fixed.** `busy && visible.isEmpty` → `CYSkeleton(.row, label: "cy.state.loading")`, clear row. |
+| #144 待处理删除 | Me → 好友 → 待处理删除 | `App/NativeFriendRemovalView.swift:33` | C | **Fixed.** First read (no relationship and no target row) → `CYSkeleton(.formSection)`, id `friendRemoval.loading` kept; busy while the target is shown (remove / recover) stays the inline spinner (P10). `:51` 没有待处理 stays (k60 ⚠ accepted: back is the nav back). |
+
+No test or contract check pins these spinners or ids (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `ContentUnavailableView { } actions: { }` is the system init; the new branches are plain `if / else` inside existing `Section` / `Form` bodies; no untyped closures added.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try flagged `state action size` on the new Retry; switched to the kit `CYStateActionButton`), contract ratchet 46 failing / baseline 46 / **new 0**. A half of batch 5 done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

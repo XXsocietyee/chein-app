@@ -26,7 +26,8 @@ import SwiftUI
             CYFormSearchRow(prompt: Text("d7.friendPicker.search"), text: $search, identifier: "d7.friendPicker.search")
                 .disabled(flow.busy)
             if flow.busy && visible.isEmpty {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
             }
             ForEach(visible) { row in
                 let name = shownName(row)
