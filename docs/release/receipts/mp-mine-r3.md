@@ -1078,3 +1078,13 @@ Merged `origin/ui/combined-r7` (already up to date). Brief: no new mp-mine coord
 Note for the coordinator: the batch 4 "Still open" list (#41, #42, #44, #62, #63, #65, #84 `:120`, #88, #89, #91, #95, #101) was checked against `ui/combined-r7`, which does not contain `0ed2ae786` / `bb9e0320e` yet; on `mp/r3-mine` + `mp/r3-mine-b` all of them are skeletons. Merging both branches closes them.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 4 done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 75 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `2d1841c71`); `origin/ui/combined-r7` has nothing new (already merged). Brief tip is still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row, latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `da287f72f`) has no `→ mine` row after batch 4; batch 4 B half (#129 orient score, #130 report detail, #131 coupons) belongs to `mp/r3-mine-b` (tip `bb9e0320e`, not done there yet, so not marked here).
+
+Pages without a row: every `pages/member*`, `subpackageMember/*`, `pages/shezhi*`, `gerenziliao`, `address*`, `agreement`, `privacy`, `deregister` spec in `docs/mp-pages/` has a row under its short path (K50 continue 63/64, k60 rows, structure rows 27–75); K50 rows 16–30 belong to the B half.
+
+OWNER GOAL P0/P1 scan of the Me files (`App/Account*`, `Profile*`, `Member*`, `PassM*`, `Settings*`, `Coupon*`, `Invoice*`): no `Text("—" / "?" / TODO / Synthetic)` reaches Release. The two English notices (`ProfileEditFixtureSupport.swift:39`, `ProfileParticipationScheduleFixture.swift:24`) are inside `#if DEBUG` UI-test hosts, pinned by `Tests/AppUITests/Profile*FlowTests.swift`, and not in the mp-mine sweep fixtures, so they stay. The empty `Button(role: .cancel) {}` at `MemberAreaPopupSurfaces.swift:30` and `SettingsPrivacyLocationView.swift:322` are dialog cancel actions (the system dismisses them), so they aren't dead controls.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
