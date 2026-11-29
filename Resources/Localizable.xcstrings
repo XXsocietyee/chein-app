@@ -368596,7 +368596,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Max characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
@@ -368885,7 +368885,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tries limit (1–10)"
+            "value": "Attempt limit (1–10)"
           }
         },
         "zh-Hans": {
@@ -369378,7 +369378,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
