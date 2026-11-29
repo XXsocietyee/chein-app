@@ -1166,3 +1166,7 @@ Merged `origin/ui/combined-r7` (`452279df3`, already up to date). Brief tip stil
 Compile check: `CYSkeleton(variant:label:)` / `(variant:labelText:)` match `App/DesignSystem/CYSkeleton.swift:25,33`; `CYInlineError(text:retryTitle:retryText:retryIdentifier:onRetry:)` matches `CYSharedStates.swift:146` (trailing `() -> Void`); the new `else if` is inside the existing `Section` body. No untyped closures, no `//` before a closing brace.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 8 done; still waiting: #209 (B half); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 83 (11-29, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `e4a4f5766`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8 (its mp-mine findings, incl. the 02:15 ticket date, are fixed above). `k60-states-r3.md` tip still `04d24f0fd` (batch 8): the A half (#247–#250) is done; #252, #264, #267 are the B half (`mp-mine-b`, tip `1ef1b9752`). Still waiting: #209 (B half); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change, gates not re-run. **Half done.**
