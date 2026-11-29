@@ -166,6 +166,8 @@ extension AppSession {
         var payload: [String: String] = [:]
         for key in Self.routeKeys { if let value = content.userInfo[key] as? String { payload[key] = value } }
         let title = content.title, body = content.body, routePayload = payload
+        // mp-nav r3: a City protection notice shown as an island while the app is open opens its place too, like a tap.
+        let territoryId = (content.userInfo[CityNotifications.territoryKey] as? String) ?? ""
         Task { @MainActor in
             // G-021: an IM / channel push while the app is open tells an open conversation to read its newer page
             // (the same guarded read as pull to refresh; nothing reads when no conversation is on screen).
@@ -174,10 +176,18 @@ extension AppSession {
             }
             // G-027 (design P1): flag off, the system banner shows instead of the push being dropped while open.
             guard IslandCenter.isEnabled else { completionHandler([.banner, .list, .sound, .badge]); return }
-            IslandPushPresenter.present(title: title, body: body, payload: routePayload) { MPNotificationTapRouter.shared.route(routePayload) }
+            IslandPushPresenter.present(title: title, body: body, payload: routePayload) {
+                MPNotificationTapRouter.shared.openTapped(routePayload, territoryId: territoryId)
+            }
             // Kept in Notification Center; the island replaces the banner and sound while the app is open.
             completionHandler([.list, .badge])
         }
+    }
+
+    /// An island tap: the named City place first (its property sheet, no shield step), then the page route.
+    func openTapped(_ payload: [String: String], territoryId: String) {
+        if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: false) }
+        route(payload)
     }
 
     /// Opens a reviewed mini-program page path the same way a notification tap does (island actions use it).
