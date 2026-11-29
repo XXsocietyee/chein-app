@@ -12,9 +12,8 @@ import SwiftUI
                 CYHeroHeader("cityNeutralResult.title", subtitle: "cityNeutralResult.boundary", tableName: table)
                 CYNoteBanner(text: keyed(controller.messageKey), symbol: controller.busy ? "hourglass" : "info.circle")
                 if controller.busy {
-                    CYSkeleton()
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: ChannelCopy.text("加载中", "Loading", locale: locale)))
+                    CYSkeleton(variant: .detail, label: "cy.state.loading")
+                        .accessibilityIdentifier("cityNeutral.result.loading")
                 }
                 if controller.current, scenePhase == .active {
                     CYFactRow(label: Text("cityNeutralResult.request", tableName: table), value: cloud06Shown(controller.requestID.uuidString))

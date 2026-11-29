@@ -207,7 +207,7 @@ struct ClubManagementView: View {
         }()
         Form {
             // X1 (parity r2): inline bar title, no hero in the content.
-            if loading { ProgressView().accessibilityIdentifier("club.management.detail.loading").accessibilityLabel(Text("club.management.loading")) }
+            if loading && snapshot == nil { CYSkeleton(variant: .row, label: "club.management.loading").listRowBackground(Color.clear).accessibilityIdentifier("club.management.detail.loading") }
             status
             if contextMatches, access.identity == identity, let snapshot {
                 switch selected {

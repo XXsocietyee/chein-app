@@ -261,7 +261,7 @@ import UIKit
             }.accessibilityIdentifier("club.occurrences.toggle.\(scope.seriesID ?? 0)")
             if expanded {
                 Text("club.occurrences.scopeNote").cyText(.bodyCompact).foregroundStyle(.secondary)
-                if model.loading { ProgressView("club.loading").accessibilityIdentifier("club.occurrences.loading") }
+                if model.loading { CYSkeleton(variant: .row, label: "club.loading").accessibilityIdentifier("club.occurrences.loading") }
                 if let failure = model.failure { Text(LocalizedStringKey(failure.localizationKey)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("club.occurrences.error") }
                 if let value = model.accepted(expected, access: access), sourceIsCurrent() {
                     if value.rows.isEmpty { Text("clubOpsEvent.occurrences.empty", tableName: "ClubOpsEvent").accessibilityIdentifier("club.occurrences.empty") }

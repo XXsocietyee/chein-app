@@ -793,6 +793,14 @@ Fetched; checked out `origin/mp/r3-activity` (283c693b5) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #422: 取消活动并退款 host cancel (`pages/activity/detail`, `scene-play-activity-detail` + `danger-actions.js`) | `App/ActivityHostCancelView.swift` | host-management entry → loading → blocked / count unknown + 重新检查 → 操作影响 → 取消原因 + validation → confirm dialog → 活动已取消 ✓ (unchanged) | Every fixed inline `c.t(zh, en)` / `PlayAreaPopupCopy.text` pair (26 strings, section + sheet + alert) now comes from `Localizable` `activity.hostCancel.*` through one `s(key)` helper per view; Done / Close / Retry reuse `action.done` / `action.close` / `action.retry`. Same words in both languages (fragment `docs/port/strings/mp-activity-r3-hostcancel.json`). The two count-interpolated lines keep `c.tr` / `PlayAreaPopupCopy.text`, which already pluralize the English count. Level C; unbuilt here |
 
+## Ninety-third session (11-29 half-hourly, k60-states #444 and the F21 swap for #413)
+Fetched; checked out `origin/mp/r3-activity` (c24a998ae, already contains `origin/ui/combined-r7`). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 / 15:00 notes are for k60 Core tests). `k60-states-r3.md` batch 14 (6525f9095) hands #444 to activity and lists #413 as an F21 one-line swap; neither is in the A or B receipt, so A takes both. `App/DesignSystem/CYSignInRequiredState.swift` is taken verbatim from `origin/mp/r3-k60-states` (identical file, merges clean) so the swap compiles before that branch lands.
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| k60-states #444: 自由探索套票读取 (`subpackagePass` free-explore bundle read entry), account changed | `App/FreeExploreBundleReadEntry.swift` | stale → bundle page → loading → legacy → error + 恢复 ✓ (unchanged) | The `.stale` pushed page was a `CYEmptyState` with no action (dead end); now F11 `RouteUnavailableState(identifier: "freeExploreBundle.read.stale", title: Text("stale", tableName: "FreeExploreBundleLaunch"))`, same words plus 返回 / Back. Level C; unbuilt here |
+| k60-states #413 / F21: 卡券申诉 (`subpackagePass` appeal) `.loginRequired` | `App/BundleAppealView.swift` | sections unchanged ✓ | The private `CYStateLayout` + `Cloud03Note` fallback is now the shared `CYSignInRequiredState(identifier: "bundleAppeal.signIn", title: …"bundle.appeal.signIn")`: same words, 登录 opens the root sheet over the page, else the 我的 tab, else no button (the old fallback was a note with no way forward). Action id is now `bundleAppeal.signIn.action`. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -848,6 +856,7 @@ Fetched; checked out `origin/mp/r3-activity` (283c693b5) and merged `origin/ui/c
 - Fifty-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop + `CooperationFlowEditors` contract suites OK (145 tests)
 - Fifty-eighth session, second item: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Sixty-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · 14 square contract suites OK
+- Ninety-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-eighth session (00:3x run, receipt title): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_coop_invite_index_page_ready` OK
 - Fifty-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
