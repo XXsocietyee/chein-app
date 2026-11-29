@@ -1132,7 +1132,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Foreground unread counts could not be loaded. Refresh to try again; existing messages are not cleared."
+            "value": "Couldn't load unread counts. Refresh to try again; your messages are still here."
           }
         }
       }
