@@ -19,12 +19,17 @@ import SwiftUI
     private let table = "FreeExploreBundleLaunch"
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
     private func chapterName(_ id: FreeExploreLaunchID) -> String? { model.catalog?.items.first(where: { $0.chapterId == id })?.name }
-    /// MKT-7-7: the review sheet names the chapter and the store; ids stay off screen ("—" when unknown).
-    private func unitName(_ id: FreeExploreLaunchID) -> String {
-        model.order?.bundle?.units.first(where: { $0.id == id }).flatMap { chapterName($0.chapterId) } ?? "—"
+    /// MKT-7-7: the review sheet names the chapter and the store; ids stay off screen and an unknown row is hidden
+    /// (no "—" shown as data).
+    private func unitName(_ id: FreeExploreLaunchID) -> String? {
+        model.order?.bundle?.units.first(where: { $0.id == id }).flatMap { chapterName($0.chapterId) }.flatMap(Self.shown)
     }
-    private func storeName(_ id: FreeExploreLaunchID) -> String {
-        model.catalog?.items.lazy.flatMap(\.stores).first(where: { $0.offerId == id })?.merchantName ?? "—"
+    private func storeName(_ id: FreeExploreLaunchID) -> String? {
+        model.catalog?.items.lazy.flatMap(\.stores).first(where: { $0.offerId == id })?.merchantName.flatMap(Self.shown)
+    }
+    static func shown(_ raw: String) -> String? {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty ? nil : value
     }
     /// MP `featureOff`: the read failed with `businessCode == "BUNDLE_LEDGER_OFF"` (free-explore/index.js:97).
     private var ledgerOff: Bool {
@@ -107,9 +112,15 @@ import SwiftUI
                 Form {
                     Section {
                         text("notice")
-                        LabeledContent { Text(verbatim: model.order?.registrationNo ?? "—").monospacedDigit() } label: { text("order") }
-                        LabeledContent { Text(verbatim: unitName(review.command.unitId)) } label: { text("unit") }
-                        LabeledContent { Text(verbatim: storeName(review.command.offerId)) } label: { text("offer") }
+                        if let number = model.order?.registrationNo.flatMap(Self.shown) {
+                            LabeledContent { Text(verbatim: number).monospacedDigit() } label: { text("order") }
+                        }
+                        if let unit = unitName(review.command.unitId) {
+                            LabeledContent { Text(verbatim: unit) } label: { text("unit") }
+                        }
+                        if let store = storeName(review.command.offerId) {
+                            LabeledContent { Text(verbatim: store) } label: { text("offer") }
+                        }
                         LabeledContent {
                             Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .date)
                             Text(Date(timeIntervalSince1970: Double(review.command.startAt) / 1_000), style: .time)
