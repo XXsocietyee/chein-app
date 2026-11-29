@@ -151,7 +151,7 @@ enum ClubOwnerStageNow {
             if !scope.canRead || model.phase == .denied {
                 ContentUnavailableView {
                     Label { Text("club.leadProgress.ownerRequired").accessibilityIdentifier("club.leadProgress.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                }
+                }.listRowBackground(Color.clear)
             }
             else {
                 if model.phase == .loading {
@@ -162,7 +162,7 @@ enum ClubOwnerStageNow {
                 if model.phase == .failed {
                     ContentUnavailableView {
                         Label { Text("club.leadProgress.failed").accessibilityIdentifier("club.leadProgress.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 if let snapshot = model.accepted(scope, clubReader: clubReader, reader: reader, access: access, projects: projects) {
                     Section {

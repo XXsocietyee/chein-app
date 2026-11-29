@@ -308,7 +308,7 @@ struct InvoiceLaunchApplyGroup: Identifiable {
                 if (model.overview?.titles ?? []).isEmpty {
                     ContentUnavailableView {
                         Label { Text("noTitles", tableName: "InvoiceLaunchUI") } icon: { Image(systemName: "tray") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 Section {
                     ForEach(model.overview?.titles ?? [], id: \.id) { candidate in

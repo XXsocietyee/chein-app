@@ -24,6 +24,7 @@ final class RoamOfficialTasksFlowTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Official event details"].waitForExistence(timeout: 5))
         XCTAssertTrue(element("official.detail.content", app).exists)
         XCTAssertFalse(app.buttons["Sign up"].exists)
+        XCTAssertFalse(app.buttons["Register"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         select("Upcoming", app); XCTAssertTrue(app.buttons["roam.tasks.event.72"].waitForExistence(timeout: 5))

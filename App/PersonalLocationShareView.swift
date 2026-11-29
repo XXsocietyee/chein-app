@@ -140,7 +140,7 @@ import SwiftUI
                 currentReadStatus(coordinator.receivedReadState)
                 Button(localized("personalLocationShare.refreshReceived")) { Task { await coordinator.refreshReceived() } }
                     .disabled(coordinator.receivedReadState == .loading)
-                if coordinator.visibleLocations.isEmpty { ContentUnavailableView(localized("personalLocationShare.emptyLocations"), systemImage: "location") }
+                if coordinator.visibleLocations.isEmpty { ContentUnavailableView(localized("personalLocationShare.emptyLocations"), systemImage: "location").listRowBackground(Color.clear) }
                 ForEach(coordinator.visibleLocations) { item in
                     VStack(alignment: .leading) {
                         Text(localized("personalLocationShare.owner", String(item.grant.ownerId))).cyText(.cardTitle)

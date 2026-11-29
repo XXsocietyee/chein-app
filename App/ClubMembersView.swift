@@ -95,7 +95,7 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
                         }
                     } description: {
                         Text(directory.isReportedListUnavailable ? LocalizedStringKey("club.membersUnavailableHint") : LocalizedStringKey("club.emptyMembersHint"))
-                    }
+                    }.listRowBackground(Color.clear)
                 } else {
                     Section {
                         // Figma 223:3698: 邀请成员 is the first row. Clubs have no invite link yet, so it shares a

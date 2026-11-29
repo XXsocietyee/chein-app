@@ -33,10 +33,10 @@ struct TopicSessionSelectionView: View {
                 switch resolution {
                 case .missingData:
                     ContentUnavailableView { Label("topic.sessionSelection.missingData", systemImage: "calendar.badge.exclamationmark") }
-                        .accessibilityIdentifier("topic.sessionSelection.missingData")
+                        .accessibilityIdentifier("topic.sessionSelection.missingData").listRowBackground(Color.clear)
                 case .empty:
                     ContentUnavailableView { Label("topic.sessionSelection.empty", systemImage: "calendar") }
-                        .accessibilityIdentifier("topic.sessionSelection.empty")
+                        .accessibilityIdentifier("topic.sessionSelection.empty").listRowBackground(Color.clear)
                 case .destinationUnavailable(let activities):
                     Text("topic.sessionSelection.destinationUnavailable")
                         .accessibilityIdentifier("topic.sessionSelection.destinationUnavailable")

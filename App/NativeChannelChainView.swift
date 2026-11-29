@@ -38,7 +38,7 @@ import SwiftUI
     private var available: Bool { current() && scene == .active }
     var body: some View {
         Form {
-            if !flow.isCurrent { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number") }
+            if !flow.isCurrent { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number").listRowBackground(Color.clear) }
             else {
                 status
                 // A confirmed original receipt survives a separate current-roster read failure.
@@ -59,7 +59,7 @@ import SwiftUI
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                             .buttonStyle(.bordered)
                     }.controlSize(.large)
-                    .disabled(!flow.service.canRead || flow.review != nil)
+                    .disabled(!flow.service.canRead || flow.review != nil).listRowBackground(Color.clear)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {
                     createSection
                 }

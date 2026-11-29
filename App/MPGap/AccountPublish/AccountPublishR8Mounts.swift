@@ -724,13 +724,16 @@ enum ProjectEditLook {
 @MainActor final class ActivityPublishOrganizerRead: ObservableObject {
     @Published private(set) var failed = false
     @Published private(set) var loading = false
+    /// mp-r3-publish K50: MP activity step 3 lists the organizer first in 合作者 (avatar · nickname · 主理人).
+    @Published private(set) var owner: AccountPublishMPContract.PublishOwner?
 
     func load() async {
         guard AccountPublishContractLane.isInstalled, !loading else { return }
         loading = true
         defer { loading = false }
         guard let (data, status) = try? await AccountPublishContractLane.userInfo(), (200..<300).contains(status),
-              AccountPublishMPContract.activityOwner(from: data) != nil else { failed = true; return }
+              let found = AccountPublishMPContract.activityOwner(from: data) else { failed = true; return }
+        owner = found
         failed = false
     }
 }
@@ -835,11 +838,11 @@ enum ProjectEditLook {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.identityPicker.loading")
             case .signedOut:
-                ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle")
+                ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle").listRowBackground(Color.clear)
             case .denied:
                 ContentUnavailableView {
                     Label { Text(verbatim: SettingsAccountProfileClient.deniedCopy) } icon: { Image(systemName: "lock") }
-                }
+                }.listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {
                     Label("fixr8.settings.identityPicker.failed", systemImage: "exclamationmark.triangle")
@@ -847,13 +850,13 @@ enum ProjectEditLook {
                     Button("重试") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("settings.identityPicker.retry")
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             case .ready:
                 if let profile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
                     SettingsIdentityApplicationEntries(session: session, profile: profile)
                         .environment(\.settingsTileTint, SettingsTint.orange)
                 } else {
-                    ContentUnavailableView("fixr8.settings.identityPicker.none", systemImage: "checkmark.seal")
+                    ContentUnavailableView("fixr8.settings.identityPicker.none", systemImage: "checkmark.seal").listRowBackground(Color.clear)
                 }
             }
         }

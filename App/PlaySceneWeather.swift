@@ -125,7 +125,7 @@ private struct PlayWeatherEventsSheet: View {
                 if let snapshot, !snapshot.events.isEmpty {
                     PlayWeatherEventsSection(snapshot: snapshot)
                 } else {
-                    ContentUnavailableView(LocalizedStringKey("weather.events.empty"), systemImage: "cloud.sun")
+                    ContentUnavailableView(LocalizedStringKey("weather.events.empty"), systemImage: "cloud.sun").listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)
