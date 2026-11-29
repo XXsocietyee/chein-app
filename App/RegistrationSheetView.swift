@@ -482,11 +482,12 @@ struct RegistrationSheetView: View {
         return RegistrationUIMoney.display(price, locale: locale, currencyCode: RegistrationUIMoney.yuanCurrencyCode)
             ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
+    /// Confirm-dialog amount. The quoted amount is shown even while online payment is closed (the block reason says
+    /// so); an unknown amount reads 价格待定, never a bare dash (coordinator 01:50, OWNER GOAL 03:45 P0).
     private func gatedPayAmount(_ amount: Decimal?) -> String {
-        guard let amount else { return "—" }
-        if amount > .zero, !paymentsOpen { return "—" }
+        guard let amount else { return appLocalized("registration.sheet.priceTBC", locale: locale) }
         if amount == .zero { return appLocalized("registration.sheet.free", locale: locale) }
-        return RegistrationUIMoney.display(amount, locale: locale) ?? "—"
+        return RegistrationUIMoney.display(amount, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)
     }
     /// R10-PC-C-N8: confirm, 本单不可退 and 退出候补 are system dialogs (MP uses `wx.showModal`, a native alert).
     private var systemDialogs: some View {
@@ -1294,8 +1295,6 @@ private struct RegistrationPickerRow: View {
 
 private struct RegistrationAmountRow: View {
     @Environment(\.locale) private var locale
-    @Environment(\.registrationHidesFixtureNotice) private var hidesFixtureNotice
-    private var paymentsOpen: Bool { PlayAreaPopupCopy.paymentsOpen || hidesFixtureNotice }
     let key: String
     let amount: Decimal?
     var deduction = false
@@ -1308,15 +1307,17 @@ private struct RegistrationAmountRow: View {
         LabeledContent {
             if listedPrice {
                 Text(verbatim: listedText).monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
-            } else if let amount, amount > .zero, !paymentsOpen {
-                Text(verbatim: "—").foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
             } else if let text = RegistrationUIMoney.display(amount, locale: locale, currencyCode: currencyCode) {
                 VStack(alignment: .trailing, spacing: 2) {
                     Text(verbatim: deduction && amount != .zero ? "−\(text)" : text)
                         .monospacedDigit().foregroundStyle(CYColor.textPrimary).accessibilityIdentifier(key + ".amount")
                     if currencyCode == nil { Text("registration.form.currencyUnknown").cyText(.meta).foregroundStyle(.primary) }
                 }
-            } else { Text(verbatim: "—").foregroundStyle(Color.primary).accessibilityIdentifier(key + ".amount") }
+            } else {
+                // Unknown amount: 价格待定, never a bare dash. Paid amounts stay visible while online payment is closed;
+                // the sheet's block reason (registration.sheet.block.paymentRequired) says why paying is unavailable.
+                Text("registration.sheet.priceTBC").foregroundStyle(CYColor.textSecondary).accessibilityIdentifier(key + ".amount")
+            }
         } label: {
             if let verbatimLabel { Text(verbatim: verbatimLabel) } else { Text(LocalizedStringKey(key)) }
         }

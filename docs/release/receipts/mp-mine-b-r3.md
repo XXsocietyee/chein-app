@@ -358,3 +358,10 @@ Merged `origin/mp/r3-mine` (A continue 98, `157c9bdfa`, fast-forward). Brief tip
 Compile check: `CYLoadMoreRow(_:isLoading:action:)` matches `App/DesignSystem/CYLoadMoreRow.swift:12` (same call as `SettingsPostGovernanceView`, continue 98); `model.state.isLoadingMore` is already read in this body. UI test helper `scrollUntil(_:file:line:)` mirrors the file's `reveal(_:file:line:)` signature; `for … where !element.exists { app.swipeUp() }` is the existing loop shape in `FavoritesEndOfListFlowTests`. No `//` before a closing brace. Contract checks `test_account_collection_structure`, `test_pkg03_favorites_closure`, `test_mylike_page_ready`, `test_profile_favorite_removal`, `test_profile_reload_discard`: 55 OK (same as before the change). Needs a simulator run of the three UI tests (no Xcode in the cloud).
 
 Gates: generate_project no change, check_scaffold ran clean, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS (manual paging 17 → 15). **Half done** (B half: row 4 done; row 3 P2-5c stays blocked on backend + legal). Done (B lane) for the A receipt: the continue 98 收藏 load-more row.
+<<<<<<< HEAD
+=======
+
+## Run 30 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 100, `0f8707360`; clean). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `a6bb80a04` (batch 16, no `→ mine` row; #420 / #460 / #477 closed). Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Continue 99 / 100 rows are A's and done. Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**
+>>>>>>> origin/ui/combined-r7

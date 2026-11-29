@@ -284,7 +284,7 @@ struct PlayHUDBar<Team: View>: View {
 /// (`SessionBackgroundLocationTracker`), read every two seconds; nothing new is requested.
 @MainActor enum PlayHUDReading {
     static func nextStop(node: PlayNode, snapshot: PlaySnapshot, elapsedSeconds: Int, heading: Double?,
-                         fix: CLLocation?, chinese: Bool = false) -> PlayHUDNextStop {
+                         fix: CLLocation?, chinese: Bool = false, unnamed: String = "—") -> PlayHUDNextStop {
         var distance: Double?
         var bearing: Double?
         if let lat = node.latitude, let lng = node.longitude, lat.isFinite, lng.isFinite, let here = gcj02(fix) {
@@ -295,7 +295,7 @@ struct PlayHUDBar<Team: View>: View {
         let clues: (done: Int, total: Int)? = summary.completed.flatMap { done in summary.total.map { (done, $0) } }
         let name = node.name?.trimmingCharacters(in: .whitespacesAndNewlines)
         return PlayHUDNextStop(
-            name: (name?.isEmpty == false ? name : nil) ?? "—",
+            name: (name?.isEmpty == false ? name : nil) ?? unnamed,
             distanceText: distance.map { PlayHUDGeometry.distanceText($0, chinese: chinese) },
             arrowDegrees: zip2(bearing, heading).map { pair in PlayHUDGeometry.steppedRotation(bearing: pair.0, heading: pair.1) },
             // PLAY-5: the run header already shows the dataXL clock; one timer on screen.
@@ -337,7 +337,8 @@ struct PlayHUDBar<Team: View>: View {
             let stop = PlayHUDReading.nextStop(node: node, snapshot: snapshot, elapsedSeconds: elapsedSeconds,
                                                heading: heading.heading,
                                                fix: SessionBackgroundLocationTracker.shared.freshFix(maxAge: 10),
-                                               chinese: locale.language.languageCode?.identifier == "zh")
+                                               chinese: locale.language.languageCode?.identifier == "zh",
+                                               unnamed: appLocalized("playRoute.unnamedStop", locale: locale))
             VStack(spacing: CYSpacing.md) {
                 Button(action: onOpenStop) { PlayHUDNextStopCard(stop: stop) }
                     .buttonStyle(.cyPressable)

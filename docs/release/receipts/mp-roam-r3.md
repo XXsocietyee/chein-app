@@ -1134,6 +1134,15 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For mp-activity-b (owner of `TeamOrientBoardView`): the ranking row falls back to `#<teamID>` when `teamName` is empty (`App/TeamOrientBoardView.swift` ranking `ForEach`); use `Text("team.untitled")` instead.
 - No Swift build here; integrator compiles.
 
+<<<<<<< HEAD
+=======
+## Round 3 continue (107) — 地盘 status chip showed the raw server word (OWNER GOAL P1)
+
+- Base `origin/mp/r3-roam` (16f52ed45) + merged `ui/combined-r7` (124d6de5b, clean). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. Every MP page in the area already has a row; re-scan for player-visible internals.
+- | `pages/roam/index` → 地盘 (`App/RoamTerritoryView.swift`, nearby spaces + 我的领地) | The nearby row's first chip was `item.status` verbatim (`AVAILABLE` / `HELD` / `PROTECTED`, the server enum, Core tests `RoamTerritoryTests`, `K60CityTerritoryContractTests`), English capitals in the Chinese UI; 我的领地 showed the same raw word in its 状态 row. | **Fixed (P1):** new `statusLabel(_:claimed:isProtected:)` reads the word through Core `CityPropertyStatus` (same enum as the city board): 可占领 / Open to claim, 已被占领 / Claimed, 保护中 / Protected, 商户暂停 / Paused by the venue, 因安全原因关闭 / Closed for safety; an unknown word falls back to the row's own `isProtected` / `claimed` flags (我的领地: claimed, protected while `protectedUntilMillis` is ahead). VoiceOver label uses the same text. File's `copy(zh, en)` pattern, no new catalog keys. **done** |
+- No Swift build here; integrator compiles.
+
+>>>>>>> origin/ui/combined-r7
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
