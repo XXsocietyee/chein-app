@@ -38,8 +38,9 @@ import QuestifyCore
                 createSection
                 if store.state == .loading {
                     Section {
-                        ProgressView { Text("cy.state.loading") }
-                            .frame(maxWidth: .infinity)
+                        // k60-states 258 (B half): the picker's first read is the form skeleton (P42), same words.
+                        CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
                     }
                 } else if store.state == .failed {
                     Section {
