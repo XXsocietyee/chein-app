@@ -70,8 +70,8 @@ import UIKit
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityIdentifier("homeFeed.configurationUnavailable")
             } else if !model.matches(reader) {
-                ProgressView("homeFeed.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // k60-states → home (P42): the first read shows the page's own shapes under the live title, not a spinner.
+                HomeFeedPageSkeleton()
             } else {
                 // P-019: a system List of sections and shelves (App Store / Music browse), not a scroll view of cards.
                 // Reading order is the List order; each section owns its title, so VoiceOver's rotor lists them.
@@ -179,7 +179,8 @@ import UIKit
                             .listRowInsets(EdgeInsets())
                     }
                 } else if model.loading {
-                    ProgressView("homeFeed.loading").frame(maxWidth: .infinity, minHeight: 88)
+                    HomeFeedRailSkeleton()
+                        .listRowInsets(EdgeInsets())
                 }
                 // Mini-program `正在更新…` line while a loaded rail refreshes.
                 if model.loading, let items, !items.isEmpty, !failed, section != .recommended {
@@ -1061,6 +1062,67 @@ enum HomeFeedMoney {
     static func display(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
         return LocaleDisplay.money(value, currencyCode: currencyCode, locale: locale)
+    }
+}
+
+/// mp-home r3 (k60-states → home, P42): the whole-page first read draws the MP order as redacted shapes (banner,
+/// greeting line, a rail title + two shelf cards, then the stream cards) instead of a centred spinner. One VoiceOver
+/// element reads 正在加载… / Loading…; nothing shimmers (Reduce Motion safe).
+struct HomeFeedPageSkeleton: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                    .fill(.fill.tertiary)
+                    .aspectRatio(4.0 / 3.0, contentMode: .fit)
+                Text(verbatim: "Placeholder greeting and city")
+                    .font(.headline)
+                Text(verbatim: "Placeholder rail title")
+                    .font(.title3.weight(.semibold))
+                HomeFeedRailSkeleton()
+                HomeFeedStreamSkeleton()
+            }
+            .padding(.horizontal, CYSpacing.lg)
+            .padding(.vertical, CYSpacing.md)
+        }
+        .scrollDisabled(true)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("homeFeed.loading")
+    }
+}
+
+/// mp-home r3 (k60-states → home, P42): a rail's first load shows two redacted shelf cards (cover, title, fact line)
+/// at the shelf width, in place of a spinner row. Labelled 正在加载… for VoiceOver.
+struct HomeFeedRailSkeleton: View {
+    @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    var body: some View {
+        HStack(alignment: .top, spacing: CYSpacing.md) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                    RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: 146)
+                    Text(verbatim: "Placeholder card title")
+                        .font(.subheadline.weight(.semibold))
+                    Text(verbatim: "Placeholder place")
+                        .font(.footnote)
+                }
+                .frame(width: shelfWidth, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, CYSpacing.lg)
+        .padding(.vertical, CYSpacing.sm)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .clipped()
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 
