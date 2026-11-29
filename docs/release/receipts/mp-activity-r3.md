@@ -588,6 +588,7 @@ Merged `origin/ui/combined-r7` (9b850ac7f, clean). Latest sweep d70797fe2 (01:51
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Sixty-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop parity + chrome domain suites OK (11 tests)
 - Sixty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (28 + 64 tests)
 - Sixtieth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop invite-detail, coop parity, project navigation, chrome domain suites OK (17 tests)
 - Sixtieth session, second run: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_runtime_dependency_wiring` + coop contract suites OK (104 tests)
