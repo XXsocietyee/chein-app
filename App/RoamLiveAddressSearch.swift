@@ -182,14 +182,14 @@ struct RoamLiveAddressSearchSheet: View {
     @ViewBuilder private var resultsSection: some View {
         if rows.isEmpty {
             if remote.searching {
-                ContentUnavailableView {
-                    Label("search.r3.loading.results", systemImage: "magnifyingglass")
-                }
+                CYSkeleton(variant: .row, label: "search.r3.loading.results")
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier(RoamLiveAddressMatch.searchingID)
             } else {
                 ContentUnavailableView {
                     Label("roam.live.addressSearch.none", systemImage: "magnifyingglass")
+                } description: {
+                    Text("roam.live.addressSearch.noneHint \(query)")
                 }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("roam.live.addressSearch.none")

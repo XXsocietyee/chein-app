@@ -213,7 +213,7 @@ import SwiftUI
             HStack {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
-                        if trimmed.isEmpty { Text("club.memberNumber \(id)") } else { Text(verbatim: trimmed) }
+                        if trimmed.isEmpty { Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify") } else { Text(verbatim: trimmed) }
                         detail().font(.subheadline).foregroundStyle(.secondary)
                     }
                 } icon: {

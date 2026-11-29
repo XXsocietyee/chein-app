@@ -57,7 +57,7 @@ import SwiftUI
                 }
             }
             Spacer(minLength: 8)
-            if let phone = member.phone, let url = URL(string: "tel:" + phone) {
+            if let phone = member.phone, let url = PhoneDialLink.url(phone) {
                 // MP wxml:101-104 member-call.
                 Link(destination: url) {
                     Image(systemName: "phone").imageScale(.medium)

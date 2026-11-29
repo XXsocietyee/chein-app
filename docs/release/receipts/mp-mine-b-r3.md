@@ -322,3 +322,7 @@ Merged `origin/mp/r3-mine` (A continue 88, `16999f30c`, fast-forward; includes c
 Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:25`; controller fields `page`, `issue`, `medals`, `isLoading`, `loadedScope` are `public private(set)` (`Core/ProfileSelfProjects.swift:92`, `Core/ProfileSelfMedals.swift:25`); new branches are plain `if / else` inside existing `Section` bodies; no closures, no `//` before a closing brace.
 
 Gates: generate_project no change, check_scaffold ran clean, a11y lint 0 new, design consistency PASS (page spinner 58, below baseline), contract ratchet 46 failing / baseline 46 / **new 0**; `test_profile_self_medals.py` + `test_profile_self_projects.py` 55 OK. **Half done** (B half of k60 batch 10: #331, #332). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 25 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 90, `4832778b8`, fast-forward; includes combined `1821d32e7`). Brief tip still `b9bd8f468` (12:40 section is for k60-* lanes only): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `cac67613c` (batch 11, no `→ mine` row); every earlier `→ mine` B-half row (#267, #252, #264, #209, #331, #332) is closed. The A receipt has no open B-half row: the only open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest, and P2-5c stays blocked (backend + legal). No code change, so gates were not re-run. **Half done.**

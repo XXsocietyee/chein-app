@@ -1070,6 +1070,22 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 #342 (城市漫游 HUD pill, `App/CityKit/CityLiveOnMap.swift` `pill`, level A): `.lineLimit(1)` cut "Finishing…" / "Locating…" at AX3+. The label now wraps centred (`fixedSize(horizontal: false, vertical: true)`), the capsule grows (min height 44 kept). Identifiers unchanged. **done**.
 - Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
 
+## Round 3 continue (98) — k60 batch 12 roam hand-offs #385, #386, #388, #392, #393
+
+- Base `origin/mp/r3-roam` (7fb0a785e). Brief unchanged (handoff-r2 b9bd8f468). `mp/r3-k60-states` now lists batch 12; its roam hand-offs were not in this receipt yet. **B lane: skip these five.**
+- k60 #385 (收到的邮票, `App/RoamReceivedStampMetadataView.swift`): signed out / not configured showed only meta text under 打开 (no way forward). Now `RoamExperienceIssue(error: .unauthorized / .notConfigured)`, the shared roam state with 登录 via `rootSignIn`. No new strings. **done**.
+- k60 #386 (输入地址, `App/RoamLiveAddressSearch.swift`): searching was a lone magnifier `ContentUnavailableView` (P42). Now `CYSkeleton(variant: .row, label: "search.r3.loading.results")` (id kept). The none state keeps the MP title 这附近没有搜到 and adds a description that quotes the query and gives the next step (P41). New key `roam.live.addressSearch.noneHint %@`: en "No place matches “%@”. Try another word." / zh-Hans 没有找到“%@”，换个关键词试试 (also in `docs/port/strings/mp-r3-roam.json`). **done**.
+- k60 #388 (官方任务到场, `App/RoamOfficialArrivalSection.swift`): first read `ProgressView` → `CYSkeleton(variant: .row, label: "roam.official.loading")` + clear row background (id kept); a failed read was a bare 重新读取 button → `RoamExperienceIssue(error:retry:retryTitle: "roam.official.retry")` (failure title, or 登录 for an expired session). No new strings. **done**.
+- k60 #392 (城市大富翁, `App/CityGamePanel.swift`): first load (`phase == .loading && snapshot == nil`) is now `CYSkeleton(variant: .card)` labelled with the existing `cityGame.phase.loading` (正在读取棋盘… / Loading board…), id `cityGame.loading`; reloads, quoting and sending keep `CYLoadingState`. **done**.
+- k60 #393 (地盘收租 / 赛季榜, `App/CityMonopolyTerritorySection.swift`): a failed read kept the skeleton forever. The view now notes a failed read (the model records the issue but leaves `revenue` / `seasonBoard` nil) and shows `CYErrorState` + 重试 (`cityMonopoly.revenue.failed`, `cityMonopoly.seasonBoard.failed`); retry re-reads. Copy inline `copy(zh, en)` like the rest of the file. **done**.
+- No Swift build here; integrator compiles.
+
+## Round 3 continue (99) — P47 numerals strip on 官方路线详情
+
+- Base `origin/mp/r3-roam` (fcec608fb) + merged `ui/combined-r7` (945e58742, clean). Brief unchanged (handoff-r2 b9bd8f468); sweep still 8b103a0d8; `mp/r3-k60-states` still batch 12 (all `→ roam` rows done in continue 98); B lane last run 13:50 (B half done). No open A-half row a cloud run can close.
+- Re-scan against the principles: P40 / P45 / P46 / P47 had no roam receipt row. Took P47 (route page = line + numbers + actions) on `subpackageRoam/official-route` → `App/E1OfficialRouteParts.swift` `OfficialRouteDetailContent`. MP sections kept in MP order (title = name, subtitle `metaText`, cover, 节点（N）, stop rows); the subtitle is now the city as a meta line plus `OfficialRouteNumbersStrip`: 距离 / Distance · 用时 / Duration · 站点 / Stops in `.numericTitle` numerals (same values as MP `metaText`: 公里 in zh, miles for US English; blank values drop out), `ViewThatFits` stacks the columns at AX sizes. Identifier `officialRoute.detail.numbers`; existing keys `share.card.stat.*` only, no new strings. `OfficialRouteMeta.distance` factored out; the list card meta line is unchanged. Fixture `r3-roam-route`. Not added (not in the MP): a drawn route map and a Start button (MP js: 「按这条路线开始」暂未接). **done**.
+- No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1093,6 +1109,8 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
 - k60 batch 11: #333–#335 done (continue 95); #336 arrival-evidence skeleton and #342 HUD pill wrap done (continue 97).
+- k60 batch 12: #385 #386 #388 #392 #393 done (continue 98).
+- P47 official route numerals strip done (continue 99). P45 (pin place card: photo → name → kind → fact line → one action) and P46 (team lobby: faces + ready + one Start) are the next principle passes in this area.
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.

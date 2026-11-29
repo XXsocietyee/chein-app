@@ -593,7 +593,7 @@ extension EnvironmentValues {
             if model.pager.isLoading {
                 // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中). k60 #29: every
                 // ledger's first page loads as row skeletons; the spinner stays only for the next page (P10 inline busy).
-                if !model.pager.hasLoadedPage { CYSkeleton(variant: .row, label: "wallet.loading") }
+                if !model.pager.hasLoadedPage { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
                 else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             }
             else if hasLocalMore && model.pager.hasLoadedPage && reader.isConfigured && reader.scope != nil {

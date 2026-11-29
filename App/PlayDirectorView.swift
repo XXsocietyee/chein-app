@@ -25,6 +25,11 @@ import UIKit
                     CYPillButton("playx.retryExact", style: .tertiary) { Task { await model.retryExact() } }.listRowBackground(Color.clear)
                 }
             }
+            if model.projection == nil, model.phase == "loading" {
+                CYSkeleton(variant: .detail, label: "playx.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.director.loading")
+            }
             if let projection = model.projection {
                 projectionSections(projection)
             }

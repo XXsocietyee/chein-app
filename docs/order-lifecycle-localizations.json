@@ -56,7 +56,7 @@
   },
   {
     "key": "orderLifecycle.payment.paid",
-    "en": "Server reports payment completed",
+    "en": "Payment completed",
     "zh-Hans": "服务端显示支付已完成"
   },
   {
@@ -66,7 +66,7 @@
   },
   {
     "key": "orderLifecycle.payment.failed",
-    "en": "Server reports payment not completed or order closed",
+    "en": "Payment not completed, or the order is closed",
     "zh-Hans": "服务端显示支付未完成或订单已关闭"
   },
   {
@@ -81,7 +81,7 @@
   },
   {
     "key": "orderLifecycle.payment.caution",
-    "en": "A payment-app response alone does not confirm settlement. If the result is uncertain, refresh this order before paying again.",
+    "en": "A message from your payment app doesn't confirm payment. If you're not sure, refresh this order before paying again.",
     "zh-Hans": "支付应用的返回结果不能证明到账。结果不明时请刷新订单，暂不要重复支付。"
   },
   {
@@ -116,7 +116,7 @@
   },
   {
     "key": "orderLifecycle.timeline.refunded",
-    "en": "Refund reported completed",
+    "en": "Refund completed",
     "zh-Hans": "服务端显示退款已完成"
   },
   {
@@ -126,7 +126,7 @@
   },
   {
     "key": "orderLifecycle.timeline.verified",
-    "en": "Entitlement redeemed",
+    "en": "Redeemed",
     "zh-Hans": "权益已核销"
   },
   {
@@ -251,7 +251,7 @@
   },
   {
     "key": "orderLifecycle.pass.serverAuthority",
-    "en": "The server must verify ownership, entitlement and expiry. A local status or nearby location does not prove redemption eligibility.",
+    "en": "The owner, uses and expiry are checked when the ticket is scanned. Its status here or being nearby isn't enough to redeem it.",
     "zh-Hans": "所有权、权益及有效期须由服务端验证。本地状态或附近位置不能证明核销资格。"
   },
   {
@@ -261,7 +261,7 @@
   },
   {
     "key": "orderLifecycle.pass.verificationHint",
-    "en": "Issuing a code and redeeming a ticket are separate server operations. This preview does neither.",
+    "en": "This preview doesn't create a code or redeem the ticket.",
     "zh-Hans": "出码与核销是两个独立的服务端操作，此预览不会执行。"
   },
   {
@@ -281,7 +281,7 @@
   },
   {
     "key": "orderLifecycle.pass.complete",
-    "en": "No unredeemed entitlement is shown.",
+    "en": "Nothing left to redeem.",
     "zh-Hans": "当前未显示待核销权益。"
   },
   {
@@ -291,7 +291,7 @@
   },
   {
     "key": "orderLifecycle.pass.previewOnly",
-    "en": "A ready ticket status does not issue a code.",
+    "en": "A ticket that's ready to use doesn't get a code automatically.",
     "zh-Hans": "票券可用状态不会自动签发核销码。"
   },
   {
@@ -416,7 +416,7 @@
   },
   {
     "key": "orderLifecycle.explanation.refunded",
-    "en": "The server reports the refund has been returned.",
+    "en": "Your refund has been returned.",
     "zh-Hans": "服务端显示退款已退回。"
   },
   {

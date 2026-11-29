@@ -20,8 +20,12 @@ import SwiftUI
                     Text(p.team.captain ? "sharedPlan.captain.yes" : "sharedPlan.captain.no")
                     Text(policyKey(p.policy)) + Text(verbatim: " · ") + Text(phaseKey(p.phase))
                     if !p.team.writable { Text("sharedPlan.readOnly").cyText(.meta) }
+                } else if model.busy {
+                    CYSkeleton(variant: .row, label: "sharedPlan.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("sharedPlan.loading")
                 } else { Text("sharedPlan.loading") }
-                if model.busy { ProgressView() }
+                if model.busy, model.projection != nil { ProgressView() }
                 if let message = model.message { Text(LocalizedStringKey(message)).accessibilityIdentifier("sharedPlan.message") }
                 Button(model.pending == nil ? "sharedPlan.refresh" : "sharedPlan.checkResult") { reset(); Task { await model.load() } }
                     .disabled(model.busy || !model.isCurrent).accessibilityIdentifier("sharedPlan.refresh")

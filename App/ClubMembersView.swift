@@ -261,7 +261,8 @@ struct ClubMembersView<Reader: ClubReading & ObservableObject>: View {
             Text(verbatim: nickname)
                 .fixedSize(horizontal: false, vertical: true)
         } else {
-            Text("club.memberNumber \(member.memberId)")
+            // MP detail wxml:297 `item.nickname || '城瘾玩家'`: the player default name, never a member number.
+            Text("clubOpsJN.join.playerFallback", tableName: "ClubOpsJoinNotify")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

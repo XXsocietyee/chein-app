@@ -25,9 +25,9 @@ extension EnvironmentValues {
 /// while the image loads or when there is none. One size and radius for every club list.
 struct ClubRowThumbnail: View {
     let url: URL?
-    var clubID: Int? = nil
     /// Club name for the monogram fallback (Contacts pattern); without it the brand mark stays.
     var name: String? = nil
+    var clubID: Int? = nil
     @Environment(\.clubRowFixtureArt) private var fixtureArt
 
     private var monogram: String? {
