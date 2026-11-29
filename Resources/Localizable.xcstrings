@@ -254614,6 +254614,22 @@
         }
       }
     },
+    "squareWorkspace.editingSaved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing a saved post"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在编辑已保存的动态"
+          }
+        }
+      }
+    },
     "squareWorkspace.existingMedia": {
       "localizations": {
         "en": {
@@ -255298,6 +255314,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改历史"
+          }
+        }
+      }
+    },
+    "squareWorkspace.revisions.empty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No earlier versions yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无修改记录"
+          }
+        }
+      }
+    },
+    "squareWorkspace.revisions.version %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 版"
           }
         }
       }
