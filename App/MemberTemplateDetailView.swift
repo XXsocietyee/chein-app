@@ -27,13 +27,31 @@ import SwiftUI
     @State private var message: String?
     @State private var loading = false
     @State private var generation = UUID()
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     var body: some View {
         List {
             if loading {
                 ProgressView { Text("memberTemplate.loading") }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
-            if let failure {
+            if failure == "memberTemplate.login" {
+                // mp-states r3 (MP cy-empty no-permission · 登录): an expired session offers 登录, not a retry that
+                // fails again. Nil host action → no dead button.
+                Section {
+                    ContentUnavailableView {
+                        Label("memberTemplate.login", systemImage: "lock")
+                    } actions: {
+                        if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                            Button(action: signIn) { Text("mp.common.signIn") }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("memberTemplate.signIn")
+                        }
+                    }
+                    .accessibilityIdentifier("memberTemplate.signedOut")
+                }
+            } else if let failure {
                 Section {
                     if let message {
                         Label {

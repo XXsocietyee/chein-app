@@ -98,7 +98,7 @@ struct RoamItemDetailView: View {
                 else if !reader.isConfigured { RoamStatusView(issue: .notConfigured) }
                 else if !isCurrent { RoamStatusView(issue: .unauthorized) }
                 // MP cy-skeleton while the node reads; P10 says it in words.
-                else if loading { ProgressView { Text("roam.place.loading") } }
+                else if loading { CYSkeleton(variant: .detail, label: "roam.place.loading") }
                 else if nodeUnavailable { RoamPOIUnavailableView { merchantRetry.cancel(); dismiss() } }
                 // mp-states r3 (MP scene-roam-poi-detail wxml:4): a missing node is 找不到这个节点 · 返回地图, not a retry.
                 else if issue == .notFound { RoamPOIMissingView { merchantRetry.cancel(); dismiss() } }
@@ -290,8 +290,7 @@ struct RoamItemDetailView: View {
         // mp-states r3: MP scene-roam-poi-detail wxml:55 cy-error 商家信息无法打开 · 重试 — one state, retry inside.
         return Section("roam.merchant") {
             if merchantRetry.isLoading {
-                ProgressView { Text("roam.merchant.loading") }.accessibilityIdentifier("roam.merchant.retry.loading")
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "roam.merchant.loading").accessibilityIdentifier("roam.merchant.retry.loading")
             }
             ContentUnavailableView {
                 Label("roam.merchantFailed", systemImage: "exclamationmark.triangle")

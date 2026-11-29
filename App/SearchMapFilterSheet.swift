@@ -47,7 +47,12 @@ import SwiftUI
                     }
                     .accessibilityIdentifier("searchMap.filter.category")
                     if categoryLoading {
-                        ProgressView("searchMap.loading").accessibilityIdentifier("searchMap.category.loading")
+                        // k60-states → home (P42): a redacted option row while the directory loads, not a spinner.
+                        Label { Text(verbatim: "Placeholder category") } icon: { Image(systemName: "tag") }
+                            .redacted(reason: .placeholder)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(Text("searchMap.loading"))
+                            .accessibilityIdentifier("searchMap.category.loading")
                     } else if categoryFailed {
                         Text("searchMap.categoryFailed").font(.caption)
                             .accessibilityIdentifier("searchMap.category.failed")
