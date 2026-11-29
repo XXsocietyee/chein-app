@@ -169,8 +169,10 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   `exclamationmark.triangle` / `.circle` glyph followed within 7 lines by a retry `Button` (key or
                   copy with retry / 重试), not inside a `ContentUnavailableView`. 首页 rails, club stats, 我的 card,
                   team board, invoice, carry picker and roster drew it in six looks (triangle vs circle, secondary vs
-                  red, footnote / subheadline / headline, bordered / borderless / plain, row vs stacked; run 68)
-                  -> `CYSectionFailure { message } actions: { Button(...) }` (App/DesignSystem/CYSharedStates.swift)
+                  red, footnote / subheadline / headline, bordered / borderless / plain, row vs stacked; run 68).
+                  Run 69: also `Label(..., systemImage:)` and the offline glyphs `wifi.slash` / `wifi.exclamationmark`
+                  -> `CYSectionFailure { message } actions: { Button(...) }` (App/DesignSystem/CYSharedStates.swift);
+                  offline = `CYSectionFailure(offline: true)` (secondary wifi.slash, the kit offline look)
   loading card    the same for a page-level loading row: `ProgressView` (not `ProgressView(value:`) /
                   `CYLoadingState` / `CYLoadingStateView` as a direct `List` / `Form` row without
                   `.listRowBackground(...)`; a `ProgressView` counts only when centred as the page's loader
@@ -359,7 +361,8 @@ STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
 LOADING_CARD = 'loading card'
 SECTION_FAILURE = 'section failure'
 # Run 68: one section-level load failure look (`CYSectionFailure`).
-FAILURE_GLYPH = re.compile(r'Image\(systemName:\s*"exclamationmark\.(?:triangle|circle)(?:\.fill)?"\)')
+FAILURE_GLYPH = re.compile(r'(?:Image\(systemName:|systemImage:)\s*"(?:exclamationmark\.(?:triangle|circle)(?:\.fill)?|'
+                           r'wifi\.slash|wifi\.exclamationmark)"')
 FAILURE_RETRY = re.compile(r'\bButton\b.*(?:[Rr]etry|重试)')
 # Run 67: the page-level loading row follows the run 63 state look (sweep d70797fe2 verified states on the page).
 # A determinate `ProgressView(value:` is a meter, not a page state.

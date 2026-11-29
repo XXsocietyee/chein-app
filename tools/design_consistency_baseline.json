@@ -318,6 +318,15 @@
     },
     "App/RoamPassportPrivateToolsViews.swift": {
       "section failure": "private-tool issue with two actions (重试 + 知道了 dismiss) in the passport tools sheet; not a section load"
+    },
+    "App/NativeR2/FreeExplore/NativeStampCaptureView.swift": {
+      "section failure": "stamp exchange command failed (a write), the Section button itself becomes 重试; not a section load (run 69)"
+    },
+    "App/RoamShareLinkRow.swift": {
+      "section failure": "share-link publish command failed (a write), retry republishes; not a section load (run 69)"
+    },
+    "App/WorkshopCreatorPendingView.swift": {
+      "section failure": "workshop submission issue (a write) with the saved attempt and its own retry below; not a section load (run 69)"
     }
   },
   "baseline": {
@@ -328,7 +337,8 @@
       "manual paging": 1
     },
     "App/MessagingHistoryView.swift": {
-      "manual paging": 1
+      "manual paging": 1,
+      "section failure": 1
     },
     "App/NativeR2/FreeExplore/NativeStampAlbumView.swift": {
       "manual paging": 1
@@ -365,6 +375,15 @@
     },
     "App/TopicBrowserView.swift": {
       "manual paging": 1
+    },
+    "App/RoamLiveSessionView.swift": {
+      "section failure": 1
+    },
+    "App/SearchMapExplorerView.swift": {
+      "section failure": 1
+    },
+    "App/SearchMapResultsCapsule.swift": {
+      "section failure": 1
     }
   }
 }

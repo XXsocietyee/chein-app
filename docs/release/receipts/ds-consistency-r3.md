@@ -2586,3 +2586,45 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 69 (2026-11-29, merged combined-r7)
+
+Merge clean. New sweep **8b103a0d8** (02:51Z) does not yet contain runs 68 / 68b, so the section-failure look waits for
+the next sweep. Confirmed on 8b103a0d8: run 65 `mp-mine/en-e4-wallet-balance.jpg` reads `¥128.50` / `+¥58.00` (one
+currency glyph in English) — closed. Took the run 68b Not done rows "offline variants (`wifi.slash` /
+`wifi.exclamationmark`)" and "offline variant of the 我的 card".
+
+### Batch 1 — offline section failure in the kit look; checker sees `systemImage:` labels and the wifi glyphs
+
+| Where (MP → native) · level | Before | Now |
+|---|---|---|
+| — kit `App/DesignSystem/CYSharedStates.swift` `CYSectionFailure` | error only | + `offline: Bool = false`: secondary `wifi.slash` footnote, same borderless retry — exactly the kit offline look (`CYOfflineBanner` / `CYOfflineStrip`); explicit init |
+| `pages/member/index` card offline → `MemberHomeHeader` · B | secondary label, **bordered** 重试 stacked | `CYSectionFailure(offline: true)` (id `member.card.offline` kept) |
+| passport stamps offline / failed → `PassportView` · B | two hand HStacks (secondary wifi / default circle) | kit offline / kit error (ids `passport.stamps.offline` / `.error` kept) |
+| IM list refresh failed, rows kept → `MessagingComponents.MessagingRefreshKeptNotice` · B | subheadline `wifi.exclamationmark`, small bordered | kit offline (ids kept) |
+| topic keys load failed → `ProjectEditTopicKeysRow` · C | red circle row + borderless row | kit (one row) |
+| G6 revenue unavailable → `G6CapabilityViews` · C | secondary circle HStack + plain button | kit |
+| IM review record failed → `IMDriftEntries` · C | **orange** triangle row + plain row | kit |
+| roam local history unreadable → `RoamHistoryViews` · B | meta secondary circle + plain row | kit |
+| `pages/topic/pricing/partner` cy-error → `PublisherLifecycleViews` · C | secondary triangle row + **large bordered** row | kit (ids `publisher.partner.error` / `.retry` kept) |
+| map public layers next page failed → `MapPublicLayerSectionView` · A chrome | meta triangle + **borderedProminent** | kit (id kept) |
+| `scene-roam-task-list` `task-stale` → `RoamOfficialTasksView.RoamTasksStaleLine` · B | hand ViewThatFits, secondary triangle, semibold retry | kit (retry label / id kept) |
+| map sheet next page failed → `SearchMapResultsCapsule` · A chrome | headline circle + bordered | kit (id kept) |
+
+MP sections, copy keys, order, identifiers and actions unchanged; look only.
+
+Checker `section failure` now also matches `Label(…, systemImage: "…")` (the first scan only saw `Image(systemName:)`,
+so `PassportView` slipped) and the glyphs `wifi.slash` / `wifi.exclamationmark`. New allowed (command failures, not a
+section load): stamp exchange (`NativeStampCaptureView`), share-link publish (`RoamShareLinkRow`), workshop submission
+(`WorkshopCreatorPendingView`). Baselined debt 4 (title + a detail line + retry; the kit has no detail slot yet):
+`MessagingHistoryView` ChatEarlierFailure, `RoamLiveSessionView` nearby read, `SearchMapExplorerView` pagination (+
+sign-in branch), `SearchMapResultsCapsule` refresh failed.
+
+### Not done (next run)
+- Section failure with a detail line (4 baselined): add a `detail` slot to `CYSectionFailure` (secondary footnote under the
+  message) and fold the four sites in; then ratchet the baseline to 0.
+- Simulator look at the next sweep: 首页 `d2-home-failed` rails, club / 我的 / roam / wallet / passport section failures,
+  我的 card offline; ticket wallet loading (run 67); state actions large on `mp-states` (run 66); `d4-channel-chat` (run 64).
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

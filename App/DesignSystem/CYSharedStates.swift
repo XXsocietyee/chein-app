@@ -236,8 +236,21 @@ public struct CYInlineError: View {
 /// retry with a 44 pt row, side by side when it fits, stacked otherwise. A page-level failure is a
 /// `ContentUnavailableView` (`CYStateActions`).
 struct CYSectionFailure<Message: View, Actions: View>: View {
-    @ViewBuilder let message: () -> Message
-    @ViewBuilder let actions: () -> Actions
+    /// ds-consistency r3 run 69: the offline variant is the kit offline look (`CYOfflineBanner` / `CYOfflineStrip`):
+    /// secondary `wifi.slash` footnote, same borderless retry. Not an error, so not red.
+    private let offline: Bool
+    private let message: () -> Message
+    private let actions: () -> Actions
+
+    init(
+        offline: Bool = false,
+        @ViewBuilder message: @escaping () -> Message,
+        @ViewBuilder actions: @escaping () -> Actions
+    ) {
+        self.offline = offline
+        self.message = message
+        self.actions = actions
+    }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -260,11 +273,11 @@ struct CYSectionFailure<Message: View, Actions: View>: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } icon: {
-            Image(systemName: "exclamationmark.circle")
+            Image(systemName: offline ? "wifi.slash" : "exclamationmark.circle")
                 .accessibilityHidden(true)
         }
         .font(.footnote)
-        .foregroundStyle(CYColor.dangerText)
+        .foregroundStyle(offline ? CYColor.textSecondary : CYColor.dangerText)
     }
 
     private var retry: some View {

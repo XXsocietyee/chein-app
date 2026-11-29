@@ -84,9 +84,10 @@ struct SearchMapAllResultsSheet: View {
                             Button("mapRefresh.retry", action: retry).buttonStyle(.bordered)
                         }.accessibilityIdentifier("searchMap.w208.sheet.refreshFailed")
                     } else if pageFailed && !rows.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("mapPagination.failed", systemImage: "exclamationmark.circle").font(.headline)
-                            Button("mapPagination.retry", action: loadMore).buttonStyle(.bordered)
+                        CYSectionFailure {
+                            Text("mapPagination.failed")
+                        } actions: {
+                            Button("mapPagination.retry", action: loadMore)
                         }.accessibilityIdentifier("searchMap.w208.sheet.pageFailed")
                     }
                     let listOnly = rows.filter { !$0.hasValidCoordinates }.count

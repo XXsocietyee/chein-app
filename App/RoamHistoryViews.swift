@@ -20,9 +20,11 @@ import SwiftUI
     @State private var historyToolTicket = UUID()
     @Namespace private var hero
     @ViewBuilder private var unreadableNotice: some View {
-        Label("roam.historyLocal.unreadable", systemImage: "exclamationmark.circle")
-            .cyText(.meta).foregroundStyle(.secondary)
-        Button("action.retry", action: load).accessibilityIdentifier("roam.historyLocal.retry")
+        CYSectionFailure {
+            Text("roam.historyLocal.unreadable")
+        } actions: {
+            Button("action.retry", action: load).accessibilityIdentifier("roam.historyLocal.retry")
+        }
     }
     var body: some View {
         let records = historyRead.records(for: reader)
