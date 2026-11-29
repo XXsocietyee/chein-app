@@ -27,7 +27,7 @@ unit_source_paths = sorted([*ROOT.glob('Tests/AppUnitTests/**/*.swift'), *releas
 # Foundation/ActivityKit-only Core file that declares the ActivityAttributes; that file stays in the app too.
 live_activity_shared_sources = [ROOT/'Core/QuestLiveActivityContent.swift', ROOT/'Core/QuestLiveActivityIntents.swift', ROOT/'Core/QuestWidgetBoard.swift', ROOT/'Core/QuestWidgetControlIntent.swift', ROOT/'Core/QuestPlanActivityContent.swift']
 live_activity_sources = sorted([*ROOT.glob('LiveActivityWidget/*.swift'), *(p for p in live_activity_shared_sources if p.is_file())])
-live_activity_resources = sorted(ROOT.glob('LiveActivityWidget/*.xcstrings'))
+live_activity_resources = sorted([*ROOT.glob('LiveActivityWidget/*.xcstrings'), *ROOT.glob('LiveActivityWidget/PrivacyInfo.xcprivacy')])
 
 def validate_swift_basenames(target_name, paths):
     # Swift localization extraction emits <basename>.stringsdata within each
@@ -139,8 +139,8 @@ def configurations(scope):
 la_files,la_resource_files=[],[]
 for path in live_activity_sources+live_activity_resources:
     relative=str(path.relative_to(ROOT))
-    is_strings=path.suffix=='.xcstrings'
-    ref=obj(relative,isa='PBXFileReference',lastKnownFileType='text.json.xcstrings' if is_strings else 'sourcecode.swift',path=relative,sourceTree='<group>')
+    is_strings=path.suffix in ('.xcstrings','.xcprivacy')
+    ref=obj(relative,isa='PBXFileReference',lastKnownFileType={'.xcstrings':'text.json.xcstrings','.xcprivacy':'text.xml'}.get(path.suffix,'sourcecode.swift'),path=relative,sourceTree='<group>')
     if ref not in objects[group]['children']:
         objects[group]['children'].append(ref)
     (la_resource_files if is_strings else la_files).append(obj('build:'+relative,isa='PBXBuildFile',fileRef=ref))

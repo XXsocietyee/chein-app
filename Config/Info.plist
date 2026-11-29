@@ -11,8 +11,6 @@
     <key>QuestifyWeChatUniversalLink</key><string>$(QUESTIFY_WECHAT_UNIVERSAL_LINK)</string>
     <key>QuestifyWeChatPayMerchantID</key><string>$(QUESTIFY_WECHAT_PAY_MERCHANT_ID)</string>
     <key>ITSAppUsesNonExemptEncryption</key><false/>
-    <key>QuestifyWeChatAppID</key><string>$(QUESTIFY_WECHAT_APP_ID)</string>
-    <key>QuestifyWeChatUniversalLink</key><string>$(QUESTIFY_WECHAT_UNIVERSAL_LINK)</string>
     <key>QuestifyAppLinkDomain</key><string>$(QUESTIFY_APP_LINK_DOMAIN)</string>
     <key>QuestifyWithdrawSupportWeChatID</key><string>$(QUESTIFY_WITHDRAW_SUPPORT_WECHAT_ID)</string>
     <key>CYStampImageOrigins</key><string>$(QUESTIFY_IMAGE_ORIGINS)</string>

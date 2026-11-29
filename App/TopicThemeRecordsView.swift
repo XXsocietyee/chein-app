@@ -11,11 +11,15 @@ import SwiftUI
     @State private var hasMore = false
     @State private var loading = false
     @State private var failed = false
+    @State private var signedOut = false
     @State private var loadedScope: UUID?
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {
         List {
             Section { Text(verbatim: topicName).font(.subheadline).foregroundStyle(.secondary) }
-            if loading && rows.isEmpty { ProgressView { Text("topicXcx.records.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if signedOut && rows.isEmpty { signedOutState }
+            else if loading && rows.isEmpty { CYSkeleton(variant: .row, label: "topicXcx.records.loading").accessibilityIdentifier("topic.records.loading").listRowBackground(Color.clear) }
             else if failed && rows.isEmpty {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.failed").accessibilityIdentifier("topic.records.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -56,10 +60,24 @@ import SwiftUI
         .accessibilityIdentifier("topic.records")
         .cyDomainScreen(.player)
     }
+    /// mp-states r3: MP utils/theme-records.js reads `api/play/theme/history` with the login flag, so a guest is sent to
+    /// the global 登录 instead of the 游玩记录暂未加载 failure; the app shows 登录 in place of the list.
+    private var signedOutState: some View {
+        ContentUnavailableView {
+            Label { Text("topicXcx.records.signedOut").accessibilityIdentifier("topic.records.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+        } actions: { CYStateActions {
+            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("topic.records.signIn")
+            }
+        } }.listRowBackground(Color.clear)
+    }
     private func load(reset: Bool) async {
         guard !loading, reader.isConfigured else { return }
         let scope = reader.scope
-        loading = true; failed = false
+        loading = true; failed = false; signedOut = false
         defer { loading = false }
         do {
             let page = try await reader.themeHistory(topicID: topicID, beforeSessionID: reset ? nil : nextBefore)
@@ -68,7 +86,12 @@ import SwiftUI
             rows = (reset ? [] : rows) + page.rows.filter { seen.insert($0.sessionID).inserted }
             hasMore = page.hasMore; nextBefore = page.nextBefore; loadedScope = scope
         } catch is CancellationError { }
-        catch { if scope == reader.scope { failed = true; if reset { rows = [] }; loadedScope = scope } }
+        catch {
+            guard scope == reader.scope else { return }
+            if error as? APIError == .unauthorized { signedOut = true } else { failed = true }
+            if reset { rows = [] }
+            loadedScope = scope
+        }
     }
 }
 
@@ -129,7 +152,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                 } }.listRowBackground(Color.clear)
             } else {
-                ProgressView { Text("topicXcx.records.cardLoading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .card, label: "topicXcx.records.cardLoading").accessibilityIdentifier("topic.records.cardLoading").listRowBackground(Color.clear)
             }
         }
         .task(id: reader.scope) { await load() }

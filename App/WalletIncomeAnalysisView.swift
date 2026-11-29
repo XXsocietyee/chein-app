@@ -32,15 +32,19 @@ import Accessibility
             }
             else if model.loading {
                 Section {
-                    ProgressView { text("loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
                 }.accessibilityIdentifier("wallet.analysis.loading")
             }
             else if model.unavailable { text("unavailable") }
             else if model.failed {
-                Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
-                    .font(.headline).fixedSize(horizontal: false, vertical: true)
-                Button { Task { await load() } } label: { text("retry") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                // ds-consistency r3 run 68: the page-level failure is the page state look (run 63), not a headline row.
+                ContentUnavailableView {
+                    Label { text("failed") } icon: { Image(systemName: "exclamationmark.circle") }
+                } actions: { CYStateActions {
+                    Button { Task { await load() } } label: { text("retry") }
+                        .buttonStyle(.borderedProminent)
+                } }
+                .listRowBackground(Color.clear)
             } else if let slice = model.displayedResult(for: reader) {
                 content(slice)
             } else { CYLoadingState().listRowBackground(Color.clear) }
@@ -77,10 +81,12 @@ import Accessibility
         Section {
             // Mini-program `an-seg` 收入 / 提现 first; read-mechanics notes are not user copy.
             if slice.isPartial {
-                Label { readText("partial") } icon: { Image(systemName: "exclamationmark.circle").accessibilityHidden(true) }
-                Button { Task { await load() } } label: { text("retry") }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("wallet.analysis.partial.retry")
+                CYSectionFailure {
+                    readText("partial")
+                } actions: {
+                    Button { Task { await load() } } label: { text("retry") }
+                        .accessibilityIdentifier("wallet.analysis.partial.retry")
+                }
             } else if slice.stop == .budget {
                 readText("budget").font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
