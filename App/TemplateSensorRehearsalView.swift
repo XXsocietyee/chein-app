@@ -118,9 +118,11 @@ import Combine
                     label: { sensorText("target") }
                 LabeledContent { Text(verbatim: "\(Int(bearing))°") } label: { sensorText("bearing") }
                 Slider(value: $bearing, in: 0...359, step: 1) { sensorText("bearing") }
+                    .accessibilityValue(Text(verbatim: Measurement(value: bearing.rounded(), unit: UnitAngle.degrees).formatted(.measurement(width: .wide))))
                     .accessibilityIdentifier("templateSensor.bearing")
                 LabeledContent { Text(verbatim: "\(Int(accuracy))°") } label: { sensorText("accuracy") }
                 Slider(value: $accuracy, in: 0...180, step: 1) { sensorText("accuracy") }
+                    .accessibilityValue(Text(verbatim: Measurement(value: accuracy.rounded(), unit: UnitAngle.degrees).formatted(.measurement(width: .wide))))
                     .accessibilityIdentifier("templateSensor.accuracy")
             } else {
                 sensorText("baseline").font(.subheadline).foregroundStyle(.secondary)
@@ -128,6 +130,7 @@ import Combine
                     label: { sensorText("threshold") }
                 LabeledContent { Text(verbatim: String(format: "%.2f", peak)) } label: { sensorText("peak") }
                 Slider(value: $peak, in: 0...1, step: 0.01) { sensorText("peak") }
+                    .accessibilityValue(Text(verbatim: String(format: "%.2f", peak)))
                     .accessibilityIdentifier("templateSensor.peak")
             }
             Button { advance(bearing, accuracy, peak) } label: { sensorText("advance") }

@@ -740,3 +740,27 @@ Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check
 
 For other lanes:
 - **mp-publish:** `OwnedTopicCoverImageView` shows the raw asset UUID and source-version UUID under the cover (`App/OwnedTopicCoverImageView.swift`, ids `ownedCover.image.asset` / `.version`, pinned by `OwnedTopicCoverSelectionFlowTests` and `test_p02_editor_presentation_closeout`). Internal ids visible to a player creator (OWNER GOAL P1); hide them or move them into an accessibility-only / DEBUG row and update both pins.
+
+## Run 11-29 ~17:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (61 files, clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; B half receipt-only since run 28). Scan: error states that show a raw backend code or the system `localizedDescription` to players. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 漫游 · 领地 (`RoamTerritoryView` in `App/RoamTerritoryView.swift`) — code read, no sweep fixture (level B) | MP request failure: toast of the server `message`, else 加载失败 / 出了点问题 | the warning banner (`roamTerritory.error`) printed `CODE: message`, a bare machine code (`CityGameServiceError.rejected`), or the system error text (English URL errors in zh) | server message alone when present; otherwise `BackendErrorCatalog.sentence(code:)` in the page language (zh-Hans / en), and the catalog's generic 出了点问题，请重试。 / “Something went wrong. Please try again.” for transport and other errors. Banner, id and reload flow unchanged |
+
+For other lanes:
+- **mp-journey:** `ExternalGameLibrarySection` (`App/ExternalGameImportView.swift:135/208/211/310`) and `ExternalGameReviewModel.swift:68` show `error.localizedDescription` in the import / review notice; confirm those errors are `LocalizedError` with player copy, or map them through `BackendErrorCatalog`.
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+## Run 11-29 ~18:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`). Scan 1 (raw `localizedDescription` in player errors): only `PlayTeamBackpackView` trade form left, whose errors are already zh/en `W8Text` sentences (no change); ExternalGame rows already handed to mp-journey. Scan 2: bare `ProgressView()` / bare text used as a section state. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 设置 · 家 · 回家恢复单局 (`NativeHomeReturnRunSection` in `App/NativeHomeReturnRunSection.swift`, inside `PrivateHomeView`) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-inline-error 加载失败 · 重试 | first load and load-more = a bare unlabelled `ProgressView()` row; unavailable / storage-blocked = a bare text line, with the separate 刷新可恢复单局 row as the only way out | loading + load-more → `CYSkeleton(variant: .row, labelText:)` 加载中… / Loading… (`homeReturn.phase.loading`, clear row bg, id `homeReturn.loading`); unavailable / blocked → one `CYSectionFailure` row (existing copy) with borderless 重试 (`action.retry`, id `homeReturn.retry`); the refresh row is hidden in those two states so there is one action. No new keys; selection / restore code untouched |
+
+For other lanes:
+- **mp-mine:** the same run rows print raw ids (`选择单局 #123 · 来源活动 #45 · 来源话题 #67`, `App/NativeHomeReturnRunSection.swift` ForEach). Show the activity / topic names, or hide the ids (OWNER GOAL P1, internal ids visible).

@@ -1127,6 +1127,19 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - | 已报名章节 (passport tools → `App/RoamEnrolledChaptersView.swift` `RoamEnrolledChaptersContent`) | 还没有报名的主题 / "No enrolled topics yet" was a bare `CYEmptyState` on a pushed page: no way forward. | **Fixed (P41):** the empty state now offers 去首页看看主题 / "Browse topics on Home" (`roam.chapters.empty.browse`, id `roam.chapters.empty.browse`), which switches to the 首页 tab through `rootTabSwitch` (MP `wx.switchTab` equivalent, same pattern as `JourneyLandingViews` / `CityTerritoryNoticeCard`). Hosts without a root tab bar (fixtures, sheets) keep the plain state. Ids unchanged; new key in `Localizable.xcstrings` + `docs/port/strings/mp-r3-roam.json` (en + zh-Hans). **done** |
 - No Swift build here; integrator compiles.
 
+## Round 3 continue (106) — team confirm sheet showed the raw team id (OWNER GOAL P1)
+
+- Base `origin/mp/r3-roam` (5c56638c8) + merged `ui/combined-r7` (clean). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 16 (a6bb80a04) has no `→ roam` rows. B lane head 27f2446dd (B half done).
+- | `subpackageRoam/my-teams` + `pages/team/detail` write confirmations (P0-8 team writes: 退出 / 解散 / 移出队员) → `App/TeamComponents.swift` team review sheet | The confirm sheet's first row put `#<teamId>` beside the team name — an internal ID the MP never shows (players only ever see the 加入码). Empty titles showed a blank headline. | **Fixed (P1):** the row is the team name (empty → 未命名队伍 via `team.untitled`) and, when known, 队员 `joined / max` (`team.members.count`, as on `TeamCard`). No new strings. **done** |
+- For mp-activity-b (owner of `TeamOrientBoardView`): the ranking row falls back to `#<teamID>` when `teamName` is empty (`App/TeamOrientBoardView.swift` ranking `ForEach`); use `Text("team.untitled")` instead.
+- No Swift build here; integrator compiles.
+
+## Round 3 continue (107) — 地盘 status chip showed the raw server word (OWNER GOAL P1)
+
+- Base `origin/mp/r3-roam` (16f52ed45) + merged `ui/combined-r7` (124d6de5b, clean). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. Every MP page in the area already has a row; re-scan for player-visible internals.
+- | `pages/roam/index` → 地盘 (`App/RoamTerritoryView.swift`, nearby spaces + 我的领地) | The nearby row's first chip was `item.status` verbatim (`AVAILABLE` / `HELD` / `PROTECTED`, the server enum, Core tests `RoamTerritoryTests`, `K60CityTerritoryContractTests`), English capitals in the Chinese UI; 我的领地 showed the same raw word in its 状态 row. | **Fixed (P1):** new `statusLabel(_:claimed:isProtected:)` reads the word through Core `CityPropertyStatus` (same enum as the city board): 可占领 / Open to claim, 已被占领 / Claimed, 保护中 / Protected, 商户暂停 / Paused by the venue, 因安全原因关闭 / Closed for safety; an unknown word falls back to the row's own `isProtected` / `claimed` flags (我的领地: claimed, protected while `protectedUntilMillis` is ahead). VoiceOver label uses the same text. File's `copy(zh, en)` pattern, no new catalog keys. **done** |
+- No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
