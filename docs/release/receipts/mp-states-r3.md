@@ -585,6 +585,7 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 | Screen | MP state | Before | After (level) |
 |---|---|---|---|
 | 我的 · 成就 · 勋章 section + 勋章墙 link (`ProfileSelfMedalsSection` / `ProfileSelfMedalsWallDestination` in `App/ProfileSelfMedalsSection.swift`, own profile 成就 tab) — code read, fixture `e4-self-medals` loaded state (level B) | MP global require-login (guest → 登录); cy-error 勋章加载失败 · 重试 | signed out: 请先登录 text + a 重试 that re-reads the same signed-out answer (dead loop); failure: bare text + an unstyled 重试; the wall opened after an account switch: a bare `Text` line | one row pattern: glyph `Label` + one system button. Signed out → `.borderedProminent` 登录 (`mp.common.signIn`, id `profile.selfMedals.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; failed → `.bordered` 重试 (id `profile.selfMedals.retry` kept). Changed-account wall → `ContentUnavailableView` 页面内容已变化，请返回后重新打开 (system back leaves) |
+| 设置 · 声音与触感 (`SettingsSoundPreferencesView` in `App/SettingsSupportSections.swift`) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | a failed first read left an empty Form with a grey text line and an unstyled 重试 | nothing loaded → `ContentUnavailableView` (message key as the title, triangle glyph) with `.bordered` `.controlSize(.large)` 重试, disabled while loading (ids `settingsNative.sound.error` / `.retry` kept); a failed write with the toggles loaded keeps the inline footnote line |
 
 ## Gates
 

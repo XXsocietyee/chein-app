@@ -111,12 +111,24 @@ import UIKit
                 ProgressView("settingsNative.loading").accessibilityIdentifier("settingsNative.sound.loading")
             }
             if let key = model.state.messageKey {
-                Section {
-                    Text(LocalizedStringKey(key)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("settingsNative.sound.error")
-                    if model.state.preferences == nil {
+                if model.state.preferences == nil {
+                    // mp-states r3 (MP cy-error · 重试): nothing loaded, so the failure is the page state.
+                    ContentUnavailableView {
+                        Label {
+                            Text(LocalizedStringKey(key)).accessibilityIdentifier("settingsNative.sound.error")
+                        } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: {
                         Button("settingsNative.retry") { Task { await model.load() } }
+                            .buttonStyle(.bordered)
+                            .controlSize(.large)
+                            .disabled(model.state.isBusy)
                             .accessibilityIdentifier("settingsNative.sound.retry")
+                    }
+                    .listRowBackground(Color.clear)
+                } else {
+                    Section {
+                        Text(LocalizedStringKey(key)).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("settingsNative.sound.error")
                     }
                 }
             }
