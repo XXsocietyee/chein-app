@@ -330,7 +330,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "City Board"
+            "value" : "City board"
           }
         },
         "zh-Hans" : {
@@ -364,7 +364,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Side Quest"
+            "value" : "Side quest"
           }
         },
         "zh-Hans" : {
@@ -398,7 +398,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Story Nodes"
+            "value" : "Story nodes"
           }
         },
         "zh-Hans" : {

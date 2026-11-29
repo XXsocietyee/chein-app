@@ -3016,3 +3016,26 @@ Kept: `playkit.media.openSettings` "Open Settings" (app name), `playkit.d20.roll
 - Next word scan: Title Case labels in the remaining player catalogs (`Resources/*.xcstrings` other than Localizable).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 81 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 80 Not done word scan (Title Case labels in the player
+catalogs other than `Localizable`). Scan: en values of 2–5 words, every non-small word capitalized, merchant catalogs
+skipped; 29 hits.
+
+### Title Case labels → sentence case (4 files)
+| File | Before → now | Siblings |
+|---|---|---|
+| `Resources/MapPublicLayers.xcstrings` | City Board, Side Quest, Story Nodes → City board, Side quest, Story nodes | Activities, Stores, Themes, Roam POI |
+| `Resources/UGCSafety.xcstrings` | Block & Hide Content, Report & Safety → Block & hide content, Report & safety | Block user, Report content, Submit report |
+| `Resources/ConfigR4.xcstrings` | Delete Option → Delete option | Option %@ |
+| `Tests/AppUITests/UGCSafetyFixtureFlowTests.swift:39` | button lookup follows the new label | — |
+
+zh-Hans unchanged. Kept (proper names / screen names): Terms of Service, Privacy Policy, Go to Friends, Reopen in My
+Projects, Continue with Apple In-App Purchase, Allowed IPs, Webhook URLs. Left for the creator lane (author-only rule
+events): `nativeAttribute.event.*` (Session Start … Level Up, 15 values); `storeCharacter.title.*` is merchant (out).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
