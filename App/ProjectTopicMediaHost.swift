@@ -113,6 +113,7 @@ import SwiftUI
                 Slider(value: $vertical, in: 0...1).accessibilityLabel("image.crop.vertical")
                 Text("image.crop.zoom")
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
+                    .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                 Button("image.crop.confirm") { confirm(rect) }.accessibilityIdentifier("projectTopicMedia.confirmCrop")
             } else { Text("image.retained.failed") }
             Button("image.retained.cancel", role: .cancel, action: cancel)

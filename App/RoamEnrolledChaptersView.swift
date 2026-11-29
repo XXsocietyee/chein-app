@@ -115,6 +115,7 @@ import SwiftUI
 }
 @MainActor private struct RoamEnrolledChaptersContent: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let tickets: any TicketWalletReading
     @StateObject private var viewModel: RoamEnrolledChaptersViewModel
     @State private var target: RoamEnrolledChapterTarget?
@@ -157,7 +158,11 @@ import SwiftUI
             }
             if let snapshot = model.snapshot {
                 if snapshot.topics.isEmpty {
-                    CYEmptyState(systemImage: "map", "roam.chapters.empty")
+                    // P41: the empty list is a turn, not a wall. Topics are enrolled from 首页, so offer it when a root tab bar hosts this page.
+                    CYEmptyState(systemImage: "map", "roam.chapters.empty",
+                                 actionTitle: rootTabSwitch.isAvailable ? "roam.chapters.empty.browse" : nil,
+                                 actionIdentifier: "roam.chapters.empty.browse",
+                                 action: rootTabSwitch.isAvailable ? { rootTabSwitch(.home) } : nil)
                         .accessibilityIdentifier("roam.chapters.empty")
                 }
                 ForEach(snapshot.topics) { ticket in

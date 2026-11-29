@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取参与人数…"
+            "value": "正在加载参与人数…"
           }
         }
       }

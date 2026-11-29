@@ -159,7 +159,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取图片…"
+            "value": "正在加载图片…"
           }
         }
       }
