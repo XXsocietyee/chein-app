@@ -177,7 +177,7 @@ import SwiftUI
             }
             if model.snapshot == nil && model.issue == nil {
                 CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear)
-            } else if model.isLoading { ProgressView("ticketWallet.loading") }
+            }
             } else { CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear) }
         }.cyGroupedSurface().navigationTitle("roam.chapters.title").navigationBarTitleDisplayMode(.inline)
             .onAppear { viewModel.appear(foreground: isForeground) }
