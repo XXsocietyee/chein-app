@@ -18,10 +18,10 @@ import XCTest
         XCTAssertEqual(value.staticTexts["projectRemote.mode"].label, "Free exploration")
         for cancel in [true, false] {
             tap("contextPublish.mode.open", in: value)
-            tap("City orientation", in: value)
+            tap("City orienteering", in: value)
             tap("Use this mode", in: value, fixed: true)
             XCTAssertTrue(value.buttons["projectRemote.copy.confirm"].waitForExistence(timeout: 5))
-            XCTAssertTrue(value.staticTexts["City orientation"].exists)
+            XCTAssertTrue(value.staticTexts["City orienteering"].exists)
             if cancel {
                 tap("projectRemote.copy.cancel", in: value, fixed: true)
                 XCTAssertTrue(value.staticTexts["projectRemote.mode"].waitForExistence(timeout: 5))

@@ -2773,3 +2773,22 @@ No test pins these words (grep of `Tests/`, `tools/`). zh copy and actions are u
 - Re-scan for the next cross-screen word / style difference (e.g. 确定 OK/Confirm, 关闭 Close/Done, 删除 Delete/Remove).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 74 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Ran the run 73 word scan (确定 / 关闭 / 删除 / 确认): each already reads one
+word in context (关闭 Close 52; "Dismiss" ×2 are banner/island a11y actions, the system word; 删除 "Remove" ×3 are
+friend / search history / preference removal, the system word for those). Then scanned every short zh catalog value
+with more than one English rendering, and took the feature names and status words that should read one way.
+
+### Feature name: 城市定向 reads "City orienteering" everywhere (2 catalogs, 3 UI tests, 2 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `城市定向`, `projectEdit.city`, `club.activityList.category.orientation`, `club.ops.value.城市定向` (`Localizable.xcstrings`) · C | City orientation | City orienteering |
+| `workshopPaidProfessional.mode.CITY_ORIENTATION` (`WorkshopPaidProfessional.xcstrings`) · C | City orientation | City orienteering |
+
+Player keys (play title, home feed, roam, tickets, Live Activity) already said "City orienteering" ×14. UI tests that
+pinned the old word (`ProjectOwnedModeCopyFlowTests`, `ProjectOwnedEditorFlowTests`, `PublishingModesFlowTests`) and
+`docs/project-edit-localizations.json`, `docs/club-operations-localizations.json` follow. zh copy unchanged.
+Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0.
