@@ -75,7 +75,10 @@ import SwiftUI
             ForEach(voucher.subs, id: \.unitID) { sub in
                 VStack(alignment: .leading, spacing: 4) {
                     if !hidden { Text(verbatim: sub.unitCode).font(.body.monospaced()).privacySensitive() }
-                    Text(verbatim: sub.status).font(.subheadline).foregroundStyle(.secondary)
+                    Group {
+                        if let key = BundleOrderStatusPresentation.unitStatusKey(sub.status) { text(key) } else { Text(verbatim: sub.status) }
+                    }
+                    .font(.subheadline).foregroundStyle(.secondary)
                     if let validTo = sub.validTo { Text(verbatim: validTo).font(.footnote).foregroundStyle(.secondary) }
                 }
             }
