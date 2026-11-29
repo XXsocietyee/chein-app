@@ -2320,3 +2320,84 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
+## Continue run 64 (2026-11-29, merged combined-r7 138b8572c)
+
+Merge clean (31 files). No new coordinator row for this lane since the 01:30 sweep (build b787844f1, which predates
+run 62/63, so the state-card look is not on a sheet yet). Run 63 Not done: the sweep-gated rows wait (loading rows
+keep the card until the next sweep shows batch 1; Retry prominence and switch colour wait on the coordinator / owner).
+Next cross-screen row from the ADA audit §3 **Avatars** ("S"/"F" monograms in settings and chat), seen again in
+`mp-club/sheet-en.jpg` (b787844f1, `en-d4-channel-chat`): the announcement channel draws the creator as a grey "F"
+disc, while Members on the same sheet shows the face.
+
+### Batch 1 — a person with no photo gets the MP default face, not a letter disc
+
+| MP page → native view · level | Before → after |
+|---|---|
+| `subpackageB/pages/im/chat` (`cy-avatar src="{{item.senderAvatar \|\| avatar \|\| '/images/d_profile.png'}}"`, wxml:68,160) → `ClubChannelMessagingView` `ChannelBurstGroupCard` sender · C | grey circle + first letter of `senderName` → `ClubMPAvatar(url: safeURL(group.senderAvatar), size: .sm)`: the sender's photo or d_profile (the model already carried `senderAvatar`, the view never used it). System notices (`isSystemGroup`) keep the orange warning disc: not a person |
+| channel members / roles list → `ClubChannelMessagingView` members `Section`s · C | grey circle + first letter of `nickname` → `ClubMPAvatar(url: safeURL(member.avatar), size: .sm)` (the item already carried `avatar`); unused `@ScaledMetric initialSide` removed |
+| `ClubR1Row` (`App/ClubKit/ClubR1Kit.swift`) · — | dead `initial:` letter-disc branch removed (no caller passes it; no caller of `ClubR1Row` at all) |
+
+MP sections / copy / order / identifiers / actions unchanged; all avatars stay `accessibilityHidden`, the name text
+beside them still speaks.
+
+New checker kind **monogram avatar**: a `Text(` with `.prefix(1)` and a `Circle()` on the same line or within 6
+lines, outside effect surfaces. Allowed with a reason: the channel system-notice disc, and the saved-participant
+contact card (`ProfileParticipantsView`, not an app account, MP `pages/address` shows name + phone only). Self-test:
+the pre-fix `ClubChannelMessagingView.swift` fails twice (lines 921, 1140). City deed holder initials (`CityKit`,
+level A game art) are an effect surface and not flagged.
+
+### For other lanes
+- mp-mine: `ProfileParticipantsView.swift:75` draws a letter disc the MP participant list (`pages/address/address.wxml`)
+  does not have (name + phone only). Dropping it is MP-faithful; the allowed entry goes stale and fails when it does.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (monogram avatar 0, state card 0, manual paging 18, 189 allowed), `contract_ratchet
+--check` 46 failing, baseline 46, **new 0** (no re-pin needed).
+
+### Not done (next run)
+- Simulator look at the next sweep: channel chat sender face (`d4-channel-chat`), run 63 page states without the card
+  (`mp-states`: e4-tickets-error, e4-tickets-guest, r3-roam-routes-empty), run 61 state action size.
+- Loading rows: `ProgressView` as a direct List row still draws a white card (137 candidate sites, e.g.
+  `TicketWalletView.swift:45`); same rule as states once the sweep confirms run 63 batch 1 reads right.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 65 (2026-11-29, merged combined-r7)
+
+Merge clean (50 files). No new coordinator row for this lane (latest sweep is still b787844f1, 01:17Z, so run 63/64
+are not on a sheet yet; the sweep-gated rows wait). Next cross-screen row from the ADA audit §3 **Currency**
+("EN: CN¥ (Me, wallet, order) vs ¥ (passes, registration)").
+
+### Batch 1 — one currency glyph in English
+
+US r2 (`b0b25e54e`) moved `LocaleDisplay.money` to the narrow symbol (`¥12.50` for CNY in every locale, never `CN¥`),
+but `LocaleDisplay.currencySymbol` still asked `NumberFormatter.currencySymbol`, which is `CN¥` in en_US. So in
+English the wallet hero / ledger rows (`WalletCurrencySymbol.symbol(_:locale:)` → `currencySymbol`) and the coop fee
+prefix read `CN¥128.50` while passes, registration, Me balance and orders read `¥…`.
+
+| MP page → native view · level | Before → after |
+|---|---|
+| `subpackageA/components/scene-asset-income-detail` 余额流水 hero + rows (`e4-wallet-balance`) → `WalletCommerceViews` `WalletCurrencySymbol.symbol(_:locale:)`, `WalletNumberLocalization.symbolMoney` · C | en `CN¥128.50` / `+CN¥58.00` → `¥128.50` / `+¥58.00`, same glyph as every other amount; zh unchanged |
+| coop invite fee input prefix + fee line → `CooperationContextualViews.swift:408, :666` · C | en `CN¥` prefix → `¥` |
+| — `Core/LocaleDisplay.swift` `currencySymbol(currencyCode:locale:)` | CNY → `¥` in every locale; other codes take the narrow symbol from `Decimal.FormatStyle.Currency(...).presentation(.narrow)` (the same style `money` uses), code as fallback |
+
+Tests: `LocaleDisplayTests` adds `currencySymbol(locale: us) == "¥"` and USD → `$`; `LocaleDisplayR2Tests`
+`testYuanAmountsRelabelsOnlyOutsideChineseAndNeverTwice` asserted `CN¥30.00` / `CN¥1.20`, which contradicted US r2's
+own `testMoneyKeepsChineseLookAndNamesTheCurrencyInEnglish` (never `CN`); now `¥30.00` and no `CN`. Stale `CN¥` doc
+comments updated (E1Money, ProfileOrderYuan, external game prices, coop summary, topic price, wallet, checker).
+MP sections / copy / order / identifiers unchanged.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (locale money 0, manual paging 18, 189 allowed), `contract_ratchet --check` 46 failing,
+baseline 46, **new 0**.
+
+### Not done (next run)
+- Simulator look at the next sweep: `en-e4-wallet-balance` hero / rows now `¥128.50` (was `CN¥`), channel chat sender
+  face (`d4-channel-chat`), run 63 page states without the card (`mp-states`), run 61 state action size.
+- Loading rows: `ProgressView` as a direct List row still draws a white card (137 candidate sites, e.g.
+  `TicketWalletView.swift:45`); same rule as states once the sweep confirms run 63 batch 1 reads right.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

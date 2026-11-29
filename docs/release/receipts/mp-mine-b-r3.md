@@ -154,3 +154,19 @@ K50 half split (fixed at run start; the area's 30 MP pages in `docs/mp-pages` pa
 Not reached this run (B half, bottom-up order continues): `orderinfo`, `order`, `myinvite`, `mycanyu`, `market/passes`, `market/pass-order`, `market/pass`, `market/membership` (all four `market/*` are purchase-adjacent and gated by `MPCommerceGate.purchasesEnabled = false`).
 
 Gates: generate_project (no new sources), check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. There is no Swift compiler in the cloud, so the code stays type-simple (the badge returns `Text`; the issue view picks its primary action with an `if`).
+
+## Run 13 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 64, 30f7b423c; clean). A half of K50 (rows 1–15) is done per continue 64; the A-half leftovers (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, 兑换码 guest path) stay with A. The brief has no new mp-mine rows after 20:40. **B half = K50 rows 16–30**, continuing bottom-up from run 12's "not reached" list.
+
+| K50 page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| K50 `subpackageMember/orderinfo`: **done** | `App/MPReviewedPageScreen.swift` (`?id=` → `SessionOwnedOrderDetailView`; `?outTradeNo=` → `OrderCenterEntryView`, or 我的订单 without the G2 grant) | ✓ deep-link shell: 订单详情 → `scene-member-order-detail` / `order-center-entry` (A receipt row 54 section order) | B | No gap. |
+| K50 `subpackageMember/order` (我的订单): **done** | `App/ProfileOrdersView.swift` | ✓ chip filter tabs → skeleton → 登录后查看订单 / 当前身份不能查看订单 / 订单加载失败 · 重试 → 还没有城市路线订单 · 去发现城市路线 / 当前筛选暂无订单 → 订单刷新失败 → cards (cover, 自由探索/城市定向 tag + state, name, time, tappable place, 已下架 fallback; 待付款/实付款 line; 取消订单 + 立即支付 / 取消报名 · 取消并退款 / 查看详情 · 查看处理进度 / 查看退款详情) | B | No gap (every MP copy line present). |
+| K50 `subpackageMember/myinvite`: **gap → fixed** | `App/SocialInviteHistoryView.swift`, `tools/add_mp_mine_b_countdown_localizations.py` (`social.invites.moreFailed`, en + zh-Hans), `Tests/ContractChecks/test_mine_b_invite_more_failed.py` | ✓ hero (首购奖励积分, balance, +N / 待同步, 已邀请 N 人 · 已到账 M 人) → latest earn card → skeleton / 登录 / 无权 / 邀请记录加载失败 → 还没有人接受你的邀请 → month groups → 加载更多 | B | MP wxml:57-59: a next-page failure is **one row** in place of 加载更多, `没加载出来 · 重试` ("Didn't load · Retry"), no second error card. Native drew an inline issue block **plus** a separate "Retry" button. Now one row with the MP copy that reads the same page again; the full-page issue for an empty list is unchanged. |
+| K50 `subpackageMember/mycanyu` (我的参与): **done** | `App/PlayerJourneyViews.swift` via `SessionPlayerJourneyView(.participations)` | ✓ tabs → skeleton → 参与记录没能打开 → 暂无参与记录 / 当前筛选暂无参与记录 → 正在更新参与记录… → rows (state badge, name, date, type · address, 核销 badge, 查看报名凭证) → detail sheet | B | No gap (all page + js copy present: 活动信息待补充, 地点待定, 时间待定, 线下活动). |
+| K50 `subpackageMember/market/passes`, `pass-order`, `pass`, `membership`: **done (copy) / gated** | `App/PassMarketViews.swift`, `App/PassMembershipViews.swift` | every MP visible-copy line in the spec is in the catalogs | B | Purchase-adjacent; `MPCommerceGate.purchasesEnabled = false`, so no structural work this round. |
+
+Gates: generate_project (new test registered), check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0** (the `social.*` key-count pin in `test_social_account_contracts.py` moved 126 → 127 with a one-line reason). No Swift compiler in the cloud: the change only removes a row and swaps one `LocalizedStringKey`.
+
+**Half done** (B half of K50: rows 16–30 all have a row; the only fix this run is myinvite). Run stops here per the 15:45 split rule.

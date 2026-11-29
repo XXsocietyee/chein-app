@@ -957,7 +957,7 @@ private struct ProfileOrderCodeText: View {
 /// `OwnedOrderMoneyText` keeps the exact decimal digits; `MoneyDisplay.text` pads them lexically (no Double).
 enum ProfileOrderYuan {
     static func text(_ amount: Decimal) -> String { text(amount, locale: .current) }
-    /// i18n r1: Chinese keeps `¥x`; other languages name the currency (`CN¥x`).
+    /// i18n r1: Chinese keeps `¥x`; other languages go through `LocaleDisplay.money` (narrow `¥x`).
     static func text(_ amount: Decimal, locale: Locale) -> String {
         let raw = OwnedOrderMoneyText.string(amount)
         guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(text: raw, locale: locale) }

@@ -259,10 +259,12 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 4) {
                     Label("official.inbox.actionFailed", systemImage: "exclamationmark.circle")
                         .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.dangerText)
-                    Button("action.retry") {
+                    Button {
                         actionFailed = false
                         reviewedAction = last.action
                         reviewed = last.command
+                    } label: {
+                        Text("action.retry").frame(minHeight: 44, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("official.inbox.retry.\(invite.id)")

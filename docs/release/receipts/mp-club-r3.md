@@ -633,6 +633,33 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 66: sweep 11-29 01:17 UTC (build b787844f1, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`, `zh-Hans-d4-directory.jpg`): Find clubs P1 confirmed fixed; K50 topic-detail copy
+Merged `origin/ui/combined-r7`. Not done rows: none new. The b787844f1 build contains pass 64: Find clubs now reads one row per club in both languages (logo, name, 3 members · City walks · Fixture city, tag line, Apply to join under the text, search field in its own inset). Only nit left: en "Free / to join" broke inside one tag.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` tag line (wxml:85) on 查找俱乐部 / 俱乐部 tab | `App/ClubTabParityViews.swift` `ClubTabTagLine` | level, tags, 免费加入, topic count: present | **Fixed (en wrap).** Each tag keeps its words together (no-break spaces inside a tag), so the line wraps only at the " · " separators; level and 免费加入 resolve through `LocalizedStringResource` with the view locale. Re-check `en-d4-directory` on the next sweep |
+| K50 `pages/club/topic-detail` 更多 · 主题设置 (wxml:476 cy-error 主题设置获取失败 + 重试) and 报名参与者 (wxml:582 cy-error 报名名单获取失败 + 重试) | `ClubGovernanceReadView(.topicSettings / .topicCustomers)` via `Core/ClubOpsJoinNotifyPresentation.swift` `ClubOpsPageFailureCopy` | Loading, denied note, list/form: present; the failure block was the generic 治理 headline | **gap → fixed.** Both reads now show the MP title ("Couldn’t load the topic settings" / "Couldn’t load the participant list") with the reason as the description and 重试 as the one action (`ClubOpsPageFailureSection`); denial and signed-out keep their own notes. 2 new keys in `ClubOpsGovernance` (en + zh-Hans); Core test pins them |
+
+| K50 `pages/club/topic-detail` 主题设置 denied (wxml:475 cy-empty 暂时不能查看主题设置 + reason) | `App/ClubOpsGovernanceSections.swift` `ClubOpsGovernanceDeniedNote` | Denial showed the generic 当前权限不允许访问此内容 headline | **gap → fixed (pass 66b).** `.topicSettings` is now a covered denial: lock note titled 暂时不能查看主题设置 / "Topic settings aren’t available to you", the permission sentence under it, 返回. 1 new key in `ClubOpsGovernance` |
+
+| K50 `pages/club/topic-detail` 报名参与者 sheet (wxml:579-641: stats → filter chips → cy-empty 还没有人报名 / 这一档还没有人 · 换个筛选试试 → rows → 定向广播 → 按参与日期 · 报名人数 trend with 报名趋势获取失败 + 重试 / 还没有带参与日期的报名) | `ClubGovernanceReadView(.topicCustomers)` (`App/ClubGovernanceViews.swift`), `App/ClubTopicDetailRows.swift` `ClubTopicCustomersEmpty`, `App/ClubParticipationTrendSection.swift` | All parts present, but the trend sat **above** the rows (out of MP order); every empty session showed a generic 暂无数据 tray; trend error read 参与人数读取失败。 | **gap → fixed (pass 66c).** ① Trend moved after the rows and 定向广播 (MP order). ② One empty state for the whole list: 还没有人报名 / "No one has registered yet", or with a filter on 这一档还没有人 · 换个筛选试试 / "No one in this group yet · Try another filter"; sessions without rows are no longer listed as bare headers (MP flattens rows). ③ Trend error 报名趋势获取失败 / "Couldn’t load the registration trend", empty without the trailing 。; the 按参与日期统计… footer the MP does not have is removed (the header already says 按参与日期). 3 new keys (Localizable, en + zh-Hans) |
+
+| K50 `pages/talent/list` (spec visible copy: 登录后查看帖文 / 动态加载失败, 正在更新帖文, 还没有帖文, 正在更新俱乐部, 正在确认同城范围, 同城范围暂未确认, 还没有俱乐部, 本城还没有俱乐部, 发现, 获取通票, 创建你自己的俱乐部, 创建俱乐部) | `App/ClubHomeView.swift`, `App/ClubCommunityViews.swift`, `App/ClubReadScreen.swift`, `App/MPPassEntries.swift` | Every line has a key in use (`club.community.signInToView` / `.feedFailed` / `.updating`, `club.tab.updating`, `club.locality.loading` / `.unavailable`, `club.tab.empty` / `.empty.merchant`, `mp.pass.store.go`, `club.tab.createPrompt`, `club.ops.create`) | **done** |
+
+K50: every `docs/mp-pages/pages/club/*` and `talent/list` spec is now checked (passes 65-66c); merchant-only lines in `club/detail` (商家 / 合作邀约 / AI 策划) stay **deferred-merchant**. Sweep b787844f1 sheets (`mp-club/sheet-en.jpg`, `sheet-zh-Hans.jpg`): badges, channel chat, channels, declined detail with the Apply again bar, Find clubs, enrollment roster, members, stamp album, member-side posts: no new visible issue.
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 67: no new sweep (latest still b787844f1, handled in pass 66); no Not done rows; K50 re-check of club pages with only an early row
+Merged `origin/ui/combined-r7` (d70797fe2, clean). Not done rows: none. Every `docs/mp-pages/pages/club/*` page and `talent/list` now has a row; `pages/team/*` and `subpackageRoam/my-teams` belong to other lanes.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| K50 `pages/club/payout-receiver` (loading, 个人收款加载失败, 没有找到这个俱乐部 → back, 还没有自己的俱乐部 → create, 状态 / 原因 / 收款 rows, 同意并绑定 / 重新绑定, 解除绑定 when bound and canUnbind) | `App/ClubPayoutReceiverView.swift` | All present in MP order (bind needs the MP wx.login code: points to the MP, row 81) | **done** |
+| K50 `pages/club/customers` (客户 count line, filters, 当前身份不能查看客户, 客户名单加载失败, 没有符合条件的客户 vs 还没有客户, 备注 mark, row → customer-detail) | `App/ClubOpsCustomerViews.swift` | All present (`Resources/ClubOpsCustomer.xcstrings`, `row.hasRemark`) | **done** (row 79 kept item unchanged) |
+| K50 `pages/club/workbench` (loading, 没能进入俱乐部管理, 返回俱乐部) | `App/MPReviewedPageScreen.swift:1347-1375` | Present | **done** |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

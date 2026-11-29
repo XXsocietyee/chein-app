@@ -557,7 +557,7 @@ import QuestifyCore
 }
 
 /// i18n r2: creator test prices through the shared money formatter. Chinese stays `¥12.30`;
-/// English reads `CN¥12.30` (the game is priced in CNY). Follows `W8Text`'s language like the copy around it.
+/// English reads `¥12.30` too (narrow symbol, US r2). Follows `W8Text`'s language like the copy around it.
 fileprivate func externalGameMoney(_ fen: Int64) -> String {
     let chinese = Locale(identifier: "zh-Hans")
     let english = LocaleDisplay.isChinese(Locale.current) ? Locale(identifier: "en_US") : Locale.current

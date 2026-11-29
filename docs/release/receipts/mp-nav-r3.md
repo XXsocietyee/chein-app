@@ -664,3 +664,21 @@ Fetched; merged `origin/ui/combined-r7` a9f578ff1 into `origin/mp/r3-nav` 214c00
 | K50 `subpackageA/pages/infomationdetail/infomationdetail` (spec `.../infomationdetail.md`) | infomationdetail.wxml:9-44, js:138-163 → App/SocialGuideViews.swift `SocialInformationView`; host MPReviewedPageScreen.swift:319 | title 玩法详情 then the article title (js:90-94) ✓ · loading (one state, never with content) ✓ · missing param 链接已失效 + 返回 ✓ · not found 这篇玩法说明不在了 + 返回玩法列表 ✓ · error + retry ✓ · content: title, createTime (only when present), rich text with images/links in order ✓ · share = MP path `?id=` as universal link (row 399) ✓ | MP `onMissingBack` = navigateBack, falling back to redirectTo the list only when the page is the stack's first. A native landed page is always pushed on a tab root, so `dismiss()` is the same edge. No gap | done |
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator); K50 A-half pages (1)–(2) done above. **Half done.** Run stopped.
+
+## Run 11-29 ~02:xx UTC (half-hourly, A lane) — merged combined-r7 138b8572c
+
+Fetched; merged `origin/ui/combined-r7` 138b8572c into `origin/mp/r3-nav` 989ed4207 (clean). Brief re-read through the 01:30 sweep: its mp-nav (zh-Hans) check reports no regressions (Messages with unread badge, sign-in, onboarding, welcome), and its only finding is mp-activity. Contract cleanup `/api/compliance/usage-records` stays closed. No mp-nav row in `cursor-k50-p01…p03`; no `cursor-k60-a*` receipt. B receipt unchanged: K50 (3) `im/chat` and (4) `im/list` done there; the A half (1)–(2) was done last run. Gates: a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~01:4x UTC (hourly, A lane) — merged combined-r7 d70797fe2
+
+Fetched; merged `origin/ui/combined-r7` d70797fe2 into `origin/mp/r3-nav` 1d617f3ae (clean). Gates: a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Brief re-read through the 01:30 sweep: no coordinator finding for mp-nav. Sweep index still build b787844f1; `mp-nav/sheet-en.jpg` re-read (Messages inline + segmented + unread badge, Home large title with skeleton cards, login Apple → phone, onboarding fog disc, welcome): clean. No `cursor-k60-a*` receipt; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (f29b51926) unchanged.
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~02:5x UTC (hourly, A lane) — combined-r7 d70797fe2 already merged
+
+Fetched: `origin/ui/combined-r7` is still d70797fe2 (already in this branch), sweep index still build d70797fe2 (mp-nav sheets read clean last run), brief unchanged after the 01:30 sweep (no mp-nav finding). No `cursor-k60-a*` receipt on any branch; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (5ccb03d58): run line only, no new rows. No code change, so the gates' last result stands (a11y 0 new, ratchet 46/46 new 0, design PASS).
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.

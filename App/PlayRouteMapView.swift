@@ -396,7 +396,8 @@ struct RouteActionPageReadRequest {
                                 .padding(4).background(stop.state == .current ? CYColor.actionPrimaryBg : Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: CYRadius.card))
                                 .overlay(RoundedRectangle(cornerRadius: CYRadius.card).stroke(inspecting ? Color.primary : Color.clear, lineWidth: 2))
                         }.buttonStyle(.plain).disabled(request == nil)
-                            .accessibilityLabel(stopName(stop) + Text(verbatim: ", ") + Text(LocalizedStringKey(stop.state.labelKey)))
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .accessibilityLabel(Text(verbatim: "\(stop.order). ") + stopName(stop) + Text(verbatim: ", ") + Text(LocalizedStringKey(stop.state.labelKey)))
                             .accessibilityHint(request == nil ? Text(verbatim: "") : Text("playRouteCamera.notice"))
                             .accessibilityIdentifier("playRoute.pin.\(stop.id)")
                             .accessibilityAddTraits(inspecting ? .isSelected : [])
@@ -432,9 +433,9 @@ struct RouteActionPageReadRequest {
         VStack(alignment: .leading, spacing: 6) {
             stopName(stop).cyText(.cardTitle)
             Label(LocalizedStringKey(stop.state.labelKey), systemImage: stop.state.symbol).cyText(.label)
-            if let address = stop.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textTertiary) }
-            if stop.state != .locked && stop.coordinate == nil { Text("playRoute.noStopCoordinate").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
-            if stop.state == .available || stop.state == .unknown { Text("playRoute.useJourney").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
+            if let address = stop.address, !address.isEmpty { Text(verbatim: address).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            if stop.state != .locked && stop.coordinate == nil { Text("playRoute.noStopCoordinate").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+            if stop.state == .available || stop.state == .unknown { Text("playRoute.useJourney").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
         }.fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).padding(.vertical, 4)
     }

@@ -61,19 +61,19 @@ public enum LocaleDisplay {
         return money(value, currencyCode: code, locale: locale)
     }
 
-    /// Only the currency symbol for the locale (`¥` in Chinese, `CN¥` / `$` elsewhere), for inputs whose
-    /// prefix sits outside the text field.
+    /// Only the currency symbol, for inputs whose prefix sits outside the text field. The same narrow symbol
+    /// `money` draws (`¥` for CNY, `$` for USD) in every locale, so a field prefix never reads `CN¥` beside `¥` amounts.
     public static func currencySymbol(currencyCode: String? = nil, locale: Locale) -> String {
         let code = normalizedCurrency(currencyCode)
-        if isChinese(locale), code == "CNY" { return "¥" }
-        let formatter = NumberFormatter()
-        formatter.numberStyle = .currency; formatter.locale = locale; formatter.currencyCode = code
-        return formatter.currencySymbol ?? code
+        if code == "CNY" { return "¥" }
+        let style = Decimal.FormatStyle.Currency(code: code, locale: locale).presentation(.narrow).precision(.fractionLength(0))
+        let symbol = style.format(Decimal(0)).filter { !$0.isNumber && !$0.isWhitespace }
+        return symbol.isEmpty ? code : symbol
     }
 
     /// i18n r2: re-labels each `¥<amount>` inside text a Core/MP formatter already built (`首发价 ¥9.9`,
     /// `Fixed fee · ¥30 per check-in`, `¥1.20（6%）`). Chinese is returned unchanged; other languages get
-    /// the CNY amount through `money(text:)` (`CN¥9.90`). A `¥` right after a letter (`CN¥`) is left alone,
+    /// the CNY amount through `money(text:)` (`¥9.90`, two decimals, grouped). A `¥` right after a letter (`CN¥`) is left alone,
     /// so already-formatted text is never re-labelled twice.
     public static func yuanAmounts(in text: String, locale: Locale) -> String {
         guard !isChinese(locale), text.contains("¥") else { return text }

@@ -928,3 +928,45 @@ Merged `origin/ui/combined-r7` (202 files, clean). The 00:40 re-plan moves the K
 Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
 
 Next run: K50 rows 9–11, 13–15 (`invoice-apply`, `invoice-detail`, `invoice-title-edit`, `invoice`, `market/gift`, `market/library`).
+
+## Continue 64 (11-29, half-hourly run): K50 page parity, A half part 2
+
+Merged `origin/ui/combined-r7` (38 files, clean). Brief (handoff-r2 fdd94996a): the 00:55 and 01:30 sweeps have no mp-mine row, and there is no [mp-mine] Contract cleanup row. The earlier A-half rows (`CharacterCardReadbackView` byte pin, `pass-unlock` rest) are still blocked.
+
+| K50 page | Native file | MP sections (spec + wxml) | Level | Result |
+|---|---|---|---|---|
+| K50 `subpackageMember/invoice-apply/index` | `App/InvoiceLaunchApplyView.swift` | login / 发票功能暂未开放 / skeleton / 开票信息加载失败 → 发票抬头 row (or 还没有发票抬头 · 新增抬头) → groups 开票单位 · name / 暂不可申请 + 全选本单位 → checkbox rows (name · amount) → 暂无可开票订单 → 开票金额 (已选订单 N 笔, 总计) → bottom bar (未确认 / 50 笔上限 / 申请未提交 notice + 提交申请) → sheet 选择发票抬头 + 管理发票抬头 | C | **done** (order, copy and states match) |
+| K50 `subpackageMember/invoice-detail/index` | `App/InvoiceLaunchDetailView.swift` | states → state notice (撤回结果未确认 / 开具中 / 已开具 / 驳回 + 原因 / 暂停 / 已撤回) → 发票信息 (抬头, 类型, 税号, 开票单位, 发票号 + 开具时间 when issued) → 包含订单 + 开票金额 → 撤回申请 / 重新申请 / 刷新 / 联系客服 | C | **done** |
+| K50 `subpackageMember/invoice-title-edit/index` | `App/InvoiceLaunchTitleEditor.swift` | states → form (抬头类型* 单位/个人, 抬头名称* 100, 税号* 20 for COMPANY, 设为默认) → `address-save-state` (保存结果未确认 / 发票抬头未保存) → 保存 | C | **gap → fixed.** The MP puts the unconfirmed-save notice after the form (wxml `address-save-state`, below `.add`); native drew it above the form. Moved it under the form, before the refusal notice; id `invoice.title.pendingRequest` unchanged. 保存 stays the nav-bar confirmation action (NAT-6). |
+| K50 `subpackageMember/invoice/index` | `App/InvoiceLaunchHistoryView.swift`, `Resources/InvoiceLaunchUI.xcstrings` | states → chip tabs → recovery banners → list states → card (发票申请 · status → 单位/个人 tag + tax (only with a type) → title → 申请于 → issuer · N 笔订单 → 开票金额 + 撤回申请 / 查看详情) → footer 管理抬头 / 申请开票 | C | **gap → fixed.** The card head lacked the MP 发票申请 label (new key `historyCardKind`: 发票申请 / "Invoice application", status now trails it), and the 单位/个人 + tax line sat under the title and showed 个人抬头 even with no type. It now comes before the title and only when `titleType` is set, as `wx:if="{{item.titleType}}"`. |
+| K50 `subpackageMember/market/gift/index` | `App/PassMarketViews.swift`, `App/MPParityKit.swift` | missing → hero (gift / check, title) → 返回 / 领取 / 查看, code mode input + 兑换 | B | **done** (earlier rows 141, 145). Still open from row 145: the 兑换码 guest path (Core `ChannelRedeemSource.status(token:)`). |
+| K50 `subpackageMember/market/library/index` | `App/PassMembershipViews.swift` | kinds tabs → skeleton / error + 重试 / 这一类还没有主题 → cards (cover, ¥0 可玩, city, title, data, tags) | B | **done** (earlier rows 81, 147) |
+
+A half of K50 (rows 1–15) is done. Remaining A-half rows: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated), 兑换码 guest path (Core).
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+Next run: no Not done row is open in the A half. Re-scan the `docs/sweeps/latest/mp-mine` sheets when a new mp-mine sweep lands; otherwise pick a `subpackageMember` component page with no row (B half rows 16–30 belong to `mp/r3-mine-b`).
+
+## Continue 65 (11-29, hourly run): 兑换码 guest path
+
+Merged `origin/ui/combined-r7` (clean). This run started at the same time as continue 64 and built the same two invoice fixes; continue 64 was pushed first, so this run's copy was dropped (no duplicate commit). No new mp-mine sweep or coordinator row since 13:15 / 20:40.
+
+| Row | MP | Native file | Level | Result |
+|---|---|---|---|---|
+| `market/gift?mode=code` 兑换码 guest path (open since row 145) | `subpackageMember/market/gift/index.js` `loadCodeStatus` (GET `/api/channel/redeem/status`, sent before login) → field + 兑换 → `redeemCode` `ensureLoginFor('登录后即可兑换')` | `Core/ChannelRedeemSource.swift` `status(token: String?)`, `App/PassMarketViews.swift` `PlatformCodeRedeemPage` | B | **gap → fixed.** A guest used to get only the 登录后即可兑换 line with no field: Core refused the status read without a token. A guest now reads the status without `Authorization` (a present but malformed token is still refused), so the field and 兑换 show as in the MP. Tapping 兑换 while signed out shows 登录后即可兑换 and opens sign-in (`PlayerJourneySignInBridge`), keeping the typed code. A missing runtime base URL now reads 兑换码暂不可用 (MP `fail` branch) instead of the sign-in line. Test: `WP08HostTipSurfaceTests.testRedeemStatusGuestReadOmitsAuthorization`. |
+
+A half has no open row left except the two blocked ones (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, gated by `MPCommerceGate.purchasesEnabled = false`).
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+## Continue 66 (11-29, hourly run): sweep d70797fe2 re-check
+
+Merged `origin/ui/combined-r7` (138 files, clean). Brief: the 01:30 sweep rows are mp-activity only, so there is no new mp-mine coordinator row and no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows, and no `cursor-k60-a*` receipts exist. B lane `cf7cd93e8` (K50 `myinvite`, B half): nothing to mark here. The A half has only the two blocked rows left (`CharacterCardReadbackView` byte pin, `pass-unlock` rest), so this run re-checked the new sweep (build d70797fe2, `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg`, `en-d2-me.jpg`).
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` 我的 trophy shelf (P44 / P49: earned badges, then the next locked one with its condition) | `App/MemberRecordsSection.swift` `badgeRow`, `badgeObject` | ✓ (order unchanged: records → badges → tabs) | B | **Fixed.** In `en-d2-me.jpg` the fourth tile, the locked next goal, was cut at the scroll edge ("Ten Spot", "Check in a…"), so the one badge P44 asks to explain was the one you could not read. With at most four badges and a non-accessibility text size, the tiles now share the row width (`HStack`, each `.frame(maxWidth: .infinity)`), and the condition may use three lines. With five or more badges, or at AX sizes, the row still scrolls with the fixed 80 / 112 pt tiles. Identifiers, actions and VoiceOver values unchanged. |
+| checked, no change: ticket wallet covers are the grey route placeholder for both fixture tickets | `App/TicketWalletView.swift` | — | — | The fixture tickets have no cover, so the MP fallback `/images/cover-route.svg` is correct (20:40 note: placeholder only when there is no image). |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half: only the two blocked rows remain.

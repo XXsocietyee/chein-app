@@ -166,6 +166,35 @@ final class WP08HostTipSurfaceTests: XCTestCase {
         ])
     }
 
+    /// mp-mine r3 K50 market/gift?mode=code: MP `loadCodeStatus` runs before login, so a guest reads the
+    /// status without Authorization; a signed-in read sends the token; a malformed token is refused.
+    func testRedeemStatusGuestReadOmitsAuthorization() async throws {
+        let wire = StatusWire()
+        let source = try ChannelRedeemSource(configuration: APIConfiguration(baseURL: URL(string: "https://api.example.test/")!),
+                                             transport: wire)
+        let guest = try await source.status(token: nil)
+        XCTAssertTrue(guest)
+        XCTAssertNil(wire.requests.first?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(wire.requests.first?.httpMethod, "GET")
+        XCTAssertEqual(wire.requests.first?.url?.path, "/api/channel/redeem/status")
+        _ = try await source.status(token: "session-token")
+        XCTAssertEqual(wire.requests.last?.value(forHTTPHeaderField: "Authorization"), "session-token")
+        do {
+            _ = try await source.status(token: "")
+            XCTFail("an empty token is not a guest read")
+        } catch {
+            XCTAssertEqual(wire.requests.count, 2)
+        }
+    }
+
+    private final class StatusWire: HTTPTransport, @unchecked Sendable {
+        var requests: [URLRequest] = []
+        func send(_ request: URLRequest) async throws -> (Data, Int) {
+            requests.append(request)
+            return (Data(#"{"code":200,"data":{"platformCodeEnabled":true}}"#.utf8), 200)
+        }
+    }
+
     private func fact(_ json: String) throws -> VideoBountyAttributionFact {
         let data = Data(json.utf8)
         let envelope = VideoBountyEnvelope(httpStatus: 200, code: "200", reasonCode: nil, message: nil, dataJSON: data, netFail: false, receiptReread: false)

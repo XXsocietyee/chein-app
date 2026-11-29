@@ -803,6 +803,26 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (71) — merge `ui/combined-r7`; my-teams lobby 已加入 / 进入队伍
+
+- Merged `origin/ui/combined-r7`. Brief: 01:30 sweep (activity / nav) has no mp-roam finding; sweep b787844f1 predates continue 69 (sticker date fix), so the e5b-stamp frame still shows the old fixture date. Roam sheets zh-Hans + en reviewed: map home peek row, stamp album art, official routes read correctly.
+
+| MP page → native | Difference | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby mode (`loadLobby` + `_joinedIds()` + `openLobbyTeam`) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` | MP marks lobby rows the player already belongs to (`/api/team/my`): badge 已加入, go 进入队伍 → `pages/team/detail?teamId=`. Native always showed 申请加入 and opened the nearby map. | **Fixed:** after the lobby read, a read-only `makeTeamCoordinator().loadTeams()` (the existing `/api/team/my` reader, no new request type) fills `joinedTeamIDs` (ended / disbanded dropped); joined rows show the 已加入 label (`nearby.status.joined`) and trailing 进入队伍 (`nearby.enter`) and push `SessionTeamDetailView(lookup: .id)`; other rows unchanged (申请加入 → nearby map). A failed or unavailable read keeps every row 申请加入. Existing keys only (en "Joined" / "Open team"). Legacy `OrientLobbyTeamsView` body (flag off) unchanged. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (72) — merge `ui/combined-r7`; P50 paused header on the live 走起 sheet
+
+- Merged `origin/ui/combined-r7` (d70797fe2). Brief unchanged since 01:30 (no mp-roam finding); latest sweep is still b787844f1 (reviewed in continue 71). All roam MP pages and components have rows (A half done, B half by `mp/r3-roam-b`). Re-checked the continue-71 lobby code against the real types (`makeTeamCoordinator`, `hasCurrentTeamsRead`, `OwnedTeam.id: Int`, `TeamStatus.ended/.disbanded`, `TeamLookup.id(Int)`) and keys (`nearby.enter` 进入队伍 / Open team, `nearby.status.joined` 已加入 / Joined): consistent.
+
+| MP page → native | Difference | Fix | Level |
+|---|---|---|---|
+| `pages/roam/index` 走起 live session pbar/pcard (P50, design-principles 11-29) → `App/RoamLiveSessionView.swift` `hud` | Sheet already matches P50 (system sheet background with grabber, hero distance → 用时 / 地盘 row, large 暂停, then 继续 + 结束 as two buttons). Gap: paused, the header read 已暂停 in footnote grey and the status tag repeated 已暂停 beside it, so the pause did not change the panel title. | Paused → header 已暂停 / Paused in `.headline` primary with the header trait; the trailing status tag (行走中 / 原地停留中, bounce on new ground) now shows only while walking, so no phase is said twice. Identifiers, controller calls and copy unchanged; no new strings. | A · live session / no fixture shot |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -810,7 +830,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
-- my-teams lobby (K50, continue 70): mark already-joined teams 已加入 / 进入队伍 like the MP (needs `/api/team/my` in the lobby) — compiled pass.
+- my-teams lobby (K50, continue 70): already-joined teams 已加入 / 进入队伍 — done (continue 71); needs a compiled check by the integrator.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an
   upload-only camera mode returning the picture URL and session wiring for the coordinator — left for a compiled pass.
@@ -823,5 +843,6 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For a11y-dt: `a11y-roam-ax5` is a hand-built mock of the legacy browser (large title, filled ⋯ circle); now that `d2-roam` mounts the real map home (continue 46), mount `RoamMapHomeFixture()` with `.environment(\.dynamicTypeSize, .accessibility5)` instead.
 - Entry peek `.login`: 401 part done in continue (16); the no-deployment `.login` fixture state stays (not reachable by players).
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
+- Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.

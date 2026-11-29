@@ -60,3 +60,6 @@ Run 11-29 ~01:30 UTC: merged `origin/mp/r3-roam` (73444d633, A continue 68) and 
 Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
 **B half done** for the K50 rows (nearby, official-route, official-routes, poi-detail, session); A half (index, citynode-code, citystamp, history, my-teams) left to the A lane.
+
+Run 11-29 ~02:30 UTC: merged `origin/mp/r3-roam` (3df5584a9, A continue 71: my-teams lobby 已加入 / 进入队伍). A receipt open rows in file order unchanged (① P1-22 / P2-7 rest (map POI tap), ② citystamp write step, ③ P21 mini bar, ④ `CYMapScaffold` opt-in (other lanes), ⑤ a11y-dt `a11y-roam-ax5`, ⑥ ds-consistency `CYCelebrationMoment .stamp`); the my-teams lobby row is done by A. B half ④–⑥ already closed; K50 B-half rows done. Brief has no new mp-roam finding after the 00:55 sweep (01:30 sweep: activity / nav only). **B half done**; run stopped per the 15:45 collision rule.
+Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.

@@ -241,6 +241,13 @@ extension QuickPublishingView {
     @State private var message = ""
     private var acknowledged: Bool { submission.outcome == .acknowledged }
     private var uncertain: Bool { submission.outcome == .unknown || submission.lockUnavailable }
+    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml:270): the submit stopped, so the failure gets a warning haptic.
+    private var submitFailed: Bool {
+        switch submission.outcome {
+        case .some(.notSent), .some(.rejected): return true
+        default: return false
+        }
+    }
     private var coverEditable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && review == nil && !localReview && picker == nil && timeRange.presentation == nil && (service == nil || service?.currentSession == account) }
     private var editable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && !cover.isOpen }
     private var requiresIdentity: Bool {
@@ -274,6 +281,8 @@ extension QuickPublishingView {
         }
         // Design pass me (P7): the publish completion is a moment: a success haptic with the result sheet.
         .sensoryFeedback(.success, trigger: showResultSheet, condition: CYHapticTransition.isOn)
+        // Next-round item 2 (motion and feedback): a stopped submit warns once, like the MP inline error appearing.
+        .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
         .sheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
                 title: MerchantCloseCopy.text("活动已提交发布", "Activity Submitted", locale),
@@ -678,6 +687,15 @@ extension QuickPublishingView {
             }
         }
     }
+    /// MP `cy-inline-error` above the footer (activity/index.wxml:270): title 活动尚未发布, the reason, 重试 runs submit again.
+    @ViewBuilder private func submitFailure(reason: String) -> some View {
+        Text(verbatim: PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale))
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("publishModes.activity.submitError.title")
+        CYInlineError(verbatim: reason, retryTitle: "cy.state.offline.retry", onRetry: editable ? { Task { await prepare() } } : nil)
+            .accessibilityIdentifier("publishModes.activity.submitError")
+    }
     @ViewBuilder private var submissionResult: some View {
         if let outcome = submission.outcome {
             Section {
@@ -686,10 +704,10 @@ extension QuickPublishingView {
                     Text("publishModes.acknowledged")
                 case .unknown:
                     Text("publishModes.unknown")
-                case .notSent: Text("publishModes.notSent")
+                case .notSent:
+                    submitFailure(reason: appLocalized("publishModes.notSent", locale: locale))
                 case .rejected(let reason):
-                    Text("publishModes.rejected")
-                    if !reason.isEmpty { Text(verbatim: reason) }
+                    submitFailure(reason: reason.isEmpty ? appLocalized("publishModes.rejected", locale: locale) : reason)
                 }
                 if submission.canReadReceipt {
                     Button(chinese ? "查看本次创建结果" : "Read this creation request's outcome") { Task { await submission.readReceipt() } }

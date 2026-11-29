@@ -125,7 +125,7 @@ public struct TopicPricingGapSection: View {
         }
         // MP ticketPriceError (index.js:478-484): 不能低于最低价 ¥X under the ticket.
         if let minimum, let value, value < minimum {
-            // i18n r2: the amount carries its own symbol (`¥12.00` zh, `CN¥12.00` en).
+            // i18n r2: the amount carries its own symbol (`¥12.00` zh, `¥12.00` en).
             Text("topicPricing.belowFloor.amount \(LocaleDisplay.money(text: TopicPricingXcx.moneyText(decimal: minimum), locale: locale))")
                 .font(.footnote)
                 .foregroundStyle(CYColor.dangerText)

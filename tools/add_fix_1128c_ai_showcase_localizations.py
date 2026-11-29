@@ -46,7 +46,7 @@ STRINGS = {
     'aiShowcase.guide.rain.2': ('Wet streets glow at night. Some story nodes only open in the rain.', '雨后的街道很好看，有些剧情节点只在下雨时开放。'),
     'aiShowcase.guide.rain.3': ('Stay dry: pick an in-store game and chat with the shop NPC.', '别淋湿了，选一个店内玩法，和店里的 NPC 聊聊。'),
     'aiShowcase.guide.snow.1': ('Snow on the ground: short routes, warm stops, careful steps.', '下雪了，选短一点的路线，中途找个暖和的地方歇歇，注意脚下。'),
-    'aiShowcase.guide.snow.2': ('A snowy city looks new. Revisit a favourite place and see it change.', '雪中的城市像换了个样子，回一个喜欢的地方看看。'),
+    'aiShowcase.guide.snow.2': ('A snowy city looks new. Revisit a favorite place and see it change.', '雪中的城市像换了个样子，回一个喜欢的地方看看。'),
     'aiShowcase.guide.snow.3': ('Cold out. An indoor route with a hot drink is a good plan.', '外面很冷，选条室内路线，再来杯热饮。'),
     'aiShowcase.guide.fog.1': ('Foggy today: stay on lit streets and let the guide lead the way.', '今天有雾，走灯光明亮的街道，跟着向导走。'),
     'aiShowcase.guide.fog.2': ('Fog hides the skyline. A good day for a mystery route.', '雾把天际线藏起来了，正适合一条悬疑路线。'),

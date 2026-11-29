@@ -871,7 +871,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@”. No other store is authorized, and you can withdraw at any time."
+            "value": "For on-site queueing and redemption, you agree to share your name, avatar, arrival/redemption status and registration phone number with “%@.” No other store is authorized, and you can withdraw at any time."
           }
         },
         "zh-Hans": {
