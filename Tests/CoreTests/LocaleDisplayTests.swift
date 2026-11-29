@@ -28,6 +28,8 @@ final class LocaleDisplayTests: XCTestCase {
         XCTAssertTrue(LocaleDisplay.money(text: "39", locale: us).contains("39.00"))
         XCTAssertEqual(LocaleDisplay.money(text: "待定", locale: us), "待定")
         XCTAssertEqual(LocaleDisplay.currencySymbol(locale: zh), "¥")
+        XCTAssertEqual(LocaleDisplay.currencySymbol(locale: us), "¥")
+        XCTAssertEqual(LocaleDisplay.currencySymbol(currencyCode: "USD", locale: us), "$")
     }
 
     func testDatesKeepChinesePatternsAndLocalizeEnglish() {

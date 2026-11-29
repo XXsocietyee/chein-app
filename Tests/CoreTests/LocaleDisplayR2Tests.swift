@@ -55,12 +55,14 @@ final class LocaleDisplayR2Tests: XCTestCase {
         let line = "Fixed fee · ¥30 per check-in"
         XCTAssertEqual(LocaleDisplay.yuanAmounts(in: "固定型 · ¥30 / 核销人头", locale: zh), "固定型 · ¥30 / 核销人头")
         let english = LocaleDisplay.yuanAmounts(in: line, locale: us)
-        XCTAssertTrue(english.contains("CN¥30.00"), english)
+        XCTAssertTrue(english.contains("¥30.00"), english)
+        XCTAssertFalse(english.contains("CN"), english)
         XCTAssertEqual(LocaleDisplay.yuanAmounts(in: english, locale: us), english)
         XCTAssertEqual(LocaleDisplay.yuanAmounts(in: "—", locale: us), "—")
         let pair = LocaleDisplay.yuanAmounts(in: "¥1.2（6%） ¥18.8", locale: us)
-        XCTAssertTrue(pair.contains("CN¥1.20"), pair)
-        XCTAssertTrue(pair.contains("CN¥18.80"), pair)
+        XCTAssertTrue(pair.contains("¥1.20"), pair)
+        XCTAssertTrue(pair.contains("¥18.80"), pair)
+        XCTAssertFalse(pair.contains("CN"), pair)
     }
 
     func testDistanceArgumentKeepsChineseTextAndUsesMilesInTheUS() {

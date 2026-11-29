@@ -210,12 +210,22 @@ struct MemberRecordsBadge: Identifiable, Equatable {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
-                // Plain HStack (at most 9 badges): a LazyHStack takes its height from the first tiles and
-                // clipped two-line English names ("Market Regular") and the locked badge's hint.
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .top, spacing: 12) {
+                if badges.count <= 4 && !typeSize.isAccessibilitySize {
+                    // P44: up to four tiles share the row width, so the next locked badge and its
+                    // condition are fully visible instead of cut at the scroll edge.
+                    HStack(alignment: .top, spacing: 8) {
                         ForEach(badges) { badge in
-                            badgeObject(badge)
+                            badgeObject(badge, fillsWidth: true)
+                        }
+                    }
+                } else {
+                    // Plain HStack (at most 9 badges): a LazyHStack takes its height from the first tiles and
+                    // clipped two-line English names ("Market Regular") and the locked badge's hint.
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(badges) { badge in
+                                badgeObject(badge, fillsWidth: false)
+                            }
                         }
                     }
                 }
@@ -226,8 +236,12 @@ struct MemberRecordsBadge: Identifiable, Equatable {
         .accessibilityIdentifier("account.records.badges")
     }
 
-    @ViewBuilder private func badgeObject(_ badge: MemberRecordsBadge) -> some View {
+    @ViewBuilder private func badgeObject(_ badge: MemberRecordsBadge, fillsWidth: Bool) -> some View {
         let side: CGFloat = typeSize.isAccessibilitySize ? 64 : 48
+        let tileWidth: CGFloat = typeSize.isAccessibilitySize ? 112 : 80
+        let minWidth: CGFloat = fillsWidth ? 0 : tileWidth
+        let maxWidth: CGFloat = fillsWidth ? .infinity : tileWidth
+        let hintLines: Int = (typeSize.isAccessibilitySize || fillsWidth) ? 3 : 2
         let label = VStack(spacing: 4) {
             ObjectBadgeTileArtwork(url: badge.iconURL, locked: badge.locked)
                 .frame(width: side, height: side)
@@ -244,11 +258,11 @@ struct MemberRecordsBadge: Identifiable, Equatable {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                    .lineLimit(typeSize.isAccessibilitySize ? 4 : hintLines)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .frame(width: typeSize.isAccessibilitySize ? 112 : 80)
+        .frame(minWidth: minWidth, maxWidth: maxWidth, alignment: .top)
         if let onOpenBadges {
             Button(action: onOpenBadges) { label }
                 .buttonStyle(.plain)

@@ -113,7 +113,7 @@ struct E1GlassChip: View {
 
 enum E1Money {
     /// `¥12.5`; nil when the amount is unknown (never rendered as 0).
-    /// i18n r1: Chinese keeps `¥12.5`; other languages name the currency (`CN¥12.50`).
+    /// i18n r1: Chinese keeps `¥12.5`; other languages go through `LocaleDisplay.money` (narrow `¥12.50`).
     static func yuan(_ value: Decimal?, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
         guard LocaleDisplay.isChinese(locale) else { return LocaleDisplay.money(value, locale: locale) }

@@ -676,3 +676,9 @@ Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordin
 Fetched; merged `origin/ui/combined-r7` d70797fe2 into `origin/mp/r3-nav` 1d617f3ae (clean). Gates: a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Brief re-read through the 01:30 sweep: no coordinator finding for mp-nav. Sweep index still build b787844f1; `mp-nav/sheet-en.jpg` re-read (Messages inline + segmented + unread badge, Home large title with skeleton cards, login Apple → phone, onboarding fog disc, welcome): clean. No `cursor-k60-a*` receipt; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (f29b51926) unchanged.
 
 Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~02:5x UTC (hourly, A lane) — combined-r7 d70797fe2 already merged
+
+Fetched: `origin/ui/combined-r7` is still d70797fe2 (already in this branch), sweep index still build d70797fe2 (mp-nav sheets read clean last run), brief unchanged after the 01:30 sweep (no mp-nav finding). No `cursor-k60-a*` receipt on any branch; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (5ccb03d58): run line only, no new rows. No code change, so the gates' last result stands (a11y 0 new, ratchet 46/46 new 0, design PASS).
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.

@@ -1438,15 +1438,16 @@ extension EnvironmentValues {
         !titleKey.isEmpty && titleKey != "platformCode.success" && titleKey != "platformCode.replayed"
     }
 
+    /// MP `loadCodeStatus` runs for guests too: the field shows, and 兑换 asks for sign-in (`ensureLoginFor`).
     private func loadStatus() async {
-        guard let token = session.token, AuthRequestBuilder.isValidToken(token),
-              let base = session.currentRuntimeDependencyContext?.baseURL,
+        guard let base = session.currentRuntimeDependencyContext?.baseURL,
               let configuration = try? APIConfiguration(baseURL: base) else {
             statusReady = true
             codeOn = false
-            titleKey = "platformCode.signIn"
+            titleKey = "platformCode.unavailable"
             return
         }
+        let token = session.token.flatMap { AuthRequestBuilder.isValidToken($0) ? $0 : nil }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
         codeOn = (try? await source.status(token: token)) == true
         statusReady = true
@@ -1457,7 +1458,9 @@ extension EnvironmentValues {
         let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
         guard codeOn, !trimmed.isEmpty, trimmed.utf8.count <= 64 else { return }
         guard let token = session.token, AuthRequestBuilder.isValidToken(token) else {
+            // MP ensureLoginFor('登录后即可兑换'): say why and open sign-in; the typed code stays.
             titleKey = "platformCode.signIn"
+            PlayerJourneySignInBridge.shared.request()
             return
         }
         guard let base = session.currentRuntimeDependencyContext?.baseURL,

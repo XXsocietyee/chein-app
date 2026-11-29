@@ -125,6 +125,10 @@ struct DiscoveryTemplateBrowserView: View {
                 }
                 .listStyle(.insetGrouped)
                 .refreshable { await reloadCurrent() }
+                // Next-round item 2: the 主题 / 玩法 segment and the shelf tag chips give the selection haptic (CYHaptics map).
+                .cyHaptic(.selection, trigger: tab)
+                .cyHaptic(.selection, trigger: topicTag)
+                .cyHaptic(.selection, trigger: gameTag)
             }
         }
         // K40 (P1-26 / H-10): a session shelf, including one hosted in a sheet, pushes the copied draft into the editor.
