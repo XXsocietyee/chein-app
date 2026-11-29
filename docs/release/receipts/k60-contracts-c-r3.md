@@ -623,3 +623,7 @@ Same comparison (456 distinct g–o literals in `Core/`, interpolations normalis
 ## Re-scan 11-29 (after merging `ui/combined-r7` @ `a0ed12c5c`)
 
 Same comparison (455 distinct g–o literals in `Core/`, interpolations normalised to `{}`, merchant included). No new path is unpinned or missing from the receipts. Leftovers are the prefix fragments `/api/official/v2/events/{}`, `/api/official/v2/{parties,organizer-invites}/{}/{}` (concrete routes already have rows) and the bare `/api/mod-commerce`, `/api/mod-installation`, `/api/mod-owned-report/licenses` prefixes, covered by the not-pinnable `mod-*` rows (no injectable transport). No test file was added this run.
+
+## Re-scan 11-29 (after fast-forwarding to `ui/combined-r7` @ `92a6b3daf`)
+
+Same comparison (455 distinct g–o literals in `Core/`, interpolations normalised to `{}`, merchant included). No new path is unpinned or missing from the receipts. Leftovers are the prefix fragments `/api/official/v2/{parties,organizer-invites}/{}/{}` (concrete routes already have rows) and `/api/merchant/offer-withdrawal/request` (the trailing-slash base, already a deferred-merchant row). No test file was added this run.

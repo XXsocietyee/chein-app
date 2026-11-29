@@ -1443,7 +1443,36 @@ sets a value (glyph read twice): 3 hits, the journey landing rule and activity w
 |---|---|---|---|---|
 | `pages/playkit` bingo board | `PlayKitDecisionProgressViews.swift` | ✓ | cell glyph hidden; VoiceOver no longer says "checkmark circle fill" before the Filled / Empty value | Done |
 
+### Run 101 (11-29)
+Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 100 Not done
+candidate: non-ternary `Image(systemName:)` inside `.combine` containers that is neither a `Label` icon nor hidden (scripted scan, 31 hits;
+`Label` icons, hidden glyphs, glyphs with their own label and `App/DesignSystem` (K26) skipped). 3 glyphs were spoken by VoiceOver as their
+symbol name inside a row or card that already says the same thing in words; now hidden.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` settle share card | `JourneyReportViews.swift` (`JourneyShareCard`) | ✓ | rosette art hidden; the card reads title · nodes · score · rank only | Done |
+| `pages/playkit` timed challenge result | `PlayKitTimedChallengeView.swift` (`PlayTimedResultCard`) | ✓ | outcome glyph hidden; the headline ("Right on target" / "So close") already states the outcome | Done |
+| topic detail merchant cards | `MPGap/PlayerContent/TopicRouteMapAndTeamsSection.swift` | ✓ | trailing chevron hidden inside the button label (the button trait already says it opens) | Done |
+
+Follow-on scan: trailing `chevron.right` / `chevron.forward` glyphs inside `Button` labels that also hold text, not hidden (16 player hits;
+month-stepper / next buttons with their own `accessibilityLabel` are fine; `RoamBrowserView` is coordinator-settled → For other lanes;
+`TemplateAuthoringMineView` / `ProjectDraftStoryPreviewView` are creator-side). 9 buttons no longer append the symbol name after their title.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| city roam root "All" link | `CityKit/CityRoamRootView.swift` | ✓ | chevron hidden | Done |
+| city board "more" links | `CityKit/CityBoardScreens.swift` | ✓ | chevron hidden | Done |
+| settings search results (roam / close account) | `SettingsView.swift` | ✓ | chevron hidden | Done |
+| `pages/index` shelf header action | `HomeSearchTabParityViews.swift` | ✓ | chevron hidden | Done |
+| UGC safety contact support | `UGCSafetyComponents.swift` | ✓ | headphones + chevron hidden; reads "Contact support" | Done |
+| play roam nearby-city strip | `MPGap/PlayRoam/PlayRoamRound4Views.swift` | ✓ | chevron hidden | Done |
+| settings become club host | `SettingsAccountEntries.swift` | ✓ | chevron hidden | Done |
+| settings location / compliance rows | `AccountComplianceViews.swift` | ✓ | chevron hidden | Done |
+| `pages/play` session node list | `PlaySessionView.swift` | ✓ | chevron hidden | Done |
+
 ## Not done (next run starts here)
+- Run 101 finished the non-ternary glyph-in-`.combine` scan (3 fixed). Next: pages in the area without a row; the trailing-chevron-in-button scan is done too (9 fixed). Candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and leading decorative SF Symbols inside text `Button` labels that are not `Label`s (read before the title).
 - Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.
 - Run 99 finished the multi-`Text` `ForEach` row scan (10 combined). Left on purpose: `FreeExploreBundleGapSections` / `ClubGapReferenceSettlementView` rows hold buttons (combining would hide them); `TopicTeamsCard` rows sit in one tappable card. Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs in a `VStack` (label and value read twice) and `Text` + `Image` status rows with no `.combine`.
 - Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
@@ -1480,6 +1509,7 @@ sets a value (glyph read twice): 3 hits, the journey landing rule and activity w
 
 
 ## For other lanes
+- mp-roam: `RoamBrowserView.swift:706` list row shows a trailing `chevron.right` inside an `.accessibilityElement(children: .combine)` row without `.accessibilityHidden(true)`, so VoiceOver appends the symbol name. a11y-dt does not edit this coordinator-settled file; add `.accessibilityHidden(true)` to the chevron.
 - ds-consistency: `CYFogCoverageBadge` (`App/DesignSystem/CYFogEngine.swift:31`) sets `.accessibilityValue(percentText)` only, so VoiceOver never hears the "n unconfirmed" cells shown beside the percent, and an unknown reading is spoken "dash". Add the pending count to the value and map "—" to an Unknown string.
 - en-layout: `ClubChannelMessagingView.swift` new-message jump pill reads "1 new messages" in en (inline `copy(...)`, no plural); use a plural catalog key.
 - mp-club: `tools/check_club_event_calendar.py` fails on combined-r7 at its first check ("normal club-detail entry": `ClubDetailView.swift` no longer contains `ClubEventCalendarView(clubID: id, identity: reader.clubIdentity, governance: governance)` verbatim). Pre-existing, not caused by a11y-dt; update the entry or the check.
