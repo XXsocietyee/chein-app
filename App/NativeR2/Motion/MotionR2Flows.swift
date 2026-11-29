@@ -55,6 +55,9 @@ private struct MotionR2PermissionSteps: View {
     private enum Step { case welcome, detail }
     @State private var step: Step = .welcome
     @State private var detent: PresentationDetent = .height(260)
+    /// Welcome card height; grows with Dynamic Type so the title and button are not cut at accessibility sizes.
+    @ScaledMetric(relativeTo: .title3) private var welcomeScaled: CGFloat = 260
+    private var welcomeDetent: PresentationDetent { .height(min(welcomeScaled, 560)) }
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -72,10 +75,13 @@ private struct MotionR2PermissionSteps: View {
                 .transition(.opacity)
             }
         }
-        .presentationDetents([.height(260), .large], selection: $detent)
+        .presentationDetents([welcomeDetent, .large], selection: $detent)
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
-        .onAppear { MotionR2.announce(verbatim: content.title) }
+        .onAppear {
+            if step == .welcome { detent = welcomeDetent }
+            MotionR2.announce(verbatim: content.title)
+        }
     }
 
     private var welcome: some View {

@@ -41,8 +41,16 @@ struct WithdrawalOrderLookupRequest {
                                 .cyText(.data2XL).monospacedDigit()
                                 .minimumScaleFactor(0.6).lineLimit(2)
                                 .accessibilityIdentifier("withdrawal.support.balanceValue")
+                        } else if balanceFailed {
+                            // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                            CYSectionFailure {
+                                Text("wallet.failed")
+                            } actions: {
+                                Button("wallet.retry") { Task { await load() } }
+                                    .disabled(!reader.isConfigured || reader.scope == nil)
+                            }
                         } else {
-                            Text(LocalizedStringKey(balanceFailed ? "wallet.failed" : "wallet.unavailable"))
+                            Text("wallet.unavailable")
                             CYPillButton("wallet.retry", style: .secondary, fullWidth: false) { Task { await load() } }
                                 .disabled(!reader.isConfigured || reader.scope == nil)
                         }

@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–10)
+## Shared fixes (batches 1–11)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -43,6 +43,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F15 (batch 8) | `page spinner` gate (F10) flagged busy actions and in-place loaders as page loaders, so 7 hand-off rows were false: AI draft `generating`, group code `generating`, order-map `.opening`, two map `pagination` footers, invite-history load-more, and the Square post image placeholder inside `AsyncImage` | `PublishingAIDraftSheet`, `ClubGovernanceCommandForm`, `ProfileOrderMeetingPointView`, `MapPublicLayerSectionView`, `SearchMapExplorerView`, `SocialInviteHistoryView`, `SquareComponents` | `tools/check_design_consistency.py` `PAGE_SPINNER_EXEMPT` adds `generating`, key form `.opening` (not prose "Opening", so `TicketPassSheet:93` first load stays flagged), `paginat…`, `AsyncImage`, `imageLoading`. Each dropped hit was read in context first. Baseline 220 → 213 |
 | F16 (batch 8) | Shared public-profile host `ProfilePublicInfoHost` loaded with `ProgressView { social.loading }` | public profile from Account, friend session entry, follow list, public merchant home (4 hosts) | `CYSkeleton(variant: .detail, label: "social.loading")`, padded, top-aligned, identifier `profile.publicInfo.loading` kept. Baseline 213 → 212 |
 | F17 (batch 10) | `page spinner` gate only read the line **before** a loader, so first-load guards on the same line (`if model.isLoading … { ProgressView(…) }`, `case .idle, .loading: ProgressView(…)`) were missed | 10 sites (rows #274, #331, #332 and the list under batch 10) | `tools/check_design_consistency.py` `PAGE_SPINNER_SAME_LINE` tests the code before the loader on the same line; 10 current hits baselined (+1 each in `tools/design_consistency_baseline.json`), so new ones fail the gate |
+| F18 (batch 11) | `page spinner` gate (F10/F17) only matched **labelled** loaders, so an entry / host view whose whole loading branch is a bare `} else { ProgressView() }` (no words, no skeleton: the worst P42 + P10 case) passed. 7 channel / host entries load this way | `NativeChannelManagementEntry:49`, `NativeChannelNotificationEntry:45,60`, `NativeChannelNotificationChannelContextEntry:34`, `NativeChannelProgressEntry:102`, `ShopNPCSessionHost:51`, `NativeConditionAuthorProjectCatalogHost:130` | `tools/check_design_consistency.py` `PAGE_SPINNER_HOST`: an `else { ProgressView() }` line (optionally `.accessibilityLabel(…)`) is a `page spinner` hit unless a `Button` / `label:` sits in the 4 lines above (busy swap, P10) or an `AsyncImage` in the 12 lines above (image placeholder, e.g. `TemplatePhotoFrameEditor:142`). Read in context: `CityLiveOnMap:155` (`.tint`, pill label) does not match. 7 hits baselined (+1/+2 per file), so new ones fail and each fix ratchets down |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -488,6 +489,46 @@ the code before the loader on the same line against `\bif\b[^{]*(isLoading|first
 then baseline the new hits. Applied in batch 10 as `PAGE_SPINNER_SAME_LINE` (also `case .loading:` / `case .idle, .loading:`
 with the loader on the same line), 10 hits baselined.
 
+## Matrix — batch 11 (City kit + city orienteering, co-op, channel entries; 30)
+
+Selection: uncovered `.task` / `.refreshable` files, reachable player screens first: City panels reached from 漫游 →
+城市 (`SessionCityPlayerView`, `RoamTerritoryView:40`), city orienteering sheets, co-op (`pages/coop/*` player) and the
+club channel entry hosts. Merchant-only views skipped (`CityArrivalEvidenceView` merchant section is staff-only; the
+player section is rowed).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 333 | 城市地图快照 City map snapshot | `CityCurrentSnapshotView` | ✓ | ✗ `:67` `ProgressView("正在读取地图")` page loader (no frame, gate misses it) | ✓ | ✓ `:69` CYStateLayout + 重新读取 | ✓ | via host | ✓ | ✓ | ✓ (zh keys in catalog with en) | **→ roam**: `:67` → `CYSkeleton(variant: .detail, label: "正在读取地图")`; `:14` 当前地图不可用 has no action on a pushed page → `RouteUnavailableState(identifier: "city.currentSnapshot.unavailable", title: Text("当前地图不可用"))` (F11) |
+| 334 | 城市地图更新 City ordered map | `CityOrderedMapView` | ✓ | ✗ `:38` same loader | ✓ `:78` | ✓ `:40` | ✓ | via host | ✓ `@ScaledMetric` stop badge | ✓ | ✓ | **→ roam**: same two fixes as #333 (`:38`, `:13`) |
+| 335 | 城市现场任务 City on-site tasks | `CityOnsiteTaskView` | ✓ | ✗ first read is only the status banner (`:110`, hourglass) above an empty page | ✓ `:119` | ✓ banner + 重新读取 `:180` | ✓ | ✓ `:117` join required | ✓ | ✓ | ✓ | **→ roam**: `CYSkeleton(variant: .card, labelText: Text("cityOnsite.loading", tableName: "CityOnsiteTask"))` while `snapshot == nil && busy` |
+| 336 | 到场凭证 City arrival evidence (player) | `CityArrivalEvidenceView` | ✓ | ✗ same: banner only until `controller.player` arrives (`:22`) | n/a | ✓ banner + reload `:69` | ✓ | via host | ⚠ `:136` `.minimumScaleFactor(0.6).lineLimit(1)` on the code: OK for a code, check AX5 | ✓ | ✓ | **→ roam**: `.card` skeleton while `controller.player == nil && controller.busy` |
+| 337 | 行动额度 City action budget | `CityActionBudgetView` | ✓ | ✓ `:82` | ✓ `:115` | ✓ `:66` CYStateLayout | ✓ | via host | ✓ | ✓ | ⚠ inline copy | — |
+| 338 | 地盘卡 City property sheet | `CityPropertySheet` | ✓ | n/a (card handed in) | ✓ fog line `:278` | via flows | ✓ | via host | ✓ | ✓ | ⚠ inline copy (whole sheet) | — |
+| 339 | 圈地 City claim flow | `CityClaimFlow` | ✓ | ✓ quote "正在报价…" in the action (busy, P10) | n/a | ✓ check rows + photo retry `:229` | ✓ | via host | ✓ | ✓ | ⚠ inline copy | — |
+| 340 | 挑战 / 护盾 / 升级 City challenge, shield, upgrade | `CityChallengeFlow` | ✓ | ✓ busy result buttons | n/a | ✓ `CYResultButton` phases | ✓ | via host | ✓ | ✓ | ⚠ inline copy | — |
+| 341 | 我的地盘 rail (Roam) | `CityHomeRail` | ✓ | hidden until read | ✓ `:45` with the rail tap → roam map | hidden | ✓ | hidden | ✓ | ✓ | ⚠ inline copy | — |
+| 342 | 城市漫游 HUD (level A) | `CityLiveOnMap` | ✓ | ✓ 正在定位… pill | n/a | ✓ finish confirm | ✓ offline write opt-in `:223` | n/a | ⚠ `:156` pill title `.lineLimit(1)`: "Finishing…" / "Locating…" truncates at AX3+ | ✓ | ⚠ inline copy | **→ roam**: drop `lineLimit(1)` or let the pill grow (`fixedSize(horizontal: false, vertical: true)`) |
+| 343 | 定向打卡 City orienteering punch sheet | `CityOrientationPunchSheet` | ✓ | ✓ locating / submitting are busy rows (P10) | ✓ locked `:128` | ✓ `PlayArrivalFailureSection` + refresh | ✓ | via host | ✓ | ✓ | ✓ | — (`:155` missing node has the sheet's close button) |
+| 344 | 定向完成 City orienteering finish | `CityOrientationFinishSummaryView` | ✓ | ✓ board row spinner `:362` is in the load button (busy) | ✓ `:339` | ✓ quiet retry row (MP board `error`) | ✓ | n/a | ⚠ `:141` `lineLimit(1).minimumScaleFactor(0.7)` numbers OK; `:311` 180 pt map is art | ✓ | ✓ | — |
+| 345 | 合作邀约 Co-op invite supply station | `CoopInviteSupplyStationSection` | ✓ | ✓ `:53` | ✓ `:60` + 刷新据点 | ✓ `:55` + retry | ✓ | via host | ✓ | ✓ | ⚠ `locale.pick` inline | — |
+| 346 | 合作结算详情 Co-op settlement detail | `CoopSettlementDetailView` | ✓ | ✓ `:88,:271` `.detail` | ✓ | ✓ `:83,:171,:282` | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 347 | 合作发现 Co-op relation discovery | `CoopRelationDiscoveryView` | ✓ | ✓ `:189` | ✓ feed-owned | ✓ feed-owned | ✓ offline example | ✓ `:113` sign-in state | ✓ | ✓ | ✓ | — |
+| 348 | 合作列表 Co-op list sections | `CoopListParitySections` | ✓ | via host | ✓ | ✓ `:27,:89` refresh | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 349 | 合作流程 Co-op flow workbench | `CooperationFlowWorkbench` | ✓ | ✓ `:112,:119,:334` | ✓ | ✓ | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 350 | 合作邀约操作 Co-op invite actions | `CooperationInviteActionSections` | ✓ | via host | via host | via host (confirm dialogs) | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 351 | 频道角色 Channel roles | `NativeChannelRoleEntry` | ✓ | via flow page | ✓ | ✓ `:189` 再试一次 | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 352 | 举报恢复 Channel report recovery | `NativeChannelReportRecoveryEntry` | ✓ | ✗ `:134` `case .reading: ProgressView { recovery.reading }` in a Section (first read) | ✓ `:80` | ✓ `:15` reopen | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:134` → `CYSkeleton(variant: .row, labelText: Text("recovery.reading", tableName: "NativeChannelReport")).listRowBackground(Color.clear)` |
+| 353 | 频道通知（频道） Channel notification context | `NativeChannelNotificationChannelContextEntry` | ✓ | ✗ `:34` bare `ProgressView()` (F18) | n/a | ✗ `:21,:33` 不可用 with no retry / back | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:34` → `CYSkeleton(variant: .row, labelText: c("state.loading"))`; `:33` → `RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(c("entry.unavailable")))` |
+| 354 | 频道管理 Channel management | `NativeChannelManagementEntry` | ✓ | ✗ `:49` bare `ProgressView()` (F18) | ✓ | ✓ `:41` refresh | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:49` → `CYSkeleton(variant: .row, labelText: Text("loading", tableName: "NativeChannelManagement"))` (add the key if missing) |
+| 355 | 频道申诉 Channel appeal | `NativeChannelAppealEntry` | ✓ | ✗ `:85` `ProgressView { progress.reading }` first read in the Form | n/a | ✓ retry confirm `:33`; ⚠ `:87` session.unavailable no action | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:85` → `.row` skeleton with `.listRowBackground(Color.clear)`; `:87` → `RouteUnavailableState` (F11) |
+| 356 | 频道进度 Channel progress | `NativeChannelProgressEntry` | ✓ | ✗ `:102` bare `ProgressView()` (F18); `:141` busy (OK) | ✓ | ✓ `NativeChannelProgressIssueView` | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:102` → `CYSkeleton(variant: .row, labelText: Text("d7.channelProgress.loading", tableName: "NativeChannelProgress"))` (add the key if missing); `:101` closed has no action → `RouteUnavailableState(…, title: Text("d7.channelProgress.closed", tableName: "NativeChannelProgress"))` |
+| 357 | 频道通知 Channel notifications | `NativeChannelNotificationEntry` | ✓ | ✗ `:45,:60` bare `ProgressView()` (F18) | n/a | ✗ `:44,:59` unavailable, no action | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: as #353 |
+| 358 | 前台未读 Foreground unread (Settings › notifications) | `NativeChannelForegroundUnreadEntry` | ✓ | ✗ `:16` `ProgressView { d7.channelUnread.loading }` in the section | n/a | ⚠ `:17` failed text, no retry | ✓ | via host | ✓ | ✓ | ✓ | **→ nav**: `:16` → `CYSkeleton(variant: .row, label: "d7.channelUnread.loading")`; `:17` add a Retry button (`action.retry`) |
+| 359 | 频道 webhook Channel webhooks | `NativeChannelManagementWebhookEntry` | ✓ | via `NativeWebhookManagementView` | ✓ | ✓ unavailable view | ✓ | via host | ✓ | ✓ | ✓ | — (staff tool; `NativeWebhook*` rows next batch) |
+| 360 | 邀请好友进频道 Friend channel invite | `NativeFriendChannelInviteEntry` | ✓ | via flow (`flow.busy`) | ✓ `:97` | ✓ `:16` 再试一次; ✗ `:50` conversation variant unavailable, no action; `:214` channel closed, no action | ✓ | via host | ✓ | ✓ | ✓ | **→ club**: `:50,:214` → `RouteUnavailableState` (F11) |
+| 361 | 通知总览 Global notification settings | `NativeChannelNotificationGlobalView` | ✓ | via host | ✓ `:58` no overrides (informational, no action needed) | ✓ | ✓ | via host | ✓ | ✓ | ✓ | — |
+| 362 | 俱乐部默认通知 Club notification default | `NativeClubNotificationDefaultView` | ✓ | via host | n/a | ✓ | ✓ | via host | ✓ | ✓ | ⚠ `locale.pick` inline (whole view) | — |
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -510,10 +551,12 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- Batch 10 done (#301–#332). Open hand-offs this batch: #305 + #311 → roam, #306 + #319 + #331 + #332 → mine,
-  #308 + #313 + #314 + #320 + #321 + #322 → journey, #315 → activity. F17 applied.
-- Batch 11: the remaining ~205 uncovered `.task` files (scratchpad list: `City*` panels, `Club*` ops sections, `Coop*`,
-  `Mod*` installation (check whether merchant-only), `NativeChannel*Entry`, `OwnMedia*`, `Project*` editor rows,
-  `Template*`, `Roam*` extras), plus a re-check of open hand-offs against `--list | grep 'page spinner'`.
-- Shared candidate (unchanged): the inline `copy(zh, en)` / `c.t(zh, en)` strings are bilingual (en/zh ✓) but outside the
+- Batch 11 done (#333–#362). Open hand-offs this batch: #333 #334 #335 #336 #342 → roam, #352 #353 #354 #355 #356 #357 #360
+  → club, #358 → nav. F18 applied (bare host spinner); its other two hits: `ShopNPCSessionHost:51` → journey,
+  `NativeConditionAuthorProjectCatalogHost:130` → publish.
+- Gate state this run: `page spinner` 60 current hits on the tree (was 222 at F10); `check_design_consistency` reports 139
+  counts below baseline. The ratchet (`--update`) is left to ds-consistency so the baseline file does not conflict.
+- Batch 12: remaining ~175 uncovered `.task` files (`Mod*` installation (check merchant-only), `OwnMedia*`, `Project*`
+  editor rows, `Template*`, `NativeWebhook*`, `Roam*` extras, `Play*` runtime extras), plus a re-check of open hand-offs.
+- Shared candidate (unchanged): the inline `copy(zh, en)` / `locale.pick` strings are bilingual (en/zh ✓) but outside the
   catalog; i18n lane, not this lane.

@@ -43,6 +43,7 @@ import QuestifyCore
             }
         }
         .environment(\.clubEnrollmentProfile, ClubEnrollmentProfileContext(reader: reader.profileReader, squareReader: reader.squareReader))
+        .environment(\.clubRowFixtureArt, ClubFixtureReader.rowArt)
     }
 }
 

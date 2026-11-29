@@ -768,6 +768,20 @@ Merged `origin/ui/combined-r7` (154 commits, clean). Sweep index still build 8b1
 | 219 | `pages/roam/index` 漫游护照 stat strip (trips · shops · days · km; MP order unchanged) → `App/RoamHomeTabsView.swift` `RoamHomePassportView.stats` | US English showed the distance in km on the Roam hero surface | View-side conversion (`roadDistanceText`, 1 dp) and new key `roam.w208.passport.stat.mi` (en "mi", zh 英里) when the locale uses miles; Core `kilometersText` unchanged so its pins (`RoamPassportOverviewTests`, `K60RoamPassportContractTests`) hold | Done |
 | 220 | City participation form loading (`CityParticipationFormView.swift`, skeleton label + VoiceOver) | Loading label read "Reading or confirming participation request" (literal word-for-word of 正在读取或确认参与请求) | en → "Checking your request…" (catalog only; zh unchanged; no pins) | Done |
 
+### Run 76b (2026-11-29, hourly, second parallel run)
+
+Second parallel run 76 (rebased after the other run's rows 218-220). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; `docs/release/design-review-1129.md` lists no en-layout item (both languages fit on the six hero screens). Not done rows unchanged (owner / coordinator decisions). New scan: single-count English strings with a fixed plural noun and no plural variation, in catalogs other than `Localizable` (which `add_i18n_r1_plurals.py --check` already covers) and in `Localizable` keys that tool skips as pinned.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 221 | `pages/index/index` 即将上线 countdown → `App/HomeFeedView.swift:377-379` (`MpFresh.xcstrings`) | "1 days left" / "1 hours left" on Home (days ≥ 1 shows the day form) | en plural variations: "%lld day left" / "%lld hour left" (other unchanged) | Done |
+| 222 | Friend metadata (`subpackageMember` 好友) → `App/NativeFriendMetadataView.swift:127`; Square drafts sheet → `App/DesignSystem/CYSquarePostDraftsSheet.swift:66`; journey report unranked note → `App/JourneyReportViews.swift:356` | "1 friends", "1 drafts in total", "1 runs without a valid ticket aren't ranked" | en plural `one`: "%lld friend", "%lld draft in total", "%lld run without a valid ticket isn't ranked" (`NativeFriendMetadata`, `SocialParity`, `Localizable`; `tools/add_h7_postgame_localizations.py` only adds missing keys) | Done |
+| 223 | Play backpack (`pages/play/*` 背包) → `App/PlayTeamBackpackView.swift:91`, `PlayThemeBackpackView.swift:141,166`; coop invite → `App/CooperationContextualViews.swift:770` | "Takes 1 slots", "1 slots each", "1 members" | en plural `one`: "Takes %lld slot", "%lld slot each", "%lld member". Generators keep it: `docs/w2-11-localizations.json` rows take an optional third value (English `one`) read by `tools/add_w2_11_localizations.py`; `tools/build_coop_parity_localizations.py` `entry(en, zh, en_one)`; `Resources/CoopParityLocalizations.fragment.json` matches the builder output | Done |
+
+Pin updated: `Tests/ContractChecks/test_w2_11_play_template.py:55` compares the plural `other` form (and the `one` form when the row has one). Reason: row 223.
+
+Left (seen, not changed this run): `square.xcx.countPill` only shows for ≥ 2 photos (`Core/SquareXcxPresentation.swift:111`); `discovery.locations` is unused. Multi-argument candidates for the next run: `club.calendar.day` ("1 activities"), `official.summary.search` ("1 results"), `ticketWallet.party.share` / `ticketPass.party` / `profile.order.party.counts` ("1 adults"), `widget.community.inline.short` ("1 posts"), `roam.share.square.copy*` ("lit up 1 shops"), `r1club.quota.*` ("created 1 clubs").
+
 ## Not done
 
 | Item | Why |

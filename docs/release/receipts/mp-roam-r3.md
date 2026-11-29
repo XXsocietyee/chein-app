@@ -1043,6 +1043,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 #311 (MP 漫游领地; `App/RoamTerritoryView.swift` `roamTerritory.unavailable`, level B): the unavailable state said "Sign in…" with no button. Now signed out → 登录 / Sign in (`rootSignIn.signedOutAction(fallback: rootTabSwitch)`: sheet over the page, or the 我的 tab); signed in but no open region → 返回 / Back (`dismiss`). `SessionRoamTerritoryView` passes `session.isSignedIn`; identifier `roamTerritory.unavailable.action`. Inline zh/en copy like the rest of the file. **done**.
 - Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
 
+## Round 3 continue (94) — merge `ui/combined-r7`; k60 batch 10 F17 location-settings spinner (unclaimed B row)
+
+- Base `origin/mp/r3-roam` (65a7413fe) + merged `ui/combined-r7` (clean). Brief: only the 12:40 Core-test note (k60 lanes, no roam row); `docs/release/design-review-1129.md` rates Roam **Ship**. Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 10.
+- k60 batch 10 F17 `RoamLocationSettingsDestination:110` (split to the B half in continue 93, but B's last run, 12:00, predates the split, so A took it): the first-load `case .idle, .loading:` showed a page `ProgressView`. Now `CYSkeleton(variant: .row, label: "roam.locationSettings.loading")` with `.listRowBackground(Color.clear)` (OWNER GOAL loading rule); identifier `roam.locationSettings.loading` unchanged; same key (en + zh). Baseline entry `page spinner` for the file removed by hand (not `--update`, so other lanes' counts stay). **done**.
+- Re-scan of roam views: no empty-action buttons beyond cancel/OK alerts, no raw Chinese `Text` literals, no TODO/FIXME. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value).
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1064,6 +1070,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For a11y-dt: `a11y-roam-ax5` is a hand-built mock of the legacy browser (large title, filled ⋯ circle); now that `d2-roam` mounts the real map home (continue 46), mount `RoamMapHomeFixture()` with `.environment(\.dynamicTypeSize, .accessibility5)` instead.
 - Entry peek `.login`: 401 part done in continue (16); the no-deployment `.login` fixture state stays (not reachable by players).
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
+- k60 batch 10 F17 location-settings spinner: done (continue 94).
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.

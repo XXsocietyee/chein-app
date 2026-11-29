@@ -13,6 +13,32 @@ public struct OwnMediaAsset: Equatable, Identifiable {
     public let reviewState: ReviewState
     public let reviewReason: String
     public let mediaType: MediaType
+    /// MP `uploadTimeText(row.createdAt)` (OR-042): `yyyy-MM-dd`, empty when the server sends nothing readable.
+    public var uploadDate: String = ""
+
+    /// MP `uploadTimeText`: a `yyyy-MM-dd…` string keeps its first 10 characters; epoch milliseconds or an
+    /// ISO 8601 string become a Beijing `yyyy-MM-dd`; anything else is empty.
+    static func uploadDateText(milliseconds: Double?, text: String?) -> String {
+        var instant: Date?
+        if let milliseconds, milliseconds.isFinite, milliseconds > 0 {
+            instant = Date(timeIntervalSince1970: milliseconds / 1000)
+        } else if let text = text?.trimmingCharacters(in: .whitespaces), !text.isEmpty {
+            if text.range(of: "^[0-9]{4}-[0-9]{2}-[0-9]{2}( |$)", options: .regularExpression) != nil { return String(text.prefix(10)) }
+            let iso = ISO8601DateFormatter()
+            iso.formatOptions = [.withInternetDateTime]
+            instant = iso.date(from: text)
+            if instant == nil {
+                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                instant = iso.date(from: text)
+            }
+        }
+        guard let instant, let zone = TimeZone(secondsFromGMT: 8 * 3600) else { return "" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = zone
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.string(from: instant)
+    }
 }
 
 public struct OwnMediaPage: Equatable {
@@ -43,7 +69,7 @@ public struct OwnMediaPage: Equatable {
             default: type = .other
             }
             let reason = item.reviewReason?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            rows.append(.init(id: id, reviewState: state, reviewReason: String(reason.prefix(200)), mediaType: type))
+            rows.append(.init(id: id, reviewState: state, reviewReason: String(reason.prefix(200)), mediaType: type, uploadDate: item.uploadDate))
         }
         return .init(rows: rows)
     }
@@ -54,9 +80,13 @@ public struct OwnMediaPage: Equatable {
         let reviewState: String
         let reviewReason: String?
         let mediaType: String?
-        enum CodingKeys: String, CodingKey { case assetId, reviewState, reviewReason, mediaType }
+        let uploadDate: String
+        enum CodingKeys: String, CodingKey { case assetId, reviewState, reviewReason, mediaType, createdAt }
         init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
+            let createdText: String? = try? c.decode(String.self, forKey: .createdAt)
+            let createdMilliseconds: Double? = try? c.decode(Double.self, forKey: .createdAt)
+            uploadDate = OwnMediaAsset.uploadDateText(milliseconds: createdMilliseconds, text: createdText)
             if let number = try? c.decode(Int64.self, forKey: .assetId) {
                 assetId = number > 0 && number <= 9_007_199_254_740_991 ? number : nil
             } else {
