@@ -789,6 +789,25 @@ Merged `origin/ui/combined-r7` (already up to date). Took k60-states F9 (`CYSkel
 | 俱乐部活动结束 terminal — H1 | `App/ClubTerminalSessionView.swift:265,272` | Unchanged | **Fixed.** Loader → `CYSkeleton(.row, label: "club.terminal.loading")`; 页面内容已变化 dead end → `RouteUnavailableState(identifier: "club.terminal.changed", title:)` (the refresh button is hidden in that state, so 返回 is now the visible way out) |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 81: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 6 `→ club` rows 225-239 (P42 loading, P10 busy, dead end)
+Rebased onto `origin/mp/r3-club` (pass 80); `origin/ui/combined-r7` already merged.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 俱乐部场次日历 — row 225 | `App/ClubCalendarSessionRows.swift:73` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "cy.state.loading")`. `:75` failure line kept: the section's 刷新 button (`:96`) is the retry, so not a dead end |
+| 俱乐部运营时间 — row 226 | `App/ClubContextualViews.swift:102` | Unchanged | **Fixed (P10).** Busy row removed; 预览 shows `CYBusyLabel` while busy |
+| 俱乐部版本分享 — row 227 | `App/ClubEditionsShareSection.swift:26` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` |
+| 俱乐部活动日历 — row 228 | `App/ClubEventCalendarView.swift:95` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` (id `club.calendar.loading` kept) |
+| 分账收款人 — row 229 | `App/ClubFEReferenceSettlementHost.swift:89` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` on a clear row |
+| 邀约反馈 + 详情 — row 230 | `App/ClubInvitationFeedbackView.swift:233,355` | Unchanged | **Fixed (P42)** list → `.row`, detail → `.detail` skeleton |
+| 通知受众 — row 231 | `App/ClubNotificationAudienceView.swift:139` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "club.loading")` |
+| 参与趋势 — row 232 | `App/ClubParticipationTrendSection.swift:91` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, labelText:)` with the page's tabled words |
+| 帖子讨论 — row 233 | `App/ClubPostDiscussion.swift:105` | Unchanged | **Fixed (F12)** → `.conversation` skeleton |
+| 发起项目 / 公开活动 / 快速开场 — rows 234-236 | `ClubProjectLaunchView:152`, `ClubPublicActivityListView:256`, `ClubSessionQuickStartView:198` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "club.loading")` (ids kept) |
+| 编辑资料 facts — row 237 | `App/ClubTabParityViews.swift:182` | Unchanged | **Fixed (P42)** → `.formSection` skeleton with 正在读取俱乐部资料 |
+| 终局场次 — row 238 | `App/ClubTerminalSessionView.swift:269` | Unchanged | **Fixed (dead end).** Failure `ContentUnavailableView` gains 重试 (`club.terminal.retry` → `flow.load()`) |
+| 主题导演 — row 239 | `App/ClubTopicDirectorMount.swift:73` | Unchanged | **Fixed (P42)** → `.card` skeleton |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0 (`test_club_invitation_terms` detail-loader pin moved to the skeleton), design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

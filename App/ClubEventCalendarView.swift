@@ -92,7 +92,7 @@ import SwiftUI
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("club.calendar.mode")
             if model.loading {
-                CYLoadingState(messageIdentifier: "club.calendar.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .row).listRowBackground(Color.clear).accessibilityIdentifier("club.calendar.loading")
             }
             if let failure = model.failure {
                 ContentUnavailableView {

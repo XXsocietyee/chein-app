@@ -266,7 +266,15 @@ extension EnvironmentValues {
                     .listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
-                ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle").listRowBackground(Color.clear)
+                ContentUnavailableView {
+                    Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
+                } actions: { CYStateActions {
+                    Button { Task { await flow.load() } } label: { Text("action.retry") }
+                        .buttonStyle(.bordered)
+                        .disabled(flow.loading)
+                        .accessibilityIdentifier("club.terminal.retry")
+                } }
+                .listRowBackground(Color.clear)
             }
             if !flow.isCurrent {
                 RouteUnavailableState(identifier: "club.terminal.changed", title: Text("club.terminal.changed")).listRowBackground(Color.clear)

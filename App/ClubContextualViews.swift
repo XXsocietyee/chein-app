@@ -98,15 +98,11 @@ struct ClubOperatingRulesView: View {
                 }
             }
             Section {
-                if busy {
-                    ProgressView { Text("club.loading") }
-                        .frame(maxWidth: .infinity)
-                }
                 Button {
                     review = try? ClubOpsTimeRequest(activityID: activityID, startDate: ClubOpsTimeRequest.submissionTime(date))
                     captured = owner?.service.session
                 } label: {
-                    Label("context.review.preview", systemImage: "eye")
+                    CYBusyLabel(busy: busy) { Label("context.review.preview", systemImage: "eye") }
                 }
                 .disabled(!canPreview)
                 if owner?.service.isConfigured == true {
