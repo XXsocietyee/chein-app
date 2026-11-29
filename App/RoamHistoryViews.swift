@@ -12,6 +12,7 @@ import SwiftUI
     /// RHIST-3: empty / in-progress states offer the MP next step (出发第一次漫游 / 回到地图).
     @Environment(\.dismiss) private var dismissHistory
     @Environment(\.locale) private var historyLocale
+    @Environment(\.dynamicTypeSize) private var historyTypeSize
     @State private var startFirstWalk = false
     @State private var liveEntry = RoamHistoryLiveEntry()
     @State private var localWalk = RoamHistoryLocalWalkState()
@@ -77,7 +78,7 @@ import SwiftUI
                             Group {
                                 if let distance = summary.knownKilometers, summary.tripsWithDistance > 0 {
                                     Text(distance, format: .number.precision(.fractionLength(2)))
-                                } else { Text(verbatim: "—") }
+                                } else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
                             }
                             .cyText(.data2XL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                             .contentTransition(.numericText())
@@ -97,11 +98,17 @@ import SwiftUI
                         NavigationLink { RoamHistoryDetailView(reader: reader, timestamp: record.ts, hero: hero) } label: {
                                 VStack(alignment: .leading, spacing: 12) {
                                     RoamRouteThumbView(record: record) // ROAM-r11-10: real basemap when the track has coordinates
-                                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                                        Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
-                                            .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
-                                        RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
-                                        Spacer(minLength: 8)
+                                    // a11y-dt r3: at accessibility sizes the date goes under the title instead of squeezing it.
+                                    let titleLayout = historyTypeSize.isAccessibilitySize
+                                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                        : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
+                                    titleLayout {
+                                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                            Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                                                .font(.subheadline.weight(.semibold)).foregroundStyle(CYColor.textPrimary).accessibilityHidden(true)
+                                            RoamRunCardTitle(record: record, style: .cardTitle).foregroundStyle(CYColor.textPrimary).cyWrapText()
+                                        }
+                                        if !historyTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                                         RoamRunCardDateText(record: record)
                                     }
                                     RoamRunCardParityMeta(record: record)
@@ -370,6 +377,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
     @State private var showShare = false
     @State private var selectedMedal: RoamMedalShareSelection?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var detailTypeSize
     @State private var loaded = false
     @State private var error: Error?
     @State private var loadedOwner: ReadKey?
@@ -393,10 +401,13 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                     RoamSessionParityHeader(record: record)
                     RoamExperienceCard {
                         VStack(alignment: .leading, spacing: 12) {
-                            HStack(alignment: .firstTextBaseline) {
+                            let eyebrowLayout = detailTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+                            eyebrowLayout {
                                 Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                                     .accessibilityAddTraits(.isHeader)
-                                Spacer(minLength: 8)
+                                if !detailTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                                 if let date = record.recordedAt {
                                     Text(date, format: .dateTime.year().month().day().weekday(.abbreviated))
                                         .cyText(.caption).foregroundStyle(CYColor.textSecondary)
