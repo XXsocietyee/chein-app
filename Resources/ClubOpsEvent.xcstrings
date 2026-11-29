@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refund status awaiting readback"
+            "value": "Checking refund status…"
           }
         },
         "zh-Hans": {

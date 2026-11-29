@@ -146635,7 +146635,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is uncertain. Use status readback or the exact saved request."
+            "value": "We couldn’t confirm the result. Check the status, or try the saved request again."
           }
         },
         "zh-Hans": {
@@ -174822,7 +174822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture a task photo. Uploading and submitting are separate steps."
+            "value": "Take a photo for this task. You’ll upload it, then submit it."
           }
         },
         "zh-Hans": {
@@ -174907,7 +174907,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this photo to the activity service as evidence for the current task?"
+            "value": "Upload this photo as evidence for the current task?"
           }
         },
         "zh-Hans": {
@@ -174941,7 +174941,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit this evidence for the current task and revision? Completion is confirmed by the server."
+            "value": "Submit this evidence for the current task? The task is completed once it’s checked."
           }
         },
         "zh-Hans": {
@@ -192687,7 +192687,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Awaiting server readback"
+            "value": "Checking the result…"
           }
         },
         "zh-Hans": {
@@ -192735,7 +192735,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rejected by server"
+            "value": "Not accepted"
           }
         },
         "zh-Hans": {
@@ -192751,7 +192751,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request can be retried"
+            "value": "You can try again"
           }
         },
         "zh-Hans": {
