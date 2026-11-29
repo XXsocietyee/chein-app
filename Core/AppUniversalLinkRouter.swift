@@ -41,16 +41,36 @@ public struct AppUniversalLinkRouter {
     }
 
     public func route(_ url: URL) -> AppLinkDestination? {
-        guard url.absoluteString.utf8.count <= 8192,
-              let c = URLComponents(url: url, resolvingAgainstBaseURL: false), c.scheme?.lowercased() == "https",
+        let link = Self.withoutShareTracking(url)
+        guard link.absoluteString.utf8.count <= 8192,
+              let c = URLComponents(url: link, resolvingAgainstBaseURL: false), c.scheme?.lowercased() == "https",
               let host = c.host?.lowercased(), !host.isEmpty, c.user == nil, c.password == nil, c.port == nil, c.fragment == nil,
               origins.contains("https://" + host) else { return nil }
         let path = c.percentEncodedPath
         guard path == Self.pathPrefix || path.hasPrefix(Self.pathPrefix + "/") else {
-            return policy.parse(url).map(AppLinkDestination.entry)
+            return policy.parse(link).map(AppLinkDestination.entry)
         }
         let rest = String(path.dropFirst(Self.pathPrefix.count))
         return Self.destination(path: rest, percentEncodedQuery: c.percentEncodedQuery, items: c.queryItems ?? [])
+    }
+
+    /// mp-nav r3 (22): a shared link that went through WeChat comes back with `from=singlemessage|groupmessage|timeline`
+    /// and `isappinstalled=0`; campaign links carry `utm_*`. Every page rule rejects an unknown key, so such a link
+    /// opened nothing. Only these share-tracking items are dropped; `from=fabu|citynode` (publish/temp) stays.
+    public static func withoutShareTracking(_ url: URL) -> URL {
+        guard var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let items = c.percentEncodedQueryItems, !items.isEmpty else { return url }
+        let kept: [URLQueryItem] = items.filter { !isShareTracking($0) }
+        guard kept.count != items.count else { return url }
+        c.percentEncodedQueryItems = kept.isEmpty ? nil : kept
+        return c.url ?? url
+    }
+
+    static func isShareTracking(_ item: URLQueryItem) -> Bool {
+        let name = item.name.lowercased()
+        if name == "isappinstalled" || name.hasPrefix("utm_") { return true }
+        let value = (item.value ?? "").lowercased()
+        return name == "from" && (value == "singlemessage" || value == "groupmessage" || value == "timeline")
     }
 
     /// The chein:// fallback for the short content forms `CheinDeepLink` does not own.

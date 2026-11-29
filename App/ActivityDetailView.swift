@@ -454,17 +454,12 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             // opens Maps (MP `openLocation`), 写评价 lives with the reviews.
             // mp-home r3 continue 36 (OWNER RULE 3 level B, P28): the 集合点 fact carries a static map snippet when the
             // activity has coordinates; it is part of the MP fact row (same Maps target), not a new section.
+            // mp-home r3 continue 91: MP 主题路线 · 查看路线 is the last row of activity-meta (index.wxml:37), so it lives
+            // inside the fact section instead of a section of its own.
             ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail), onOpenLocation: directionsAction(detail),
-                                      mapPoint: Self.meetingPointMapPoint(detail.summary))
+                                      mapPoint: Self.meetingPointMapPoint(detail.summary),
+                                      topicRoute: topicRouteDestination(detail))
                 .id(E1ActivityAnchor.overview.rawValue)
-            // MP 主题路线 is the last fact row (index.wxml:37), so it follows the facts directly.
-            if let topicID = detail.summary.linkedTopicID, let topicDestination {
-                Section {
-                    NavigationLink { topicDestination(topicID) } label: {
-                        Label("activity.viewTopic", systemImage: "map")
-                    }.accessibilityIdentifier("activity.openTopic")
-                }
-            }
             // R7-PC-C1-7, MP scene-play-activity-detail index.wxml:41-44: 关于这场活动 sits in the first fold, above the people.
             if let text=ActivityPresentation.nonempty(detail.summary.description) {
                 Section("activity.about") {
@@ -601,6 +596,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 .presentationDetents([.medium, .large])
             }
         }
+    }
+    /// MP `goTopic` (index.wxml:37): only when the activity names a topic and the host can open topics.
+    private func topicRouteDestination(_ detail: ActivityDetail) -> (() -> AnyView)? {
+        guard let topicID = detail.summary.linkedTopicID, let topicDestination else { return nil }
+        return { topicDestination(topicID) }
     }
     /// mp-home r3 continue: MP 主理人 / N 人已报名 / 关联玩法模板, mounted by the city list between 关于 and 票种.
     @ViewBuilder private func cityEventPeople(_ detail: ActivityDetail) -> some View {
@@ -876,6 +876,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     var onOpenLocation: (() -> Void)? = nil
     /// Level B map snippet under 集合点 (static, one marker; a tap opens Maps like the row).
     var mapPoint: HomeTodayMeetingPoint? = nil
+    /// MP 主题路线 row (`goTopic`): the topic page, or nil when the activity has no topic.
+    var topicRoute: (() -> AnyView)? = nil
     private var mapPlace: String? {
         if case .named(let place) = facts.meetingPoint { return place }
         return nil
@@ -908,6 +910,15 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             } label: { factLabel("activityParity.header.registered", systemImage: "person.2") }
             .font(.body)
             .accessibilityIdentifier("activity.detail.registeredCount")
+            if let topicRoute {
+                NavigationLink { topicRoute() } label: {
+                    LabeledContent {
+                        Text("activity.topicRoute.view")
+                    } label: { factLabel("activity.viewTopic", systemImage: "map") }
+                }
+                .font(.body)
+                .accessibilityIdentifier("activity.openTopic")
+            }
         }
     }
 

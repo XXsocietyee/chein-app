@@ -456,13 +456,8 @@ struct PlayCloseResultSheet: View {
     }
 
     private func navigate() {
-        guard let snapshot, let lat = snapshot.latitude, let lng = snapshot.longitude else { return }
-        var parts = URLComponents()
-        parts.scheme = "maps"
-        parts.host = ""
-        parts.queryItems = [URLQueryItem(name: "ll", value: "\(lat),\(lng)"),
-                            URLQueryItem(name: "q", value: snapshot.meetingName.isEmpty ? snapshot.meetingAddress : snapshot.meetingName)]
-        if let url = parts.url { openURL(url) }
+        guard let snapshot, let url = OfficialAttendanceDirections.mapsURL(snapshot) else { return }
+        openURL(url)
     }
 
     // MARK: Player — 到场签到

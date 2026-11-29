@@ -468,7 +468,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Allow an alert and sound on this device for the exact service time shown. No push token is sent. Delivery depends on iPhone settings. If the service changes while this app is closed, the reminder may be outdated; reopening the app checks the time again."
+          "value": "Your iPhone will show an alert with sound at the service time shown. The reminder stays on this device. Delivery depends on your iPhone settings. If the time changes while the app is closed, the reminder may be out of date; opening the app checks the time again."
         }
       },
       "zh-Hans": {

@@ -258,7 +258,7 @@ import SwiftUI
         return AnyView(Button("d7.channelChat.reportStatus", systemImage: "flag") { reportPresented = true })
     }
     private var sessionUnavailable: some View {
-        ContentUnavailableView { Label("d7.channelChat.sessionUnavailable", systemImage: "bubble.left") }
+        RouteUnavailableState(identifier: "channel.chat.sessionUnavailable", title: Text("d7.channelChat.sessionUnavailable"))
     }
     /// Sender and time identify an image; message IDs are never shown. With neither, the item reads
     /// "Photo" / "图片" instead of a bare dash that VoiceOver speaks as "dash".

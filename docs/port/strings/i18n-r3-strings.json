@@ -3701,7 +3701,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The meet-up is already confirmed. Cancelling won't confirm it again."
+            "value": "The meet-up is already confirmed. Canceling won't confirm it again."
           }
         },
         "zh-Hans": {

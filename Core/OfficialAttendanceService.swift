@@ -250,3 +250,29 @@ public final class OfficialAttendanceService {
         return OfficialOrganizerReceipt(requestId: rid, state: state, message: (receipt["message"] as? String) ?? "")
     }
 }
+
+/// MP `event-attendance` `navigate()` (index.js:16, :156-160): the attendance meeting point is stored as WGS-84,
+/// so it is converted to GCJ-02 once (the map datum the MP's `wx.openLocation` and the app's other map hand-offs use)
+/// before the system map opens; outside China the conversion leaves the point unchanged.
+public enum OfficialAttendanceDirections {
+    public static func coordinate(_ snapshot: OfficialAttendanceSnapshot) -> RoamCoordinate? {
+        guard let lat = snapshot.latitude, let lng = snapshot.longitude,
+              let raw = RoamCoordinate(latitude: lat, longitude: lng) else { return nil }
+        let center = RuntimeLocationProjection.MapCenter(coordinate: raw, datum: .wgs84)
+        guard let projected = try? RuntimeLocationProjection.gcj02MapCenter(center) else { return raw }
+        return projected.coordinate
+    }
+
+    /// `maps://?ll=<gcj02>&q=<name or address>&z=16` (MP `scale: 16`); nil without coordinates (row disabled).
+    public static func mapsURL(_ snapshot: OfficialAttendanceSnapshot) -> URL? {
+        guard let point = coordinate(snapshot) else { return nil }
+        let label = snapshot.meetingName.isEmpty ? snapshot.meetingAddress : snapshot.meetingName
+        var parts = URLComponents()
+        parts.scheme = "maps"
+        parts.host = ""
+        parts.queryItems = [URLQueryItem(name: "ll", value: "\(point.latitude),\(point.longitude)"),
+                            URLQueryItem(name: "q", value: label),
+                            URLQueryItem(name: "z", value: "16")]
+        return parts.url
+    }
+}

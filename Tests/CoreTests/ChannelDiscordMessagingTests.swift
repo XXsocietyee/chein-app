@@ -82,7 +82,28 @@ final class ChannelDiscordMessagingTests: XCTestCase {
         XCTAssertEqual(groups[0].senderID, 501)
         XCTAssertEqual(groups[1].senderID, 502)
         XCTAssertEqual(groups[2].senderID, 502)
-        XCTAssertNotNil(groups[2].precedingDividerText)
+        // Discord rule (owner 11-29): a 6-minute gap starts a new group but no divider inside the same day;
+        // the first group carries the day divider and every header carries its own time.
+        XCTAssertNotNil(groups[0].precedingDividerText)
+        XCTAssertNil(groups[1].precedingDividerText)
+        XCTAssertNil(groups[2].precedingDividerText)
+        XCTAssertFalse(groups[2].headerTimestampText.isEmpty)
+    }
+
+    func testDayDividerOnlyWhereTheDayChanges() throws {
+        let now = try XCTUnwrap(IMInboxTime.parse("2026-04-17T14:10:00"))
+        let messages = [
+            ChannelTranscriptMessage.make(id: 301, conversationID: 10, senderID: 501, senderName: "米娜", type: 1,
+                                          content: "昨晚", createdAt: "2026-04-16T23:50:00"),
+            ChannelTranscriptMessage.make(id: 302, conversationID: 10, senderID: 502, senderName: "阿泽", type: 1,
+                                          content: "早", createdAt: "2026-04-17T08:00:00"),
+            ChannelTranscriptMessage.make(id: 303, conversationID: 10, senderID: 501, senderName: "米娜", type: 1,
+                                          content: "中午见", createdAt: "2026-04-17T12:00:00")
+        ]
+        let groups = ChannelMessageBurstGrouper.group(messages: messages,
+                                                      contentFilter: ChannelContentFilterHook(locale: Locale(identifier: "zh-Hans")),
+                                                      now: now)
+        XCTAssertEqual(groups.map { $0.precedingDividerText }, ["昨天", "今天", nil])
     }
 
     func testSystemMessagesAndRecalledMessagesDoNotMergeIntoUserBurst() throws {

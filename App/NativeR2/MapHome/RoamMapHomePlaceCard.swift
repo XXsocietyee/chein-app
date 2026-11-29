@@ -37,39 +37,7 @@ import QuestifyCore
 
     var body: some View {
         List {
-            Section {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(verbatim: pin.title)
-                        .font(.title2.bold())
-                        .accessibilityAddTraits(.isHeader)
-                    // a11y-dt r3: at accessibility sizes the facts go one per line (same order), without the dots.
-                    let factsLayout = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                        : AnyLayout(HStackLayout(spacing: 4))
-                    factsLayout {
-                        // MP rpc__row: rating first, then distance.
-                        if rating != nil || ratingFailed {
-                            Label {
-                                Text(verbatim: rating ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: rating)).monospacedDigit()
-                            } icon: {
-                                Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar)
-                            }
-                            .labelStyle(.titleAndIcon)
-                            .accessibilityLabel(ratingSpoken)
-                            .accessibilityIdentifier("roam.mapHome.card.rating")
-                            if !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
-                        }
-                        Text(pin.kindKey)
-                        if let meters = pin.distanceMeters {
-                            if !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
-                            Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
-                        }
-                    }
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            // MP roam-place-card: the photo hero comes first, then the facts and the 导航 / 分享 row.
+            // MP roam-place-card (`rpc__hero`) + P45: the photo hero comes first, then the name, kind, address and fact line.
             if case .activity(let card) = pin.payload {
                 // MP entry-sheet activity summary: the cover, or the shared route illustration when it has none.
                 Section {
@@ -96,6 +64,56 @@ import QuestifyCore
                 }
             }
             Section {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: pin.title)
+                        .font(.title2.bold())
+                        .accessibilityAddTraits(.isHeader)
+                    // P45: the kind reads as a chip under the name.
+                    Text(pin.kindKey)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2)
+                        .background(.fill.tertiary, in: .capsule)
+                        .accessibilityIdentifier("roam.mapHome.card.kind")
+                    // MP `rpc__addr`: the address sits under the name, before the rating / distance row.
+                    if let address = pin.address, !address.isEmpty {
+                        Text(verbatim: address)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    // a11y-dt r3: at accessibility sizes the facts go one per line (same order), without the dots.
+                    let factsLayout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                        : AnyLayout(HStackLayout(spacing: 4))
+                    factsLayout {
+                        // MP rpc__row: rating first, then distance.
+                        if rating != nil || ratingFailed {
+                            Label {
+                                Text(verbatim: rating ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: rating)).monospacedDigit()
+                            } icon: {
+                                Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar)
+                            }
+                            .labelStyle(.titleAndIcon)
+                            .accessibilityLabel(ratingSpoken)
+                            .accessibilityIdentifier("roam.mapHome.card.rating")
+                            if !typeSize.isAccessibilitySize && pin.distanceMeters != nil { Text(verbatim: "·").accessibilityHidden(true) }
+                        }
+                        if let meters = pin.distanceMeters {
+                            Text(Measurement(value: meters, unit: UnitLength.meters), format: .measurement(width: .abbreviated, usage: .road))
+                            // P45 fact line: walking minutes next to the distance (same rule as the 附近 rows).
+                            if let minutes = RoamMapHomePinRow.walkMinutes(meters) {
+                                if !typeSize.isAccessibilitySize { Text(verbatim: "·").accessibilityHidden(true) }
+                                Text("nativeR2.mapHome.walkMinutes \(minutes)")
+                            }
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+            }
+            Section {
                 actionRow
             } footer: {
                 directionsFooter
@@ -118,6 +136,14 @@ import QuestifyCore
         .listStyle(.insetGrouped)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if let url = shareURL {
+                // MP roam-place-card 分享 (open-type share, `shareKind` poi): only server POIs carry a public link.
+                // P45: share is an icon, so the action row keeps one prominent action.
+                ToolbarItem(placement: .topBarTrailing) {
+                    ShareLink(item: url) { Label("mp.common.share", systemImage: "square.and.arrow.up") }
+                        .accessibilityIdentifier("roam.mapHome.card.share")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     model.path.removeAll()
@@ -265,12 +291,6 @@ import QuestifyCore
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("roam.mapHome.card.detail")
-            }
-            if let url = shareURL {
-                // MP roam-place-card 分享 (open-type share, `shareKind` poi): only server POIs carry a public link.
-                ShareLink(item: url) { actionLabel("mp.common.share", systemImage: "square.and.arrow.up") }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("roam.mapHome.card.share")
             }
         }
         .controlSize(.large)

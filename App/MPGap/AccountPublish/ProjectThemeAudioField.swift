@@ -85,6 +85,7 @@ import SwiftUI
     @ObservedObject var model: ProjectEditModel
     @StateObject private var uploads: ProjectThemeAudioPresentation
     @State private var cleared = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(model: ProjectEditModel) {
         self.model = model
         _uploads = StateObject(wrappedValue: .init(editor: model))
@@ -110,13 +111,17 @@ import SwiftUI
         }
     }
     @ViewBuilder private func rows(opening: ProjectThemeAudioPresentation.Opening?, hasAudio: Bool, unsupported: Bool) -> some View {
-        HStack(spacing: CYSpacing.xs) {
+        // a11y-dt: 移除 / 上传 go under the title at accessibility sizes instead of squeezing it beside them.
+        let rowLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.xs))
+        rowLayout {
             Label {
                 Text("mpPublish.themeAudio.title")
             } icon: {
                 Image(systemName: "play.circle").foregroundStyle(.tint)
             }
-            Spacer(minLength: CYSpacing.xs)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.xs) }
             if hasAudio && !unsupported {
                 Button(role: .destructive) { clear() } label: { Text("mpPublish.themeAudio.remove") }
                     .buttonStyle(.bordered)
