@@ -107,6 +107,7 @@ struct SquareCloudStravaBlock: View {
     var onDoubleTapLike: (() -> Void)?
     var onRepost: (() -> Void)?
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @ScaledMetric(relativeTo: .caption) private var kudosFaceSide: CGFloat = 20
 
     var body: some View {
@@ -121,7 +122,8 @@ struct SquareCloudStravaBlock: View {
                 }
                 .accessibilityIdentifier("square.cloud.activityTitle")
             }
-            HStack(alignment: .top) {
+            let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(alignment: .top))
+            statLayout {
                 stat("square.cloud.stat.distance", LocaleDisplay.isChinese(locale) ? SquareStravaCard.distanceText(card.distanceKilometers) : (card.distanceKilometers.flatMap { LocaleDisplay.distance(kilometers: $0, locale: locale) } ?? SquareStravaCard.distanceText(card.distanceKilometers))).accessibilityIdentifier("square.cloud.stat.distance")
                 stat("square.cloud.stat.nodes", SquareStravaCard.nodeText(done: card.nodeDone, total: card.nodeTotal)).accessibilityIdentifier("square.cloud.stat.nodes")
                 stat("square.cloud.stat.duration", SquareStravaCard.durationText(card.durationSeconds)).accessibilityIdentifier("square.cloud.stat.duration")

@@ -49,6 +49,7 @@ struct RoamLiveTopicInfo: Equatable {
     let service: PlayRoamGapService?
     var topicDestination: (@MainActor (Int) -> AnyView)? = nil
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var info: RoamLiveTopicInfo?
 
     var body: some View {
@@ -110,7 +111,8 @@ struct RoamLiveTopicInfo: Equatable {
                 .padding(.vertical, 4)
             }
             Section {
-                HStack(alignment: .top) {
+                let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(alignment: .top))
+                statLayout {
                     stat(value: Text(verbatim: String(info.sessionCount)), label: "roam.live.topic.sessions")
                     stat(value: Text(walkKey), label: "roam.live.topic.walk")
                     stat(value: distanceText, label: "roam.live.topic.distance")
