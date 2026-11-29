@@ -369779,6 +369779,23 @@
           }
         }
       }
+    },
+    "mpr3.baoming.participants.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participant details aren't up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与人信息暂未更新"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
