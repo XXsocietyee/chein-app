@@ -64,7 +64,7 @@ import SwiftUI
             if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
             if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
             if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity) }
+            else if loadedKey != key { CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading") }
             else {
                 // P10: the loading state says what loads (MP shows the detail skeleton here).
                 if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity) }
@@ -155,8 +155,12 @@ import SwiftUI
                         }
                         if commentsLoading {
                             // MP 正在加载更多评论… under the list; the first page says what loads too (P10).
-                            ProgressView { Text(comments.items.isEmpty ? LocalizedStringKey("club.discussion.loading") : LocalizedStringKey("mpr3.square.detail.loadingMoreComments")) }
-                                .frame(maxWidth: .infinity)
+                            if comments.items.isEmpty {
+                                CYSkeleton(variant: .row, label: "club.discussion.loading")
+                            } else {
+                                ProgressView { Text("mpr3.square.detail.loadingMoreComments") }
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
                         else if comments.items.isEmpty && commentIssue == nil {
                             Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))

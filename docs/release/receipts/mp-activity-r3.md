@@ -582,6 +582,12 @@ Merged `origin/ui/combined-r7` (clean). Sweep d70797fe2 (01:51) `mp-activity/{zh
 | MP page → native | Files | Sections | Optimizations |
 |---|---|---|---|
 | `components/cy/post-card` `postTimeLabel` (used by `pages/square/index`: 刚刚 · N 分钟前 · N 小时前 · N 天前 · M月D日 · YYYY年M月D日) | `App/SquareXcxPostCard.swift` `SquareXcxRelativeTime`; key `mpr3.square.ageMinutes` added, `mpr3.square.ageHours` zh fixed (catalog + `docs/port/strings/mp-activity-r3-square.json`) | time label ✓ (**fixed**: within a day the card read two units, 3时10分前 / "3 h 10 min ago"; the MP shows one unit, so it is now 3小时前 / "3 hours ago"; zh copy 分前 / 时前 → the MP 分钟前 / 小时前; en full plural units per the 19:50 note) | screenshot `zh-Hans-d2-square` / `en-d2-square`. `square.xcx.ageHoursMinutes` / `square.xcx.ageMinutes` now unused by this card (left in the catalog). The gap above the first card is the standard inset-grouped section spacing (kept). B · Crafted; unbuilt here, recheck in a sweep |
+## Sixty-sixth session (11-29 half-hourly)
+Merged `origin/ui/combined-r7` (clean; brings `k60-contracts`). No newer sweep than d70797fe2 (01:51) and no new coordinator finding for this lane. `k60-states-r3.md` (branch `mp/r3-k60-states`) now hands three rows **→ activity** (#11 activity detail, #22 Square feed, #23 Square post detail: page loaders are spinners, P42), so this session takes them.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #11/#22/#23: `pages/activity/detail`, `pages/square/index`, `pages/square/detail` loading state | `App/ActivityDetailView.swift` (`loadingState`), `App/SquareBrowserView.swift` (new `pageSkeleton` for the gate + first-page loads; `loadingRow` kept for load-more), `App/SquareDetailView.swift` (first load; first comments page), `App/SquareCloudFeedViews.swift` (composer activity picker first load) | sections unchanged ✓ | P42: page loaders now go through `CYSkeleton` with the same words and identifiers — activity detail `.detail` top-aligned (was a centred spinner), Square feed `.feedCard`, post detail `.detail`, first comments page and the attach-activity list `.row`. In-place refresh (`detailLoading`), load-more rows and the route/cleared-activity card spinners stay `ProgressView` per the k60 recipe. `CYSkeleton` draws real row shapes once k60-states F1 merges into `ui/combined-r7`; until then it is still the labelled spinner. Unbuilt here, recheck in a sweep |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -592,6 +598,7 @@ Merged `origin/ui/combined-r7` (clean). Sweep d70797fe2 (01:51) `mp-activity/{zh
 - P32 still open on pass / bundle buy (purchases gated off by `MPCommerceGate`, no pay step to label). (Order-detail re-pay now has the Pay with row via `OrderRepaySection`, from `fix/1128b-team-reg`.)
 - Owner check 05:35: no simulator here, so `t5-baoming-paying` / `t5-baoming-paid` are unseen until the next coordinator sweep; backend `/api/registration/pay/app` APP-param shape is the backend lane's check.
 - Attendance (player): organizer 联系与签到配置 form (duty phones, window, public-confirm switch, scan, recovery 查询原结果 / 原请求重试 / 终止 / 确认归档) lives in `OfficialOrganizerConsoleView`, not in this section.
+- k60-states #23 i18n: `SquareDetailView` 我的广场 section (`locale.pick` 读取中 / 列表没有读出来…) and `SquareCloudFeedViews` inline `copy(zh,en)` strings still need catalog keys; `OfficialEventComponents.swift:151` read host spinner (first load vs refresh) still needs splitting before it can take the skeleton.
 - Square completion card: 探店 (`shopText`) has no backend field. Refused team reads have no server message in `TeamFailure`, so 邀请已失效 is the fixed fallback copy.
 - Official detail: native 参与情况 section kept (contract-pinned, holds signup action).
 - Baoming: native manual name/phone entry kept only when no saved participant is selected (MP requires creating one in the popup first).
@@ -602,6 +609,7 @@ Merged `origin/ui/combined-r7` (clean). Sweep d70797fe2 (01:51) `mp-activity/{zh
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Sixty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square + activity/official detail contract suites OK (16; `test_square_workspace` fails identically without the change: missing `flutter_source`)
 - Sixty-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square contract suites OK (12; `test_square_workspace` fails identically on the base)
 - Sixty-fourth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (11)
 - Sixty-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop parity + chrome domain suites OK (11 tests)
