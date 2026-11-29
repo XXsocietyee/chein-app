@@ -62,7 +62,7 @@
       "extractionState": "manual",
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Loading" } },
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "正在读取" } }
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "加载中" } }
       }
     },
     "im.preview.empty": {
