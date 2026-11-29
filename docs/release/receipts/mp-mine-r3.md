@@ -1388,3 +1388,4 @@ Merged `origin/ui/combined-r7` (`15b76d486`, clean) onto `origin/mp/r3-mine` (`5
 | Other `"—"` hits in Me files (order amounts `ProfileOrdersView:494/843`, wallet hero, report stage, appeal session, Settings About) | — | — | No change: unknown money/IDs inside a labelled row with a spoken "unknown" label (MP OR-021 keeps the row); not a placeholder for a whole field. |
 
 Compile check: `MemberIdentitySnapshot.city` is `String` (`Core/MemberHome.swift:37`); `if let cityName { … }` inside the existing `VStack`; no `//` before a closing brace. No test or contract reads `member.card.city`.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
