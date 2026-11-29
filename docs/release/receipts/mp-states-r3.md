@@ -578,6 +578,14 @@ Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at st
 |---|---|---|---|
 | 设置 · 隐私 · 我的媒体 (`OwnMediaReviewView` in `App/SettingsPrivacyLocationView.swift`) — code read, no sweep fixture (level C) | MP global require-login (guest → 登录); cy-error 加载失败 · 重试 | signed out: `ContentUnavailableView` 登录查看本人媒体 with no button (dead end); first-read failure: a bare text line plus a loose 刷新 button | signed out: same state + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `member.media.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `onChange(of: controller.access)` reloads after sign-in. Failure: `ContentUnavailableView` 媒体列表加载失败，请重试 (triangle glyph) with `.bordered` 刷新 inside it (id `member.media.retry` kept) |
 
+## Run 11-29 ~09:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty at 08:59). Scan: page-level 重试 buttons outside the system state pattern, and guests offered 重试. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 成就 · 勋章 section + 勋章墙 link (`ProfileSelfMedalsSection` / `ProfileSelfMedalsWallDestination` in `App/ProfileSelfMedalsSection.swift`, own profile 成就 tab) — code read, fixture `e4-self-medals` loaded state (level B) | MP global require-login (guest → 登录); cy-error 勋章加载失败 · 重试 | signed out: 请先登录 text + a 重试 that re-reads the same signed-out answer (dead loop); failure: bare text + an unstyled 重试; the wall opened after an account switch: a bare `Text` line | one row pattern: glyph `Label` + one system button. Signed out → `.borderedProminent` 登录 (`mp.common.signIn`, id `profile.selfMedals.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; failed → `.bordered` 重试 (id `profile.selfMedals.retry` kept). Changed-account wall → `ContentUnavailableView` 页面内容已变化，请返回后重新打开 (system back leaves) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
