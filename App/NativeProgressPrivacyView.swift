@@ -55,8 +55,10 @@ import SwiftUI
                 if flow.phase == .loading && flow.snapshot == nil {
                     CYSkeleton(variant: .formSection, label: "objects.loading")
                         .listRowBackground(Color.clear)
-                } else if flow.phase == .loading || flow.phase == .saving {
-                    ProgressView().accessibilityLabel(Text("objects.loading"))
+                } else if flow.phase == .loading {
+                    ProgressView { Text("objects.loading") }
+                } else if flow.phase == .saving {
+                    ProgressView { Text("participant.form.saving") }
                 }
                 if flow.phase == .closed { Text(copy.text("p31.closed")) }
                 if flow.phase == .unknown { Text(copy.text("p31.unknown")) }

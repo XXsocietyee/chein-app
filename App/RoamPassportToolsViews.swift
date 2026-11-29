@@ -297,7 +297,7 @@ struct RoamAnniversaryReadIntent {
                     .accessibilityIdentifier("roam.tools.anniversary.empty")
             }
             if unavailableError == nil, let page = state.page, page.hasMore, !state.isLoading, state.error == nil {
-                Button("roam.tools.loadMore") { enqueue(more) }
+                CYLoadMoreRow("roam.tools.loadMore") { enqueue(more) }
                     .accessibilityLabel(Text("roam.tools.anniversary.more.a11y"))
                     .accessibilityIdentifier("roam.tools.anniversary.more")
             }
