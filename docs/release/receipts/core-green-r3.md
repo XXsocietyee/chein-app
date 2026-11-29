@@ -137,3 +137,22 @@ No test or production edits. Merchant gating, virtual goods (off) and production
 | — | no failures in the newest run (19297/0); 7 new K60 files plus 1 new OrientTeam test reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 9 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` (`346d9d83c`) cleanly and pushed. Since run 8 it changes Core in three places, each checked by hand against its test:
+- **`AppUniversalLinkRouter.withoutShareTracking`:** drops WeChat `from=singlemessage|groupmessage|timeline`, `isappinstalled` and `utm_*` before routing; `from=fabu` stays, and `/app/topic/7?from=elsewhere` still falls through to `CheinDeepLink`, which refuses a query (nil). `testWeChatAndCampaignTrackingItemsDoNotBreakAShareLink` traces correctly.
+- **`ChannelMessageBurstGrouper` day dividers (owner 11-29 Discord rule):** a divider only where the China-time day changes. The updated `testBurstGrouping…` (6-minute gap: new group, no divider) and the new `testDayDividerOnlyWhereTheDayChanges` (["昨天", "今天", nil]) both trace correctly; no other test reads `precedingDividerText`.
+- **`OfficialAttendanceDirections`:** WGS-84 → GCJ-02 once. I re-ran the projection formula: (30.2590, 120.1300) → (30.256708299537063, 120.13475875574993), exactly the test's values; outside China is unchanged.
+
+It also adds 9 new or extended Core test files that no Mac run has covered yet: K60 Registration, ClubPost, TopicCover (diff), PlatformPass, Onboarding, GuildChannel, TopicLifecycle, NativeHome and Pay (about 1850 lines). All were read against Core without a compiler: signatures, `try`/`await`, access, the 03:10/12:40/15:00 UTC traps, top-level type clashes (all helpers private or nested), and every expected value (form-field order, multipart framing, body keys, decoders, money-switch gating with `testDerivation` nil and reset in `defer`). No problems found.
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 3 Core changes and 9 new/extended test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass; contract ratchet still running at push time (merge-only run, no code edits by this lane).
