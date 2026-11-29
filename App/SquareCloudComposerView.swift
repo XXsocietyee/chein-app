@@ -15,6 +15,7 @@ import SwiftUI
     var editingPost: SquarePost? = nil
     var onClose: () -> Void
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var path: [SquareCloudComposerRoute] = []
     @State private var contents = ""
     @State private var address = ""
@@ -84,7 +85,7 @@ import SwiftUI
 
     @ViewBuilder private var root: some View {
         if memberID == nil {
-            status(copy("登录后才能发帖", "Sign in to publish"), copy("这一页不会替你发出去", "This screen will not send a post for you"), symbol: "person.crop.circle.badge.questionmark").accessibilityIdentifier("square.cloud.permission")
+            signedOut.accessibilityIdentifier("square.cloud.permission")
         } else if offline || coordinator.availability == .syntheticOnly {
             status(copy("你离线了", "You're offline"), copy("离线示例不会提交广场帖", "The offline example does not submit a square post"), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
         } else if coordinator.availability != .approved {
@@ -361,6 +362,31 @@ import SwiftUI
 
     private var canSubmit: Bool {
         SquareComposeRules.submittable(text: contents, pictureCount: 0, club: clubID != nil, editing: editing)
+    }
+
+    /// mp-states r3: MP `post-compose` publish runs `ensureLoginFor('post')`, so signed out offers 登录, never a dead end.
+    private var signedOut: some View {
+        ContentUnavailableView {
+            Label { Text(verbatim: copy("登录后才能发帖", "Sign in to publish")) } icon: { Image(systemName: "lock") }
+        } description: {
+            Text(verbatim: copy("登录后，你的帖文会发布到广场。", "Once you sign in, your post goes to the square."))
+        } actions: {
+            if rootSignIn.isAvailable {
+                Button { signInFromSheet() } label: { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("square.cloud.signIn")
+            }
+        }
+    }
+
+    /// Closes the composer sheet, then opens the root sign-in sheet once the dismissal finished (as `TicketPassSheet`).
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        onClose()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
 
     private func status(_ title: String, _ detail: String, symbol: String) -> some View {
