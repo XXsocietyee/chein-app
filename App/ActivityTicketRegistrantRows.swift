@@ -21,6 +21,7 @@ struct ActivityTicketRow: View {
             } label: {
                 Text(verbatim: expanded.wrappedValue ? copy.t("收起阵容", "Hide lineup") : copy.t("查看阵容与截止时间", "Lineup and deadline"))
                     .font(.subheadline)
+                    .accessibilityLabel(Text(verbatim: copy.t("查看阵容与截止时间", "Lineup and deadline") + ", " + ticket.name))
             }
             .accessibilityIdentifier("activity.ticket.more.\(ticket.id)")
         }

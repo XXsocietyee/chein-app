@@ -27,6 +27,8 @@ import SwiftUI
     let teamID: Int
     @Environment(\.teamOrientBoardAccess) private var access
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var selected: Int?
     @State private var state: TeamReportState = .idle
     static let reasonKeys = ["mpfresh.teamReport.reason.ads", "mpfresh.teamReport.reason.illegal", "mpfresh.teamReport.reason.fraud",
@@ -51,9 +53,13 @@ import SwiftUI
                            detail: "mpfresh.teamReport.unavailable", primary: "mpfresh.teamReport.ok.done") { dismiss() }
                         .accessibilityIdentifier("teamReport.unavailable")
                 case .failed(let failure):
-                    result(icon: "xmark.octagon", tint: .red, title: "mpfresh.teamReport.fail.title",
-                           detail: failureKey(failure), primary: "mpfresh.teamReport.retry", showsCancel: true) { Task { await submit() } }
-                        .accessibilityIdentifier("teamReport.fail")
+                    if failure == .unauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        signInRequired(signIn)
+                    } else {
+                        result(icon: "xmark.octagon", tint: .red, title: "mpfresh.teamReport.fail.title",
+                               detail: failureKey(failure), primary: "mpfresh.teamReport.retry", showsCancel: true) { Task { await submit() } }
+                            .accessibilityIdentifier("teamReport.fail")
+                    }
                 case .idle:
                     picker
                 }
@@ -125,6 +131,26 @@ import SwiftUI
                     .buttonStyle(.bordered)
             }
         } }
+    }
+
+    /// Signed out (k60-states #588): the primary action is 登录 via the root sign-in, not a retry that fails the same way.
+    private func signInRequired(_ signIn: @escaping () -> Void) -> some View {
+        ContentUnavailableView {
+            Label {
+                Text("mpfresh.teamReport.fail.title", tableName: "MpFresh")
+            } icon: {
+                Image(systemName: "person.crop.circle").foregroundStyle(.secondary)
+            }
+        } description: {
+            Text("mpfresh.teamReport.fail.login", tableName: "MpFresh")
+        } actions: { CYStateActions {
+            Button("mp.common.signIn") { dismiss(); signIn() }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("teamReport.signIn")
+            Button { dismiss() } label: { Text("mpfresh.teamReport.cancel", tableName: "MpFresh") }
+                .buttonStyle(.bordered)
+        } }
+        .accessibilityIdentifier("teamReport.fail")
     }
 
     private func failureKey(_ failure: TeamReportFailure) -> String {

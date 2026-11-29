@@ -18,7 +18,7 @@ import SwiftUI
         Group {
             if !missing.isEmpty {
                 Section("playHistory.title") {
-                    ForEach(missing, id: \.id) { chapter in
+                    ForEach(Array(missing.enumerated()), id: \.element.id) { index, chapter in
                         DisclosureGroup {
                             ForEach(Array(chapter.lines.enumerated()), id: \.offset) { _, line in
                                 Text(verbatim: line).cyText(.body).foregroundStyle(CYColor.textPrimary)
@@ -26,6 +26,7 @@ import SwiftUI
                             }
                         } label: {
                             Label { Text("playHistory.chapter") } icon: { Image(systemName: "book.closed").accessibilityHidden(true) }
+                                .accessibilityLabel(Text("playHistory.chapter") + Text(verbatim: ", ") + Text("a11y.value.ofTotal \(index + 1) \(missing.count)"))
                         }
                         .accessibilityIdentifier("playHistory.chapter.\(chapter.id)")
                     }

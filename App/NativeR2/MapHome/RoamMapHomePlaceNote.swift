@@ -97,6 +97,7 @@ struct RoamPlaceNoteRows: View {
             }
             .buttonStyle(.borderless)
             .accessibilityLabel(Text("roam.placeNote.copyLink"))
+            .accessibilityValue(Text("roam.placeNote.source \(index + 1)"))
             .accessibilityHint(Text("roam.placeNote.copyHint"))
             .accessibilityIdentifier("roam.placeNote.copy.\(index + 1)")
         }

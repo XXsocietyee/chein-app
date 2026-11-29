@@ -57,7 +57,7 @@ import SwiftUI
                         Link(destination: url) { Text(verbatim: phone) }
                             .accessibilityIdentifier("club.roster.call.\(member.id)")
                     }
-                    if let state = member.waitlistState { Text(verbatim: state) }
+                    if let state = member.waitlistState { ClubRosterWaitlistLabel.text(state) }
                     if let route = roster.correctionRoute(memberID: member.id, bucket: selected, context: context,
                                                           snapshotGeneration: snapshotGeneration, namespace: namespace) {
                         Button { openCorrection(route) } label: { correctionLabel(route.arrived) }

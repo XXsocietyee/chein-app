@@ -23,13 +23,17 @@ import XCTest
         return try JSONDecoder().decode(TicketWalletTicket.self, from: JSONSerialization.data(withJSONObject: value))
     }
 
-    func testSoonestTimedTicketCountsDownWithPlaceAndNoIdentifier() throws {
+    /// mp-nav r3 (29): the countdown carries the wallet ticket id (one activity per ticket) so 加入 opens that pass.
+    func testSoonestTimedTicketCountsDownWithPlaceAndTicketLink() throws {
         let later = try ticket(id: 1, title: "Later", usableFrom: beijing(now.addingTimeInterval(2 * 3600)))
         let soon = try ticket(id: 2, title: "Soon", usableFrom: beijing(now.addingTimeInterval(20 * 60)))
         let update = QuestLiveActivityMapping.event(tickets: [later, soon], now: now)
         guard case .show(let descriptor, let state) = update else { return XCTFail("expected show, got \(update)") }
-        XCTAssertEqual(descriptor, QuestLiveActivityDescriptor(kind: .event, key: QuestLiveActivityMapping.eventKey,
-                                                               title: "Soon", place: "West Lake gate"))
+        XCTAssertEqual(descriptor, QuestLiveActivityDescriptor(kind: .event, key: "event.2",
+                                                               title: "Soon", place: "West Lake gate", ticketID: 2))
+        XCTAssertEqual(QuestWidgetLinks.liveActivity(.event, ticketID: descriptor.ticketID)?.absoluteString, "chein://ticket/2")
+        XCTAssertEqual(QuestWidgetLinks.eventTicket(nil), QuestWidgetLinks.wallet)
+        XCTAssertEqual(QuestWidgetLinks.eventTicket(0), QuestWidgetLinks.wallet)
         XCTAssertEqual(state.startsAt, now.addingTimeInterval(20 * 60))
         XCTAssertEqual(state.startInterval(now: now), now...now.addingTimeInterval(20 * 60))
         XCTAssertNil(state.runToggle(kind: .event))
@@ -41,7 +45,7 @@ import XCTest
         let verified = try ticket(id: 3, usableFrom: beijing(now.addingTimeInterval(600)), verified: true)
         let past = try ticket(id: 4, usableFrom: beijing(now.addingTimeInterval(-3600)))
         XCTAssertEqual(QuestLiveActivityMapping.event(tickets: [dateOnly, far, verified, past], now: now),
-                       .end(.event, key: QuestLiveActivityMapping.eventKey, last: nil))
+                       .end(.event, key: nil, last: nil))
     }
 
     func testStartedTicketStaysInsideTheGrace() throws {
