@@ -654,9 +654,12 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("templateModules.open")
             }
             .id(EditorOutlineSection.tools.anchor)
+            #if DEBUG
+            // Local media review is a test harness (Apply is always off); the MP template editor has no such section.
             Section(String(localized: LocalizedStringResource("templateMedia.title", defaultValue: "Media", locale: locale))) {
                 TemplateMediaReviewFields(controller: media)
             }
+            #endif
             if !model.draft.publishIssues.isEmpty {
                 Section("templateAuthor.validationTitle") {
                     ForEach(Array(Set(model.draft.publishIssues)).sorted(), id: \.self) {

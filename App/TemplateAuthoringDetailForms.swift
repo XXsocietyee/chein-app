@@ -240,7 +240,9 @@ import SwiftUI
                                 .accessibilityLabel(Text("templateStory.removeImageNumber \(imageIndex + 1)"))
                         }
                     }
+                    #if DEBUG
                     TemplateMediaReviewFields(controller: media, beatID: beat.id, accessibilityPrefix: "templateMedia.open.beat.\(index)")
+                    #endif
                 }
             }.onDelete { editor.remove($0) }.onMove { editor.move($0, to: $1) }
                 .deleteDisabled(editor.beats.count <= 1)

@@ -98,7 +98,7 @@ import SwiftUI
         let expected = context, permit = model.permit(in: expected)
         VStack(alignment: .leading, spacing: 12) {
             Text("club.seriesLead.explanation").cyText(.bodyCompact)
-            if model.loading || permit == nil { ProgressView("club.loading").accessibilityIdentifier("club.seriesLead.loading") }
+            if model.loading || permit == nil { CYSkeleton(variant: .row, label: "club.loading").accessibilityIdentifier("club.seriesLead.loading") }
             if permit != nil, let failure = model.failure {
                 Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.seriesLead.error")
                 if failure != .forbidden {

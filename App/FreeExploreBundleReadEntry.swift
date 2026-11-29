@@ -60,8 +60,8 @@ extension EnvironmentValues {
     var body: some View {
         Group {
             if !host.current {
-                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "stale", tableName: "FreeExploreBundleLaunch",
-                             messageIdentifier: "freeExploreBundle.read.stale")
+                RouteUnavailableState(identifier: "freeExploreBundle.read.stale",
+                                      title: Text("stale", tableName: "FreeExploreBundleLaunch"))
             }
             else if let model = host.model { FreeExploreBundleLaunchView(model: model, host: host) }
             else if host.busy { FreeExploreBundleLoadingSkeleton() }
