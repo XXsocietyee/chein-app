@@ -93,6 +93,7 @@ public struct SearchMapExplorerGapView: View {
                         Label("searchMap.filters", systemImage: selectedCategoryID == nil
                               ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                     }
+                    .accessibilityValue(Text(verbatim: categories.first(where: { $0.id == selectedCategoryID })?.name ?? ""))
                 }
             }
         }

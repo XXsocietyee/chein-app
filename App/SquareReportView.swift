@@ -49,7 +49,19 @@ extension EnvironmentValues {
                 CYSkeleton(variant: .formSection, label: "accountCollection.loading")
                     .accessibilityIdentifier("squareReport.loading").listRowBackground(Color.clear)
             }
-            if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message") }
+            if let message {
+                if snapshot == nil, receipt == nil, !locked, !busy {
+                    Section {
+                        CYSectionFailure {
+                            Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                        } actions: {
+                            retryButton
+                        }
+                    }
+                } else {
+                    Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message")
+                }
+            }
             if let receipt { receiptSection(receipt) }
             else if locked {
                 Label { Text("squareReport.locked") } icon: { Image(systemName: "lock").foregroundStyle(CYColor.warningText) }
@@ -92,12 +104,8 @@ extension EnvironmentValues {
                         .disabled(busy || selectedReason == nil || !validDescription)
                         .accessibilityIdentifier("squareReport.review")
                 }
-            } else if !busy {
-                Section {
-                    Button("action.retry") { actionTask = Task { await load() } }
-                        .disabled(context?.coordinator.service.readsEnabled != true)
-                        .accessibilityIdentifier("squareReport.retry")
-                }
+            } else if !busy, message == nil {
+                Section { retryButton }
             }
         }
         .cyPageTitle("squareReport.title")
@@ -210,6 +218,11 @@ extension EnvironmentValues {
         }
         .accessibilityIdentifier("squareReport.editor")
         .cyDomainScreen(.player)
+    }
+    private var retryButton: some View {
+        Button("action.retry") { actionTask = Task { await load() } }
+            .disabled(context?.coordinator.service.readsEnabled != true)
+            .accessibilityIdentifier("squareReport.retry")
     }
     @ViewBuilder private func reasonLabel(_ reason: SquareReportReason) -> some View {
         // The policy's exact source label remains visible; no guessed translated

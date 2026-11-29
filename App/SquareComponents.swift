@@ -82,7 +82,13 @@ struct SquarePostContent: View {
     /// MP square/detail `.gz` 关注 at the end of the post head (C-S8). Nil hides it; only the detail page passes it.
     var onFollow: (() -> Void)? = nil
     @ScaledMetric(relativeTo: .headline) private var verifiedSize: CGFloat = 12
+    @Environment(\.dynamicTypeSize) private var typeSize
     private static let disclosures: Set<String> = ["SPONSORED", "GIFTED", "MERCHANT_OWNER", "MERCHANT_EMPLOYEE"]
+    private func followButton(_ action: @escaping () -> Void) -> some View {
+        Button("fixr3.square.follow", action: action)
+            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
+            .accessibilityIdentifier("square.detail.follow")
+    }
     /// Mini-program `post-head`: avatar, name, time; then the text, media and the post's own facts.
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -118,12 +124,11 @@ struct SquarePostContent: View {
                 // a11y-dt r3: name, verified mark and time are one VoiceOver stop ("Mia, Verified, 5 min ago").
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                if let onFollow {
-                    Button("fixr3.square.follow", action: onFollow)
-                        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.small)
-                        .accessibilityIdentifier("square.detail.follow")
-                }
+                if let onFollow, !typeSize.isAccessibilitySize { followButton(onFollow) }
             }
+            // a11y-dt: at accessibility sizes 关注 squeezed the author name to a few letters per line beside the avatar,
+            // so it moves under the post head there.
+            if let onFollow, typeSize.isAccessibilitySize { followButton(onFollow) }
             if post.memberLevel > 0 || post.authorBadge != nil || post.noticeBadge != nil {
                 HStack(spacing: 8) {
                     if post.memberLevel > 0 { Text("square.levelBadge \(post.memberLevel)") }

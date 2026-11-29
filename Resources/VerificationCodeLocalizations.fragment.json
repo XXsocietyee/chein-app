@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server checks this city node and any pending voucher entitlement. Showing a code does not mean a voucher was granted."
+            "value": "We check this city spot and any voucher waiting to be redeemed. Showing a code doesn't mean you've got a voucher."
           }
         },
         "zh-Hans": {

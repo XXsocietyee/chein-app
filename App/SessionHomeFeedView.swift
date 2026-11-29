@@ -38,6 +38,8 @@ import SwiftUI
     @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @StateObject private var cityConsent = HomeCityLocationConsentModel()
+    @State private var showsHomeCitySettings = false
+    @State private var homeCitySettingsOffered = false
     var body:some View {
         navigationRoot
         .id(session.homeFeedReader.scope)
@@ -46,6 +48,7 @@ import SwiftUI
         .task(id:session.homeFeedReader.scope) { await cityConsent.refresh(session) }
         .task(id:session.sessionRevision) { await cityConsent.refresh(session) }
         .cyToast(message: $cityConsent.toast)
+        .modifier(HomeCityLocationSettingsPrompt(isPresented: $showsHomeCitySettings, onGranted: locateHomeCityAfterSettings))
         .onChange(of:session.homeFeedReader.scope) { _,_ in resetForHomeScopeChange() }
         .onChange(of:session.officialEventReader.scope) { _,_ in showsOfficialEvents=false }
         .onChange(of:session.sessionRevision) { _,_ in resetForSessionRevisionChange() }
@@ -347,10 +350,37 @@ import SwiftUI
     }
     /// MP `onTapHomeCity` (pages/index/index.js:1438): the city menu's 使用当前位置 asks the consent read first, then
     /// takes the same one foreground fix as 同意 (matched on the device; the coordinate is never sent).
+    /// mp-nav r3 (19): user-initiated failures are told, as the MP `showHomeCityLocationError` / `offerLocationSettings`
+    /// (index.js:120-125, 1402, 1459-1481): a denied permission asks 去设置 once per page, then the 定位 toast; another
+    /// failure shows the 定位 toast; a fix with no supported city shows the 手动选择 toast.
     private func relocateHomeCity() {
         Task {
             guard await cityConsent.userAsksToLocate(session) else { return }
             let capture = session.cityCaptureFix()
+            let fix: RoamDeviceFix
+            do { fix = try await capture() }
+            catch is CancellationError { return }
+            catch {
+                let denied = (error as? RoamActionFailure) == .locationDenied
+                if denied && !homeCitySettingsOffered {
+                    homeCitySettingsOffered = true
+                    showsHomeCitySettings = true
+                } else {
+                    cityConsent.toast = LocalizedStringKey("homeCity.locate.device")
+                }
+                return
+            }
+            guard let city = HomeCityCentre.nearest(to: fix.coordinate) else {
+                cityConsent.toast = LocalizedStringKey("homeCity.locate.empty")
+                return
+            }
+            homeCityStored = city
+        }
+    }
+    /// After 去设置 granted the permission: one silent locate, as the MP re-runs `getHomeCityLocation()` without a toast.
+    private func locateHomeCityAfterSettings() {
+        let capture = session.cityCaptureFix()
+        Task {
             guard let fix = try? await capture() else { return }
             guard let city = HomeCityCentre.nearest(to: fix.coordinate) else { return }
             homeCityStored = city

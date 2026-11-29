@@ -3240,3 +3240,90 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Next word scan: Delete / Remove / Cancel (删除 / 移除 / 取消) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+### Run 88 (2026-11-29): Delete / Remove / Discard / Cancel word scan
+Merged combined-r7 (receipt conflicts → combined side; `ClubComponents` / `ClubDirectoryView` → combined side, a superset with the fixture art).
+No new sweep (still build 8b103a0d8). Scan of every `Resources/*.xcstrings` label whose en is Delete / Remove / Clear / Discard / Cancel
+or whose zh is 删除 / 移除 / 清空 / 清除 / 放弃 / 取消. House pairs: **Cancel ↔ 取消** (106), **Delete ↔ 删除** (17), **Remove ↔ 移除** (12),
+**Clear ↔ 清空** (7), **Discard ↔ 放弃**, **Discard draft ↔ 放弃草稿**, **Discard this draft? ↔ 要放弃这份草稿吗？** (the UI-test-pinned title),
+**Delete draft ↔ 删除草稿** (MP action-ledger wording). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `club.community.draftDelete` (`ClubCommunityViews:1218`, destructive button in the save-draft dialog) | zh 不保存 → **删除草稿** (en Delete draft) |
+| `projectEdit.discardLocal` (`ProjectEditView`) | zh 丢弃草稿 → **放弃草稿** |
+| `projectEdit.discardTitle` (`ProjectEditView:788`) | zh 丢弃这份草稿？ → **要放弃这份草稿吗？** |
+| `templateAuthor.discard` | zh 丢弃草稿 → **放弃草稿** |
+| `aiTemplate.discard` (`AICreationHubView:359`, destructive) | zh 不使用 → **放弃** (+ the add-script pin) |
+
+Kept: `play.teamBackpack.discard` 丢弃 (dropping a game item), `workshopUpgrade.added/.removed` 新增 / 移除 (parallel headers),
+`settings.deregister.row` 账号注销 (MP shezhi.wxml:34), Remove ↔ 删除 for friends / search history (WeChat / iOS idiom),
+Remove role ↔ 撤销角色 / 撤销身份 (two club screens, each reads its own MP noun), `zeroHP.copy.031` Cancel ↔ 退出 (author tool, MP 退出).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出 (cancellationAction).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- Next word scan: Done / Close / Back / OK (完成 / 关闭 / 返回 / 确定) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 89 (2026-11-29): Done / Close / Back / OK / Confirm word scan
+Merged combined-r7 (receipt conflicts → combined side; `ClubComponents` / `ClubDirectoryView` → combined side, `clubID:` before `name:`).
+No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en is Done / Close / Back / OK /
+Got it / Dismiss / Confirm or whose zh is 完成 / 关闭 / 返回 / 确定 / 好 / 知道了 / 确认. House pairs: **Close ↔ 关闭** (53), **Done ↔ 完成** (41),
+**Back ↔ 返回** (35), **Confirm ↔ 确认** (30), **Got it ↔ 知道了** (12), **Go back ↔ 返回上一页** (5), **OK ↔ 好** (4), **Back to home ↔ 返回首页**;
+status **Done ↔ 已完成** (15, all section headers / row states / a11y values, none a button). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `cityNeutral.confirmNow` / `cityOnsite.confirmNow` (`CityNeutralTaskView:55`, `CityOnsiteTaskView:65`, confirm button) | zh 确认这一次请求 → **确认** (en Confirm; request jargon) |
+| `cityNeutral.confirmTitle` / `cityOnsite.confirmTitle` (`CityNeutralTaskView:57`, `CityOnsiteTaskView:67`, sheet nav title) | zh 确认无费用任务操作 → **确认** (en Confirm) |
+| `official.broadcast.recover.confirm` (`OfficialPrivateViews:355`, dialog button under "Restore the original delivery") | zh 确定 → **恢复** (en Restore; + `docs/port/strings/fix-r9-player-content.json` mirror) |
+
+Kept: `publishModes.wizard.back` Back ↔ 上一步 (wizard step idiom), `playkit.accusation.collapse` Close ↔ 收起 (collapses a clue),
+`playkit.blind.ready` Done ↔ 好 (game countdown word), `square.gov.enabled/.disabled` 开启 / 关闭 (pair), `member.unlike.confirm` 确定
+(MP `wx.showModal` default), `club.topic.genericOps.confirmTitle` 确认 + action name, statuses ↔ 已完成. Unused keys (`cityArrival.confirm*`,
+`roam.w208.entry.close`) left alone. `playStoreDay.mask.close` 关闭面板 is in `PlayStoreDayMerchantView` (merchant, out of scope).
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出 (cancellationAction).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- Next word scan: Edit / Retry / Refresh / Next (编辑 / 重试 / 刷新 / 下一步) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 89b (2026-11-29, twin run): one more state label
+| Key (used at) | Before → now |
+|---|---|
+| `creatorStudio.flow.close` (`CreatorMaintenanceViews:383`, stage row beside 问题 / 修复草稿 / 新版本 / 本人复测) | zh 关闭 → **已关闭** (state, en Closed; 关闭 is the Close button) |
+
+- → mp-club (Not done): `club.topic.genericOps.confirmTitle` builds "Confirm: " + title by Text concatenation (`ClubTopicGenericOpsSheet:208`); one format string would let each locale order it.
+Gates: `check_a11y_lint` 0 new, `contract_ratchet --check` new 0, `check_design_consistency` PASS.
+
+### Run 90 (2026-11-29): Edit / Retry / Refresh / Next word scan
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en is
+Edit / Retry / Try again / Refresh / Reload / Next / Continue or whose zh is 编辑 / 重试 / 再试一次 / 刷新 / 重新加载 / 下一步 / 继续.
+House pairs: **Retry ↔ 重试** (111), **Refresh ↔ 刷新** (47), **Reload ↔ 重新加载** (25), **Next ↔ 下一步** (14), **Continue ↔ 继续** (14),
+**Edit ↔ 编辑** (11); **Try again ↔ 重新加载** is the MP `cy-error` retry word (`growthcenter/leaderboard` wxml:40, `club/badges` wxml:12) and stays.
+Odd ones out (request/cursor jargon on a plain refresh/retry button):
+| Key (used at) | Before → now |
+|---|---|
+| `mapPublicLayers.retry` (`MapPublicLayerSectionView:139,261`; Localizable + MapPublicLayers) | zh 按原游标重试 → **重试**, en Try again → **Retry** (the gate pairs 重试 with Retry) |
+| `cityArrival.reload` (`CityArrivalEvidenceView:72`) | zh 读取当前事实 → **刷新** (en Refresh) |
+| `cityAcquire.refresh` (`CityAcquisitionView:147`) | zh 读取最新资格与本人归属 → **刷新** |
+| `cityNeutralResult.refresh` (`CityNeutralTaskResultRecoveryView:25`) | zh 重新读取原请求 → **刷新** |
+| `cityValue.refresh` (`CityPlayerValueNodeView:129`) | zh 重新读取 → **刷新** |
+| `team.refresh` (`TeamHomeView:48,270`; + `TeamLocalizations.fragment.json`) | zh 重新加载 → **刷新** (en Refresh; MP team/detail says 请刷新后重试) |
+| `orientScore.error.retry` (`OrientScoreView:166,171`, error-state action) | zh 重新读取 → **重试**, en Try again → **Retry** |
+
+Kept: MP words `stampAlbum.reload` 重新载入 (stamp-album wxml:29), `team.recovery.retry` 按原输入重试 (MP team/detail copy), Edit ↔ 去修改 /
+返回修改, Next ↔ 下一页 / 下一题 / 下一张 / 下一站 / 下一位 (each names what comes next), Resume ↔ 继续, Get a new code ↔ 重新获取.
+Author tools (`templateTimerOutcome.reload` 重新载入, `creatorIntro.retry` 重试示例) left to their lanes.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS (retry word 0); `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`).
+- Next word scan: Share / Copy / Send / Submit (分享 / 复制 / 发送 / 提交) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).

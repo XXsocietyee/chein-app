@@ -358,6 +358,9 @@
     "App/BundleRedeemResultView.swift": {
       "page spinner": 1
     },
+    "App/BundleRenewalIntentView.swift": {
+      "page spinner": 1
+    },
     "App/BundleReviewComposeView.swift": {
       "page spinner": 1
     },
@@ -457,6 +460,9 @@
     "App/ClubSessionQuickStartView.swift": {
       "page spinner": 1
     },
+    "App/ClubStoryHostAnswer.swift": {
+      "page spinner": 1
+    },
     "App/ClubTabParityViews.swift": {
       "page spinner": 1
     },
@@ -515,6 +521,9 @@
       "page spinner": 1
     },
     "App/IMCoopInviteStripView.swift": {
+      "page spinner": 1
+    },
+    "App/IMDriftEntries.swift": {
       "page spinner": 1
     },
     "App/IMVoiceViews.swift": {
@@ -644,9 +653,6 @@
       "page spinner": 2
     },
     "App/NativeChannelWelcomeView.swift": {
-      "page spinner": 1
-    },
-    "App/NativeConditionAuthorProjectCatalogHost.swift": {
       "page spinner": 1
     },
     "App/NativeFriendChannelSourceEntry.swift": {

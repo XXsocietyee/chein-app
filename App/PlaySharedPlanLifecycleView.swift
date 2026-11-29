@@ -20,8 +20,12 @@ import SwiftUI
                     Text(p.team.captain ? "sharedPlan.captain.yes" : "sharedPlan.captain.no")
                     Text(policyKey(p.policy)) + Text(verbatim: " · ") + Text(phaseKey(p.phase))
                     if !p.team.writable { Text("sharedPlan.readOnly").cyText(.meta) }
+                } else if model.busy {
+                    CYSkeleton(variant: .row, label: "sharedPlan.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("sharedPlan.loading")
                 } else { Text("sharedPlan.loading") }
-                if model.busy { ProgressView() }
+                if model.busy, model.projection != nil { ProgressView() }
                 if let message = model.message { Text(LocalizedStringKey(message)).accessibilityIdentifier("sharedPlan.message") }
                 Button(model.pending == nil ? "sharedPlan.refresh" : "sharedPlan.checkResult") { reset(); Task { await model.load() } }
                     .disabled(model.busy || !model.isCurrent).accessibilityIdentifier("sharedPlan.refresh")
@@ -232,15 +236,23 @@ import SwiftUI
     let makeDestination: (PlaySharedPlanLifecycle, PlaySharedPlanOperationTicket) -> AnyView?
     @Environment(\.dismiss) private var dismiss
     @State private var destination: AnyView?
+    @State private var validating = true
     var body: some View {
         NavigationStack {
             Group {
                 if model.operationIsCurrent(ticket), let destination { destination }
+                else if validating {
+                    CYSkeleton(variant: .detail, label: "sharedPlan.loading")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("sharedPlan.task.loading")
+                }
                 else { ContentUnavailableView("sharedPlan.task.unavailable", systemImage: "lock", description: Text("sharedPlan.task.unavailable.detail")) }
             }.toolbar { ToolbarItem(placement: .cancellationAction) { Button("sharedPlan.task.back") { dismiss() } } }
         }.task {
             do { try await model.validateOperation(ticket); guard !Task.isCancelled else { return }; destination = makeDestination(model, ticket) }
             catch { destination = nil }
+            validating = false
         }
     }
 }

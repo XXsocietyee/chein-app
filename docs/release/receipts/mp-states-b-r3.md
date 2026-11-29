@@ -207,6 +207,23 @@ section failures). Brief: no coordinator row for mp-states after the 03:12 sweep
 compile note only); latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~13:50 UTC (twenty-fifth B run, split by half)
+
+Merged `origin/mp/r3-states` (196003b18, fast-forward). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor
+K50-R1); the A lane's 13:19 / 13:44 UTC commits closed their own new rows (saved walking destination, coop invite read receipts,
+team reform invite / meeting, purchased-pack detail failures). Brief: no coordinator row for mp-states after the 03:12 sweep
+(handoff-r2 last changed 12:33 UTC, Core-test compile note only); latest sweep still 8b103a0d8. `k60-states-r3.md` has no
+`→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~14:50 UTC (twenty-sixth B run, split by half)
+
+Merged `origin/mp/r3-states` (f6e232bab). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the
+A lane's latest commits closed their own new rows (free-explore pass failure page, Me projects / club trend section failures,
+已购玩法包 detail, 广场 举报 policy failure). Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 last
+changed 12:33 UTC, Core-test compile note only); latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |

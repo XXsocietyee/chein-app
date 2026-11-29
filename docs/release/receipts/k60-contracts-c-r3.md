@@ -340,6 +340,66 @@ Slice notes:
 - Money: none in this slice. The official actions are free signup / attendance / party responses; `OfficialActionService` stays dormant by default and the tests open `enabled: true` explicitly, with one test checking nothing is sent while it is closed.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 and 12:40 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality, `try` on every `APIConfiguration(...)` and throwing helper (`actions(_:)`, `configuration()`), and every Core symbol was grepped for its signature.
 
+## Slice 11 (11-29): IM inbox and chat (conversations, messages, start, send, send-receipt, read, mute) and club channel moderation: 12 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/conversations` | POST multipart, no fields | `K60IMMessagingContractTests.testConversationsIsPostFormWithoutFieldsAndDecodesCounterpartyUnreadMutedAndChannelContext` | pinned |
+| `/api/im/messages` | POST multipart `conversation_id, cursor_id, size` | `K60IMMessagingContractTests.testMessagesIsPostFormWithConversationCursorSizeAndDecodesPageAndBlockFlags`, `testMessagesOlderPageSendsTheCursorAndRefusesRowsFromAnotherConversation` | pinned |
+| `/api/im/start` | POST multipart `target_member_id` | `K60IMMessagingContractTests.testStartIsPostFormWithTargetMemberIDAndDecodesConversationID`, `testWritesSendNothingWhileTheWriteSwitchIsClosed` | pinned (write switch) |
+| `/api/im/send` | POST multipart `conversation_id, msg_type, content, client_message_id` (+ `extra_json` for cards) | `K60IMMessagingContractTests.testTextSendIsPostFormWithConversationTypeContentClientIDAndDecodesSentRow`, `testImageSendIsPostFormWithMsgTypeTwoAndApprovedURLAndDecodesEchoedRow`, `testLocationCardSendIsPostFormWithExtraJSONAndDecodesLocationCard` | pinned (text, image, location card) |
+| `/api/im/send-receipt` | POST multipart `conversation_id, client_message_id` | `K60IMMessagingContractTests.testTextSendReceiptIsPostFormWithConversationAndClientIDAndDecodesFoundOrNil`, `testSendReceiptForAnImageIsPostFormAndAForeignClientIDIsMalformed` | pinned |
+| `/api/im/read` | POST multipart `conversation_id` | `K60IMMessagingContractTests.testReadIsPostFormWithConversationIDOnly` | pinned (MP `im/list` onRowRead) |
+| `/api/im/mute` | POST multipart `conversation_id, muted` (`1`/`0`) | `K60IMMessagingContractTests.testMuteIsPostFormWithConversationAndMutedFlag` | pinned (MP `im/list` onRowMute) |
+| `/api/im/moderation/actions` | GET `guild_kind, guild_id, limit` (+ `cursor` for older pages) | `K60IMModerationContractTests.testActionsIsGetWithGuildKindGuildIDLimitAndDecodesRowsAndCursor` | pinned |
+| `/api/im/moderation/timeout` | POST JSON `guild_kind, guild_id, target_member_id, scope_type, scope_id, duration_sec, reason_code, reason_text, request_id, delete_message_sec` | `K60IMModerationContractTests.testTimeoutIsPostJSONWithExactBodyAndDecodesAppliedAction` | pinned (channel scope) |
+| `/api/im/moderation/kick` | POST JSON, same keys, `duration_sec` 0, guild scope | `K60IMModerationContractTests.testKickIsPostJSONWithGuildScopeAndZeroDuration` | pinned |
+| `/api/im/moderation/ban` | POST JSON, same keys, `delete_message_sec` window | `K60IMModerationContractTests.testBanIsPostJSONWithDeleteMessageWindow` | pinned |
+| `/api/im/moderation/{}/revoke` | POST JSON `request_id, version, reason` | `K60IMModerationContractTests.testRevokeIsPostJSONToTheActionWithRequestVersionReason` | pinned |
+
+Slice notes:
+- `MessagingConversation` decodes `lastMsgType` / `lastMsgText` keys but deliberately keeps them `nil`: the list row has no status provenance and can carry recalled text (comment in `Core/MessagingContracts.swift`). The MP `im/list` row shows `previewText`; the app shows `IMConversationPreviewPolicy` (default `.redactedPlaceholder`, 打开会话查看消息), not the server preview. The test pins that the preview is withheld. This is a security choice, not a dropped field, so no model change.
+- Moderation writes go out only after `prepare` then `confirm`, and the flow journals the original command before sending; the tests use an in-memory store and open every permission explicitly (`TIMEOUT_MEMBER`, `KICK_MEMBER`, `BAN_MEMBER`, `VIEW_AUDIT`). The tests also check that `prepare` refuses a kick with a duration and a direct `.revoke`.
+- No money route. No Core model change in this slice.
+- Not compiled here (no Swift compiler in the cloud). Traps followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality (values cast to `String` / `NSNumber`), `try` on every `APIConfiguration(...)`, and every Core symbol was grepped for its signature (`MessagingService`, `MessageActionService`, `IMExpandedService.perform/readSent`, `NativeChannelModerationFlow.prepare/prepareRevoke/confirm/loadMore`).
+
+## Slice 12 (11-29): IM channel roles, appeals and own moderation view, audit log, check-in write/receipt, pin, attachment descriptor, webhooks: 26 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/roles` | GET `guild_kind, guild_id, include_disabled`; POST JSON `request_id, guild_kind, guild_id, name, permissions, hoist, mentionable, reason, color, display_level` | `K60IMRoleContractTests.testRolesIsGetWithGuildAndIncludeDisabledAndDecodesEveryMPField`, `testCreateIsPostJSONWithExactBodyAndSettlesTheCreatedRole` | pinned |
+| `/api/im/roles/{}` | PATCH JSON `request_id, version, permissions, reason, name, position, status, color, hoist, mentionable` (EVERYONE: `request_id, version, permissions, reason`); DELETE JSON `request_id, version, reason` | `K60IMRoleContractTests.testEditIsPatchToRoleIDWithVersionAndNoDisplayLevel`, `testEveryoneEditSendsOnlyVersionPermissionsReason`, `testDeleteIsDeleteToRoleIDWithVersionReasonAndDecodesRevokedGrants` | pinned |
+| `/api/im/roles/{}/members` | PUT JSON `request_id, member_ids, scope_type, scope_id, expires_at, grant_reason` | `K60IMRoleContractTests.testRoleMembersIsPutWithMemberIDsAndGuildScope` | pinned |
+| `/api/im/members/{}/roles` | PUT JSON `request_id, guild_kind, guild_id, role_ids, scope_type, scope_id, expires_at, grant_reason` | `K60IMRoleContractTests.testMemberRolesIsPutWithCompleteRoleSetAndChannelScope`, `testMemberRolesRefusesSystemOrEveryoneRoleBeforeTransport` | pinned |
+| `/api/im/moderation/me` | GET `guild_kind, guild_id` | `K60IMAppealContractTests.testModerationMeIsGetWithGuildKindAndGuildIDAndDecodesSanctionFacts` | pinned |
+| `/api/im/appeals` | POST JSON `guild_kind, guild_id, action_id, reason_code, reason_text, submit_request_id` | `K60IMAppealContractTests.testSubmitIsPostJSONWithExactBodyThenReadsTheAppealByID` | pinned |
+| `/api/im/appeals/{}` | GET (no query) | `K60IMAppealContractTests.testAppealReadDecodesReasonTimesEvidenceAndTimeline` | pinned |
+| `/api/im/appeals/{}/evidence` | POST JSON `request_id, evidence_json{text}` | `K60IMAppealContractTests.testEvidenceIsPostJSONToTheAppealWithRequestIDAndEvidenceJSON` | pinned |
+| `/api/im/appeals/{}/withdraw` | POST JSON `request_id, reason` | `K60IMAppealContractTests.testWithdrawIsPostJSONToTheAppealWithRequestIDAndReason` | pinned |
+| `/api/im/audit-log` | GET `guild_kind, guild_id, limit, verify` (+ `before`) | `K60IMChannelToolsContractTests.testAuditLogIsGetWithGuildLimitVerifyAndBeforeCursorAndDecodesRows`, `testAuditLogRefusesRowsFromAnotherGuild` | pinned |
+| `/api/im/channel/checkin` | POST JSON `requestId, channelId, checkinDate` | `K60IMChannelToolsContractTests.testCheckinIsPostJSONWithRequestChannelDateAndSettlesTheAppliedReceipt` | pinned |
+| `/api/im/channel/checkin-request` | GET `channel_id, checkin_date, request_id` | `K60IMChannelToolsContractTests.testCheckinRequestIsGetWithChannelDateRequestIDAndRecoversATimedOutWrite` | pinned |
+| `/api/im/pin` | POST JSON `conversation_id, request_id, message_id`; decodes `pinned, id, sort_no` | `K60IMChannelToolsContractTests.testPinIsPostWithConversationRequestMessageAndDecodesPinnedSortNumber`, `testPinWithoutSortNumberIsMalformed` | pinned |
+| `/api/im/message/{}/attachment` | GET, no query, no body | `K60IMChannelToolsContractTests.testAttachmentIsBodilessGetByMessageIDAndPendingStateIsShown`, `testAttachmentReadyDescriptorFetchesOnlyTheApprovedSignedImage`, `testAttachmentFromAnotherConversationOrRejectedIsNotDisplayed` | pinned |
+| `/api/im/webhook` | none (prefix only; `NativeWebhookRuntimeRoute.url` refuses the bare prefix) | `K60IMWebhookContractTests.testPlainWebhookPrefixIsOnlyARouteTemplateAndCannotBeSent` | pinned (no sender in Core) |
+| `/api/im/webhook/context` | GET `owner_id, channel_id` | `K60IMWebhookContractTests.testContextIsGetWithOwnerAndChannelAndDecodesCatalogue` | pinned |
+| `/api/im/webhook/endpoints` | GET `limit, [cursor], owner_type, owner_id, channel_id`; POST JSON `request_id, owner_type, owner_id, channel_id, name, avatar_url, allowed_ips, rate_limit_per_min` | `K60IMWebhookContractTests.testEndpointListIsGetWithLimitCursorAndClubScopeAndDecodesSettings`, `testEndpointCreateIsPostWithClubScopeSettingsAndReturnsOneTimeURL` | pinned |
+| `/api/im/webhook/endpoints/{}` | GET; PUT (create keys + `revision`); DELETE JSON `request_id, revision` | `K60IMWebhookContractTests.testResourceDetailsAreGetWithoutQueryAndDecodeRows`, `testEndpointUpdateIsPutWithRevisionAndDecodesNextRevision`, `testEndpointDeleteIsDeleteWithRequestIDAndRevision` | pinned |
+| `/api/im/webhook/endpoints/{}/logs` | GET `limit, [cursor], [result]` | `K60IMWebhookContractTests.testEndpointLogsIsGetWithLimitAndResultAndDecodesAcceptedRow` | pinned |
+| `/api/im/webhook/endpoints/{}/rotate-token` | POST JSON `request_id, revision` | `K60IMWebhookContractTests.testEndpointRotateTokenIsPostAndReturnsNewOneTimeURL` | pinned |
+| `/api/im/webhook/subscriptions` | GET `limit, [cursor], owner_type, owner_id, channel_id`; POST JSON `request_id, owner_type, owner_id, channel_id, name, url, events` | `K60IMWebhookContractTests.testSubscriptionListIsGetWithLimitAndClubScopeAndDecodesDeliveryHealth`, `testSubscriptionCreateIsPostWithURLAndEventsAndReturnsOneTimeSecret` | pinned |
+| `/api/im/webhook/subscriptions/{}` | GET; PUT JSON `request_id, owner_type, owner_id, channel_id, name, events, revision`; DELETE JSON `request_id, revision` | `K60IMWebhookContractTests.testResourceDetailsAreGetWithoutQueryAndDecodeRows`, `testSubscriptionUpdateIsPutWithEventsAndRevision`, `testSubscriptionDeleteIsDeleteWithRequestIDAndRevision` | pinned |
+| `/api/im/webhook/subscriptions/{}/deliveries` | GET `limit, [cursor], include_payload, [state]` | `K60IMWebhookContractTests.testDeliveriesIsGetWithLimitPayloadFlagAndStateAndDecodesAttempt` | pinned |
+| `/api/im/webhook/subscriptions/{}/deliveries/{}/retry` | POST JSON `request_id, revision` | `K60IMWebhookContractTests.testDeliveryRetryIsPostWithRevisionAndDecodesSameDelivery` | pinned |
+| `/api/im/webhook/subscriptions/{}/rotate-secret` | POST JSON `request_id, revision` | `K60IMWebhookContractTests.testSubscriptionRotateSecretIsPostAndReturnsNewSecret` | pinned |
+| `/api/im/webhook/subscriptions/{}/test` | POST JSON `request_id, revision, event_type` | `K60IMWebhookContractTests.testSubscriptionTestIsPostWithEventTypeAndDecodesDelivery` | pinned |
+
+Slice notes:
+- Role, appeal, check-in and moderation writes only go out after prepare, then confirm. Each flow journals the original command first, and the tests use in-memory stores. The check-in test also pins recovery: after a timed-out write, the flow reads `checkin-request` and does not send the POST again.
+- The attachment READY test fetches the signed image from the approved media origin with no `Authorization` header, then calls `clear()`. Bytes are only signature bytes (PNG magic).
+- No money route. No Core model change: every field in the fixtures decodes.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 and 12:40 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality, and `try` on every `APIConfiguration(...)`, `OperationEndpointApproval(...)` and throwing helper. Every Core symbol was grepped for its signature (`NativeChannelRoleFlow`, `NativeChannelAppealFlow`, `NativeChannelAuditFlow`, `NativeChannelCheckinFlow/Service`, `NativeChannelMessageService.mutate`, `NativeChannelAttachmentPreviewFlow`, `NativeWebhookHTTPService`, `NativeWebhookRuntimeScopeProvider`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/mod-installation`, `api/mod-owned-report`, `api/onboarding/get|submit`, and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/native/home`, `api/mod-installation*`, `api/mod-owned-report*`, `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/official/v2/events/{}`, `api/official/v2/organizer-invites/{}/{}`, `api/official/v2/parties/{}/{}`, `api/orient/scoring/session/{}`, `api/guilds/{}/{}/channels(/manage)`. Merchant (`api/merchant/*`, `api/game/session/merchant/entries`) last, as `deferred-merchant`.

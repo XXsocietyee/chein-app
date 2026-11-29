@@ -172,7 +172,7 @@ import UniformTypeIdentifiers
                     Button("squareWorkspace.refreshServer") { run { try await coordinator.loadServer() } }.disabled(!coordinator.grants.live)
                     ForEach(coordinator.server) { post in
                         VStack(alignment: .leading) {
-                            if let version = post.version, let lifecycle = post.lifecycle { Text("#\(post.id) · v\(version) · \(lifecycle)") }
+                            SquareWorkspaceCloudDraftSummary(post: post)
                             // Borderless: a Form row with several default buttons fires all of them on one tap.
                             Button { run { draft = try post.editableDraft(); lane = .communityV1 } } label: {
                                 Text("squareWorkspace.resume").frame(minHeight: 44, alignment: .leading).contentShape(.rect)
@@ -321,5 +321,38 @@ import UniformTypeIdentifiers
                     .accessibilityLabel(Text("a11y.label.removeMention \(id)"))
             }
         }
+    }
+}
+
+/// One cloud-draft row: the draft's own text (or 未命名草稿) and its status in words.
+/// The raw post id, version and lifecycle code are engineering facts, so a player never reads them.
+struct SquareWorkspaceCloudDraftSummary: View {
+    let post: SquareWorkspacePost
+
+    private var draftText: String {
+        let draft = try? post.editableDraft(lane: post.lane)
+        return draft?.body.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
+
+    private var statusKey: LocalizedStringKey? {
+        guard let raw = post.lifecycle else { return nil }
+        if raw == "PUBLISHED" { return "square.xcx.lifecycle.PUBLISHED" }
+        guard let known = SquarePostCardFacts.Lifecycle(rawValue: raw) else { return nil }
+        return LocalizedStringKey("square.xcx.lifecycle." + known.rawValue)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Group {
+                if draftText.isEmpty { Text("squareWorkspace.untitled") }
+                else { Text(verbatim: draftText) }
+            }
+            .lineLimit(2)
+            if let statusKey {
+                Text(statusKey).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("squareWorkspace.cloud.\(post.id)")
     }
 }
