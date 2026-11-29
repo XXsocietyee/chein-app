@@ -43,8 +43,8 @@ struct ClubGroupCodeSessionStep: View {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView { Text("clubR3b.groupCode.sessionsLoading") }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            CYSkeleton(variant: .row, label: "clubR3b.groupCode.sessionsLoading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         case .failed(let title):
             // MP scene-qr-group-code wxml:9 cy-error 团核销码无法打开 · sub errorText · 重试 (re-reads the sessions).
             ContentUnavailableView {

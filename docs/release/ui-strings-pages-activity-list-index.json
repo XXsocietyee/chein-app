@@ -75,7 +75,7 @@
     },
     {
       "key": "official.summary.search %@ %lld",
-      "en": "“%1$@” · %2$lld results",
+      "en": "“%1$@” · %#@results@",
       "zh-Hans": "「%1$@」%2$lld 个结果"
     },
     {

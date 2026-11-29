@@ -153,7 +153,7 @@ struct CityLiveMapControls: View {
             HStack(spacing: CYSpacing.sm) {
                 if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
                 else { ProgressView().tint(palette.actionPrimaryFg) }
-                Text(verbatim: title).lineLimit(1)
+                Text(verbatim: title).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
             .cyText(.button)
             .frame(maxWidth: .infinity, minHeight: 44)

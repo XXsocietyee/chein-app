@@ -98,8 +98,8 @@ struct NativeChannelProgressEntryIdentity: Hashable {
                 NativeChannelProgressLoadedView(model: model, teams: teams, close: close)
                     .id(owner.visitID)
             } else if owner.entryIdentity == inputIdentity, owner.attempted {
-                ContentUnavailableView { Label { Text("d7.channelProgress.closed", tableName: "NativeChannelProgress") } icon: { Image(systemName: "chart.bar") } }
-            } else { ProgressView() }
+                RouteUnavailableState(identifier: "channel.progress.closed", title: Text("d7.channelProgress.closed", tableName: "NativeChannelProgress"))
+            } else { CYSkeleton(variant: .row, labelText: Text("d7.channelProgress.loading", tableName: "NativeChannelProgress")) }
         }
         .task(id: inputIdentity) { reopen() }
         .onChange(of: routeIsPresented.wrappedValue) { _, presented in

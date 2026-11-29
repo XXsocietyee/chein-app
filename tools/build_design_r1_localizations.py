@@ -64,9 +64,9 @@ CLUB = {
     # verify-r1 2.6: the roster card heads 报名名册
     'roster.title': ('Sign-up roster', '报名名册'),
     # polish-d-r1: club tab creation quota in plain words
-    'quota.within': ('You have created %ld clubs. You can create %ld more.', '你已创建 %ld 个俱乐部，还能再创建 %ld 个。'),
-    'quota.full': ('You have created %ld clubs, the most allowed.', '你已创建 %ld 个俱乐部，已达上限。'),
-    'quota.over': ('You have created %ld clubs; the limit is %ld. You cannot create another one for now.', '你已创建 %ld 个俱乐部，上限是 %ld 个，暂时不能再创建新的俱乐部。'),
+    'quota.within': ('Clubs you created: %ld. You can create %ld more.', '你已创建 %ld 个俱乐部，还能再创建 %ld 个。'),
+    'quota.full': ('Clubs you created: %ld. That is the most allowed.', '你已创建 %ld 个俱乐部，已达上限。'),
+    'quota.over': ('Clubs you created: %ld. The limit is %ld, so you cannot create another one for now.', '你已创建 %ld 个俱乐部，上限是 %ld 个，暂时不能再创建新的俱乐部。'),
     'quota.overTag': ('Over the limit', '已超出上限'),
     # MC-30 badges
     'badge.a11y.earned': ('%@, earned', '%@，已获得'),

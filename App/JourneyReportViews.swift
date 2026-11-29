@@ -438,6 +438,7 @@ enum JourneyFeedbackState: Equatable {
 
 struct JourneyReportView: View {
     @Environment(\.dismiss) private var backFromMissing
+    @Environment(\.dynamicTypeSize) private var reportTypeSize
     /// MP missing link: navigateBack (the sheet / push closes).
     private func missingBack() { backFromMissing() }
     let phase: JourneyReportPhase
@@ -606,7 +607,9 @@ struct JourneyReportView: View {
         .safeAreaInset(edge: .bottom) {
             if report.finished {
                 MPBottomBar {
-                    HStack(spacing: CYSpacing.md) {
+                    // At accessibility sizes the two pills stack so 结算 / Share keep full words.
+                    let barLayout = reportTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+                    barLayout {
                         if let onOpenSettle { CYPillButton("mp.report.settle", style: .secondary, action: onOpenSettle).accessibilityIdentifier("journeyReport.settle") }
                         if let shareURL {
                             JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share")
