@@ -368,7 +368,10 @@ public struct TopicDetail: Decodable, Equatable, Identifiable {
         let c = try decoder.container(keyedBy: TopicKey.self)
         ownerMemberID = c.int("memberId").flatMap { $0 > 0 ? $0 : nil }
         let categories: [TopicCategoryRecord] = try c.list("sysCategoryList")
-        categoryNames = categories.compactMap(\.categoryName).filter { !$0.isEmpty }
+        // core-green r3 run 13: a whitespace-only name is blank, as in TopicSummary (no empty category chip).
+        categoryNames = categories.compactMap(\.categoryName).filter {
+            !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }
         // The public topic screen omits person attribution. Collaborators are not
         // the creator; their separate publisher-review evidence remains intact.
         id = c.int("id") ?? 0

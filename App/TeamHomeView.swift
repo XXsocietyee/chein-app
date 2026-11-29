@@ -100,14 +100,16 @@ private struct TeamHomeRow: View {
     var onLogin: (() -> Void)?
     /// Source join links that still carry the retired `?teamId=` form (邀请链接已升级).
     var legacyTeamID = false
+    /// mp-nav r3 (30): pushed from a team detail's 加入队伍, so 查看队伍 goes back to it (MP join.js goDetail navigateBack).
+    var returnsToTeamDetail = false
     @Environment(\.teamReformHooks) private var reformHooks
     @Environment(\.teamChannelManagementHooks) private var channelManagementHooks
     @Environment(\.teamCommandWriter) private var commandWriter
     @Environment(\.dismiss) private var dismiss
     @State private var reformSheet: TeamReformSheet?
-    init(lookup: TeamLookup, coordinator: TeamCoordinator, makeCoordinator: @escaping () -> TeamCoordinator, requiresMembership: Bool = false, readOnly: Bool = false, onLogin: (() -> Void)? = nil, legacyTeamID: Bool = false) {
+    init(lookup: TeamLookup, coordinator: TeamCoordinator, makeCoordinator: @escaping () -> TeamCoordinator, requiresMembership: Bool = false, readOnly: Bool = false, onLogin: (() -> Void)? = nil, legacyTeamID: Bool = false, returnsToTeamDetail: Bool = false) {
         self.lookup = lookup; self.makeCoordinator = makeCoordinator; self.requiresMembership = requiresMembership; self.readOnly = readOnly
-        self.onLogin = onLogin; self.legacyTeamID = legacyTeamID
+        self.onLogin = onLogin; self.legacyTeamID = legacyTeamID; self.returnsToTeamDetail = returnsToTeamDetail
         _model = StateObject(wrappedValue: TeamScreenModel(coordinator))
     }
     private var pageKind: TeamPageKind { invitationCode == nil ? .detail : .invitation }
@@ -196,7 +198,8 @@ private struct TeamHomeRow: View {
                     }
                     if !readOnly, let code = TeamPagePresentation.joinRouteCode(detail) {
                         NavigationLink {
-                            TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin)
+                            TeamDetailView(lookup: .invitation(code), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, onLogin: onLogin,
+                                           returnsToTeamDetail: true)
                         } label: { Text("team.page.joinTeam") }
                             .disabled(model.actionLocked).accessibilityIdentifier("teamPage.joinRoute")
                     }
@@ -329,7 +332,14 @@ private struct TeamHomeRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("teamViewer.joinHint")
         }
-        if let teamID = model.coordinator.postJoinDetailID {
+        if returnsToTeamDetail, model.coordinator.postJoinDetailID != nil || detail.joined == true {
+            // mp-nav r3 (30): MP join.js:229-237 goDetail — the page under this one is the team detail, so go back
+            // to it (it reads again on appear) instead of stacking a second detail.
+            Button { dismiss() } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .accessibilityIdentifier("team.invitation.backToDetail")
+        }
+        else if let teamID = model.coordinator.postJoinDetailID {
             NavigationLink {
                 TeamDetailView(lookup: .id(teamID), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true, readOnly: true)
             } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }

@@ -265,10 +265,12 @@ extension PlayKitScreen {
                 }
             }
             .offset(y: selected && !reduceMotion ? -2 : 0)
+            .animation(reduceMotion ? nil : CYMotion.standard, value: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(!enabled)
+        .sensoryFeedback(.selection, trigger: selected)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.qa.pictureOption \(option.key) \(option.spokenDescription)"))
         .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
