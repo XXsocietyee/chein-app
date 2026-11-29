@@ -78,15 +78,15 @@ struct BundleExitSwapView: View {
             unitsState
             ForEach(units, id: \.id) { unit in
                 Button { Task { await loadOptions(unit.id) } } label: {
-                    Text(verbatim: PlayerCapabilityCopy.text("权益 #", "Unit #", locale) + unit.id.text + " · " + unit.status)
+                    Text(verbatim: unitLine(unit))
                 }
                 .disabled(busy || pendingKey != nil)
                 .accessibilityIdentifier("bundle.exit.unit.\(unit.id.text)")
             }
             if let options {
-                Section(PlayerCapabilityCopy.text("可换商家", "Swap to", locale)) {
+                Section(copy("bundle.exit.swapTo")) {
                     if !options.merchantExited || options.targets.isEmpty {
-                        Text(verbatim: PlayerCapabilityCopy.text("这家商家仍在营业，无需更换", "This merchant is still open", locale))
+                        Text(verbatim: copy("bundle.exit.stillOpen"))
                             .foregroundStyle(.secondary)
                     }
                     ForEach(options.merchantExited ? options.targets : [], id: \.offerId) { target in
@@ -101,7 +101,7 @@ struct BundleExitSwapView: View {
                 }
             }
         }
-        .navigationTitle(PlayerCapabilityCopy.text("更换商家", "Swap merchant", locale)).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(copy("bundle.exit.title")).navigationBarTitleDisplayMode(.inline)
         .cySheet(isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } })) {
             if let target = confirming {
                 MemberBundleSwapConfirmSheet(merchantName: target.merchantName ?? "—") {
@@ -116,6 +116,18 @@ struct BundleExitSwapView: View {
         .themeDomain(.player)
     }
 
+    /// Copy from the `BundleCommerce` catalog in the view's locale.
+    private func copy(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "BundleCommerce", locale: locale))
+    }
+
+    /// Unit number and its status in words; an unknown server status code is left out rather than shown raw.
+    private func unitLine(_ unit: FreeExploreLaunchOrder.Bundle.Unit) -> String {
+        let head = copy("bundle.exit.unit") + unit.id.text
+        guard let key = BundleOrderStatusPresentation.unitStatusKey(unit.status) else { return head }
+        return head + " · " + copy(key)
+    }
+
     /// MP `subpackageMember/free-explore` wxml:12 刷新 (loading) and :37 cy-empty 这笔订单没有套票权益.
     @ViewBuilder private var unitsState: some View {
         if !loaded && error == nil {
@@ -124,11 +136,11 @@ struct BundleExitSwapView: View {
                 .accessibilityIdentifier("bundle.exit.loading")
         } else if loaded && units.isEmpty && error == nil {
             ContentUnavailableView {
-                Label { Text(verbatim: PlayerCapabilityCopy.text("这笔订单没有套票权益", "This order has no pass entitlements", locale)) } icon: { Image(systemName: "ticket") }
+                Label { Text(verbatim: copy("bundle.exit.empty")) } icon: { Image(systemName: "ticket") }
             }
             .accessibilityIdentifier("bundle.exit.empty")
         } else if units.isEmpty && error != nil && tools != nil {
-            Button { Task { await reload() } } label: { Text(verbatim: PlayerCapabilityCopy.text("刷新", "Refresh", locale)) }
+            Button { Task { await reload() } } label: { Text(verbatim: copy("bundle.exit.refresh")) }
                 .buttonStyle(.bordered)
                 .disabled(busy)
                 .accessibilityIdentifier("bundle.exit.reload")
@@ -140,7 +152,7 @@ struct BundleExitSwapView: View {
             let made = try host.makeExitSwap()
             tools = made
             await reload()
-        } catch { self.error = PlayerCapabilityCopy.text("可换商家加载失败", "Couldn't load other merchants", locale) }
+        } catch { self.error = copy("bundle.exit.optionsFailed") }
     }
 
     private func reload() async {
@@ -150,14 +162,14 @@ struct BundleExitSwapView: View {
             units = order.bundle?.units ?? []
             loaded = true
             if options == nil && pendingKey == nil { self.error = nil }
-        } catch { self.error = PlayerCapabilityCopy.text("权益加载失败，请重试", "Couldn't load your passes. Try again.", locale) }
+        } catch { self.error = copy("bundle.exit.unitsFailed") }
     }
 
     private func loadOptions(_ unit: FreeExploreLaunchID) async {
         guard let tools, pendingKey == nil else { return }
         options = nil; error = nil
         do { options = try await tools.client.exitOptions(registrationID: host.registrationID, unitID: unit) }
-        catch { self.error = PlayerCapabilityCopy.text("可换商家加载失败", "Couldn't load other merchants", locale) }
+        catch { self.error = copy("bundle.exit.optionsFailed") }
     }
 
     private func swap(_ target: BundleExitOptions.Target) async {
@@ -171,11 +183,11 @@ struct BundleExitSwapView: View {
             let command = try BundleExitDecisionCommand(unitId: options.unitId, decision: .swapConsented,
                                                         targetOfferId: target.offerId, idempotencyKey: String(key.prefix(64)))
             let row = try await tools.client.exitDecision(command)
-            if row.targetOfferId == target.offerId { pendingKey = nil; self.options = nil; notice = PlayerCapabilityCopy.text("已更换商家", "Merchant changed", locale); await reload() }
+            if row.targetOfferId == target.offerId { pendingKey = nil; self.options = nil; notice = copy("bundle.exit.changed"); await reload() }
         } catch FreeExploreLaunchFailure.response(_, _, let business, _) where business.map(Self.definiteRefusals.contains) == true {
-            pendingKey = nil; self.options = nil; self.error = PlayerCapabilityCopy.text("更换未成功，请刷新", "The swap didn't go through. Refresh and try again.", locale)
+            pendingKey = nil; self.options = nil; self.error = copy("bundle.exit.swapFailed")
         } catch {
-            notice = PlayerCapabilityCopy.text("换店结果确认中，请稍后刷新", "Confirming the swap. Refresh in a moment.", locale)
+            notice = copy("bundle.exit.confirming")
         }
         busy = false
     }
