@@ -66,8 +66,8 @@ struct DiscoveryTemplateDetailView: View {
                     Text("auth.notConfigured")
                 }
             } else if detail.isLoading || loadedKey != requestKey {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text("discovery.loading"))
+                CYSkeleton(variant: .detail, label: "discovery.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let error = detail.error {
                 DiscoveryErrorView(error: error, failureTitle: "discovery.play.openFailed") { Task { await reload() } }
             } else if let read = detail.value {
@@ -375,8 +375,8 @@ struct DiscoveryTopicTemplatePreview: View {
                                        description: Text("discovery.templateReopen"))
             } else if detail.isLoading {
                 // R7-PC-A7-2 (r1 PC-A-7-4): MP skeleton, not a centred spinner.
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityLabel(Text("discovery.loading"))
+                CYSkeleton(variant: .detail, label: "discovery.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let error = detail.error {
                 DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed") { Task { await detail.load() } }
             } else if let item = detail.value {
@@ -443,8 +443,8 @@ struct DiscoveryTopicTemplatePreview: View {
                 .accessibilityIdentifier("discovery.topicPreview.content")
             } else {
                 // P10: the loading words are visible (MP cy-skeleton loading label).
-                ProgressView { Text("discovery.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "discovery.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .appNavigationTitle("discovery.topicPreview")
@@ -921,8 +921,8 @@ struct DiscoveryTopicTemplateDeckHost: View {
             } else {
                 // MP skeleton, not a centred spinner (R7-PC-A7-2); MP status 正在加载主题模板 (topic-preview/index.wxml:7).
                 // P10: the words are visible, not only spoken.
-                ProgressView { Text("discovery.topicPreview.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "discovery.topicPreview.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .navigationDestination(isPresented: $showsDetail) {
