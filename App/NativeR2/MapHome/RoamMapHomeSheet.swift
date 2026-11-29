@@ -186,25 +186,51 @@ import QuestifyCore
 
     // MARK: Sections
 
+    /// MP entry-peek 开启定位 (`enableEntryLocation`), shown on the first roam open and never at launch. P40 priming
+    /// when this host can locate: symbol + a title naming the gain, one sentence of what appears, a privacy line, one
+    /// `.borderedProminent` 开启定位 and the quiet 选择搜索区域 as the honest "not now". Hosts that cannot locate keep
+    /// the plain 先选择漫游区域 state with the area picker as the action.
+    private var canLocate: Bool { dependencies.locateArea != nil }
+
     @ViewBuilder private var areaSection: some View {
         Section {
             ContentUnavailableView {
-                Label("nativeR2.mapHome.area.required", systemImage: "mappin.and.ellipse")
+                if canLocate {
+                    Label("nativeR2.mapHome.location.prime.title", systemImage: "location.circle")
+                } else {
+                    Label("nativeR2.mapHome.area.required", systemImage: "mappin.and.ellipse")
+                }
             } description: {
-                Text("nativeR2.mapHome.area.required.detail")
+                if canLocate {
+                    VStack(spacing: CYSpacing.sm) {
+                        Text("nativeR2.mapHome.location.prime.detail")
+                        Label("nativeR2.mapHome.location.privacy", systemImage: "lock.fill")
+                            .font(.footnote)
+                            .accessibilityIdentifier("roam.mapHome.locate.privacy")
+                    }
+                } else {
+                    Text("nativeR2.mapHome.area.required.detail")
+                }
             } actions: { CYStateActions {
-                if dependencies.locateArea != nil {
+                if canLocate {
                     Button { Task { await locate(automatic: false) } } label: {
                         CYBusyLabel(busy: locating) { Text("nativeR2.city.enableLocation") }
                     }
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .disabled(locating)
                     .accessibilityIdentifier("roam.mapHome.locate")
                 }
                 if let onChooseArea = dependencies.onChooseArea {
-                    Button("roam.area.title", action: onChooseArea)
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("roam.mapHome.area")
+                    if canLocate {
+                        Button("roam.area.title", action: onChooseArea)
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("roam.mapHome.area")
+                    } else {
+                        Button("roam.area.title", action: onChooseArea)
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("roam.mapHome.area")
+                    }
                 }
             } }
             if locateFailed {
@@ -255,10 +281,13 @@ import QuestifyCore
         Section {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.location.denied", systemImage: "location.slash")
+            } description: {
+                Text("nativeR2.mapHome.location.privacy")
             } actions: { CYStateActions {
                 if let settings = dependencies.locationSettings {
                     Button("nativeR2.mapHome.location.openSettings") { Task { _ = await settings.openAppSettings() } }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("roam.mapHome.location.openSettings")
                 }
                 if let onChooseArea = dependencies.onChooseArea {
                     Button("roam.area.title", action: onChooseArea)
