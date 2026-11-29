@@ -75,14 +75,11 @@ struct MessagingRefreshKeptNotice: View {
     let identifier: String
     let retry: () -> Void
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Label("im.list.refreshKeptFailed", systemImage: "wifi.exclamationmark")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
+        // ds-consistency r3 run 69: rows kept, refresh failed = the kit offline section look.
+        CYSectionFailure(offline: true) {
+            Text("im.list.refreshKeptFailed")
+        } actions: {
             Button("messaging.retry", action: retry)
-                .buttonStyle(.bordered)
-                .controlSize(.small)
                 .accessibilityIdentifier(identifier + ".retry")
         }
         .padding(.horizontal)
@@ -274,8 +271,10 @@ struct MessagingReadScreen<Value, Content: View>: View {
         let appearance = model.appearance
         Group {
             if isShowingLoad(input: input) {
-                ProgressView { Text("messaging.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // k60-states row 21 (P42): first load shows redacted conversation rows, not a spinner.
+                CYSkeleton(variant: .row, label: "messaging.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier(accessibilityPrefix + ".loading")
             } else {
                 readBody(input: input, appearance: appearance)

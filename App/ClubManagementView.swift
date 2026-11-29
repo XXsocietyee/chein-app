@@ -22,6 +22,8 @@ struct ClubManagementView: View {
     @StateObject private var reviewOwner = ClubManagementReviewOwner()
     @State private var detailHostVisible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.locale) private var locale
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var state: ClubManagementState = .idle
@@ -61,7 +63,17 @@ struct ClubManagementView: View {
         List {
             // X1 (parity r2): inline bar title, no hero in the content.
             if identity == nil {
-                ContentUnavailableView("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark").listRowBackground(Color.clear)
+                // mp-states r3: MP join-requests wxml:5 cy-access-gate (kind club) asks a guest to 登录 first, not a dead end.
+                ContentUnavailableView {
+                    Label("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("club.management.signIn")
+                    }
+                } }
+                .listRowBackground(Color.clear)
             } else if !access.isConfigured {
                 ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash").listRowBackground(Color.clear)
             } else {

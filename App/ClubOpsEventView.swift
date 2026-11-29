@@ -422,15 +422,10 @@ import SwiftUI
     @ViewBuilder let destination: (ClubOpsEventSeriesRow) -> Destination
     var body: some View {
         if failed {
-            VStack(alignment: .leading, spacing: 8) {
-                Label {
-                    Text("clubOpsEvent.series.loadFailed", tableName: "ClubOpsEvent")
-                } icon: {
-                    Image(systemName: "exclamationmark.triangle")
-                }
-                .foregroundStyle(.secondary)
+            CYSectionFailure {
+                Text("clubOpsEvent.series.loadFailed", tableName: "ClubOpsEvent")
+            } actions: {
                 Button("action.retry", action: retry)
-                    .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOpsEvent.series.retry")
             }
             .accessibilityIdentifier("clubOpsEvent.series.failed")

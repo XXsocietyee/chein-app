@@ -226,4 +226,56 @@ final class K60ClubGapContractTests: XCTestCase {
         XCTAssertEqual(reply.errorCode, "CLUB_FORBIDDEN")
         XCTAssertEqual(reply.message, "没有权限")
     }
+
+    // MARK: Slice 3 (11-29 run 3): the remaining catalog rows
+
+    private func assertPostContract(_ path: String, keys: Set<String>) async throws {
+        let declared = try surface(path).method
+        XCTAssertEqual(declared, "POST")
+        let (request, reply) = try await send(path)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/prod-api/" + path)
+        XCTAssertNil(request.url?.query)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "k60-test-token")
+        let sent = try bodyKeys(request)
+        XCTAssertEqual(sent, keys)
+        assertSucceeded(reply)
+    }
+
+    func testEvidenceContract() async throws {
+        try await assertPostContract("api/club-compensation/quality/evidence", keys: ["clubId", "topicId", "dimension", "evidenceHash"])
+    }
+
+    func testActivityDetailContract() async throws {
+        try await assertPostContract("api/club/activity/detail", keys: ["clubId", "activityId"])
+    }
+
+    func testChannelsContract() async throws {
+        try await assertPostContract("api/club/channels", keys: ["clubId"])
+    }
+
+    func testProxyEnrollContract() async throws {
+        try await assertPostContract("api/club/events/proxy-enroll", keys: ["clubId", "activityId", "memberId"])
+    }
+
+    func testGroupCodeContract() async throws {
+        try await assertPostContract("api/club/group-code", keys: ["activityId"])
+    }
+
+    func testGroupCodeSaveContract() async throws {
+        try await assertPostContract("api/club/group-code/save", keys: ["activityId"])
+    }
+
+    func testJoinRequestsApplyContract() async throws {
+        try await assertPostContract("api/club/join-requests/apply", keys: ["id", "joinMessage"])
+    }
+
+    func testApplyBodyCarriesClubIDAndJoinMessageValues() async throws {
+        let (request, _) = try await send("api/club/join-requests/apply")
+        let body = try XCTUnwrap(request.httpBody)
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
+        XCTAssertEqual(object["id"] as? Int, 1)
+        XCTAssertEqual(object["joinMessage"] as? String, "")
+    }
 }
