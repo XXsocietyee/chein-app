@@ -340,8 +340,8 @@
     "zh-Hans": "直线预览"
   },
   "searchMap.roadRoute": {
-    "en": "Provided road-route preview",
-    "zh-Hans": "已提供的道路路线预览"
+    "en": "Route details",
+    "zh-Hans": "路线详情"
   },
   "searchMap.eta": {
     "en": "Estimated time",
@@ -356,8 +356,8 @@
     "zh-Hans": "此处暂不提供公交换乘及分步指引"
   },
   "searchMap.routeBoundary": {
-    "en": "Live route planning, location tracking and external navigation aren't available right now.",
-    "zh-Hans": "实时路线规划、位置跟踪及外部导航暂不可用"
+    "en": "Route preview only, without live navigation.",
+    "zh-Hans": "仅预览路线，不含实时导航"
   },
   "searchMap.routeFailed": {
     "en": "The supplied route could not be loaded",

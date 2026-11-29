@@ -49,7 +49,9 @@ import SwiftUI
                     }
                     statusSection
                 } else if model.phase == .loading || model.phase == .submitting {
-                    ProgressView("playx.loading").frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("nativeR2.freeExplore.arrival.loading")
                 } else {
                     ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront").listRowBackground(Color.clear)
                 }
@@ -62,7 +64,11 @@ import SwiftUI
                     Button("nativeR2.freeExplore.close") { dismiss() }
                 }
             }
-            .safeAreaInset(edge: .bottom) { actions.padding() }
+            .safeAreaInset(edge: .bottom) {
+                if node != nil {
+                    actions.padding()
+                }
+            }
         }
         .presentationDetents([.medium, .large])
         .sensoryFeedback(.success, trigger: arrival.phase == .succeeded, condition: CYHapticTransition.isOn)

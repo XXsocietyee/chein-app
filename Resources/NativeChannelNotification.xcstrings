@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saving the original request"
+            "value": "Saving your changes…"
           }
         }
       }
@@ -108,7 +108,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original request receipt"
+            "value": "Checking whether your changes were saved…"
           }
         }
       }
@@ -124,7 +124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unconfirmed. The original request is retained; check its receipt first."
+            "value": "We couldn't confirm your changes. They're kept here; check whether they were saved before trying again."
           }
         }
       }
@@ -140,7 +140,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is still processing. Check again later."
+            "value": "Your changes are still being saved. Check again in a moment."
           }
         }
       }
@@ -156,7 +156,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was saved and current settings were reloaded."
+            "value": "Your changes were saved and your settings are up to date."
           }
         }
       }
@@ -172,7 +172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request completed. Access has changed, so its historical result is hidden."
+            "value": "Your changes were saved. Your access has changed, so the details are hidden."
           }
         }
       }
@@ -204,7 +204,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request could not be stored locally. Its result is not verified; try reading it again."
+            "value": "Your changes couldn't be kept on this device, so we can't confirm them yet. Try checking again."
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settings changed on another device. Reload current settings and check the original request first."
+            "value": "Settings changed on another device. Reload them and check whether your changes were saved."
           }
         }
       }
