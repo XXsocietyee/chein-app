@@ -96,6 +96,7 @@ import SwiftUI
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .accessibilityIdentifier("club.publicRoster.signIn")
             }
         }.controlSize(.large)

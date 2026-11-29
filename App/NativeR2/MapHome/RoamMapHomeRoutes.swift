@@ -65,7 +65,7 @@ import QuestifyCore
             }
         } icon: {
             if route.previewImage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").foregroundStyle(.green)
+                Image(systemName: "point.topleft.down.to.point.bottomright.curvepath").foregroundStyle(CYColor.brand)
             } else {
                 E1CoverArt(seed: route.name, symbol: "point.topleft.down.to.point.bottomright.curvepath",
                            imageURL: route.previewImage, symbolPoint: nil)
@@ -196,7 +196,7 @@ import QuestifyCore
                 }
             }
         } icon: {
-            Image(systemName: Self.numberSymbol(pin.monogram)).foregroundStyle(.green)
+            Image(systemName: Self.numberSymbol(pin.monogram)).foregroundStyle(CYColor.brand)
         }
     }
 
