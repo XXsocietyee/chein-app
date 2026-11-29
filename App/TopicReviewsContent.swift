@@ -3,6 +3,8 @@ import SwiftUI
 /// Reads only the loaded detail snapshot; no extra fetch, author route or write action.
 struct TopicReviewsContent: View {
     let reviews: TopicReviews
+    /// Same scaled star size as the review rows, so the average row grows with Dynamic Type too.
+    @ScaledMetric(relativeTo: .body) private var averageStarSize: CGFloat = 12
 
     var body: some View {
         Group {
@@ -19,7 +21,7 @@ struct TopicReviewsContent: View {
                                     .accessibilityIdentifier("topic.reviews.average")
                                 HStack(spacing: 2) {
                                     ForEach(0..<max(0, min(5, Int(average.rounded()))), id: \.self) { _ in
-                                        MPAsset.FeatureIcon.iconStarFilled.resizable().scaledToFit().frame(width: 12, height: 12)
+                                        MPAsset.FeatureIcon.iconStarFilled.resizable().scaledToFit().frame(width: averageStarSize, height: averageStarSize)
                                     }
                                 }
                                 .accessibilityHidden(true)

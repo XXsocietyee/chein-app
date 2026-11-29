@@ -771,6 +771,7 @@ import SwiftUI
                 canEdit: { !busy && !locked && review == nil },
                 applySelection: { member, role in draft.applyClubRolePicker(memberID: member, roleCode: role) })
             if draft.flags["customerPhoneVisible"] != nil {
+                flagRow("customerPhoneVisible")
                 Text("club.rolePicker.phoneVisible.hint").font(.footnote).foregroundStyle(.secondary)
                     .accessibilityIdentifier("club.rolePicker.phoneVisible.hint")
             }
@@ -826,7 +827,7 @@ import SwiftUI
             // the user is never asked for a target type or a raw target id.
             (route.operation != .report || route.scope.clubID == nil || !["targetType", "targetId"].contains(key))
         }, id: \.self) { key in fieldRow(key) }
-        ForEach(Array(draft.flags.keys).sorted().filter { !isSeries || $0 != "waitlistEnabled" }, id: \.self) { key in
+        ForEach(Array(draft.flags.keys).sorted().filter { (!isSeries || $0 != "waitlistEnabled") && (route.operation != .assignRole || $0 != "customerPhoneVisible") }, id: \.self) { key in
             flagRow(key)
         }
     }

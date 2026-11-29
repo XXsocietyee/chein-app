@@ -1354,7 +1354,20 @@ Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (al
 | 物品卡 › 分类筛选 | `ObjectCardViews.swift` (`categoryToolbar`) | ✓ (MP category icons kept) | Toolbar menu said only the category ("Electronics"). Label "Category" / "分类" (`objects.category`), value the current category. Level B | Done |
 | other `Menu` labels | ticket switcher, audio speed ("Speed 1.5×"), appeal / dispute entries, save / submit menus, language, country code, D20 attribute summary, route stop menu, search "more ways" | — | Each label already names what it changes. No change | Checked |
 
+## Run 93 (11-29)
+Merged `origin/ui/combined-r7` (74 files, clean). Sweep index is still build 8b103a0d8 (already read), no new coordinator a11y-dt finding. Worked the run 92 Not done item: per-row ⋯ menus whose VoiceOver label is a generic verb repeated on every row (scan of `ellipsis` menus with a per-row accessibility identifier: 7 hits read).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageMember` 我的项目 list (row ⋯ ops sheet) | `MyProjectTabViews.swift` (`MyProjectRowMoreButton`) | ✓ (ops menu kept) | Every row's ⋯ read "More" (zh "项目操作"), so the rotor's button list was a column of identical names. Label is now "More options for <project title>" / "<title>，更多操作" (new key `a11y.label.moreFor %@`). Level B | Done |
+| `pages/template` 我的节点玩法 card ⋯ | `TemplateAuthoringMineView.swift` | ✓ (上架/下架 + 删除 kept, destructive last) | ⋯ read "More" on every card; now names the template. Level C | Done |
+| `pages/square` 详情 › 评论 ⋯ (屏蔽) | `SquareDetailView.swift` (`commentMoreLabel`) | ✓ (inline like / 回复 / 举报 / 删除 kept) | ⋯ read "Actions" on every comment; now names the comment author (falls back to "Actions" without a nickname). Level B | Done |
+| `subpackageMember` 常用出行人 (编辑 / × beside each row) | `ProfileParticipantsView.swift` | ✓ (inline 编辑 and × kept, MP pages/address) | Both buttons read "Edit" / "Delete" on every participant. Each now carries the participant's name as its value ("Delete, Mia Chen"; unnamed → the 未命名 copy). Level C | Done |
+| 群投票 › 选项 (remove option) | `GroupPollViews.swift` | ✓ | "Remove option" repeated per row; value is now the option's text. Level C | Done |
+| other hits | 同行邀请 row ⋯ ("Invitation options", row number + name read first), favourite removal ⋯ (post body read first), ticket lineup disclosure, rank scope sheet rows, toolbar ⋯ (one per screen) | — | Clean. No change | Checked |
+
 ## Not done (next run starts here)
+- Run 93 finished the per-row ⋯ label scan (3 fixed) and the per-row trash / pencil / remove icon scan (38 hits; 2 files fixed; creator / condition editors' remove buttons sit beside their own text field, read next; game import delete is a menu item). Next: pages in the area without a row; candidate: per-row `Toggle` / `Button("Follow")`-style capsules in people lists (friends, club members, followers) that repeat one verb without the person's name.
 - Run 92 finished the bare-value `Menu` label scan (2 fixed). Next: pages in the area without a row; candidate: toolbar icon-only `Button`s whose `Label` title is a generic verb ("More", "Edit") that repeats on the same screen without context.
 - Run 91 finished the `Slider` / `Stepper` unit scan (7 fixed). Next: pages in the area without a row; the hidden-label picker / empty-title field scan is clean too. Candidate: `Menu` labels that are a bare value ("3" / "¥12") with no noun for VoiceOver.
 - Run 90 finished the fixed side-column scan and the Reduce Motion loop scan (both clean). Next: pages in the area without a row; candidate: `.transition(.move(...))` / `.offset` slide-ins on hero screens that ignore Reduce Motion (should cross-fade), (slide-in scan clean: every file with a move / push / asymmetric transition reads Reduce Motion); 1 s countdown scan done (3 fixed). `ProgressView(value:)` scan re-checked (32 player bars: every one is labelled with a spoken value or hidden beside a spoken count; clean). Next candidate: `Slider` / `Stepper` in play kits whose value reads as a raw number without a unit.
