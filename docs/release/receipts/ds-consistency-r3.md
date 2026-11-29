@@ -3398,3 +3398,36 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
 - Next word scan: Delete / Remove / Leave / Cancel (删除 / 移除 / 退出 / 取消) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 93 (2026-11-29): Loading words scan (P10 house pair)
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Run 92's "next" (Delete / Remove / Leave / Cancel) was already covered by
+runs 86 and 88, so this run scanned the loading words instead. House pair = the shared loader `cy.state.loading` / `CYLoadingState`:
+**Loading… ↔ 加载中…** (bare **Loading ↔ 加载中**; MP uses 加载中 142×). The generic label had three zh spellings (加载中… 22, 正在加载… 17,
+正在读取… / 正在读取 / 读取中 8), so the same spinner read differently from page to page.
+
+| Push | Files | Change |
+|---|---|---|
+| 1 | `Localizable` (17 keys: `carousel.loading`, `cloud06.loading`, `creatorContent.loading`, `d7.imCompose.loading`, `discovery.loading`, `homeFeed.loading`, `im.safety.resolving`, `mpd.common.loading`, `playTeam.help.loading`, `playx.loading`, `playx.phase.loading`, `searchMap.loading`, `social.loading`, `teamReform.loading`, `nativeR2.mapHome.loading`, `rewardCoupon.loading`, `coop.inviteRequests.loading`), `CityGame`, `ClubBadge`, `EditorKit`, `IMRecipientPreview`, `NativeAttributeAuthor`, `NativeChannelAppealDetails`, `NativeChannelNotification`, `NativeHomeReturn` | generic loading zh → 加载中… / 加载中 (en unchanged) |
+| 2 | `PrivacyGuideSummary`, `WalletEarningsOverview`, `WalletIncomeAnalysis`, `WorkshopPaidProfessional` | same |
+| 2 | `CityOnsiteTask` `cityOnsite.status.initial`, `CityNeutralTask` `cityNeutral.status.initial` | **wrong meaning fixed**: zh said 尚未读取任务。("tasks not read yet") while en says Loading tasks… / Loading quizzes… and the key is the controller's initial (loading) message → 正在加载任务… / 正在加载题目… |
+| 2 | `App/PlayRuntimeGapViews.swift:144`, `App/PlayAreaPopupCloseSurfaces.swift:524`, `App/BundleCommerceMount.swift:114`, `App/CityNeutralTaskResultRecoveryView.swift:17` | inline generic loading copy 正在加载… / 正在读取 → 加载中… / 加载中 |
+
+Kept: specific labels "Loading X…" ↔ 正在加载X… / 正在读取X… (they name the thing; both verbs are MP wording), "Load more" ↔ 加载更多,
+merchant keys. MP sections / order / identifiers unchanged; copy only. Level: all pages B/C (shared loader words).
+
+String fragments that pin these values were updated in the same push as their catalog (the 4 contract tests that read them —
+`test_search_map_contracts`, `test_cb220_earnings_overview_page_ready`, `test_information_detail_page_ready`, `test_myproject_page_ready` —
+pass again): `docs/search-map-localizations.json`, `creator-content`, `discovery`, `social-account`, `home-feed`, `play-experience`,
+`docs/release/ui-strings-carousel.json`, `…myproject-index`, `…infomation-infomation`, `…infomationdetail-infomationdetail`,
+`…assetcenter-earnings-index`, `…assetcenter-analysis-index`, `…pages-club-badges-index`. Pushed as 4 commits of ≤ 10 files each.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- Stale fragments (catalog already 加载中…, docs copy still 正在加载…): `docs/profile-localizations.json` `profile.loading`,
+  `docs/account-collection-localizations.json` `accountCollection.loading`, `docs/release/ui-strings-pages-agreement-index.json`
+  `settingsNative.loading` / `settingsNative.legal.loading` (no gate reads them; sync when a lane next touches those pages).
+- Specific "Loading X…" labels mix 正在加载X / 正在读取X (both MP verbs); a later pass could prefer 正在加载 for player pages and keep 读取 for record/status reads.
+- Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
+  → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
+- Next word scan: failure words "Couldn't load" ↔ 加载失败 (+ retry hint punctuation: 加载失败，请重试。 vs 加载失败，请刷新).
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).

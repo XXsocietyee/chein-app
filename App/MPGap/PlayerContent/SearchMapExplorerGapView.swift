@@ -14,6 +14,7 @@ public struct SearchMapExplorerGapView: View {
 
     @State private var selectedPlace: SearchMapPlaceItem?
     @State private var showAllResultsSheet = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     public var onSearch: () -> Void
     public var onOpenLocationSettings: () -> Void
@@ -99,10 +100,14 @@ public struct SearchMapExplorerGapView: View {
         }
         .safeAreaInset(edge: .top) {
             if locationDenied {
-                HStack {
+                let deniedLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+                deniedLayout {
                     Label("searchMap.locationDenied", systemImage: "location.slash")
                         .font(.footnote)
-                    Spacer()
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        Spacer()
+                    }
                     Button(action: onOpenLocationSettings) {
                         Text("searchMap.openSettings")
                             .frame(minHeight: CYSpacing.minTouchTarget)
@@ -110,6 +115,7 @@ public struct SearchMapExplorerGapView: View {
                     }
                     .font(.footnote)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal)
                 .padding(.vertical, 2)
                 .background(.bar)
