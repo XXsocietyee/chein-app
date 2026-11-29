@@ -38685,6 +38685,23 @@
         }
       }
     },
+    "context.ai.dataNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your idea is sent to the Chengyin AI service to make the plan, so leave out personal details. AI text is a suggestion."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你填写的想法会发送到城瘾 AI 服务生成方案，请勿填写个人信息。AI 文本仅为建议。"
+          }
+        }
+      }
+    },
     "context.ai.disabled": {
       "extractionState": "manual",
       "localizations": {
@@ -40595,13 +40612,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI helps draft your route. Review all content and confirm every place before continuing."
+            "value": "AI helps draft your route. What you type is sent to the Chengyin AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI 仅协助起草。请检查内容，并逐个确认地点后继续。"
+            "value": "AI 仅协助起草。你输入的内容会发送到城瘾 AI 服务生成草稿，请勿填写个人信息。请检查内容，并逐个确认地点后继续。"
           }
         }
       }
