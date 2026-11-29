@@ -149,8 +149,14 @@ import SwiftUI
         }
 
         if model.isLoading {
-            ProgressView { Text("roam.stamps.loading") }
-                .accessibilityIdentifier("roam.receivedStamp.loading")
+            if model.visibleStamps.isEmpty {
+                // k60 #261 (P42): first page loads as stamp-card skeletons; the next page keeps the inline progress.
+                CYSkeleton(variant: .card, label: "roam.stamps.loading")
+                    .accessibilityIdentifier("roam.receivedStamp.loading")
+            } else {
+                ProgressView { Text("roam.stamps.loading") }
+                    .accessibilityIdentifier("roam.receivedStamp.loadMoreProgress")
+            }
         }
 
         if model.hasMore && !model.isLoading && model.error == nil && !model.visibleStamps.isEmpty {

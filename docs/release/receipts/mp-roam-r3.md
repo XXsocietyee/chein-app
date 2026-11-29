@@ -1011,6 +1011,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Base `origin/mp/r3-roam` (1f3852dd6), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 7 (2996c619e), no new `→ roam` rows; B lane head cc570f7a7 (H1 B half). Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
 
+## Round 3 continue (89) — k60 batch 8 `→ roam` #261 (A half)
+
+- Base `origin/mp/r3-roam` (ee581c8c9), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b). New input: `mp/r3-k60-states` batch 8 (04d24f0fd, 10:00) has one `→ roam` row, #261; B lane head 5075a061e has not touched it. Single row → A half.
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| #261 收到的印章 section → `App/RoamReceivedStampSectionView.swift` | `cy-skeleton` on first page | `ProgressView("roam.stamps.loading")` on first load and next page alike (P42) | first page (`visibleStamps.isEmpty`) → `CYSkeleton(variant: .card, label: "roam.stamps.loading")`, id `roam.receivedStamp.loading` kept; next page keeps the inline progress (`roam.receivedStamp.loadMoreProgress`, F15 pagination exempt) | B |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here. No test pins `roam.receivedStamp.loading`. **A half done.**
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
