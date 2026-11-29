@@ -1030,8 +1030,6 @@ Merged `origin/ui/combined-r7` (clean).
 | k60-contracts-c note: channel directory asks `with_unread=1` but the decoder has no unread field | `Core/NativeChannelManagementService.swift:265` | — | **Waiting on backend owner** (no MP page, spec or `docs/port` names the field; no invented API). Channel list shows no unread dots until the field name is confirmed |
 | Scan, no change | club catalogs (24 `Club*` tables + `club*` keys elsewhere) | — | Every key has en + zh-Hans; no en value contains Chinese. Character counters (`n/300`, `n / 200`) left as they are (the MP itself mixes both) |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
-=======
 
 ## Pass 108: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; k60-states list unchanged for club (ends #564); OWNER GOAL P0 scan continued: remaining IDs shown through `%lld` keys
 Merged `origin/ui/combined-r7` (other lanes' receipts taken from combined; club changes checked: `ClubReadScreen` refresh capsule now labelled 正在更新… (`club.read.updating` in catalog), `ClubHostNodeAnswer` gains `hints` / `feedbackText`, already rendered by `ClubNodeAnswerContent`).
@@ -1041,4 +1039,3 @@ Merged `origin/ui/combined-r7` (other lanes' receipts taken from combined; club 
 | `pages/club/topic-detail` director 通用操作 teams line (level C) | `App/ClubTopicDirectorOpsSections.swift:161` | Unchanged | **Fixed (P0, wrong number).** Same for team IDs ("队伍 1,005"); key `club.topic.genericOps.team` `%lld` → `%@`, `id.description` |
 | Scan, no change | `ClubRoleHistoryCopy.member` (already `String(id)` / `%@`), generic-ops ledger lines (`String.init` / `%@`) | — | Already plain digits |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
->>>>>>> origin/ui/combined-r7

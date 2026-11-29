@@ -1444,10 +1444,7 @@ sets a value (glyph read twice): 3 hits, the journey landing rule and activity w
 | `pages/playkit` bingo board | `PlayKitDecisionProgressViews.swift` | ✓ | cell glyph hidden; VoiceOver no longer says "checkmark circle fill" before the Filled / Empty value | Done |
 
 ## Not done (next run starts here)
-<<<<<<< HEAD
-=======
 - Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.
->>>>>>> origin/ui/combined-r7
 - Run 99 finished the multi-`Text` `ForEach` row scan (10 combined). Left on purpose: `FreeExploreBundleGapSections` / `ClubGapReferenceSettlementView` rows hold buttons (combining would hide them); `TopicTeamsCard` rows sit in one tappable card. Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs in a `VStack` (label and value read twice) and `Text` + `Image` status rows with no `.combine`.
 - Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
 - Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
