@@ -84,3 +84,4 @@ Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreT
 - ChinaReviewedRouteCapabilityTests.testHiddenRoutes…: public map-layer read admitted in d1092e29f; withdrawal/pay/cart/login stay hidden.
 - OfflineRetryPackage63Tests…: **bug fixed**, the offline queue matched routes on the raw path, so production (`/prod-api/api/...`) money writes were refused only as 'not idempotent' and no production write ever matched its idempotency rule. It now matches from the `/api/` segment (`Core/OfflineIdempotentWriteQueue.swift`).
 - StripePayContractsTests.testUSDQuote…: fixture sent payAmount as a string; the backend's RegistrationQuoteResult.payAmount is BigDecimal (JSON number) and the app rightly refuses string money. Fixture fixed.
+- PrivacyProtectionPageModelTests (3): usage-records is live since 5f15cb741, so the history shows ('—' unknown, '0' literal zero); money switches still asserted off.
