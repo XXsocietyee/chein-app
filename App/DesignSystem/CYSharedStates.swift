@@ -122,7 +122,10 @@ public struct CYOfflineBanner: View {
 public struct CYInlineError: View {
     private let message: LocalizedStringKey?
     private let verbatim: String?
+    private let text: Text?
     private let retryTitle: LocalizedStringKey?
+    private let retryText: Text?
+    private let retryIdentifier: String?
     private let onRetry: (() -> Void)?
     public init(
         _ message: LocalizedStringKey,
@@ -131,7 +134,28 @@ public struct CYInlineError: View {
     ) {
         self.message = message
         self.verbatim = nil
+        self.text = nil
         self.retryTitle = retryTitle
+        self.retryText = nil
+        self.retryIdentifier = nil
+        self.onRetry = onRetry
+    }
+
+    /// ds-consistency r3 run 68: a message from another strings table (e.g. MpFresh) and a stable id on the retry
+    /// button, so section failures that UI tests tap use the kit look too.
+    public init(
+        text message: Text,
+        retryTitle: LocalizedStringKey? = "cy.state.offline.retry",
+        retryText: Text? = nil,
+        retryIdentifier: String? = nil,
+        onRetry: (() -> Void)? = nil
+    ) {
+        self.message = nil
+        self.verbatim = nil
+        self.text = message
+        self.retryTitle = retryTitle
+        self.retryText = retryText
+        self.retryIdentifier = retryIdentifier
         self.onRetry = onRetry
     }
 
@@ -142,7 +166,10 @@ public struct CYInlineError: View {
     ) {
         self.message = nil
         self.verbatim = message
+        self.text = nil
         self.retryTitle = retryTitle
+        self.retryText = nil
+        self.retryIdentifier = nil
         self.onRetry = onRetry
     }
 
@@ -157,14 +184,16 @@ public struct CYInlineError: View {
                 retryButton
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: onRetry == nil ? .combine : .contain)
     }
 
     /// Native r2: a `Label(exclamationmark.circle)` footnote in the system red, no tinted box.
     private var errorLabel: some View {
         Label {
             Group {
-                if let verbatim {
+                if let text {
+                    text
+                } else if let verbatim {
                     Text(verbatim: verbatim)
                 } else if let message {
                     Text(message)
@@ -179,16 +208,24 @@ public struct CYInlineError: View {
         .foregroundStyle(CYColor.dangerText)
     }
 
+    /// A retry title from another strings table (`retryText`) wins over the `Localizable` key.
+    private var retryLabel: Text? {
+        if let retryText { return retryText }
+        if let retryTitle { return Text(retryTitle) }
+        return nil
+    }
+
     @ViewBuilder
     private var retryButton: some View {
-        if let retryTitle, let onRetry {
+        if let retryLabel, let onRetry {
             Button(action: onRetry) {
-                Text(retryTitle)
+                retryLabel
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.borderless)
             .font(.footnote)
+            .accessibilityIdentifier(retryIdentifier ?? "")
         }
     }
 }

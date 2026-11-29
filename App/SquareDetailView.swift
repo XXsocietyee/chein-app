@@ -64,7 +64,7 @@ import SwiftUI
             if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
             if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
             if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            else if loadedKey != key { CYSkeleton(variant: .detail, label: "mpr3.square.detail.loading").listRowBackground(Color.clear) }
             else {
                 // P10: the loading state says what loads (MP shows the detail skeleton here).
                 if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
@@ -155,8 +155,12 @@ import SwiftUI
                         }
                         if commentsLoading {
                             // MP 正在加载更多评论… under the list; the first page says what loads too (P10).
-                            ProgressView { Text(comments.items.isEmpty ? LocalizedStringKey("club.discussion.loading") : LocalizedStringKey("mpr3.square.detail.loadingMoreComments")) }
-                                .frame(maxWidth: .infinity)
+                            if comments.items.isEmpty {
+                                CYSkeleton(variant: .row, label: "club.discussion.loading")
+                            } else {
+                                ProgressView { Text("mpr3.square.detail.loadingMoreComments") }
+                                    .frame(maxWidth: .infinity)
+                            }
                         }
                         else if comments.items.isEmpty && commentIssue == nil {
                             Text(LocalizedStringKey(SquareDetailPageModel.emptyCommentsTitleKey))
@@ -807,7 +811,6 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     var highlightedPostID: Int? = nil
     let load: () async throws -> [Int]
     let remove: (Int) async throws -> [Int]
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phase = Phase.loading
     @State private var ids: [Int] = []
@@ -815,7 +818,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
     private enum Phase { case loading, empty, ready, failed }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text(verbatim: locale.pick("我的广场", "My square posts"))
+            Text("square.authorDelete.title")
                 .font(.headline)
                 .foregroundStyle(.primary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -824,16 +827,16 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 Text("cooperation.login").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             } else {
                 switch phase {
-                case .loading: ProgressView { Text(verbatim: locale.pick("读取中", "Loading")) }.frame(maxWidth: .infinity)
+                case .loading: CYSkeleton(variant: .row, label: "cy.state.loading")
                 case .empty:
-                    ContentUnavailableView(locale.pick("还没有你发布的广场帖", "You have no square posts"), systemImage: "square.and.pencil")
+                    ContentUnavailableView("square.authorDelete.empty", systemImage: "square.and.pencil")
                 case .failed:
-                    Text(verbatim: locale.pick("列表没有读出来，请重试", "The list did not load. Try again.")).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    Button { Task { await reload() } } label: { Text(verbatim: locale.pick("重试", "Try again")) }
+                    Text("square.authorDelete.failed").foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Button { Task { await reload() } } label: { Text("square.retry") }
                         .buttonStyle(.bordered)
                 case .ready:
                     if let highlightedPostID, !ids.contains(highlightedPostID) {
-                        Text(verbatim: locale.pick("这篇已经不在你的列表里", "This post is no longer in your list")).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        Text("square.authorDelete.missing").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(ids, id: \.self) { id in
                         authorRow(id)
@@ -856,7 +859,7 @@ private struct SquareDetailProfileRoute: Identifiable, Hashable {
                 Spacer(minLength: CYSpacing.sm)
             }
             Button(role: .destructive) { Task { await delete(id) } } label: {
-                Text(verbatim: locale.pick("删除", "Delete"))
+                Text("square.authorDelete.delete")
             }
             .buttonStyle(.bordered)
             .controlSize(dynamicTypeSize.isAccessibilitySize ? .regular : .small)

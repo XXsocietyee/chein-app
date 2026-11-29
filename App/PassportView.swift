@@ -85,7 +85,7 @@ struct PassportBadge: Identifiable, Equatable {
         Section {
             switch stampPhase {
             case .loading:
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .card, label: "cy.state.loading") // k60 #5, P42: stamp-shaped placeholder, not a spinner
                     .accessibilityIdentifier("passport.stamps.loading")
             case .offline:
                 HStack {

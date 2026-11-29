@@ -75,7 +75,7 @@ import SwiftUI
     @ViewBuilder private var phaseStatus: some View {
         switch model.phase {
         case .entering:
-            ProgressView { Text("club.chat.loading") }.frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "club.chat.loading")
         case .unknown:
             Text("club.chat.unknown")
                 .foregroundStyle(.secondary)
