@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture a task photo. Uploading and submitting are separate steps."
+            "value": "Take a photo for this task. You’ll upload it, then submit it."
           }
         },
         "zh-Hans": {
@@ -449,7 +449,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this photo to the activity service as evidence for the current task?"
+            "value": "Upload this photo as evidence for the current task?"
           }
         },
         "zh-Hans": {
@@ -517,7 +517,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit this evidence for the current task and revision? Completion is confirmed by the server."
+            "value": "Submit this evidence for the current task? The task is completed once it’s checked."
           }
         },
         "zh-Hans": {

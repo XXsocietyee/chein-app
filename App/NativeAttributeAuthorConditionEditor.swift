@@ -51,7 +51,10 @@ import SwiftUI
     var body: some View {
         Group {
             if let host { NativeConditionAuthorView(host: host) }
-            else if loading { ProgressView() }
+            else if loading {
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("nativeAttribute.condition.loading")
+            }
             else if failed {
                 VStack {
                     Text("nativeCondition.readFailed")
