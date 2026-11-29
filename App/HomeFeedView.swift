@@ -486,16 +486,11 @@ import UIKit
         .accessibilityIdentifier("homeFeed.feedFailed")
     }
 
+    /// ds-consistency r3 run 68: a failed rail / stream is the kit's section error (`CYInlineError`), the same look as
+    /// every other section failure; MP cy-error copy and the `homeFeed.retry.<id>` button id unchanged.
     private func retry(_ message: Text, id: String, action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Label { message } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Button("homeFeed.retry", action: action)
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("homeFeed.retry.\(id)")
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        CYInlineError(text: message, retryTitle: "homeFeed.retry", retryIdentifier: "homeFeed.retry.\(id)", onRetry: action)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
     private func submitFeedSearch() {
         submittedKeyword = keyword.trimmingCharacters(in: .whitespacesAndNewlines)
