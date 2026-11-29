@@ -966,11 +966,6 @@ On `origin/mp/r3-home` (continue 95) with `origin/ui/combined-r7` merged (receip
 | `subpackageMember/signup` (topic → 票夹) | Owned by mp-mine (`mp-mine-r3.md` rows 203, 423, 576–994). | Skipped (other lane). |
 | `App/HomeReturnAndCityDeltaSectionView.swift` (hard-coded zh "W19 / W20" lines) | Not mounted anywhere in `App/` (only `HomeReturnAndCityDeltaSectionViewTests`), so no player can reach it; no P1. | No change. |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (97) — 首页 rails: level-B quiet motion (OWNER RULE 3 / OWNER GOAL P2)
 
 On `origin/mp/r3-home` (continue 96) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed; every Home-reachable MP page has a row. Area re-scan: no `.font(.system(size:))`, tracking, raw colours or Han literals in the home/topic/search/activity files; every dynamic key family (`mpfresh.home.sectionFailed.*`, `streamFailed.*`, `topic.availability.*`, `topicXcx.cta.locked.{1,2,7}`, `topicXcx.records.value.*`) has en + zh-Hans.
@@ -985,9 +980,6 @@ On `origin/mp/r3-home` (continue 96) with `origin/ui/combined-r7` merged (receip
 |---|---|---|
 | `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:37` `已报名 {{registrationCountText \|\| 0}} 人`, `index.js:30-34` `countText` (UI-04 2026-09-18: 人数没取到显示 0,不再显示横杠) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` | Native showed a bare "—" in the 已报名 row when the detail had no (or an invalid) `registrationCount`: a placeholder shown as data, and against the MP's own rule. In en a single registration read "1 people". | **Fixed** — the row always reads `N 人` / "N people" with an unread count as 0 (`let count = facts.registrationCount ?? 0`, the MP `countText`); `activityParity.header.registeredCount %lld` en is now a plural ("1 person" / "%lld people"), zh unchanged. The pinned bar's "N going" and the people section keep omitting an unread count (MP shows that section only when the roster exists). Contract pin updated with the reason (`test_activity_registration_parity_w2_06.py`: the "—" token → the MP UI-04 line; `?? 0` allowed exactly once; the bilingual check reads plural entries). Level B. |
 
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 ## Round 3 continue (99) — topic 评价 average stars and route stop photo follow Dynamic Type (OWNER GOAL P0 layout)
 
 On `origin/mp/r3-home` (continue 98) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states batches 15–16 hand nothing to home; every Home-reachable MP page has a row; Not done rows are all simulator / device passes. Area re-scan for fixed pixel frames on text-adjacent art in home / topic / search / activity files.
@@ -997,8 +989,16 @@ On `origin/mp/r3-home` (continue 98) with `origin/ui/combined-r7` merged (receip
 | `pages/topic/index/index.wxml:289-293` 评价 average (score → `round(average)` filled stars) → `App/TopicReviewsContent.swift` | The average row drew its stars at a fixed 12 pt while each review row's stars scale (`@ScaledMetric`, continue 85), so at AX sizes the average stars stayed tiny next to large text and the two star rows disagreed. | **Fixed** — `averageStarSize` `@ScaledMetric(relativeTo: .body)` 12; ids unchanged. |
 | `pages/topic/index` 路线 / 地点 stop row image (R7-PC-B1-18) → `App/TopicXcxSections.swift` `TopicXcxRouteSection` | Stop photo was a fixed 56 × 56 beside text that grows to AX5. | **Fixed** — `stopImageSide` `@ScaledMetric(relativeTo: .body)` 56, capped at 88 pt so the stop name keeps the row width. |
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (100) — k60-states #566 information detail unknown state
+
+On `origin/mp/r3-home` (continue 99) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). k60-states batch 16 hands one new low row to home (#566); everything else `→ home` stays closed. Not done rows are all simulator / device passes.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `infomationdetail` (玩法攻略 → 详情) → `App/SocialGuideViews.swift` information detail, `.unknown` state (k60-states #566 `→ home`, low) | The unknown state was a `ContentUnavailableView` with no action, while its siblings (removed → 返回列表, incomplete link → 返回) both lead back: a dead end. | **Fixed** — same pattern as the incomplete-link state: label + one `.bordered` 返回 (`action.back`, existing key) in `CYStateActions` that dismisses; id unchanged. Level C. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 100): information detail unknown state shows 返回 and pops (en + zh-Hans).
 - Needs a simulator pass (continue 99): topic 评价 average stars and route stop photos grow at AX sizes (en + zh-Hans), default size unchanged.
 - Needs a simulator pass (continue 98): `rep3-activity-detail` 已报名 row reads "7 人" / "7 people"; an activity with no count reads 0 人 / "0 people", one registration reads "1 person" (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 97): `d2-home` rails — scrolling 编辑精选 / 附近活动 / 即将上线 fades and scales the edge card, the peeking second card stays readable, Reduce Motion shows no change; the card → detail zoom still starts from the tapped card (en + zh-Hans).

@@ -3526,11 +3526,6 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 97 (2026-11-29): paging labels read 加载更多 ↔ Load more (no MP 读取/查看 wording)
 Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scanned all catalogs for one short en label with several zh. Rule (OWNER RULE: MP
@@ -3555,9 +3550,6 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ### Run 98 (2026-11-29): `page spinner` gate reads the P42/P10 pair; baseline ratcheted
 Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). The baseline still carried 231 page-spinner / 18 manual-paging
@@ -3595,4 +3587,24 @@ Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `ch
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`, `modInstalledText.text.picker`; → mp-journey
   `play.nr2.reader.viewRole`; → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
->>>>>>> origin/ui/combined-r7
+
+### Run 99 (2026-11-29): page spinners 20 → 14 (2 skeletons, 4 reviewed P10 statuses allowed)
+Merged combined-r7 (one conflict, `MemberScoreAppealDetailView:42`: took mp-mine's `.row` skeleton + identifier over run 98's `.detail`; area lane owns the screen).
+No new sweep (still build 8b103a0d8). Manual paging 12 → 10 from other lanes; ratcheted. Took run 98 Not done row 1 (≤10 files):
+
+| File | Was | Now |
+|---|---|---|
+| `App/PlayerParityBViews.swift:378` (topic alternative rows section) | bare `ProgressView()` before the first read | `CYSkeleton(.row, "cy.state.loading")` + clear row background (P42) |
+| `App/NativeChannelAttachmentPreviewEntry.swift:29` (attachment preview) | labelled spinner while the preview loads | `CYSkeleton(.detail)` same label + identifier (P42) |
+| `App/PlayerGapViews.swift:109` | flagged | allowed: 报名 SIGNUP command status in place of the button (P10) |
+| `App/OwnMediaApprovedLinkCopyButton.swift:93` | flagged | allowed: link fetch after Copy tap (P10) |
+| `App/ChannelRedeemSheet.swift:63` | flagged | allowed: redeem command after submit, form stays (P10) |
+| `App/PublishingModesViews.swift:1240` | flagged | allowed: place-search status over the map in the picker (P10) |
+
+MP sections / copy / order unchanged. Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS (page spinner 14); `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- 14 page spinners left: `MPReviewedPageScreen:1383/1427` (club workbench / enroll `case nil`, slow body — extract a small view first), `BundlePayResultView:127`
+  (processing = P10?), `RoamExplorationExportView:344`, `RoamPosterScanView:31` (phase words, likely P10), `ProfileEditView:791`, `ClubPayoutReceiverView:483`,
+  `BundleRenewalIntentView:59`; (second push) reviewed-and-left run 98 files IMVoice, ChannelManagementPermissions, ParticipantForm, CloseW5d (merchant), CommunityTrust ×2 (merchant) now have allow entries with reasons → **page spinner 8**.
+- 10 manual paging, carried. Carried → lane rows from run 98 unchanged.
