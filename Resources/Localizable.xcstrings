@@ -75041,13 +75041,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This service requires a current account. Return to sign-in and try again."
+            "value": "Your session has ended. Sign in to see this again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此服务需要有效的登录状态。请返回登录后再试。"
+            "value": "登录状态已失效，登录后即可继续查看。"
           }
         }
       }
