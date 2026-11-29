@@ -89,7 +89,7 @@ import SwiftUI
                 if let review {
                     Section {
                         Text(verbatim: review.audio.filename).accessibilityIdentifier("projectStoryAudio.filename")
-                        LabeledContent(text("projectStoryAudio.bytes", "File size"), value: String(review.audio.bytes.count))
+                        LabeledContent(text("projectStoryAudio.bytes", "File size"), value: Int64(review.audio.bytes.count).formatted(.byteCount(style: .file)))
                             .accessibilityIdentifier("projectStoryAudio.bytes")
                         Text(text("projectStoryAudio.inspection", "Only the filename extension and measured byte count have been checked. Playback and duration have not been verified. This file has not been uploaded."))
                             .accessibilityIdentifier("projectStoryAudio.notUploaded")
