@@ -37,11 +37,11 @@ import SwiftUI
     }
     private var screenTitle: String {
         switch path.last {
-        case .drafts: return copy("草稿", "Drafts")
-        case .activities: return copy("选择活动", "Choose an activity")
-        case .completed: return copy("选择已完成的活动", "Choose a cleared activity")
-        case .review: return copy("确认发布", "Confirm publish")
-        case nil: return editing ? copy("编辑帖文", "Edit post") : copy("新建帖文", "New post")
+        case .drafts: return t("square.compose.drafts")
+        case .activities: return t("square.cloud.chooseAnActivity")
+        case .completed: return t("square.cloud.chooseAClearedActivity")
+        case .review: return t("square.compose.confirmPublish")
+        case nil: return editing ? t("square.compose.editPost") : t("square.compose.newPost")
         }
     }
 
@@ -87,9 +87,9 @@ import SwiftUI
         if memberID == nil {
             signedOut.accessibilityIdentifier("square.cloud.permission")
         } else if offline || coordinator.availability == .syntheticOnly {
-            status(copy("你离线了", "You're offline"), copy("离线示例不会提交广场帖", "The offline example does not submit a square post"), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
+            status(t("square.cloud.offline"), t("square.compose.offlineDetail"), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
         } else if coordinator.availability != .approved {
-            status(copy("当前账号未开放广场发布", "Square publishing is not open for this account"), copy("没有可用的发布通道", "No publish channel is available"), symbol: "lock").accessibilityIdentifier("square.cloud.permission")
+            status(t("square.compose.notOpen"), t("square.compose.noChannel"), symbol: "lock").accessibilityIdentifier("square.cloud.permission")
         } else {
             editor
         }
@@ -98,8 +98,8 @@ import SwiftUI
     private var editor: some View {
         Form {
             Section {
-                TextField(text: $contents, prompt: Text(verbatim: copy("有什么新鲜好玩的分享吗？", "Share something new?")), axis: .vertical) {
-                    Text(verbatim: copy("帖文内容", "Post text"))
+                TextField(text: $contents, prompt: Text(verbatim: t("square.compose.placeholder")), axis: .vertical) {
+                    Text(verbatim: t("square.compose.textLabel"))
                 }
                 .lineLimit(6, reservesSpace: true)
                 .disabled(lock.locksComposer)
@@ -146,36 +146,36 @@ import SwiftUI
             Spacer(minLength: 0)
             Button(action: clear) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: copy("清除：\(title)", "Clear: \(title)")))
+                .accessibilityLabel(Text(verbatim: t("square.compose.clear \(title)")))
         }
     }
 
     private var tools: some View {
         Section {
             if !editing && allowsImages {
-                tool("photo", copy("添加图片", "Add photo")) {
-                    notice = copy("图片这一版不会随帖子提交", "Photos are not sent with the post in this version")
+                tool("photo", t("square.compose.addPhoto")) {
+                    notice = t("square.compose.photoNotice")
                 }
                 .accessibilityIdentifier("square.cloud.tool.photo")
             }
             if !editing && allowsLocation && clubID == nil {
-                tool("mappin", copy("添加地点", "Add place")) {
-                    notice = copy("地点这一版还不能提交", "A place cannot be submitted in this version")
+                tool("mappin", t("square.compose.addPlace")) {
+                    notice = t("square.compose.placeNotice")
                 }
                 .accessibilityIdentifier("square.cloud.tool.place")
             }
             if !editing && clubID == nil {
-                tool("flag", copy("选择活动", "Choose activity")) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
+                tool("flag", t("square.compose.chooseActivity")) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
             }
             if !editing && clubID != nil {
-                tool("point.topleft.down.to.point.bottomright.curvepath", copy("带上一次游玩记录", "Attach a play record")) {
-                    notice = copy("游玩记录由俱乐部页选择", "The club page picks the play record")
+                tool("point.topleft.down.to.point.bottomright.curvepath", t("square.compose.attachPlay")) {
+                    notice = t("square.compose.playNotice")
                 }
                 .accessibilityIdentifier("square.cloud.tool.play")
             }
             if canAnnounce && clubID != nil && !editing {
                 Toggle(isOn: $asAnnouncement) {
-                    Text(verbatim: copy("作为公告发布", "Post as an announcement"))
+                    Text(verbatim: t("square.compose.announce"))
                 }
                 .accessibilityIdentifier("square.cloud.announce")
             }
@@ -191,14 +191,14 @@ import SwiftUI
     /// Mail-style send: the primary action sits in the navigation bar, the counter in the text section footer.
     @ViewBuilder private var submitAction: some View {
         if lock.phase == .unknown {
-            Button(action: confirmResult) { Text(verbatim: copy("确认结果", "Check result")) }
+            Button(action: confirmResult) { Text(verbatim: t("square.compose.checkResult")) }
                 .accessibilityIdentifier("square.cloud.confirmResult")
         } else if lock.phase == .receipt {
-            Button(action: onClose) { Text(verbatim: copy("关闭", "Close")) }
+            Button(action: onClose) { Text(verbatim: t("action.close")) }
                 .accessibilityIdentifier("square.cloud.receiptClose")
         } else {
             Button(action: beginPublish) {
-                Text(verbatim: editing ? copy("保存", "Save") : copy("发布", "Publish"))
+                Text(verbatim: editing ? t("square.compose.save") : t("square.compose.publish"))
             }
             .disabled(!canSubmit || lock.phase == .sending || preparing)
             .accessibilityIdentifier("square.cloud.publish")
@@ -208,15 +208,15 @@ import SwiftUI
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(action: cancel) {
-                Text(verbatim: path.isEmpty ? copy("取消", "Cancel") : copy("关闭", "Close"))
+                Text(verbatim: path.isEmpty ? t("action.cancel") : t("action.close"))
             }
-            .accessibilityLabel(Text(verbatim: path.isEmpty ? copy("取消并关闭", "Cancel and close") : copy("关闭", "Close")))
+            .accessibilityLabel(Text(verbatim: path.isEmpty ? t("square.compose.cancelAndClose") : t("action.close")))
             .accessibilityIdentifier("square.cloud.cancel")
         }
         if !editing && path.isEmpty && memberID != nil {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { openDrafts() } label: { Image(systemName: "doc.text") }
-                    .accessibilityLabel(Text(verbatim: copy("草稿箱", "Drafts")))
+                    .accessibilityLabel(Text(verbatim: t("square.compose.draftBox")))
                     .accessibilityIdentifier("square.cloud.drafts")
             }
         }
@@ -235,8 +235,8 @@ import SwiftUI
             }, onCompleted: { path.append(.completed) }, onClose: { if !path.isEmpty { path.removeLast() } })
         case .completed:
             SquareCloudCompletedActivityPicker(load: completed, onSelect: { item, _ in
-                selectedActivity = SquareComposeActivityOption(activityID: item.activityID, name: item.name, sourceLabel: copy("已通关", "Cleared"))
-                notice = copy("没有路线预览图，只记下活动名字。这一版还不能把活动写进帖子。", "No route preview was made. Only the name is kept, and this version still cannot save the activity on the post.")
+                selectedActivity = SquareComposeActivityOption(activityID: item.activityID, name: item.name, sourceLabel: t("square.xcx.play.completed"))
+                notice = t("square.compose.completedNotice")
                 path.removeAll()
             }, onClose: { if !path.isEmpty { path.removeLast() } })
         case .review: reviewPage
@@ -246,18 +246,17 @@ import SwiftUI
     private var draftsPage: some View {
         List {
             if draftsLoading {
-                ProgressView { Text(verbatim: copy("正在读取草稿", "Loading drafts")) }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "square.compose.loadingDrafts")
                     .accessibilityIdentifier("square.cloud.drafts.loading").listRowBackground(Color.clear)
             } else if drafts.isEmpty {
                 ContentUnavailableView {
                     Label {
-                        Text(verbatim: copy("还没有草稿", "No drafts yet")).accessibilityIdentifier("square.cloud.drafts.empty")
+                        Text(verbatim: t("square.compose.noDrafts")).accessibilityIdentifier("square.cloud.drafts.empty")
                     } icon: {
                         Image(systemName: "doc.text")
                     }
                 } description: {
-                    Text(verbatim: copy("写到一半退出时会自动存成草稿，回到这里就能接着写。", "Leaving mid-write keeps a draft. Come back and continue."))
+                    Text(verbatim: t("square.compose.noDraftsDetail"))
                 }.listRowBackground(Color.clear)
             } else {
                 Section {
@@ -278,31 +277,31 @@ import SwiftUI
                                 Text(verbatim: row.summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
-                        .accessibilityHint(Text(verbatim: copy("继续编辑这条草稿", "Continue this draft")))
+                        .accessibilityHint(Text(verbatim: t("square.compose.continueDraft")))
                         .accessibilityIdentifier("square.cloud.draft.row")
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { delete(row) } label: {
-                                Label { Text(verbatim: copy("删除这条草稿", "Delete this draft")) } icon: { Image(systemName: "trash") }
+                                Label { Text(verbatim: t("square.compose.deleteDraft")) } icon: { Image(systemName: "trash") }
                             }
                             .accessibilityIdentifier("square.cloud.draft.delete")
                         }
                         .contextMenu {
                             Button(role: .destructive) { delete(row) } label: {
-                                Label { Text(verbatim: copy("删除这条草稿", "Delete this draft")) } icon: { Image(systemName: "trash") }
+                                Label { Text(verbatim: t("square.compose.deleteDraft")) } icon: { Image(systemName: "trash") }
                             }
                         }
                     }
                 } footer: {
-                    Text(verbatim: copy("只有 \(drafts.count) 条草稿", "Only \(drafts.count) drafts"))
+                    Text(verbatim: t("square.compose.draftCount \(drafts.count)"))
                         .accessibilityIdentifier("square.cloud.drafts.count")
                 }
             }
             if let pending = undo {
                 Section {
                     HStack {
-                        Text(verbatim: copy("草稿已删除", "Draft deleted"))
+                        Text(verbatim: t("square.compose.draftDeleted"))
                         Spacer(minLength: 0)
-                        Button { restore(pending) } label: { Text(verbatim: copy("撤销", "Undo")) }
+                        Button { restore(pending) } label: { Text(verbatim: t("square.compose.undo")) }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("square.cloud.draft.undo")
                     }
@@ -320,29 +319,29 @@ import SwiftUI
                 Text(verbatim: contents).textSelection(.enabled)
             } footer: {
                 if let activity = selectedActivity {
-                    Text(verbatim: copy("活动「\(activity.name)」不会写入这次提交", "Activity “\(activity.name)” is not part of this submit"))
+                    Text(verbatim: t("square.compose.activityNotSubmitted \(activity.name)"))
                 }
             }
             Section {
                 if lock.phase == .unknown {
-                    Text(verbatim: copy("结果还没核对。请求号 \(lock.requestID ?? SquareCountDisplay.unknownMark)", "The result is still unchecked. Request \(lock.requestID ?? SquareCountDisplay.unknownMark)"))
+                    Text(verbatim: t("square.compose.unchecked \(lock.requestID ?? SquareCountDisplay.unknownMark)"))
                         .accessibilityIdentifier("square.cloud.unknown")
-                    Button(action: confirmResult) { Text(verbatim: copy("确认结果", "Check result")) }
+                    Button(action: confirmResult) { Text(verbatim: t("square.compose.checkResult")) }
                         .accessibilityIdentifier("square.cloud.confirmResult")
                 } else if lock.phase == .receipt {
-                    Text(verbatim: copy("已收到提交回执。刷新广场核对。这张回执不是新帖子的编号。", "A submit receipt arrived. Refresh the square to check it. The receipt is not a new post id."))
+                    Text(verbatim: t("square.compose.receipt"))
                         .accessibilityIdentifier("square.cloud.receipt")
-                    Button(action: onClose) { Text(verbatim: copy("关闭", "Close")) }
+                    Button(action: onClose) { Text(verbatim: t("action.close")) }
                         .accessibilityIdentifier("square.cloud.receiptClose")
                 } else if lock.phase == .rejected {
-                    Label { Text(verbatim: copy("没有发出去", "It was not sent")) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text(verbatim: t("square.compose.notSent")) } icon: { Image(systemName: "exclamationmark.triangle") }
                         .accessibilityIdentifier("square.cloud.rejected")
                 } else if preparing || lock.phase == .sending {
-                    ProgressView { Text(verbatim: copy("正在提交", "Submitting")) }
+                    ProgressView { Text(verbatim: t("square.compose.submitting")) }
                         .accessibilityIdentifier("square.cloud.submitting")
                 } else {
                     Button { Task { await submit() } } label: {
-                        Text(verbatim: editing ? copy("保存", "Save") : copy("发布", "Publish"))
+                        Text(verbatim: editing ? t("square.compose.save") : t("square.compose.publish"))
                     }
                     .disabled(review == nil)
                     .accessibilityIdentifier("square.cloud.reviewPublish")
@@ -357,7 +356,7 @@ import SwiftUI
 
     private var displayName: String {
         let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? copy("城瘾玩家", "Chein player") : trimmed
+        return trimmed.isEmpty ? t("square.compose.defaultName") : trimmed
     }
 
     private var canSubmit: Bool {
@@ -367,9 +366,9 @@ import SwiftUI
     /// mp-states r3: MP `post-compose` publish runs `ensureLoginFor('post')`, so signed out offers 登录, never a dead end.
     private var signedOut: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: copy("登录后才能发帖", "Sign in to publish")) } icon: { Image(systemName: "lock") }
+            Label { Text(verbatim: t("square.compose.signInTitle")) } icon: { Image(systemName: "lock") }
         } description: {
-            Text(verbatim: copy("登录后，你的帖文会发布到广场。", "Once you sign in, your post goes to the square."))
+            Text(verbatim: t("square.compose.signInDetail"))
         } actions: {
             if rootSignIn.isAvailable {
                 Button { signInFromSheet() } label: { Text("mp.common.signIn") }
@@ -419,7 +418,7 @@ import SwiftUI
         guard openedMember != memberID else { return }
         if lock.phase != .sending && lock.phase != .unknown { releaseReview() }
         persist()
-        notice = copy("登录身份已变化，请重新打开编辑器", "The signed-in account changed. Open the editor again.")
+        notice = t("square.compose.identityChanged")
         onClose()
     }
 
@@ -435,20 +434,20 @@ import SwiftUI
         notice = nil
         let text = contents.trimmingCharacters(in: .whitespacesAndNewlines)
         guard SquareComposeRules.submittable(text: text, pictureCount: 0, club: clubID != nil, editing: editing) else {
-            notice = clubID == nil ? copy("请输入内容", "Write something first") : copy("说点什么，或加张图", "Write something, or add a photo")
+            notice = clubID == nil ? t("square.compose.writeFirst") : t("square.compose.writeOrPhoto")
             return
         }
         if clubID != nil {
-            notice = copy("俱乐部帖走俱乐部的确认页", "Club posts use the club confirm screen")
+            notice = t("square.compose.clubConfirm")
             return
         }
         if selectedActivity != nil {
-            notice = copy("活动关联这一版发不出去。清掉活动后再发正文。", "This version cannot attach an activity. Clear it, then publish the text.")
+            notice = t("square.compose.activityBlocked")
             return
         }
         if lock.phase == .unknown || coordinator.state(target: editingTarget).locksForm {
             lock.phase = .unknown
-            notice = copy("上次结果还没核对，不能再发一条。", "The last result is still unchecked, so nothing new is sent.")
+            notice = t("square.compose.lastUnchecked")
             return
         }
         path.append(.review)
@@ -475,7 +474,7 @@ import SwiftUI
             guard coordinator.identity == identity else { coordinator.cancel(value); return }
             review = value
         } catch {
-            notice = copy("还不能提交", "It cannot be submitted yet")
+            notice = t("square.compose.notYet")
             review = nil
         }
     }
@@ -501,11 +500,11 @@ import SwiftUI
             lock = SquareComposeLock(requestID: UUID().uuidString, phase: .rejected)
             self.review = nil
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
-            notice = copy("没有发出去", "It was not sent")
+            notice = t("square.compose.notSent")
         default:
             lock.phase = .unknown
             storePending()
-            notice = copy("结果未知，先核对这一次，不要重发。", "The result is unknown. Check this one. Do not send it again.")
+            notice = t("square.compose.unknown")
         }
     }
 
@@ -523,7 +522,7 @@ import SwiftUI
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
             clearDraft()
         } else if lock.phase == .unknown {
-            notice = copy("核对后仍未知。请求号 \(saved ?? SquareCountDisplay.unknownMark)", "Still unknown after the check. Request \(saved ?? SquareCountDisplay.unknownMark)")
+            notice = t("square.compose.stillUnknown \(saved ?? SquareCountDisplay.unknownMark)")
         }
     }
 
@@ -548,7 +547,7 @@ import SwiftUI
 
     private func pick(_ row: SquareCloudDraftRow) {
         guard let memberID, case .ready(let text) = SquareComposeDraftRules.load(SquareCloudDraftDisk.load(topicID: row.key), memberID: memberID) else {
-            notice = copy("这条草稿无法打开了", "This draft cannot be opened")
+            notice = t("square.compose.draftUnavailable")
             drafts = readDrafts()
             return
         }
@@ -579,7 +578,7 @@ import SwiftUI
         let left = readDrafts()
         if !removed || left.contains(where: { $0.key == row.key }) {
             drafts = left
-            notice = copy("删除失败，请重试", "The delete did not stick. Try again")
+            notice = t("square.compose.deleteFailed")
         } else {
             drafts = left
         }
@@ -598,7 +597,7 @@ import SwiftUI
         _ = SquareCloudDraftDisk.remove(topicID: topic, memberID: memberID)
     }
 
-    private func copy(_ zh: String, _ en: String) -> String { locale.pick(zh, en) }
+    private func t(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
 }
 
 enum SquareCloudComposerRoute: Hashable { case drafts, activities, completed, review }
