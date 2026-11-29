@@ -521,4 +521,20 @@ import FoundationNetworking
         XCTAssertEqual(outcome.state, .installed)
         XCTAssertEqual(outcome.ownedDraftId, 101)
     }
+
+    // MARK: legacy v1 api/workshop/purchased/{list,detail,install,installed-text/detail} (catalog pin)
+
+    func testLegacyPurchasedV1PathsAreLiveCatalogKeysButTrueGapsWithoutAProductionMapping() {
+        for path in ["/api/workshop/purchased/list", "/api/workshop/purchased/detail",
+                     "/api/workshop/purchased/install", "/api/workshop/purchased/installed-text/detail"] {
+            XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: path), .liveInProduction, path)
+            let mapping = RePoint10Routes.mapping(for: path)
+            XCTAssertEqual(mapping?.status, .trueGap, path)
+            XCTAssertNil(mapping?.productionPath, path)
+            XCTAssertNil(mapping?.productionMethod, path)
+            XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
+        }
+        // The bare prefix is never a route of its own.
+        XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/api/workshop/purchased"))
+    }
 }
