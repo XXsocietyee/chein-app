@@ -28,6 +28,8 @@ import SwiftUI
     private struct ReportRoute: Identifiable { let id = UUID(); let target: SquareReportTarget }
     @State private var showsWorkspaceEdit = false
     @State private var blockTarget: BlockTarget?
+    /// App Store 1.2: a block that didn't reach the server says so instead of silently doing nothing.
+    @State private var blockFailureKey: String?
     private struct BlockTarget: Identifiable { let id = UUID(); let memberID: Int; let authorName: String? }
     private struct EditorRoute: Identifiable { let id = UUID(); let purpose: SocialEditorPurpose; let target: SocialActionTarget; let text: String; var enabled = true }
     @State private var editor: EditorRoute?
@@ -247,7 +249,10 @@ import SwiftUI
                 let targetToBlock = target
                 blockTarget = nil
                 Task {
-                    try? await ugcSafety?.blockUser(memberID: targetToBlock.memberID, authorName: targetToBlock.authorName)
+                    guard let ugcSafety else { blockFailureKey = "ugc.safety.error.signedOut"; return }
+                    do { try await ugcSafety.blockUser(memberID: targetToBlock.memberID, authorName: targetToBlock.authorName) }
+                    catch UGCContentSafetyError.signedOut { blockFailureKey = "ugc.safety.error.signedOut" }
+                    catch { blockFailureKey = "ugc.safety.error.submitFailed" }
                 }
             } label: {
                 Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmButton", table: "UGCSafety", locale: locale)))
@@ -257,6 +262,12 @@ import SwiftUI
             }
         } message: { _ in
             Text(verbatim: String(localized: LocalizedStringResource("ugc.safety.block.confirmMessage", table: "UGCSafety", locale: locale)))
+        }
+        .alert(
+            Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(blockFailureKey ?? "ugc.safety.error.submitFailed"), table: "UGCSafety", locale: locale))),
+            isPresented: Binding(get: { blockFailureKey != nil }, set: { if !$0 { blockFailureKey = nil } })
+        ) {
+            // No actions: the system adds its standard OK button.
         }
         .cySheet(item: $reportTarget) { item in
             NavigationStack { SquareReportView(target: item.target, context: reportContext) }

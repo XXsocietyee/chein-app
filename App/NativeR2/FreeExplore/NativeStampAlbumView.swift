@@ -124,7 +124,11 @@ import SwiftUI
     /// Design fixtures (`e2-stamp-album`) render the real page: the 示例内容 note is hidden there (same rule as Search /
     /// Square), while `offline` still keeps the album local and shows the bundled stamp art.
     private var showsOfflineNote: Bool {
+        #if DEBUG
         offline && !ProcessInfo.processInfo.arguments.contains("--design-fixture")
+        #else
+        offline
+        #endif
     }
 
     @ViewBuilder private var header: some View {

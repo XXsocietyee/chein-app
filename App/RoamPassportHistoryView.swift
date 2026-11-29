@@ -115,7 +115,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                                     Text(verbatim: "#" + item.sessionID).cyText(.cardTitle)
                                     if let date = passportDate(item.timestamp) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
                                     else { passportText("dateUnknown") }
-                                    HStack { Text(verbatim: item.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—"); Spacer(); Image(systemName: "chevron.forward") }
+                                    HStack { Text(verbatim: item.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: item.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) })); Spacer(); Image(systemName: "chevron.forward") }
                                 }
                             }.accessibilityIdentifier("roam.serverHistory.record")
                         }
@@ -182,7 +182,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
         .privacySensitive().accessibilityIdentifier("roam.serverHistory.page")
         .cyDomainScreen(.player)
     }
-    private func metric(_ key: String, _ value: String) -> some View { LabeledContent { Text(verbatim: value) } label: { passportText(key) } }
+    private func metric(_ key: String, _ value: String) -> some View { LabeledContent { Text(verbatim: value).accessibilityLabel(PageTemplateVoiceOver.spoken(value, locale: locale)) } label: { passportText(key) } }
 }
 
 private func passportDuration(_ seconds: Int, locale: Locale) -> String {

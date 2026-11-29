@@ -403,8 +403,11 @@ struct ParticipantFormView: View {
                     ProgressView("participant.form.saving")
                 }
             } else if model.loading || (model.loaded && !model.hasCurrentProjection) {
-                ProgressView("participant.form.loadingFirst") // mp-settings r3: MP addressinfo.wxml loading-label 正在读取参与人信息
-                    .accessibilityIdentifier("participant.form.loading")
+                Form {
+                    CYSkeleton(variant: .formSection, label: "participant.form.loadingFirst") // k60 #96, P42; MP loading-label 正在读取参与人信息
+                        .listRowBackground(Color.clear)
+                }
+                .accessibilityIdentifier("participant.form.loading")
             } else if !model.loaded {
                 ParticipantLoadFailureView(issue: model.issue) { Task { await model.load() } }
             } else {

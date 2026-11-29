@@ -15,30 +15,29 @@ struct ClubRoleAssignmentRecoverySection: View {
     @State private var refresh: UInt64 = 0
     @State private var generation: UInt64 = 0
     private struct Trigger: Hashable { let context: ClubGovernanceReadContext; let visible: Bool; let active: Bool; let refresh: UInt64 }
+    /// MP `pages/club/roles` has no history block; it shows only when this scope can read saved changes (no setup wording in Release).
+    private var configured: Bool { access.identity == context.identity && recovery?.canRead(scope: context.scope, identity: context.identity) == true }
     private var readable: Bool { visible && scenePhase == .active && access.identity == context.identity && access.authorizationGeneration == context.authorizationGeneration && recovery?.canRead(scope: context.scope, identity: context.identity) == true }
     var body: some View {
         Section {
-            Text("roleAssign.history.notice", tableName: "ClubRoleAssignment").cyText(.bodyCompact).foregroundStyle(.secondary)
-            if readable {
+            if configured {
                 if busy { ProgressView().accessibilityLabel(Text("roleAssign.loading", tableName: "ClubRoleAssignment")) }
                 if issue { Text("roleAssign.unavailable", tableName: "ClubRoleAssignment") }
                 if displayedContext == context {
                     ForEach(history) { item in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: "#\(item.entry.targetMemberID)")
-                            Text(verbatim: item.entry.roleCode)
+                            ClubRoleHistoryCopy.member(item.entry.targetMemberID)
+                            ClubRoleHistoryCopy.role(item.entry.roleCode).foregroundStyle(.secondary)
                             Text(LocalizedStringKey(item.entry.outcome == "NOT_SENT" ? "roleAssign.notSent" : item.receipt?.state == "APPLIED" ? "roleAssign.applied" : "roleAssign.unknown"), tableName: "ClubRoleAssignment")
-                            Text(verbatim: item.entry.requestID).cyText(.meta).textSelection(.enabled)
-                            if let assignment = item.receipt?.assignmentId { Text(verbatim: "#\(assignment)").cyText(.meta) }
-                            if let audit = item.receipt?.auditId { Text(verbatim: "Audit #\(audit)").cyText(.meta) }
+                            ClubRoleHistoryCopy.reference(item.entry.requestID)
                             if let ms = item.receipt?.appliedAt { Text(Date(timeIntervalSince1970: Double(ms) / 1000), style: .date).cyText(.meta) }
                         }.privacySensitive().accessibilityIdentifier("club.roleAssign.history.\(item.id)")
                     }
                 }
                 Button { refresh &+= 1 } label: { Text("roleAssign.reconcile", tableName: "ClubRoleAssignment") }
                     .disabled(busy).accessibilityIdentifier("club.roleAssign.reconcile")
-            } else { Text("roleAssign.unconfigured", tableName: "ClubRoleAssignment").foregroundStyle(.secondary) }
-        } header: { Text("roleAssign.history", tableName: "ClubRoleAssignment") }
+            }
+        } header: { if configured { Text("roleAssign.history", tableName: "ClubRoleAssignment") } }
         .onAppear { visible = true }
         .onDisappear { visible = false; generation &+= 1; history = []; displayedContext = nil }
         .onChange(of: context) { _, _ in generation &+= 1; history = []; displayedContext = nil }
@@ -60,5 +59,26 @@ struct ClubRoleAssignmentRecoverySection: View {
             guard generation == revision, context == captured, readable, !Task.isCancelled else { return }
             history = []; displayedContext = nil; busy = false; issue = true
         }
+    }
+}
+
+/// Plain owner copy for the role-change history rows (no raw role codes, request UUIDs or audit ids).
+enum ClubRoleHistoryCopy {
+    static func member(_ id: Int) -> Text { member(String(id)) }
+    static func member(_ id: String) -> Text {
+        Text("roleAssign.member \(id)", tableName: "ClubRoleAssignment")
+    }
+    static func role(_ code: String) -> Text {
+        switch code.uppercased() {
+        case "CLUB_CO_OWNER": return Text("roleAssign.role.coOwner", tableName: "ClubRoleAssignment")
+        case "CLUB_OPERATOR": return Text("roleAssign.role.operator", tableName: "ClubRoleAssignment")
+        case "EVENT_LEAD": return Text("roleAssign.role.eventLead", tableName: "ClubRoleAssignment")
+        case "EVENT_CHECKIN": return Text("roleAssign.role.eventCheckin", tableName: "ClubRoleAssignment")
+        default: return Text("roleAssign.role.other", tableName: "ClubRoleAssignment")
+        }
+    }
+    static func reference(_ requestID: String) -> some View {
+        let short = String(requestID.prefix(8))
+        return Text("roleAssign.reference \(short)", tableName: "ClubRoleAssignment").cyText(.meta).foregroundStyle(.secondary)
     }
 }

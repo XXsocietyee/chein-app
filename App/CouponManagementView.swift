@@ -87,7 +87,14 @@ import SwiftUI
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("couponManagement.summary")
                     }
-                    if model.working || model.core.loading { CYLoadingState().listRowBackground(Color.clear) }
+                    // k60 #131 (P42): first read is the coupon-card skeleton; a re-read over kept rows stays the inline busy row (P10).
+                    if (model.working || model.core.loading) && model.core.rows.isEmpty {
+                        CYSkeleton(variant: .card, label: "couponManagement.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("couponManagement.loading")
+                    } else if model.working || model.core.loading {
+                        ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
                     // A failed read is an error notice above, not an empty list.
                     else if model.core.rows.isEmpty, model.core.issue == nil {
                         ContentUnavailableView("couponManagement.empty", systemImage: "tray").listRowBackground(Color.clear)
@@ -268,7 +275,11 @@ private struct CouponManagementDetailItem: Identifiable {
                     }
                 }
                 if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
-            } else if model.working { ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            } else if model.working {
+                CYSkeleton(variant: .detail, label: "couponManagement.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("couponManagement.detail.loading")
+            }
             else { Text("couponManagement.unavailable") }
         }
         .merchantM02Page()
@@ -485,8 +496,8 @@ private struct CouponInfoSettingsStateSection: View {
         if let key = page.stateKey {
             Section {
                 if case .loading = page.phase {
-                    ProgressView { Text(LocalizedStringKey(key)) }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .formSection, label: LocalizedStringKey(key))
+                        .listRowBackground(Color.clear)
                 } else {
                     Text(LocalizedStringKey(key))
                         .font(.footnote)

@@ -149,9 +149,7 @@ import SwiftUI
         }
     }
     private var launchLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: "club.loading")
     }
     private func modeButton(_ product: ProjectEditProduct, _ title: LocalizedStringKey, _ symbol: String, _ scope: ClubProjectLaunchContext) -> some View {
         let identifier = product == .city ? "club.projectLaunch.city" : "club.projectLaunch.freeExplore"

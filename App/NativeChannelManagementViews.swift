@@ -42,8 +42,8 @@ private func ncmChevron() -> some View {
 }
 
 private func ncmLoading() -> some View {
-    ProgressView { Text("cy.state.loading") }
-        .frame(maxWidth: .infinity)
+    CYSkeleton(variant: .row, label: "cy.state.loading")
+        .listRowBackground(Color.clear)
 }
 
 /// Optional destinations reuse the host's existing message consumer and original 8's Webhook UI.
@@ -92,7 +92,19 @@ private func ncmLoading() -> some View {
                     NativeChannelManagementOutcomeView(outcome: model.outcome)
                     if let directory = model.directory {
                         if directory.channels.isEmpty {
-                            Section { ContentUnavailableView { Label { ncmText("empty") } icon: { Image(systemName: "number.square") } } }
+                            Section {
+                                ContentUnavailableView {
+                                    Label { ncmText("empty") } icon: { Image(systemName: "number.square") }
+                                } actions: {
+                                    if model.canCreate {
+                                        CYStateActions {
+                                            Button { creates = true } label: { ncmText("create") }
+                                                .buttonStyle(.borderedProminent)
+                                                .accessibilityIdentifier("ncm.empty.create")
+                                        }
+                                    }
+                                }
+                            }
                         }
                         if !directory.ungrouped.isEmpty {
                             Section { ForEach(directory.ungrouped) { row in channelRow(row) } }

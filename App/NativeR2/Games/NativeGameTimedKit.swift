@@ -114,13 +114,18 @@ import SwiftUI
                 }
             } else if kind != .countdown {
                 // MP playkit-countdown has one thing on screen (kicker + clock); its length is the idle clock itself.
-                LabeledContent {
-                    Text(verbatim: sourceSeconds.map { $0 >= 0 ? PlayTimedDisplayLocalization.seconds($0, locale: locale) : "—" } ?? "—").monospacedDigit()
-                } label: { Text("playkit.challenge.target") }
-                if kind == .stopwatch {
+                // Unknown target / tolerance rows are hidden (MP binds them only when the segment carries them), never a bare dash.
+                if let known = sourceSeconds, known >= 0 {
                     LabeledContent {
-                        Text(verbatim: segment["toleranceMs"].integer.map { PlayTimedDisplayLocalization.tolerance($0, locale: locale) } ?? "—").monospacedDigit()
-                    } label: { Text("playkit.stopwatch.tolerance") }
+                        Text(verbatim: PlayTimedDisplayLocalization.seconds(known, locale: locale)).monospacedDigit()
+                    } label: { Text("playkit.challenge.target") }
+                }
+                if kind == .stopwatch {
+                    if let tolerance = segment["toleranceMs"].integer {
+                        LabeledContent {
+                            Text(verbatim: PlayTimedDisplayLocalization.tolerance(tolerance, locale: locale)).monospacedDigit()
+                        } label: { Text("playkit.stopwatch.tolerance") }
+                    }
                     // MP `sw__tip`: the server's XP_BADGE_ONLY ceiling note under 目标 / 误差.
                     if segment["rewardCeiling"].text == "XP_BADGE_ONLY" {
                         Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary)

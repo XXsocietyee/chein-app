@@ -222,15 +222,14 @@ enum AIShowcaseSuggestionText: Equatable {
     @State private var dayOfYear = 1
 
     var body: some View {
-        HomeAIShowcaseCard(
-            weather: weather,
-            suggestion: Self.suggestion(link: link, weather: weather, dayOfYear: dayOfYear),
-            nearbyNPC: link?.nearbyNPC,
-            onStartGuide: Self.guideAvailable(link: link, canSwitchTab: rootTabSwitch.isAvailable) ? startGuide : nil,
-            onChatWithNPC: Self.chatAction(link),
-            creationDestination: creationDestination
-        )
-        .task(id: scenePhase) { refresh() }
+        // Split so the type checker can resolve each argument (one expression crashed the diagnostic pass).
+        let suggestion: AIShowcaseSuggestionText = Self.suggestion(link: link, weather: weather, dayOfYear: dayOfYear)
+        let npc: AIShowcaseNPC? = link?.nearbyNPC
+        let guide: (() -> Void)? = Self.guideAvailable(link: link, canSwitchTab: rootTabSwitch.isAvailable) ? { startGuide() } : nil
+        let chat: ((AIShowcaseNPC) -> Void)? = Self.chatAction(link)
+        return HomeAIShowcaseCard(weather: weather, suggestion: suggestion, nearbyNPC: npc, onStartGuide: guide,
+                                  onChatWithNPC: chat, creationDestination: { creationDestination() })
+            .task(id: scenePhase) { refresh() }
     }
 
     private func refresh() {

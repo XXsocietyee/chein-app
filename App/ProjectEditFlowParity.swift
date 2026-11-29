@@ -146,7 +146,7 @@ extension EnvironmentValues {
             }
             switch phase {
             case .loading:
-                Section { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("projectNodeNPC.loading") }
+                Section { CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectNodeNPC.loading").listRowBackground(Color.clear) }
             case .failed:
                 Section {
                     ContentUnavailableView {

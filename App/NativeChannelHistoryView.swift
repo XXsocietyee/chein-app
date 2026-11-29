@@ -121,8 +121,7 @@ import SwiftUI
                             .listRowSeparator(.hidden)
                     }
                     if model.isLoading && renderedMessages.isEmpty {
-                        ProgressView { Text("messaging.loading") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "messaging.loading")
                             .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     } else if model.isLoading {
                         ProgressView("messaging.loading").frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Color.clear)

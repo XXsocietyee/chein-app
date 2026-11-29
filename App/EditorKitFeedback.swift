@@ -34,6 +34,7 @@ struct EditorToast: View {
                     .fontWeight(.semibold)
                     .buttonStyle(.borderless)
                     .editorHitTarget()
+                    .accessibilityHidden(true)
                     .accessibilityIdentifier("editorKit.toast.undo")
             }
         }
@@ -45,6 +46,12 @@ struct EditorToast: View {
         .background(.regularMaterial, in: Capsule(style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isStaticText)
+        // a11y-dt r3: the combined HUD would swallow Undo; VoiceOver gets it as a named action instead.
+        .accessibilityActions {
+            if let onUndo {
+                Button(action: onUndo) { undoTitle ?? EditorKitText.text("editorKit.undo") }
+            }
+        }
         .accessibilityIdentifier("editorKit.toast")
     }
 }

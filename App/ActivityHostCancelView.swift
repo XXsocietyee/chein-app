@@ -140,14 +140,9 @@ import SwiftUI
                 switch model.phase {
                 case .loading:
                     Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text(verbatim: c.t("正在核对已付款人数…", "Checking paid attendee count…"))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("activity.hostCancel.loading")
+                        CYSkeleton(variant: .formSection, label: "activity.hostCancel.loading")
+                            .accessibilityIdentifier("activity.hostCancel.loading")
+                            .listRowBackground(Color.clear)
                     }
                 case .blocked(let msg):
                     Section {
@@ -305,11 +300,11 @@ import SwiftUI
                     Button {
                         guard PlayAreaPopupCopy.paymentsOpen else { return }
                         confirming = true
-                    } label: { Text(verbatim: c.t("重试", "Try again")) }
+                    } label: { Text(verbatim: c.t("重试", "Retry")) }
                     .buttonStyle(.bordered)
                     .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
                     .accessibilityIdentifier("activity.hostCancel.retry")
-                    .accessibilityLabel(Text(verbatim: c.t("重试", "Try again")))
+                    .accessibilityLabel(Text(verbatim: c.t("重试", "Retry")))
                 } }
                 .accessibilityIdentifier("activity.hostCancel.submitError")
             }

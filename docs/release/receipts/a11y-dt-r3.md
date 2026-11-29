@@ -989,13 +989,189 @@ Merged `origin/ui/combined-r7` (180f01696, clean). Sweep index is build **8b103a
 | `pages/roam` city board ledger totals (地租账本) | `CityKit/CityBoardScreens.swift` (`total`) | ✓ (mp-roam owns order, unchanged) | Missing totals "—" spoken "Unknown". The board stat strip ("Holding 3 / 5", "—" points / season) uses the shared `CYPlainStat`, which has no spoken-value field → left for ds-consistency (see For other lanes). Level A | Done (strip: other lane) |
 | run 64 (twin of 63c, merged onto it) — city rent ledger layout + check-in history | `CityKit/CityBoardScreens.swift` (`CityRentLedgerView`), `NativeChannelCheckinView.swift` (`historyRow`) | ✓ (order unchanged) | Three equal-width `dataXL` totals squeezed side by side at AX5 → stack leading at accessibility sizes, labels wrap. Event rows (photo · place · visitor/time · +granted · state) were a fixed `HStack` + `Spacer` → stack at accessibility sizes, meta line wraps. History rows' empty date "—" spoken "Unknown". 63c's spoken labels kept. Level C | Done |
 
+### Run 65 (11-29)
+Merged `origin/ui/combined-r7` (clean). Sweep index is still build **8b103a0d8**, so the `a11y-badges-ax5` re-read waits.
+Not done item: fresh scripted scan of player views for `Text(verbatim: x ?? "—")` with no accessibility label (26 files, Merchant / Fixture /
+Diagnostics / SectionView skipped). New helper `PageTemplateVoiceOver.spoken(optional:)` (nil or "—" → "Unknown" / "未知" via `curA11y.unknown`,
+else the value) so each call site stays one expression; visible text unchanged, MP order unchanged.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/activity/baoming` group tier / coupons (WP07) | `WP07CommerceViews.swift` (tier, total, coupon name) | ✓ (mp-activity owns order) | Missing values spoken "Unknown" instead of "dash". Level A (payment) | Done |
+| channel appeal detail (频道申诉) | `NativeChannelAppealEntry.swift` (event time, fact rows) | ✓ | Same | Done |
+| bundle detail / order summary / launch (套票) | `BundleDetailView.swift`, `BundleOrderSummarySheet.swift`, `FreeExploreBundleLaunchView.swift`, `NativeR2/FreeExplore/NativeFreeExploreBundleDetailView.swift` | ✓ (mp-activity owns order) | Merchant name, price, item name, registration no., store name: missing → "Unknown". Level A (price) | Done |
+| `subpackageRoam` live session medals + finish report | `RoamLiveSessionView.swift` (journey / shop medals), `RoamFinishReportView.swift` (footprints value, stat cells) | ✓ (mp-roam owns order) | Missing medal / stat values spoken "Unknown"; footprints card value (children ignored) now "Unknown" instead of "dash". Level B | Done |
+| `pages/roam` map place card rating | `NativeR2/MapHome/RoamMapHomePlaceCard.swift` | ✓ | Failed rating "—" spoken "Unknown". (Panel files `CYMapChrome` / `RoamBrowserView` not touched.) Level B | Done |
+| `pages/publish` modes (place / facts) | `PublishingModesViews.swift` | ✓ (mp-publish owns order) | Reverted: the file is sha-pinned by `test_activity_publishing_wizard` (prefix / quick slices); unconfirmed place and fact rows still read "dash" → mp-publish (For other lanes). | Not done (other lane) |
+| wallet balance hero | `WalletCommerceViews.swift` | ✓ (mp-mine owns order) | Missing balance spoken "Unknown". Level A | Done |
+| friends metadata / channel invite / delivery log | `NativeFriendMetadataView.swift`, `NativeFriendChannelInviteEntry.swift`, `NativeNotificationDeliveryLogView.swift` | ✓ | Group name, position, space name, event name: missing → "Unknown". Level C | Done |
+| creator center income / metrics | `CreatorContentViews.swift` | ✓ | Missing income amount and metric counts spoken "Unknown". Level C | Done |
+| cooperation / club topic / governance headers | `CooperationContextualViews.swift`, `ClubTopicDetailRows.swift`, `ClubGovernanceViews.swift` | ✓ (mp-club owns order) | Missing value lines and topic names spoken "Unknown". Level C | Done |
+| `pages/activity/detail` category | `ActivityDetailView.swift` | ✓ | Missing category spoken "Unknown". Level B | Done |
+| growth leaderboard podium (成长榜 前三) | `GrowthLeaderboardView.swift` (`column` value → `podiumSpokenValue`) | ✓ (order unchanged) | Combined value read "dash，dash points" for a nameless entry; now the visible fallback name ("Explorer"), "Unknown" for a missing score, and a plain ", " instead of the Chinese comma in English. Level B | Done |
+| skipped in this scan | `CityGamePanel.swift` (already `CYFractionSpeech`), `BundleExitSwapView.swift` (name + date concatenation), `CityMonopolyTerritorySection.swift`, `DesignSystem/*` (K26) | — | Left; exit-swap goes to Not done | Not done |
+
+### Run 66 (11-29)
+Merged `origin/ui/combined-r7`. Sweep index unchanged, so the `a11y-badges-ax5` re-read still waits.
+Not done item: `BundleExitSwapView` target label, then `?? "—"` values passed through local helpers.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/free-explore` swap targets | `BundleExitSwapView.swift` (target button) | ✓ (order unchanged) | Merchant name · valid-until line built once; a missing name is spoken "Unknown" instead of "dash" (`spoken(_:locale:)`). Level B | Done |
+| roam passport history (足迹护照 统计 / 记录) | `RoamPassportHistoryView.swift` (`metric`, record distance) | ✓ (mp-roam owns order) | Missing trip distance / days / shops spoken "Unknown". Level C | Done |
+| playkit walk (步数) stat tiles | `PlayKitDecisionProgressViews.swift` (`walkTile`) | ✓ (mp-journey owns order) | Missing goal / CO2 tile value spoken "Unknown". Level C | Done |
+| club roster card (报名名单 / 成员) count | `ClubKit/ClubRosterCardKit.swift` (`spokenCount(locale:)`) | ✓ (mp-club owns order) | Card value read "5 slash 50" / "dash slash 50"; now "5 of 50" (`a11y.value.ofTotal`), an unknown side "Unknown". Visible "5 / 50" unchanged. Level B | Done |
+| roam time capsule (时光胶囊) list + opened card | `RoamPassportPrivateToolsViews.swift` (`RoamCapsuleContent.spokenDate`) | ✓ (mp-roam owns order) | Written-on / unlocks-on / open-ready / opened-meta lines read "dash" for a missing date; now "Unknown" / "未知" in the same catalog sentence. Level C | Done |
+| skipped | `MemberAreaPopupSurfaces` swap confirm message (formatted catalog string with "—") | — | Need a spoken form in the catalog string or helper; next run | Not done |
+
+### Run 67 (11-29)
+Merged `origin/ui/combined-r7` (already up to date). Sweep index still build 8b103a0d8, so the `a11y-badges-ax5` re-read still waits. No `→ a11y-dt` rows in `k60-states-r3.md`.
+Not done items: run 66 leftovers (swap-confirm message, `NearbyTeamMapViews` fallbacks).
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/free-explore` swap confirm (改选商家) + every member confirm sheet | `MemberAreaPopupSurfaces.swift` (`MemberConfirmSheet` message) | ✓ (title → message → consequences → confirm / cancel, unchanged) | A message carrying "—" (swap target with no merchant name: "Switch to —.") was read "dash"; the message now speaks through `PageTemplateVoiceOver.spoken(_:locale:)` ("Unknown" / "未知"); visible text unchanged. Level C | Done |
+| `pages/team` nearby teams (附近队伍 map + list) | `NearbyTeamMapViews.swift` (list header, range chip, sub-line distance) | ✓ (mp-roam owns order) | Radius fallback "—" (read "dash") → the Chinese-style range text the CN UI already shows; an invalid distance is dropped from the sub-line instead of reading "dash"; valid values unchanged (`LocaleDisplay.distanceArgument`). Level B | Done |
+| `pages/index/index` rails (编辑精选 / 附近活动 / 即将上线 shelf cards) | `HomeFeedView.swift` (`HomeFeedShelfLockup` meta line) | ✓ (mp-home owns order) | The combined card read "… · dash" when the price (or time) is unknown; the meta line now speaks through `PageTemplateVoiceOver.spoken(_:locale:)` ("Unknown"); visible "—" unchanged. Checked: `CityDeedCard` speaks its own summary (children ignored), so its visible "—" values need no label. Level B | Done |
+
+## Run 68 (2026-11-29, half-hourly)
+
+Merged `origin/ui/combined-r7` (up to date). Sweep index is still build **8b103a0d8** (02:51Z), older than run 60b, so the `a11y-badges-ax5` re-read waits (en shot still shows "Un-/locked", expected for that build). No open coordinator a11y-dt items; no `→ a11y-dt` rows in `k60-states-r3.md`. Run 67 next step: `LabeledContent` callers passing "—" with no spoken value (player files; `CYFactRow` callers need a spoken-value field in `App/DesignSystem`, K26, so they stay noted).
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/playkit` timed challenge (stopwatch / type-in) | `PlayKitTimedChallengeView.swift` (target, tolerance, attempts, attempt limit) | ✓ (mp-journey owns order) | Unknown values shown as "—" were read "dash"; they now speak "Unknown" / "未知" (`PageTemplateVoiceOver.spoken(optional:)`); visible text unchanged. Level C | Done |
+| `pages/play` leaderboard (我的排名) | `PlayExperienceView.swift` (`playx.leaderboard.me`) | ✓ | An unranked player heard "dash · 120"; now "Unknown · 120". Level C | Done |
+| `subpackageMember` profile edit (路线偏好 count) | `ProfileEditView.swift` (`context.preferences.selected`) | ✓ (mp-mine owns order) | `LabeledContent(value: "—")` → content closure with a spoken Unknown; known counts unchanged. Level C | Done |
+| `pages/club` ops review (member role) | `ClubOperationsReviewView.swift` (`club.ops.member`) | ✓ (mp-club owns order) | A member without a nickname is spoken "Unknown" instead of "dash". Level C | Done |
+
+Gesture scan (player files): `onLongPressGesture` — only `CityHoldButton` (has an accessibility action). `DragGesture` — 16 files; all have a button / adjustable / custom-action alternative except `ObjectCardPileView` (host swaps to the grid under VoiceOver and Reduce Motion, verified) and `ConfigR4Kit.EditorDragReorderStack` (no callers, unreachable; if a lane mounts it, it needs `accessibilityAction(named: "Move up/down")` per row). No change.
+
+## Run 69 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (up to date). Sweep index still build **8b103a0d8**, so the `a11y-badges-ax5` re-read waits. No open coordinator a11y-dt items; no `→ a11y-dt` rows in `k60-states-r3.md`. New scan: **buttons nested inside `.accessibilityElement(children: .combine)`** (player files; 33 hits read). 27 are fine: the combine sits on the Button / NavigationLink itself, so there's one control. In 5, a second control sits inside a combined row, so VoiceOver merged its label into the row text and the action was unreliable. Those 5 now hide the inner control and expose it as a named rotor action:
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/publish` editor kit (toast with 撤销) | `EditorKitFeedback.swift` (`EditorToast`) | ✓ (mp-publish owns order) | The combined, static-text HUD swallowed Undo; Undo is now an `accessibilityActions` button (same title); visible button unchanged. Level C | Done |
+| `pages/club` post reference picker (已选记录 chip ✕) | `MPGap/Club/ClubGapRemainingViews.swift` | ✓ (mp-club owns order) | The clear ✕ was merged into the chip text; now hidden and offered as the named action "club.postRef.clear". Level C | Done |
+| `pages/club` topic detail (报名参与者 row, call) | `ClubTopicDetailRows.swift` | ✓ (mp-club owns order) | The row read "name, time, phone, Call name, status"; now "name, time, phone, status" with a named Call action. Level C | Done |
+| `pages/play` story chapter line (speaker margin name) | `CastViews.swift` (`ChapterStoryLineView`) | ✓ (mp-journey owns order) | The line read "Open X's card, text"; now "X, text" with a named "open card" action. Level C | Done |
+| `pages/play` NR2 reader role line (avatar → cast card) | `NativeR2/Story/NR2StoryReaderParts.swift` (`NR2RoleLineRow`) | ✓ (mp-journey owns order) | The speaker name was spoken twice (avatar label + name text) and the card was only reachable through the context menu; the avatar is hidden when the name is shown, and "View role" is a named action. Level C | Done |
+| checked, no change | `CooperationInviteDetailView` (combine is on the parties row only), `TopicXcxSections` lineup (link is the only control), `ClubPayoutReceiverView` (combine inside the link), `ActiveSessionMiniBar`, `IMDriftEntries`, `PassportView`, `MemberHomeHeader`, `MemberRecordsSection`, `RoamHomeTabsView`, `TopicTeamsCard`, `PlayRouteMapView`, `JourneyReportViews` and 15 more (combine on the single control) | — | — | Done |
+
+Follow-up scan, same run: `.accessibilityElement(children: .ignore)` on controls (13 hits read; 10 already add `.isButton` / an action / an adjustable action).
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/coop` invite detail (评分 stars) | `CooperationInviteActionSections.swift` | ✓ (mp-activity owns order) | The adjustable rating read "dash" when unrated and "3 slash 5" otherwise; now "Unknown" / "3 of 5" (`a11y.value.ofTotal`). Visible text unchanged. Level C | Done |
+| `pages/publish` chapter atmosphere (氛围色 presets) | `ProjectChapterAtmosphereFields.swift` | ✓ (mp-publish owns order) | The ignored-children preset buttons had no button trait; now `.isButton` (+ `.isSelected`). Level C | Done |
+| `pages/topic` theme badge (主题徽章) | `TopicXcxThemeBadge.swift` | ✓ (mp-publish owns order) | The badge opens its detail sheet but wasn't announced as a button; it now adds `.isButton`. Level C | Done |
+
+## Run 70 (2026-11-29, half-hourly)
+
+Rebased on `origin/design/r3-a11y` (branch already contains `ui/combined-r7`). Brief: no new coordinator finding for this lane since 23:40 (closed). Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. Next pages without a row: scan of every player `Slider` (14 hits) for a missing label or a percentage value where a time should be spoken.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember` own media audio preview | `OwnMediaAudioPreviewView.swift` | ✓ (mp-mine owns order) | The position slider was read as a percentage ("40%"); it now speaks the time ("12 seconds"). The "12 / 30 s" readout read "12 slash 30 s"; it now says "12 of 30". Visible text unchanged. Level C | Done |
+| `pages/template` creator hidden-object x / y | `TemplateCreatorConfigurationView.swift` | ✓ (mp-publish owns order) | The x / y position slider had no label (VoiceOver said only "50%"); it is now named after its field. Level C | Done |
+| checked, no change (follow-up scan) | All 31 player `DatePicker`s have a title or label closure (the one `.labelsHidden()` graphical picker sits under its own label). Every icon-only `Menu` / `Button` label (`} label: { Image(systemName:`) has an `accessibilityLabel` or a `pageTemplateControl` label. | — | — | — |
+| checked, no change | `TemplateImageCropView`, `ProjectNodeImageCrop`, `ProjectTopicMediaHost` crop sliders (labelled; a percentage fits), `TemplatePhotoFrameEditor` opacity, `TemplateScanResponseEditor` scale, `PublisherLifecycleViews` price (label + ¥ value), `NR2StoryAudioTransport` scrubber (label + spoken time), `TemplateSensorRehearsalView` bearing (label closure) | — | — | — |
+
+## Run 71 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (up to date). Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding; no `→ a11y-dt` rows in `k60-states-r3.md`. Not done item `BundleExitSwapView.swift:94` is already fine: `PageTemplateVoiceOver.spoken(_:locale:)` replaces an embedded "—" with "Unknown", so the target label no longer reads "dash" (closed). New scan: every player `ProgressView(value:)` / `Gauge` (52 hits read) for a bar with no label (VoiceOver said only "50 percent") or a bar that repeats the count read by the row next to it.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/play` prefab story walk scene | `PlayPrefabRuntimeView.swift` (`.walk`) | ✓ (mp-journey owns order) | The walk bar had no label; it is now "Walking animation progress" / "步行动画进度" (new key `playx.prefab.walk.progress`). Level C | Done |
+| `pages/topic` route progress (路线进度) | `MPGap/PlayerContent/TopicRouteMapAndTeamsSection.swift` | ✓ (mp-publish owns order) | The bar repeated "3 of 6" from the row above as an unlabeled percentage; it is hidden from VoiceOver. Level C | Done |
+| `pages/play` session status (进度) | `PlaySessionView.swift` | ✓ (mp-journey owns order) | Same duplicate: the bar is hidden; the `LabeledContent` still speaks "Progress, 3 of 6". Level C | Done |
+| `pages/template` timer rehearsal (countdown) | `TemplateTimerRehearsalView.swift` | ✓ (mp-publish owns order) | The unlabeled countdown bar is hidden; the reading above it already speaks the remaining time. Level C | Done |
+| `pages/template` sensor rehearsal (已保持) | `TemplateSensorRehearsalView.swift` | ✓ (mp-publish owns order) | The bar is hidden (duplicate of the held row) and the "1.5 / 3.0" value now speaks "1.5 of 3.0" (`a11y.value.ofTotalText`) instead of "slash". Visible text unchanged. Level C | Done |
+| checked, no change | 47 other hits carry a label, a label closure, a `currentValueLabel`, or sit inside a combined / ignored element with its own label (`PassMembershipViews`, `NativeMotionReminderViews`, `CityOrientationNavComponents`, `GroupPollViews`, `ChallengePOIView`, `PlayKitSensorChallengeView`, `RoamExperienceComponents` and others) | — | — | — |
+
+## Run 72 (2026-11-29, half-hourly)
+
+Branch up to date with `origin/design/r3-a11y` (run 71) and `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding; no `→ a11y-dt` rows in `k60-states-r3.md`. Not done idea from run 71: form controls whose label is empty. `.labelsHidden()` keeps the label for VoiceOver, so the 35 `.labelsHidden()` hits are fine; the risk is `Picker("")` / `TextField("")` with no `accessibilityLabel`. This matters at AX sizes: `cyAdaptiveSegmented` turns every segmented picker into a menu picker, which VoiceOver then reads as just the value ("Match all, pop up button"), with no field name.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/publish` story rule editor (触发条件 / 产生效果) | `StoryRuleEditorView.swift` | ✓ (mp-publish owns order) | 7 unnamed pickers get names: Match mode / 满足方式 (top + group), Is or is not / 是否满足, Target / 目标, Comparison / 比较方式, Check result / 检定结果, Change / 变化方式 (new `storyRule.a11y.*` keys). `.labelsHidden()` keeps the look unchanged. Level C | Done |
+| `pages/search2` / `pages/searchmap` mode bar | `HomeSearchTabParityViews.swift` (`UnifiedSearchModeBar`) | ✓ (mp-home owns order) | List/Map picker is named View / 显示方式 and the map scope picker Map range / 地图范围 (`unifiedSearch.a11y.*`); both were already `.labelsHidden()`. Level C | Done |
+| `pages/publishkit` gameplay preset free-text field | `GameplayPresetSection.swift` | ✓ | `TextField("")` had no label; it now speaks the field's own label. Level C | Done |
+| channel message recall reason | `NativeChannelMessageActionSheet.swift` | ✓ | The reason field only had a placeholder, so once text was typed VoiceOver lost the name; it gets `accessibilityLabel("message.reason")`, the same pattern as the message search fields. Level C | Done |
+| checked, no change | `NativeChannelMessageSearchView` (3 fields already labelled), `CurA11yField` (labelled), the `Toggle(isOn:) { label }` hits (all carry a label view) | — | — | — |
+
+## Run 73 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (up to date). Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding; no `→ a11y-dt` rows in `k60-states-r3.md`. Not done idea from run 72: icon-only `Menu` / `ShareLink` / `Link` labels. All 9 player hits already carry an accessibility label (ExternalGameImport, TopicXcx share, SquareXcx share, ProfileFavoriteRemoval, EditorKitCards, MyProjectTab, AccountCollectionFavorites, ClubOpsEventInlineRoster). A follow-up scan of icon-only `Button` / `ShareLink` labels with no frame or hit wrapper found 9 more. Toolbar and `Menu` labels (ModCreatorIncome refresh, Welcome more, TicketPass overflow) get system sizing, so they were left alone. The 4 below were too small to tap reliably.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `pages/square` feed card counters | `SquareXcxPostCard.swift` (`counters`) | ✓ (mp-activity owns order) | The share icon was caption-size (~12 pt target), so it now gets a 44 pt frame and content shape. An unknown like or comment count read "dash"; it now reads "Likes unknown" / "点赞数未知" and "Comments unknown" / "评论数未知" (new `square.xcx.*UnknownA11y` keys). The spoken count now goes through `SquareCountDisplay.known`, so a negative sentinel no longer reads "-1 likes" while the screen shows "—". Level C | Done |
+| review composer photo strip | `ContextualReviewComposer.swift` | ✓ | The remove-photo ✕ on each thumbnail was body-size; it now gets a 44 pt frame and content shape. The label is unchanged ("Remove photo N"). Level C | Done |
+| node list favourite star | `PlayerGapViews.swift` | ✓ | The star had no frame (~17 pt); it now gets a 44 pt frame. `.borderless` makes a tap on the node name stop toggling the favourite. Level C | Done |
+| story audio player transport | `NativeR2/Story/NR2StoryAudioTransport.swift` | ✓ | The −15 s, +15 s and next-clip buttons (`.title` / `.title2` glyphs, 22–28 pt) now get a 44 pt minimum frame. The play/pause button (`.largeTitle`, large scale) was already big enough. Level C | Done |
+
+### Run 74 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 73) and `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding. Run 73 idea scanned: every player `onLongPressGesture` / `LongPressGesture` (5 hits) already has a VoiceOver action or is decorative (ticket tilt), and `EditorDragReorderStack` has no caller. `.swipeActions` / `.contextMenu` are exposed by iOS as VoiceOver actions, so they need nothing. Repeating symbol effects (`.pulse`, `.variableColor`) on 3 files without a Reduce Motion check are opacity-only, which the system keeps under Reduce Motion (left alone). Then a `minimumScaleFactor` scan (31 hits): numbers in rings or stat tiles shrink on purpose. Two places shrank or clipped text at accessibility sizes, and those now stack instead:
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/search2` 类别 capsules | `GlobalSearchView.swift` (category capsule label) | ✓ (mp-home owns order) | At accessibility sizes the capsules already sit in a column, but `.fixedSize()` + one line let a long category name run past the screen edge. At AX sizes the name now wraps inside its capsule; normal sizes keep one line at natural width (16:37 sweep fix kept). Digest re-pinned in `test_global_search_category_recovery` with the reason. Level B | Done |
+| `pages/play` journey record progress (发现进度) | `JourneyNarrativeView.swift` (`progress(found:total:)`) | ✓ (mp-journey owns order) | Ring and "12 / 20" sat side by side, and the count shrank to 60% at AX sizes. At AX sizes the count now goes under the ring at full size (`AnyLayout`, same order, the VoiceOver "12 of 20" stays). Level B | Done |
+
+### Run 75 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 74) and `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8 (02:51Z), so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding; no `→ a11y-dt` rows in `k60-states-r3.md`. Worked the run 74 "pages without a row" list.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageB/pages/im/list` 收件箱 | `MessagingHomeView.swift`, `IMInboxViews.swift` (`IMInboxRow`) | ✓ (mp-activity / mp-nav own order) | Checked: row combined into one element, avatar hidden, mute glyph labelled, name/preview wrap at xxLarge+, swipe actions mirrored in the context menu (VoiceOver actions), section headers carry the header trait, toolbar Read all has a title. Clean, no edit. | Done |
+| `pages/club/detail` 活动日历 (P045) | `ClubEventCalendarView.swift` | ✓ (mp-club owns order) | VoiceOver read the MP month "2026-11" and day "2026-11-29" as numbers with dashes, and the day cell said "1 activities". Month header, AX-size day headers and the selected-day header now speak the written date ("November 2026" / "2026年11月"), day cells speak "November 29, 2026, 1 activity" with a new plural key `club.calendar.dayCount %lld` (en one/other, zh-Hans); AX-size day headers get the header trait. Visible MP text unchanged. | Done |
+| member 好友 list + detail | `NativeFriendDirectoryView.swift` | ✓ (mp-mine owns order) | Section header "Friends · —" (count unknown), a nameless row and the nameless detail title read "dash"; now spoken "Unknown" via `PageTemplateVoiceOver.spoken`. Rows already combine name + remark + starred glyph label. | Done |
+| `subpackageP3/pages/stamp-camera/index` | `RoamStampCameraView.swift` (caption counter) | ✓ (mp-roam owns order) | Caption counter "12/30" read "12 slash 30"; now "12 of 30" (`a11y.value.ofTotalText`). Capture button, denied/issue states and the created seal were already labelled with 44 pt targets. | Done |
+
+### Run 76 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 75) and `origin/ui/combined-r7`. No new coordinator a11y-dt finding. Worked the run 75 "pages without a row" list.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageB/pages/im/chat` 聊天 | `MessagingHistoryView.swift` | ✓ (mp-activity owns order) | Earlier-failure value and the per-message timestamp show "—" when unknown and VoiceOver read "dash"; both now speak "Unknown" (`PageTemplateVoiceOver.spoken(optional:)`). Visible text unchanged. | Done |
+| message detail | `MessagingMessageDetailView.swift` | ✓ (mp-activity owns order) | Created-at and fact rows (`playerFactOrDash`) read "dash" when blank; now "Unknown". Card icon tile already hidden, drops at AX sizes. | Done |
+| member score appeal detail | `MemberScoreAppealDetailView.swift` | ✓ (mp-mine owns order) | Blank title read "dash"; now "Unknown". | Done |
+
+### Run 77 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 76) and `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding. Worked the run 76 Not done list.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageB/pages/im/chat` 聊天 title | `MessagingHistoryView.swift` (`.principal`) | ✓ (mp-activity owns order) | At AX sizes the conversation name was removed, so the combined title element spoke only the avatar. The name now stays (two lines, one at AX sizes), capped at xxxLarge like the system inline title, with the Large Content Viewer and the header trait. | Done |
+| club channel chat (P04x 频道) | `ClubChannelMessagingView.swift` (`channelTopBar` principal, burst date divider) | ✓ (mp-club owns order) | Principal title used `cyWrapText` (unlimited lines, vertical fixedSize) inside the fixed-height nav bar, so an AX5 channel name spilled over the transcript. Now two lines (one at AX sizes), capped at xxxLarge, with the Large Content Viewer. The date divider ("Today" / date) is now one header element, so the VoiceOver headings rotor jumps by day. The pin in `test_accessibility_hardening_wave` was updated with the reason. Icon buttons were checked: list, ···, cancel reply and send are all labelled at 44 pt. | Done |
+| member 好友 filter menu | `NativeFriendDirectoryView.swift` | ✓ (mp-mine owns order) | The active filter showed only as the icon fill. The menu now carries the accessibility value "Filter on" / "已筛选" (new key `friendDirectory.filterOn`, en + zh-Hans). | Done |
+
 ## Not done (next run starts here)
+- Run 77 closed the run 76 list (chat title, channel title + date heading, friend filter value). Next: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line). Scan of other player `.principal` titles using `cyWrapText`: none left.
+- Run 76 did chat history, message detail, appeal detail (dash reads). Next: `ClubChannelMessagingView` (no dash/slash hits; check AX layout and icon buttons), `Text` inside `.frame(height: N)` containers, friend directory filter accessibility value. Chat history principal title at AX sizes shows only the avatar; check it still speaks the conversation name.
+- Run 75 finished the run 74 page list (Messaging home, club calendar, friend directory, stamp camera). Next: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then remaining area pages without a row (`MessagingHistoryView`, `MessagingMessageDetailView`, `ClubChannelMessagingView`). The friend directory filter menu icon only changes fill when a filter is on; consider an accessibility value ("Filter on") with a new catalog key.
+- Run 74 did the long-press / swipe / context-menu scan (clean) and the `minimumScaleFactor` scan (2 fixed). Fixed-width label column scan (`Text` + `.frame(width: N)`): only internal `*SectionView` audit screens hit (SevenDayLaunch, PublishTopicModeration, GrowthAndLeaderboardParity), out of scope. Next idea: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then pages in the area without a row (`MessagingHomeView`, `ClubEventCalendarView`, `NativeFriendDirectoryView`, `RoamStampCameraView`).
 - Re-read `a11y-badges-ax5` (run 60b: glyph drops at AX sizes so "Unlocked" no longer hyphenates) on the first sweep that contains run 60b.
-- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist. Deferred-merchant: `CouponManagementView`, `ClubOpsCustomerViews`. Runs 61–62 finished the run 59/61 scan list (run 62: `ProjectEditRichStoryForms`, `ClubOpsGovernanceSections`; `UnifiedTicketExecutionMatrixSectionView` internal). Run 62 also did `WorkshopCommerceView`, `PlayKitScreen` header, `CityMonopolyTerritorySection` result. Run 63 did `OfficialPrivateViews`, `CityAcquisitionView`, `PlayRecoveryViews`, `ClubManagedProjectsSection`, `VideoBountyView`, `PlayAdvancedView`, `E1ActivityDetailParts`, `ClubCheckinRailView`. Run 63 also did `MapPublicStoryNodeDetailView`, `CityFairnessView`, `RegistrationAlipayPayRows`, `NativeChannelCheckinView`, `CityBoardScreens` ledger. The run 62 dash/slash list is finished; next run: a fresh scripted scan of player views for `?? "—"` inside `Text(verbatim:)` without an accessibility label, largest first; `CityMonopolyTerritorySection` lines 269/393/412 still show "—" fallbacks in `CYFactRow` (shared row, K26).
+- Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist. Deferred-merchant: `CouponManagementView`, `ClubOpsCustomerViews`. Runs 61–62 finished the run 59/61 scan list (run 62: `ProjectEditRichStoryForms`, `ClubOpsGovernanceSections`; `UnifiedTicketExecutionMatrixSectionView` internal). Run 62 also did `WorkshopCommerceView`, `PlayKitScreen` header, `CityMonopolyTerritorySection` result. Run 63 did `OfficialPrivateViews`, `CityAcquisitionView`, `PlayRecoveryViews`, `ClubManagedProjectsSection`, `VideoBountyView`, `PlayAdvancedView`, `E1ActivityDetailParts`, `ClubCheckinRailView`. Run 63 also did `MapPublicStoryNodeDetailView`, `CityFairnessView`, `RegistrationAlipayPayRows`, `NativeChannelCheckinView`, `CityBoardScreens` ledger. The run 62 dash/slash list is finished; run 65 did the `Text(verbatim: x ?? "—")` scan (18 files; PublishingModes reverted). Run 71 closed `BundleExitSwapView.swift:94` (already spoken as Unknown). Left: scan `?? "—"` passed through helpers (`CYFactRow` value args are K26); `CityMonopolyTerritorySection` lines 269/393/412 still show "—" fallbacks in `CYFactRow` (shared row, K26).
+- Run 68 did the `LabeledContent` "—" callers (PlayKitTimedChallenge, PlayExperience leaderboard, ProfileEdit, ClubOperationsReview). Left: `CYFactRow` callers with "—" (`CityFairnessView:207`, `CityActionBudgetView:87-88`, `RoamTerritoryView:234/291`, `CityNeutralTaskResultRecoveryView:70`, `CityMonopolyTerritorySection:269/403/422`) need a `spokenValue` on `CYFactRow` (K26 / ds-consistency, see For other lanes). Next: pages in the area without a row.
+- Run 69 did nested controls in combined rows (5 fixed). Next: pages in the area without a row; the `.ignore` scan is done too (3 fixed).
 - `OrientScoreView` `.unknown` state shows "—" as the empty-state detail (`CYEmptyState detailVerbatim:`); VoiceOver reads "dash". Needs a spoken-label option in `CYStates` (K26 owns `App/DesignSystem`) — noted, not edited.
 
 
 ## For other lanes
+- en-layout: `ClubChannelMessagingView.swift` new-message jump pill reads "1 new messages" in en (inline `copy(...)`, no plural); use a plural catalog key.
+- mp-club: `tools/check_club_event_calendar.py` fails on combined-r7 at its first check ("normal club-detail entry": `ClubDetailView.swift` no longer contains `ClubEventCalendarView(clubID: id, identity: reader.clubIdentity, governance: governance)` verbatim). Pre-existing, not caused by a11y-dt; update the entry or the check.
+- ds-consistency: `CYFactRow` (`App/DesignSystem/CYCityKit.swift:38`) combines label + `Text(verbatim: value)`, so a "—" value is read "dash" on 9 city/roam rows. Add `var spokenValue: Text? = nil` used as the value text's accessibility label (or map "—" to `PageTemplateVoiceOver.spoken`).
+- mp-publish: `PublishingModesViews.swift:131` (unconfirmed place) and `:664` (fact row value) show `Text(verbatim: x ?? "—")`, read "dash" by VoiceOver; add `.accessibilityLabel(PageTemplateVoiceOver.spoken(optional: x))` and re-pin the wizard digests (a11y-dt cannot, the slices are sha-pinned).
 - ds-consistency: `CYPlainStat` (`App/DesignSystem/CYInPlaceResult.swift`) has no spoken-value field, so the city board strip reads "3 slash 5" and "dash". Add `var spokenValue: Text? = nil` and use it as the cell's accessibility value; callers then pass "3 of 5" (`a11y.value.ofTotal`) / "Unknown".
 - en-layout / mp-roam: `MapPublicStoryNodeDetailView.swift:~121` shows a debug-like English line "node #id · topic #id · chapter #id" to players, and `templateBlock` formats duration as "\(duration) min" by hand (English in zh-Hans).
 - i18n-r3: `mp.vb.views` (video bounty accruals) prints "— / —" for missing view counts; give the catalog string a spoken-friendly form.

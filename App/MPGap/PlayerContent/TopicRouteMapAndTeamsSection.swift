@@ -48,6 +48,7 @@ public struct TopicRouteMapAndTeamsSection: View {
                         Text("topicRoute.progress.title")
                     }
                     ProgressView(value: Double(completedCount), total: Double(max(1, totalCount)))
+                        .accessibilityHidden(true)
                 }
             }
 

@@ -13,8 +13,8 @@ import SwiftUI
         List {
             switch model.state {
             case .idle, .loading where model.items.isEmpty:
-                ProgressView { text("shelf.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .ticket)
+                    .accessibilityLabel(text("shelf.loading"))
                     .listRowBackground(Color.clear)
             case .unavailable:
                 ContentUnavailableView {

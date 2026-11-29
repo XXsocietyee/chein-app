@@ -1,3 +1,4 @@
+#if DEBUG
 import SwiftUI
 
 /// Sweep fixtures `t5-baoming-paying` / `t5-baoming-paid` (owner check 11-28 05:35): the 订单支付 section after
@@ -38,3 +39,4 @@ import SwiftUI
         }
     }
 }
+#endif

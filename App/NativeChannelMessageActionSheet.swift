@@ -77,6 +77,7 @@ import SwiftUI
                 Form {
                     Section {
                         TextField("", text: $reason, prompt: Text("message.reason", tableName: "NativeChannelMessage"), axis: .vertical)
+                            .accessibilityLabel(Text("message.reason", tableName: "NativeChannelMessage"))
                             .lineLimit(1...4)
                             .disabled(!canConfirmEditRecall || !canRecall)
                         if !reason.isEmpty && !validRecallReason {

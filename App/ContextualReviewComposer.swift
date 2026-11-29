@@ -94,6 +94,8 @@ import SwiftUI
                                             if draft.imageURLs.indices.contains(index) { draft.imageURLs.remove(at: index) }
                                         } label: {
                                             Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical)
+                                                .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                                                .contentShape(Rectangle())
                                         }
                                         .accessibilityLabel(Text("context.review.removePhoto \(index + 1)"))
                                     }
