@@ -712,21 +712,28 @@ import QuestifyCore
             }
         } header: {
             HStack(alignment: .firstTextBaseline) {
+                // P50: a paused walk changes the panel header itself (已暂停 as a headline), not just the icon.
                 Text(active ? "roam.live.goal" : phaseText)
+                    .font(owner.phase == .paused ? .headline : nil)
+                    .foregroundStyle(owner.phase == .paused ? Color.primary : Color.secondary)
+                    .accessibilityAddTraits(owner.phase == .paused ? .isHeader : [])
                     .accessibilityIdentifier("roam.live.phase")
                 Spacer(minLength: 8)
                 // PL-14: a labelled status, never a symbol alone. New ground bounces the symbol (P-040).
                 // MP BL-02 maptip: 原地停留中 while walking (not paused) and under 3 m for 60 s; status only, no action.
-                TimelineView(.animation(minimumInterval: 5, paused: !active)) { context in
-                    let still = active && idle.isIdle(at: context.date)
-                    Label {
-                        Text(still ? "roam.live.idle" : phaseText)
-                    } icon: {
-                        Image(systemName: still ? "mappin" : roamPhase.statusSymbol)
-                            .symbolEffect(.bounce, value: revealTick)
-                            .accessibilityHidden(true)
+                // Shown only while walking: in every other phase the header already says the phase (no 已暂停 … 已暂停).
+                if active {
+                    TimelineView(.animation(minimumInterval: 5, paused: !active)) { context in
+                        let still = idle.isIdle(at: context.date)
+                        Label {
+                            Text(still ? "roam.live.idle" : phaseText)
+                        } icon: {
+                            Image(systemName: still ? "mappin" : roamPhase.statusSymbol)
+                                .symbolEffect(.bounce, value: revealTick)
+                                .accessibilityHidden(true)
+                        }
+                        .accessibilityIdentifier("roam.live.statusTag")
                     }
-                    .accessibilityIdentifier("roam.live.statusTag")
                 }
             }
             .textCase(nil)
