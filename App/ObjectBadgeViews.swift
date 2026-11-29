@@ -261,7 +261,7 @@ struct ObjectBadgeWallBadgeLabel: View {
     /// `LabeledContent` facts; no flip card, foil medal or bloom cover. The quiet success haptic stays.
     var body: some View {
         List {
-            if !valid { Text("objects.sessionChanged") }
+            if !valid { ObjectSessionChangedState() }
             else {
                 Section {
                     artwork
@@ -354,7 +354,7 @@ struct ObjectBadgeWallBadgeLabel: View {
                     Label(LocalizedStringKey(parameters.style == "glow" ? "objects.glow" : (parameters.style == "pin" ? "objects.pin" : "objects.enamel")),
                           systemImage: "seal")
                 }
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "objects.sessionChanged") }
+            } else { ObjectSessionChangedState() }
         }
         .listStyle(.insetGrouped)
         .themeDomain(.player)
