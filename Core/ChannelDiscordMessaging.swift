@@ -578,6 +578,21 @@ public enum ChannelMessageBurstGrouper {
         }
     }
 
+    /// Discord-style day divider: only the day ("今天" / "昨天" / "11月7日"; en "Today" / "Yesterday" / "Nov 7").
+    public static func formatDayDivider(_ divider: IMInboxTime.DividerText, locale: Locale = ChannelCopy.defaultLocale) -> String {
+        switch divider {
+        case .today: return ChannelCopy.text("今天", "Today", locale: locale)
+        case .yesterday: return ChannelCopy.text("昨天", "Yesterday", locale: locale)
+        case let .date(month, day, _):
+            if ChannelCopy.isChinese(locale) { return "\(month)月\(day)日" }
+            let formatter = DateFormatter()
+            formatter.locale = locale
+            let months: [String] = formatter.shortMonthSymbols ?? []
+            let name = months.indices.contains(month - 1) ? months[month - 1] : String(month)
+            return "\(name) \(day)"
+        }
+    }
+
     /// en-layout r3: the MP "HH:mm" clock in the locale's own hour cycle ("9:00 AM" in en-US); unparsable text is kept.
     static func localeClock(_ clock: String, locale: Locale) -> String {
         let parts: [Int] = clock.split(separator: ":").compactMap { Int($0) }
@@ -677,11 +692,21 @@ public enum ChannelMessageBurstGrouper {
 
         for (index, item) in visibleAfterBlock.enumerated() {
             let message = item.wireMessage
-            let rawDivider = dividersByMessageID[message.id].map { formatDivider($0, locale: contentFilter.locale) }
-            // The first message in the transcript always gets a divider in `IMInboxTime.dividers`,
-            // while subsequent dividers indicate a >5m gap.
-            let gapDivider = index == 0 ? nil : rawDivider
+            // Discord channel rule (owner 11-29): a divider only where the calendar day changes (China time),
+            // never inside a day; the author header carries the time. The 5-minute burst window still splits groups.
             let parsedDate = IMInboxTime.parse(message.createdAt)
+            let previousDate = index == 0 ? nil : IMInboxTime.parse(visibleAfterBlock[index - 1].wireMessage.createdAt)
+            let dayChanged: Bool = {
+                guard index > 0 else { return true }
+                guard let parsedDate, let previousDate else { return dividersByMessageID[message.id] != nil }
+                var calendar = Calendar(identifier: .gregorian)
+                calendar.timeZone = IMInboxTime.chinaZone
+                return !calendar.isDate(parsedDate, inSameDayAs: previousDate)
+            }()
+            let rawDivider: String? = dayChanged
+                ? parsedDate.map { formatDayDivider(IMInboxTime.dividerText($0, now: now), locale: contentFilter.locale) }
+                : nil
+            let gapDivider = index == 0 ? nil : rawDivider
             let senderID = message.senderID ?? 0
             let isSystemOrTombstone = senderID <= 0 || !message.isPayloadVisible
 

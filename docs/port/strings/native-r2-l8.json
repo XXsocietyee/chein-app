@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account returns to normal use immediately after cancelling."
+            "value": "Your account returns to normal use as soon as you cancel."
           }
         },
         "zh-Hans": {
@@ -211,7 +211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit"
+            "value": "Submit appeal"
           }
         },
         "zh-Hans": {

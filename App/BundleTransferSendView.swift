@@ -45,7 +45,11 @@ import SwiftUI
     @ViewBuilder private var phaseBody: some View {
         switch model.phase {
         case .idle, .loadingPreview:
-            Section { progressRow("transfer.loading") }
+            Section {
+                CYSkeleton(variant: .formSection, labelText: text("transfer.loading"))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("bundleTransfer.loading")
+            }
         case .unavailable:
             Section { unavailable("arrow.triangle.2.circlepath", "transfer.unavailable", identifier: "bundleTransfer.unavailable") }
         case .ineligible:

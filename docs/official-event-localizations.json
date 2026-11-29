@@ -1333,7 +1333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rewards follow the event’s server-side rules. This page does not confirm fulfillment."
+            "value": "Rewards follow the event’s rules. This page doesn’t mean a reward has been given."
           }
         },
         "zh-Hans": {

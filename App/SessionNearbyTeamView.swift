@@ -44,7 +44,13 @@ import SwiftUI
             }
             .navigationDestination(isPresented: Binding(get: { destination != nil }, set: { if !$0 { destination = nil } })) {
                 if let destination, destinationOwner == session.teamViewIdentity { destinationView(destination) }
-                else { CYEmptyState(systemImage: "arrow.clockwise", "nearby.stale") }
+                else {
+                    // k60-states #407: the stale page offers its way back; 刷新 returns to the list, which re-reads for this account.
+                    CYStateLayout(kind: .generic, title: Text("nearby.stale"),
+                                  primary: (title: "nearby.refresh", action: { destination = nil; destinationOwner = nil }),
+                                  primaryIdentifier: "nearby.stale.refresh")
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
             .onChange(of: session.teamViewIdentity) { _, _ in destination = nil; destinationOwner = nil }
     }

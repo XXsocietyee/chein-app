@@ -69,7 +69,6 @@ struct PublishingField<Content: View>: View {
     let title: Text
     let content: Content
     var required = false
-    @Environment(\.locale) private var locale
     init(_ key: LocalizedStringKey, required: Bool = false, @ViewBuilder content: () -> Content) {
         title = Text(key); self.required = required; self.content = content()
     }
@@ -81,7 +80,7 @@ struct PublishingField<Content: View>: View {
             content
         } label: {
             title
-                .accessibilityLabel(title + Text(verbatim: required ? (locale.language.languageCode?.identifier == "zh" ? "，必填" : ", required") : ""))
+                .accessibilityLabel(required ? title + Text("publishing.field.requiredSuffix") : title)
         }
     }
 }

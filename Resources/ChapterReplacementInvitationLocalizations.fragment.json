@@ -347,7 +347,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replacement invitation read back as PENDING, application %lld."
+            "value": "Replacement invite sent and waiting for a reply (application %lld)."
           }
         },
         "zh-Hans": {

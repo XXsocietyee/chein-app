@@ -105,7 +105,7 @@ import SwiftUI
                         CYSkeleton(variant: .conversation, label: "club.discussion.loading")
                     case .failed:
                         CYSectionFailure {
-                            Text("club.community.loadError")
+                            Text("club.discussion.loadError")
                         } actions: {
                             Button("action.retry") { load(reader.page) }.accessibilityIdentifier("club.discussion.retry")
                         }
@@ -142,7 +142,6 @@ import SwiftUI
                             }
                         }
                     }
-                    Button("club.community.refresh") { load(reader.page) }.disabled(reader.phase == .loading)
                     Button("club.discussion.full") { trace("full"); if current { fullComments = true; trace("full-requested") } }
                         .accessibilityIdentifier("club.discussion.full.\(target.post.id)")
                 }.padding(.vertical, 8)

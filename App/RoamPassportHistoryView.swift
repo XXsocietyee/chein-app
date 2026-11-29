@@ -111,12 +111,14 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                                 guard model.isVisible, owner == RoamPassportHistoryOwner(reader), model.items.contains(item), selected == nil else { return }
                                 selected = .init(id: item.sessionID, owner: owner)
                             } label: {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(verbatim: "#" + item.sessionID).cyText(.cardTitle)
-                                    if let date = passportDate(item.timestamp) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
-                                    else { passportText("dateUnknown") }
-                                    HStack { Text(verbatim: item.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: item.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) })); Spacer(); Image(systemName: "chevron.forward") }
+                                // MP scene-roam-history RunCard for a server fact (`roam-passport-read.js` fact: no zone →
+                                // 城市漫游, dateCard, km / 探店 / 用时); never the raw session number.
+                                HStack(alignment: .center, spacing: CYSpacing.sm) {
+                                    RoamServerRunCard(fact: item)
+                                    Image(systemName: "chevron.forward").font(.footnote.weight(.semibold))
+                                        .foregroundStyle(CYColor.textTertiary).accessibilityHidden(true)
                                 }
+                                .contentShape(Rectangle())
                             }.accessibilityIdentifier("roam.serverHistory.record")
                         }
                         if model.busy { ProgressView { Text("roamSub.w208.history.loading") } }
@@ -277,5 +279,41 @@ private struct RoamPassportTrackView: View {
             }
         }.frame(height: 180).accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+    }
+}
+
+/// `scene-roam-history` RunCard body for a server-only passport fact: title, date line, then km / 探店 / 用时.
+/// Unknown values stay "—" (MP `formatDistance` / `formatDuration` read nothing that is not there).
+@MainActor struct RoamServerRunCard: View {
+    let fact: RoamPassportHistoryFact
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("roam.experience.cityWalk").cyText(.cardTitle).bold().foregroundStyle(CYColor.textPrimary).cyWrapText()
+            RoamRunCardDateLine(date: passportDate(fact.timestamp))
+            let statLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                : AnyLayout(HStackLayout(spacing: 0))
+            statLayout {
+                stat(distanceText, "roamSub.w208.history.km")
+                stat(fact.shops.map { String($0) } ?? "—", "roamSub.w208.history.shops")
+                stat(durationText, "roamSub.w208.history.duration")
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+    private var distanceText: String {
+        guard let km = fact.distanceKM else { return "—" }
+        return km.formatted(.number.precision(.fractionLength(0...2)))
+    }
+    private var durationText: String {
+        guard let seconds = fact.durationSeconds else { return "—" }
+        return String(format: "%02d:%02d", Int(seconds / 60), Int(seconds % 60))
+    }
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: value).font(.headline.monospacedDigit()).cyWrapText()
+            Text(label).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }

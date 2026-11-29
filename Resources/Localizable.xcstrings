@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A missing list row does not confirm deletion. Tap Check result to confirm the change went through."
+            "value": "A project missing from the list may not be deleted yet. Tap Check result to see if the change went through."
           }
         },
         "zh-Hans": {
@@ -11819,7 +11819,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replacement invitation read back as PENDING, application %lld."
+            "value": "Replacement invite sent and waiting for a reply (application %lld)."
           }
         },
         "zh-Hans": {
@@ -13905,7 +13905,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling"
+            "value": "Canceling"
           }
         },
         "zh-Hans": {
@@ -18249,13 +18249,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community member"
+            "value": "Chein player"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区用户"
+            "value": "城瘾玩家"
           }
         }
       }
@@ -18869,6 +18869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看完整评论"
+          }
+        }
+      }
+    },
+    "club.discussion.loadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论加载失败"
           }
         }
       }
@@ -32716,7 +32733,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling, the cash refund and points returned are tracked separately. Refunds follow the policy shown when you bought."
+            "value": "Canceling, the cash refund and returned points are tracked separately. Refunds follow the policy shown when you bought."
           }
         },
         "zh-Hans": {
@@ -37731,7 +37748,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Application accepted. Sign in again before checking or cancelling it."
+            "value": "Application accepted. Sign in again to check or cancel it."
           }
         },
         "zh-Hans": {
@@ -40094,7 +40111,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling an event"
+            "value": "Canceling an event"
           }
         },
         "zh-Hans": {
@@ -81329,6 +81346,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "进度已保存在本设备，不作为权威结果。"
+          }
+        }
+      }
+    },
+    "h5.receiptFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the install record. The game stays open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装记录没有读取成功，游戏仍可继续。"
           }
         }
       }
@@ -135218,7 +135252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending…"
+            "value": "Submitting…"
           }
         },
         "zh-Hans": {
@@ -142109,7 +142143,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After cancelling, this submission no longer takes part in the bounty."
+            "value": "After you cancel, this submission no longer takes part in the bounty."
           }
         },
         "zh-Hans": {
@@ -147896,7 +147930,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow an alert and sound on this device for the exact service time shown. No push token is sent. Delivery depends on iPhone settings. If the service changes while this app is closed, the reminder may be outdated; reopening the app checks the time again."
+            "value": "Your iPhone will show an alert with sound at the service time shown. The reminder stays on this device. Delivery depends on your iPhone settings. If the time changes while the app is closed, the reminder may be out of date; opening the app checks the time again."
           }
         },
         "zh-Hans": {
@@ -149672,7 +149706,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询范围"
+            "value": "搜索半径"
           }
         }
       }
@@ -151469,7 +151503,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This record is no longer held in memory. Go back and explicitly reload under the current account."
+            "value": "This record was cleared. Go back and load your records again."
           }
         },
         "zh-Hans": {
@@ -151486,7 +151520,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server returned no retained records for this account."
+            "value": "No NPC chats are saved for this account."
           }
         },
         "zh-Hans": {
@@ -151520,7 +151554,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned data could not be safely shown as this account’s records."
+            "value": "These records couldn’t be shown. Try again."
           }
         },
         "zh-Hans": {
@@ -151537,7 +151571,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not approve this read."
+            "value": "Couldn’t open your records. Try again later."
           }
         },
         "zh-Hans": {
@@ -151571,7 +151605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account, session, or read authorization changed. The old response was discarded."
+            "value": "Your account or sign-in changed, so these records were cleared. Load them again."
           }
         },
         "zh-Hans": {
@@ -151588,7 +151622,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned records exceed this viewer’s size limit. No partial result is shown."
+            "value": "There are too many records to show here."
           }
         },
         "zh-Hans": {
@@ -151622,7 +151656,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading NPC chat records is not currently independently approved for this account and service. Reload is unavailable."
+            "value": "NPC chat records can’t be viewed for this account right now."
           }
         },
         "zh-Hans": {
@@ -151656,7 +151690,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading all AI chats on your account…"
+            "value": "Loading your NPC chats…"
           }
         },
         "zh-Hans": {
@@ -151673,7 +151707,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No loaded questions or replies match this search."
+            "value": "No questions or replies match your search."
           }
         },
         "zh-Hans": {
@@ -151690,7 +151724,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No question text was returned."
+            "value": "No question text."
           }
         },
         "zh-Hans": {
@@ -151707,7 +151741,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No reply text was returned."
+            "value": "No reply text."
           }
         },
         "zh-Hans": {
@@ -151724,7 +151758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Policy returned by the server"
+            "value": "How long chats are kept"
           }
         },
         "zh-Hans": {
@@ -151741,7 +151775,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not return a retention-policy description."
+            "value": "No retention details are available."
           }
         },
         "zh-Hans": {
@@ -151775,7 +151809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Records returned"
+            "value": "Records"
           }
         },
         "zh-Hans": {
@@ -151843,7 +151877,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded NPC reply"
+            "value": "NPC reply"
           }
         },
         "zh-Hans": {
@@ -151860,7 +151894,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reported retention limit (days)"
+            "value": "Kept for (days)"
           }
         },
         "zh-Hans": {
@@ -151877,13 +151911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search loaded questions and replies"
+            "value": "Search questions and replies"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检索已读取的问题和回复"
+            "value": "搜索问题和回复"
           }
         }
       }
@@ -151911,7 +151945,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shown exactly as returned. A missing time zone or numeric timestamp unit is not inferred."
+            "value": "Times are shown as recorded."
           }
         },
         "zh-Hans": {
@@ -151928,7 +151962,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time value was returned."
+            "value": "No time recorded."
           }
         },
         "zh-Hans": {
@@ -157564,7 +157598,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rewards follow the event’s server-side rules. This page does not confirm fulfillment."
+            "value": "Rewards follow the event’s rules. This page doesn’t mean a reward has been given."
           }
         },
         "zh-Hans": {
@@ -162110,7 +162144,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision."
+            "value": "Canceling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision."
           }
         },
         "zh-Hans": {
@@ -218179,7 +218213,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People have paid to join, so refunds come first before it can be cancelled."
+            "value": "People have paid to join, so refund them before you cancel it."
           }
         },
         "zh-Hans": {
@@ -264349,6 +264383,23 @@
         }
       }
     },
+    "publishing.field.requiredSuffix": {
+      "comment": "VoiceOver suffix after a required publish form field label.",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", required"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "，必填"
+          }
+        }
+      }
+    },
     "templateAuthor.receipt.note": {
       "localizations": {
         "en": {
@@ -294244,7 +294295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirming submits it for publishing; cancelling does not publish it"
+            "value": "Confirming submits it for publishing; canceling does not publish it"
           }
         },
         "zh-Hans": {
@@ -303926,7 +303977,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share QR Code"
+            "value": "Share QR code"
           }
         },
         "zh-Hans": {
@@ -304555,7 +304606,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Prologue"
+            "value": "Add prologue"
           }
         },
         "zh-Hans": {
@@ -320997,7 +321048,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在搜索地图中查找"
+            "value": "在地图上搜索"
           }
         }
       }
@@ -329089,7 +329140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索失败,请重试"
+            "value": "搜索失败，请重试"
           }
         }
       }
@@ -329302,7 +329353,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account returns to normal use immediately after cancelling."
+            "value": "Your account returns to normal use as soon as you cancel."
           }
         },
         "zh-Hans": {
@@ -329506,7 +329557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit"
+            "value": "Submit appeal"
           }
         },
         "zh-Hans": {
@@ -344540,7 +344591,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The meet-up is already confirmed. Cancelling won't confirm it again."
+            "value": "The meet-up is already confirmed. Canceling won't confirm it again."
           }
         },
         "zh-Hans": {
@@ -365822,7 +365873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Ending"
+            "value": "Add ending"
           }
         },
         "zh-Hans": {
@@ -377859,6 +377910,533 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录后继续，这张码会带你开始游玩。"
+          }
+        }
+      }
+    },
+    "activity.topicRoute.view": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View route"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看路线"
+          }
+        }
+      }
+    },
+    "activity.people.shopRole": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel event & refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消活动并退款"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host management"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办管理"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.footerPaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling issues a full refund to all unredeemed paid attendees and unlists the event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消后将给所有未核销的已付款玩家原路全额退款，活动同时下架。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.footerUnpaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelling unlists the event and notifies registered attendees."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消后活动将下架，已报名玩家会收到取消通知。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.blockedFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cannot cancel right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前无法取消"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.blockedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event can't be canceled right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不能取消这场活动"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.recheck": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新检查"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.countUnknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not verify paid attendee count. Please try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法确认已付款人数，请稍后再试"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.countUnknownDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查网络后重新检查"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.cancelledTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已取消"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.cancelledNotice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full refund submitted; arrival depends on payment provider notification"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交全额退款，到账时间以微信通知为准"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this event and refund?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消这场活动并退款?"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertKeep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再想想"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.alertConfirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel and refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消并退款"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名活动"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.summaryUnpaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event will be unlisted. This can't be undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动将下架，不可撤销。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.notifyAttendees": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registered attendees will be notified of the cancellation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已报名玩家将收到取消通知"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.refundOriginal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid orders will be refunded in full to the original payment method"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已支付订单将原路全额退回"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.unlistedFinal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event will be unlisted and cannot be restored"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动下架后不可恢复"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.consequencesHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Consequences"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作影响"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter cancellation reason (shown to registered attendees)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写取消原因（会展示给已报名用户）"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消原因"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.submitFailedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't cancel the event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动取消失败"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonTooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation reason cannot exceed 100 characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消原因不超过 100 字"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.reasonRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Please enter a cancellation reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写取消原因"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.confirmButton": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm cancel & refund"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认取消并退款"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.prime.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on location to find stories near you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启定位，发现身边的故事"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.prime.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, places and teams near you appear on the map."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近的活动、地点和队伍会显示在地图上。"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location is only used to match places nearby."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置只用于匹配附近的地点。"
           }
         }
       }

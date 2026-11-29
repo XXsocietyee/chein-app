@@ -18,15 +18,23 @@ enum EditorSheetLeading: Sendable {
 private struct EditorSheetNavigationTitle: View {
     let title: Text
     let eyebrow: Text?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    // a11y-dt r3 run 87: the principal slot has the bar's fixed height, so eyebrow + a two-line title was clipped
+    // top and bottom at AX sizes. Capped like the system inline title, one line each at accessibility sizes;
+    // long-press shows the Large Content Viewer, VoiceOver reads eyebrow and title as one header.
     var body: some View {
         VStack(spacing: 0) {
             if let eyebrow {
                 eyebrow.font(.caption).foregroundStyle(.secondary)
             }
-            title.font(.headline).accessibilityAddTraits(.isHeader)
+            title.font(.headline)
         }
         .multilineTextAlignment(.center)
-        .lineLimit(2)
+        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        .accessibilityShowsLargeContentViewer()
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
     }
 }
 

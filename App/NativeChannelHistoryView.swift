@@ -169,6 +169,11 @@ import SwiftUI
                             .foregroundStyle(.secondary)
                     }
                 }
+                // a11y-dt r3 run 87: two lines in the fixed-height principal slot clipped at AX sizes; capped like
+                // the system inline title, one line each, Large Content Viewer on long-press.
+                .lineLimit(1)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }

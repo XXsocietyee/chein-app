@@ -108,11 +108,8 @@ import SwiftUI
                 tone: .danger
             )
         case .loginRequired:
-            Cloud03Note(
-                text: text("bundle.appeal.signIn"),
-                symbol: "person.crop.circle.badge.exclamationmark",
-                tone: .warning
-            )
+            // k60-states #413 / F21: the shared signed-out state with 登录 (sheet over this page, else the 我的 tab).
+            CYSignInRequiredState(identifier: "bundleAppeal.signIn", title: text("bundle.appeal.signIn"))
         case .storageFailed:
             Cloud03Note(
                 text: text("bundle.appeal.storageFailed"),
