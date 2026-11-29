@@ -24,3 +24,15 @@ Gates before push: `check_design_consistency.py` pass, `check_a11y_lint.py` pass
 ## Run 2 (11-29)
 
 No newer failure list: `docs/release/core-test-failures-1129.md` is still the 04:03 UTC run, and run 1 closed all 31 of its cases. Merged `origin/ui/combined-r7` (`452279df3`). Since run 1 it changes nothing in `Core/`. It only adds 16 new `Tests/CoreTests/K60*` files from the k60-contracts lane. I checked those files by hand for the four compile traps in the brief (03:10 UTC section) and found none: no `await` inside an `XCTAssert`/`XCTUnwrap` call, no `hash`/`description`/`name` properties, every `OperationEndpointApproval(...)` is called with `try` inside a throwing function, and no `[Any]` equality. Whether they pass needs the next Mac run. No test or production edits this run.
+
+## Run 3 (11-29)
+
+The failure list is still the 04:03 UTC run. The coordinator added one note since run 2 (`0b449b080`): they decided that `/api/compliance/usage-records` going `.liveInProduction` in 5f15cb741 was deliberate, and they updated the three privacy tests on `ui/combined-r7` so the page shows the history. ('—' for unknown and '0' for a literal zero; money switches are still asserted off.) That contradicts my run-1 fix, which marked the route `.missing`. After merging, this branch had the coordinator's tests against my `.missing` code, so all three would fail again.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| PrivacyProtectionPageModelTests (3: DeviceGrantWithoutAServerRow, UnknownEventIsNotZero, MoneyWritesAndUsageRecordRouteStayOff) | coordinator decision `0b449b080`: usage-records is live on purpose (5f15cb741) | run-1 route change reverted to the `ui/combined-r7` version, and the contract check `test_pages_privacy_index_page_ready.py` too (it pins `.liveInProduction` again). Tests are the coordinator's. The privacy tests still assert money, payout, withdrawal and virtual goods off, and that unknown never reads as 0 | `Core/ChinaReviewedRouteCapability.swift`, `Tests/ContractChecks/test_pages_privacy_index_page_ready.py` |
+
+Open for the owner/backend: `Tests/ContractChecks/fixtures/backend_route_status.csv` still lists usage-records as NO-BACKEND. If the deployed backend really doesn't serve it, the history read fails and shows the unknown state ('—'), not a false 0.
+
+This branch's other run-1 fixes still hold and don't overlap the coordinator's: PlayModeLifecycle (free GPS arrival needs a story lock), PublicPlayTemplateReadRoute (multipart `\r\n` Character drop), SignedInContentDetail (2, stale), MerchantOfferWithdrawal (fixture realpath). `ui/combined-r7` doesn't have them yet.
