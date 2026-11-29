@@ -492,6 +492,22 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 主题详情 · 我的游玩记录 signed out (`TopicThemeRecordsView`, pushed from the 我的游玩记录 row on topic detail, shown to guests too) — code read, no sweep fixture (level B) | `utils/theme-records.js` reads `api/play/theme/history` with the login flag (`req(…, true)`), so a guest goes to the global 登录; `401/403` are not read failures (`themeRecordsReadFailure` false) | a guest got `APIError.unauthorized` → `ContentUnavailableView` 游玩记录暂未加载，请稍后重试 + 重新加载, a retry loop that can never succeed (the entry row comment claimed the page handled sign-in) | `ContentUnavailableView` 登录后查看游玩记录 / “Sign in to see your play records” (id `topic.records.signedOut`) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `topic.records.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `.task(id: reader.scope)` reloads the list after sign-in. Other failures keep the MP failure copy + 重新加载 |
 
+## Run 11-29 ~06:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half, no overlap). Scans this run: signed-out `ContentUnavailableView` / text rows with no action, and failure states with no retry. Hits that were already fine: settings 401 row (a `Button` in `SettingsView`; `ProfileSettingsProfileEntry` has no callers), club lead progress (retry row below), square detail (重试). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 编辑资料 first read failed (`ProfileEditView`, pushed from 我的 / `pages/gerenziliao`) — code read, fixture `e4-profile-edit` shows the loaded form (level B) | `pages/gerenziliao/gerenziliao.wxml:11-13` `cy-state-shell` title loadError · sub · primary 重新加载 | `ContentUnavailableView` 资料暂时不可用 with no action; the 重新加载 was a separate full-width form button further down | `.borderedProminent` `.controlSize(.large)` 重新加载 (`profile.edit.reload`, id `profile.edit.loadRetry`) inside the state; the form-bottom reload is hidden while the first read has failed (`firstReadFailed`) and returns once a snapshot exists. Both go through one `reloadTapped()` → `requestReload()` (the reload-discard contract still sees one entry) |
+
+## Run 11-29 ~11:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 05:54, no overlap). Scan this run: unavailable / denied `ContentUnavailableView`s whose catalog copy is developer text (OWNER GOAL P1: no internal text visible in Release). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 共同方案 unavailable / empty (`PlaySharedPlanLifecycleEntry`, pushed from the play results list when the run has an activity scope; its 题组 host `PlaySharedPlanR5HostEntry`; empty list in `PlaySharedPlanLifecycleView`) — code read, no sweep fixture (level C) | MP global cy-empty: a short reason in player words, system back leaves | the description read 需要当前活动原 PLAYER 读取、回执与安全恢复配置；公共地图和工作人员权限不能代替。 / “Requires the current event's original PLAYER read, receipt and safe-recovery configuration…” in **both** languages whenever the Release composition does not admit the play reads (the link stays visible); the 题组 state said 需要有效的方案票据、读取权限和可恢复的本机存储; the empty list said 当前原视图没有共同方案 / “The current original view has no shared plan.” | catalog values only (`Resources/Localizable.xcstrings`, keys unchanged, no Swift change): 这场活动的共同方案还没有开放，稍后再来看看。 / “This event’s shared plan isn’t open yet. Check back later.”; 题组还没有准备好，请返回共同方案后再试。 / “This question set isn’t ready yet. Go back to the shared plan and try again.”; 这场活动还没有共同方案。 / “This event doesn’t have a shared plan yet.” |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
@@ -517,6 +533,8 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 
 - **mp-roam (live roam finish, run 11-28 15:40):** MP `pages/roam/index.wxml:926-935` finish errors — `settleErr` cy-error 探索记录尚未确认，暂未结束 / 漫游结果需要确认 · 结果未保存，请重试 · 确认漫游结果 / 重新提交, and `eventErr` 活动进度还没确认 / 这次没能计入活动进度 · 重新上报 — have no native string; the native finish only shows `roam.experience.settlementIncomplete` as a chip (`App/RoamRecoveryView.swift:39`). Not taken here: live roam is with `fix/1128b-maps` / mp-roam.
 - **mp-activity (registration sheet, run 11-28 15:40):** MP `pages/activity/baoming/baoming.wxml:317` submit failure cy-inline-error 这次报名还没完成 · submitError · 重新提交 (暂不可报名 for a quote refusal) has no native string. Not taken here: `RegistrationSheetView` is under `fix/1128-cn-pay` / mp-activity and is compile-time sensitive.
+
+- **mp-journey (共同方案 · 题组, `App/PlaySharedPlanR5HostView.swift`):** the loaded 题组 page still shows internal wording as player copy (原服务器骰点, 原身份或回执合同尚未确认，不能提交检定, 只重放已保存的原请求与原编号…, 重试同一原请求). mp-states only rewrote the unavailable state; the play copy and whether the 共同方案 link should hide when `playSharedPlanLifecycle` returns nil (Release) belong to the journey lane.
 
 ## Gates
 
