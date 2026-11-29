@@ -85,6 +85,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
     let access: any SquareGovernanceAccess
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var phase: Phase = .loading
     @State private var snapshot: SquareGovernanceSnapshot?
     @State private var pages = 1
@@ -250,13 +251,17 @@ struct PostGovernanceRow: Identifiable, Equatable {
                     .onChange(of: reason) { _, value in if value.count > Self.reasonMax { reason = String(value.prefix(Self.reasonMax)) } }
                     .submitLabel(.done)
                     .accessibilityIdentifier("settings.postGov.reason")
-                HStack {
+                // a11y-dt: count, 取消 and 提交 stack at accessibility sizes so 提交 never wraps inside its capsule.
+                let actionLayout = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+                actionLayout {
                     // MP pg-count: {{reason.length}}/{{reasonMax}} under the textarea.
                     Text(verbatim: "\(reason.count)/\(Self.reasonMax)")
                         .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                         .accessibilityLabel(Text("a11y.value.characters \(Int(reason.count)) \(Int(Self.reasonMax))"))
                         .accessibilityIdentifier("settings.postGov.count")
-                    Spacer()
+                    if !typeSize.isAccessibilitySize { Spacer() }
                     Button("action.cancel") { editingID = nil; reason = "" }.buttonStyle(.borderless).disabled(submitting)
                         .accessibilityIdentifier("settings.postGov.cancel")
                     Button { Task { await submit(action) } } label: {
