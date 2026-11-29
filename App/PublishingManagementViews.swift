@@ -216,8 +216,7 @@ import SwiftUI
                 case .unconfigured: Text("publishModes.offlineNotice")
                 case .loading:
                     // mp-states-b r3: the status read says what it is reading (P10), never a silent spinner.
-                    ProgressView { Text("publishModes.identityLoading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .formSection, label: "publishModes.identityLoading") // P42, same words
                         .accessibilityIdentifier("publishModes.identity.loading").listRowBackground(Color.clear)
                 case .failed:
                     // mp-states-b r3 (MP cy-error load-failure · 重试): one titled state with a retry, not a "list" sentence.
