@@ -895,6 +895,17 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For mp-nav / core-green: `InboundLinkCatalogTests.swift:79` and `Core/InboundLinkCatalogPages.swift:260` use `shareToken=tok`, but `MiniProgramPageLink` accepts only an opaque 32-hex token (RSESS-1, `:320`), so the decision is "no navigation". Use a 32-hex sample token in both places. Not edited here (route table is mp-nav's).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (78) — merge `ui/combined-r7` (9 commits; one test conflict); P52 lobby join rows
+
+- Merged `origin/ui/combined-r7`: conflict in `Tests/CoreTests/RoamOfficialTasksTests.swift` (both sides fixed the D-73 pin the same way; kept this lane's version, which also asserts the empty 我的). Brief unchanged for mp-roam since 00:55; OWNER GOAL order applied. Sweep 8b103a0d8 `mp-roam/sheet-en.jpg` re-read: map home + Start roaming peek, stamp album, City sticker dates, official routes all correct; no P0/P1 seen. Both roam entries in `core-test-failures-1129.md` are closed (official-tasks pin: continue 77; share-link route: coordinator 04:27).
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby rows (`本场招募`: name · 队长 · n/max · 已加入 → 进入队伍 / 申请加入) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` `row` | P52 (join rows): the row was a `LabeledContent` whose trailing value 申请加入 / "Apply to join" competed for width with the name and the leader · members line, so long English names and leader names wrapped word by word at 375 pt and AX sizes | row = text column (name `.body` 2 lines · leader `·` n/max `.subheadline` secondary on one line, the count keeps priority · 已加入 label) taking all remaining width + a compact `.fixedSize()` trailing action (`.subheadline` semibold tint); at accessibility sizes the action moves under the text (`AnyLayout` V/H, same pattern as `ParticipationDetailHeader`). MP fields, order, destinations, identifiers and VoiceOver combine unchanged; no new strings. | B · Crafted / no fixture shot |
+
+- Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag (compiled pass); P1-22 (owner value). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
