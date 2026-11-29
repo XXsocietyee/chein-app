@@ -334,9 +334,17 @@ import QuestifyCore
     }
 
     private func codeImage(_ raw: String) -> some View {
-        AsyncImage(url: URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }) { image in
-            image.resizable().scaledToFit()
-        } placeholder: { ProgressView() }
+        // mp-states r3: a missing or failed code image shows the qrcode glyph, never an endless spinner.
+        let url = URL(string: raw).flatMap { $0.scheme == "https" ? $0 : nil }
+        return AsyncImage(url: url) { phase in
+            if let image = phase.image {
+                image.resizable().scaledToFit()
+            } else if url == nil || phase.error != nil {
+                Image(systemName: "qrcode").font(.largeTitle).imageScale(.large).foregroundStyle(.tertiary)
+            } else {
+                ProgressView()
+            }
+        }
         .frame(maxWidth: 220, maxHeight: 220).frame(maxWidth: .infinity)
         .accessibilityLabel(Text("creatorEditor.share.image", tableName: "CreatorEditorUI"))
     }
