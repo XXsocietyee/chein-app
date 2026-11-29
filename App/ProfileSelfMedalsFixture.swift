@@ -25,6 +25,18 @@ import Observation
     var reads = 0
     var scenario: String
     init(_ scenario:String="content") { self.scenario=scenario }
+    /// The design sweep shows the same three badges as 我的 and the badge wall (`d2-me`, `e5b-badge-wall`), so the counts agree.
+    var sweepBadges = false
+    static func sweepRows() throws -> [ProfileMedal] {
+        let owl: String = iaFixtureText("Night Owl", "夜猫子")
+        let stamp: String = iaFixtureText("First Stamp", "第一枚印章")
+        let market: String = iaFixtureText("Market Regular", "菜场常客")
+        let a: String = "{\"badgeCode\":\"NIGHT_OWL\",\"medalName\":\"\(owl)\",\"getTime\":\"2026-10-01\",\"kind\":\"achievement\"}"
+        let b: String = "{\"badgeCode\":\"FIRST_STAMP\",\"medalName\":\"\(stamp)\",\"getTime\":\"2026-09-12\",\"kind\":\"achievement\"}"
+        let c: String = "{\"badgeCode\":\"MARKET_REGULAR\",\"medalName\":\"\(market)\",\"getTime\":\"2026-08-03\",\"kind\":\"achievement\"}"
+        let json: String = "[" + a + "," + b + "," + c + "]"
+        return try JSONDecoder().decode([ProfileMedal].self,from:Data(json.utf8))
+    }
     static func rows() throws -> [ProfileMedal] {
         let city: String = iaFixtureText("Hangzhou city medal", "杭州城市勋章")
         let walker: String = iaFixtureText("City walker", "城市漫步者")
@@ -39,7 +51,7 @@ import Observation
         if scenario == "partial",count == 1 { return .init(identities:[],medals:nil) }
         let empty=scenario == "empty" || (scenario == "emptyRefresh" && count >= 2)
         let medals: [ProfileMedal]
-        if empty { medals = [] } else { medals = try Self.rows() }
+        if empty { medals = [] } else if sweepBadges { medals = try Self.sweepRows() } else { medals = try Self.rows() }
         return .init(identities:[],medals:medals)
     }
     func profileOrders() async throws -> [ProfileOrder] { [] }
@@ -61,6 +73,7 @@ import Observation
         let social=ProfileSelfMedalsFixturePublicReader(),reader=ProfileSelfMedalsFixtureReader(scenario)
         // The design sweep is an online player screen: no offline banner (UI tests keep the offline example).
         social.isOfflineExample=showsTestControls
+        reader.sweepBadges = !showsTestControls
         if scenario == "guest" { social.identity = .init(accountID:nil,epoch:1);reader.identity=nil }
         self.social=social;self.reader=reader;memberID=scenario == "other" ? 92 : 81
     }

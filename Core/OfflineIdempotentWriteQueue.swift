@@ -64,9 +64,18 @@ public enum BackendIdempotentWriteRouteCatalog {
 
     /// True when `request` targets a money/cash-sensitive route OR carries paid checkout parameters
     /// (for example `/api/registration/create` with `payChannel` or a positive payment amount).
+    /// The route part of a request path: production serves the API under `/prod-api/`, so match from the first
+    /// `/api/` segment (core-green 11-29: production money writes were refused only as "not idempotent", and no
+    /// production write could match its idempotency rule).
+    public static func apiRoutePath(_ urlPath: String) -> String {
+        let path = ChinaReviewedRouteCapability.literalKey(urlPath)
+        guard !path.hasPrefix("/api/"), let range = path.range(of: "/api/") else { return path }
+        return String(path[range.lowerBound...])
+    }
+
     public static func isMoneyOrCashSensitiveRequest(_ request: URLRequest) -> Bool {
         guard let url = request.url else { return false }
-        let path = ChinaReviewedRouteCapability.normalized(url.path)
+        let path = ChinaReviewedRouteCapability.normalized(apiRoutePath(url.path))
         if isMoneyOrCashSensitiveWrite(path) { return true }
         if path == "/api/registration/create",
            let body = request.httpBody, !body.isEmpty,
@@ -320,7 +329,7 @@ public final class OfflineIdempotentWriteQueue {
         explicitKey: String? = nil
     ) throws -> (request: URLRequest, key: String, spec: IdempotentWriteRouteSpec) {
         guard let url = request.url else { throw OfflineWriteQueueError.invalidRequest }
-        let path = ChinaReviewedRouteCapability.normalized(url.path)
+        let path = ChinaReviewedRouteCapability.normalized(BackendIdempotentWriteRouteCatalog.apiRoutePath(url.path))
         let method = (request.httpMethod ?? "POST").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
 
         if BackendIdempotentWriteRouteCatalog.isMoneyOrCashSensitiveRequest(request) {

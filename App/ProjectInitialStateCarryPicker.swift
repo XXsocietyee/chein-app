@@ -43,12 +43,11 @@ import QuestifyCore
                     }
                 } else if store.state == .failed {
                     Section {
-                        Label { Text("projectInitialState.picker.loadFailed", tableName: "ProjectInitialState") } icon: {
-                            Image(systemName: "exclamationmark.circle")
+                        CYSectionFailure {
+                            Text("projectInitialState.picker.loadFailed", tableName: "ProjectInitialState")
+                        } actions: {
+                            Button { Task { await store.load() } } label: { Text("action.retry") }
                         }
-                        .foregroundStyle(CYColor.dangerText)
-                        Button { Task { await store.load() } } label: { Text("action.retry") }
-                            .buttonStyle(.borderless)
                     }
                 }
                 ForEach(Self.kinds) { kind in

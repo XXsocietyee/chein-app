@@ -527,18 +527,19 @@ import SwiftUI
         if pagination.isLoading {
             ProgressView("mapPagination.loading").accessibilityIdentifier("mapPagination.loading")
         } else if let failure = pagination.failure {
-            VStack(alignment: .leading, spacing: 8) {
-                Label(LocalizedStringKey(failure == .unauthorized ? "searchMap.partialSignIn" : "mapPagination.failed"), systemImage: "exclamationmark.circle")
-                Text("mapPagination.retained").font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            // ds-consistency r3 run 70: kit section failure; "rows kept" is its detail line.
+            CYSectionFailure(detail: Text("mapPagination.retained")) {
+                Text(LocalizedStringKey(failure == .unauthorized ? "searchMap.partialSignIn" : "mapPagination.failed"))
+            } actions: {
                 if failure == .unauthorized, let onSignIn {
-                    Button("searchMap.signIn", action: onSignIn).frame(minHeight: 44)
+                    Button("searchMap.signIn", action: onSignIn)
                 } else {
-                    Button("mapPagination.retry") { startLoadMore() }.frame(minHeight: 44)
+                    Button("mapPagination.retry") { startLoadMore() }
                         .disabled(refresh.isLoading)
                         .accessibilityIdentifier("mapPagination.retry")
                 }
-            }.accessibilityIdentifier("mapPagination.failure")
+            }
+            .accessibilityIdentifier("mapPagination.failure")
         } else if pagination.nextPage != nil {
             // ADA §3 paging: the MP onReachBottom; startLoadMore() guards loading / refresh / configuration itself.
             CYLoadMoreRow("mapPagination.more") { startLoadMore() }

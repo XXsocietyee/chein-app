@@ -49245,6 +49245,7 @@
 				"933AD57564F3676A9676415D",
 				"A8C40F602FEF456437892032",
 				"1B7C150D2B71A8D73F2D7F12",
+				"D7BF3021926E81B5AEDBC2E4",
 				"8799BD340D529DBF1E8867FE",
 				"FCAC0D0DCB4A5234964AAD64",
 				"DA825A0310838251ECC1E296",
@@ -55160,6 +55161,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "1B7C150D2B71A8D73F2D7F12";
 		};
+		"D7BF3021926E81B5AEDBC2E4" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "text.xml";
+			"path" = "LiveActivityWidget/PrivacyInfo.xcprivacy";
+			"sourceTree" = "<group>";
+		};
+		"1B3D83E4E63644ED61D9587D" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D7BF3021926E81B5AEDBC2E4";
+		};
 		"029FCDCCF45A86B16DBF01E4" = {
 			"isa" = "PBXFileReference";
 			"explicitFileType" = "wrapper.app-extension";
@@ -55242,6 +55253,7 @@
 			"buildActionMask" = 2147483647;
 			"files" = (
 				"189E9BF37EFE8A0A72354877",
+				"1B3D83E4E63644ED61D9587D",
 			);
 			"runOnlyForDeploymentPostprocessing" = 0;
 		};

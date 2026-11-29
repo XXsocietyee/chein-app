@@ -21,11 +21,34 @@ struct ClubTabTagLine: View {
     // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
     // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        Self.tagText(pieces: Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale))
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
+        let all = Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale)
+        let first = all.filter { $0.symbol == nil || $0.symbol == "star" }
+        let second = all.filter { $0.symbol != nil && $0.symbol != "star" }
+        // Sweep 8b103a0d8 en-d4-directory: one wrapping Text broke after a separator ("L2 Steady · Fixture type ·" /
+        // "Free to join"). The line now picks whole lines: everything on one line, else level + tags over
+        // free-to-join + topics, else one tag per line, so a " · " never ends a line.
+        return ViewThatFits(in: .horizontal) {
+            Self.tagText(pieces: all)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Self.tagText(pieces: first)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Self.tagText(pieces: second)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(all.indices), id: \.self) { index in
+                    Self.tagText(pieces: [all[index]])
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.leading)
     }
 
     private struct Piece {

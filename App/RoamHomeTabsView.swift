@@ -156,13 +156,12 @@ struct RoamHomeTabPicker: View {
                 CYSkeleton(variant: .row, label: "roam.nearbyEvents.teamsLoading")
                     .accessibilityIdentifier("roam.home.peek.teamsLoading")
             } else if !showsCityTab, model.visibleTeamState(reader: reader) == .failed {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label { Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        .cyText(.meta).foregroundStyle(.secondary)
-                    Button("action.retry", action: refresh).frame(minHeight: 44)
-
+                CYSectionFailure {
+                    Text("roam.nearbyEvents.teamsFailed", tableName: "RoamNearbyEvents")
+                } actions: {
+                    Button("action.retry", action: refresh)
                         .accessibilityIdentifier("roam.home.peek.teamsRetry")
-                }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.home.peek.teamsFailed")
+                }.accessibilityIdentifier("roam.home.peek.teamsFailed")
             }
         }
         .task(id: reader.readKey) { await load() }

@@ -192,9 +192,18 @@ import SwiftUI
                 if OfficialPublishedPresentation.nonBlank(event.category) != nil { city + Text(verbatim: " · ") + Text(LocalizedStringKey(event.categoryKey)) }
                 else { city }
             }.font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(publishedEventSourceSpoken(event))
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
+    }
+    /// VoiceOver for the source sub line: a missing city is spoken "Unknown" / "未知", not "dash".
+    private func publishedEventSourceSpoken(_ event: OfficialEvent) -> Text {
+        let city: Text
+        if let name = OfficialPublishedPresentation.nonBlank(event.city) { city = Text(verbatim: name) }
+        else { city = Text("growth.unknownValue") }
+        if OfficialPublishedPresentation.nonBlank(event.category) == nil { return city }
+        return city + Text(verbatim: ", ") + Text(LocalizedStringKey(event.categoryKey))
     }
     /// MP om-row: a headline title and its status badge on one row; stacked when a long title or English copy
     /// doesn't fit.
