@@ -756,20 +756,31 @@ import SwiftUI
 }
 @MainActor struct PublisherXPBudgetSection: View {
     let topicID: Int; let client: PublisherLifecycleHTTP
-    @State private var budget: PublisherXPBudget?; @State private var message = ""
+    @State private var budget: PublisherXPBudget?; @State private var failed = false; @State private var attempt = 0
     @Environment(\.locale) private var locale
     private var zh: Bool { locale.language.languageCode?.identifier == "zh" }
     var body: some View {
-        Section("XP") {
+        Section {
             if let budget {
-                Text("\(budget.totalXP.map(String.init) ?? "—") / \(budget.budget.map(String.init) ?? "—")")
-                Text(zh ? "通关奖励：\(budget.remain.map(String.init) ?? "—")" : "Completion reward: \(budget.remain.map(String.init) ?? "—")")
-                Text(budget.over.map { $0 ? (zh ? "服务器：超预算" : "Server: over budget") : (zh ? "服务器：未超预算" : "Server: within budget") } ?? (zh ? "预算状态未知" : "Budget status unknown"))
-                ForEach(budget.nodes) { node in Text("\(node.name ?? "#\(node.id)"): \(node.xp.map(String.init) ?? "—")") }
+                Text(verbatim: "\(budget.totalXP.map(String.init) ?? "—") / \(budget.budget.map(String.init) ?? "—")")
+                Text(verbatim: zh ? "通关奖励：\(budget.remain.map(String.init) ?? "—")" : "Completion reward: \(budget.remain.map(String.init) ?? "—")")
+                Text(verbatim: budget.over.map { $0 ? (zh ? "超出经验预算" : "Over the XP budget") : (zh ? "未超出经验预算" : "Within the XP budget") } ?? (zh ? "预算状态未知" : "Budget status unknown"))
+                ForEach(budget.nodes) { node in Text(verbatim: "\(node.name ?? "#\(node.id)"): \(node.xp.map(String.init) ?? "—")") }
+            } else if failed {
+                Text(verbatim: zh ? "经验值暂时读不到。" : "Couldn't load XP.").foregroundStyle(.secondary)
+                Button { failed = false; attempt += 1 } label: { Text(verbatim: zh ? "重试" : "Try again") }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("publisher.xpBudget.retry")
+            } else {
+                Text(verbatim: zh ? "正在读取经验值…" : "Loading XP…").foregroundStyle(.secondary)
             }
-            Text(message)
-        }.accessibilityIdentifier("publisher.xpBudget")
-        .task(id: topicID) { do { budget = try await client.budget(topicID: topicID) } catch { message = PublisherLifecycleCopy.error(error, zh: zh) } }
+        } header: {
+            Text(verbatim: zh ? "经验值" : "XP")
+        }
+        .accessibilityIdentifier("publisher.xpBudget")
+        .task(id: [topicID, attempt]) {
+            do { budget = try await client.budget(topicID: topicID); failed = false } catch { budget = nil; failed = true }
+        }
     }
 }
 enum PublisherLifecycleCopy {
