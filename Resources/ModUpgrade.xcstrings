@@ -736,6 +736,390 @@
           }
         }
       }
+    },
+    "modUpgrade.recovery.link": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check the last upgrade"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看上次升级结果"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last upgrade result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次升级结果"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't show the last upgrade right now. Reopen it, or sign in and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法查看上次升级结果。请重新打开，或登录后重试。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.reopen": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.sourceNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This shows your last upgrade choice and its result. Nothing is upgraded again, and your current version stays as it is."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里只显示上次升级的选择和结果，不会再次升级，也不会改动你现有的版本。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.sourceHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version before the upgrade"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级前的版本"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.noRequest": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This choice was never submitted as an upgrade."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次选择还没有提交升级。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.choiceNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the comparison you confirmed at the time. It doesn't reflect your current entitlements."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是你当时确认的版本对比，仅供参考，不代表当前权益。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.choiceHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your upgrade choice · may not be installed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的升级选择 · 未必已安装"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.noChoice": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "There's no earlier upgrade on this device. Installed versions are listed in the license's install history."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备上没有上次升级的记录。已安装的版本可以在许可的安装记录里查看。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.receiptNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An install record doesn't grant new versions or publishing rights."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装记录不会带来新的版本或发布权限。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.failedNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This upgrade didn't finish. Your previous version is unchanged."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次升级没有完成，原来的版本保持不变。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.installedNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The upgrade created a private draft of the new version. Your earlier draft and published content stay as they are."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级生成了新版本的私有草稿，原来的草稿和已发布内容保持不变。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.viewContent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View upgrade content"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看升级内容"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.resultHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级结果"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.previewNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is a preview before installing. Nothing has been installed or published yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是安装前的预览，还没有安装或发布。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.previewHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview before install"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装前预览"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.draftNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is the draft as it is now. The author may have changed it since."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是草稿现在的配置，作者之后可能修改过。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.rules": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前规则"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.draftHeader": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前草稿"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.contentUnavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the preview or draft. You may no longer have access. The last upgrade result is kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法读取预览或草稿，可能已没有查看权限。上次的升级结果仍然保留。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.unknown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't confirm the result of this upgrade. Your choice is kept, so refresh in a moment."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法确认这次升级的结果。你的选择已保留，请稍后刷新。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.storageUnavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the upgrade record on this device. Nothing was deleted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取这台设备上的升级记录，记录没有被删除。"
+          }
+        }
+      }
+    },
+    "modUpgrade.recovery.refresh": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新结果"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

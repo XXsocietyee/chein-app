@@ -400,6 +400,202 @@ Slice notes:
 - No money route. No Core model change: every field in the fixtures decodes.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 and 12:40 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality, and `try` on every `APIConfiguration(...)`, `OperationEndpointApproval(...)` and throwing helper. Every Core symbol was grepped for its signature (`NativeChannelRoleFlow`, `NativeChannelAppealFlow`, `NativeChannelAuditFlow`, `NativeChannelCheckinFlow/Service`, `NativeChannelMessageService.mutate`, `NativeChannelAttachmentPreviewFlow`, `NativeWebhookHTTPService`, `NativeWebhookRuntimeScopeProvider`).
 
-## Next slices (not done yet)
+## Slice 13 (11-29): guild channels, onboarding, private home; mod-* closed out; merchant inventory: 5 pinned + 3 not pinnable + 172 deferred-merchant
 
-Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/native/home`, `api/mod-installation*`, `api/mod-owned-report*`, `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/official/v2/events/{}`, `api/official/v2/organizer-invites/{}/{}`, `api/official/v2/parties/{}/{}`, `api/orient/scoring/session/{}`, `api/guilds/{}/{}/channels(/manage)`. Merchant (`api/merchant/*`, `api/game/session/merchant/entries`) last, as `deferred-merchant`.
+| path | method | test | status |
+|---|---|---|---|
+| `/api/guilds/{}/{}/channels` | GET `include_hidden` (0 / 1 for own hidden), `with_unread=1` | `K60GuildChannelContractTests.testDirectoryIsGetWithHiddenAndUnreadFlagsAndDecodesGroups`, `testDirectoryIncludingHiddenSendsIncludeHiddenOne` | pinned |
+| `/api/guilds/{}/{}/channels/manage` | GET (no query) | `K60GuildChannelContractTests.testManageInventoryIsGetWithoutQueryAndDecodesRecoverableRows`, `testDirectoryLeaseDoesNotOpenManagerInventory` | pinned (manager-inventory lease only) |
+| `/api/onboarding/get` | POST JSON `guild_kind, guild_id` (no query) | `K60OnboardingContractTests.testGetIsPostWithGuildKindAndIDOnlyAndDecodesPrompts` | pinned |
+| `/api/onboarding/submit` | POST JSON `guild_kind, guild_id, request_id, configuration_hash, answers[prompt_id, option_ids]`; settled by GET `api/channel-platform/admission/requests/{uuid}` | `K60OnboardingContractTests.testSubmitIsPostWithFrozenAnswersThenReadsReceiptByOriginalUUID`, `testReadOnlyApprovalNeverSendsSubmit` | pinned (submit grant; journaled first) |
+| `/api/native/home` | GET (no query); PUT JSON `requestId, expectedVersion, label, latitude, longitude, datum`; DELETE JSON `requestId, expectedVersion` | `K60NativeHomeContractTests.testGetHasNoQueryOrBodyAndDecodesActiveSnapshot`, `testGetDecodesDeletedSnapshotWithoutPoint`, `testSaveIsPutWithExactBodyAndDecodesSavedReceipt`, `testCooldownReceiptKeepsTheVersion`, `testDeleteIsDeleteWithRequestIDAndVersionOnly`, `testDisabledServiceSendsNothing` | pinned (`enabled` switch, off by default) |
+| `/api/mod-installation/*` (`licenses/{}/options-page`, `history-page`, `compatibility`; `requests`, `requests/{}` + `/install`, `/cancel`, `/preview`, `/facts`, `/venue…`, `/template-editor…`, `/qa-editor…`, `/installed-text`) | — | — | not pinnable as-is: `ModInstallationService` builds its own ephemeral `URLSession` and takes no `HTTPTransport`. Same blocker as `mod-commerce` (slice 10); making it injectable is a Core API change for the workshop owner. |
+| `/api/mod-owned-report/licenses/{}/target`, `…/reports`, `…/reports/{uuid}` | — | — | not pinnable as-is: `ModOwnedReportService` also owns its `URLSession` (no transport parameter). |
+| `/api/mod-upgrade` (bare prefix in the route registry) | — | — | covered by the slice 10 `/api/mod-upgrade/` + `licenses/{}/versions` rows |
+
+Slice notes:
+- The `Next slices` list below was stale: `api/official/v2/events/{}`, `organizer-invites/{}/{}`, `parties/{}/{}` and `orient/scoring/session/{}` were already pinned in earlier slices (see the official and orient rows above). With this slice every non-merchant g–o path is either pinned or marked not pinnable.
+- The directory asks for `with_unread=1`, but `NativeChannelManagementChannel` has no unread field. No spec in `docs/mp-pages/` or `docs/port/` names the server field, so no decoder change was made (no invented API). → club/IM owner: confirm the unread field name before the channel list shows unread dots.
+- No money route, no Core change. Not compiled here; the 03:10 / 12:40 / 15:00 traps were followed (no `await` in `XCTAssert*`, no `hash`/`description`/`name` properties on the test case, `try` on `APIConfiguration`, `OperationEndpointApproval`, `NativeChannelManagementScope`, `NativeChannelOnboardingApproval` and every throwing helper, no `[Any]` equality, heterogeneous JSON literals typed as `[String: Any]` before they are passed as `Any`). Signatures were grepped: `NativeChannelManagementHTTPService.init`, `NativeChannelManagementApproval.init`, `NativeChannelManagementDispatching`, `NativeChannelOnboardingFlow.init/activate/prepare/confirm`, `PrivateHomeService.init/load/mutate`, `PrivateHomeMutation.init`, `PrivateHomePoint.parse`.
+
+### Merchant g–o paths (deferred-merchant)
+Merchant screens are out of scope for round 3 (owner 11-28: merchant tasks are not rushed). One row per path, so the slice inventory is complete; these get contract tests when merchant work starts.
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/merchant` | — | — | deferred-merchant |
+| `/api/merchant/` | — | — | deferred-merchant |
+| `/api/merchant/access/me` | — | — | deferred-merchant |
+| `/api/merchant/aftercare/detail` | — | — | deferred-merchant |
+| `/api/merchant/aftercare/list` | — | — | deferred-merchant |
+| `/api/merchant/aftercare/manual-case-detail` | — | — | deferred-merchant |
+| `/api/merchant/aftercare/respond` | — | — | deferred-merchant |
+| `/api/merchant/authoring/draft-selection/list` | — | — | deferred-merchant |
+| `/api/merchant/authoring/draft-selection/resolve` | — | — | deferred-merchant |
+| `/api/merchant/authoring/drafts` | — | — | deferred-merchant |
+| `/api/merchant/authoring/drafts/{}` | — | — | deferred-merchant |
+| `/api/merchant/authoring/environment` | — | — | deferred-merchant |
+| `/api/merchant/authoring/jobs` | — | — | deferred-merchant |
+| `/api/merchant/authoring/jobs/cancel` | — | — | deferred-merchant |
+| `/api/merchant/authoring/main-line` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player/` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player/{}/game` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player/{}/requests/{}` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player/{merchantId}/game` | — | — | deferred-merchant |
+| `/api/merchant/authoring/player/{merchantId}/requests/{requestId}` | — | — | deferred-merchant |
+| `/api/merchant/authoring/public` | — | — | deferred-merchant |
+| `/api/merchant/authoring/releases` | — | — | deferred-merchant |
+| `/api/merchant/authoring/releases/{}/withdraw` | — | — | deferred-merchant |
+| `/api/merchant/business-status` | — | — | deferred-merchant |
+| `/api/merchant/business-status/update` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/apply` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/audit` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/invitable` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/invite` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/invite/respond` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/invite/revoke` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/mine` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/offer/remove` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/owner-list` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/owner-mine` | — | — | deferred-merchant |
+| `/api/merchant/chapter-application/withdraw` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/audit` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/live-checkin-code` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/mine` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/npc/detail` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/npc/save` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/npc/voice/enroll` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/npc/voice/reset` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/npc/voice/status` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/pending` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/poster-code` | — | — | deferred-merchant |
+| `/api/merchant/chapter-node/submit` | — | — | deferred-merchant |
+| `/api/merchant/city-node/claim` | — | — | deferred-merchant |
+| `/api/merchant/city-node/claim/cancel` | — | — | deferred-merchant |
+| `/api/merchant/city-node/claimable` | — | — | deferred-merchant |
+| `/api/merchant/city-node/list` | — | — | deferred-merchant |
+| `/api/merchant/city-node/offline` | — | — | deferred-merchant |
+| `/api/merchant/city-node/poster-code` | — | — | deferred-merchant |
+| `/api/merchant/city-node/save` | — | — | deferred-merchant |
+| `/api/merchant/city-node/template/submit` | — | — | deferred-merchant |
+| `/api/merchant/city-value/event/{}/benefit` | — | — | deferred-merchant |
+| `/api/merchant/city-value/events` | — | — | deferred-merchant |
+| `/api/merchant/city-value/report` | — | — | deferred-merchant |
+| `/api/merchant/city-value/result/{}` | — | — | deferred-merchant |
+| `/api/merchant/claims/status` | — | — | deferred-merchant |
+| `/api/merchant/claims/submit` | — | — | deferred-merchant |
+| `/api/merchant/clubs` | — | — | deferred-merchant |
+| `/api/merchant/commerce/` | — | — | deferred-merchant |
+| `/api/merchant/commerce/capabilities` | — | — | deferred-merchant |
+| `/api/merchant/commerce/order` | — | — | deferred-merchant |
+| `/api/merchant/commerce/order/status` | — | — | deferred-merchant |
+| `/api/merchant/coop-profile` | — | — | deferred-merchant |
+| `/api/merchant/coop-profile/save` | — | — | deferred-merchant |
+| `/api/merchant/coupon-summary` | — | — | deferred-merchant |
+| `/api/merchant/crm/broadcast` | — | — | deferred-merchant |
+| `/api/merchant/crm/broadcast/preview` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns/` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns/{}` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns/{}/{}` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns/coupons` | — | — | deferred-merchant |
+| `/api/merchant/crm/campaigns/preview` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/61001/contact` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/61001/detail` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/contact` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/detail` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/notes` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/notes/hide` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/tags` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/{}/tags/remove` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/list` | — | — | deferred-merchant |
+| `/api/merchant/crm/customers/tags/batch` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports/` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports/74001/download` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports/74001/status` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports/{}/status` | — | — | deferred-merchant |
+| `/api/merchant/crm/exports/{}/download` | — | — | deferred-merchant |
+| `/api/merchant/crm/marketing-consents` | — | — | deferred-merchant |
+| `/api/merchant/crm/marketing-consents/result` | — | — | deferred-merchant |
+| `/api/merchant/crm/segments` | — | — | deferred-merchant |
+| `/api/merchant/dashboard` | — | — | deferred-merchant |
+| `/api/merchant/decor/save` | — | — | deferred-merchant |
+| `/api/merchant/desk/anchor` | — | — | deferred-merchant |
+| `/api/merchant/desk/anchor/save` | — | — | deferred-merchant |
+| `/api/merchant/desk/arrivals/today` | — | — | deferred-merchant |
+| `/api/merchant/desk/products` | — | — | deferred-merchant |
+| `/api/merchant/desk/products/detail` | — | — | deferred-merchant |
+| `/api/merchant/desk/products/sku/save` | — | — | deferred-merchant |
+| `/api/merchant/desk/receipt` | — | — | deferred-merchant |
+| `/api/merchant/desk/redeem/resolve` | — | — | deferred-merchant |
+| `/api/merchant/desk/stores` | — | — | deferred-merchant |
+| `/api/merchant/events` | — | — | deferred-merchant |
+| `/api/merchant/finance/overview` | — | — | deferred-merchant |
+| `/api/merchant/finance/public-transfer-batch-detail` | — | — | deferred-merchant |
+| `/api/merchant/finance/public-transfer-batches` | — | — | deferred-merchant |
+| `/api/merchant/finance/redemption-detail` | — | — | deferred-merchant |
+| `/api/merchant/finance/redemptions` | — | — | deferred-merchant |
+| `/api/merchant/finance/settlement-entries` | — | — | deferred-merchant |
+| `/api/merchant/info` | — | — | deferred-merchant |
+| `/api/merchant/insight` | — | — | deferred-merchant |
+| `/api/merchant/list` | — | — | deferred-merchant |
+| `/api/merchant/marketing-home` | — | — | deferred-merchant |
+| `/api/merchant/merchant_registration` | — | — | deferred-merchant |
+| `/api/merchant/nearby` | — | — | deferred-merchant |
+| `/api/merchant/npc/avatar/generate` | — | — | deferred-merchant |
+| `/api/merchant/npc/avatar/status` | — | — | deferred-merchant |
+| `/api/merchant/npc/knowledge-review` | — | — | deferred-merchant |
+| `/api/merchant/npc/knowledge-review/request` | — | — | deferred-merchant |
+| `/api/merchant/npc/profile` | — | — | deferred-merchant |
+| `/api/merchant/npc/review` | — | — | deferred-merchant |
+| `/api/merchant/npc/save` | — | — | deferred-merchant |
+| `/api/merchant/npc/voice/enroll` | — | — | deferred-merchant |
+| `/api/merchant/npc/voice/reset` | — | — | deferred-merchant |
+| `/api/merchant/npc/voice/revoke` | — | — | deferred-merchant |
+| `/api/merchant/npc/voice/script` | — | — | deferred-merchant |
+| `/api/merchant/npc/voice/status` | — | — | deferred-merchant |
+| `/api/merchant/offer-withdrawal/request/` | — | — | deferred-merchant |
+| `/api/merchant/offer-withdrawal/request/current` | — | — | deferred-merchant |
+| `/api/merchant/offer-withdrawal/request/result` | — | — | deferred-merchant |
+| `/api/merchant/offer-withdrawal/request/withdraw` | — | — | deferred-merchant |
+| `/api/merchant/operators/invite` | — | — | deferred-merchant |
+| `/api/merchant/operators/invite/accept` | — | — | deferred-merchant |
+| `/api/merchant/operators/invite/preview` | — | — | deferred-merchant |
+| `/api/merchant/operators/invite/revoke` | — | — | deferred-merchant |
+| `/api/merchant/operators/list` | — | — | deferred-merchant |
+| `/api/merchant/operators/remove` | — | — | deferred-merchant |
+| `/api/merchant/operators/role` | — | — | deferred-merchant |
+| `/api/merchant/operators/roles` | — | — | deferred-merchant |
+| `/api/merchant/orders` | — | — | deferred-merchant |
+| `/api/merchant/payout-account` | — | — | deferred-merchant |
+| `/api/merchant/payout-account/` | — | — | deferred-merchant |
+| `/api/merchant/poi/detail` | — | — | deferred-merchant |
+| `/api/merchant/predict/inbox` | — | — | deferred-merchant |
+| `/api/merchant/predict/settle` | — | — | deferred-merchant |
+| `/api/merchant/public-detail` | — | — | deferred-merchant |
+| `/api/merchant/public-home` | — | — | deferred-merchant |
+| `/api/merchant/recruit-routes` | — | — | deferred-merchant |
+| `/api/merchant/relation-home` | — | — | deferred-merchant |
+| `/api/merchant/reviews/{}` | — | — | deferred-merchant |
+| `/api/merchant/reviews/create` | — | — | deferred-merchant |
+| `/api/merchant/reviews/manage` | — | — | deferred-merchant |
+| `/api/merchant/reviews/public` | — | — | deferred-merchant |
+| `/api/merchant/reviews/reply` | — | — | deferred-merchant |
+| `/api/merchant/reviews/reply/delete` | — | — | deferred-merchant |
+| `/api/merchant/reviews/reply/receipt` | — | — | deferred-merchant |
+| `/api/merchant/reviews/reply/update` | — | — | deferred-merchant |
+| `/api/merchant/reviews/report` | — | — | deferred-merchant |
+| `/api/merchant/share-code` | — | — | deferred-merchant |
+| `/api/merchant/shop/apply` | — | — | deferred-merchant |
+| `/api/merchant/subscription` | — | — | deferred-merchant |
+| `/api/merchant/todo-summary` | — | — | deferred-merchant |
+| `/api/merchant/upcoming-runs` | — | — | deferred-merchant |
+| `/api/merchant/update` | — | — | deferred-merchant |
+| `/api/merchant/verification-records` | — | — | deferred-merchant |
+
+## Next slices
+
+Non-merchant g–o: none left (slice 13). Open only if the owner wants them: an injectable transport for `ModInstallationService`, `ModOwnedReportService` and `WorkshopCommerceService`, then pin those routes. Merchant rows above when merchant work starts.
