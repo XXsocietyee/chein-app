@@ -81285,6 +81285,23 @@
         }
       }
     },
+    "h5.receiptFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read the install record. The game stays open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装记录没有读取成功，游戏仍可继续。"
+          }
+        }
+      }
+    },
     "h5.rejectAnswers": {
       "extractionState": "manual",
       "localizations": {
