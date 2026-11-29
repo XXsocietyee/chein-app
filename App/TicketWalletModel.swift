@@ -82,7 +82,7 @@ struct TicketWalletIssueView: View {
                     .accessibilityIdentifier("ticketWallet.retry")
             }
         }
-        // ds-consistency r3 run 62: a page-level state is drawn on the page, not in a white row card.
+        // ds-consistency r3 run 63: a page-level state is drawn on the page, not in a white row card.
         .listRowBackground(Color.clear)
     }
 }

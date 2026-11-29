@@ -24,7 +24,7 @@ QUICK_SHA = "257ea4bfcc31a7a3d9fdd1f079593cdc577c970675e69a7245dce77a029d3bb1"  
 # fix/r8-player-content: re-pinned for R7-PC-D1-1 (pushed menu 我的项目 → makeProjects) only.
 # fix/1128c-ai-showcase (deliberate): Create with AI first section, QuickPublishingView auto-open + undo AI draft.
 PREFIX_SHA = "114dca68b0f4483735787d5d36d0e20908479f2f041aada055fe6cf3b45f5d5c"  # mp-r3-publish: menu is the MP sheet's three choices (V3-44 removed quick setup); R9-PC-D1-1 makeProjects kept
-SUFFIX_SHA = "d7a3fc4e241b9c3377c41fe99cd07bc31c3f769380eb51b60690c3bf5e5b9ffd"  # ds-consistency r3 run 62: only `.listRowBackground(Color.clear)` on the page-level states (no row card); was fa31d08f. ds-consistency r3 run 61: only `.controlSize(.large)` on the state views (one state-action size); was b94afdb5. ds-consistency r3 run 55: `.accentColor` -> `CYColor.brand` in the suffix (previous pin: fix-1128b-social #26 place picker)
+SUFFIX_SHA = "d7a3fc4e241b9c3377c41fe99cd07bc31c3f769380eb51b60690c3bf5e5b9ffd"  # ds-consistency r3 run 63: only `.listRowBackground(Color.clear)` on the page-level states (no row card); was fa31d08f. ds-consistency r3 run 61: only `.controlSize(.large)` on the state views (one state-action size); was b94afdb5. ds-consistency r3 run 55: `.accentColor` -> `CYColor.brand` in the suffix (previous pin: fix-1128b-social #26 place picker)
 
 
 def read(path):
