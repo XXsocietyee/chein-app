@@ -959,3 +959,14 @@ Merged `origin/ui/combined-r7` (clean). This run started at the same time as con
 A half has no open row left except the two blocked ones (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, gated by `MPCommerceGate.purchasesEnabled = false`).
 
 Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+## Continue 66 (11-29, hourly run): sweep d70797fe2 re-check
+
+Merged `origin/ui/combined-r7` (138 files, clean). Brief: the 01:30 sweep rows are mp-activity only, so there is no new mp-mine coordinator row and no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows, and no `cursor-k60-a*` receipts exist. B lane `cf7cd93e8` (K50 `myinvite`, B half): nothing to mark here. The A half has only the two blocked rows left (`CharacterCardReadbackView` byte pin, `pass-unlock` rest), so this run re-checked the new sweep (build d70797fe2, `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg`, `en-d2-me.jpg`).
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` 我的 trophy shelf (P44 / P49: earned badges, then the next locked one with its condition) | `App/MemberRecordsSection.swift` `badgeRow`, `badgeObject` | ✓ (order unchanged: records → badges → tabs) | B | **Fixed.** In `en-d2-me.jpg` the fourth tile, the locked next goal, was cut at the scroll edge ("Ten Spot", "Check in a…"), so the one badge P44 asks to explain was the one you could not read. With at most four badges and a non-accessibility text size, the tiles now share the row width (`HStack`, each `.frame(maxWidth: .infinity)`), and the condition may use three lines. With five or more badges, or at AX sizes, the row still scrolls with the fixed 80 / 112 pt tiles. Identifiers, actions and VoiceOver values unchanged. |
+| checked, no change: ticket wallet covers are the grey route placeholder for both fixture tickets | `App/TicketWalletView.swift` | — | — | The fixture tickets have no cover, so the MP fallback `/images/cover-route.svg` is correct (20:40 note: placeholder only when there is no image). |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half: only the two blocked rows remain.
