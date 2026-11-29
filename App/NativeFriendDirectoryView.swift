@@ -94,6 +94,7 @@ import SwiftUI
                             Label {
                                 VStack(alignment: .leading) {
                                     Text(verbatim: friendName(item)).foregroundStyle(.primary)
+                                        .accessibilityLabel(PageTemplateVoiceOver.spoken(friendName(item), locale: locale))
                                     if let remark = remarkLine(item) { Text(verbatim: remark).font(.subheadline).foregroundStyle(.secondary) }
                                 }
                             } icon: {
@@ -108,6 +109,7 @@ import SwiftUI
                 }
             } header: {
                 Text(verbatim: sectionHeading)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(sectionHeading, locale: locale))
             }
         }
         .listStyle(.insetGrouped)
@@ -298,6 +300,7 @@ import SwiftUI
                         VStack(alignment: .leading) {
                             Text(verbatim: name.isEmpty ? "—" : name)
                                 .font(.title2.bold())
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(name.isEmpty ? "—" : name, locale: locale))
                                 .accessibilityIdentifier("friendDirectory.detailName")
                                 .accessibilityAddTraits(.isHeader)
                             Text(verbatim: localized("friendDirectory.detail")).font(.subheadline).foregroundStyle(.secondary)
