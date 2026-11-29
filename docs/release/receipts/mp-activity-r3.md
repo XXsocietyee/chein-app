@@ -721,6 +721,12 @@ Fetched; rebased onto `origin/mp/r3-activity` (d3e5a25fb) and merged `origin/ui/
 | Area re-scan (P0): 动态 治理 我的处理记录 (`pages/square`, community v1 enforcements) | `App/SquareGovernanceViews.swift`, `Resources/Localizable.xcstrings` (4 `square.gov.enforcement.*` keys) | sections unchanged ✓ | Each enforcement row was three or four unlabelled raw strings stacked (e.g. `CONTENT_ACTION` / `SYNTHETIC` / `ACTIVE`). Now native `LabeledContent` rows 处理措施 / Action, 涉及规则 / Rule (hidden when empty), 状态 / Status, 申诉 / Appeal. Values stay the verbatim server facts, as the governance packet requires (no invented enums). Level C; unbuilt here |
 | Area re-scan (P0): 套票 核销码 sub codes (`subpackagePass`) | `App/BundleVoucherView.swift` | sections unchanged ✓ | Sub-code status showed the raw unit status (`AVAILABLE`, `REDEEMED`…); now uses `BundleOrderStatusPresentation.unitStatusKey` (the same `unit.status.*` BundleCommerce keys as the order status page), raw only for an unknown value. Level C; unbuilt here |
 
+Fetched; `origin/mp/r3-activity` (c17698aeb) current, `origin/ui/combined-r7` already merged (up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` (9e474445b) has no `→ activity` row after #260; B lane half done, nothing new to mark. Not done rows are blocked or documented keeps. Area re-scan: raw status texts (only verbatim governance facts left, by design), bare dashes (activity detail 分类 / 集合点 dashes are the MP's own `|| '—'`, kept), empty-action buttons (all disabled with a reason, or fixture-only). Re-reading `en-t5-pass-market` found the next visible problem.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `subpackageMember/market/passes/index` 在售 card foot (`mk-card__foot`, wxss:10 `justify-content: space-between`) | `App/PassMarketViews.swift` `PassProductCardView.stackedFoot(priceAlignment:)` | sections unchanged ✓ | screenshot `en-t5-pass-market`: the first card's price ("¥168.00 / 1,200 points") sat on the leading edge under the cover line while the second card's "¥88.00" sat trailing, so prices in one list did not line up (rows 185 and 218 had traded a mid-phrase wrap for this). The stacked fallback keeps the cover phrase unbroken and now puts the price on its own line at the trailing edge, as the MP's space-between foot does; at accessibility sizes the price stays leading. zh (one row) unchanged. Level B; unbuilt here, recheck `t5-pass-market` en in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -741,6 +747,7 @@ Fetched; rebased onto `origin/mp/r3-activity` (d3e5a25fb) and merged `origin/ui/
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-third session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** (`check_square_governance.py` needs the Flutter audit tree, not in the cloud)
 - Eighty-first session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` missing 0 / chinese 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · square local-media + square-journey-chat suites OK (28)
 - Eightieth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_reward_coupon_selector` OK (5)
