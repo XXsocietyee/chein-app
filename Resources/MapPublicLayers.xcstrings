@@ -404,7 +404,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧情节点"
+            "value": "故事地点"
           }
         }
       }
@@ -455,7 +455,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载剧情节点详情…"
+            "value": "正在加载故事地点…"
           }
         }
       }
@@ -472,7 +472,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关联商户"
+            "value": "关联店铺"
           }
         }
       }
@@ -489,7 +489,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "节点剧情说明"
+            "value": "故事"
           }
         }
       }
@@ -506,7 +506,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧情节点详情"
+            "value": "故事地点"
           }
         }
       }
@@ -551,13 +551,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Browsing only · Opening a story spot doesn't start a game or unlock tasks."
+            "value": "Browsing only. This won't start a game or unlock tasks."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅供浏览 · 查看剧情点不会开始游戏或解锁任务"
+            "value": "仅供浏览，不会开始游戏或解锁任务。"
           }
         }
       }
@@ -619,13 +619,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spot template"
+            "value": "How to play"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关联点位模板"
+            "value": "玩法信息"
           }
         }
       }
@@ -636,13 +636,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Story spot unavailable"
+            "value": "This story spot isn't available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧情节点不可访问"
+            "value": "这个故事地点暂时看不到"
           }
         }
       }
@@ -653,13 +653,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This story spot, or its chapter or theme, is locked, hidden or withdrawn."
+            "value": "It may not be unlocked yet, or it has been taken down."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该剧情节点或所属章节/主题当前处于锁定、隐藏或撤回状态，无法公开查看。"
+            "value": "它可能还没解锁，或已经下线。"
           }
         }
       }
