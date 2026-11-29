@@ -670,7 +670,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OK (Empty)"
+            "value" : "Loaded (no places here)"
           }
         },
         "zh-Hans" : {
@@ -704,7 +704,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Idle"
+            "value" : "Not loaded yet"
           }
         },
         "zh-Hans" : {
@@ -721,7 +721,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "OK"
+            "value" : "Loaded"
           }
         },
         "zh-Hans" : {

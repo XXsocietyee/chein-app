@@ -3039,3 +3039,30 @@ events): `nativeAttribute.event.*` (Session Start … Level Up, 15 values); `sto
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 82 (2026-11-29, combined-r7 already merged)
+
+No new sweep since **8b103a0d8** (02:51Z). Took a new word scan: one-word acknowledge / close labels across the player
+catalogs (en `OK` / `Done` / `Dismiss` / `Got it` / `Close` against their zh). The house pairs: **Got it ↔ 知道了** (9),
+**Done ↔ 完成** (39), **Close ↔ 关闭** (53), system alert **OK ↔ 好**.
+
+### Odd ones out → house pair (2 catalogs)
+| Key (used at) | Before → now |
+|---|---|
+| `common.done` (sheet toolbar `.confirmationAction`, 5 player uses e.g. `SocialGuideViews:63`, `TopicXcxSections:467`) | zh 知道了 → **完成** (toolbar Done is 完成 everywhere else) |
+| `cy.state.offline.write.dismiss` (`CYStatusOfflineBanner:195`) | en Dismiss → **Got it** (zh 知道了) |
+| `club.scan.ok` (`ClubDetailQuickActions:72`, result alert) | en OK → **Got it** (zh 知道了) |
+| `club.scan.gotIt` (`ClubDetailQuickActions:67`, same view's other alert) | zh 我知道了 → **知道了** |
+| `mapPublicLayers.status.ok / empty / idle` (`MapPublicLayerSectionView:338`, layer status line) | en OK / OK (Empty) / Idle → **Loaded / Loaded (no places here) / Not loaded yet** (zh 已加载 / 成功（当前范围无点位）/ 待查询) |
+
+No test or tool pins these values (grep Tests / tools). Kept: `playkit.estimate.result.hit` Got it ↔ 猜中了 (a guess
+result, not an acknowledge), `playx.prefab.boss.0` Understood ↔ 收到 (story line).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency`
+PASS (manual paging 18 baselined), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Next word scan: two-word cancel / back labels (Cancel / Back / Not now / Later ↔ 取消 / 返回 / 暂不 / 稍后).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

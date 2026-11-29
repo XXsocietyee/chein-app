@@ -37031,7 +37031,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "知道了"
+            "value": "完成"
           }
         }
       }
@@ -62348,7 +62348,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dismiss"
+            "value": "Got it"
           }
         },
         "zh-Hans": {
@@ -318151,7 +318151,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "我知道了"
+            "value": "知道了"
           }
         }
       }
@@ -318162,7 +318162,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "OK"
+            "value": "Got it"
           }
         },
         "zh-Hans": {
