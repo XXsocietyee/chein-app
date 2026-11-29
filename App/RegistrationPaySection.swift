@@ -184,7 +184,7 @@ extension EnvironmentValues {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text(verbatim: c.t("待支付金额", "Amount due")))
-                    .accessibilityValue(Text(verbatim: amountText))
+                    .accessibilityValue(amountText == "—" ? Text("growth.unknownValue") : Text(verbatim: amountText))
                     .accessibilityHint(Text(verbatim: payOnceHint))
                     // One "Pay with" row: the picker when Alipay is offered (below), otherwise this read-only row.
                     if !usesStripePay, !alipayOffered {

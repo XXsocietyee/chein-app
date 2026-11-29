@@ -343,31 +343,39 @@ struct RoamRouteSketchView: View {
 }
 struct RoamRecordedStats: View {
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let record: RoamHistoryRecord
     var body: some View {
         // Mini-program kv: 总距离 / 时长 / 探店 / 到达 / 探索度 rows with hairlines; a missing value shows —.
         VStack(spacing: 0) {
             row("roam.experience.distance") {
                 if let distance = record.distance { Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1))) + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km")) }
-                else { Text(verbatim: "—") }
+                else { unknown }
             }
-            row("roam.experience.duration") { Text(verbatim: record.durationText ?? "—") }
+            row("roam.experience.duration") { if let duration = record.durationText { Text(verbatim: duration) } else { unknown } }
             row("roam.experience.shops") {
-                if let shops = record.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—") }
+                if let shops = record.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { unknown }
             }
             // MP scene-roam-session `到达 {{footprints}} 处`: unique reached places (`footprintCount`).
             row("roam.session.arrived") { Text("roam.session.arrivedValue \(record.footprintCount)") }
-            row("roam.experience.explorePct") { Text(verbatim: record.explorePct.map { "\($0)%" } ?? "—") }
+            row("roam.experience.explorePct") { if let pct = record.explorePct { Text(verbatim: "\(pct)%") } else { unknown } }
         }.monospacedDigit()
+    }
+    /// A missing value shows "—" and VoiceOver says "Unknown" / "未知".
+    private var unknown: some View {
+        Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
     }
     private func row(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
         VStack(spacing: 0) {
-            HStack {
+            // At accessibility sizes the value goes under its label instead of squeezing both.
+            (dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                : AnyLayout(HStackLayout())) {
                 Text(label).cyText(.body).foregroundStyle(CYColor.textSecondary)
-                Spacer(minLength: CYSpacing.md)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.md) }
                 value().cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
             }
-            .frame(minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
             .accessibilityElement(children: .combine)
             Divider().overlay(CYColor.borderSubtle)
         }
