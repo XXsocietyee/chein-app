@@ -56,7 +56,7 @@
     "zh-Hans": "这个模型不符合已批准的 GLB 格式或资源来源要求，请改看返回的图片。"
   },
   "playkitSpatial.error.assetUnavailable": {
-    "en": "An approved image could not be loaded. The static fallback remains available.",
+    "en": "Couldn't load the 3D view. The still image is shown instead.",
     "zh-Hans": "已批准的图片未能加载，仍可使用静态图片回落。"
   },
   "playkitSpatial.error.markerCalibrationRequired": {

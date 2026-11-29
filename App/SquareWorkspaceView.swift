@@ -48,9 +48,18 @@ import UniformTypeIdentifiers
                     }.disabled(draft.postID != nil).accessibilityIdentifier("squareWorkspace.lane")
                     TextEditor(text: $draft.body).frame(minHeight: 130)
                         .accessibilityLabel(Text("squareWorkspace.body")).accessibilityIdentifier("squareWorkspace.body")
-                    if let id = draft.postID {
-                        if let version = draft.expectedVersion, let lifecycle = draft.sourceLifecycle { Text("#\(id) · v\(version) · \(lifecycle)") }
-                        else { Text("#\(id)"); Text("squareWorkspace.legacy") }
+                    if draft.postID != nil {
+                        // The post id, version and raw lifecycle code are wire facts; the author reads the status in words.
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("squareWorkspace.editingSaved")
+                            if draft.expectedVersion != nil, let key = SquareWorkspaceCloudDraftSummary.statusKey(draft.sourceLifecycle) {
+                                Text(key).font(.caption).foregroundStyle(.secondary)
+                            } else if draft.expectedVersion == nil {
+                                Text("squareWorkspace.legacy").font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("squareWorkspace.editingSaved")
                     }
                 }
                 Section("squareWorkspace.media") {
@@ -191,10 +200,9 @@ import UniformTypeIdentifiers
                     }
                     if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }
                     if coordinator.revisionsLoading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
-                    if let postID = coordinator.revisionPostID, let data = coordinator.revisionData,
-                       let text = String(data: data, encoding: .utf8) {
-                        Text("#\(postID)").font(.caption)
-                        Text(verbatim: text).textSelection(.enabled).accessibilityIdentifier("squareWorkspace.revisions")
+                    if coordinator.revisionPostID != nil, let data = coordinator.revisionData {
+                        SquareWorkspaceRevisionList(rows: SquareWorkspaceRevisionRow.rows(from: data))
+                            .accessibilityIdentifier("squareWorkspace.revisions")
                     }
                 }
             }.disabled(coordinator.busy || (initialPostID != nil && !editReady))
@@ -334,8 +342,11 @@ struct SquareWorkspaceCloudDraftSummary: View {
         return draft?.body.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
     }
 
-    private var statusKey: LocalizedStringKey? {
-        guard let raw = post.lifecycle else { return nil }
+    private var statusKey: LocalizedStringKey? { Self.statusKey(post.lifecycle) }
+
+    /// Lifecycle code → the post-card status words; an unknown code is left out instead of printed raw.
+    static func statusKey(_ raw: String?) -> LocalizedStringKey? {
+        guard let raw else { return nil }
         if raw == "PUBLISHED" { return "square.xcx.lifecycle.PUBLISHED" }
         guard let known = SquarePostCardFacts.Lifecycle(rawValue: raw) else { return nil }
         return LocalizedStringKey("square.xcx.lifecycle." + known.rawValue)
@@ -354,5 +365,68 @@ struct SquareWorkspaceCloudDraftSummary: View {
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("squareWorkspace.cloud.\(post.id)")
+    }
+}
+
+/// One entry of `GET /api/v1/community/posts/{id}/revisions`: the text the author wrote and, when the server sends them,
+/// the version number and the time. The raw JSON is never shown.
+struct SquareWorkspaceRevisionRow: Identifiable {
+    let id: Int
+    let version: Int?
+    let date: Date?
+    let body: String
+
+    static func rows(from data: Data) -> [SquareWorkspaceRevisionRow] {
+        guard let array = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] else { return [] }
+        var result: [SquareWorkspaceRevisionRow] = []
+        for (index, row) in array.enumerated() {
+            let text = (row["body"] ?? row["contents"] ?? row["content"]) as? String ?? ""
+            let version = (row["version"] ?? row["revision"]) as? Int
+            let stamp = (row["createdAt"] ?? row["createTime"] ?? row["updatedAt"]) as? String
+            result.append(.init(id: index, version: version, date: stamp.flatMap(parseDate),
+                                body: text.trimmingCharacters(in: .whitespacesAndNewlines)))
+        }
+        return result
+    }
+
+    private static func parseDate(_ value: String) -> Date? {
+        let full = ISO8601DateFormatter()
+        full.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = full.date(from: value) { return date }
+        let plain = ISO8601DateFormatter()
+        if let date = plain.date(from: value) { return date }
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        return local.date(from: value)
+    }
+}
+
+/// 修改历史: each revision as its own row (version · time, then the text), newest order as the server sends it.
+struct SquareWorkspaceRevisionList: View {
+    let rows: [SquareWorkspaceRevisionRow]
+
+    var body: some View {
+        if rows.isEmpty {
+            Text("squareWorkspace.revisions.empty").font(.footnote).foregroundStyle(.secondary)
+        } else {
+            ForEach(rows) { row in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        if let version = row.version { Text("squareWorkspace.revisions.version \(version)") }
+                        if let date = row.date { Text(date, format: .dateTime.month().day().hour().minute()) }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    Group {
+                        if row.body.isEmpty { Text("squareWorkspace.untitled") }
+                        else { Text(verbatim: row.body) }
+                    }
+                    .lineLimit(4)
+                    .textSelection(.enabled)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
     }
 }
