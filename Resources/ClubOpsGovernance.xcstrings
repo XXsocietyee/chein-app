@@ -481,18 +481,18 @@
         }
       }
     },
-    "clubOpsGov.memberNumber %lld": {
+    "clubOpsGov.memberNumber %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member #%lld"
+            "value": "Member #%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "成员 #%lld"
+            "value": "成员 #%@"
           }
         }
       }

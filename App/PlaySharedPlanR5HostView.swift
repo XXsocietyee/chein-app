@@ -38,15 +38,21 @@ import SwiftUI
             if let recovery = host.recovery { PlaySharedPlanR5CheckSection(model: recovery) }
             else {
                 Section {
-                    if host.busy { ProgressView() }
-                    switch host.phase {
-                    case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
-                    case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
-                    case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
-                    case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
-                    default: Text("开始当前方案的原高级题组")
+                    if host.busy, host.phase == "idle" {
+                        CYSkeleton(variant: .row, label: "sharedPlan.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("sharedPlan.r5.loading")
+                    } else {
+                        if host.busy { ProgressView() }
+                        switch host.phase {
+                        case "unknownStart": Text("原启动结果尚未确认。保留原日志，不会重新启动或猜测场次。")
+                        case "otherOriginalPending": Text("此节点另有原请求待确认，请返回原入口恢复。")
+                        case "awaitingOriginalContract": Text("已保留真实场次，原始身份与回执合同尚未确认。")
+                        case "blocked", "stale": Text("账号、方案或授权已变化，请返回后重新核对。")
+                        default: Text("开始当前方案的原高级题组")
+                        }
+                        Button("开始原题组") { startConfirmation = true }.disabled(!host.canStart)
                     }
-                    Button("开始原题组") { startConfirmation = true }.disabled(!host.canStart)
                 }
             }
             Button("核对原记录") { Task { await host.load() } }.disabled(host.busy)
