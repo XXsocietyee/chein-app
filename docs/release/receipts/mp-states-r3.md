@@ -740,3 +740,16 @@ Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check
 
 For other lanes:
 - **mp-publish:** `OwnedTopicCoverImageView` shows the raw asset UUID and source-version UUID under the cover (`App/OwnedTopicCoverImageView.swift`, ids `ownedCover.image.asset` / `.version`, pinned by `OwnedTopicCoverSelectionFlowTests` and `test_p02_editor_presentation_closeout`). Internal ids visible to a player creator (OWNER GOAL P1); hide them or move them into an accessibility-only / DEBUG row and update both pins.
+
+## Run 11-29 ~17:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (61 files, clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; B half receipt-only since run 28). Scan: error states that show a raw backend code or the system `localizedDescription` to players. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 漫游 · 领地 (`RoamTerritoryView` in `App/RoamTerritoryView.swift`) — code read, no sweep fixture (level B) | MP request failure: toast of the server `message`, else 加载失败 / 出了点问题 | the warning banner (`roamTerritory.error`) printed `CODE: message`, a bare machine code (`CityGameServiceError.rejected`), or the system error text (English URL errors in zh) | server message alone when present; otherwise `BackendErrorCatalog.sentence(code:)` in the page language (zh-Hans / en), and the catalog's generic 出了点问题，请重试。 / “Something went wrong. Please try again.” for transport and other errors. Banner, id and reload flow unchanged |
+
+For other lanes:
+- **mp-journey:** `ExternalGameLibrarySection` (`App/ExternalGameImportView.swift:135/208/211/310`) and `ExternalGameReviewModel.swift:68` show `error.localizedDescription` in the import / review notice; confirm those errors are `LocalizedError` with player copy, or map them through `BackendErrorCatalog`.
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.

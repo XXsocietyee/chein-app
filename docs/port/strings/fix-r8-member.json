@@ -668,7 +668,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Orders failed to load"
+          "value": "Couldn't load orders"
         }
       },
       "zh-Hans": {

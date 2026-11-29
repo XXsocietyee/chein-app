@@ -122,6 +122,14 @@ public enum PublicContentShareLink {
         return url
     }
 
+    /// mp-nav r3 (23): MP subpackageRoam/session/index.js:34 `sharePath(token)` → `/subpackageRoam/session/index?shareToken=`
+    /// (onShareAppMessage :577-587). The footprint share was a `chein://mp/…` link: WeChat and Messages show it as
+    /// plain text, and a friend without the app opens nothing. Same https universal link as every other share now.
+    public static func roamSession(shareToken: String) -> URL? {
+        guard shareToken.range(of: #"^[a-f0-9]{32}$"#, options: .regularExpression) != nil else { return nil }
+        return reviewedPage("subpackageRoam/session/index", items: [URLQueryItem(name: "shareToken", value: shareToken)])
+    }
+
     /// Builds `origin/<page>?<items>` and keeps it only when the existing universal-link parser reads back the same page.
     private static func reviewedPage(_ page: String, items: [URLQueryItem]) -> URL? {
         guard let origin, let link = MiniProgramPageLink(path: page, items: items) else { return nil }
