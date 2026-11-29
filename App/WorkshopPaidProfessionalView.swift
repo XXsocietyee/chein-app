@@ -53,26 +53,36 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
         NavigationStack {
             Form {
                 Section { professionalText("scope").fixedSize(horizontal: false, vertical: true) }
-                if let issue = controller.issue {
-                    Section { professionalText(issue == .disabled ? "notConfigured" : issue == .storageUnavailable || issue == .pendingConflict ? "storageBlocked" : "unavailable") }
+                if let issue = controller.issue, controller.phase != .unavailable || scenePhase != .active {
+                    Section { professionalText(issueKey(issue)) }
                 }
                 if scenePhase != .active {
-                    professionalText("loading")
+                    CYSkeleton(variant: .row, labelText: professionalText("loading"))
+                        .listRowBackground(Color.clear)
                 } else {
                     switch controller.phase {
                     case .idle: EmptyView()
                     case .invalidated: professionalText("sessionChanged")
-                    case .loading: ProgressView().accessibilityLabel(professionalText("loading"))
+                    case .loading:
+                        CYSkeleton(variant: .row, labelText: professionalText("loading"))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("workshopPaidProfessional.loading")
                     case .submitting:
-                        ProgressView().accessibilityLabel(professionalText("submitting"))
+                        ProgressView { professionalText("submitting") }
                         professionalText("unknownNote")
                     case .history: history(displayed)
                     case .targets: targets(displayed)
                     case .review: review(displayed)
                     case .operation: operation(displayed)
                     case .unavailable:
-                        Button { schedule(controller.offerRecovery(displayed)) } label: { professionalText("retry") }
-                            .buttonStyle(.bordered).controlSize(.large)
+                        Section {
+                            CYSectionFailure {
+                                professionalText(issueKey(controller.issue ?? .unavailable))
+                            } actions: {
+                                Button { schedule(controller.offerRecovery(displayed)) } label: { professionalText("retry") }
+                                    .accessibilityIdentifier("workshopPaidProfessional.retry")
+                            }
+                        }
                     }
                 }
             }
@@ -243,6 +253,12 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
 }
 private func professionalLabel(_ key: String, locale: Locale) -> String {
     String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: "workshopPaidProfessional." + key), table: "WorkshopPaidProfessional", locale: locale))
+}
+/// mp-states r3: one reason line per issue, shared by the issue Section and the unavailable failure row.
+private func issueKey(_ issue: WorkshopPaidProfessionalIssue) -> String {
+    if issue == .disabled { return "notConfigured" }
+    if issue == .storageUnavailable || issue == .pendingConflict { return "storageBlocked" }
+    return "unavailable"
 }
 private func professionalText(_ key: String) -> Text { Text(LocalizedStringKey("workshopPaidProfessional." + key), tableName: "WorkshopPaidProfessional") }
 

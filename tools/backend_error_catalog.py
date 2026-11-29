@@ -39,7 +39,7 @@ STATUSES = [
     ("429", "Too many attempts. Please wait and try again.", "操作过于频繁，请稍后再试。"),
     ("500", "The service couldn't complete that. Please try again.", "服务未能完成此操作，请重试。"),
     ("503", "The service is unavailable right now. Please try again.", "服务暂不可用，请重试。"),
-    ("520", "The original result is still unknown.", "原命令结果仍未知。"),
+    ("520", "We're still confirming that result. Refresh before trying again.", "原命令结果仍未知。"),
     ("501", "That action isn't implemented yet. Try a different action.", "此接口尚未实现，请改用其他操作。"),
     ("601", "The service sent a warning. Read it and try again.", "服务返回了警告，请查看后再试。"),
 ]
@@ -187,7 +187,7 @@ MESSAGES = [
     ("仅自由探索", "This is only available for free exploration.", "仅自由探索"),
     ("仅主理人与联席主理人可查看分润", "Only the owner and co-owners can view this split.", "仅主理人与联席主理人可查看分润"),
     ("今日AI次数已用完", "Today's AI uses are used up.", "今日AI次数已用完"),
-    ("参数错误", "A parameter is not valid.", "参数错误"),
+    ("参数错误", "Some details weren't valid. Check them and try again.", "参数错误"),
     ("商家不存在或未开放", "This store is unavailable.", "商家不存在或未开放"),
     ("定位精度不足", "Location accuracy is too low.", "定位精度不足"),
     ("已过期", "This has expired.", "已过期"),

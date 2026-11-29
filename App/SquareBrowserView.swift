@@ -109,7 +109,7 @@ import SwiftUI
                         }
                     }
                     if pagination.continuationInvalid { Text("square.invalidCursor").accessibilityIdentifier("square.invalidCursor") }
-                    if loading { loadingRow }
+                    if loading { loadMoreRow }
                     else if pagination.hasMore && issue == nil {
                         // ADA 11-28 #12: the next page loads when the end of the feed scrolls into view (MP onReachBottom);
                         // the button stays for VoiceOver and Switch Control.
@@ -229,12 +229,12 @@ import SwiftUI
         }
     }
 
-    // k60-states P42: first page load draws the feed-card skeleton; `loadingRow` stays for load-more.
+    // k60-states P42: first page load draws the feed-card skeleton; `loadMoreRow` stays for load-more.
     private var pageSkeleton: some View {
         CYSkeleton(variant: .feedCard, label: "cy.state.loading").accessibilityIdentifier("square.loading")
     }
 
-    private var loadingRow: some View {
+    private var loadMoreRow: some View {
         ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("square.loading")
     }
 
