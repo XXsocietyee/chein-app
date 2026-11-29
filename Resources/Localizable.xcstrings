@@ -291120,13 +291120,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current original view has no shared plan."
+            "value": "This event doesn’t have a shared plan yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前原视图没有共同方案。"
+            "value": "这场活动还没有共同方案。"
           }
         }
       }
@@ -294809,13 +294809,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Requires the current event's original PLAYER read, receipt and safe-recovery configuration; public map and staff permissions cannot substitute."
+            "value": "This event’s shared plan isn’t open yet. Check back later."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要当前活动原 PLAYER 读取、回执与安全恢复配置；公共地图和工作人员权限不能代替。"
+            "value": "这场活动的共同方案还没有开放，稍后再来看看。"
           }
         }
       }
@@ -294826,13 +294826,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This needs a valid plan ticket, permission to read it and safe storage to resume from."
+            "value": "This question set isn’t ready yet. Go back to the shared plan and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要有效的方案票据、读取权限和可恢复的本机存储。"
+            "value": "题组还没有准备好，请返回共同方案后再试。"
           }
         }
       }
