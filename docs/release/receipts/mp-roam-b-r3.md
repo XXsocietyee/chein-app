@@ -145,3 +145,6 @@ Run 11-29 ~16:10 UTC: merged `origin/mp/r3-roam` (3d51b5971, A continue 102–10
 | Re-scan: 城市大富翁 赛季个人榜 | `pages/roam/index` 地盘 → `App/CityMonopolyTerritorySection.swift` `seasonBoardSection` | A row without a name fell back to the raw `subjectId`. | `seasonBoardName(_:)`: trimmed name, else 一位玩家 / "A player" (same as 地盘 owner, continue 103). **done** | B |
 
 No new catalog keys (inline `copy(zh, en)` as the files already use). No Swift build here; integrator compiles. **B half: ③④ need a compiled pass; re-scan fixes pushed.**
+
+Run 11-29 ~15:10 UTC: merged `origin/mp/r3-roam` (5c56638c8, A continue 104–105: MP onReachBottom paging on roam lists; P41 next step on the empty 已报名章节 list). Brief re-read (handoff-r2 fceaa6afd, last section 11-29 15:00 raw-string note, no roam row); sweep still 8b103a0d8; `mp/r3-k60-states` batch 15 (989fe06ef) has no `→ roam` row (#484, #505, #506 all "—"). A receipt open rows unchanged (P2-7 map POI tap, citystamp write step: A half; P21 mini bar, history server merge: B half, both compiled pass only; P1-22 owner value). **B half done**, no code change this run.
+Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
