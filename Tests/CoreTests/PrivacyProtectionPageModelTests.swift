@@ -103,7 +103,7 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertTrue(snapshot.deviceAgreementGranted)
         XCTAssertNil(snapshot.roamLocationEvent)
         XCTAssertTrue(snapshot.serverConsentHidden)
-        XCTAssertTrue(snapshot.usageRecordHistoryHidden)
+        XCTAssertFalse(snapshot.usageRecordHistoryHidden) // 5f15cb741: /api/compliance/usage-records is live in production
         XCTAssertTrue(snapshot.showsDeviceWithdrawal)
         XCTAssertEqual(model.phase.accessibilityIdentifier, PrivacyProtectionPageAccessibility.ready)
     }
@@ -145,8 +145,9 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertNil(PrivacyProtectionNumberFact.parse("00").literal)
         XCTAssertNil(PrivacyProtectionNumberFact.parse("0.0").literal)
         XCTAssertEqual(PrivacyProtectionNumberFact.parse("00").displayText, "—")
-        XCTAssertNil(model.usageRecordCountText(.unknown))
-        XCTAssertNil(model.usageRecordCountText(.value(0)))
+        // The history is live (5f15cb741): unknown shows the dash, a literal zero shows 0 (never the other way round).
+        XCTAssertEqual(model.usageRecordCountText(.unknown), PrivacyProtectionNumberFact.unknownDisplay)
+        XCTAssertEqual(model.usageRecordCountText(.value(0)), "0")
         await model.reload()
         XCTAssertEqual(model.phase, .unknown)
     }
@@ -211,8 +212,8 @@ private final class PrivacyPageHTTPFake: HTTPTransport {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.virtualGoodsEnabled)
         XCTAssertFalse(UsageConsentPolicy.liveRecordingApproved)
-        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .missing)
-        XCTAssertTrue(PrivacyProtectionPageModel.usageRecordHistoryHidden)
+        XCTAssertEqual(ChinaReviewedRouteCapability.mark(for: "/api/compliance/usage-records"), .liveInProduction) // 5f15cb741
+        XCTAssertFalse(PrivacyProtectionPageModel.usageRecordHistoryHidden)
         XCTAssertTrue(PrivacyProtectionPageModel.latestConsentRouteIsLive)
         XCTAssertNotEqual(PrivacyProtectionNumberFact.unknownDisplay, "0")
     }
