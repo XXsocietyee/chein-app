@@ -368,7 +368,7 @@ import SwiftUI
 }
 
 /// Signed-out lobby: MP global 登录 (cy-empty no-permission · cta 登录); no button when sign-in cannot open here.
-private struct OrientLobbySignedOutState: View {
+struct OrientLobbySignedOutState: View {
     let signIn: (() -> Void)?
     let actionID: String
 
