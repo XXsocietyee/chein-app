@@ -1196,7 +1196,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Progress overview visibility"
+            "value": "Who can see your progress overview"
           }
         }
       }
@@ -1212,7 +1212,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the overview scope changes, for both current and historical progress. Visibility remains subject to the strictest applicable personal, per-friend, channel and session rules. This does not expose nodes, photos or coordinates, or grant additional access."
+            "value": "This changes who can see your progress overview, for current and past progress. Your other privacy settings, per-friend settings, the channel and the session can still limit it further. It never shows spots, photos or exact locations, and never gives anyone extra access."
           }
         }
       }
@@ -1244,7 +1244,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request recovery"
+            "value": "Last change"
           }
         }
       }
@@ -1260,7 +1260,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If the result is unknown, your request is kept and won't be resent or marked as done. If you lose channel access, you can still check this result from your settings; this won't restore channel access."
+            "value": "We couldn't confirm your last change. It won't be sent again or marked as done. If you lose access to the channel, you can still check it from Settings; that doesn't give you channel access back."
           }
         }
       }
@@ -1276,7 +1276,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original request"
+            "value": "Check last change"
           }
         }
       }
@@ -1292,7 +1292,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original privacy request"
+            "value": "Privacy change"
           }
         }
       }
@@ -1388,7 +1388,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed that no policy row exists, so the original public default applies. This is not a fallback for a failed read."
+            "value": "No setting has been saved yet, so the default, Public, applies."
           }
         }
       }
@@ -1404,7 +1404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original update time"
+            "value": "Last updated"
           }
         }
       }
@@ -1420,7 +1420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original channel revision"
+            "value": "Channel version"
           }
         }
       }
@@ -1436,7 +1436,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This server read confirmed that no policy row exists. It establishes the current default factor, not public visibility in every context."
+            "value": "Some people may still see less, depending on where they view your progress."
           }
         }
       }
@@ -1452,7 +1452,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This overview setting is confirmed. Who can actually see it still depends on the viewer, your per-friend settings, and the channel and session."
+            "value": "This setting is in effect. Who can actually see your overview still depends on the viewer, your per-friend settings, and the channel and session."
           }
         }
       }
@@ -1468,7 +1468,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current server setting was read, but the original progress consumer has not confirmed this factor. A saved setting or toggle position is not proof that it has taken effect."
+            "value": "Your setting is saved, but it may not be in effect everywhere yet."
           }
         }
       }
@@ -1484,7 +1484,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There is no single global effective scope here. Friend progress cards show only overviews the server confirms are visible to the current viewer for a specific activity. Missing items and their reasons are not inferred."
+            "value": "What each person sees can differ. Friend progress cards show only the overviews you're allowed to see for each activity."
           }
         }
       }
@@ -1500,7 +1500,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirmation of an overview factor does not grant access to details, photos, coordinates or leaderboards."
+            "value": "This setting never shares details, photos, locations or leaderboards."
           }
         }
       }
@@ -1516,7 +1516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No independent write authorization is currently available."
+            "value": "You can't change this setting right now."
           }
         }
       }
@@ -1532,7 +1532,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prepare an overview scope change"
+            "value": "Change who can see it"
           }
         }
       }
@@ -1564,7 +1564,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Change only the overview scope to %@. All other fields remain unchanged."
+            "value": "Only your progress overview changes, to: %@. Nothing else changes."
           }
         }
       }
@@ -1580,7 +1580,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm and submit this change"
+            "value": "Confirm change"
           }
         }
       }
@@ -1596,7 +1596,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel the unsent change"
+            "value": "Cancel"
           }
         }
       }
@@ -1628,7 +1628,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original outcome is unconfirmed. Another change cannot be started."
+            "value": "Your last change isn't confirmed yet, so you can't make another one."
           }
         }
       }
@@ -1676,7 +1676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original channel overview privacy source is unavailable."
+            "value": "Channel privacy settings aren't available right now."
           }
         }
       }
@@ -1692,7 +1692,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current channel permissions again"
+            "value": "Refresh channel permissions"
           }
         }
       }
@@ -1788,7 +1788,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request was not sent. Read the current settings again."
+            "value": "Your change wasn't sent. Refresh your settings."
           }
         }
       }
@@ -1804,7 +1804,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was saved. The current settings are reread below; an old receipt is not current authorization."
+            "value": "Your change was saved. Your current settings are shown below."
           }
         }
       }
@@ -1820,7 +1820,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request didn't change the settings because of a version conflict. Review the current values and confirm again."
+            "value": "Your change wasn't saved because the setting changed in the meantime. Check the current value and confirm again."
           }
         }
       }
@@ -1836,7 +1836,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current server result: this viewer can see the friend’s overview. Details remain visible only to the owner."
+            "value": "You can see this friend's overview. Details are visible only to them."
           }
         }
       }
@@ -1852,7 +1852,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read progress again"
+            "value": "Refresh progress"
           }
         }
       }
