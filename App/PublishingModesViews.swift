@@ -764,7 +764,15 @@ extension QuickPublishingView {
         return submission.canReadProjects && service.currentSession == account
     }
     /// One player-facing line for the content review behind a created activity (no task IDs or raw codes).
+    private func reviewSummary(_ processing: ActivityCreateRequestContract.Processing) -> String {
+        reviewSummary(media: processing.media, audits: processing.audits, spotCheckState: processing.spotCheckState)
+    }
     private func reviewSummary(_ processing: ProjectEditPostProcessingReceipt) -> String {
+        reviewSummary(media: processing.media, audits: processing.audits, spotCheckState: processing.spotCheckState)
+    }
+    private func reviewSummary(media: [ProjectEditPostProcessingReceipt.Media], audits: [ProjectEditPostProcessingReceipt.Audit],
+                               spotCheckState: String) -> String {
+        let processing = (media: media, audits: audits, spotCheckState: spotCheckState)
         let rejected = processing.media.contains { $0.risky == true } || processing.audits.contains { $0.actions.contains("REJECT") || $0.state == "REJECT" }
         if rejected { return chinese ? "部分内容未通过审核，请在我的项目查看并修改。" : "Some content didn't pass review. Open My projects to check and edit it." }
         let approved = processing.audits.contains { $0.actions.contains("APPROVE") || $0.state == "APPROVE" }
