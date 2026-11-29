@@ -34,7 +34,7 @@ import QuestifyCore
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
                 }.controlSize(.large)
-                .accessibilityIdentifier("officialRoute.list.empty")
+                .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
                     Label(state == .offline ? LocalizedStringKey("nativeR2.mapHome.offline") : LocalizedStringKey("nativeR2.mapHome.routes.failed"),
@@ -42,7 +42,7 @@ import QuestifyCore
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
                 }.controlSize(.large)
-                .accessibilityIdentifier("officialRoute.list.error")
+                .accessibilityIdentifier("officialRoute.list.error").listRowBackground(Color.clear)
             }
         }
         .listStyle(.insetGrouped)
@@ -141,14 +141,14 @@ import QuestifyCore
                 }
             case .notFound:
                 ContentUnavailableView("nativeR2.mapHome.route.notFound", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                    .accessibilityIdentifier("officialRoute.detail.notFound")
+                    .accessibilityIdentifier("officialRoute.detail.notFound").listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
                 }.controlSize(.large)
-                .accessibilityIdentifier("officialRoute.detail.error")
+                .accessibilityIdentifier("officialRoute.detail.error").listRowBackground(Color.clear)
             }
         }
         .listStyle(.insetGrouped)

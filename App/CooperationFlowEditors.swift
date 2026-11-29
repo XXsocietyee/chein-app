@@ -665,7 +665,7 @@ struct CoopFlowReviewEditor: View {
                     } description: {
                         Text("mpr3.coop.perkPick.emptyHint")
                     }
-                    .accessibilityIdentifier("coopflow.perks.empty")
+                    .accessibilityIdentifier("coopflow.perks.empty").listRowBackground(Color.clear)
                 }
                 if !model.selected.isEmpty {
                     Button("coopflow.reviewAction") { model.openPreview(permit: permit) }

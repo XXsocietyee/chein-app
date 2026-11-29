@@ -155,6 +155,11 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   one state-action size, the shared kit's (`CYStateActionButton`, `CYEmptyState`); inside a List row
                   the default size shrank "Search again" / "Back to map" / "See activities" to mini pills next to
                   the kit's large Retry / Sign in (sweep beb1e5567, mp-states)
+  state card      a `ContentUnavailableView` that is a direct row of a `List` / `Form` (not inside a `Section`,
+                  `ForEach`, stack or overlay) without `.listRowBackground(...)`: a page-level empty / error /
+                  signed-out state is drawn on the page (badges error, messages signed-out, no posts) and never in
+                  a white row card (ticket wallet error / guest, official routes empty; sweep 7261f0bc4, mp-states)
+                  -> `.listRowBackground(Color.clear)`; a state inside a `Section` keeps the row card
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -319,6 +324,14 @@ LEVEL_TEXT = 'level text'
 LEVEL_TEXT_CALL = re.compile(r'"[^"]*\bLv\.?\\\(')
 LEVEL_TEXT_HOME = 'App/DesignSystem/CYPlayerKit.swift'
 STATE_ACTION_SIZE = 'state action size'
+STATE_CARD = 'state card'
+# One page-level state look (ds-consistency run 62): direct List / Form rows that are a ContentUnavailableView.
+STATE_CARD_CONTAINERS = ('List', 'Form')
+STATE_CARD_NESTED = frozenset((
+    'Section', 'ForEach', 'DisclosureGroup', 'NavigationLink', 'HStack', 'VStack', 'LazyVStack', 'LazyHStack', 'ZStack',
+    'Button', 'Label', 'ScrollView', 'LazyVGrid', 'Grid', 'GridRow', 'overlay', 'background', 'ViewThatFits', 'sheet',
+    'toolbar', 'GroupBox', 'Menu', 'popover', 'safeAreaInset', 'fullScreenCover', 'alert', 'confirmationDialog',
+    'navigationDestination', 'TabView'))
 STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
 STATE_CONTROL = re.compile(r'\b(?:Button|NavigationLink|ShareLink|Link|Menu|PasteButton|SignInWithAppleButton)\b\s*[({]')
 STATE_SMALL = re.compile(r'\.controlSize\(\s*\.(?:regular|small|mini)\s*\)')
@@ -404,6 +417,99 @@ def state_action_hits(lines):
         if STATE_SMALL.search(actions) or not large:
             out.append((line_at(match.start()), STATE_ACTION_SIZE, text[match.start():match.start() + 80].split('\n')[0].strip()))
     return out
+def state_card_hits(lines):
+    """`ContentUnavailableView` as a direct `List` / `Form` row with no `.listRowBackground` in its modifier chain."""
+    text = ''
+    starts = []
+    for number, code in lines:
+        starts.append((len(text), number))
+        text += code + '\n'
+
+    def line_at(pos):
+        found = starts[0][1] if starts else 1
+        for offset, number in starts:
+            if offset > pos:
+                break
+            found = number
+        return found
+
+    def skip(i):
+        while i < len(text) and text[i] in ' \t\n':
+            i += 1
+        return i
+
+    targets = [m.start() for m in STATE_VIEW.finditer(text)]
+    if not targets:
+        return []
+    wanted = set(targets)
+    labels = []
+    context = {}
+    in_string = False
+    index = 0
+    while index < len(text):
+        ch = text[index]
+        if index in wanted:
+            context[index] = list(labels)
+        if in_string:
+            if ch == '\\':
+                index += 2
+                continue
+            if ch in '"\n':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == '{':
+            word = re.search(r'(\w+)\s*(\([^()]*\))?\s*$', text[max(0, index - 60):index])
+            labels.append(word.group(1) if word else '')
+        elif ch == '}' and labels:
+            labels.pop()
+        index += 1
+    out = []
+    for start in targets:
+        stack = context.get(start, [])
+        container = max([i for i, name in enumerate(stack) if name in STATE_CARD_CONTAINERS] + [-1])
+        if container < 0 or any(name in STATE_CARD_NESTED for name in stack[container + 1:]):
+            continue
+        i = skip(start + len('ContentUnavailableView'))
+        end = i
+        if i < len(text) and text[i] == '(':
+            j = _match_close(text, i, '(', ')')
+            if j < 0:
+                continue
+            end = j + 1
+            i = skip(end)
+        if i < len(text) and text[i] == '{':
+            while True:
+                j = _match_close(text, i, '{', '}')
+                if j < 0:
+                    break
+                end = j + 1
+                k = skip(end)
+                labelled = re.match(r'(description|actions)\s*:\s*\{', text[k:])
+                if not labelled:
+                    break
+                i = k + labelled.end() - 1
+        pos = end
+        while True:
+            k = skip(pos)
+            modifier = re.match(r'\.(\w+)', text[k:])
+            if not modifier:
+                break
+            q = k + modifier.end()
+            if q < len(text) and text[q] == '(':
+                q = _match_close(text, q, '(', ')') + 1
+                if q <= 0:
+                    break
+            if q < len(text) and text[q] == '{':
+                q = _match_close(text, q, '{', '}') + 1
+                if q <= 0:
+                    break
+            pos = q
+        if 'listRowBackground' not in text[end:pos]:
+            out.append((line_at(start), STATE_CARD, text[start:start + 80].split('\n')[0].strip()))
+    return out
+
+
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -554,7 +660,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
-         BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE)
+         BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -988,6 +1094,7 @@ def scan_file(rel, text):
             if LEVEL_TEXT_CALL.search(code):
                 hits.append((number, LEVEL_TEXT, code.strip()))
     hits.extend(state_action_hits(lines))
+    hits.extend(state_card_hits(lines))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

@@ -82,7 +82,7 @@ import SwiftUI
                     Label("mp.common.linkExpired", systemImage: "info.circle")
                 } actions: {
                     Button("roamSub.w208.voucher.back") { dismiss() }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
             else {
                 // mp-states r3 (MP scene-how-to-play-detail wxml:10): a failed read is 玩法说明加载失败 · 重试.
@@ -112,7 +112,7 @@ import SwiftUI
                                 SocialArticleContentView(contents: contents)
                             }
                         }
-                        else { ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text") }
+                        else { ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.noContent), systemImage: "doc.text").listRowBackground(Color.clear) }
                     case .empty(.removed):
                         // R7-PC-D3-4 (MP infomationdetail.wxml:21-23): the removed state leads back to the list.
                         ContentUnavailableView {
@@ -120,7 +120,7 @@ import SwiftUI
                         } actions: {
                             Button("guideXcx.backToList") { dismiss() }.buttonStyle(.bordered)
                         }.controlSize(.large)
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .empty(.incompleteLink):
                         // mp-states r3 (MP cy-empty kind="missing-param" 链接已失效 · cta 返回).
                         ContentUnavailableView {
@@ -128,10 +128,10 @@ import SwiftUI
                         } actions: {
                             Button("action.back") { dismiss() }.buttonStyle(.bordered)
                         }.controlSize(.large)
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
                         ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
-                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
+                            .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .loading, .error, nil:
                         EmptyView()
                     }

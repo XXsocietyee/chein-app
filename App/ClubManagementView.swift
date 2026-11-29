@@ -61,9 +61,9 @@ struct ClubManagementView: View {
         List {
             // X1 (parity r2): inline bar title, no hero in the content.
             if identity == nil {
-                ContentUnavailableView("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark")
+                ContentUnavailableView("club.management.signin", systemImage: "person.crop.circle.badge.exclamationmark").listRowBackground(Color.clear)
             } else if !access.isConfigured {
-                ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash")
+                ContentUnavailableView("club.management.unconfigured", systemImage: "network.slash").listRowBackground(Color.clear)
             } else {
                 if loading && snapshot == nil {
                     // mp-club r3 (MP join-requests wxml:11, P10): say 正在加载入会申请 in words.

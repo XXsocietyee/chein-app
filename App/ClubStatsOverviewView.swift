@@ -120,7 +120,7 @@ import SwiftUI
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
                     .accessibilityIdentifier("club.statsOverview.reload")
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
             if let overview = model.accepted(expected, access: governance.access) {
                 summary(overview)
