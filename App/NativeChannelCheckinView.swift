@@ -33,11 +33,11 @@ import SwiftUI
             else {
                 notice
                 if let reminderDate {
-                    LabeledContent("d7.checkin.reminderDate", value: shown(reminderDate))
+                    dateRow("d7.checkin.reminderDate", reminderDate)
                 }
                 if let pending = flow.pending {
                     Section {
-                        LabeledContent("d7.checkin.date", value: shown(pending.checkinDate))
+                        dateRow("d7.checkin.date", pending.checkinDate)
                         Button("d7.checkin.pending.check") {
                             run { current in await flow.recover(); guard current() else { return }; await refreshSettled() }
                         }
@@ -48,7 +48,7 @@ import SwiftUI
                 }
                 if let review = flow.review {
                     Section {
-                        LabeledContent("d7.checkin.date", value: shown(review.checkinDate))
+                        dateRow("d7.checkin.date", review.checkinDate)
                         Button("d7.checkin.review.confirm") {
                             run { current in await flow.confirm(); guard current() else { return }; await refreshSettled() }
                         }
@@ -115,7 +115,7 @@ import SwiftUI
                 Label("d7.checkin.notCheckedToday", systemImage: "calendar")
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LabeledContent("d7.checkin.date", value: shown(status.checkinDate))
+            dateRow("d7.checkin.date", status.checkinDate)
             if let fact = status.fact {
                 LabeledContent("d7.checkin.checkedAt") { Text(Date(timeIntervalSince1970: Double(fact.checkedAt) / 1000), style: .time) }
             }
@@ -178,6 +178,12 @@ import SwiftUI
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "—" : trimmed
     }
+    /// A date row; an empty date shows "—" and is spoken "Unknown" / "未知", not "dash".
+    private func dateRow(_ key: LocalizedStringKey, _ raw: String) -> some View {
+        let value: String = shown(raw)
+        return LabeledContent(key, value: value)
+            .accessibilityValue(PageTemplateVoiceOver.spoken(value, locale: locale))
+    }
     private func run(_ action: @escaping NativeChannelActivityScreenWork) { operation.start(current: { available && flow.isCurrent }, work: action) }
     private func refreshSettled() async { if flow.isCurrent, flow.pending == nil, flow.phase != .redacted, flow.phase != .persistenceFailed { await flow.refresh() } }
     private func stop() { operation.retire(); flow.deactivate(); retry = false }
@@ -238,6 +244,7 @@ import SwiftUI
         let days = Text("d7.checkinRank.days \(row.days)").foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         return HStack(alignment: .center, spacing: 12) {
             Text(verbatim: row.rank.map { String($0) } ?? "—")
+                .accessibilityLabel(row.rank.map { Text(verbatim: String($0)) } ?? Text("growth.unknownValue"))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .frame(minWidth: 28, alignment: .leading)
@@ -264,7 +271,7 @@ import SwiftUI
         if row.memberId == service.actorID { Text("d7.checkinRank.me") }
         else if let nickname = row.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nickname.isEmpty { Text(verbatim: nickname) }
         else if row.nickname == nil { Text("d7.checkinRank.member") }
-        else { Text(verbatim: "—") }
+        else { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
     }
     private func load(_ limit: Int) async {
         guard active, available, !busy else { return }; generation &+= 1; let run = generation; busy = true; page = nil; failed = false

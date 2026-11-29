@@ -286,6 +286,7 @@ struct CityRentLedgerView: View {
         VStack(spacing: 2) {
             Text(verbatim: value.map { "\($0)" } ?? "—").cyText(.dataXL).foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(value ?? 0)))
+                .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
         }
         .frame(maxWidth: .infinity)
