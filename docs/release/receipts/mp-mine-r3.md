@@ -1182,3 +1182,7 @@ Merged `origin/ui/combined-r7` (`0b449b080`) and `origin/mp/r3-mine-b` (`0a4cc45
 Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:25`; `if … { } else if … { }` inside the existing `Section` body; no closures added; no `//` before a closing brace.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 9 `→ mine` done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 85 (11-29, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `7609ec260`); `origin/ui/combined-r7` (`0b449b080`) and `origin/mp/r3-mine-b` (`0a4cc45ea`) already merged. Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `9e474445b` (batch 9, #274 done above); no `→ mine` row in `k60-contracts` or combined receipts. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change, gates not re-run. **Half done.**
