@@ -250,3 +250,26 @@ It also adds 7 new Core test files that no Mac run has covered yet: K60 Communit
 Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 14 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`). `ui/combined-r7` now carries the run-13 `TopicDetail` fix (merged at `248e649f3`).
+
+I merged `origin/ui/combined-r7` (`a0ed12c5c`) cleanly. Since run 13 it changes Core in one place:
+- **`ClubHostNodeAnswer.hints` / `feedbackText` (K60-B, MP answer sheet):** additive optionals with defaulted init parameters, so existing callers and the synthesized `Decodable` still work when the keys are absent.
+
+It also adds or extends 4 Core test files that no Mac run has covered yet: K60 ChannelBoard (12 tests), ChannelPlatformAdmission (4), TopicAuthorOps (10) and PlayGrowthCast (+2 cast-voice tests, `.castVoice` added to the fixture's enabled set). I read them against Core without a compiler:
+- **Compile:** every call matches its Core declaration in labels, `try`/`await`, optionality and access (`ClubGovernanceService.dispatch` and `PublisherCancelRoute`/`PublisherCancelFields` are internal, reached through `@testable`; `NativeChannelProgressFixtures` is a same-module test helper). The recorders conform to `HTTPTransport` / `ClubGovernanceOfflineTransport` / the `@MainActor` `ProjectEditDataStorage`. None of the 03:10, 12:40 or 15:00 UTC traps is present; a scan of the four files finds no raw string containing `"#`.
+- **Runtime:** I traced the expected values against the production code and found them right. That covers:
+  - the channel board GETs: sorted query keys (`cursor`, `filter[completed]`, `filter[team_id]`, `limit`, `period`), filters only on `/detail`, `/me/best` with `period` only, the `has_more == (next_cursor != nil)` page check, the `NO_COMPLETED_EFFORT` row, and a bad board key refused before sending. `filter_schema_json` keeps its inner `team_id` key under `convertFromSnakeCase`; the green `NativeChannelProgressTests` teamID query already proves that on macOS
+  - the overview channel-id check and the hidden board list → `.malformed`
+  - the CHANNEL privacy read validation and the POST body `{request_id, aggregate_scope, expected_revision}` that the transport policy accepts
+  - the admission receipt GET, the request-id echo, `UNKNOWN` without operation/result, and a `/` id never sent
+  - the chapter recruit/finish multipart bodies (empty `scope`, `enabled` 0/1 only), the my-project toggle/delete forms and the trimmed server refusal, the topic report `{id, reason}`, the host-node-answer JSON, the edit-detail form, and the publish-check/status GETs (`topicId=4012&scope=MERCHANT`, personal scope empty) with headline `.live`
+  - the topic cancel field shape (no request sent, no money switch touched) and the cast voice GET with plain-http URLs dropped
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 1 Core change and 4 new/extended K60 test files reviewed, no problems found | — | — |
