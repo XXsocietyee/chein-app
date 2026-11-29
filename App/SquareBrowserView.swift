@@ -26,6 +26,7 @@ import SwiftUI
     /// mp-nav r3: false when the page is pushed onto a tab stack (a link landed on 首页), so it never nests a second stack.
     var embedsNavigationStack = true
     @Environment(\.squareReportContext) private var reportContext
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var query = SquareQuery()
     @State private var keyword = ""
     @State private var cityCode = ""
@@ -145,8 +146,8 @@ import SwiftUI
                 }
                 if let actions {
                     ToolbarItem(placement: .topBarTrailing) {
-                        Button("social.editor.createPost", systemImage: "square.and.pencil") { if workspace != nil { showsWorkspace = true } else { showsComposer = true } }
-                            .disabled(actions.identity.accountID == nil).accessibilityIdentifier("social.compose")
+                        Button("social.editor.createPost", systemImage: "square.and.pencil") { compose(signedIn: actions.identity.accountID != nil) }
+                            .disabled(actions.identity.accountID == nil && !rootSignIn.isAvailable).accessibilityIdentifier("social.compose")
                     }
                 }
             }
@@ -184,6 +185,15 @@ import SwiftUI
         }
         .cyDomainScreen(.player)
     }
+    /// mp-states r3: MP 发帖 runs `ensureLoginFor('post')` first; a guest gets the root sign-in sheet, not a disabled button.
+    private func compose(signedIn: Bool) {
+        if !signedIn {
+            rootSignIn()
+            return
+        }
+        if workspace != nil { showsWorkspace = true } else { showsComposer = true }
+    }
+
     private func postDetail(_ id: Int) -> some View {
         SquareDetailView(id: id, contentGeneration: .communityV1, reader: reader, accountReader: accountReader, actions: actions, governanceContext: governanceContext(postID: id), workspace: workspace)
     }

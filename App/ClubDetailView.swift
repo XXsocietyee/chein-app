@@ -693,6 +693,7 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
         }
     }
     private func loadInlineLeaderboard(club: ClubRecord, governance: ClubGovernanceContext, force: Bool = false) async {
+        r8Leaderboard.setFillMembers(r8Mounts.memberFill)
         await r8Leaderboard.load(key: r8Key(club, tab: .overview), clubID: club.id, myMemberID: reader.clubIdentity.accountID,
                                  access: governance.access, force: force)
     }

@@ -22,7 +22,7 @@ import Observation
                     .listRowBackground(Color.clear)
                     .disabled(!presentation.canRead)
                     .accessibilityIdentifier("roam.experience.recovery.check")
-                if reader.identity == nil { Text("roam.signInRequired") }
+                if reader.identity == nil { RoamExperienceIssue(error: APIError.unauthorized) }
                 else if !reader.isConfigured { Text("roam.notConfigured") }
             }
             Section {
