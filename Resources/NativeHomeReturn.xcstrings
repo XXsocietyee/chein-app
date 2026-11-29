@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current information could not be loaded or verified. Refresh before trying again."
+            "value": "Couldn't check the latest info. Refresh, then try again."
           }
         },
         "zh-Hans": {
@@ -358,7 +358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More runs could not be loaded. The list is still partial; tap Load more to retry."
+            "value": "Couldn't load more runs. Some runs may be missing; tap Load more to try again."
           }
         },
         "zh-Hans": {
@@ -854,7 +854,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return-home rules or run status could not be loaded. Try refreshing."
+            "value": "Couldn't load the return-home info for this run. Try refreshing."
           }
         },
         "zh-Hans": {
