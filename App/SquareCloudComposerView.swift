@@ -87,7 +87,7 @@ import SwiftUI
         if memberID == nil {
             signedOut.accessibilityIdentifier("square.cloud.permission")
         } else if offline || coordinator.availability == .syntheticOnly {
-            status(copy("你离线了", "You're offline"), copy("离线示例不会提交广场帖", "The offline example does not submit a square post"), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
+            status(copy("你离线了", "You're offline"), copy("离线示例不会提交广场帖", "Posts can’t be sent to Square while you’re offline."), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
         } else if coordinator.availability != .approved {
             status(copy("当前账号未开放广场发布", "Square publishing is not open for this account"), copy("没有可用的发布通道", "No publish channel is available"), symbol: "lock").accessibilityIdentifier("square.cloud.permission")
         } else {
@@ -293,7 +293,7 @@ import SwiftUI
                         }
                     }
                 } footer: {
-                    Text(verbatim: copy("只有 \(drafts.count) 条草稿", "Only \(drafts.count) drafts"))
+                    Text(verbatim: copy("只有 \(drafts.count) 条草稿", drafts.count == 1 ? "1 draft" : "\(drafts.count) drafts"))
                         .accessibilityIdentifier("square.cloud.drafts.count")
                 }
             }
@@ -320,22 +320,22 @@ import SwiftUI
                 Text(verbatim: contents).textSelection(.enabled)
             } footer: {
                 if let activity = selectedActivity {
-                    Text(verbatim: copy("活动「\(activity.name)」不会写入这次提交", "Activity “\(activity.name)” is not part of this submit"))
+                    Text(verbatim: copy("活动「\(activity.name)」不会写入这次提交", "The activity “\(activity.name)” won’t be attached to this post."))
                 }
             }
             Section {
                 if lock.phase == .unknown {
-                    Text(verbatim: copy("结果还没核对。请求号 \(lock.requestID ?? SquareCountDisplay.unknownMark)", "The result is still unchecked. Request \(lock.requestID ?? SquareCountDisplay.unknownMark)"))
+                    Text(verbatim: copy("结果还没核对。请求号 \(lock.requestID ?? SquareCountDisplay.unknownMark)", "We haven’t confirmed the result yet. Request \(lock.requestID ?? SquareCountDisplay.unknownMark)"))
                         .accessibilityIdentifier("square.cloud.unknown")
                     Button(action: confirmResult) { Text(verbatim: copy("确认结果", "Check result")) }
                         .accessibilityIdentifier("square.cloud.confirmResult")
                 } else if lock.phase == .receipt {
-                    Text(verbatim: copy("已收到提交回执。刷新广场核对。这张回执不是新帖子的编号。", "A submit receipt arrived. Refresh the square to check it. The receipt is not a new post id."))
+                    Text(verbatim: copy("已收到提交回执。刷新广场核对。这张回执不是新帖子的编号。", "Your post was received. Refresh Square to check that it’s there."))
                         .accessibilityIdentifier("square.cloud.receipt")
                     Button(action: onClose) { Text(verbatim: copy("关闭", "Close")) }
                         .accessibilityIdentifier("square.cloud.receiptClose")
                 } else if lock.phase == .rejected {
-                    Label { Text(verbatim: copy("没有发出去", "It was not sent")) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text(verbatim: copy("没有发出去", "Your post wasn’t sent")) } icon: { Image(systemName: "exclamationmark.triangle") }
                         .accessibilityIdentifier("square.cloud.rejected")
                 } else if preparing || lock.phase == .sending {
                     ProgressView { Text(verbatim: copy("正在提交", "Submitting")) }
@@ -367,9 +367,9 @@ import SwiftUI
     /// mp-states r3: MP `post-compose` publish runs `ensureLoginFor('post')`, so signed out offers 登录, never a dead end.
     private var signedOut: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: copy("登录后才能发帖", "Sign in to publish")) } icon: { Image(systemName: "lock") }
+            Label { Text(verbatim: copy("登录后才能发帖", "Sign in to post")) } icon: { Image(systemName: "lock") }
         } description: {
-            Text(verbatim: copy("登录后，你的帖文会发布到广场。", "Once you sign in, your post goes to the square."))
+            Text(verbatim: copy("登录后，你的帖文会发布到广场。", "Once you sign in, your post goes to Square."))
         } actions: {
             if rootSignIn.isAvailable {
                 Button { signInFromSheet() } label: { Text("mp.common.signIn") }
@@ -448,7 +448,7 @@ import SwiftUI
         }
         if lock.phase == .unknown || coordinator.state(target: editingTarget).locksForm {
             lock.phase = .unknown
-            notice = copy("上次结果还没核对，不能再发一条。", "The last result is still unchecked, so nothing new is sent.")
+            notice = copy("上次结果还没核对，不能再发一条。", "Your last post isn’t confirmed yet, so this one wasn’t sent.")
             return
         }
         path.append(.review)
@@ -475,7 +475,7 @@ import SwiftUI
             guard coordinator.identity == identity else { coordinator.cancel(value); return }
             review = value
         } catch {
-            notice = copy("还不能提交", "It cannot be submitted yet")
+            notice = copy("还不能提交", "This post can’t be sent yet")
             review = nil
         }
     }
@@ -501,11 +501,11 @@ import SwiftUI
             lock = SquareComposeLock(requestID: UUID().uuidString, phase: .rejected)
             self.review = nil
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
-            notice = copy("没有发出去", "It was not sent")
+            notice = copy("没有发出去", "Your post wasn’t sent")
         default:
             lock.phase = .unknown
             storePending()
-            notice = copy("结果未知，先核对这一次，不要重发。", "The result is unknown. Check this one. Do not send it again.")
+            notice = copy("结果未知，先核对这一次，不要重发。", "We don’t know yet if your post went through. Check the result before sending it again.")
         }
     }
 
@@ -523,7 +523,7 @@ import SwiftUI
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
             clearDraft()
         } else if lock.phase == .unknown {
-            notice = copy("核对后仍未知。请求号 \(saved ?? SquareCountDisplay.unknownMark)", "Still unknown after the check. Request \(saved ?? SquareCountDisplay.unknownMark)")
+            notice = copy("核对后仍未知。请求号 \(saved ?? SquareCountDisplay.unknownMark)", "Still not confirmed. Request \(saved ?? SquareCountDisplay.unknownMark)")
         }
     }
 
@@ -579,7 +579,7 @@ import SwiftUI
         let left = readDrafts()
         if !removed || left.contains(where: { $0.key == row.key }) {
             drafts = left
-            notice = copy("删除失败，请重试", "The delete did not stick. Try again")
+            notice = copy("删除失败，请重试", "Couldn’t delete. Try again.")
         } else {
             drafts = left
         }
