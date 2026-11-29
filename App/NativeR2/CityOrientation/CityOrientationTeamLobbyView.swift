@@ -39,9 +39,10 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .principal) {
+                // MP my-teams segment order: 我的 first, then 本场招募 · n (lobby entry opens on 本场招募, MP tab=open).
                 Picker("nativeR2.city.lobby.role", selection: $role) {
-                    Text("nativeR2.city.lobby.join").tag(Role.join)
                     Text("nativeR2.city.lobby.mine").tag(Role.mine)
+                    joinSegmentLabel.tag(Role.join)
                 }
                 .cyAdaptiveSegmented()
                 .accessibilityIdentifier("nativeR2.city.lobby.role")
@@ -112,11 +113,25 @@ import SwiftUI
         .refreshable { await load() }
     }
 
-    private func filtered(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
-        let open = teams.filter { team in
+    /// MP lobby segment label 本场招募 · n: n = teams still recruiting (full ones hidden); no count before the read.
+    private var joinSegmentLabel: Text {
+        if case .loaded(let teams) = phase {
+            let count = openTeams(teams).count
+            if count > 0 { return Text("orientLobby.segment.openCount \(count)") }
+        }
+        return Text("orientLobby.segment.open")
+    }
+
+    /// MP B3: full teams are not listed.
+    private func openTeams(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
+        teams.filter { team in
             guard let max = team.maxMembers, max > 0, let joined = team.joinedCount else { return true }
             return joined < max
         }
+    }
+
+    private func filtered(_ teams: [OrientSessionTeam]) -> [OrientSessionTeam] {
+        let open = openTeams(teams)
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return open }
         return open.filter { ($0.name ?? $0.title ?? "").localizedCaseInsensitiveContains(needle) }

@@ -162726,6 +162726,40 @@
         }
       }
     },
+    "orientLobby.segment.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场招募"
+          }
+        }
+      }
+    },
+    "orientLobby.segment.openCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场招募 · %lld"
+          }
+        }
+      }
+    },
     "orientLobby.title": {
       "extractionState": "manual",
       "localizations": {
