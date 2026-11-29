@@ -792,9 +792,10 @@ Merged `origin/ui/combined-r7` (up to date). No coordinator item for mp-home aft
 | MP page → native | Difference | Status |
 |---|---|---|
 | `pages/index` template home (fixture `discovery`) → `App/DiscoveryHomeView.swift` | Banner and template-home loaders were centred `ProgressView` spinners (P42); the 没有玩法 empty state had no action (P41); a refresh with content showed the spinner above the sections. | **Fixed** — both loaders are `CYSkeleton(variant: .card, label: "discovery.loading")` with `.listRowBackground(Color.clear)`, the template skeleton shows only on first read (no value yet); the empty state gets one secondary `CYStateActionButton` 重试 (`action.retry`, kit size) that re-reads the home. Not-configured state left as is (`RouteUnavailableState` has no `title:` on combined yet, F11). |
+| same page → 路线 entry → `App/TopicBrowserView.swift` (MP topic list) | First read was a centred `topic.loading` spinner (P42). | **Fixed** — `CYSkeleton(variant: .feedCard, label: "topic.loading")` (same card shape as the list); the load-more spinner at the end stays (allowed). |
 
 ## Not done / follow-ups
-- Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试 (en + zh-Hans).
+- Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试; 路线 sheet first read shows feed-card skeletons (en + zh-Hans).
 - Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
 - Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
 - Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
