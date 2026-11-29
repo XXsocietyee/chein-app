@@ -54,6 +54,38 @@ public struct AppUniversalLinkRouter {
         return Self.destination(path: rest, percentEncodedQuery: c.percentEncodedQuery, items: c.queryItems ?? [])
     }
 
+    /// mp-nav r3 (25): MP `app.js onPageNotFound` → `utils/app-update.js handlePageNotFound` relaunches a page that no
+    /// longer exists: the retired `pages/topic/catalog/detail?id=N` share card opens topic N (F14c `retiredPageTarget`),
+    /// anything else opens home. iOS hands the app only Universal Links on paths the AASA claims (`/app/*` …), so a
+    /// link that `route` rejects would otherwise open the app and leave the player where they were. Foreign hosts stay
+    /// nil, and so does the WeChat SDK callback (`/app/wx…`): the SDK drivers own it, and a stale one does nothing.
+    public func fallback(_ url: URL) -> AppLinkDestination? {
+        guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false), c.scheme?.lowercased() == "https",
+              let host = c.host?.lowercased(), !host.isEmpty, origins.contains("https://" + host) else { return nil }
+        let path: String = c.percentEncodedPath
+        if path.hasPrefix(Self.pathPrefix + "/wx") { return nil }
+        if let id = Self.retiredCatalogTopicID(path: path, items: c.queryItems ?? []),
+           let topic = NativeContentTarget(kind: .topic, id: id) {
+            return .entry(.content(topic))
+        }
+        guard let home = MiniProgramPageLink(path: "pages/index/index", query: [:]) else { return nil }
+        return .entry(.miniProgramPage(home))
+    }
+
+    /// The retired F14c collection detail, as today's share path and both `/app` forms.
+    static let retiredCatalogDetailPaths: Set<String> = [
+        "/pages/topic/catalog/detail", "/app/pages/topic/catalog/detail", "/app/mp/pages/topic/catalog/detail",
+    ]
+
+    /// MP `retiredPageTarget`: `id` must be 1–19 digits (`/^\d{1,19}$/`); anything else falls back to home.
+    static func retiredCatalogTopicID(path: String, items: [URLQueryItem]) -> Int? {
+        guard retiredCatalogDetailPaths.contains(path),
+              let raw = items.first(where: { $0.name == "id" })?.value,
+              !raw.isEmpty, raw.utf8.count <= 19, raw.utf8.allSatisfy({ (48...57).contains($0) }),
+              let id = Int(raw), id > 0 else { return nil }
+        return id
+    }
+
     /// mp-nav r3 (22): a shared link that went through WeChat comes back with `from=singlemessage|groupmessage|timeline`
     /// and `isappinstalled=0`; campaign links carry `utm_*`. Every page rule rejects an unknown key, so such a link
     /// opened nothing. Only these share-tracking items are dropped; `from=fabu|citynode` (publish/temp) stays.
