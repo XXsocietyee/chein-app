@@ -2080,6 +2080,48 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 - Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
 
+## Continue run 59 (2026-11-29, merged combined-r7)
+
+Merge clean. No new sweep since build 6778563ac (23:19Z) and no coordinator row for this lane in the 23:40 sweep.
+Run 58 Not done rows still blocked (manual paging needs a Swift compiler; switch colour waits on the owner; run 57/58
+faces and medal art wait for the next sweep). Next scan in the area: ADA audit §3 **Dates**, one level beyond run 37:
+dates printed in the **device** locale instead of the app language.
+
+### Batch 1 — every display date goes through the app language (`LocaleDisplay`)
+
+`Date.formatted(date:time:)` / `.formatted(.dateTime)` without `.locale(` uses the device locale and its own shape, so
+a zh UI on an en device read "6:20 PM" / "Nov 28, 2026 at 6:20 PM" next to `LocaleDisplay` rows that say "18:20" /
+"2026-11-28 18:20" (and the other way round on an en UI).
+
+| Page (MP → native) · level | Line | Before → after |
+|---|---|---|
+| 漫游 finish report date line (今天 · time) → `RoamFinishReportView.swift:176` · B | `u10.roamFinish.today %@` | device `.shortened` time → `LocaleDisplay.time` (zh `HH:mm`, en locale clock) |
+| roam check-in sheet subtitle → `RoamLiveSessionView.swift` `RoamCheckinSheet` · B | `roam.checkin.sub %@` | device time → `LocaleDisplay.time`; `@Environment(\.locale)` added |
+| channel progress board footer + privacy "updated" row → `NativeChannelProgressBoardView.swift` `NativeChannelProgressDateText`, `NativeChannelProgressPrivacyView.swift:110` · C | `d7.channelProgress.updated %@` | device abbreviated date-time → `LocaleDisplay.dayTime` (zh `yyyy-MM-dd HH:mm`); helper takes `locale:`; board gets `@Environment(\.locale)` |
+| group poll original result deadline → `GroupPollOriginalResultView.swift:115` · C | `poll.deadline` | `.formatted(.dateTime)` (device, numeric) → `LocaleDisplay.dayTime` |
+| offline play pack "synced" row → `PlayRecoveryViews.swift:252` · C | `pack.synced` | device date-time → `LocaleDisplay.dayTime` |
+
+MP sections / order / copy keys / identifiers unchanged; display only (none of these strings is sent back).
+
+New checker kind **device date**: `.formatted(date:` / `.formatted(.dateTime` / `.formatted(Date.FormatStyle(` with no
+`locale` on the line, in player App/. Baseline 0, nothing allowed. Self-test: the pre-fix App tree fails in exactly
+the 5 files above.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (device date 0, badge art 0, manual paging 18, 187 allowed), `contract_ratchet
+--check` 46 failing, baseline 46, **new 0**.
+
+### For other lanes
+- i18n-r3 / en-layout: `GroupPollOriginalResultView.swift:61` header is a zh-only verbatim `原投票结果 · 只读`.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: profile medal art (`e4-self-medals`, run 58), d_profile faces (run 57), roam
+  finish / check-in times in the app language.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+- Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

@@ -144,6 +144,8 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   badge art       a procedural `ClubBadgeArt(` outside App/ClubKit/ in player App/: a member's badge / medal is drawn
                   by its own server art through `ObjectBadgeTileArtwork` (MP `image` / `medalImg`, MP default art,
                   `cyLockedArt`), the same tile on the badge wall, Me records, passport and profile medal rows
+  device date     `.formatted(date:time:)` / `.formatted(.dateTime)` on a Date without `.locale(` in player App/: the
+                  device locale, not the app language; use `LocaleDisplay.time` / `.dayTime` / `.day` (one date shape)
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -295,6 +297,12 @@ BADGE_ART = 'badge art'
 # club art stays inside App/ClubKit (club-defined badges without server art).
 BADGE_ART_CALL = re.compile(r'(?<![\w.])ClubBadgeArt\(')
 BADGE_ART_HOME = 'App/ClubKit/'
+DEVICE_DATE = 'device date'
+# One date shape in the app language (ADA audit §3 "Dates"; ds-consistency run 59): a `Date.formatted(date:time:)` /
+# `.formatted(.dateTime)` without `.locale(` prints in the device locale and its own shape, so a zh UI on an en device
+# read "6:20 PM" next to `LocaleDisplay` "18:20" rows (roam finish, check-in, channel progress, poll deadline, offline
+# pack). Every display date goes through `LocaleDisplay` (zh MP shape, en localized template) or `Text(date, format:)`.
+DEVICE_DATE_CALL = re.compile(r'\.formatted\((?:date:|\.dateTime\b|Date\.FormatStyle\()')
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -445,7 +453,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
-         BADGE_ART)
+         BADGE_ART, DEVICE_DATE)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -871,6 +879,9 @@ def scan_file(rel, text):
         for number, code in lines:
             if BADGE_ART_CALL.search(code):
                 hits.append((number, BADGE_ART, code.strip()))
+    for number, code in lines:
+        if DEVICE_DATE_CALL.search(code) and 'locale' not in code:
+            hits.append((number, DEVICE_DATE, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):
