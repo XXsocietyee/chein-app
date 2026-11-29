@@ -891,6 +891,13 @@ Merged `origin/ui/combined-r7` (clean, 75 files: loading-label sweep, roam nearb
 |---|---|---|---|---|
 | 247 | Any player screen that shows a server error (status 520, `msg` 参数错误) → `Core/BackendErrorCatalog.swift` via `tools/backend_error_catalog.py` | "The original result is still unknown." and "A parameter is not valid." | "We're still confirming that result. Refresh before trying again." and "Some details weren't valid. Check them and try again."; catalog, xcstrings and `docs/release/cb50-errors.md` regenerated with `--write`; `test_cb50_error_catalog.py` pin updated (zh unchanged) | Done |
 
+### Run 89
+Merged `origin/ui/combined-r7` (clean, 49 files: K60 journey narrative / play preference / seat invitation Core tests). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; no `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("endpoint", "UUID", "projection", "payload") over player catalogs; the hits outside merchant / creator / workshop were Me › Settings › My consent records.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 248 | `subpackageMember` settings › privacy (consent records; level C, MP order unchanged) → `App/UsageConsentReadView.swift` (`Resources/UsageConsentEvidence.xcstrings`) | "This read endpoint has not been independently approved.", "Original request ID", "Read original record", "Original request evidence", "Approved native-app and market binding is not available…", "Exact published source available", "Record proof is incomplete or inconsistent", "Local choices are not server receipts" | Plain English: "Consent records aren't available right now. Nothing was changed.", "Record ID", "Look up record", "Record details", "The text shown is the version currently stored for this document…", "Document text available", "This record is incomplete, so it can't be shown.", "Choices saved only on this device don't appear here." (19 en values; zh unchanged; no en pins: `UsageConsentHistoryHostTests` checks keys resolve, `test_mp_nav_usage_consent_read_states.py` checks loading words exist) | Done |
+
 ## Not done
 
 | Item | Why |
