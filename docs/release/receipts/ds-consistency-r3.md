@@ -3298,3 +3298,32 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 
 - → mp-club (Not done): `club.topic.genericOps.confirmTitle` builds "Confirm: " + title by Text concatenation (`ClubTopicGenericOpsSheet:208`); one format string would let each locale order it.
 Gates: `check_a11y_lint` 0 new, `contract_ratchet --check` new 0, `check_design_consistency` PASS.
+
+### Run 90 (2026-11-29): Edit / Retry / Refresh / Next word scan
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en is
+Edit / Retry / Try again / Refresh / Reload / Next / Continue or whose zh is 编辑 / 重试 / 再试一次 / 刷新 / 重新加载 / 下一步 / 继续.
+House pairs: **Retry ↔ 重试** (111), **Refresh ↔ 刷新** (47), **Reload ↔ 重新加载** (25), **Next ↔ 下一步** (14), **Continue ↔ 继续** (14),
+**Edit ↔ 编辑** (11); **Try again ↔ 重新加载** is the MP `cy-error` retry word (`growthcenter/leaderboard` wxml:40, `club/badges` wxml:12) and stays.
+Odd ones out (request/cursor jargon on a plain refresh/retry button):
+| Key (used at) | Before → now |
+|---|---|
+| `mapPublicLayers.retry` (`MapPublicLayerSectionView:139,261`; Localizable + MapPublicLayers) | zh 按原游标重试 → **重试**, en Try again → **Retry** (the gate pairs 重试 with Retry) |
+| `cityArrival.reload` (`CityArrivalEvidenceView:72`) | zh 读取当前事实 → **刷新** (en Refresh) |
+| `cityAcquire.refresh` (`CityAcquisitionView:147`) | zh 读取最新资格与本人归属 → **刷新** |
+| `cityNeutralResult.refresh` (`CityNeutralTaskResultRecoveryView:25`) | zh 重新读取原请求 → **刷新** |
+| `cityValue.refresh` (`CityPlayerValueNodeView:129`) | zh 重新读取 → **刷新** |
+| `team.refresh` (`TeamHomeView:48,270`; + `TeamLocalizations.fragment.json`) | zh 重新加载 → **刷新** (en Refresh; MP team/detail says 请刷新后重试) |
+| `orientScore.error.retry` (`OrientScoreView:166,171`, error-state action) | zh 重新读取 → **重试**, en Try again → **Retry** |
+
+Kept: MP words `stampAlbum.reload` 重新载入 (stamp-album wxml:29), `team.recovery.retry` 按原输入重试 (MP team/detail copy), Edit ↔ 去修改 /
+返回修改, Next ↔ 下一页 / 下一题 / 下一张 / 下一站 / 下一位 (each names what comes next), Resume ↔ 继续, Get a new code ↔ 重新获取.
+Author tools (`templateTimerOutcome.reload` 重新载入, `creatorIntro.retry` 重试示例) left to their lanes.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS (retry word 0); `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`).
+- Next word scan: Share / Copy / Send / Submit (分享 / 复制 / 发送 / 提交) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
