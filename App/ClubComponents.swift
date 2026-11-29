@@ -22,7 +22,7 @@ struct ClubRowThumbnail: View {
     }
     /// Stable per-club tint from the name, so one club keeps its colour across screens.
     private var tint: Color {
-        let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .purple, .indigo, .brown]
+        let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .mint, .cyan, .brown]
         let sum = (name ?? "").unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
         return palette[sum % palette.count]
     }
