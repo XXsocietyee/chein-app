@@ -190,7 +190,7 @@ import UniformTypeIdentifiers
                         }
                     }
                     if coordinator.hasMore { CYLoadMoreRow("squareWorkspace.more", isLoading: coordinator.busy) { run { try await coordinator.loadServer(more: true) } } }
-                    if coordinator.revisionsLoading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                    if coordinator.revisionsLoading { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
                     if let postID = coordinator.revisionPostID, let data = coordinator.revisionData,
                        let text = String(data: data, encoding: .utf8) {
                         Text("#\(postID)").font(.caption)

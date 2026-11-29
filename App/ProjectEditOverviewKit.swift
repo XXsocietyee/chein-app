@@ -173,6 +173,9 @@ struct ProjectEditNodeMap<Destination: View>: View {
     @ViewBuilder let destination: (_ chapterID: String, _ nodeID: String) -> Destination
     @State private var selection: String?
     @State private var editing: Pin?
+    /// Node card peek; grows with Dynamic Type so 编辑节点 stays on screen at accessibility sizes.
+    @ScaledMetric(relativeTo: .title3) private var nodePeekScaled: CGFloat = 180
+    private var nodePeek: CGFloat { min(nodePeekScaled, 420) }
     @State private var position: MapCameraPosition = .automatic
 
     private var pins: [Pin] {
@@ -229,8 +232,8 @@ struct ProjectEditNodeMap<Destination: View>: View {
                                         set: { if !$0 { selection = nil } })) {
                 if let pin = pins.first(where: { $0.id == selection }) {
                     nodeSheet(pin)
-                        .presentationDetents([.height(180), .medium])
-                        .presentationBackgroundInteraction(.enabled(upThrough: .height(180)))
+                        .presentationDetents([.height(nodePeek), .medium, .large])
+                        .presentationBackgroundInteraction(.enabled(upThrough: .height(nodePeek)))
                 }
             }
             .navigationDestination(item: $editing) { pin in destination(pin.chapterID, pin.id) }
