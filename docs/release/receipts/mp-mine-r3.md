@@ -996,3 +996,5 @@ Merged `origin/ui/combined-r7` (fast-forward, nothing to merge). Brief: no new m
 | #24 设置: 隐私与定位 media review, 帖子治理 | `pages/shezhi` subpages | `App/SettingsPrivacyLocationView.swift`, `App/SettingsPostGovernanceView.swift` | C | **Fixed.** Both page loaders → `CYSkeleton(variant: .row, label: "mpd.common.loading")`; ids `member.media.loading` / `settings.postGov.loading` unchanged (the explicit `accessibilityLabel` was dropped: the skeleton's label is the VoiceOver text). **Checked, no change:** `SettingsAboutView.swift:133` is the inline player-code value under the QR card, not a page loader, so its small `ProgressView` stays (P10 inline busy). |
 
 A half: the k60 rows are done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated by `MPCommerceGate.purchasesEnabled = false`). Half done for this run.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
