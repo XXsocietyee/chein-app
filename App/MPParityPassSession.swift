@@ -475,8 +475,7 @@ struct MPParityRegistrationOrder: View {
         if let id = Int(registrationID), id > 0 {
             ProfileOrderDetailView(id: id, reader: session.ownedOrderReader)
         } else {
-            CYEmptyState(systemImage: "doc.text", "mp.route.unavailable", messageIdentifier: "mp.order.missing")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            RouteUnavailableState(identifier: "mp.order.missing")
         }
     }
 }
