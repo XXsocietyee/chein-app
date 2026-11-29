@@ -184,7 +184,7 @@ extension EnvironmentValues {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel(Text(verbatim: c.t("待支付金额", "Amount due")))
-                    .accessibilityValue(amountText == "—" ? Text("growth.unknownValue") : Text(verbatim: amountText))
+                    .accessibilityValue(amountSpoken)
                     .accessibilityHint(Text(verbatim: payOnceHint))
                     // One "Pay with" row: the picker when Alipay is offered (below), otherwise this read-only row.
                     if !usesStripePay, !alipayOffered {
@@ -350,6 +350,11 @@ extension EnvironmentValues {
                                     currencyCode: payCurrency ?? RegistrationUIMoney.yuanCurrencyCode) ?? "—"
     }
 
+    /// A missing amount is drawn as "—"; VoiceOver says "Unknown" / "未知", not "dash".
+    private var amountSpoken: Text {
+        payableAmount == nil ? Text("growth.unknownValue") : Text(verbatim: amountText)
+    }
+
     /// P32: the button is the payment method plus the total; without a known amount it stays 立即支付.
     private var payButtonTitle: String {
         let method = shownPayMethod
@@ -390,12 +395,14 @@ extension EnvironmentValues {
                 ProgressView()
                 Text("paymentReadiness.checking", tableName: "PayoutReceiver")
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.checking")
         case .paying:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
                 Text(c.t("正在请求支付参数…", "Requesting payment…"))
             }
+            .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
         case .blocked(let reason, let message):
             Text(verbatim: message ?? blockedCopy(reason))
