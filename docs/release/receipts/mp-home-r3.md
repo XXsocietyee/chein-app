@@ -1029,6 +1029,14 @@ On `origin/mp/r3-home` (continue 103) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/index/index` greeting row city (`cy-dropdown range="{{manualCityOptions}}"`, `onTapHomeCity`) → `App/HomeSearchTabParityViews.swift` `cityControl` | `en-d2-home.jpg`: "Shanghai" with a location arrow reads as plain metadata next to 玩家, so nothing says it opens the 20-city menu, while the 更多玩法 row right under it carries a ⌄; inside the menu the current city was not marked (MP dropdown highlights the selected item). | **Fixed** — trailing `chevron.down` (caption2 bold, hidden from VoiceOver, same as the 更多玩法 chevron) inside the menu label; the menu marks the shown city with the system checkmark (`isCurrentCity`: both spellings go through `cityText`, so a read of "Shanghai" checks 上海 and the reverse; nationwide / empty marks none). Order, 使用当前位置 first, ids and a11y label/value unchanged. Level B. Needs a simulator pass (en + zh-Hans, AX5). |
 
+## Round 3 continue (105) — activity 票种 card: unknown price reads 价格待定
+
+On `origin/mp/r3-home` (continue 104) with `origin/ui/combined-r7` merged (receipt conflict only in `mp-states-r3.md`: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows. Re-scan of the area for placeholder-as-data: the remaining em dashes are MP-pinned (分类 / 集合点 `|| '—'`, topic duration) or unreachable (guide doc rows are filtered by `isUsable` first); the Chinese-only `HomeReturnAndCityDeltaSectionView` / `TopicLikeAndSquareEvictionSectionView` are unmounted (test-only).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.js:62` `_priceText` (`price === null ? '价格待定'`) → `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | P0 placeholder as data: a ticket the server sent without a price showed a bare "—" in the 票种 card header, while the MP and the registration sheet read 价格待定. | **Fixed**: `E1Money.yuan(...) ?? appLocalized("registration.sheet.priceTBC")` (价格待定 / "Price to be confirmed", the key the registration sheet already uses). 0 stays 免费 / Free; id `activity.ticket.price.<id>` unchanged; pins in `test_activity_design_structure.py` still hold. Level B. Needs a simulator pass (en + zh-Hans, fixture `tickets` ticket 501). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 104): `d2-home` city row shows Shanghai ⌄ / 上海 ⌄; the menu checks the current city (en + zh-Hans, AX5 wrap).
 - Needs a simulator pass (continue 102): searchmap node → 路线预览 with walking available shows no preview-only note; the offline fixture shows 仅预览路线，不含实时导航 (en + zh-Hans, AX5).

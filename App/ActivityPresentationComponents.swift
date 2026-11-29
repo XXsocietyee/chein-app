@@ -188,7 +188,8 @@ struct ActivityTicketCard: View {
         Text(verbatim:ticket.name).font(.headline).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
     }
     private var price: some View {
-        Text(verbatim: ticket.price == 0 ? copy.t("免费", "Free") : (E1Money.yuan(ticket.price, locale: locale) ?? "—"))
+        // MP scene-play-activity-detail index.js `_priceText`: a ticket without a price reads 价格待定, never a bare dash.
+        Text(verbatim: ticket.price == 0 ? copy.t("免费", "Free") : (E1Money.yuan(ticket.price, locale: locale) ?? appLocalized("registration.sheet.priceTBC", locale: locale)))
             .font(.headline).monospacedDigit().foregroundStyle(.primary)
             .accessibilityIdentifier("activity.ticket.price.\(ticket.id)")
     }
