@@ -140,6 +140,23 @@ No Core model change: every field the two MP route pages show is decoded.
 
 No Core model change: the MP points-history row (`reason, timeText, deltaText, afterText`) maps to `changeReason, createTime, changePoints, afterPoints`, all decoded. Extra senders not pinned: `ProjectEditHTTPService.preflight` (publish home), `PublishingAuxiliaryService.identityAlreadyRegistered` and `MerchantOnboardingService` (identity).
 
+## Slice 7 (11-29): public catalog, rank, role, unified search, club stats, 10 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/public-catalog/city/list` | POST form (empty body) | `K60PublicCatalogContractTests.testCityListIsEmptyFormPostAndDecodesCities` | pinned (decodes `cityCode, cityName`) |
+| `/api/public-catalog/filters` | POST form `locale` | `K60PublicCatalogContractTests.testFiltersIsFormPostAndDecodesCityOptions` | pinned (decodes `cityCode, cityName`) |
+| `/api/public-catalog/ids` | POST form `ids, locale` | `K60PublicCatalogContractTests.testIdsIsFormPostWithIdsAndDecodesCards` | pinned (decodes `id, name, priceState, priceFrom`) |
+| `/api/public-catalog/info` | POST form `id, locale` | `K60PublicCatalogContractTests.testInfoIsFormPostWithIDAndDecodesEveryCardField` | pinned (decodes `id, canonicalPath, cityCode, cityName, name, subtitle, summary, imgUrl, productType, chapterNames, priceFrom, priceState, priceUnit, saleState, freeSelfPlay, groupEligible, schoolEligible, requestedLocale, actualLocale, translationState, revision.state`) |
+| `/api/public-catalog/list` | POST JSON `locale, sort, product_type?, pageNum, pageSize` | `K60PublicCatalogContractTests.testLibraryListIsJSONPostWithPagingAndDecodesMPLibraryRow` | pinned, App sender `PlatformPass.publicLibrary` (decodes `id, name, imgUrl, productType, cityName, totalTime, passCovered`); second sender `PWaveReader.themeCatalog(.list)` form `city_code, locale, sort` pinned by `testReaderListIsFormPostAndDecodesCards` |
+| `/api/public-catalog/map` | POST form `city_code` | `K60PublicCatalogContractTests.testMapIsFormPostWithCityCodeAndDecodesCityCards` | pinned (decodes `id, name, cityCode, cityName`) |
+| `/api/rank/list` | GET `scope, scopeId, period` | `K60RankRoleSearchContractTests.testRankListIsGetWithScopeScopeIdPeriodAndDecodesScopedBoard` | pinned, App sender `JourneyLoopSource.rank` (decodes `scope, scopeId, period, periodStart, periodEnd, scoreBasis, entries[rank, memberId, nickname, avatar, score], me, coverage[rankedMembers, unverifiedRuns, unattributedRuns]`); other senders `PWaveReader` quest board, `PlayRoamRound2Service` |
+| `/api/role/info` | POST, no body | `K60RankRoleSearchContractTests.testRoleInfoIsBodylessPostAndDecodesRoleClubsAndPermission` | pinned (decodes `role, isClubLeader, ownedClubs, permission.maxThemes, canPublishCoupon, canRedeemCoupon, canBranch, canGameMechanic, canOpenAsNode, canDesignMedal, canCreateGroup, withdrawable`) |
+| `/api/search/unified` | GET `keyword, types, city_code, pageNum, pageSize` | `K60RankRoleSearchContractTests.testUnifiedSearchIsGetWithMPQueryAndDecodesTypedRows` | pinned, App sender `MapSearchPlayerService.unifiedSearch` (decodes `total, rows[type, id, name, title, addressName, topicId]`); second sender `PlayerContentRound2Service.searchUnified` (form POST) not pinned here |
+| `/api/stats/club` | POST JSON `clubId` | `K60RankRoleSearchContractTests.testClubStatsIsJSONPostWithClubIdAfterAccessAndDecodesOverview` | pinned (decodes `clubId, topicCount, participants, completed, overallRate, topics[topicId, name, participants, completed, completionRate]`) |
+
+No Core model change: the MP library row (`id, title, free, city, data, tags`) is fully decoded by `PlatformPassLibraryCard.catalog`.
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
