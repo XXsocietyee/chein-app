@@ -938,6 +938,14 @@ Area re-scan this run: activity detail (`scene-play-activity-detail` cancelled n
 
 On `origin/mp/r3-home` (continue 92) with `origin/ui/combined-r7` merged (clean). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
 
+## Round 3 continue (94) — k60-states #452 unified search results view states
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/search2/result/index` content leg → `App/MapSearchPlayerViews.swift` `UnifiedSearchResultsView` (k60-states #452 `→ home`; mounted by the `cur2-unified-search*` fixtures, the live 首页 search uses `SocialRoamMounts` `UnifiedSearchEntry`) | First load was an empty list, zero results showed nothing, a failed page was a grey sentence with no retry, the row label was hard-coded 主题 / 活动 / 帖文 + MP zh fallback in en, and 加载更多 was a bare button. | **Fixed** — first load `CYSkeleton(variant: .row, label: "searchMap.loading")` (clear row background); zero results `ContentUnavailableView.search(text:)` (id `search.unified.empty`); failure `CYSectionFailure` + 重试 (`action.retry`, ids `search.unified.failed` / `.retry`, rows kept); row = `searchMap.unified.row` type · detail through `appLocalized` with `fallbackKey` (same as `UnifiedSearchEntry`); `CYLoadMoreRow` (id `search.unified.more`). 403 / 503 copy unchanged. |
+
+On `origin/mp/r3-home` (continue 93) with `origin/ui/combined-r7` merged (clean). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8. Level B (Crafted).
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 93): `d2-home` stream card with no price shows 价格 ¥0 起 / "From ¥0" (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 91): `rep3-activity-detail` with a linked topic shows 主题路线 · 查看路线 › as the last fact row and opens the topic; a shop-hosted activity shows 商家 under the shop name (en + zh-Hans, AX5).
@@ -1049,6 +1057,8 @@ On `origin/mp/r3-home` (continue 92) with `origin/ui/combined-r7` merged (clean)
 
 - Needs a simulator pass (continue 70): searchmap with a date/price filter and no results shows the filtered-empty line + 清除筛选; tapping it reloads the area unfiltered (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 69): search map node / merchant detail and the area read show redacted shapes on first load (en + zh-Hans, AX5).
+
+- Needs a simulator pass (continue 94): `cur2-unified-search` shows redacted rows then results; a zero-result keyword shows the system search empty state; a failing page shows 重试 (en + zh-Hans, AX5).
 
 ## For other lanes
 - mp-publish: `App/DiscoveryTemplateBrowserView.swift:196` stale topic push shows a bare `Text("social.changed")` (unstyled sentence, k60 H1 pattern); use `MemberMissingLinkState(title: "social.changed", identifier: ...)` like `SearchMapExplorerView` (continue 77).
