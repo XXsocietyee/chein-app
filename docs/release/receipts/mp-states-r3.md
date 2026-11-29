@@ -418,6 +418,7 @@ Merged `origin/ui/combined-r7` (same `App/ParticipationParityViews.swift` field-
 | Screen | MP state | Before | After (level) |
 |---|---|---|---|
 | 渠道兑换 sheet signed out (`ChannelRedeemSheet`, from 我的 · 账户 渠道兑换; fixture `cur5-channel`) — code read (level C) | MP `subpackageMember/market/passes` 兑换码 is only offered with a session (`loadRedeem` → `login.hasSession`), sign-in through `ensureLoginFor` | `ContentUnavailableView` 登录后继续 with a person glyph and no action: a dead end inside a sheet | lock glyph (as the other signed-out states) + `.borderedProminent` 登录 (`mp.common.signIn`, id `channelRedeem.signIn`) that closes the sheet and then opens the root sign-in sheet (`signInFromSheet`, same as `ParticipantFormView`); hidden when root sign-in is unavailable |
+| 漫游 · 瓦片记忆 + 漫游恢复 signed out (`RoamTileMemoryContent` in `App/RoamExperienceHubView.swift`, `RoamRecoveryView`, from 漫游 · 体验) — code read, no sweep fixture (level B / C) | MP global cy-access-gate login / cy-empty no-permission · 登录 (same as row 404's roam reads) | a bare 请先登录 text row under disabled 读取 / 检查 buttons: a dead end | the shared `RoamExperienceIssue(error: APIError.unauthorized)`: `ContentUnavailableView` 请先登录 with `.borderedProminent` 登录 (`RootSignIn.signedOutAction`, sign-in sheet over the page; nil host → no button), same as `RoamStampViews` |
 
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 

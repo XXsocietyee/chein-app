@@ -255,7 +255,7 @@ struct RoamTileMemoryPageOwner: Equatable, Hashable {
                         .disabled(reader.identity == nil || !reader.isConfigured)
                         .accessibilityIdentifier("roam.experience.tiles.load")
                 }
-                if reader.identity == nil { Text("roam.signInRequired") }
+                if reader.identity == nil { RoamExperienceIssue(error: APIError.unauthorized) }
                 else if !reader.isConfigured { Text("roam.notConfigured") }
                 } else { CYSkeleton(label: "roam.loading") }
             }
