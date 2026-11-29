@@ -142,7 +142,9 @@ public extension ParticipationDetail {
 
 /// Source list/detail load-failure copy. Server prose stays verbatim; local fallbacks are keys.
 public struct ParticipationLoadIssue: Equatable {
-    public enum Kind: Equatable { case signIn, notConfigured, failed }
+    /// `gone`: K50 mycanyuinfo, MP participation-detail `readFailure` — 403 / 404 or 无权查看该报名信息 / 报名记录不存在
+    /// is 链接已失效 · 返回, not a retryable load failure. Detail reads only.
+    public enum Kind: Equatable { case signIn, notConfigured, failed, gone }
     public let kind: Kind
     public let serverMessage: String?
     public let fallbackKey: String
@@ -152,6 +154,9 @@ public struct ParticipationLoadIssue: Equatable {
         let prefix = detail ? "playerJourney.parity.detail." : "playerJourney.parity.list."
         if error as? APIError == .unauthorized { kind = .signIn; serverMessage = nil; fallbackKey = "playerJourney.login"; return }
         if error as? APIError == .notConfigured { kind = .notConfigured; serverMessage = nil; fallbackKey = "playerJourney.notConfigured"; return }
+        if detail, Self.isGoneRecord(error) {
+            kind = .gone; serverMessage = nil; fallbackKey = "playerJourney.parity.detail.gone"; return
+        }
         kind = .failed
         if let failure = error as? PlayerJourneyFailure {
             serverMessage = failure.message; fallbackKey = prefix + "rejected"
@@ -168,6 +173,18 @@ public struct ParticipationLoadIssue: Equatable {
         case .signIn: return "playerJourney.login"
         case .notConfigured: return "playerJourney.notConfigured"
         case .failed: return isDetail ? "playerJourney.parity.detailFailed" : "playerJourney.parity.listFailed"
+        case .gone: return "playerJourney.parity.detail.gone"
         }
+    }
+    /// MP `GONE_RECORD_MSG = /无权查看该报名信息|报名记录不存在/` plus HTTP or business 403 / 404.
+    static func isGoneRecord(_ error: Error) -> Bool {
+        switch error as? APIError {
+        case .httpStatus(let code)?, .businessCode(let code)?: return code == 403 || code == 404
+        default: break
+        }
+        guard let failure = error as? PlayerJourneyFailure else { return false }
+        if let code = failure.code, code == 403 || code == 404 { return true }
+        let message = failure.message ?? ""
+        return message.contains("无权查看该报名信息") || message.contains("报名记录不存在")
     }
 }
