@@ -107,8 +107,15 @@ import SwiftUI
                                         readBack: { load(readIntent()) },
                                         retention: $appealRetention)
                 }
-                if flow.busy {
-                    Section { CYLoadingState() }
+                // k60 #130 (P42): first read is the detail skeleton; a re-read over a shown record stays the inline busy row (P10).
+                if flow.busy && flow.detail == nil {
+                    Section {
+                        CYSkeleton(variant: .detail, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("report.detail.loading")
+                    }
+                } else if flow.busy {
+                    Section { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
                 }
                 if let failure = flow.failure {
                     failureState(failure, rendered: rendered)
@@ -296,7 +303,11 @@ import SwiftUI
     @ViewBuilder private var state: some View {
         switch phase {
         case .loading, .ready:
-            ProgressView { Text("cy.state.loading") }
+            ScrollView {
+                CYSkeleton(variant: .detail, label: "cy.state.loading")
+                    .padding(.horizontal)
+            }
+            .accessibilityIdentifier("report.detail.pageLoading")
         case .signedOut:
             ContentUnavailableView {
                 Label {

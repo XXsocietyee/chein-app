@@ -223,3 +223,19 @@ Merged `origin/mp/r3-mine` (A continue 73, d7b2f3e04). Brief: no new mp-mine coo
 All labels are default-table keys (`Localizable.xcstrings`), which `CYSkeleton` reads. No test or contract check pins the old spinners (`grep` over `Tests/ContractChecks`, `tools`). No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer; the compliance label is a ternary of two string literals typed as `LocalizedStringKey`.
 
 **Half done** (B half of k60 batch 3: #97–#101). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 18 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 75, 78aefabba). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 74 split k60-states batch 4 and left **#129 orient score, #130 report detail, #131 coupons (player scope)** to the B half (A continue 75 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #131 优惠券 (player scope) | `subpackageMember/coupon` | `App/CouponManagementView.swift` | C | **Fixed.** List `:90` first read (`working || loading` with no rows) `CYLoadingState` → `CYSkeleton(variant: .card, label: "couponManagement.loading")`, new id `couponManagement.loading`, clear row; a re-read over kept rows is the labelled inline busy `ProgressView` (P10, "silent spinner" gate). Detail `:271` spinner → `CYSkeleton(variant: .detail)`, new id `couponManagement.detail.loading`. Editor state section `:488` loading → `CYSkeleton(variant: .formSection, label: LocalizedStringKey(key))` (key from `CouponInfoSettingsPage.stateKey`, all `couponManagement.*` in the default table); id `couponManagement.editor.state` kept on the Section. Merchant scope stays gated. |
+| #130 举报详情 | `subpackageMember/report-detail` | `App/MemberReportProgressDetailView.swift` | C | **Fixed.** Page state `.loading, .ready` `:299` → `ScrollView { CYSkeleton(variant: .detail, label: "cy.state.loading") }`, id `report.detail.pageLoading`. In-list busy section `:111`: first read (`flow.busy && flow.detail == nil`) → detail skeleton, id `report.detail.loading`, clear row; a re-read over a shown record keeps a labelled inline `ProgressView` (P10). Appeal section unchanged. |
+| #129 定向赛成绩 | `subpackageMember/orient-score` | `App/OrientScoreView.swift` `case .loading?, nil` | B | **Fixed.** `ProgressView` (`minHeight: 240`) → `CYSkeleton(variant: .row, label: "orientScore.loading")`, clear row, id `orientScore.loading` kept. |
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`; `test_coupon_info_page_ready` pins only the key in the Core page). No Swift compiler in the cloud: each change uses the existing `CYSkeleton(variant:label:)` initializer; the new `if/else if` branches are plain `ViewBuilder` conditions.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try caught two unlabelled re-read spinners; both now carry the page's loading words), contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 4: #129–#131). A receipt row P2-5c stays blocked (backend + legal).
