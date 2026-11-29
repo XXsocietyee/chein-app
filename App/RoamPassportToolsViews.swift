@@ -778,7 +778,7 @@ struct RoamAnniversaryReadIntent {
             }
             if let reader, reader.isOfflineExample { Section { RoamExperienceNotice(offline: true) } }
             if let error {
-                Section { RoamExperienceIssue(error: error) { lifetime.run(reader) { await $0.retry() } } }
+                Section { RoamExperienceIssue(error: error, retry: { lifetime.run(reader) { await $0.retry() } }, failureTitle: "roam.tools.recap.failed") }
                     .accessibilityIdentifier("roam.tools.recap.error")
             }
             if (loading || !lifetime.ready) && page == nil { Section { ProgressView("roam.tools.recap.loading") } }

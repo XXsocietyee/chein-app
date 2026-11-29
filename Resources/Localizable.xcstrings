@@ -235724,6 +235724,23 @@
         }
       }
     },
+    "roam.tools.recap.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t read this month. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时没读到，请重试"
+          }
+        }
+      }
+    },
     "roam.tools.recap.kind": {
       "extractionState": "manual",
       "localizations": {
