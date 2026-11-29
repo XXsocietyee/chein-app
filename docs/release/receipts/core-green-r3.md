@@ -273,3 +273,5 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | test | cause | (a) bug fixed / (b) test updated | file |
 |---|---|---|---|
 | — | no failures in the newest run (19297/0); 1 Core change and 4 new/extended K60 test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
