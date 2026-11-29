@@ -28,9 +28,10 @@ struct ClubGapPlayRecordPickerRow: View {
                     }
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel(Text("club.postRef.clear"))
+                    .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityAction(named: Text("club.postRef.clear")) { self.selected = nil }
             }
             Button {
                 showPicker = true
