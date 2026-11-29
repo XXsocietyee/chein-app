@@ -2956,3 +2956,38 @@ No test, gate or tool pins these values (grep of `Tests/`, `tools/`, `docs/port`
 - Next word scan: `ContentUnavailableView` / error titles (`*unavailable*`, `*errorTitle*`, `*emptyTitle*`) case.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 79 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 78 Not done word scan (`ContentUnavailableView` / error titles).
+
+### Error / empty titles: already consistent
+Scan of every en value on `*unavailable*` / `*errorTitle*` / `*emptyTitle*` / `*failed*` keys (1475 keys, merchant skipped):
+0 Title Case values left. Nothing to change.
+
+### Odd-one-out action labels → the house form (1 catalog + 5 fragments + 1 tool + 1 Swift literal)
+Same scanner widened to all 2–6 word en values, then grouped by action. Where one label differed from the many, it
+moves to the majority. Settings / Photos / Maps / Calendar / Apple Wallet stay capitalised (Apple app names).
+
+| Key · file | Before | Now | Majority |
+|---|---|---|---|
+| `nativeGames.retry`, `nativeGames.tryAgain` (+ `native-r2-games-a.json`) | Try Again | Try again | 18 × Try again |
+| `topicPreview.viewDetail` (+ `gap-g1-player.json`) | View Details | View details | 7 × View details |
+| `aiSafety.blocked.keepEditing` (+ `tools/add_fix_1128c_ai_showcase_localizations.py`), `App/ProjectEditView.swift:847` | Keep Editing | Keep editing | 35 × Keep editing |
+| `club.ops.recheck` (+ `fix-r3-club-a.json`) | Check Again | Check again | 25 × Check again |
+| `clubR8.settings.open` (+ `fix-r8-club.json`) | Open settings | Open Settings | 9 × Open Settings (app name) |
+| `passport.stamps.seeAll` 查看全部 (+ `native-r2-story-audio.json`) | See All | View all | same zh 查看全部 reads View all |
+
+zh copy unchanged. No test or gate pins these values (grep of `Tests/`, `tools/`).
+
+### Checked, left as is
+- Proper names and Apple app names: Privacy Policy, Terms of Service, Save to Photos, Open in Maps, Add to Calendar.
+- Merchant inline literals (`MerchantAreaPopupCloseSurfaces.swift` "Keep Editing"): merchant is out of scope.
+- Many other 2–3 word Title Case buttons (`gap.club.director.*`, `registration.hostResv.*`, `reportAppeal.*`,
+  `playkit.*`): no conflicting majority on the same action; left for one screen-by-screen pass.
+
+### Not done (next run)
+- Next word scan: Title Case buttons per screen (`reportAppeal.*` Back to Edit / Check Later / Confirm Submit,
+  `registration.hostResv.*`, `playkit.*` Submit Arrangement / Reveal Directly) → sentence case.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

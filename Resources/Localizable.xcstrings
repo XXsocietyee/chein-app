@@ -277778,7 +277778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Details"
+            "value": "View details"
           }
         },
         "zh-Hans": {
@@ -301330,7 +301330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Again"
+            "value": "Check again"
           }
         },
         "zh-Hans": {
@@ -313471,7 +313471,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open settings"
+            "value": "Open Settings"
           }
         },
         "zh-Hans": {
@@ -324435,7 +324435,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Again"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -324452,7 +324452,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try Again"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -329383,7 +329383,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "See All"
+            "value": "View all"
           }
         },
         "zh-Hans": {
@@ -363645,7 +363645,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Keep Editing"
+            "value": "Keep editing"
           }
         },
         "zh-Hans": {
