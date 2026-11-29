@@ -60047,7 +60047,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭"
+            "value": "已关闭"
           }
         }
       }
@@ -327542,7 +327542,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确定"
+            "value": "恢复"
           }
         }
       }
@@ -357828,7 +357828,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "好"
+            "value": "好了"
           }
         }
       }

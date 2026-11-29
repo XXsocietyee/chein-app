@@ -3265,3 +3265,26 @@ Remove role ↔ 撤销角色 / 撤销身份 (two club screens, each reads its ow
 - → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
 - Next word scan: Done / Close / Back / OK (完成 / 关闭 / 返回 / 确定) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 89 (2026-11-29): Done / Close / Back / OK / Confirm word scan
+Merged combined-r7 (receipt conflicts and `ClubComponents` / `ClubDirectoryView` → combined side). No new sweep (still build 8b103a0d8).
+Scan of every `Resources/*.xcstrings` label whose en is Done / Close / Back / OK / Got it / Confirm or whose zh is 完成 / 关闭 / 返回 / 确定 / 知道了 / 确认.
+House pairs: **Close ↔ 关闭** (57), **Done ↔ 完成** (42, action) / **已完成** (16, state), **Back ↔ 返回** (36), **Confirm ↔ 确认** (30),
+**Got it ↔ 知道了** (12), **OK ↔ 好** (4, iOS alert idiom). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `official.broadcast.recover.confirm` (`OfficialPrivateViews:355`, dialog action under 安全恢复原投递) | zh 确定 → **恢复** (en Restore) |
+| `playkit.blind.ready` (`NativeGameKitsB:335`, countdown circle at 0) | zh 好 → **好了** (state, en Done) |
+| `creatorStudio.flow.close` (`CreatorMaintenanceViews:383`, stage row) | zh 关闭 → **已关闭** (state, en Closed; 关闭 is the Close button) |
+
+Kept: `member.unlike.confirm` 确定 (MP showModal 提示 / 确定要取消点赞吗？ wording), the city confirm titles (long zh titles, en terse, each a
+dialog title), `publishModes.wizard.back` 上一步 (wizard step), Finish ↔ 终点 (route endpoint), Off / Disabled ↔ 关闭 (toggle state).
+Merchant keys (`playStoreDay.mask.close`, `merchantCityNode.action.ok`) left out of scope.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出 (cancellationAction).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` en "Confirm: " concatenated with the op title (`ClubTopicGenericOpsSheet:208`) — use one format string.
+- Next word scan: Edit / Share / Report / Block (编辑 / 分享 / 举报 / 拉黑) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
