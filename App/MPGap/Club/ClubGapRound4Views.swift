@@ -114,16 +114,16 @@ public struct ClubGapFEReferenceRangeBar: View {
     public var body: some View {
         Section {
             // CLB-r10-nat-detail-12: system date pickers (MP `picker mode="date"`), not typed date strings.
-            dateRow(ClubRound4Copy.rangeStartPlaceholder, text: $range.fromDate)
-            dateRow(ClubRound4Copy.rangeEndPlaceholder, text: $range.toDate)
+            dateRow("gap.club.settlement.rangeStart", text: $range.fromDate)
+            dateRow("gap.club.settlement.rangeEnd", text: $range.toDate)
             HStack(spacing: 8) {
                 if range.isActive {
-                    Button(ClubRound4Copy.rangeClear) { range.clear() }
+                    Button("gap.club.settlement.rangeClear") { range.clear() }
                         .buttonStyle(.bordered)
                         .controlSize(.small)
                 }
                 Spacer()
-                Button(ClubRound4Copy.rangeExport, action: onExport)
+                Button("gap.club.settlement.rangeExport", action: onExport)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.small)
                     .disabled(isExporting)
@@ -133,14 +133,14 @@ public struct ClubGapFEReferenceRangeBar: View {
 }
 
 extension ClubGapFEReferenceRangeBar {
-    /// An unset bound reads 未设置 and a tap sets it to today; a set bound is a compact `DatePicker`.
-    @ViewBuilder fileprivate func dateRow(_ title: String, text: Binding<String>) -> some View {
+    /// An unset bound reads 未设置 / "Not set" and a tap sets it to today; a set bound is a compact `DatePicker`.
+    @ViewBuilder fileprivate func dateRow(_ title: LocalizedStringKey, text: Binding<String>) -> some View {
         if let date = FEReferenceRangeFilter.date(text.wrappedValue) {
             DatePicker(title, selection: Binding(get: { date }, set: { text.wrappedValue = FEReferenceRangeFilter.text($0) }),
                        displayedComponents: .date)
         } else {
             Button { text.wrappedValue = FEReferenceRangeFilter.text(Date()) } label: {
-                LabeledContent(title) { Text(verbatim: ClubRound4Copy.rangeUnset) }
+                LabeledContent(title) { Text("gap.club.settlement.rangeUnset") }
             }
             .foregroundStyle(Color.primary)
         }
@@ -189,23 +189,23 @@ public struct ClubGapGroupCodeSessionPickerView: View {
                     }
                 }
             case .empty:
-                ContentUnavailableView(ClubRound4Copy.groupCodeEmptyTitle, systemImage: "calendar").listRowBackground(Color.clear)
+                ContentUnavailableView("gap.club.groupCode.empty", systemImage: "calendar").listRowBackground(Color.clear)
             case .invalid:
                 ContentUnavailableView {
-                    Label(LocalizedStringKey(ClubRound4Copy.groupCodeInvalidTitle), systemImage: "exclamationmark.triangle")
+                    Label("gap.club.groupCode.invalid", systemImage: "exclamationmark.triangle")
                 } actions: { CYStateActions {
-                    Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
                         .buttonStyle(.bordered)
                 } }.listRowBackground(Color.clear)
             case .noPermission:
                 ContentUnavailableView {
-                    Label(LocalizedStringKey(ClubRound4Copy.groupCodeNoPermission), systemImage: "lock")
+                    Label("club.gov.groupCode.noPermission", systemImage: "lock")
                 } actions: { CYStateActions {
-                    Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
                         .buttonStyle(.bordered)
                 } }.listRowBackground(Color.clear)
             }
         }
-        .cyPageTitle(verbatim: ClubRound4Copy.groupCodeSelectTitle)
+        .cyPageTitle("gap.club.groupCode.select")
     }
 }
