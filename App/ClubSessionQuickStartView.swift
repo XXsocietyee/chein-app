@@ -93,6 +93,7 @@ import SwiftUI
     @ObservedObject var reader: Reader
     let governance: ClubGovernanceContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     @StateObject private var model = ClubSessionQuickStartModel()
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var creation = ClubSeriesCreationReturn()
@@ -239,10 +240,10 @@ import SwiftUI
                     LabeledContent("club.gov.field.topicId") { Text(verbatim: String(topic.id)).monospacedDigit() }
                     Label(LocalizedStringKey(topic.originKey(currentClubID: scope.clubID)), systemImage: "person.2")
                     if let date = topic.startDate {
-                        LabeledContent("club.sessionStart.startDate") { Text(verbatim: date).monospacedDigit() }
+                        LabeledContent("club.sessionStart.startDate") { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).monospacedDigit() }
                     }
                     if let date = topic.endDate {
-                        LabeledContent("club.sessionStart.endDate") { Text(verbatim: date).monospacedDigit() }
+                        LabeledContent("club.sessionStart.endDate") { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).monospacedDigit() }
                     }
                 }
                 .font(.subheadline)
