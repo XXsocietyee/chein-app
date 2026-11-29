@@ -97,13 +97,13 @@ struct ChannelRedeemSheet: View {
                 } icon: {
                     Image(systemName: "lock")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if rootSignIn.isAvailable {
                     Button("mp.common.signIn") { signInFromSheet() }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("channelRedeem.signIn")
                 }
-            }.controlSize(.large)
+            } }
         case .redeemed(let receipt):
             receiptView(receipt)
         }
