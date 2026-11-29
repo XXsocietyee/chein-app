@@ -16,6 +16,9 @@ import SwiftUI
     @State private var samplingTask: Task<Void, Never>?
     @State private var showsRevenue = false
     @State private var showsSeasonBoard = false
+    /// k60 #393: a failed first read shows an error with retry instead of a skeleton that never resolves.
+    @State private var revenueFailed = false
+    @State private var seasonBoardFailed = false
     /// Design hand-off r1 PL-13 (N51): the property whose 地盘已释放 sheet is showing.
     @State private var releasedPropertyID: String?
 
@@ -56,11 +59,11 @@ import SwiftUI
             HStack(spacing: CYSpacing.sm) {
                 CYPillButton(verbatim: copy("收租明细", "Rent ledger"), style: .secondary, systemImage: "list.bullet.rectangle", fullWidth: false) {
                     showsRevenue.toggle()
-                    if showsRevenue { Task { await model.loadRevenue() } }
+                    if showsRevenue { Task { await loadRevenue() } }
                 }
                 CYPillButton(verbatim: copy("赛季榜", "Season board"), style: .tertiary, systemImage: "trophy", fullWidth: false) {
                     showsSeasonBoard.toggle()
-                    if showsSeasonBoard { Task { await model.loadSeasonBoard() } }
+                    if showsSeasonBoard { Task { await loadSeasonBoard() } }
                 }
             }
             if showsRevenue { revenueSection }
@@ -386,6 +389,18 @@ import SwiftUI
         }
     }
 
+    private func loadRevenue() async {
+        revenueFailed = false
+        await model.loadRevenue()
+        revenueFailed = model.revenue == nil
+    }
+
+    private func loadSeasonBoard() async {
+        seasonBoardFailed = false
+        await model.loadSeasonBoard()
+        seasonBoardFailed = model.seasonBoard == nil
+    }
+
     @ViewBuilder private var revenueSection: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             CYSectionHeader(LocalizedStringKey(copy("收租明细（积分）", "Rent ledger (points)")))
@@ -406,6 +421,11 @@ import SwiftUI
                 if page.events.isEmpty {
                     CYEmptyState(systemImage: "tray", LocalizedStringKey(copy("暂无收租记录", "No rent yet")))
                 }
+            } else if revenueFailed {
+                CYErrorState(LocalizedStringKey(copy("收租明细读取失败", "Couldn't load the rent ledger"))) {
+                    Task { await loadRevenue() }
+                }
+                .accessibilityIdentifier("cityMonopoly.revenue.failed")
             } else {
                 CYSkeleton()
             }
@@ -425,6 +445,11 @@ import SwiftUI
                 if board.rows.isEmpty {
                     CYEmptyState(systemImage: "trophy", LocalizedStringKey(copy("暂无赛季排行", "No season ranking yet")))
                 }
+            } else if seasonBoardFailed {
+                CYErrorState(LocalizedStringKey(copy("赛季榜读取失败", "Couldn't load the season board"))) {
+                    Task { await loadSeasonBoard() }
+                }
+                .accessibilityIdentifier("cityMonopoly.seasonBoard.failed")
             } else {
                 CYSkeleton()
             }

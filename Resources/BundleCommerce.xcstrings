@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This order has no pass entitlements"
+            "value": "This order has no passes"
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unit #"
+            "value": "Pass #"
           }
         },
         "zh-Hans": {
@@ -1657,7 +1657,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renewal intention"
+            "value": "Will you renew?"
           }
         },
         "zh-Hans": {
@@ -1737,7 +1737,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unrecognised choice"
+            "value": "Unrecognized choice"
           }
         },
         "zh-Hans": {
@@ -1801,7 +1801,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven't recorded an intention yet."
+            "value": "You haven't made a choice yet."
           }
         },
         "zh-Hans": {
@@ -1881,7 +1881,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit intention"
+            "value": "Save my choice"
           }
         },
         "zh-Hans": {
@@ -1897,7 +1897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renewal intent"
+            "value": "Renewal plans"
           }
         },
         "zh-Hans": {
@@ -1913,7 +1913,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Renewal intent is not available yet."
+            "value": "Renewal plans aren't available yet."
           }
         },
         "zh-Hans": {
@@ -1929,7 +1929,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We can't confirm whether this was recorded. Check the result, or retry the same request."
+            "value": "We can't confirm whether this was saved. Check the result, or try again."
           }
         },
         "zh-Hans": {
@@ -2185,7 +2185,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SMS (shown when available)"
+            "value": "Text message"
           }
         },
         "zh-Hans": {
@@ -2249,7 +2249,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The code is invalid or no longer valid (the reason isn't shown)"
+            "value": "This code is invalid or has expired."
           }
         },
         "zh-Hans": {
@@ -2409,7 +2409,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Transfer impact"
+            "value": "What changes when you transfer"
           }
         },
         "zh-Hans": {
@@ -2761,7 +2761,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Units"
+            "value": "Uses"
           }
         },
         "zh-Hans": {
@@ -2809,7 +2809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Total units"
+            "value": "Total uses"
           }
         },
         "zh-Hans": {

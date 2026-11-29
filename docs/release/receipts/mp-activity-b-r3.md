@@ -139,3 +139,9 @@ Merged `origin/mp/r3-activity` (4742df713, fast-forward); `origin/ui/combined-r7
 
 B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged, all documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
 - B run 11-29 (after A 84th–85th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly, after A's 86th–88th sessions)
+Merged `origin/mp/r3-activity` (e88257c63, clean) and `origin/ui/combined-r7` (clean). The 04:50 merge note stays resolved (`App/SquareCloudComposerView.swift` uses A's `appLocalized("square.compose.*")` keys). `k60-states-r3.md` (cac67613c, batch 11 #333–#362) has no new `→ activity` row; every earlier one is in the A or B receipt. A's 86th–88th sessions did area re-scans (bundle cancel / exit-swap / appeal inline copy, pay-step jargon) and left the Not done list unchanged; A's note on the unmounted `BundleRefundApplyView` / `BundleRefundProgressView` is A's own re-scan queue, so B does not take it. The latest sweep is still 8b103a0d8 (02:51), with no new mp-activity finding.
+
+B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged, all documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
+- B run 11-29 (after A 86th–88th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

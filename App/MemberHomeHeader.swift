@@ -552,7 +552,8 @@ import SwiftUI
         Section {
             switch owner.phase {
             case .loading:
-                ProgressView().accessibilityIdentifier("member.benefits.loading")
+                CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
+                    .listRowBackground(Color.clear).accessibilityIdentifier("member.benefits.loading")
             case .unavailable:
                 Text("member.benefits.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
                     .accessibilityIdentifier("member.benefits.unavailable")

@@ -7,7 +7,6 @@ import SwiftUI
     let owner: ContextualReviewCoordinator?
     let onAcknowledged: () -> Void
     @State private var draft = ContextualReviewDraft()
-    @State private var review: ContextualReviewDraft?
     @State private var captured: ContextualReviewSession?
     @State private var busy = false
     @State private var revision = 0
@@ -53,6 +52,13 @@ import SwiftUI
     var body: some View {
         Form {
             Section("context.review.rating") {
+                // mp-home r3 (MP scene-play-activity-detail/index.wxml:131-132): the activity form states the points rule before the stars.
+                if !isTopic {
+                    Label("context.review.activityHint", systemImage: "info.circle")
+                        .cyText(.meta)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("context.review.activityHint")
+                }
                 // R7-PC-B1-7 / R7-PC-C1-6 + round 4 (MP topic/index.wxml:441-446): five MP stars, icon_star2 filled / icon_star1 empty; text cap is the MP 300.
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(1...5, id: \.self) { star in
@@ -131,13 +137,22 @@ import SwiftUI
                 case .notSent: submitFailure("context.review.notSent")
                 case .idle: EmptyView()
                 }
-                Button("context.review.preview") { typing = false; captured = owner?.writer.session; review = draft }
-                    .disabled(!draft.isValid || busy || uploadingPhotos || state == .unknown || state == .acknowledged)
-                    .accessibilityIdentifier("context.review.preview")
+            }
+            Section {
+                // mp-home r3 (MP topic/index.wxml:493, scene-play-activity-detail/index.wxml:144): one primary 发布评价, no extra preview sheet.
+                Button { publish() } label: {
+                    CYBusyLabel(busy: busy) { Text("context.review.publish").frame(maxWidth: .infinity) }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
+                .accessibilityIdentifier("context.review.submit")
             }
         }
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(Text(LocalizedStringKey(isTopic ? "context.review.topicTitle" : "context.review.title"))).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(Text(LocalizedStringKey(isTopic ? "context.review.topicTitle" : "context.review.activityTitle"))).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .cancellationAction) { Button("action.cancel") {
                 if draft != ContextualReviewDraft(), state != .acknowledged { confirmDiscard = true } else { dismiss() }
@@ -154,25 +169,8 @@ import SwiftUI
             onCancel: { confirmDiscard = false },
             onConfirm: { confirmDiscard = false; draft = .init(); dismiss() }
         )
-        .cySheet(isPresented: Binding(get: { review != nil }, set: { if !$0 { review = nil; captured = nil } })) {
-            NavigationStack {
-                Form {
-                    if let review {
-                        LabeledContent("context.review.rating", value: String(review.rating))
-                        Text(verbatim: review.contents)
-                        if owner?.writer.isConfigured != true { Text("context.review.disabled") }
-                        Button("context.review.submit") { Task { await submit(review) } }
-                            .disabled(owner?.canSubmit != true || captured == nil || busy)
-                            .accessibilityIdentifier("context.review.submit")
-                    }
-                }.navigationTitle("context.review.preview").navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("action.cancel") { review = nil; captured = nil }.disabled(busy) } }
-            }.interactiveDismissDisabled(busy)
-            .cyPlayerSheetGlass()
-            .cyDomainSheet(detents: [.half, .full])
-        }
         .cyDomainScreen(.player)
-        .onChange(of: owner?.writer.session) { _, _ in draft = .init(); review = nil; captured = nil; busy = false; revision += 1 }
+        .onChange(of: owner?.writer.session) { _, _ in draft = .init(); captured = nil; busy = false; revision += 1 }
     }
     /// MP `scene-play-activity-detail/index.wxml:143`: cy-error 评价没有发布 · sub commentError · 重试 (submitComment again).
     private func submitFailure(_ reason: LocalizedStringKey) -> some View {
@@ -181,22 +179,23 @@ import SwiftUI
         } description: {
             Text(reason)
         } actions: { CYStateActions {
-            Button {
-                typing = false
-                captured = owner?.writer.session
-                let value = draft
-                Task { await submit(value) }
-            } label: { Text("action.retry") }
+            Button { publish() } label: { Text("action.retry") }
                 .buttonStyle(.bordered)
                 .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
                 .accessibilityIdentifier("context.review.retry")
         } }
     }
+    private func publish() {
+        typing = false
+        captured = owner?.writer.session
+        let value = draft
+        Task { await submit(value) }
+    }
     private func submit(_ value: ContextualReviewDraft) async {
         guard let owner, let captured, owner.target == target, owner.writer.session == captured else { return }
         busy = true
         await owner.submit(value, expected: captured)
-        busy = false; review = nil; revision += 1
+        busy = false; revision += 1
         guard owner.writer.session == captured else { draft = .init(); return }
         if owner.state == .acknowledged { draft = .init(); onAcknowledged(); dismiss() }
     }

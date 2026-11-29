@@ -56,7 +56,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review your question or recording again."
+            "value": "Check your question or recording and try again."
           }
         },
         "zh-Hans": {
@@ -88,7 +88,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery is uncertain. Confirm retry to resend the same request ID."
+            "value": "We couldn't tell whether your question was sent. Confirm retry to send the same question again."
           }
         },
         "zh-Hans": {
@@ -201,7 +201,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review a new answer request"
+            "value": "Ask for a new answer"
           }
         },
         "zh-Hans": {
@@ -251,7 +251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording requires microphone permission. Stopping only prepares a review; nothing is sent automatically."
+            "value": "Recording needs microphone access. When you stop, you can review the recording; nothing is sent automatically."
           }
         },
         "zh-Hans": {
@@ -350,7 +350,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm to send this question or voice to the configured shop AI service. Voice can incur transcription and AI processing costs."
+            "value": "When you confirm, your question or voice recording is sent to the shop's AI service. Voice questions may add transcription and AI processing costs."
           }
         },
         "zh-Hans": {

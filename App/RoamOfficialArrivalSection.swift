@@ -68,7 +68,7 @@ extension EnvironmentValues {
     let explored: Bool
     let onClose: () -> Void
     @State private var event: OfficialEvent?
-    @State private var loadFailed = false
+    @State private var loadError: Error?
     /// MP `_eventArrivalRequests`: one request id per event:mission, reused on retry.
     @State private var requestIDs: [String: String] = [:]
     @State private var evidence: OfficialArrivalEvidence?
@@ -121,10 +121,11 @@ extension EnvironmentValues {
                     Task { await load() }
                 })
             }
-        } else if loadFailed {
-            Button("roam.official.retry") { Task { await load() } }
+        } else if let loadError {
+            RoamExperienceIssue(error: loadError, retry: { Task { await load() } }, retryTitle: "roam.official.retry")
         } else {
-            ProgressView("roam.official.loading")
+            CYSkeleton(variant: .row, label: "roam.official.loading")
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("roam.official.loading")
         }
     }
@@ -155,9 +156,9 @@ extension EnvironmentValues {
     }
 
     private func load() async {
-        loadFailed = false
+        loadError = nil
         do { event = try await deps.reader.detail(id: target.eventID) }
-        catch { if event == nil { loadFailed = true } }
+        catch { if event == nil { loadError = error } }
     }
 
     /// MP `verifyEventArrival` guards, in the same order.
