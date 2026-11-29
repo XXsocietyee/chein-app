@@ -132,7 +132,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取附近活动与自由探索主题…"
+            "value": "正在加载附近活动与自由探索主题…"
           }
         }
       }
@@ -149,7 +149,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点与商家…"
+            "value": "正在加载地点与商家…"
           }
         }
       }
