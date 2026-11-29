@@ -372,7 +372,11 @@ struct PlayContinuationBannerView: View {
 
     var body: some View {
         Section {
-            if let messageKey = readAvailability.messageKey, readAvailability != .unauthenticated {
+            if let messageKey = readAvailability.messageKey, readAvailability == .failed, let onRetry {
+                // ds-consistency r3 run 68: a failed read is the kit section error, like the 首页 rails.
+                CYInlineError(text: Text(LocalizedStringKey(messageKey)), retryTitle: "homeFeed.retry", retryIdentifier: "homeIndex.continuation.retry", onRetry: onRetry)
+                    .accessibilityIdentifier("homeIndex.continuation.availability.\(readAvailability.rawValue)")
+            } else if let messageKey = readAvailability.messageKey, readAvailability != .unauthenticated {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Image(systemName: readAvailability == .failed ? "exclamationmark.triangle" : "info.circle")
                         .accessibilityHidden(true).font(.footnote)
