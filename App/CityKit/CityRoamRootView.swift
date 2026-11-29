@@ -490,7 +490,7 @@ struct CityNearbyDrawer: View {
         default:
             if visible.isEmpty {
                 CityEmptyLine(symbol: "mappin.slash", text: copy("附近 3 公里内还没有棋盘地点。换个街区看看。", "No board places within 3 km. Try another area."),
-                              actionTitle: onChooseArea == nil ? nil : copy("选择区域", "Choose area"), action: onChooseArea)
+                              actionTitle: onChooseArea == nil ? copy("刷新", "Refresh") : copy("选择区域", "Choose area"), action: onChooseArea ?? onRetry)
             } else {
                 ScrollView {
                     LazyVStack(spacing: CYSpacing.sm) {
