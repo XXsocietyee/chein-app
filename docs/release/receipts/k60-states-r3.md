@@ -856,6 +856,48 @@ mounted by `ClubTopicDirectorMount` (zh only in comments).
 | 604 | 附近队伍 / 漫游历史 gap views | `MPGap/PlayRoam/NearbyAndHistoryGapViews` | unmounted | — | — | — | — | — | — | — | ✗ zh literals | — (no caller) |
 | 605 | 地图找 gap view | `MPGap/PlayerContent/SearchMapExplorerGapView` | unmounted | — | — | — | — | — | — | — | ✗ `附近共 … 个结果` | — (no caller) |
 
+## Matrix — batch 19 (uncovered view files: play kits / evidence, channel report, project editor media + audio, Me destinations, support, wallet, roam share; 30)
+
+Columns as batch 15. Offline = root `.sessionOfflineBanner`; signed-out = host / issue view → root sign-in, unless noted.
+Unmounted (only a unit test references them): `AppStoreSubmissionReadinessSectionView`, `HomeReturnAndCityDeltaSectionView`,
+`UnifiedDecisionsU01ToU08SectionView` (English diagnostic `invariantSummary` literals): no row. `SessionOfflineRetrySupport`
+is the shared offline kit (`CYScreenOfflineWriteBanner` / `Section`), catalog keys `cy.state.offline.*` ✓, no row.
+No new shared cause this batch: the three signed-out dead ends below (#622 #623 #624) are separate screens and the shared
+`CYSignInRequiredState` (F21) already exists, so they are one-line swaps for publish.
+
+| # | Screen | View | Loaded | Loading | Empty | Error | Offline | Signed-out | DT | Dark | Strings | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 606 | 任务凭证 Player task evidence (play) | `PlayerTaskEvidenceView` | ✓ | ✓ `:34,89` `CYSkeleton` | n/a | ✓ `PlayExperienceIssueView` (F24 登录) | via root | ✓ F24 | ✓ | ✓ | ✓ | — |
+| 607 | 骰子 / 抽卡 / 进度 play kits (`PlayKitScreen` ext.) | `PlayKitDecisionProgressViews` | ✓ | n/a (kit is in a loaded screen) | ✓ `:46,93` `ContentUnavailableView` waiting / no cards | via `PlayKitScreen` | via root + `CYScreenOfflineWriteBanner` | via host | ✓ (dice / card glyphs 72–100 pt are game art, level A) | ✓ | ✓ | — |
+| 608 | 音频片段 Play audio clip | `PlayAudioClipView` `PlayAudioClipStreamView` | ✓ | ✓ `:163` `CYSkeleton` | n/a | ✓ `:138` retry hint + replay | via root | via host | ✓ | ✓ | ✓ | — |
+| 609 | 游戏 HUD / 倒计时 / 奖章 Game shell parts | `NativeGameHUD` | ✓ | n/a | n/a | via `NativeGameShell` | via root | via host | ✓ (reward badge 96 pt frame holds a `.largeTitle` glyph, not text) | ✓ | ✓ | — |
+| 610 | 城市定向 ETA / 队伍进度 / 到达卡 | `CityOrientationNavComponents` | ✓ | n/a (`ProgressView(value:)` is a progress bar) | n/a | via `CityOrientationRunView` | via root | via host | ✓ | ✓ | ✓ | — |
+| 611 | 频道举报 Channel report sheet | `NativeChannelReportSheet` | ✓ | ✓ `:30` `.submitting/.reading` is submit + read-back busy, not a page load | n/a | ✓ `.unknown` 查询 + 重试 `:37–38` | via root | ✓ `:53` unavailable when no reporter (host gates on session) | ✓ | ✓ | ✓ | — |
+| 612 | 活动编辑 My project activity editor | `MyProjectActivityEditorAdapter` | ✓ | ✓ `:52` `CYSkeleton(.formSection)` | ✓ `:30,45` | ✓ | via root | via host | ✓ | ✓ | ✓ | — |
+| 613 | 举报申诉 Report appeal sheet | `ReportAppealAndCouponSummaryViews` `ReportAppealSheetView` | ✓ | ✓ `:79` submit busy row | n/a | ✓ `:101,112` 重试 (fail / unknown) | via root | via host | ✓ | ✓ | ✓ | — (`MerchantCouponSummaryTilesView`: merchant, skipped) |
+| 614 | 俱乐部空态插画 Club MP empty art | `ClubMPArt` `ClubMPEmptyState` | ✓ | n/a | ✓ `:53` `ContentUnavailableView` + MP art | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 615 | 领取转赠 Bundle transfer claim | `BundleTransferClaimView` | ✓ | ✓ `:82` claim busy row | n/a | ⚠ `.failed` note `:94`, retry = the 领取 button above (no separate retry) | ✓ `.unavailable` `wifi.slash` | via host (`BundleCommerceMount`) | ✓ | ✓ | ⚠ title `ChannelCopy.text("领取转赠", …)` inline bilingual | — (copy → i18n) |
+| 616 | 创作者授权 Workshop creator consent | `WorkshopCreatorConsentView` | ✓ | ✗ `:45` `ProgressView { Text("workshopCreator.loading") }.frame(maxWidth: .infinity)` also on first read (`.loading`), not the first `List` row so F22 misses it | ✓ `noTarget` | ⚠ issue text `:46`, no retry button | via root | ✗ `:164` `.unauthorized` → `workshopCreator.changed` text, no 登录 | ✓ | ✓ | ✓ | **→ publish**: `.loading` → `CYSkeleton(variant: .formSection, …)` (keep spinner for `.submitting`); `.unauthorized` → `CYSignInRequiredState` (F21) |
+| 617 | 收益空态 Wallet earnings empty | `WalletEarningsParity` | ✓ | n/a | ✓ `:25` `ContentUnavailableView` (MP `cy-empty`) | via `WalletCommerceViews` | via root | via host | ✓ | ✓ | ✓ | — |
+| 618 | 推理彩排 Template reasoning rehearsal | `TemplateReasoningRehearsalView` | ✓ | n/a (local) | n/a | ✓ `:95` 重试 | n/a | n/a | ✓ | ✓ | ✓ tabled | — |
+| 619 | 客服工单 Support ticket read | `SupportTicketReadView` | ✓ | ✓ `:78` `CYLoadingStateView` (F2) | ⚠ `:41,74` `ContentUnavailableView` with no action (the 刷新 pill is below) | ✓ `:79` error + 刷新 `:80` | via root | ✗ `:81` no reader (signed out, or before the first `start()`) → `error.disabled` text only | ✓ | ✓ | ✓ tabled | **→ mine**: signed-out → `CYSignInRequiredState` (F21); empty → add `actions: { reloadList }` |
+| 620 | 印章册 头部 / 无权限 Stamp album parts | `StampAlbumParityViews` | ✓ | n/a | n/a | ✓ `:35` 403 `ContentUnavailableView` (no retry by design) | via root | via `RoamStampViews` | ✓ | ✓ | ✓ | — |
+| 621 | 广场关联话题 Square related topic | `SquareRelatedTopicView` | ✓ | via `SessionTopicDetailView` | n/a | ✓ `SocialIssueView` (F28 登录) | via root | ✓ F28 | ✓ | ✓ | ✓ | — |
+| 622 | 故事音频 Project story audio | `ProjectStoryAudioAuthorView` | ✓ | ✓ `:129` `CYLoadingState` upload | n/a | ✓ failed / localFailed text + 重新选择 | via root | ✗ `:128` `projectStoryAudio.unauthorized` 请重新登录 text, no action | ✓ | ✓ | ⚠ `text(key, "English default")` inline defaults | **→ publish**: `CYSignInRequiredState` (F21) |
+| 623 | 章节音频 Project chapter audio | `ProjectChapterAudioAuthorView` | ✓ | ✓ `:56` upload busy | n/a | ✓ text | via root | ✗ `:55` same text-only sign-in | ✓ | ✓ | ✓ | **→ publish**: as #622 |
+| 624 | 章节 / 节点 / 票务 / 审核 详情表单 Project edit detail forms | `ProjectEditDetailForms` | ✓ | ✓ `:694` send busy | n/a | via `ProjectEditView` issue nav | via root | ✗ `:267` `Text("projectEdit.signIn")` dead end | ✓ | ✓ | ⚠ `OpsR3Text.string` | **→ publish**: `CYSignInRequiredState` (F21) |
+| 625 | 话题封面 / 媒体 Project topic media | `ProjectTopicMediaHost` | ✓ | ✓ `:52,71` picking / upload busy (in place) | n/a | ✓ `:80` failed + 选择 again | via root | via `ProjectEditView` | ✓ | ✓ | ✓ | — |
+| 626 | 项目编辑问题定位 Project edit issue nav | `ProjectEditIssueNavigation` | ✓ | n/a | n/a | ✓ located issue view | n/a | via host | ✓ | ✓ | ✓ | — |
+| 627 | 偏好删除 Profile preference removal | `ProfilePreferenceRemovalEditor` | ✓ | n/a (edit of loaded profile) | ✓ `:19` `ContentUnavailableView` | via `ProfileEditView` | via root | via host | ✓ | ✓ | ✓ | — |
+| 628 | 订单筛选 Profile order filter | `ProfileOrderFilterSection` | ✓ | via `ProfileOrdersView` | ✓ `:33` filtered-empty `ContentUnavailableView` + 清除筛选 `:42` (P41) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 629 | 收藏话题详情 Favorite topic destination | `ProfileFavoriteTopicDestination` | ✓ | ✓ `:79` `CYSkeleton(.detail)` | n/a | via `SessionTopicDetailView` (F26) | via root | ✓ `:80` `AccountCollectionIssueView(.login)` → `profileReadSignIn` | ✓ | ✓ | ✓ | — |
+| 630 | 漫游奖章分享 Roam medal share | `RoamMedalShareView` | ✓ | ✓ `:155` save busy | n/a | ✓ `:171` 重新保存 | via root | via `RoamFinishReportView` | ✓ | ✓ | ✓ | — |
+| 631 | 漫游券 / 约玩 Roam voucher + hangout | `RoamVoucherHangoutViews` | ✓ | n/a | ✓ `:19,33` `CYEmptyState` | via `RoamExperienceHubView` | via root | via host (F25) | ✓ | ✓ | ✓ | — |
+| 632 | 图片选择 Retained image selection | `RetainedImageSelectionView` | ✓ | ✓ `:66,82` `CYSkeleton` | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 633 | 支付宝支付行 Registration Alipay pay rows | `RegistrationAlipayPayRows` | ✓ | ✓ `:126,160` pay / checking busy rows (P10) | n/a | via `RegistrationPaySection` (`:38` unauthorized → sign-in) | via root | ✓ host | ✓ | ✓ | ✓ | — |
+| 634 | 首页返程 / 城市变化 (diagnostic) | `HomeReturnAndCityDeltaSectionView` | unmounted | — | — | — | — | — | — | — | — | — (test only) |
+| 635 | 创作者授权会话 Session workshop consent | `WorkshopCreatorConsentView` `SessionWorkshopCreatorConsentView` | same file as #616 (`TemplateAuthoringLaunchView`, `SessionPublishingModesView` mount it) | | | | | | | | | **→ publish** (with #616) |
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -884,6 +926,17 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 19 done (#606–#635). No new shared cause: the shared `*IssueView` / `*Issue` grep for `.unauthorized` → text with only a
+  retry found no new shared view (F24–F28 cover play, roam, topic, search/map, social; `AccountCollectionIssueView` already signs in).
+  New hand-offs: #616/#635 → publish (workshop creator consent first-read loader + signed-out), #622 #623 #624 → publish (three
+  signed-out text-only dead ends in the project editor, F21 one-liners), #619 → mine (support tickets signed-out + empty action).
+  Still open from earlier: #584 #437 #503 #538 #540 → publish; #564 #550 → club; #588 #567 #476 #507 #536 → activity; #556 → mine;
+  #521 → journey; #551 → roam; #566 → home.
+- Batch 20: re-check of open hand-offs from batches 16–19 against `combined-r7`, then the next uncovered view files (~555 left,
+  most with 0 state markers = parts / models): `ProfileFavoriteDetailDestination`, `PlayTaskOutcomeSection`, `PlayKitCameraPresentation`,
+  `PlayGameStageViews`, `NR2StoryRouteSections`, `ChoiceKits`, `ChanceKits`, `NativeComponentAuthorCheckFields`, `NativeChannelMentionEntry`,
+  `NativeChannelInlineMediaViews`, `MapPublicLayerCallerView`, `ProjectEditCastMemberEditor`, `AccountPublishR11Mounts`, `AccountPublishR10Mounts`,
+  `GrowthAndLeaderboardParitySectionView`, `EditorKitResults` …
 - Batch 18 done (#574–#605). F26 (`TopicIssueView`), F27 (`SearchMapIssue`) and F28 (`SocialIssueView`) applied: the
   signed-out state in the topic, search/map and social kits now has 登录 instead of only 重试. New hand-offs: #584 → publish
   (workshop creator pending loader), #588 → activity (team report signed-out retry). Still open from earlier: #564 #550 →
