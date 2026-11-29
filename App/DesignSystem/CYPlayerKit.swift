@@ -53,6 +53,14 @@ enum CYUnknownValue {
     }
 }
 
+// MARK: - Level text
+
+/// One level string everywhere (ADA audit §3 "Role / level"): the MP writes `Lv.{{level}}`
+/// (cy/profile wxml:69, talent list, square post meta) in both languages, so the app does too.
+enum CYLevelText {
+    static func text(_ level: Int) -> String { "Lv.\(level)" }
+}
+
 // MARK: - Status tag (Player/Status Tag, PL-14)
 
 /// The player status states, plus `failed` for the club and merchant kits (未通过 / failed, red).
@@ -874,7 +882,7 @@ struct CYLevelUpMoment: View {
                 .offset(y: shown || reduceMotion ? 0 : 40)
                 .opacity(shown ? 1 : 0)
                 .accessibilityHidden(true)
-            Text(verbatim: "Lv\(level)")
+            Text(verbatim: CYLevelText.text(level))
                 .cyText(.dataXL)
                 .foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(level)))

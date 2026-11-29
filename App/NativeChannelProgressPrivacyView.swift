@@ -107,7 +107,7 @@ import SwiftUI
                     }
                     if let at = current.updatedAt {
                         valueRow(NativeChannelProgressCopy.text("d7.channelProgress.updatedLabel"),
-                                 value: NativeChannelProgressDateText.text(at), systemImage: "clock")
+                                 value: NativeChannelProgressDateText.text(at, locale: locale), systemImage: "clock")
                     }
                 } header: { NativeChannelSectionTitle(key: "d7.channelProgress.effective") }
             }

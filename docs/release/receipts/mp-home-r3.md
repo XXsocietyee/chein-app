@@ -655,7 +655,16 @@ Twin run of continue 57 (same sweep, same merge); landed after it. Gates: genera
 |---|---|---|
 | `pages/search2/result/index.wxml` result tabs directly above the list → `App/GlobalSearchView.swift` `results(_:)` scope-chip section (`en-d2-search-results.jpg`) | The chip strip has no card background, so the default inset-grouped section gaps left it floating, with a large gap above and below, between 筛选 and the result card. | **Fixed** — the chip section uses `.listSectionSpacing(.compact)` (iOS 17, same as Settings / club detail), so the tabs sit right above the rows. Chips, counts, ids unchanged. |
 
+## Round 3 continue (59) — activity detail 集合点 row tint (sweep 23:19)
+
+Merged `origin/ui/combined-r7` (one `Localizable.xcstrings` conflict: the HEAD hunk was empty, took combined-r7's keys; `mp-mine-r3.md` conflict in another lane's file, took combined-r7's side). Sweep still build 6778563ac (covered in continues 57/58); no coordinator item for mp-home after the 21:30 section (22:30 / 23:40 name mp-club, mp-journey, a11y-dt); `cursor-k50-p03.md` `lane-layout` rows are `pages/activity/*` (mp-activity's area); no `cursor-k60-a*.md`. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `scene-play-activity-detail/index.wxml:34` 集合点 (`openLocation`) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` (`zh-Hans-rep3-activity-detail.jpg`) | The list button tinted the whole row: the 集合点 label and its icon were blue while 分类 / 已报名 above and below are primary text with a secondary icon, so one fact row read like a different component. | **Fixed** — `.buttonStyle(.plain)` with a full-row `contentShape`; the label + icon now match the other facts and only the place value carries the tint (the link affordance, like a Contacts address). Unconfirmed / map-only values stay `.secondary`. Same Maps action, hint and id; MP content and order unchanged. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
 - Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
 - P45 remainder (continue 52): place card as a detent sheet over a full-screen map with a dotted walking line + minutes chip — with the searchmap map-first restructure.

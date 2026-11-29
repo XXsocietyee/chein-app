@@ -45,7 +45,7 @@ struct CityCopy {
     func callAsFunction(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
     func points(_ value: Int64) -> String { CityMonopolyFormat.points(value, chinese: chinese) }
-    func level(_ level: Int) -> String { "\(CityMonopolyLevel.name(level, chinese: chinese)) Lv\(level)" }
+    func level(_ level: Int) -> String { "\(CityMonopolyLevel.name(level, chinese: chinese)) \(CYLevelText.text(level))" }
     func tier(_ tier: CityMonopolyTier?) -> String? { tier.map { $0.name(chinese: chinese) } }
 
     /// The server's district name (fix/city-gaps-r3, live on TEST). District names are public board metadata, so fogged
