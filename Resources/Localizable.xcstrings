@@ -26132,13 +26132,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partner not supplied"
+            "value": "Unnamed partner"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合作对象待补充"
+            "value": "未命名合作方"
           }
         }
       }
@@ -26372,13 +26372,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic name not supplied"
+            "value": "Untitled project"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目名称待补充"
+            "value": "未命名项目"
           }
         }
       }
@@ -172122,13 +172122,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Detail to come"
+            "value": "Details unavailable"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "明细待补"
+            "value": "暂无明细"
           }
         }
       }
@@ -176735,13 +176735,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity details pending"
+            "value": "Untitled activity"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活动信息待补充"
+            "value": "未命名活动"
           }
         }
       }
@@ -176837,13 +176837,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Details pending"
+            "value": "Untitled activity"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "信息待补充"
+            "value": "未命名活动"
           }
         }
       }
