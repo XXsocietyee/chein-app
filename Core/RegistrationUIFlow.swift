@@ -45,6 +45,9 @@ public final class RegistrationUIFlow {
     public private(set) var draft = RegistrationUIFormDraft()
     public private(set) var participants: [ProfileParticipant] = []
     public private(set) var participantsState: RegistrationUIParticipantsState = .idle
+    /// MP baoming.wxml:41-43 `participantState === 'staleError'`: a re-read failed while the rows already shown
+    /// for this account stay usable; the sheet reads 参与人信息暂未更新 + 重试 above them.
+    public private(set) var participantsStale = false
     public private(set) var selectedParticipantID: Int?
     public private(set) var selectedTicketID: Int?
     public private(set) var usePoints = false
@@ -96,7 +99,7 @@ public final class RegistrationUIFlow {
             draft = .init(); participantSuppliedDraft = false; invalidateConfirmation()
         }
         participantProjectionIdentity = nil; participants = []; selectedParticipantID = nil
-        participantsState = .idle; changed()
+        participantsState = .idle; participantsStale = false; changed()
     }
     private let onReadback: (RegistrationStatusSnapshot) -> Void
     private var openedIdentity: ProfileReadIdentity?
@@ -258,13 +261,14 @@ public final class RegistrationUIFlow {
         participantGeneration &+= 1
         let stamp = generation, participantStamp = participantGeneration
         let registrationIdentity = openedIdentity
+        let hadRows = participantsState == .received && !participants.isEmpty
         participantsState = .loading; changed()
         do {
             let rows = try await participantReader.profileParticipants()
             guard matches(stamp, registrationIdentity), participantStamp == participantGeneration,
                   participantReader.identity == participantIdentity, !Task.isCancelled else { return }
             participantProjectionIdentity = participantIdentity
-            participants = rows; participantsState = .received
+            participants = rows; participantsState = .received; participantsStale = false
             if canEdit, !manuallyEdited, selectedParticipantID == nil,
                draft.realName.isEmpty, draft.phone.isEmpty,
                let preferred = rows.first(where: \.isDefault) ?? rows.first {
@@ -273,7 +277,11 @@ public final class RegistrationUIFlow {
         } catch {
             guard matches(stamp, registrationIdentity), participantStamp == participantGeneration,
                   participantReader.identity == participantIdentity, !Task.isCancelled else { return }
-            participantProjectionIdentity = nil; participants = []; participantsState = .unavailable
+            if hadRows, participantProjectionIdentity == participantIdentity {
+                participantsState = .received; participantsStale = true
+            } else {
+                participantProjectionIdentity = nil; participants = []; participantsState = .unavailable; participantsStale = false
+            }
         }
         changed()
     }
@@ -554,7 +562,7 @@ public final class RegistrationUIFlow {
     private func invalidateConfirmation() { confirmation = nil; waitlistCancellation = nil; block = nil }
     private func clearForm() {
         resetWaitlist(); quoteReceivedAt = nil; durableCreation = .none; durableStatus = nil; durableStatusFailed = false
-        draft = .init(); participantSuppliedDraft = false; participants = []; participantProjectionIdentity = nil; participantsState = .idle; selectedParticipantID = nil
+        draft = .init(); participantSuppliedDraft = false; participants = []; participantProjectionIdentity = nil; participantsState = .idle; participantsStale = false; selectedParticipantID = nil
         selectedTicketID = nil; usePoints = false; childAge = nil; pointsRefusal = nil; consented = false; confirmation = nil; block = nil
         manuallyEdited = false; isQuoting = false; isSubmitting = false; isReadingStatus = false
     }
