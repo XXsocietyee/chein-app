@@ -1304,7 +1304,7 @@
     "zh-Hans": "正在提交…"
   },
   "playx.phase.needsReadback": {
-    "en": "Awaiting server readback",
+    "en": "Checking the result…",
     "zh-Hans": "等待服务端回读"
   },
   "playx.phase.unknown": {
@@ -1316,7 +1316,7 @@
     "zh-Hans": "暂时无法确认"
   },
   "playx.phase.retryable": {
-    "en": "Original request can be retried",
+    "en": "You can try again",
     "zh-Hans": "可重试原请求"
   },
   "playx.phase.stale": {
@@ -1328,7 +1328,7 @@
     "zh-Hans": "暂不可用"
   },
   "playx.phase.rejected": {
-    "en": "Rejected by server",
+    "en": "Not accepted",
     "zh-Hans": "服务端已拒绝"
   },
   "playx.phase.disabled": {

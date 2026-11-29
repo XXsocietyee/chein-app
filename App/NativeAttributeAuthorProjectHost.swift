@@ -297,7 +297,10 @@ extension EnvironmentValues {
         Group {
             if !visit.isCurrent || !host.isCurrent { Text("nativeCondition.unavailable") }
             else if let coordinator { NativeAttributeAuthorView(coordinator: coordinator, close: close) }
-            else if loading { ProgressView() }
+            else if loading {
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("nativeAttribute.host.loading")
+            }
             else if failed {
                 VStack {
                     Text(NSLocalizedString("nativeAttribute.publishedUnavailable", tableName: "NativeAttributeAuthor", bundle: .main, comment: ""))
