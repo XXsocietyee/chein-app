@@ -12,7 +12,7 @@ import FoundationNetworking
 @MainActor final class K60WorkshopContractTests: XCTestCase {
     typealias PF = WorkshopProfessionalFixture
 
-    @MainActor private final class K60WorkshopRecorder: HTTPTransport, WorkshopPaidProfessionalMutationTransport {
+    @MainActor private final class K60WorkshopRecorder: HTTPTransport, WorkshopPaidProfessionalMutationTransport, WorkshopPaidInstallMutationTransport {
         let context: RuntimeDependencyContext
         var requests: [URLRequest] = []
         var replies: [(Data, Int)] = []
@@ -23,6 +23,10 @@ import FoundationNetworking
             return replies.removeFirst()
         }
         func sendWorkshopPaidProfessional(_ request: URLRequest, authorization: WorkshopPaidProfessionalDispatchAuthorization) async throws -> (Data, Int) {
+            try authorization.consume(request, context: context, revision: authorization.approvalRevision)
+            return try await send(request)
+        }
+        func sendWorkshopPaidInstall(_ request: URLRequest, authorization: WorkshopPaidInstallDispatchAuthorization) async throws -> (Data, Int) {
             try authorization.consume(request, context: context, revision: authorization.approvalRevision)
             return try await send(request)
         }
@@ -310,5 +314,211 @@ import FoundationNetworking
         XCTAssertEqual(operation.state, .cancelled)
         XCTAssertEqual(operation.safeToReplace, true)
         XCTAssertNil(operation.creation)
+    }
+
+    // MARK: api/workshop/v2/purchased/{list,detail}
+
+    private static let k60LicenseID = "WKO_0000000000000000000000000000000b"
+
+    private func k60PurchasedService(_ recorder: K60WorkshopRecorder, context: RuntimeDependencyContext) throws -> WorkshopPurchasedService {
+        let approval = try WorkshopPurchasedReadApproval(context: context, expiresAt: .distantFuture)
+        let lease = ContentDraftSessionLease(context: context, current: { context })
+        return WorkshopPurchasedService(api: try APIConfiguration(baseURL: context.baseURL), transport: recorder, lease: lease,
+                                        approval: approval, currentApproval: { approval })
+    }
+
+    private func k60AssertPurchasedFormPost(_ request: URLRequest, path: String) {
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/native/" + path)
+        XCTAssertNil(request.url?.query)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/x-www-form-urlencoded; charset=utf-8")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Cache-Control"), "no-store")
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Pragma"), "no-cache")
+    }
+
+    func testPurchasedV2ListIsFormPostWithOptionalCursorAndDecodesLicenseTerms() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        recorder.replies = [try k60Envelope(WorkshopPurchasedTestData.page()), try k60Envelope(WorkshopPurchasedTestData.page())]
+        let service = try k60PurchasedService(recorder, context: context)
+        let first = try await service.list(before: nil, lifetime: WorkshopPurchasedReadLifetime())
+        let older = try await service.list(before: 900, lifetime: WorkshopPurchasedReadLifetime())
+
+        XCTAssertEqual(recorder.requests.count, 2)
+        let firstRequest = try XCTUnwrap(recorder.requests.first)
+        k60AssertPurchasedFormPost(firstRequest, path: "api/workshop/v2/purchased/list")
+        XCTAssertEqual(firstRequest.httpBody, Data())
+        let cursorRequest = try XCTUnwrap(recorder.requests.last)
+        k60AssertPurchasedFormPost(cursorRequest, path: "api/workshop/v2/purchased/list")
+        XCTAssertEqual(try k60FormBody(cursorRequest), ["before_order_line_id"])
+        XCTAssertEqual(cursorRequest.httpBody, Data("before_order_line_id=900".utf8))
+
+        XCTAssertEqual(first.checkedAt, "2026-10-05T00:00:00Z")
+        XCTAssertFalse(first.hasMore)
+        XCTAssertNil(first.nextBeforeOrderLineId)
+        XCTAssertEqual(older.items.count, 1)
+        let item = try XCTUnwrap(first.items.first)
+        XCTAssertEqual(item.licenseId, Self.k60LicenseID)
+        XCTAssertEqual(item.moduleId, "11")
+        XCTAssertEqual(item.purchasedVersionId, "synthetic-version")
+        XCTAssertEqual(item.acquiredAt, "2026-10-05T00:00:00Z")
+        XCTAssertEqual(item.termsVersion, "terms-1")
+        XCTAssertEqual(item.status, .active)
+        XCTAssertEqual(item.commercialUse, .prohibited)
+        XCTAssertEqual(item.adaptation, .localAdaptation)
+        XCTAssertEqual(item.translation, .prohibited)
+        XCTAssertEqual(item.allowedRegions, ["110101"])
+        XCTAssertEqual(item.themeLimit.maximum, 1)
+        XCTAssertEqual(item.merchantLimit.maximum, 0)
+        XCTAssertEqual(item.runLimit.maximum, 0)
+        XCTAssertFalse(item.permitsPurchase)
+    }
+
+    func testPurchasedV2DetailIsFormPostWithLicenseIDAndDecodesItem() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        recorder.replies = [try k60Envelope(WorkshopPurchasedTestData.detail())]
+        let service = try k60PurchasedService(recorder, context: context)
+        let value = try await service.detail(licenseId: Self.k60LicenseID, lifetime: WorkshopPurchasedReadLifetime())
+
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(recorder.requests.count, 1)
+        k60AssertPurchasedFormPost(request, path: "api/workshop/v2/purchased/detail")
+        XCTAssertEqual(try k60FormBody(request), ["license_id"])
+        XCTAssertEqual(request.httpBody, Data("license_id=\(Self.k60LicenseID)".utf8))
+        XCTAssertEqual(value.item.licenseId, Self.k60LicenseID)
+        XCTAssertEqual(value.item.contentHash, String(repeating: "a", count: 64))
+        XCTAssertEqual(value.item.termsHash, String(repeating: "b", count: 64))
+        XCTAssertEqual(value.checkedAt, "—")
+    }
+
+    // MARK: api/workshop/v2/purchased/install/{targets,history,status,submit}
+
+    private static let k60InstallTarget: [String: Any] = ["targetDraftId": 91, "targetRevision": 1, "businessType": "MEMBER_TEMPLATE",
+                                                          "targetPayloadHash": String(repeating: "c", count: 64), "title": "Synthetic target"]
+
+    private func k60InstallCommand() throws -> WorkshopPaidInstallCommand {
+        let item: WorkshopPurchasedItem = try WorkshopPurchasedTestData.decode(WorkshopPurchasedTestData.item)
+        let targetData = try JSONSerialization.data(withJSONObject: Self.k60InstallTarget, options: .sortedKeys)
+        let target = try WorkshopPaidInstallWire.decode(WorkshopPaidInstallTarget.self, data: targetData)
+        return try WorkshopPaidInstallCommand(item: item, target: target, region: "110101", commercialUse: false,
+                                              requestID: UUID(uuidString: "00000000-0000-4000-8000-000000000001")!)
+    }
+
+    private func k60InstallOutcome(_ command: WorkshopPaidInstallCommand, state: String) throws -> [String: Any] {
+        var value = try XCTUnwrap(try JSONSerialization.jsonObject(with: command.wireData()) as? [String: Any])
+        let installed = state == "INSTALLED_PRIVATE_DRAFT"
+        value["schema"] = "workshop-private-draft-install-outcome-v2"
+        value["state"] = state
+        value["mode"] = "PRIVATE_COPY"
+        value["holdDeadline"] = "2026-10-05T00:05:00Z"
+        value["ownedDraftId"] = installed ? 101 as Any : NSNull()
+        value["installedAt"] = installed ? "2026-10-05T00:00:01Z" as Any : NSNull()
+        value["professionalTemplateStatus"] = "MATERIALIZATION_REQUIRED"
+        value["published"] = false
+        value["executable"] = false
+        return value
+    }
+
+    private func k60InstallService(_ recorder: K60WorkshopRecorder, context: RuntimeDependencyContext) throws -> WorkshopPaidInstallService {
+        let approval = try WorkshopPaidInstallApproval(context: context, expiresAt: .distantFuture)
+        let lease = ContentDraftSessionLease(context: context, current: { context })
+        return WorkshopPaidInstallService(api: try APIConfiguration(baseURL: context.baseURL), transport: recorder, lease: lease,
+                                          approval: approval, currentApproval: { approval })
+    }
+
+    func testInstallTargetsIsFormPostWithLicenseAndDraftCursorAndDecodesMemberTemplates() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        let page: [String: Any] = ["schema": "workshop-targets-v2", "scope": "INDIVIDUAL", "checkedAt": "2026-10-05T00:00:00Z",
+                                   "items": [Self.k60InstallTarget], "hasMore": false]
+        recorder.replies = [try k60Envelope(page)]
+        let service = try k60InstallService(recorder, context: context)
+        let value = try await service.targets(licenseId: Self.k60LicenseID, before: 120, lifetime: WorkshopPaidInstallLifetime(current: { true }))
+
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(recorder.requests.count, 1)
+        k60AssertPurchasedFormPost(request, path: "api/workshop/v2/purchased/install/targets")
+        XCTAssertEqual(try k60FormBody(request), ["license_id", "before_draft_id"])
+        XCTAssertEqual(request.httpBody, Data("license_id=\(Self.k60LicenseID)&before_draft_id=120".utf8))
+        XCTAssertEqual(value.checkedAt, "2026-10-05T00:00:00Z")
+        XCTAssertFalse(value.hasMore)
+        XCTAssertNil(value.nextBeforeDraftId)
+        let target = try XCTUnwrap(value.items.first)
+        XCTAssertEqual(target.targetDraftId, 91)
+        XCTAssertEqual(target.targetRevision, 1)
+        XCTAssertEqual(target.businessType, "MEMBER_TEMPLATE")
+        XCTAssertEqual(target.title, "Synthetic target")
+        XCTAssertEqual(target.targetPayloadHash, String(repeating: "c", count: 64))
+    }
+
+    func testInstallHistoryIsFormPostWithLicenseAndCommandCursorAndDecodesOutcomes() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        let command = try k60InstallCommand()
+        let page: [String: Any] = ["schema": "workshop-install-history-v2", "scope": "INDIVIDUAL", "checkedAt": "2026-10-05T00:00:00Z",
+                                   "items": [try k60InstallOutcome(command, state: "INSTALLED_PRIVATE_DRAFT")], "hasMore": false]
+        recorder.replies = [try k60Envelope(page)]
+        let service = try k60InstallService(recorder, context: context)
+        let value = try await service.history(licenseId: Self.k60LicenseID, before: 40, lifetime: WorkshopPaidInstallLifetime(current: { true }))
+
+        let request = try XCTUnwrap(recorder.requests.first)
+        k60AssertPurchasedFormPost(request, path: "api/workshop/v2/purchased/install/history")
+        XCTAssertEqual(try k60FormBody(request), ["license_id", "before_command_key"])
+        XCTAssertEqual(request.httpBody, Data("license_id=\(Self.k60LicenseID)&before_command_key=40".utf8))
+        XCTAssertEqual(value.checkedAt, "2026-10-05T00:00:00Z")
+        XCTAssertNil(value.nextBeforeCommandKey)
+        let outcome = try XCTUnwrap(value.items.first)
+        XCTAssertEqual(outcome.requestId, "00000000-0000-4000-8000-000000000001")
+        XCTAssertEqual(outcome.state, .installed)
+        XCTAssertEqual(outcome.ownedDraftId, 101)
+        XCTAssertEqual(outcome.installedAt, "2026-10-05T00:00:01Z")
+        XCTAssertEqual(outcome.holdDeadline, "2026-10-05T00:05:00Z")
+        XCTAssertEqual(outcome.command?.planningRegion, "110101")
+        XCTAssertEqual(outcome.command?.targetDraftId, 91)
+    }
+
+    func testInstallStatusIsFormPostWithRequestIDOnlyAndDecodesReservedHold() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        let command = try k60InstallCommand()
+        recorder.replies = [try k60Envelope(try k60InstallOutcome(command, state: "RESERVED"))]
+        let service = try k60InstallService(recorder, context: context)
+        let value = try await service.status(command: command, lifetime: WorkshopPaidInstallLifetime(current: { true }))
+
+        let request = try XCTUnwrap(recorder.requests.first)
+        k60AssertPurchasedFormPost(request, path: "api/workshop/v2/purchased/install/status")
+        XCTAssertEqual(try k60FormBody(request), ["request_id"])
+        XCTAssertEqual(request.httpBody, Data("request_id=00000000-0000-4000-8000-000000000001".utf8))
+        XCTAssertEqual(value.state, .reserved)
+        XCTAssertFalse(value.state.terminal)
+        XCTAssertNil(value.ownedDraftId)
+        XCTAssertNil(value.installedAt)
+        XCTAssertEqual(value.holdDeadline, "2026-10-05T00:05:00Z")
+    }
+
+    func testInstallSubmitIsJSONPostWithFullCommandThroughMutationTransport() async throws {
+        let context = try WorkshopOwnedTestData.context()
+        let recorder = K60WorkshopRecorder(context)
+        let command = try k60InstallCommand()
+        recorder.replies = [try k60Envelope(try k60InstallOutcome(command, state: "INSTALLED_PRIVATE_DRAFT"))]
+        let service = try k60InstallService(recorder, context: context)
+        let confirmation = WorkshopPaidInstallConfirmation(command: command, lifetime: WorkshopPaidInstallLifetime(current: { true }))
+        let outcome = try await service.submit(confirmation)
+
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(recorder.requests.count, 1)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/native/api/workshop/v2/purchased/install/submit")
+        XCTAssertNil(request.url?.query)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json; charset=utf-8")
+        XCTAssertEqual(request.httpBody, try command.wireData())
+        let body = try k60JSONBody(request)
+        XCTAssertEqual(Set(body.keys), ["schema", "requestId", "licenseId", "moduleId", "purchasedVersionId", "contentHash", "termsHash",
+                                        "targetDraftId", "targetRevision", "businessType", "targetPayloadHash", "planningRegion", "commercialUse"])
+        XCTAssertEqual(body["schema"] as? String, "workshop-private-draft-install-command-v2")
+        XCTAssertEqual(body["commercialUse"] as? Bool, false)
+        XCTAssertEqual(outcome.state, .installed)
+        XCTAssertEqual(outcome.ownedDraftId, 101)
     }
 }
