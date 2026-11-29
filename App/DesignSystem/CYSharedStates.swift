@@ -239,15 +239,20 @@ struct CYSectionFailure<Message: View, Actions: View>: View {
     /// ds-consistency r3 run 69: the offline variant is the kit offline look (`CYOfflineBanner` / `CYOfflineStrip`):
     /// secondary `wifi.slash` footnote, same borderless retry. Not an error, so not red.
     private let offline: Bool
+    /// ds-consistency r3 run 70: optional secondary footnote under the message (MP cy-inline-error `sub`),
+    /// e.g. "the rows you already have are kept". Secondary colour in both looks.
+    private let detail: Text?
     private let message: () -> Message
     private let actions: () -> Actions
 
     init(
         offline: Bool = false,
+        detail: Text? = nil,
         @ViewBuilder message: @escaping () -> Message,
         @ViewBuilder actions: @escaping () -> Actions
     ) {
         self.offline = offline
+        self.detail = detail
         self.message = message
         self.actions = actions
     }
@@ -269,9 +274,17 @@ struct CYSectionFailure<Message: View, Actions: View>: View {
 
     private var failureLabel: some View {
         Label {
-            message()
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                message()
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if let detail {
+                    detail
+                        .foregroundStyle(CYColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
         } icon: {
             Image(systemName: offline ? "wifi.slash" : "exclamationmark.circle")
                 .accessibilityHidden(true)

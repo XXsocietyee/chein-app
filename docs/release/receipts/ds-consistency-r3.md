@@ -2628,3 +2628,30 @@ sign-in branch), `SearchMapResultsCapsule` refresh failed.
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 70 (2026-11-29, merged combined-r7)
+
+Merge clean. No new sweep since **8b103a0d8** (02:51Z), so no new coordinator rows for this lane and the sweep-gated rows
+still wait. Took the run 69 Not done row "section failure with a detail line".
+
+### Batch 1 — `CYSectionFailure(detail:)`; the last 4 hand-made section failures folded in; baseline 0
+
+| Where (MP → native) · level | Before | Now |
+|---|---|---|
+| — kit `App/DesignSystem/CYSharedStates.swift` `CYSectionFailure` | message + retry only | + `detail: Text? = nil`: secondary footnote under the message (MP cy-inline-error `sub`), both looks |
+| `subpackageB/pages/im/chat/index.wxml:31` cy-inline-error 更早消息没有加载 · sub · 重试 → `MessagingHistoryView.ChatEarlierFailure` · B | headline `wifi.exclamationmark` + subheadline + **bordered** retry in a grey card | kit (detail = reason; ids `messaging.history.earlierError` / `.earlier` kept) |
+| roam live nearby read failed → `RoamLiveSessionView` nearby section · A | per-read triangle Labels + body hint + plain retry | kit (which reads failed as the message, hint as detail; ids kept, `roam.liveRead.failed` now on the whole state) |
+| map activity next page failed / partial sign-in → `SearchMapExplorerView` · A chrome | circle Label + footnote + 44pt buttons | kit (detail "rows kept"; sign-in branch kept; ids kept) |
+| map sheet refresh failed → `SearchMapResultsCapsule` · A chrome | headline circle + subheadline + **bordered** retry | kit (detail kept; id kept) |
+
+MP sections, copy keys, order and actions unchanged; look only. Baseline `section failure` 4 → **0** (`--update`).
+
+Gates: `generate_project` PASS, `check_design_consistency` PASS (section failure 0, manual paging 18), see commit for the rest.
+
+### Not done (next run)
+- Simulator look at the next sweep: 首页 `d2-home-failed` rails, club / 我的 / roam / wallet / passport section failures,
+  我的 card offline, chat earlier-failed and map sheet refresh-failed in the kit look; ticket wallet loading (run 67);
+  state actions large on `mp-states` (run 66); `d4-channel-chat` (run 64).
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
