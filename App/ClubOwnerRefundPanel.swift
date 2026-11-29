@@ -32,6 +32,15 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 12) {
                 Text("club.refund.title").font(.headline).accessibilityIdentifier("club.refund.panel")
                 if let coordinator, coordinator.identity == identity {
+                    // mp-club K50 (MP checkin-detail wxml:80-83): an unconfirmed refund is titled 退款结果待确认,
+                    // a refund that was not sent 退款没有完成; the phase sentence stays under it.
+                    if status.phase == .outcomeUnknown {
+                        Text("club.refund.unknownTitle").font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("club.refund.unknownTitle")
+                    } else if status.phase == .notSent, (failure ?? status.failure) != nil {
+                        Text("club.refund.failedTitle").font(.subheadline.weight(.semibold))
+                            .accessibilityIdentifier("club.refund.failedTitle")
+                    }
                     Text(LocalizedStringKey("club.refund.phase." + status.phase.rawValue))
                         .accessibilityIdentifier("club.refund.phase")
                     if status.inFlight { ProgressView("club.refund.working") }
