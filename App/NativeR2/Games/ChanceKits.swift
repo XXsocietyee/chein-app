@@ -218,7 +218,7 @@ private struct ChanceSymbolSize {
                     if let success = raw["success"].bool {
                         Label(success ? LocalizedStringKey("playkit.d20.success") : LocalizedStringKey("playkit.d20.failure"),
                               systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(success ? Color.green : Color.orange)
+                            .foregroundStyle(success ? CYColor.successText : CYColor.warningText)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     if let action = raw["action"].text, !action.isEmpty {

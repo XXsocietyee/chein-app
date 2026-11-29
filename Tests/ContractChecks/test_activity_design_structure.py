@@ -19,7 +19,8 @@ class ActivityDesignStructureTests(unittest.TestCase):
             "E1ActivityHero(summary:detail.summary)",
             # mp-home r3 continue: MP detail has no map section; the facts (集合点 opens Maps) follow the hero.
             "ActivityDetailMetaSection(facts:",
-            "ActivityTicketCard(ticket:ticket)",
+            # mp-home r3 continue 87: the row wraps the card with the MP ticket__more disclosure (onlyTicket open).
+            "ActivityTicketRow(ticket:ticket, startsExpanded:",
             "if showsMoreInfo { moreInfoSections(detail) }",
         )]
         self.assertEqual(order, sorted(order))
@@ -111,7 +112,8 @@ class ActivityDesignStructureTests(unittest.TestCase):
         self.assertIn("else if let left = ticket.remainingInventory", source)
         self.assertIn('copy.t("已售罄", "Sold out")', source)
         self.assertIn('copy.t("余票待确认", "Availability unconfirmed")', source)
-        self.assertIn("ActivityPresentation.nonempty(ticket.description)", source)
+        # mp-home r3 continue 87: the description moved into the MP ticket__more disclosure (ActivityTicketRow).
+        self.assertIn("ActivityPresentation.nonempty(ticket.description)", app("ActivityTicketRegistrantRows.swift"))
         prices = app("ActivityBrowserView.swift")
         self.assertIn('appLocalized("activity.currencyUnconfirmed", locale: locale)', prices)
         self.assertIn('Text("activity.priceUnknown")', prices)
