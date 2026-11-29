@@ -336,6 +336,21 @@
     "App/ActivityBrowserView.swift": {
       "manual paging": 1
     },
+    "App/ActivityHostCancelView.swift": {
+      "retry word": 2
+    },
+    "App/BundlePayResultView.swift": {
+      "retry word": 1
+    },
+    "App/CooperationContextualViews.swift": {
+      "retry word": 1
+    },
+    "App/CooperationInviteDetailView.swift": {
+      "retry word": 1
+    },
+    "App/GameplayPresetSection.swift": {
+      "retry word": 1
+    },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
     },
@@ -374,6 +389,48 @@
     },
     "App/TopicBrowserView.swift": {
       "manual paging": 1
+    },
+    "Resources/ClubParticipationTrend.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/CreatorIntroExamples.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/FreeExploreBundleLaunch.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/InvoiceLaunchUI.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/Localizable.xcstrings": {
+      "retry word": 26
+    },
+    "Resources/NativeBlacklist.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/NativeChannelManagement.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/NativeChannelProgress.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/NativeFriendDirectory.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/NativeFriendMetadata.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/PlayFullStory.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/PlayRecovery.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/ProjectNodeTemplateCreation.xcstrings": {
+      "retry word": 1
+    },
+    "Resources/WalletEarningsOverview.xcstrings": {
+      "retry word": 1
     }
   }
 }

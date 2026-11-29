@@ -2655,3 +2655,36 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 71 (2026-11-29, merged combined-r7)
+
+Merge clean. No new sweep since **8b103a0d8** (02:51Z), so no new coordinator rows and the sweep-gated rows still wait.
+Every gate kind is at 0 baselined debt except manual paging (18, needs Swift). Re-scanned for the next cross-screen
+difference: **one action, two English words.** zh 重试 is "Retry" in the kit (`action.retry`) and 64 catalog keys, but
+"Try again" in 54 keys and 6 verbatim `("重试", "Try again")` pairs, so a player meets both words for the same button
+(wallet, friends, channels, roam capsule, badge wall, bundles …). zh is unchanged.
+
+### Batch 1 — new kind `retry word`; first 5 catalogs (≤10 files per push, OWNER GOAL 11-29)
+
+| Where · level | Before | Now |
+|---|---|---|
+| — gate `tools/check_design_consistency.py` kind **retry word** | — | a non-merchant `Resources/**/*.xcstrings` entry whose zh-Hans is exactly 重试 must read "Retry" in en; a player Swift line must not pair "重试" with "Try again" (再试一次 keeps "Try again"). Baselined 45 (the rest of this run's list) |
+| `BundleCommerce` `bundle.redeem.retry`, `bundle.voucher.retry` · B | Try again | Retry |
+| `NativeChannelNotification` `d7.channelNotify.recovery.retry` / `.checkAndRetry` · C | Try again | Retry |
+| `NativeFriendRemoval` `friendRemoval.retryOriginal` / `.retryConfirm` · C | Try again | Retry |
+| `WP07Commerce` `wp07.coupon.retry` / `wp07.group.retry` · B | Try again | Retry |
+| `NativeFriend` `friend.retryOriginal` · B | Try again | Retry |
+
+Keys, zh copy, identifiers and actions unchanged; English wording only.
+
+### Not done (next run)
+- **retry word** batch 2: `Localizable.xcstrings` (26 keys) with the manifests that pin them (9 `docs/**` string
+  manifests, `tools/build_roam_private_tools_localizations.py`, `Tests/AppUITests/WalletCommerceFlowTests.swift`
+  `buttons["Try again"]` → `"Retry"`), split so each push stays ≤ 10 files.
+- **retry word** batch 3: 13 single-key catalogs (ClubParticipationTrend, CreatorIntroExamples, FreeExploreBundleLaunch,
+  InvoiceLaunchUI, NativeBlacklist, NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory,
+  NativeFriendMetadata, PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation, WalletEarningsOverview) and the 6
+  verbatim pairs (ActivityHostCancelView ×2, BundlePayResultView, CooperationContextualViews, CooperationInviteDetailView,
+  GameplayPresetSection); then baseline `retry word` 0.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
