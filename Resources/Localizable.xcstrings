@@ -197266,6 +197266,57 @@
         }
       }
     },
+    "poll.original.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seeing the results doesn't mean you can still vote. Nothing is changed from this page."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结果不代表仍可参与，本页不会改动投票。"
+          }
+        }
+      }
+    },
+    "poll.original.readOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original poll results · view only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原投票结果 · 只读"
+          }
+        }
+      }
+    },
+    "poll.original.reload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload poll results"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新读取原投票结果"
+          }
+        }
+      }
+    },
     "poll.historical": {
       "extractionState": "manual",
       "localizations": {

@@ -721,6 +721,18 @@ Merged `origin/ui/combined-r7` (already up to date).
 | `pages/club/detail` 帖文 video card (level B) | `App/ClubComponents.swift:358` `E3VideoCard` | Unchanged | **Fixed (a11y copy).** VoiceOver label was `Text(verbatim: "Play")` in both languages; now `messaging.video.play` (播放视频 / Play video), an existing key |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 75: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 4 `→ club` rows 112-116, 139 (P42 loading, locale copy, dead end)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/edit` first read (level C) — k60-states row 112 | `App/ClubOperationsViews.swift:220` | Unchanged (正在读取俱乐部资料 → load states → form) | **Fixed (P42).** `ProgressView` → `CYSkeleton(.formSection, label: "club.ops.edit.loading")` on a clear row; id `club.ops.loading` kept. Create check (`:215` 正在确认创建资格) stays a busy indicator |
+| `pages/club/customers` failure state (level C) — row 113 | `App/ClubOpsCustomerViews.swift:32` | Unchanged | **Fixed (locale).** `Text(verbatim: locale.pick(back, "Back"))` → `Text("action.back")` (返回 / Back); id `clubOps.failure.back` kept |
+| `pages/club/group-code` / host apply 上一步 (level C) — row 114 | `App/ClubGovernanceCommandForm.swift:520` | Unchanged | **Fixed (locale).** `locale.pick("上一步","Back")` → existing key `publishModes.wizard.back` (上一步 / Back). Sessions-list spinner: `ClubGroupCodeSessionStep.swift` no longer exists in the tree; 生成中 in the code slot is the MP placeholder (kept) |
+| owner funds / payout receiver (level C) — row 115 | `App/ClubPersonalFundsStagesSection.swift:17`, `App/ClubOwnerFundsView.swift:226`, `App/ClubPayoutReceiverView.swift:75` | Unchanged (money switches untouched) | **Fixed (P42).** First loads use `CYSkeleton(.row, label: "wallet.loading")` on a clear row; id `payoutReceiver.loading` kept; `:224/:293/:479` are sub-picker loads inside sheets (kept) |
+| 群投票 original result (level C) — row 116 | `App/GroupPollOriginalResultView.swift:62-80,179` | Unchanged (read-only header → result / disabled / failed + reload) | **Fixed (P42 + P1 copy).** `loadingBlock` → `CYSkeleton(.row, label:)` on a clear row. The header, footer and reload button were Chinese `Text(verbatim:)` in both languages (and the footer was engineering wording); now `poll.original.readOnly` / `poll.original.footer` / `poll.original.reload`, en + zh-Hans |
+| 频道引导 expired (level C) — row 139 | `App/NativeChannelOnboardingView.swift:119` | Unchanged | **Fixed (dead end).** The expired `ContentUnavailableView` now has one action, 刷新 (`messaging.refresh`) calling `flow.refresh()` inside `CYStateActions` (kit state-action size); id `channelOnboarding.expired.refresh` |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
