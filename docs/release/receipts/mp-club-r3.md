@@ -851,6 +851,13 @@ Branch `mp/r3-club` merged `origin/ui/combined-r7` (already up to date).
 | C-18 club session calendar | `App/ClubDetailEventsSection.swift:56` → `ClubEventCalendarView` (not instantiated from any page) | MP `pages/club/utils/club-event-calendar.js` is mounted by no MP page (audit C-18 evidence) | **Closed as MP parity** (OWNER RULE: MP decides what is on a page); route stays admitted for later |
 No code change this pass. Every club Not done row is now closed; next run re-checks Find clubs and club home on the next sweep.
 
+## Pass 87: no new sweep (latest still 8b103a0d8; zh sheet re-read: badges, channel chat, channels, declined detail, Find clubs, roster, members, stamp album, member-side posts, no new visible issue); no new coordinator finding for mp-club; no Not done rows; k60-states batch 10 (#301-#332) holds no `→ club` row (324 `SessionClubPublicActivityListView` ✓); next MP club components without a row
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/components/club-pinned-notice` (公告 · 新人先看 on 帖文; level B) | `App/ClubCommunityViews.swift:314,421-431,564-589` `ClubPinnedNoticeReads` / `pinnedNoticeRow` | ✓ title, newest pinned 公告 rows with unread dot, summary or （无文字内容）, tap marks read and opens; above the 发帖 pill (detail wxml:97) | Already in place (no row before this pass); no change |
+| `pages/club/components/club-game-code-sheet` 出示团码 (code card → name → 保存到相册; error = sentence + 重试; level C) | `App/ClubGroupCodePresentation.swift` | ✓ code, session name, expiry timer, save (share sheet 存储图像), error state | **Fixed (P0 dead end).** When the issued code's image could not be read, the card showed only 团码二维码生成失败，请稍后重试 with no action. It now has the MP 重试 / Retry button (`clubR8b.retry`, VoiceOver 重新出码 / Issue a new code as the MP aria-label) that re-issues through the same `onReissue` path; hidden while busy (nil). New id `club.groupCode.imageRetry`; no new keys |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
