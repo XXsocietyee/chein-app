@@ -782,6 +782,8 @@ Pin updated: `Tests/ContractChecks/test_w2_11_play_template.py:55` compares the 
 
 Left (seen, not changed this run): `square.xcx.countPill` only shows for ≥ 2 photos (`Core/SquareXcxPresentation.swift:111`); `discovery.locations` is unused. Multi-argument candidates for the next run: `club.calendar.day` ("1 activities"), `official.summary.search` ("1 results"), `ticketWallet.party.share` / `ticketPass.party` / `profile.order.party.counts` ("1 adults"), `widget.community.inline.short` ("1 posts"), `roam.share.square.copy*` ("lit up 1 shops"), `r1club.quota.*` ("created 1 clubs").
 
+<<<<<<< HEAD
+=======
 ### Run 77 (2026-11-29, hourly)
 
 Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Worked the run-76b multi-argument count-string candidates (`add_i18n_r2_substitutions.py` skips them because a tool / test / docs file spells the key).
@@ -794,6 +796,7 @@ Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8: no co
 
 Left: `club.calendar.day %@ %lld` ("1 activities") is not used (the calendar cell reads `club.calendar.dayCount`, already plural).
 
+>>>>>>> origin/ui/combined-r7
 ## Not done
 
 | Item | Why |

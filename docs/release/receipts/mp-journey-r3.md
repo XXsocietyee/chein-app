@@ -379,9 +379,12 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | 193 NPC 聊天数据 (F12) | `App/NPCChatDataView.swift` loading section | `CYSkeleton(variant: .row, …)` → `CYSkeleton(variant: .conversation, label: "npcData.loading")` (+ `.listRowBackground(Color.clear)`, id `npcData.loading` kept), P42: the placeholder now has the shape of the conversation list it stands for | done |
 - 11-29 ~12:40 (row 193): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings. 320 / 321 / 322 stay with the B lane (not pushed yet). k60-states journey rows: all closed in the A half. **A half done**, run stopped.
+<<<<<<< HEAD
+=======
 
 **A lane, 11-29 ~13:xx UTC run:** merged `origin/ui/combined-r7` (`626669f62`, no conflicts); `origin/mp/r3-journey-b` (`80a93cfac`, rows 320 / 321 / 322) already in. Brief unchanged since 12:40, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 11 (`cac67613c`) hands one F18 hit to journey (not in the B receipt):
 | k60-states row | Native view | Change | Status |
 |---|---|---|---|
 | F18 `ShopNPCSessionHost:51` (shop NPC chat host, bare host spinner) | `App/ShopNPCSessionHost.swift` `ShopNPCOwnedDestination` | the wordless `else { ProgressView() }` shown before the coordinator exists → `CYSkeleton(variant: .conversation, label: "cy.state.loading")` with id `shopNPC.loading` (P42 shape of the chat it stands for, P10 words; F12 chat variant). Coordinator ownership / invalidation unchanged | done |
 - 11-29 ~13:xx (F18 shop NPC host): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 57) · `test_shop_npc_interruption`, `test_merchant_authoring_w05`, `test_square_journey_chat_integration`, `test_category_roam_registration` OK · no new strings (existing `cy.state.loading`). **A half done**, run stopped.
+>>>>>>> origin/ui/combined-r7

@@ -483,7 +483,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认这一次请求"
+            "value": "确认"
           }
         },
         "en": {
@@ -517,7 +517,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认无费用任务操作"
+            "value": "确认"
           }
         },
         "en": {
