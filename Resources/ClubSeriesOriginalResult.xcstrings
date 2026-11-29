@@ -145,6 +145,22 @@
           }
         }
       }
+    },
+    "seriesOriginal.loading": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对原请求…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the original request…"
+          }
+        }
+      }
     }
   }
 }

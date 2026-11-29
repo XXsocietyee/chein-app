@@ -36,7 +36,7 @@ import SwiftUI
             if readable {
                 Button { refresh &+= 1 } label: { Text("seriesOriginal.read", tableName: "ClubSeriesOriginalResult") }
                     .disabled(busy).accessibilityIdentifier("club.series.original.read")
-                if busy { ProgressView() }
+                if busy { CYSkeleton(variant: .row, labelText: Text("seriesOriginal.loading", tableName: "ClubSeriesOriginalResult")).listRowBackground(Color.clear) }
                 if failed { Text("seriesOriginal.failed", tableName: "ClubSeriesOriginalResult") }
                 if displayed == context, let result {
                     switch result {
