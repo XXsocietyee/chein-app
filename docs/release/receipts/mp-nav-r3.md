@@ -670,3 +670,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, own
 Fetched; merged `origin/ui/combined-r7` 138b8572c into `origin/mp/r3-nav` 989ed4207 (clean). Brief re-read through the 01:30 sweep: its mp-nav (zh-Hans) check reports no regressions (Messages with unread badge, sign-in, onboarding, welcome), and its only finding is mp-activity. Contract cleanup `/api/compliance/usage-records` stays closed. No mp-nav row in `cursor-k50-p01…p03`; no `cursor-k60-a*` receipt. B receipt unchanged: K50 (3) `im/chat` and (4) `im/list` done there; the A half (1)–(2) was done last run. Gates: a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
 
 Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~01:4x UTC (hourly, A lane) — merged combined-r7 d70797fe2
+
+Fetched; merged `origin/ui/combined-r7` d70797fe2 into `origin/mp/r3-nav` 1d617f3ae (clean). Gates: a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Brief re-read through the 01:30 sweep: no coordinator finding for mp-nav. Sweep index still build b787844f1; `mp-nav/sheet-en.jpg` re-read (Messages inline + segmented + unread badge, Home large title with skeleton cards, login Apple → phone, onboarding fog disc, welcome): clean. No `cursor-k60-a*` receipt; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (f29b51926) unchanged.
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
