@@ -930,7 +930,16 @@ On `origin/mp/r3-home` (continue 90) with `origin/ui/combined-r7` merged (one `L
 
 Area re-scan this run: activity detail (`scene-play-activity-detail` cancelled notice, meta, host, people, 关联玩法模板, 票种, 评价, cancel / 评价场次 forms, action bar) and 首页 (`sec-reco` / `sec-nearby` / `sec-upcoming` / feed load-more, loading-more, no-more) all already have rows and match. MP 即将上线 `item.rating` is not in the activity list payload (`ActivitySummary` has no rating; `index.js` never sets it), so the countdown fallback stays. On `origin/mp/r3-home` (continue 91) with `origin/ui/combined-r7` merged (one `Localizable.xcstrings` conflict: took combined and re-added our two keys `activity.topicRoute.view`, `activity.people.shopRole`). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
 
+## Round 3 continue (93) — 首页 stream 价格 row vs MP `money.amount(item.minAmout)` 起
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index.wxml:228,265` `v2-status` 价格 `{{money.amount(item.minAmout)}} 起` (`utils/wxs/money.wxs`: an empty amount prints ¥0.0, owner D-119 「金额也写 0」, never a bare ¥ or a dash) → `App/HomeFeedView.swift` `HomeFeedCard.priceRow` + the stream card VoiceOver label | A topic / activity with no `minAmout` read 「价格 —」 (and VoiceOver "price em dash"); the MP shows 「¥0.0 起」 on the same data. | **Fixed** — new `HomeFeedMoney.streamPrice`: the listed amount, else `LocaleDisplay.money(0)` (same currency rule), always shown through `activity.pinned.price` (「¥0 起」 / "From ¥0"); VoiceOver label the same. Rails stay price-free (continue 71, MP rails show no price); the Core `amountState` "—" contract is unchanged (model, not this row). 地点 keeps "—" when unknown (MP leaves the value blank; a dash reads better under the label). |
+
+On `origin/mp/r3-home` (continue 92) with `origin/ui/combined-r7` merged (clean). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 93): `d2-home` stream card with no price shows 价格 ¥0 起 / "From ¥0" (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 91): `rep3-activity-detail` with a linked topic shows 主题路线 · 查看路线 › as the last fact row and opens the topic; a shop-hosted activity shows 商家 under the shop name (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 90): topic 随时开玩 → 确认订单 bar shows 合计 · 1 人 + 支付 / Pay; with consent on, 支付 shows the spinner and goes to the payment result with no second sheet (en + zh-Hans, AX5 stacks).
 - Needs a simulator pass (continue 89): activity 写评价 opens 评价场次 with the hint first and 发布评价 at the bottom; topic 评价路线 the same without the hint; a failed post shows 评价没有发布 + 重试 (en + zh-Hans, AX5).
