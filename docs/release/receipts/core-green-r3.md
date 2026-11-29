@@ -33,6 +33,8 @@ The failure list is still the 04:03 UTC run. The coordinator added one note sinc
 |---|---|---|---|
 | PrivacyProtectionPageModelTests (3: DeviceGrantWithoutAServerRow, UnknownEventIsNotZero, MoneyWritesAndUsageRecordRouteStayOff) | coordinator decision `0b449b080`: usage-records is live on purpose (5f15cb741) | run-1 route change reverted to the `ui/combined-r7` version, and the contract check `test_pages_privacy_index_page_ready.py` too (it pins `.liveInProduction` again). Tests are the coordinator's. The privacy tests still assert money, payout, withdrawal and virtual goods off, and that unknown never reads as 0 | `Core/ChinaReviewedRouteCapability.swift`, `Tests/ContractChecks/test_pages_privacy_index_page_ready.py` |
 
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
 Open for the owner/backend: `Tests/ContractChecks/fixtures/backend_route_status.csv` still lists usage-records as NO-BACKEND. If the deployed backend really doesn't serve it, the history read fails and shows the unknown state ('—'), not a false 0.
 
 This branch's other run-1 fixes still hold and don't overlap the coordinator's: PlayModeLifecycle (free GPS arrival needs a story lock), PublicPlayTemplateReadRoute (multipart `\r\n` Character drop), SignedInContentDetail (2, stale), MerchantOfferWithdrawal (fixture realpath). `ui/combined-r7` doesn't have them yet.
