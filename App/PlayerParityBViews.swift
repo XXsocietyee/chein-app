@@ -375,7 +375,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
                 } else if let issue {
                     Text(issue).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     Button("parityB.alt.reload") { Task { await load() } }
-                } else { ProgressView() }
+                } else { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             } header: { Text("parityB.alt.title") } footer: { Text("parityB.alt.footer") }
             .task(id: "\(topicID):\(taskID)") { await load() }
         }

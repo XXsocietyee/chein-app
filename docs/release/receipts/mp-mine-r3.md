@@ -1320,8 +1320,6 @@ Rebased on `origin/mp/r3-mine` (tip `157c9bdfa`, continue 98); merged `origin/ui
 
 Compile check: `CYSkeleton(variant:labelText:)` matches `App/DesignSystem/CYSkeleton.swift:33`; `flow.detail` is `MemberScoreAppealDetail?` and `flow.busy` is `Bool` (`Core/MemberScoreAppealReadCoordinator.swift:36,42`); plain `if / else if` inside the existing `if let flow` block. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Every k60 `→ mine` row closed; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 100 (11-29, half-hourly run): 收藏 detail pushes pre-read frame
 
@@ -1335,4 +1333,14 @@ Rebased on `origin/mp/r3-mine` (tip `70cc51afe`, continue 99); merged `origin/ui
 
 Compile check: `CYSkeleton(variant:label:)` with a `LocalizedStringKey` literal matches `App/DesignSystem/CYSkeleton.swift:27`; same modifier chain as `SearchMapDetailViews.swift:23`. `test_account_collection_structure.py` pins (`if let reader, selection.isCurrent`, `SquareDetailView(…)`, `SessionTopicDetailView(…)`) unchanged.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 101 (11-29, hourly run): withdrawal support money + 未到账 states
+
+Merged `origin/ui/combined-r7` (receipt-only conflicts in other lanes' receipts, took combined) and `origin/mp/r3-mine-b` (`2082f06e5`, run 30, no new input). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `a6bb80a04` (batch 16, no `→ mine` row). Next page in the area without a row:
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP `subpackageA/pages/assetcenter/earnings` → 提现 support landing (Me → 我的资产 → 提现, pushed) | `App/WithdrawalSupportLandingView.swift` | C | **Fixed.** (1) Balance card and 未到账 rows printed the raw decimal and ISO code ("12.5 CNY"); 20:25 sweep rule is ¥12.50. `amount(_:currency:)` now uses `WalletNumberLocalization.money` + `WalletFormatting.symbolMoney` (same as the wallet asset rows), falling back to the code suffix for a currency without a glyph. (2) While the first read ran, 未到账 showed the "unavailable" line as if it had failed (P42); now `CYSkeleton(variant: .row, label: "wallet.loading")` with a clear row background. (3) Loaded with nothing pending, the section was a header with no rows (01:30 sweep pattern); now "暂无待结算资金 / No funds waiting to settle" (existing `WalletEarningsOverview` key). (4) Complaint-period dates were raw `2026-12-01`; now `WalletCivilDateLocalization.text` like `WalletEarningsOverview`. MP sections unchanged (balance → 未到账 → apply → contact → history). |
+
+Compile check: `WalletFormatting(locale:)`, `.symbolMoney(_:currency:) -> String?`, `.amount(_:currency:)` (`App/WalletNumberLocalization.swift:37-55`); `WalletCivilDateLocalization.text(_:locale:)` (`App/WalletCivilDateLocalization.swift:6`); `CYSkeleton(variant:label:)` (`App/DesignSystem/CYSkeleton.swift:27`); `Text(_:tableName:)` same call as `WalletEarningsOverview.swift:97`. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
