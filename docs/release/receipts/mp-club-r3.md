@@ -733,6 +733,14 @@ Merged `origin/ui/combined-r7` (already up to date).
 | 频道引导 expired (level C) — row 139 | `App/NativeChannelOnboardingView.swift:119` | Unchanged | **Fixed (dead end).** The expired `ContentUnavailableView` now has one action, 刷新 (`messaging.refresh`) calling `flow.refresh()` inside `CYStateActions` (kit state-action size); id `channelOnboarding.expired.refresh` |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 76: no new sweep (latest still 8b103a0d8; its en-d4-directory dangling "·" was fixed in an earlier pass, `ClubTabTagLine` ViewThatFits); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows; OWNER GOAL P1 scan (engineering copy visible in Release)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 群投票 create retry (level C; MP `wx.showModal` 重试) | `App/GroupPollViews.swift:81` | Unchanged (重试同一投票 → confirm → same-key retry) | **gap → fixed (P1 copy).** The confirm dialog title was engineering text in both languages ("…same clientPollKey; a NOT_FOUND does not create a new poll…"), with literal-Chinese keys 确认重试原投票创建 / 取消. Now a visible title 重新发送这个投票？ / "Send this poll again?", a plain message (same question, options and deadline; no second poll), 重新发送 / "Send again" and the shared `action.cancel`. New keys `poll.retryCreate.confirmTitle/.confirmMessage/.confirm` (en + zh-Hans). Retry behaviour unchanged |
+| `pages/club/edit` 入会欢迎语 (level C, owner) | `App/ClubWelcomeNoteEditor.swift` (editor, result states, 保存记录 history) | Unchanged (text → 0/200 footer → save confirm → result → history entry in club detail) | **gap → fixed (P1 copy).** Owners saw protocol wording: "UNKNOWN · original identity kept…", "Newer requests recover through their original receipt…", "this endpoint isn't approved for writes yet", "Original audit ID", the raw request UUID, "200 Unicode 码点". All 25 strings rewritten as plain owner copy in both languages (已保存 / 结果待确认 / 这次修改没有发出 / 刷新保存结果 / 我的欢迎语保存记录 …); the row shows a short 编号 (first 8 chars) instead of the UUID. States, gates, ids and recovery logic unchanged |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS, en strings 0 blocking.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

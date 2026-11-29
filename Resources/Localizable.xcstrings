@@ -374573,6 +374573,57 @@
           }
         }
       }
+    },
+    "poll.retryCreate.confirmTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send this poll again?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新发送这个投票？"
+          }
+        }
+      }
+    },
+    "poll.retryCreate.confirmMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We'll retry with the same question, options and deadline. It won't create a second poll."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将使用相同的问题、选项和截止时间重试，不会重复创建投票。"
+          }
+        }
+      }
+    },
+    "poll.retryCreate.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新发送"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

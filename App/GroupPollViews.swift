@@ -78,9 +78,11 @@ import SwiftUI
         }
         .interactiveDismissDisabled(creating && draftChanged && owner.visiblePoll == nil)
         .onAppear { model.observe(); sourceActive = true; owner.resume() }
-        .confirmationDialog("仅重试已保存的原投票草稿与相同 clientPollKey，不根据 NOT_FOUND 新建投票或变更截止时间。",isPresented:$confirmOriginalRetry) {
-            Button("确认重试原投票创建") { run(.retry) }
-            Button("取消",role:.cancel) {}
+        .confirmationDialog("poll.retryCreate.confirmTitle", isPresented: $confirmOriginalRetry, titleVisibility: .visible) {
+            Button("poll.retryCreate.confirm") { run(.retry) }
+            Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text("poll.retryCreate.confirmMessage")
         }
         .task(id: entryCurrent) {
             guard entryCurrent else { return }
