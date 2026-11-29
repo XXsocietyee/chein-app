@@ -24,7 +24,7 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
                             Label { Text("club.emptyDirectory").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "person.3") }
                         } description: {
                             Text("club.emptyDirectoryHint")
-                        }
+                        }.listRowBackground(Color.clear)
                     } else {
                         // P25: the viewer's own clubs are navigation (chevron rows), every other club is a decision
                         // (one trailing bordered Join); the two never share a row style. Server order is kept inside each.
@@ -103,7 +103,7 @@ struct ClubOwnedView<Reader: ClubReading & ObservableObject>: View {
                             Label { Text("club.emptyOwned").accessibilityIdentifier("club.owned.empty") } icon: { Image(systemName: "person.3") }
                         } description: {
                             Text("club.emptyOwnedHint")
-                        }
+                        }.listRowBackground(Color.clear)
                     } else {
                         ForEach(rows, id: \.id) { club in
                             ClubDirectoryCard(club: club, style: .yours, viewerIsMerchant: false,

@@ -1167,13 +1167,13 @@ struct ActivityPublishingTimeRangeDraft {
                 if failed {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(isCollaborator ? "publishModes.collaborator.failed" : "publishModes.readFailed"), systemImage: "exclamationmark.triangle")
-                    } actions: { Button("publishModes.retry") { Task { await load() } } }.controlSize(.large)
+                    } actions: { Button("publishModes.retry") { Task { await load() } } }.controlSize(.large).listRowBackground(Color.clear)
                 }
                 if !busy && !failed && rows.isEmpty {
                     if isCollaborator {
-                        ContentUnavailableView("publishModes.collaborator.empty", systemImage: "person.2")
+                        ContentUnavailableView("publishModes.collaborator.empty", systemImage: "person.2").listRowBackground(Color.clear)
                     } else {
-                        ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass")
+                        ContentUnavailableView("publishModes.empty", systemImage: "magnifyingglass").listRowBackground(Color.clear)
                     }
                 }
                 ForEach(rows) { row in
@@ -1245,7 +1245,7 @@ struct ActivityPublishingTimeRangeDraft {
                         }
                     }
                 }
-                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse") }
+                if rows.isEmpty && !busy && !failed && provider != nil { ContentUnavailableView("publishModes.searchPlace", systemImage: "mappin.and.ellipse").listRowBackground(Color.clear) }
             }.searchable(text: $keyword).onSubmit(of: .search) { Task { await search() } }
             .onChange(of: keyword) { _, value in if value.isEmpty { generation += 1; selected = nil; rows = []; busy = false } }
             .navigationTitle(Text("publishModes.choosePlace")).navigationBarTitleDisplayMode(.inline)

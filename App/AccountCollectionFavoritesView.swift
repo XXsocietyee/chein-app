@@ -110,7 +110,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 }
                 if model.state.visibleRows(scope: key.scope).filter({ !unliked.contains($0.id) }).isEmpty {
                     ContentUnavailableView("accountCollection.favorites.empty", systemImage: "tray")
-                        .accessibilityIdentifier("accountCollection.favorites.empty")
+                        .accessibilityIdentifier("accountCollection.favorites.empty").listRowBackground(Color.clear)
                 }
                 ForEach(Array(model.state.visibleRows(scope: key.scope).filter { !unliked.contains($0.id) }.enumerated()), id: \.element.id) { _, topic in
                     Button { onOpenTopic(topic.id) } label: { AccountCollectionFavoriteCard(topic: topic) }
@@ -312,13 +312,13 @@ private struct AccountCollectionFavoriteCard: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("accountCollection.retry")
                 }.controlSize(.large)
-                .accessibilityIdentifier("accountCollection.posts.unknown")
+                .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
                 if model.state.visibleRows(scope: key.scope).isEmpty {
                     ContentUnavailableView {
                         Label { Text("member.favorites.postsEmpty", tableName: "MemberProfile") } icon: { Image(systemName: "tray") }
                     }
-                    .accessibilityIdentifier("accountCollection.posts.empty")
+                    .accessibilityIdentifier("accountCollection.posts.empty").listRowBackground(Color.clear)
                 }
                 ForEach(model.state.visibleRows(scope: key.scope)) { post in
                     Button {

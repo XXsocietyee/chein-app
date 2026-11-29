@@ -50,7 +50,7 @@ import SwiftUI
             } else if flow.item == nil && flow.result == nil && flow.phase == .ready {
                 ContentUnavailableView {
                     Label { text("friendRemoval.noPending") } icon: { Image(systemName: "checkmark.circle") }
-                }
+                }.listRowBackground(Color.clear)
             }
             if let result = flow.result {
                 Section {

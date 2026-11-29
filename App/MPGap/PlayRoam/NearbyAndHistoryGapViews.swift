@@ -68,7 +68,7 @@ public struct NearbyTeamsMapSheetView: View {
             List {
                 Section("附近共有 \(teams.count) 支队伍") {
                     if teams.isEmpty {
-                        ContentUnavailableView("nearby.empty", systemImage: "person.3")
+                        ContentUnavailableView("nearby.empty", systemImage: "person.3").listRowBackground(Color.clear)
                     } else {
                         ForEach(teams) { team in
                             Button {
@@ -151,7 +151,7 @@ public struct RoamMergedHistoryListView: View {
             }
 
             if rows.isEmpty {
-                ContentUnavailableView("roamHistory.empty", systemImage: "figure.walk")
+                ContentUnavailableView("roamHistory.empty", systemImage: "figure.walk").listRowBackground(Color.clear)
             } else {
                 ForEach(rows) { row in
                     Button {
