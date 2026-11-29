@@ -88,7 +88,7 @@ import QuestifyCore
             case .idle: EmptyView()
             case .loading:
                 // MP `cy-empty kind="loading"` 加载中.
-                Section { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                Section { CYSkeleton(variant: .row, label: "cy.state.loading") }
                     .listRowBackground(Color.clear)
             case .failed(let key):
                 // MP `cy-empty` title + one action (重试).
