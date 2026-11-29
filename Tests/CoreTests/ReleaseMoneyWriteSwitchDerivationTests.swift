@@ -24,7 +24,7 @@ final class ReleaseMoneyWriteSwitchDerivationTests: XCTestCase {
         let body = try XCTUnwrap(source.components(separatedBy: "public enum ReleaseMoneyWriteSwitch {").last)
         XCTAssertFalse(body.contains("#else"))
         for name in ["payment", "payout", "withdrawal", "virtualGoods", "refund", "hostCancelRefund"] {
-            XCTAssertTrue(body.contains("public static var \(name)Enabled: Bool { testDerivation?(.{name}) ?? false }"), name)
+            XCTAssertTrue(body.contains("public static var \(name)Enabled: Bool { testDerivation?(.\(name)) ?? false }"), name)
             XCTAssertFalse(body.contains("\(name)Enabled = true"), name)
         }
     }

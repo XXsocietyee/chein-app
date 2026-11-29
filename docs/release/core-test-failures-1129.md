@@ -64,3 +64,10 @@ Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreT
 - ProfileContractTests.testOrderDetailFactsFollowTheMiniProgramCard: **bug fixed**, 金额待确认 shows only on the current refund stage's row (`Core/ProfileContracts.swift`).
 - ProfileContractTests.testOrderTeamStartedFollowsTheMiniProgramStartTime: the fixture date had passed (time bomb); moved to 2099.
 - PlayToolsSessionStatsTests.testElapsedFallsBackToStartedAtWithoutTheBoard: **bug fixed**, restored the MP `scoreScreen` elapsed fallback lost in the A/B merge (`Core/PlayToolsSessionStats.swift`).
+- ReleaseMoneyWriteSwitchDerivationTests.testReleaseBuildKeepsCompileTimeConstants: test typo (`.{name}` was missing the `\` for interpolation); code correct.
+- PayoutReceiverClientTests.testChinaProductionRefusesEveryPayoutRouteUntilTheSwitchOpens: `settlement/mine` is a read since d91183eb8 (r8 CLB-settlement-05); excluded like settlementSummary.
+- OwnerDecisionGuardTests.testOWND05c…: assertion fixed; the same test sends an unbind earlier, so "nothing new sent" means count stays 1.
+
+## Notes for core-green on the rest
+- PrivacyProtectionPageModelTests (3): `/api/compliance/usage-records` became liveInProduction in 5f15cb741. Decide whether that was deliberate (then the page shows history and `usageRecordHistoryHidden` should follow) or a mistake (then remove it from the production grant). Don't just flip the test.
+- ZzZz*Cov4*PinTests, WP08HostTipSurface, ChinaReviewedRouteCapability hidden routes, OfflineRetry money write, StripePay USD quote: check whether a money/route grant was widened on purpose (owner 11-26 'money on' allowed payment/refund in Release via the host derivation) versus by accident. Safety rule: money writes must still be refused when the switch is off.
