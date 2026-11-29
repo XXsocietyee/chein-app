@@ -108,6 +108,7 @@ struct SquareXcxPostCard: View {
                         .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("mp.common.share"))
+                .accessibilityValue(Text(verbatim: post.nickname ?? "")) // a11y-dt: names whose post, so the feed's share buttons differ
                 .accessibilityIdentifier("square.card.share")
             }
         }.font(.caption).monospacedDigit().foregroundStyle(.secondary)

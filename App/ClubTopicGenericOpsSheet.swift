@@ -46,7 +46,7 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
         }
         .presentationDetents([.medium, .large])
         .task(id: action) { await readLedger() }
-        .alert(confirmTitle, isPresented: $confirming, presenting: pendingPayload) { payload in
+        .alert(Text(title), isPresented: $confirming, presenting: pendingPayload) { payload in
             Button("common.cancel", role: .cancel) {}
             Button("club.topic.genericOps.confirmSubmit") { Task { await submit(payload) } }
         } message: { payload in
@@ -204,8 +204,6 @@ struct ClubTopicGenericOpsSelection: Identifiable, Equatable {
             return Text("club.topic.genericOps.ledger.request \(memberID.map(String.init) ?? "—") \(requestID) \(outcome)")
         }
     }
-
-    private var confirmTitle: Text { Text("club.topic.genericOps.confirmTitle") + Text(title) }
 
     private func confirmMessage(_ payload: [String: PlayWireValue]) -> Text {
         let lead = PlaySharedRunOps.isIrreversible(action) ? Text("club.topic.genericOps.irreversible") : Text("club.topic.genericOps.applyNotice")
