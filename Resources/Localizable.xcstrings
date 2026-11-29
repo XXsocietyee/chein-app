@@ -135122,6 +135122,23 @@
         }
       }
     },
+    "mp.feedback.count.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已输入 %1$lld 字，最多 %2$lld 字"
+          }
+        }
+      }
+    },
     "mp.feedback.entry": {
       "extractionState": "manual",
       "localizations": {
@@ -150792,6 +150809,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已组 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "nearby.w208.mine.members.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld joined"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已组 %1$lld 人，共 %2$lld 人"
           }
         }
       }
@@ -171981,6 +172015,23 @@
         }
       }
     },
+    "playHUD.a11y.clues %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clues: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线索 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "playHUD.a11y.next %@": {
       "extractionState": "manual",
       "localizations": {
@@ -180474,6 +180525,23 @@
         }
       }
     },
+    "playkit.imageGuess.cluesCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clues revealed: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已揭示线索 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "playkit.imageGuess.guessPlaceholder": {
       "localizations": {
         "en": {
@@ -187396,6 +187464,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld / %2$lld 格"
+          }
+        }
+      }
+    },
+    "playx.backpack.slots.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld slots used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %1$lld 格，共 %2$lld 格"
           }
         }
       }
@@ -195952,6 +196037,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "装机校准 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "playx.preference.stepCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibration, step %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "装机校准，第 %1$lld 步，共 %2$lld 步"
           }
         }
       }
@@ -253574,6 +253676,23 @@
         }
       }
     },
+    "square.xcx.play.progress.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress, %1$lld of %2$lld done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中，已完成 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "square.xcx.templateBadge": {
       "localizations": {
         "en": {
@@ -259807,6 +259926,23 @@
         }
       }
     },
+    "teamPool.hintsLeft.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hints left: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余提示 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "teamPool.keepChecking": {
       "extractionState": "manual",
       "localizations": {
@@ -259871,6 +260007,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳过 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "teamPool.skipsLeft.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skips left: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余跳过 %1$lld，共 %2$lld"
           }
         }
       }
