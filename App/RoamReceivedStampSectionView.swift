@@ -5,10 +5,10 @@ import SwiftUI
 /// underlying reader is unconfigured.
 /// mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录) on 收到的章 / 集章册:
 /// one ContentUnavailableView with the reason and a 登录 that opens the sign-in sheet (nil host = no dead button).
-@MainActor private struct RoamReceivedStampSignedOutState: View {
+@MainActor struct RoamReceivedStampSignedOutState: View {
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
-    let subtitle: String?
+    var subtitle: String? = nil
     var body: some View {
         let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
         return ContentUnavailableView {
