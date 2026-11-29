@@ -125,9 +125,9 @@ struct SquareXcxRelativeTime: View {
             }
             else { Text("mpr3.square.ageDays \(days)") }
         case .hoursMinutes(let hours, let minutes)?:
-            if hours > 0 && minutes > 0 { Text("square.xcx.ageHoursMinutes \(hours) \(minutes)") }
-            else if hours > 0 { Text("mpr3.square.ageHours \(hours)") }
-            else { Text("square.xcx.ageMinutes \(minutes)") }
+            // MP cy/post-card postTimeLabel: one unit only (N 分钟前 within an hour, N 小时前 within a day).
+            if hours > 0 { Text("mpr3.square.ageHours \(hours)") }
+            else { Text("mpr3.square.ageMinutes \(minutes)") }
         case nil:
             // Unparseable source time is shown verbatim rather than guessed.
             if !createTime.isEmpty { Text(verbatim: createTime) }

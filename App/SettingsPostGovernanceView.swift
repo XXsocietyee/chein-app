@@ -140,8 +140,8 @@ struct PostGovernanceRow: Identifiable, Equatable {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView("mpd.common.loading").frame(maxWidth: .infinity) // design pass me P10
-                .accessibilityLabel(Text("mpd.common.loading")).accessibilityIdentifier("settings.postGov.loading")
+            CYSkeleton(variant: .row, label: "mpd.common.loading") // k60 #24, P42 (label is the VoiceOver text)
+                .accessibilityIdentifier("settings.postGov.loading")
         case .signedOut:
             ContentUnavailableView("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
                 .accessibilityIdentifier("settings.postGov.signedOut")
