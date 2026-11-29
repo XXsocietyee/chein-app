@@ -193,3 +193,17 @@ Merged `origin/mp/r3-mine` (A continue 69, ae4710f2a; fast-forward). Brief: no n
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No Swift compiler in the cloud: every change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer already used in the A half.
 
 **Half done** (B half of the k60 hand-off: #27–#30). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 16 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 71, fdb4b4d7d). Brief: no new mp-mine coordinator row after 02:15; sweep still build 8b103a0d8. A continue 71 split k60-states batch 2 and left **#63 membership, #65 report/appeal, #66 invite history** to the B half. Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #66 邀请记录 | `subpackageMember/myinvite` | `App/SocialInviteHistoryView.swift` | B | **Already done** in run 15 (#29): both page loaders (`:34`, `:74`) are `CYSkeleton(variant: .row)`; the `:75` next-page spinner stays (k60: load-more OK). |
+| #65 我的举报 / 申诉 | `subpackageMember/report-mine`, `appeal-mine` | `App/SquareReportProgressView.swift`, `App/MemberScoreAppealListView.swift` | C | **Fixed.** Report first-load `CYLoadingState()` → `CYSkeleton(variant: .row, label: "cy.state.loading")`, new id `report.progress.loading`, clear row (first load only, refresh over kept rows stays quiet as before). Appeal `listSkeleton` `ProgressView` → the same skeleton, id `score.mine.loading`, clear row; 账号信誉 still sits above it (MP order). Label moved to the shared default-table 加载中… key because `CYSkeleton` reads the default table. |
+| #63 会员 | `subpackageMember/market/membership` | `App/PassMembershipViews.swift` `PassMembershipView` `case .loading` | B | **Fixed.** `CYLoadingState` → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `membership.loading` kept, top-aligned with the page's horizontal inset (not in a List). Purchase stays gated (`MPCommerceGate.purchasesEnabled = false`). `passLibrary.loading` (`:449`) is the A half's `market/library` and was not handed off; left alone. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No contract check pins the old loaders. No Swift compiler in the cloud: each change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer.
+
+**Half done** (B half of k60 batch 2: #63, #65, #66). A receipt row P2-5c stays blocked (backend + legal).
