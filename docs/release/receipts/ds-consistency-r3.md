@@ -2646,7 +2646,7 @@ still wait. Took the run 69 Not done row "section failure with a detail line".
 
 MP sections, copy keys, order and actions unchanged; look only. Baseline `section failure` 4 → **0** (`--update`).
 
-Gates: `generate_project` PASS, `check_design_consistency` PASS (section failure 0, manual paging 18), see commit for the rest.
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS (section failure 0, manual paging 18), `contract_ratchet --check` 46 failing, baseline 46, **new 0** after one re-pin of `SearchMapExplorerView` in `test_global_search_category_recovery` (this run touched it; reason line added).
 
 ### Not done (next run)
 - Simulator look at the next sweep: 首页 `d2-home-failed` rails, club / 我的 / roam / wallet / passport section failures,
