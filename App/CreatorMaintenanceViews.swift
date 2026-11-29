@@ -410,7 +410,10 @@ struct CreatorStudioWriteIssueText: View {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle.dashed")
                     .foregroundStyle(done ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary))
             }
-        }.accessibilityElement(children: .combine)
+        }
+        .accessibilityElement(children: .combine)
+        // a11y-dt r3: done / not done was only the glyph; VoiceOver says it before the stage detail.
+        .accessibilityValue(Text(done ? "a11y.value.done" : "a11y.value.notDone") + (detail.map { Text(verbatim: ", ") + $0 } ?? Text(verbatim: "")))
     }
 }
 
