@@ -89,3 +89,15 @@ Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design con
 
 Run 11-29 ~07:20 UTC: merged `origin/mp/r3-roam` (76ab594fa, A continue 83–84: string audit; k60 batch 4/5 #170 / #177 / #180, #180 presence-off → 设置). Brief re-read: no mp-roam finding after 00:55; sweep index still 8b103a0d8. `mp/r3-k60-states:k60-states-r3.md` (29b08899b) `→ roam` rows: all done (#2/#10/#13/#14/#16–#18/#46/#48/#49/#51/#170/#177/#180 by A, #52/#92/#93 by B). Its batch 6 list (`RoamPosterScanView`, `RoamEnrolledChaptersView` page spinners) has no row or hand-off yet; left for when k60-states writes `→ roam` rows (then split by the half rule). A receipt open rows in file order unchanged (① P1-22 owner value / P2-7 map POI tap, ② citystamp write step, ③ P21 mini bar: compiled pass; ④–⑥ other-lane notes closed by B). **B half done**, no code change this run.
 Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+Run 11-29 ~09:10 UTC: merged `origin/mp/r3-roam` (587157182, A continue 85–86). New `→ roam` rows in `mp/r3-k60-states:k60-states-r3.md` (e35082d6f): #194, #201 and the H1 "changed" dead-end site list. A continue 86 split them per the 15:45 rule and left the **B half = `RoamBadgeWallDestination`, `RoamCreatedStampView`, `RoamStampCameraView`, `NativeStampCaptureView`**; taken here.
+
+| k60 H1 row → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| H1 徽章墙 `RoamBadgeWallDestination:16,26,49` → `App/RoamBadgeWallDestination.swift` | 页面内容已变化，请返回后重新打开 → back | `CYEmptyState("roam.badgeWall.changed")` ×3, no action (dead end) | `RouteUnavailableState(identifier: "roam.badgeWall.changed", title: Text("roam.badgeWall.changed"))` ×3 (F11: 返回 / Back when pushed or presented); id kept | B · Crafted (badge wall) |
+| H1 已建印章 `RoamCreatedStampView:99` → `App/RoamCreatedStampView.swift` | same | `CYEmptyState("roam.createdStamp.changed")` + id, no action | `RouteUnavailableState(identifier: "roam.createdStamp.changed", …)`; id kept, so `RoamCreatedStampReadLifetimeTests:160` still finds it | A · stamp |
+| H1 拍印章 → 结果 `RoamStampCameraView:181` → `App/RoamStampCameraView.swift` | same | `CYEmptyState`, no action, no id | same `RouteUnavailableState` | A · stamp |
+| H1 原生拍印章 → 结果 `NativeStampCaptureView:63` → `App/NativeR2/FreeExplore/NativeStampCaptureView.swift` | same | bare `ContentUnavailableView`, no action | same `RouteUnavailableState` (one pattern with the other three) | A · stamp |
+
+Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+Existing keys only (`roam.badgeWall.changed`, `roam.createdStamp.changed`, `action.back`); no new strings. **B half done** for the k60 batch 6 / H1 roam rows.
