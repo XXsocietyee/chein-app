@@ -73,8 +73,9 @@ class SocialAccountSourceTests(unittest.TestCase):
   # social.startChat.failed — subpackageMember/components/cy/profile/index.js:1804-1808
   # R9-PC-D3-1: social.article.image (文章图片) labels CMS article images (MP infomationdetail.js:116-125 keeps <img>).
   # mp-activity r3: social.editor.reply (回复评论) titles the square reply sheet (MP square/detail index.wxml:206).
+  # mp-mine-b K50 myinvite: social.invites.moreFailed (没加载出来 · 重试, scene-member-invite-history wxml:59).
   # Fixture isolation below is unchanged.
-  self.assertEqual(len(keys),126)
+  self.assertEqual(len(keys),127)
   for key,entry in keys.items():
    # en-layout r3: count strings vary by plural (social.guideTemplates.playedTimes); read the `other` form.
    for language in ['en','zh-Hans']:

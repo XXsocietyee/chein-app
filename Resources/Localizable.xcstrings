@@ -371631,6 +371631,22 @@
           }
         }
       }
+    },
+    "social.invites.moreFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Didn't load · Retry"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没加载出来 · 重试"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
