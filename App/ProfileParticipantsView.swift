@@ -101,6 +101,7 @@ struct ProfileParticipantsView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .pageTemplateControl(label: Text("participant.list.editShort"), traits: .isButton)
+                                .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.editInline.\(card.id)")
                                 Button { deleting = ParticipantRowTarget(id: card.id) } label: {
                                     Image(systemName: "xmark.circle.fill").symbolRenderingMode(.hierarchical).foregroundStyle(.secondary)
@@ -108,6 +109,7 @@ struct ProfileParticipantsView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .pageTemplateControl(label: Text("participant.form.delete"), traits: .isButton)
+                                .accessibilityValue(card.fullName.isEmpty ? Text("profile.participants.unnamed") : Text(verbatim: card.fullName))
                                 .accessibilityIdentifier("participant.list.deleteInline.\(card.id)")
                             }
                         }
