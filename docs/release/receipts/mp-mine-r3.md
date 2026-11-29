@@ -1103,3 +1103,7 @@ Merged `origin/ui/combined-r7` (already up to date). Brief: no new mp-mine coord
 No test or contract check pins these spinners or ids (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `ContentUnavailableView { } actions: { }` is the system init; the new branches are plain `if / else` inside existing `Section` / `Form` bodies; no untyped closures added.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try flagged `state action size` on the new Retry; switched to the kit `CYStateActionButton`), contract ratchet 46 failing / baseline 46 / **new 0**. A half of batch 5 done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 77 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `1f44e6c2a`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip is still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `29b08899b`) has no `→ mine` row after batch 5; batch 5 B half (#145, #146, #164, #165) belongs to `mp/r3-mine-b` (tip `1c06b2a9e`, not done there yet, so not marked here). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
