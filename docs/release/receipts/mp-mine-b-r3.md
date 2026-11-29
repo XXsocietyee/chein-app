@@ -309,3 +309,16 @@ Merged `origin/mp/r3-mine` (A continue 85, `f5379328f`, fast-forward) and `origi
 Same words and ids, so VoiceOver reads the same; no test pins either line. `check_wallet_earnings_overview.py` has 2 failures that are pre-existing and unrelated (`WalletProductsView` `model.loading = true` token; `CoopFinanceSummarySection` digest), identical with this change stashed.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. **Half done** (B half has no open row). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 24 (11-29, hourly): k60 batch 10 B half (#332, #331)
+
+Merged `origin/mp/r3-mine` (A continue 88, `16999f30c`, fast-forward; includes combined `e1e314682`). Brief tip `b9bd8f468` (12:40 section is for k60-* lanes only): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. A continue 86 split k60-states batch 10 (`6cb75ec46`) and left **#331 我的勋章, #332 我的项目** to the B half. Taken bottom-up.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #332 我的项目 (Me section) | MP profile `index.wxml:189` 我的项目 | `App/ProfileSelfProjectsSection.swift:66` | B | **Fixed.** First read (no page, no issue) → `CYSkeleton(variant: .row, label: "creatorContent.loading")` + clear row; a reload above kept rows, or a retry under a failure, stays the inline `ProgressView("creatorContent.loading")` (P10). Same condition (`isLoading \|\| loadedScope == nil`), MP order and states unchanged. |
+| #331 我的勋章 (Me section) | MP profile 成就 tab 勋章 | `App/ProfileSelfMedalsSection.swift:20,22` | B | **Fixed.** Context switch (`model.context != context`) and first read (no medals, no issue) → `CYSkeleton(variant: .row, label: "social.loading")` + clear row; reload over listed medals / retry under a failure stays the inline spinner. `test_profile_self_medals.py` pin `if model.context != context { ProgressView` updated to the skeleton (one-line reason in the test). |
+
+Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:25`; controller fields `page`, `issue`, `medals`, `isLoading`, `loadedScope` are `public private(set)` (`Core/ProfileSelfProjects.swift:92`, `Core/ProfileSelfMedals.swift:25`); new branches are plain `if / else` inside existing `Section` bodies; no closures, no `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold ran clean, a11y lint 0 new, design consistency PASS (page spinner 58, below baseline), contract ratchet 46 failing / baseline 46 / **new 0**; `test_profile_self_medals.py` + `test_profile_self_projects.py` 55 OK. **Half done** (B half of k60 batch 10: #331, #332). A receipt row P2-5c stays blocked (backend + legal).
