@@ -681,6 +681,16 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 70: sweep 03:12 UTC (build 8b103a0d8, `docs/sweeps/latest/mp-club/sheet-en.jpg`, `sheet-zh-Hans.jpg`): Find clubs confirmed fixed, no new finding (zh d4-detail / d4-directory dimmed under the logo = the sweep timing artifact the coordinator named); no Not done rows; no new k60-states `→ club` rows; re-scan of the remaining club page loaders (P42)
+Merged `origin/ui/combined-r7` (conflict in `ClubStatsOverviewView.swift`: kept pass 69's `CYSkeleton(.card)` and added ds-consistency run 67's `.listRowBackground(Color.clear)` so both rules hold).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/enroll` (报名名册 first load; cy-skeleton + 正在加载报名名册…; level C) | `App/ClubEnrollmentView.swift:109` | Unchanged (refresh over a loaded roster keeps 正在更新报名名册… + the rows, CLB-r9-enroll-01) | **Fixed (P42).** First load is `CYSkeleton(.row)` with the MP loading words; id `club.enroll.loading` kept |
+| `pages/club/detail` 活动 summary section (loading) | `App/ClubDetailEventsSection.swift:40` | Unchanged (loading → 失败 / 暂无活动 / 进行中 · 已结束 · 即将开始 counts) | **Fixed (P42).** `CYSkeleton(.row)` (cy.state.loading words); id `club.detail.events.loading` kept for `test_club_detail_events_section` |
+| club activity report (`pages/club/detail` 活动报告 topic picker first load) | `App/ClubActivityReportView.swift:154` | Unchanged | **Fixed (P42).** `CYSkeleton(.row)` on a clear row |
+| club-lead progress (`pages/play` club-lead bar → 团进度) first load | `App/ClubLeadProgressView.swift:158` | Unchanged | **Fixed (P42).** `CYSkeleton(.card)`; id `club.leadProgress.loading` kept |
+Kept as spinners: in-place busy/submit indicators (`ClubActionPanel`, `ClubHomeView` join, governance form submit, enroll expanded-team detail), which are action progress, not page loads.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

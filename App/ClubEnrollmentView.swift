@@ -106,9 +106,7 @@ extension EnvironmentValues {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("club.enroll.refreshing")
             } else if reader.loading {
-                ProgressView { Text("club.enroll.loading").fixedSize(horizontal: false, vertical: true) }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
+                CYSkeleton(variant: .row, label: "club.enroll.loading")
                 .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
             }
             if let issue = reader.failure { failureSection(issue) }
