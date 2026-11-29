@@ -83,7 +83,7 @@ import FoundationNetworking
     }
 
     func testAttributeBindingIsGetWithTopicIDAndScopeAndDecodesRegistryRowsWithDisplayFields() async throws {
-        let t = Recorder([envelope(#"{"topicId":4102,"configVersion":7,"registryVersion":"3","definitions":[{"stateKey":"clue.red_door","label":"红门线索","keyType":"flag","scope":"run","persistScope":"topic","initialValue":0,"minValue":0,"maxValue":1,"visible":true,"displayType":"badge","color":"#E85D3A","icon":"door","sortOrder":1,"rulesJson":null},{"stateKey":"counter.steps","label":"步数","keyType":"counter","scope":"party","persistScope":"run","initialValue":0,"minValue":0,"maxValue":99,"visible":false}]}"#)])
+        let t = Recorder([envelope(##"{"topicId":4102,"configVersion":7,"registryVersion":"3","definitions":[{"stateKey":"clue.red_door","label":"红门线索","keyType":"flag","scope":"run","persistScope":"topic","initialValue":0,"minValue":0,"maxValue":1,"visible":true,"displayType":"badge","color":"#E85D3A","icon":"door","sortOrder":1,"rulesJson":null},{"stateKey":"counter.steps","label":"步数","keyType":"counter","scope":"party","persistScope":"run","initialValue":0,"minValue":0,"maxValue":99,"visible":false}]}"##)])
         let registry = try await editor(t).attributeBinding(topicID: 4102, configVersion: "7")
         let request = try await only(t)
         XCTAssertEqual(request.httpMethod, "GET")
@@ -199,7 +199,7 @@ import FoundationNetworking
     }
 
     func testRenameStateKeyIsJSONPutOnTheKeyPathWithTheReadRowAndOnlyLabelReplaced() async throws {
-        let t = Recorder([envelope(#"[{"stateKey":"clue.red_door","label":"红门线索","color":"#E85D3A"}]"#), envelope("null")])
+        let t = Recorder([envelope(##"[{"stateKey":"clue.red_door","label":"红门线索","color":"#E85D3A"}]"##), envelope("null")])
         let service = editor(t)
         let rows = try await service.stateKeys(topicID: 4102)
         let row = try XCTUnwrap(rows.first)
