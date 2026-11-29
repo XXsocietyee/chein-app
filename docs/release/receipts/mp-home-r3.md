@@ -725,7 +725,16 @@ Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold P
 | k60-states row 1: `pages/index/index` loading → `App/HomeFeedView.swift` first read (`:73`) and rail loading (`:182`) | Whole page was a centred `ProgressView("homeFeed.loading")` before the first read matched; each rail's first load was a spinner row. P42: redacted real shapes. | **Fixed** — `HomeFeedPageSkeleton` (banner 4:3 → greeting line → rail title → two shelf cards → two stream cards, MP order, under the live 首页 title) and `HomeFeedRailSkeleton` (two shelf-width cards) replace both spinners. Redacted, no shimmer, hit-testing off, one VoiceOver element 正在加载… / Loading… (`homeFeed.loading`). Needs a simulator pass (en + zh-Hans, AX5, dark). |
 | k60-states row 9: `pages/searchmap` filter → `App/SearchMapFilterSheet.swift:50` category directory loading | Spinner row under the 品类 picker. | **Fixed** — a redacted option row (tag glyph + name shape), same id `searchMap.category.loading`, VoiceOver reads the loading words. The results refresh/pagination spinners stay (k60 marks them inline OK). |
 
+## Round 3 continue (67) — topic detail first load (P42); sweep 02:51 (build 8b103a0d8)
+
+Rebased onto `origin/mp/r3-home` (continue 66), merged `origin/ui/combined-r7`. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 name other lanes). Sweep 02:51 (build 8b103a0d8) `mp-home/sheet-en.jpg` / `sheet-zh-Hans.jpg`: d2-home (hero + Find events / 去报名, greeting, 编辑精选), offline Retry, search, search results (scope chips, kind rows, 没有更多了 · 重新搜索), wave-today-club and rep3-activity-detail read clean; three en frames are the black launch screen (sweep timing, coordinator 03:12). k60-states `→ home` rows 1 and 9 were closed in continue 66; every K50 page in the area (`pages/index`, `search2`, `search2/result`, `searchmap`, `topic/index`) has a row. Re-scan for page loaders on Home-reachable pages not in the k60 matrix: `TopicDetailView` (主题详情, reached from 编辑精选 / feed / search) still drew a centred spinner. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` loading (`not hasDetail`) → `App/TopicDetailView.swift` first read | Whole page was a centred `ProgressView("topic.loading")` until the detail read matched the key. P42: the page's own shape. | **Fixed** — `CYSkeleton(variant: .detail, label: "topic.loading")` top-aligned under the inline title (cover → title → fact line → two body lines), redacted, no motion, not hittable, VoiceOver reads 正在读取路线… / Loading routes… once, id `topic.loading`. Failed / not-configured / loaded branches unchanged. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 66): `d2-home` first read shows the page skeleton (banner, rail cards, stream cards) then content; rails load with two shelf skeletons; searchmap filter 品类 loading row (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
 - Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
