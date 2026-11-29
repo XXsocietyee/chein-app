@@ -56,10 +56,14 @@ private struct ActivityListDestination: Hashable { let id: Int }
                                 .buttonStyle(QuestifyCardButtonStyle())
                                 .accessibilityIdentifier("activity.row.\(item.id)")
                         }
-                        if model.hasMore || model.failed {
-                            Button(model.failed ? LocalizedStringKey("action.retry") : LocalizedStringKey("activity.loadMore")) {
+                        if model.failed {
+                            Button("action.retry") {
                                 loads.start { await model.load(reader: reader, reset: false, keyword: query) }
                             }.disabled(model.isLoading).accessibilityIdentifier("activity.list.loadMore")
+                        } else if model.hasMore {
+                            CYLoadMoreRow("activity.loadMore", isLoading: model.isLoading) {
+                                loads.start { await model.load(reader: reader, reset: false, keyword: query) }
+                            }.accessibilityIdentifier("activity.list.loadMore")
                         }
                         if model.isLoading { ProgressView("activity.loading") }
                     }

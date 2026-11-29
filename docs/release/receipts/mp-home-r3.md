@@ -997,6 +997,14 @@ On `origin/mp/r3-home` (continue 99) with `origin/ui/combined-r7` merged (receip
 |---|---|---|
 | `infomationdetail` (玩法攻略 → 详情) → `App/SocialGuideViews.swift` information detail, `.unknown` state (k60-states #566 `→ home`, low) | The unknown state was a `ContentUnavailableView` with no action, while its siblings (removed → 返回列表, incomplete link → 返回) both lead back: a dead end. | **Fixed** — same pattern as the incomplete-link state: label + one `.bordered` 返回 (`action.back`, existing key) in `CYStateActions` that dismisses; id unchanged. Level C. |
 
+## Round 3 continue (101) — 玩法攻略 list empty state and missing-link back key
+
+On `origin/mp/r3-home` (continue 100) with `origin/ui/combined-r7` merged (receipt conflict only in `mp-states-r3.md`: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed (#452 continue 94, #566 continue 100). Not done rows are all simulator / device passes.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageA/pages/infomation` 玩法文档 empty + `infomationdetail` missing-param → `App/SocialGuideViews.swift` | The 暂无玩法说明 empty state drew inside a grouped List cell (white card around the system empty view), unlike every other state on the page; the 链接已失效 state's 返回 borrowed a roam voucher key (`roamSub.w208.voucher.back`). | **Fixed** — `.listRowBackground(Color.clear)` on the docs empty state (brief 03:45 loading/state rule); 返回 uses the shared `action.back` (same text en + zh-Hans). Ids unchanged; guide contract tests OK. Level C. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 100): information detail unknown state shows 返回 and pops (en + zh-Hans).
 - Needs a simulator pass (continue 99): topic 评价 average stars and route stop photos grow at AX sizes (en + zh-Hans), default size unchanged.

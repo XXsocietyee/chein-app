@@ -6,7 +6,13 @@ import SwiftUI
 @MainActor struct TeamPoolHintSection: View {
     @Bindable var model: TeamPoolHintModel
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var confirmingSkip = false
+
+    /// Counts and the hint / skip pair stack at accessibility sizes so labels never break mid-word.
+    private var rowLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    }
 
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
@@ -16,6 +22,8 @@ import SwiftUI
             HStack {
                 Text("teamPool.title").font(.headline)
                     .accessibilityAddTraits(.isHeader)
+                    .accessibilityHint(Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
+                                                        "First solve advances the team · Shared hints, skips, timer & single team score")))
                 Spacer()
                 if let pool = model.pool {
                     Text(verbatim: c.t("团队总分 \(Self.scoreText(pool))", "Team score \(Self.scoreText(pool))"))
@@ -26,7 +34,7 @@ import SwiftUI
                 }
             }
             if let pool = model.pool {
-                HStack(spacing: 12) {
+                rowLayout {
                     if let left = pool.hintsLeft, let total = pool.hintsTotal {
                         Text("teamPool.hintsLeft \(left) \(total)").accessibilityIdentifier("teamPool.hintsLeft")
                     }
@@ -60,7 +68,7 @@ import SwiftUI
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("teamPool.recover")
             } else {
-                HStack(spacing: 12) {
+                rowLayout {
                     Button { Task { await model.requestHint() } } label: { Text("teamPool.useHint") }
                         .buttonStyle(.bordered)
                         .disabled(!model.canRequestHint)
@@ -93,8 +101,6 @@ import SwiftUI
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("teamPool.section")
         .accessibilityLabel(Text("teamPool.title"))
-        .accessibilityHint(Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
-                                              "First solve advances the team · Shared hints, skips, timer & single team score")))
         .confirmationDialog(
             c.t("使用全队共享跳过", "Use team shared skip"),
             isPresented: $confirmingSkip,
