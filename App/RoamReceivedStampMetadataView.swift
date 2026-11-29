@@ -115,7 +115,7 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                         )
                     }
                     .accessibilityIdentifier("roam.receivedMetadata.open")
-                    if !reader.isConfigured { Text(LocalizedStringKey(reader.identity == nil ? "roam.signInRequired" : "roam.notConfigured")).cyText(.meta) }
+                    if !reader.isConfigured { RoamExperienceIssue(error: reader.identity == nil ? APIError.unauthorized : APIError.notConfigured) }
                 }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.regularMaterial)
             }
             .onChange(of: offered) { _, _ in target = nil }

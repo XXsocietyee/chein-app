@@ -59,14 +59,21 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Group {
-            if !host.current { Text("stale", tableName: "FreeExploreBundleLaunch") }
+            if !host.current {
+                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "stale", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "freeExploreBundle.read.stale")
+            }
             else if let model = host.model { FreeExploreBundleLaunchView(model: model, host: host) }
             else if host.busy { FreeExploreBundleLoadingSkeleton() }
-            else if host.legacy { Text("legacy", tableName: "FreeExploreBundleLaunch") }
+            else if host.legacy {
+                CYEmptyState(systemImage: "ticket", "legacy", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "freeExploreBundle.read.legacy")
+            }
             else if host.failed {
-                VStack {
-                    Text("error", tableName: "FreeExploreBundleLaunch")
-                    Button { Task { await host.load() } } label: { Text("recover", tableName: "FreeExploreBundleLaunch") }
+                CYEmptyState(systemImage: "exclamationmark.triangle", "error", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "freeExploreBundle.read.error", actionTitle: "recover",
+                             actionIdentifier: "freeExploreBundle.read.recover", kind: .failure) {
+                    Task { await host.load() }
                 }
             }
         }

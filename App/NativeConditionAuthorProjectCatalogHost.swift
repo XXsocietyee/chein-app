@@ -126,10 +126,20 @@ extension EnvironmentValues {
                 NativeConditionAuthorView(host: host, reader: host, projectVisit: visit, close: close)
             } else {
                 List {
-                    if host.failed { Text("nativeCondition.sourceDependenciesMissing") }
-                    else { ProgressView() }
-                    if host.failed && visit.isCurrent {
-                        Button("nativeCondition.readAuthoritative") { Task { await host.load() } }
+                    if host.failed {
+                        CYSectionFailure {
+                            Text("nativeCondition.openFailed")
+                        } actions: {
+                            if visit.isCurrent {
+                                Button { Task { await host.load() } } label: { Text("action.retry") }
+                                    .accessibilityIdentifier("nativeCondition.host.retry")
+                            }
+                        }
+                        .accessibilityIdentifier("nativeCondition.host.failed")
+                    } else {
+                        CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("nativeCondition.host.loading")
                     }
                 }.navigationTitle("nativeCondition.title").navigationBarTitleDisplayMode(.inline)
                     .toolbar { ToolbarItem(placement: .cancellationAction) {

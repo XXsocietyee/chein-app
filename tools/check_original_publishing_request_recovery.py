@@ -124,7 +124,8 @@ class OriginalPublishingRequestSourceChecks(unittest.TestCase):
         text = source('App/PublishingManagementViews.swift')
         self.assertIn('ForEach(requests)', text)
         self.assertIn('service.readStateOutcome(saved, session: account)', text)
-        self.assertIn('A missing list row does not confirm deletion', text)
+        # mp-publish 11-29: the warning moved to the catalog key (player copy, same meaning).
+        self.assertIn('publishModes.request.footer', text)
         self.assertIn('requestAccount == account, service?.currentSession == account', text)
         self.assertIn('hasPendingRequest(project.resource)', text)
 

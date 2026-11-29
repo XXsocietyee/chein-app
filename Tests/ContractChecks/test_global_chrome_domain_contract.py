@@ -248,7 +248,7 @@ class TestGlobalChromeDomainContract(unittest.TestCase):
             "App/QuestifyApp.swift",
             "App/TopicDetailView.swift",
             "App/CatalogShareCardView.swift",
-            "App/ContextualReviewComposer.swift",
+            # ContextualReviewComposer dropped: mp-home r3 continue 89 removed its nested preview sheet (MP posts from the form).
             "App/JourneyLandingViews.swift",
             "App/PlayStoreDayMerchantView.swift",
         ):

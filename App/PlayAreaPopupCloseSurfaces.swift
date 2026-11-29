@@ -385,8 +385,7 @@ struct PlayCloseResultSheet: View {
                 onCancel: { showingDialConfirm = false },
                 onConfirm: {
                     showingDialConfirm = false
-                    if let rawPhone = contact?.phone, !rawPhone.isEmpty,
-                       let telURL = URL(string: "tel:\(rawPhone)") {
+                    if let telURL = PhoneDialLink.url(contact?.phone) {
                         openURL(telURL)
                     } else {
                         toastMessage = PlayCloseCopy.text("拨号未完成，请重试", "The call did not start. Try again.", locale)
