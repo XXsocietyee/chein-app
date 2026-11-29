@@ -576,6 +576,7 @@ struct HomeFeedShelfLockup: View {
     /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
     var facts: AnyView? = nil
     @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -597,6 +598,7 @@ struct HomeFeedShelfLockup: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
         .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)

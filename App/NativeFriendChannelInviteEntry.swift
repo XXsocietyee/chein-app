@@ -133,7 +133,7 @@ import SwiftUI
             }
             if let landing = flow.landing {
                 Section {
-                    Text(verbatim: landing.space?.name ?? "—").cyText(.sectionTitle)
+                    Text(verbatim: landing.space?.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: landing.space?.name)).cyText(.sectionTitle)
                     LabeledContent { Text(stateKey(landing.joinState)) } label: { Text(LocalizedStringKey(landing.guildKind == 3 ? "d7.channelInvite.team" : "d7.channelInvite.club")) }
                     if landing.isTargetChannel {
                         if let name = landing.channelName { LabeledContent { Text(verbatim: name) } label: { Text("d7.channelInvite.channel") } }

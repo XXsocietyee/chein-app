@@ -733,7 +733,10 @@ struct MerchantCityNodeFavoriteRow: View {
                     Spacer()
                     Button { toggle(node.poiID) } label: {
                         Image(systemName: favorited ? "star.fill" : "star")
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }

@@ -15890,6 +15890,35 @@
         }
       }
     },
+    "club.calendar.dayCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld activity"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld activities"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个活动"
+          }
+        }
+      }
+    },
     "club.calendar.display": {
       "localizations": {
         "en": {
@@ -195105,6 +195134,22 @@
         }
       }
     },
+    "playx.prefab.walk.progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walking animation progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步行动画进度"
+          }
+        }
+      }
+    },
     "playx.prefab.walk.start": {
       "localizations": {
         "en": {
@@ -252246,6 +252291,23 @@
         }
       }
     },
+    "square.xcx.commentsUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comments unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论数未知"
+          }
+        }
+      }
+    },
     "square.xcx.completionFallback": {
       "localizations": {
         "en": {
@@ -252734,6 +252796,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个赞"
+          }
+        }
+      }
+    },
+    "square.xcx.likesUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点赞数未知"
           }
         }
       }
@@ -255282,6 +255361,102 @@
           "stringUnit": {
             "state": "translated",
             "value": "集邮册数量暂时无法确认"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.change": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "变化方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.checkResult": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定结果"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.comparison": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comparison"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "比较方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.matchMode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Match mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "满足方式"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.negation": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Is or is not"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "是否满足"
+          }
+        }
+      }
+    },
+    "storyRule.a11y.target": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Target"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标"
           }
         }
       }
@@ -282468,6 +282643,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在读取题目编辑"
+          }
+        }
+      }
+    },
+    "unifiedSearch.a11y.mapScope": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Map range"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地图范围"
+          }
+        }
+      }
+    },
+    "unifiedSearch.a11y.mode": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示方式"
           }
         }
       }

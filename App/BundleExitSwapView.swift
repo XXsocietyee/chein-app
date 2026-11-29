@@ -90,9 +90,11 @@ struct BundleExitSwapView: View {
                             .foregroundStyle(.secondary)
                     }
                     ForEach(options.merchantExited ? options.targets : [], id: \.offerId) { target in
+                        let targetLine = (target.merchantName ?? "—") + (target.validEnd.map { " · " + LocaleDisplay.civil($0.raw, locale: locale) } ?? "")
                         Button { confirming = target } label: {
-                            Text(verbatim: (target.merchantName ?? "—") + (target.validEnd.map { " · " + LocaleDisplay.civil($0.raw, locale: locale) } ?? ""))
+                            Text(verbatim: targetLine)
                         }
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(targetLine, locale: locale))
                         .disabled(busy || pendingKey != nil)
                         .accessibilityIdentifier("bundle.exit.target.\(target.offerId.text)")
                     }

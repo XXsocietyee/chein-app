@@ -1814,7 +1814,7 @@ struct ClubGovernanceReadView: View {
                         .clipped()
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
-                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                         .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
