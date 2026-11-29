@@ -2034,6 +2034,132 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Friend directory / blacklist rows have no avatar at all (Label glyph); if the MP rows show faces, the owning lane
   (mp-mine / mp-nav) adds `MPAvatar` with the peer's avatar URL.
 
+## Continue run 58 (2026-11-28, merged combined-r7)
+
+Merge clean. New sweep build 6778563ac (23:19Z) contains run 56: **closed** the locked-badge look row:
+`mp-mine/en-e5b-badge-wall.jpg` and `mp-club/en-d4-badges.jpg` show every locked badge in one grey shade, art and
+name readable. No new coordinator row for this lane. Run 57 Not done rows otherwise still blocked (manual paging
+needs a Swift compiler; switch colour waits on the owner; run 57 avatars are not in this build yet). Next scan in the
+area, seen in `mp-mine/en-e4-self-medals.jpg`: **one badge identity** (ADA audit §3 "Badge identity: star medal
+(wall, club) vs orange hexagon").
+
+### Batch 1 — a medal is drawn by its own art, the same tile everywhere
+
+The same `ProfileMedal` rendered three ways: the badge wall, Me records row and passport use
+`ObjectBadgeTileArtwork` (server `medalImg` / `image`, MP default art, `cyLockedArt`); the public profile
+"My earned medals" rows drew a procedural orange `ClubBadgeArt` hexagon and ignored `medalImage`; the profile badge
+list / detail drew a brand-tinted SF Symbol (`trophy.fill` / `medal.fill` / `person.crop.circle.badge.checkmark`).
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| `subpackageMember/components/cy/profile` 成就 tab medals (wxml:336-338 `medals[i].medalImg`) → `ProfileSelfMedalsSection.swift` rows | B | `ClubBadgeArt` hexagon → `ObjectBadgeTileArtwork(url: medal.medalImage)` 28 pt (`e4-self-medals`) |
+| profile badges list + detail → `ProfileBadgesView.swift` `ProfileBadgeMedal` | B | tinted SF Symbol → `ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)` at the same sizes (36 / 96) |
+
+MP sections / order / copy / identifiers / VoiceOver (label = the row text, art hidden) unchanged; images go through
+the bounded media loader (no `AsyncImage`, pin `test_profile_self_medals` line 67 still holds). Fallback art is the
+badge wall's MP default (`badge-demo`), so a medal without uploaded art looks the same on the wall and the profile.
+
+New checker kind **badge art**: a `ClubBadgeArt(` call in player App/ outside `App/ClubKit/`. Allowed:
+`ClubBadgeManagementView` (club admin, level C: club-defined badge with no uploaded `iconUrl` keeps the crest art).
+Self-test: the pre-fix `ProfileSelfMedalsSection` fails at line 48.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (badge art 0, avatar fallback 0, locked look 0, manual paging 18, 187 allowed),
+`contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### For other lanes
+- mp-club: `ClubBadgeManagementView.swift:137` loads uploaded badge art with `AsyncImage` (unbounded); the member
+  surfaces use the bounded `ObjectBadgeTileArtwork` / `BoundedMediaThumbnail`. Same art, one loader.
+- mp-mine: `ProfileBadgesView` is not mounted anywhere (no caller); mount it or delete it.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: profile medal rows (`e4-self-medals`) show the wall's medal art, not hexagons;
+  d_profile faces in `rep3-activity-detail` registrants and the explore face pile (run 57); accents unchanged.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+- Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
+
+## Continue run 59 (2026-11-29, merged combined-r7)
+
+Merge clean. No new sweep since build 6778563ac (23:19Z) and no coordinator row for this lane in the 23:40 sweep.
+Run 58 Not done rows still blocked (manual paging needs a Swift compiler; switch colour waits on the owner; run 57/58
+faces and medal art wait for the next sweep). Next scan in the area: ADA audit §3 **Dates**, one level beyond run 37:
+dates printed in the **device** locale instead of the app language.
+
+### Batch 1 — every display date goes through the app language (`LocaleDisplay`)
+
+`Date.formatted(date:time:)` / `.formatted(.dateTime)` without `.locale(` uses the device locale and its own shape, so
+a zh UI on an en device read "6:20 PM" / "Nov 28, 2026 at 6:20 PM" next to `LocaleDisplay` rows that say "18:20" /
+"2026-11-28 18:20" (and the other way round on an en UI).
+
+| Page (MP → native) · level | Line | Before → after |
+|---|---|---|
+| 漫游 finish report date line (今天 · time) → `RoamFinishReportView.swift:176` · B | `u10.roamFinish.today %@` | device `.shortened` time → `LocaleDisplay.time` (zh `HH:mm`, en locale clock) |
+| roam check-in sheet subtitle → `RoamLiveSessionView.swift` `RoamCheckinSheet` · B | `roam.checkin.sub %@` | device time → `LocaleDisplay.time`; `@Environment(\.locale)` added |
+| channel progress board footer + privacy "updated" row → `NativeChannelProgressBoardView.swift` `NativeChannelProgressDateText`, `NativeChannelProgressPrivacyView.swift:110` · C | `d7.channelProgress.updated %@` | device abbreviated date-time → `LocaleDisplay.dayTime` (zh `yyyy-MM-dd HH:mm`); helper takes `locale:`; board gets `@Environment(\.locale)` |
+| group poll original result deadline → `GroupPollOriginalResultView.swift:115` · C | `poll.deadline` | `.formatted(.dateTime)` (device, numeric) → `LocaleDisplay.dayTime` |
+| offline play pack "synced" row → `PlayRecoveryViews.swift:252` · C | `pack.synced` | device date-time → `LocaleDisplay.dayTime` |
+
+MP sections / order / copy keys / identifiers unchanged; display only (none of these strings is sent back).
+
+New checker kind **device date**: `.formatted(date:` / `.formatted(.dateTime` / `.formatted(Date.FormatStyle(` with no
+`locale` on the line, in player App/. Baseline 0, nothing allowed. Self-test: the pre-fix App tree fails in exactly
+the 5 files above.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (device date 0, badge art 0, manual paging 18, 187 allowed), `contract_ratchet
+--check` 46 failing, baseline 46, **new 0**.
+
+### For other lanes
+- i18n-r3 / en-layout: `GroupPollOriginalResultView.swift:61` header is a zh-only verbatim `原投票结果 · 只读`.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: profile medal art (`e4-self-medals`, run 58), d_profile faces (run 57), roam
+  finish / check-in times in the app language.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+- Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
+
+## Continue run 60 (2026-11-29, rebased on the twin run 59)
+
+Twin run 59 (device date) landed first; rebased onto it. Sweep is still build 6778563ac (23:19Z), so run 57 / 58 looks wait for the next sweep. No new
+coordinator row for this lane (23:40 sweep: mp-journey, a11y-dt). Run 58 Not done rows still blocked (manual paging
+needs a Swift compiler; switch colour waits on the owner). Checked the ADA §3 "Background" row: the stamp album
+(`mp-roam/en-e2-stamp-album.jpg`) is now on the grouped grey page, nothing to do. Next scan in the area: ADA §3
+**"Role / level: one LevelLabel"**.
+
+### Batch 1 — one level string, `Lv.N`, in both languages
+
+MP: `Lv.{{growthLevel}}` (cy/profile wxml:69), `Lv.{{item.levelId}}` (talent list), `Lv.{{post.memberLevelId}}`
+(square), `Lv.{{nextLevel}}` (growth). The app printed "Lv.3" (Me, profile, square, club roster), "Lv3" (attributes,
+city territory chip / upgrade row, level-up moment) and, in en only, "Level 3 → 4" on the level-up line.
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| member growth → `MemberAttributesSection.swift:60,82` | B | `Lv3` → `CYLevelText.text` (`Lv.3`) |
+| cy/profile → `MemberHomeHeader.swift:242`, `SocialPublicProfileView.swift:146` | B | own `"Lv.\(n)"` → `CYLevelText.text` (same text) |
+| city territory → `CityMonopolyTerritorySection.swift:171,183,262`, `RoamTerritoryView.swift:228`, `CityKit/CityTokens.swift:48` | B | `Lv3` → `Lv.3` |
+| level-up moment → `CYPlayerKit.swift` `CYLevelUpView` | A | numeral `Lv3` → `Lv.3`; line en "Level 3 → 4" / zh "Lv3 → Lv4" → `Lv.3 → Lv.4` both (`DesignR1.xcstrings`) |
+
+Catalog keys already `Lv.%lld` (club.memberLevel, growth.level.value, square.levelBadge, square.xcx.level) unchanged.
+New checker kind **level text**: a string literal containing `Lv\(` / `Lv.\(` in player App/ outside
+`CYLevelText` (`App/DesignSystem/CYPlayerKit.swift`). Self-test: pre-fix `MemberAttributesSection` (60, 82),
+`MemberHomeHeader` (242) and `CityMonopolyTerritorySection` (171, 183, 262) fail. Server text such as the
+attribute unlock name ("Lv30 地图剪影", `CityMonopolyTests`) is data and is not touched.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (level text 0, badge art 0, avatar fallback 0, manual paging 18), `contract_ratchet --check`
+46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: run 57 faces, run 58 medal art (`e4-self-medals`), run 60 `Lv.` on Me / profile.
+- Roam finish / check-in times in the app language (twin run 59).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

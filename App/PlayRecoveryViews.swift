@@ -249,7 +249,7 @@ enum PlayOfflinePackEnvironment {
                 LabeledContent { Text(verbatim: "#" + String(revision)) } label: { Text("pack.revision", tableName: table) }
             }
             if let synced = model.lastSyncedAt {
-                LabeledContent { Text(synced.formatted(date: .abbreviated, time: .shortened)) } label: { Text("pack.synced", tableName: table) }
+                LabeledContent { Text(verbatim: LocaleDisplay.dayTime(synced, locale: locale)) } label: { Text("pack.synced", tableName: table) }
                     .accessibilityIdentifier("playRecovery.pack.synced")
             }
             if model.previousCompleteIdentity != nil {

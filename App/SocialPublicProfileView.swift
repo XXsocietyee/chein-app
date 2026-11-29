@@ -143,7 +143,7 @@ import SwiftUI
                                 // MP cy/profile wxml:69 `wx:if="{{growthLevel > 0}}"`: no level line (never "— 城市探索者") until it is known.
                                 if let level = profile.level, level > 0 {
                                     HStack(spacing: 6) {
-                                        Text(verbatim: "Lv.\(level)")
+                                        Text(verbatim: CYLevelText.text(level))
                                         Text("member.card.levelTitle", tableName: "MemberProfile")
                                     }.cyText(.bodyCompact, monospacedDigit: true).foregroundStyle(.secondary).accessibilityElement(children: .combine)
                                 }

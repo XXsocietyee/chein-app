@@ -202,8 +202,16 @@ import SwiftUI
                 Text(verbatim: locale.pick("未查到本次发送记录；仍可能已经发出，请勿重复发送", "No original send was found. It may still have been sent. Do not send again."))
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             case .failed:
-                Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
-                    .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                // MP wxml:24 cy-empty kind=error: title 邀请结果仍待确认 over the reason.
+                VStack(alignment: .leading, spacing: rowGap) {
+                    Label("mpr3.coop.invite.receiptPending", systemImage: "exclamationmark.triangle")
+                        .cyText(.bodyMedium).foregroundStyle(CYColor.warningText)
+                    Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
+                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cooperation.invite.receiptPending")
                 CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
             case .ready:
                 // MP coop/invite/index.wxml:24: human copy per row; raw state / requestId stay hidden.
@@ -416,7 +424,10 @@ import SwiftUI
               if let lockedTargetTitle {
                 // MC8-31-4: 已选定，发送前不可更换.
                 CoopInviteLockedRow(title: lockedTargetTitle, detail: "merchantCoop.invite.lockedTargetHint", identifier: "cooperation.invite.lockedTarget")
-                if model.busy { CYSkeleton(label: "cooperation.loading") }
+                // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
+                if model.targetsBusy, !model.candidates.isEmpty {
+                    Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
                     CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: "action.retry") { Task { await model.retryTargets(permit) } }
@@ -437,7 +448,10 @@ import SwiftUI
                 .cyAdaptiveSegmented()
                 .disabled(model.busy)
                 CYFormSearchRow(prompt: Text("context.coop.search"), text: $search, identifier: "context.coop.search")
-                if model.busy { CYSkeleton(label: "cooperation.loading") }
+                // MP wxml:74: 正在刷新合作对象… while a loaded directory re-reads; the skeleton only before the first rows.
+                if model.targetsBusy, !model.candidates.isEmpty {
+                    Text("mpr3.coop.invite.targetsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary)
+                } else if model.busy { CYSkeleton(label: "cooperation.loading") }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
                     CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: "action.retry") { Task { await model.retryTargets(permit) } }

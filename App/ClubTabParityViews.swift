@@ -6,7 +6,6 @@ struct ClubTabTagLine: View {
     let section: ClubTabPresentation.Section
     /// Core page model topic count for this row; nil when no page model, em dash when the server omitted it.
     var topicCount: ClubTabPageModel.Count? = nil
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let tags = ClubTabPresentation.tags(club, in: section)
         let level = ClubTabPresentation.levelKey(club.level)
@@ -17,96 +16,55 @@ struct ClubTabTagLine: View {
         }
     }
     // Sweep 8dccab524 d4-directory: an HStack never wraps, so in the narrow 查找俱乐部 column every tag was squeezed to
-    // one character per line. The MP tag line wraps whole tags onto the next line; so does this flow layout.
+    // one character per line. Sweeps f2154c521 / 6778563ac: a custom flow Layout of Labels inside the List row still
+    // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
+    // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-            : AnyLayout(ClubTabTagFlowLayout(spacing: 6))
-        return layout {
-            if let key = level.key { Label(LocalizedStringKey(key), systemImage: "star") }
-            else if let fallback = level.fallback { Label(fallback, systemImage: "star") }
-            ForEach(tags.labels.prefix(3), id: \.self) { label in
-                Text(verbatim: label)
-            }
-            if tags.freeToJoin { Label("club.tab.freeToJoin", systemImage: "person.badge.plus") }
-            if let topicCount {
-                let label: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"
-                Label(label, systemImage: "text.bubble")
-            }
+        Self.tagText(pieces: Self.pieces(tags: tags, level: level, topicCount: topicCount))
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private struct Piece {
+        let symbol: String?
+        let text: Text
+    }
+
+    private static func pieces(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?),
+                               topicCount: ClubTabPageModel.Count?) -> [Piece] {
+        var result: [Piece] = []
+        if let key = level.key {
+            result.append(Piece(symbol: "star", text: Text(LocalizedStringKey(key))))
+        } else if let fallback = level.fallback {
+            result.append(Piece(symbol: "star", text: Text(verbatim: fallback)))
         }
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-    }
-}
-
-/// Sweep f2154c521 en-d4-directory: the shared wrap layout answered an infinite width probe with an infinite width, so
-/// the 查找俱乐部 row HStack came apart (logo, tags and Apply on separate lines). This flow layout reports only the
-/// width it uses, treats nil / infinite proposals as one line, and caps a tag wider than the row at the row width.
-struct ClubTabTagFlowLayout: Layout {
-    var spacing: CGFloat = 6
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let limit = Self.limit(proposal.width)
-        let rows = Self.rows(subviews: subviews, limit: limit, spacing: spacing)
-        var height: CGFloat = 0
-        var widest: CGFloat = 0
-        for (index, row) in rows.enumerated() {
-            height += row.height + (index > 0 ? spacing : 0)
-            widest = max(widest, row.width)
+        for label in tags.labels.prefix(3) {
+            result.append(Piece(symbol: nil, text: Text(verbatim: label)))
         }
-        return CGSize(width: min(widest, limit), height: height)
+        if tags.freeToJoin {
+            result.append(Piece(symbol: "person.badge.plus", text: Text("club.tab.freeToJoin")))
+        }
+        if let topicCount {
+            let key: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"
+            result.append(Piece(symbol: "text.bubble", text: Text(key)))
+        }
+        return result
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let rows = Self.rows(subviews: subviews, limit: bounds.width, spacing: spacing)
-        var y = bounds.minY
-        for row in rows {
-            var x = bounds.minX
-            for item in row.items {
-                let width = min(item.size.width, bounds.width)
-                subviews[item.index].place(
-                    at: CGPoint(x: x, y: y + (row.height - item.size.height) / 2),
-                    proposal: ProposedViewSize(width: width, height: item.size.height)
-                )
-                x += width + spacing
+    private static func tagText(pieces: [Piece]) -> Text {
+        var text = Text(verbatim: "")
+        for (index, piece) in pieces.enumerated() {
+            if index > 0 {
+                text = text + Text(verbatim: " · ")
             }
-            y += row.height + spacing
-        }
-    }
-
-    private struct Item {
-        let index: Int
-        let size: CGSize
-    }
-
-    private struct Row {
-        var items: [Item] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private static func limit(_ width: CGFloat?) -> CGFloat {
-        guard let width, width.isFinite else { return .greatestFiniteMagnitude }
-        return max(width, 0)
-    }
-
-    private static func rows(subviews: Subviews, limit: CGFloat, spacing: CGFloat) -> [Row] {
-        var rows: [Row] = []
-        var current = Row()
-        for index in subviews.indices {
-            let size = subviews[index].sizeThatFits(.unspecified)
-            let width = min(size.width, limit)
-            let next = current.items.isEmpty ? width : current.width + spacing + width
-            if !current.items.isEmpty, next > limit {
-                rows.append(current)
-                current = Row()
+            if let symbol = piece.symbol {
+                text = text + Text(Image(systemName: symbol)) + Text(verbatim: "\u{00A0}")
             }
-            current.width = current.items.isEmpty ? width : current.width + spacing + width
-            current.height = max(current.height, size.height)
-            current.items.append(Item(index: index, size: CGSize(width: width, height: size.height)))
+            text = text + piece.text
         }
-        if !current.items.isEmpty { rows.append(current) }
-        return rows
+        return text
     }
 }
 

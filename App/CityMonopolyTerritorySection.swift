@@ -168,7 +168,7 @@ import SwiftUI
                 if let tier {
                     CYStatusChip(verbatim: tier.code + " " + tier.name(chinese: chinese), tone: .info)
                 }
-                CYStatusChip(verbatim: "Lv\(level) " + CityMonopolyLevel.name(level, chinese: chinese), tone: .neutral)
+                CYStatusChip(verbatim: CYLevelText.text(level) + " " + CityMonopolyLevel.name(level, chinese: chinese), tone: .neutral)
                 if let decay, decay != .ok {
                     CYStatusChip(verbatim: decay.label(chinese: chinese), tone: .warning)
                 }
@@ -180,7 +180,7 @@ import SwiftUI
                 CYFactRow(label: Text(verbatim: copy("每次到访租金（基础）", "Rent per visit (base)")),
                           value: points(card?.estimatedYield ?? CityMonopolyRules.rent(tier: tier, level: level, weathered: decay == .weathered)))
                 if let next = CityMonopolyRules.upgradeCost(tier: tier, fromLevel: level) {
-                    CYFactRow(label: Text(verbatim: copy("升到 Lv\(level + 1)", "Upgrade to Lv\(level + 1)")), value: points(next))
+                    CYFactRow(label: Text(verbatim: copy("升到 " + CYLevelText.text(level + 1), "Upgrade to " + CYLevelText.text(level + 1))), value: points(next))
                 }
                 CYFactRow(label: Text(verbatim: copy("挑战费", "Challenge fee")),
                           value: points(CityMonopolyRules.challengeFee(invested: card?.invested ?? CityMonopolyRules.invested(tier: tier, level: level),
@@ -259,7 +259,7 @@ import SwiftUI
                 CYFactRow(label: Text(verbatim: copy("保护期", "Protection")), value: copy("\(hours) 小时", "\(hours) h"))
             }
             if let toLevel = quote.toLevel {
-                CYFactRow(label: Text(verbatim: copy("升级到", "Upgrade to")), value: "Lv\(toLevel) " + CityMonopolyLevel.name(toLevel, chinese: chinese))
+                CYFactRow(label: Text(verbatim: copy("升级到", "Upgrade to")), value: CYLevelText.text(toLevel) + " " + CityMonopolyLevel.name(toLevel, chinese: chinese))
             }
             if let dc = quote.dc {
                 CYFactRow(label: Text(verbatim: copy("DC / 无修正胜率", "DC / base win chance")),

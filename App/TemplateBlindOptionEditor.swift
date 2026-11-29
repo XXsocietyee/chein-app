@@ -84,10 +84,12 @@ import Combine
                 ForEach(editor.rows) { row in
                     VStack(alignment: .leading, spacing: 8) {
                         Text("templateBlindOptions.optionNumber \(row.id + 1)").font(.subheadline)
-                        TextField("creator.field.key", text: editor.text(row.id, .key))
+                        TextField("creator.mp.blindTaste.key.prompt", text: editor.text(row.id, .key))
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
+                            .accessibilityLabel(Text("creator.field.key"))
                             .accessibilityIdentifier("creator.blindOptions.key.\(row.id)")
-                        TextField("creator.field.label", text: editor.text(row.id, .label), axis: .vertical)
+                        TextField("creator.mp.qa.option.prompt", text: editor.text(row.id, .label), axis: .vertical)
+                            .accessibilityLabel(Text("creator.field.label"))
                             .accessibilityIdentifier("creator.blindOptions.label.\(row.id)")
                         HStack {
                             Button(action: editor.moveAction(row.id, row.id - 1)) { Label("playkit.sort.up", systemImage: "arrow.up") }

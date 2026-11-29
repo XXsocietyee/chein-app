@@ -4,13 +4,22 @@ import SwiftUI
     @Published private var revision: UInt64 = 0
     private let state = CooperationReadModel<Value>()
     private var task: Task<Void, Never>?
+    /// MP coop/list wxml:24 `listRefreshing`: a reload keeps the loaded rows on screen under 正在刷新协作邀请….
+    private var refreshingOwner: CooperationReadOwner?
+    private var refreshingSnapshot: Value?
     var isLoading: Bool { state.isLoading }
     var loadedScope: UUID? { state.loadedScope }
     var loadedOwner: CooperationReadOwner? { state.loadedOwner }
     var presentation: CooperationReadPresentation? { state.presentation }
     func value(owner: CooperationReadOwner) -> Value? { state.visibleValue(owner: owner) }
     func issue(owner: CooperationReadOwner) -> CooperationIssue? { state.visibleIssue(owner: owner) }
-    func invalidate() { state.invalidate(); revision &+= 1 }
+    func invalidate() { clearRefreshing(); state.invalidate(); revision &+= 1 }
+    /// The previous rows for this owner while a reload is in flight; nil once it lands, fails or the owner changes.
+    func refreshingValue(owner: CooperationReadOwner) -> Value? {
+        guard refreshingOwner == owner else { return nil }
+        return refreshingSnapshot
+    }
+    private func clearRefreshing() { refreshingOwner = nil; refreshingSnapshot = nil }
     func beginPresentation(owner: CooperationReadOwner) -> CooperationReadPresentation? {
         task?.cancel(); task = nil
         let permit = state.beginPresentation(owner: owner); revision &+= 1
@@ -18,6 +27,7 @@ import SwiftUI
     }
     func endPresentation(preservingValues: Bool = true) {
         task?.cancel(); task = nil
+        if !preservingValues { clearRefreshing() }
         state.endPresentation(preservingValues: preservingValues); revision &+= 1
     }
     func accepts(_ permit: CooperationReadPresentation, currentOwner: CooperationReadOwner) -> Bool {
@@ -41,8 +51,11 @@ import SwiftUI
     func load(presentation: CooperationReadPresentation, currentOwner: () -> CooperationReadOwner,
               operation: () async throws -> Value) async {
         guard !Task.isCancelled, accepts(presentation, currentOwner: currentOwner()) else { return }
+        let owner = currentOwner()
+        if let current = state.visibleValue(owner: owner) { refreshingOwner = owner; refreshingSnapshot = current }
         revision &+= 1
         await state.load(presentation: presentation, currentOwner: currentOwner, operation: operation)
+        clearRefreshing()
         revision &+= 1
     }
 }
@@ -57,6 +70,7 @@ import SwiftUI
     @StateObject private var model = CooperationScreenModel<Value>()
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.cooperationMissingInvite) private var detailScreen
+    @Environment(\.cooperationListIssues) private var listScreen
     @State private var isVisible = false
     private var key: CooperationReadOwner { CooperationReadOwner(reader: reader, resource: resource) }
     var body: some View {
@@ -67,6 +81,13 @@ import SwiftUI
             else if !reader.isConfigured { CooperationIssueView(issue: .unconfigured) }
             else if let issue = model.issue(owner: owner) {
                 CooperationIssueView(issue: issue, retry: issue.canRetry ? { schedule(permit) } : nil)
+            } else if listScreen, let previous = model.refreshingValue(owner: owner) {
+                // MP coop/list wxml:24: a reload keeps the rows and says 正在刷新协作邀请….
+                Text("mpr3.coop.list.refreshing")
+                    .cyText(.meta)
+                    .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityIdentifier("cooperation.list.refreshing")
+                content(previous)
             } else if let value = model.value(owner: owner) {
                 if reader.isOfflineExample { Label("cooperation.offline", systemImage: "network.slash").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 content(value)

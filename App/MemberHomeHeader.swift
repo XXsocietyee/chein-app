@@ -239,7 +239,7 @@ import SwiftUI
     }
     private var levelText: String {
         guard let knownLevel else { return MemberHomePageModel.unknownDisplay }
-        return "Lv.\(knownLevel)"
+        return CYLevelText.text(knownLevel)
     }
     @ViewBuilder private var identityState: some View {
         switch phase {

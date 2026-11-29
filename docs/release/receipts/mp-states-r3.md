@@ -328,6 +328,39 @@ Skipped `CouponManagementView` signed out (merchant-facing publish list, out of 
 
 **Half done (run 11-28 ~23:10):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~23:40 (A lane, sweep 6778563ac)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30. Looked at
+`docs/sweeps/latest/mp-states/sheet-en.jpg` (build 6778563ac): every tile renders real content with one action; nothing new. Only
+`cursor-k50-p01..03` exist (no new `lane-layout` row here); no `cursor-k60-a*` receipt yet. Next page without a row (scan of signed-out states without 登录):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 常用参与人 · 参与人详情 signed out + loading (`ParticipantManagementDetailView`, pushed from 我的 · 常用参与人) — code read, no sweep fixture (level C) | `pages/addressinfo/addressinfo.wxml:3,12` cy-access-gate kind="login" (登录 first); cy-skeleton loading-label 正在读取参与人信息 | `CYEmptyState` 请先登录 · auth.expired with no button (a dead end on a pushed page); loader read the generic 正在加载资料 | the list page's `ProfileParticipantsSignInState` (now internal, reused): `ContentUnavailableView` with `.borderedProminent` 登录 opening the root sign-in sheet over the page (hidden when no host), id `participant.detail.signIn.action`; loader `participant.form.loadingFirst` 正在读取参与人信息 / Loading participant details… (the same key the form uses). Other states unchanged |
+
+**Half done (run 11-28 ~23:40):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Run stopped per the collision-fix rule.
+
+## Run 11-29 ~00:10 UTC
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30 (23:40 sweep = a11y-dt / mp-journey); sweep build 6778563ac unchanged since the last run. B receipt checked: no overlap.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 集章册 · 收到的章 signed out (`RoamReceivedStampSectionView`, both tabs) — code read, no sweep fixture (level B) | `subpackageRoam/components/cy/scene-roam-stamp-album` signed out = MP global 登录 (cy-empty no-permission · 登录) | `ContentUnavailableView` 请先登录 with no button, and the reason 登录后可查看当前账号的印章记录 as a loose line under it: a dead end | one `ContentUnavailableView` (title 请先登录, the reason as its description) with a `.borderedProminent` 登录 (`mp.common.signIn`, id `roam.receivedStamp.signIn`) via `RootSignIn.signedOutAction(fallback:)`, as 漫游记录; nil host → no button; container id `roam.receivedStamp.signInRequired` kept |
+
+**Half done (run 11-29 ~00:10):** the one new row is closed. Run stopped per the collision-fix rule.
+
+## Run 11-29 ~00:10, parallel session (A lane, sweep 6778563ac)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30; latest sweep
+6778563ac already checked in the 23:40 run; no `lane-layout` rows for states in `cursor-k50-*` / `cursor-k60-a*`.
+
+| Screen | MP state (path → title / CTA) | Native before | Native after |
+|---|---|---|---|
+| 徽章 / 藏品卡 detail after the account changed (`ObjectBadgeRoutePreview`, `ObjectBadgeShowroom` (badge-3d), the badge detail list, `ObjectCardDetailView`, the 册子 pile destination; from 我的 · 徽章墙 / 藏品册) — code read, no sweep fixture (level B) | `subpackageP3/pages/badge-3d/index.wxml:13` has only cy-empty missing-param · 返回; an expired session goes to the global 登录 (cy-empty no-permission · 登录) | 请重新登录后打开此物件 as a bare `Text` row (three sites) or a `CYEmptyState` with no button (two sites): a dead end on a pushed page | one shared `ObjectSessionChangedState` (`App/ObjectCardViews.swift`): `CYEmptyState` → `ContentUnavailableView` with the same title and a primary 登录 (`auth.signIn`) through `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (sign-in sheet over the page, else the 我的 tab; no button when neither); ids `objects.sessionChanged(.signIn)`, badge-3d keeps `objects.badge3d.error.session` |
+
+**Half done (run 11-29 ~00:10):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS; stale pin `test_object_badge_wall_layout` byte hash updated with a one-line reason). Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
