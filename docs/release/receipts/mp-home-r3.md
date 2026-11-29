@@ -966,7 +966,26 @@ On `origin/mp/r3-home` (continue 95) with `origin/ui/combined-r7` merged (receip
 | `subpackageMember/signup` (topic → 票夹) | Owned by mp-mine (`mp-mine-r3.md` rows 203, 423, 576–994). | Skipped (other lane). |
 | `App/HomeReturnAndCityDeltaSectionView.swift` (hard-coded zh "W19 / W20" lines) | Not mounted anywhere in `App/` (only `HomeReturnAndCityDeltaSectionViewTests`), so no player can reach it; no P1. | No change. |
 
+<<<<<<< HEAD
+=======
+## Round 3 continue (97) — 首页 rails: level-B quiet motion (OWNER RULE 3 / OWNER GOAL P2)
+
+On `origin/mp/r3-home` (continue 96) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed; every Home-reachable MP page has a row. Area re-scan: no `.font(.system(size:))`, tracking, raw colours or Han literals in the home/topic/search/activity files; every dynamic key family (`mpfresh.home.sectionFailed.*`, `streamFailed.*`, `topic.availability.*`, `topicXcx.cta.locked.{1,2,7}`, `topicXcx.records.value.*`) has en + zh-Hans.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index.wxml` 编辑精选 / 附近活动 / 即将上线 rails → `App/HomeFeedView.swift` `carouselRail` | Level B (OWNER RULE 3 clarified) asks for `.scrollTransition` fade-scale on cards. The card → detail zoom (`cyHeroSourceInherited`) was there, but the rail cards had no scroll motion, so the three shelves read static. | **Fixed** — each rail card (card + its meta / countdown line) takes the shared `cyScrollReveal()` (`CYMotion.swift`: 0.96 scale / 0.6 opacity until 15 % visible, `.easeOut` quick). Motion spec: trigger = horizontal scroll of a rail → what moves = the card entering / leaving at the rail edge scales 0.96↔1 and fades 0.6↔1 → fixed = title, section headers, the other rails, the stream → timing = `CYMotion.Duration.quick` ease-out → Reduce Motion = no transition (static). MP sections, order and copy unchanged. The vertical stream stays a `List` (helper is ScrollView-only). Level B. |
+
+## Round 3 continue (98) — activity detail 已报名 row: unread count and en plural (OWNER GOAL P0)
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:37` `已报名 {{registrationCountText \|\| 0}} 人`, `index.js:30-34` `countText` (UI-04 2026-09-18: 人数没取到显示 0,不再显示横杠) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` | Native showed a bare "—" in the 已报名 row when the detail had no (or an invalid) `registrationCount`: a placeholder shown as data, and against the MP's own rule. In en a single registration read "1 people". | **Fixed** — the row always reads `N 人` / "N people" with an unread count as 0 (`let count = facts.registrationCount ?? 0`, the MP `countText`); `activityParity.header.registeredCount %lld` en is now a plural ("1 person" / "%lld people"), zh unchanged. The pinned bar's "N going" and the people section keep omitting an unread count (MP shows that section only when the roster exists). Contract pin updated with the reason (`test_activity_registration_parity_w2_06.py`: the "—" token → the MP UI-04 line; `?? 0` allowed exactly once; the bilingual check reads plural entries). Level B. |
+
+>>>>>>> origin/ui/combined-r7
 ## Not done / follow-ups
+- Needs a simulator pass (continue 98): `rep3-activity-detail` 已报名 row reads "7 人" / "7 people"; an activity with no count reads 0 人 / "0 people", one registration reads "1 person" (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 97): `d2-home` rails — scrolling 编辑精选 / 附近活动 / 即将上线 fades and scales the edge card, the peeking second card stays readable, Reduce Motion shows no change; the card → detail zoom still starts from the tapped card (en + zh-Hans).
 - Needs a simulator pass (continue 95): self-play topic in the sweep build shows no price / 立即解锁, the bar reads 暂未开售 and 查看场次 still opens sessions (en + zh-Hans, AX5 stack). Owner: when self-play goes on sale it must be IAP (3.1.1), see release-readiness 14.
 - Needs a simulator pass (continue 93): `d2-home` stream card with no price shows 价格 ¥0 起 / "From ¥0" (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 91): `rep3-activity-detail` with a linked topic shows 主题路线 · 查看路线 › as the last fact row and opens the topic; a shop-hosted activity shows 商家 under the shop name (en + zh-Hans, AX5).

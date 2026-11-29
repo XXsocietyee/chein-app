@@ -823,6 +823,16 @@ Fetched; checked out `origin/mp/r3-activity` (9c81f8b88) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #476: IM chat 插入话题 / 路线 pickers (MP `subpackageB/pages/im/chat/index.wxml:231-232`) | `App/ContextualPickers.swift`, catalog `context.preferences.loading`, `context.preferences.failed` | sections unchanged ✓ | P42: topic picker first load (no rows yet) is `CYSkeleton(variant: .row, label: "topic.loading")` with a clear row background; load-more keeps the in-place `ProgressView`. Route-preference picker: the loader was a `ProgressView` reading "Loading routes…" over a category list, now a skeleton with its own words 正在读取分类… / "Loading categories…"; the bare 重试 row is now the same `ContentUnavailableView` + `CYStateActions` 重试 as the route picker (分类没有加载 / "Couldn’t load categories", id `context.preferences.failed`); the plain 没有匹配的内容 text is a `ContentUnavailableView` (id `context.preferences.empty`). Level C; unbuilt here |
 
+<<<<<<< HEAD
+=======
+## Ninety-seventh session (11-29 half-hourly, k60-states #536)
+Fetched; checked out `origin/mp/r3-activity` (5c9a1725d) and merged `origin/ui/combined-r7` (9e51ea661, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` (a6bb80a04, batch 16): #476 done here, #507 done by the B lane (10b245a4b); new hand-off **#536 → activity** taken here. Not done rows are blocked or documented keeps.
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| k60-states #536: `pages/activity/baoming` US pay step (Stripe), signed-out / refused token | `App/RegistrationStripePaySection.swift` | sections unchanged ✓ | `.signedOut` / `.unauthorized` from the intent / Apple Pay / checkout calls was a warning line 登录已过期，请重新登录 with no way forward (retrying the method button fails the same way). Now a `signedOut` phase: the same line (id `registration.pay.stripe.signedOut`) plus the root 登录 button (`mp.common.signIn`, `.borderedProminent`, F21 `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, id `registration.pay.stripe.signIn`). Not counted as busy, so the method buttons stay available after sign-in. Level C; unbuilt here |
+
+>>>>>>> origin/ui/combined-r7
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -843,6 +853,10 @@ Fetched; checked out `origin/mp/r3-activity` (9c81f8b88) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+<<<<<<< HEAD
+=======
+- Ninety-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+>>>>>>> origin/ui/combined-r7
 - Ninety-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS (page spinner 48, below baseline) · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_contextual_flows.py` fails identically on the base (`:21`, IM payload pin in another file)
 - Ninety-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** (first run had 1 new: packet catalog missing `squareWorkspace.editingSaved`, fixed)
 - Ninety-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
