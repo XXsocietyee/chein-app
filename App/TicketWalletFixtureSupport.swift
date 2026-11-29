@@ -20,6 +20,10 @@ import SwiftUI
         ("Sample unknown ticket", "Canal Lantern Walk", "运河灯影漫步"),
         ("Sample unpaid ticket", "Lingyin Temple Morning Hike", "灵隐晨徒步")
     ]
+    /// 11-29 02:15 sweep: the West Lake ticket read "Apr 20, 2030". Fixture dates sit near the fixture "today"
+    /// (late Nov 2026): the route ticket was used yesterday, the session starts next week.
+    private static let fixtureDay = "2026-11-28"
+    private static let fixtureSessionStart = "2026-12-05 19:30:00"
     private static func localized(_ json: String) -> String {
         let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
         var out = json
@@ -27,14 +31,14 @@ import SwiftUI
             let name: String = zh ? zhName : en
             out = out.replacingOccurrences(of: "\"name\":\"\(source)\"", with: "\"name\":\"\(name)\"")
         }
-        return out
+        return out.replacingOccurrences(of: "2030-04-20", with: Self.fixtureDay)
     }
     /// mp-mine r3: the session ticket carries a start time and place, so the sweep shows the MP P-27 card line
-    /// (「5月1日 19:30 · 西湖文化广场」) instead of a bare 场次.
+    /// (「12月5日 19:30 · 西湖文化广场」) instead of a bare 场次.
     private static func withSession(_ json: String) -> String {
         let zh = Locale.preferredLanguages.first?.hasPrefix("zh") == true
         let place = zh ? "西湖文化广场" : "West Lake Culture Square"
-        return json.replacingOccurrences(of: "\"productType\":1}", with: "\"productType\":1,\"startDate\":\"2030-05-01 19:30:00\",\"addressName\":\"\(place)\"}")
+        return json.replacingOccurrences(of: "\"productType\":1}", with: "\"productType\":1,\"startDate\":\"\(fixtureSessionStart)\",\"addressName\":\"\(place)\"}")
     }
     private func check() throws {
         guard isAuthenticated else { throw APIError.unauthorized }

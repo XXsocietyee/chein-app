@@ -970,3 +970,13 @@ Merged `origin/ui/combined-r7` (138 files, clean). Brief: the 01:30 sweep rows a
 | checked, no change: ticket wallet covers are the grey route placeholder for both fixture tickets | `App/TicketWalletView.swift` | — | — | The fixture tickets have no cover, so the MP fallback `/images/cover-route.svg` is correct (20:40 note: placeholder only when there is no image). |
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half: only the two blocked rows remain.
+
+## Continue 67 (11-29, half-hourly run): ticket wallet fixture dates (coordinator 02:15)
+
+Merged `origin/ui/combined-r7` (clean). Coordinator sweep 11-29 02:15 (build d70797fe2) has one mp-mine row; no [mp-mine] Contract cleanup row; B lane is "half done".
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/signup` 票夹 (`e4-tickets`), coordinator 02:15 P3: "West Lake Night Walk" dated Apr 20, 2030 | `App/TicketWalletFixtureSupport.swift` (`fixtureDay`, `fixtureSessionStart`) | ✓ (unchanged) | B | **Fixed (fixture).** The app fixture reader now maps the Core synthetic `2030-04-20` (participate date, chapter redeemed time in the detail) to 2026-11-28 and the session start to 2026-12-05 19:30, near the fixture "today". Core keeps its synthetic JSON for Core tests; no UI test asserts the old dates. Coordinator: please re-sweep `e4-tickets` (en + zh-Hans). |
+
+A half: only the two blocked rows remain (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, gated).
