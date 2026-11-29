@@ -237046,6 +237046,23 @@
         }
       }
     },
+    "roam.w208.passport.stat.mi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mi"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "英里"
+          }
+        }
+      }
+    },
     "roam.w208.passport.stat.shops": {
       "extractionState": "manual",
       "localizations": {
@@ -293107,7 +293124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading or confirming participation request"
+            "value": "Checking your request…"
           }
         },
         "zh-Hans": {
