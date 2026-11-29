@@ -808,6 +808,15 @@ Rebased onto `origin/mp/r3-club` (pass 80); `origin/ui/combined-r7` already merg
 | 主题导演 — row 239 | `App/ClubTopicDirectorMount.swift:73` | Unchanged | **Fixed (P42)** → `.card` skeleton |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0 (`test_club_invitation_terms` detail-loader pin moved to the skeleton), design consistency PASS.
 
+## Pass 82: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows (batch 7/8 lists hold none in the club area); re-scan of the remaining club page loaders (P42)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 管理 project list first load (MP `cy-skeleton type="list" count="2"`, wxml:453) — level B | `App/ClubManagedProjectsSection.swift:140` | Unchanged | **Fixed (P42).** Labelled `ProgressView` → `CYSkeleton(.row, label: "club.projects.placeholder")` on a clear row; id `club.projects.loading` kept |
+| `pages/club/enroll` expanded team 报名详情 loading (wxml:46) — level C | `App/ClubEnrollmentView.swift:348` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "club.enroll.detailLoading")`; the 报名详情加载失败 · 重试 state under it unchanged |
+| `pages/club/topic-story` answer sheet 正在取答案… (wxml:115) — level C | `App/ClubGovernanceViews.swift:677` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "club.story.answer.loading")`, id `club.gov.loading` kept; `test_club_leaderboard_member_navigation` span re-pinned with a one-line reason |
+Remaining club `ProgressView`s are busy buttons, refresh lines over loaded content, load-more rows and image placeholders (allowed by the recipe).
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

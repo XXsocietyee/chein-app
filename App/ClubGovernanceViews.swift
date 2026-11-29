@@ -674,10 +674,8 @@ struct ClubGovernanceReadView: View {
             // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
             if loading, operation == .nodeAnswer {
                 // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
-                ProgressView { Text("club.story.answer.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "club.story.answer.loading")
+                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             } else if loading {
                 // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
                 CYSkeleton(variant: .row, label: "club.loading")
