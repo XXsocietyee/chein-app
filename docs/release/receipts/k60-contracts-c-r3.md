@@ -190,6 +190,39 @@ Slice notes:
 - Writes: `OfficialActionService` and `OfficialInviteTrackingService` are dormant by default; the tests open `enabled: true` explicitly, and one test checks nothing is sent while it is off. The location-share create is refused without its write approval (tested). Host tip: request shape only; no switch touched, and the tests check that none of `hostSharePercent, payChannel, payAmount, price, payableAmount` is ever sent.
 - `api/official/command` is also sent by `OfficialAttendanceService` (attendance manage); this slice pins the organizer caller only.
 
+## Slice 6 (11-29, run 6): marketing (pass market, gifts, group checkout, promotions, revenue, affiliate, referral): 21 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/marketing/product/list` | GET `limit=20` (no `Authorization` for a guest) | `K60MarketingContractTests.testProductListIsGetWithLimitAndDecodesCardFields`, `testProductListForAGuestSendsNoAuthorization` | pinned |
+| `/api/marketing/product/orders` | GET `limit=20` | `K60MarketingContractTests.testOrdersIsGetWithLimitAndDecodesStateAmountAndDay` | pinned |
+| `/api/marketing/product/gifts/bought` | GET `limit=20` | `K60MarketingContractTests.testGiftsReadBoughtThenReceivedWithLimitAndDecodeStatesAndDeadline` | pinned |
+| `/api/marketing/product/gifts/received` | GET `limit=20` | same test | pinned |
+| `/api/marketing/product/{}` | GET (no query) | `K60MarketingContractTests.testProductDetailIsGetByIDAndRefusesActionSegments`, `testMarketingProductIsGetByIDAndDecodesTheListCard` | pinned (PlatformPass and G6 callers) |
+| `/api/marketing/product/` | prefix of the detail route (`PlatformPass.productDetailPrefix`) | `K60MarketingContractTests.testProductDetailIsGetByIDAndRefusesActionSegments` | pinned (prefix; `quote`/`order`/`list` ids refused, not sent) |
+| `/api/marketing/product` | prefix (`PWaveReader.product`) | covered by the detail rows above | pinned (prefix) |
+| `/api/marketing/product/quote` | POST JSON `productId, quantity, fulfillmentKind` | `K60MarketingContractTests.testQuoteIsPostJSONWithProductQuantityFulfillmentAndDecodesCheckoutRows`, `testQuoteWithoutTotalsKeepsThemUnknown` | pinned (money: request shape only) |
+| `/api/marketing/product/order` | POST JSON `productId, payMode, quantity, fulfillmentKind, quoteSign, quoteExpiresAt, requestId` | `K60MarketingContractTests.testOrderIsPostJSONEchoingTheQuoteAndDecodesOrder` | pinned (money: request shape only) |
+| `/api/marketing/product/orders/{}/pay` | POST JSON `{}` (no provider field) | `K60MarketingContractTests.testProductOrderPayIsPostWithEmptyJSONAndNoProviderField` | pinned (money: request shape only) |
+| `/api/marketing/product/gifts/claim` | POST JSON `token, requestId` | `K60MarketingContractTests.testClaimIsPostJSONWithTokenAndRequestIDAndDecodesRegistration`, `testGiftClaimSourceIsPostJSONWithTokenAndRequestIDAndDecodesOutcomes`, `testMoneyWritesSendNothingWhileThePaymentSwitchIsClosed` | pinned (PlatformPass + gift landing source) |
+| `/api/marketing/product/orders/{}` | GET: constant `PlatformPass.productOrderDetailPath` only | none: no Core method sends it | gap → member lane (MP `market/pass` `_verify` reads it) |
+| `/api/marketing/group-checkout/quote` | POST JSON `productId, quantity` | `K60MarketingContractTests.testGroupCheckoutQuoteIsPostJSONWithProductAndQuantityAndDecodesServerTotal` | pinned |
+| `/api/marketing/group-checkout/create` | never sent (`WP07CommerceClient.create` throws `.closed`) | `K60MarketingContractTests.testGroupCheckoutCreateAndActivateStayClosedAndSendNothing` | pinned (closed; money kind `.payment`) |
+| `/api/marketing/group-checkout/` | prefix (offline idempotent queue) | same test | pinned (prefix) |
+| `/api/marketing/product/activate` | never sent (`WP07CommerceClient.activate` throws `.closed`) | same test | pinned (closed; money kind `.payment`) |
+| `/api/marketing/promotions/catalog` | GET `ownerType=2, ownerId` | `K60MarketingContractTests.testPromotionCatalogIsGetWithOwnerTypeAndOwnerIDAndDecodesOffersPromotionsTiers` | pinned |
+| `/api/marketing/revenue/author/mine` | GET (no query, no body) | `K60MarketingContractTests.testAuthorRevenueIsGetWithoutQueryAndDecodesAllocationLines` | pinned |
+| `/api/marketing/attribution/claim` | not built (G6 `hiddenPaths`) | `K60MarketingContractTests.testAttributionClaimIsListedHiddenAndNoG6MethodBuildsIt` | pinned (hidden) |
+| `/api/marketing/affiliate/summary` | GET `limit=20` | `K60MarketingContractTests.testAffiliateSummaryIsGetWithLimitAndDecodesCountsAndHeldAmount`, `testJourneyAffiliateIsGetWithLimit` | pinned (PWave + journey callers) |
+| `/api/marketing/referral/token` | POST JSON `targetType, targetId` | `K60MarketingContractTests.testReferralTokenIsPostJSONWithTargetTypeAndTargetIDOnlyWhileThePayoutSwitchIsOpen` | pinned (payout switch; nothing sent while closed) |
+
+Slice notes:
+- **Core model fix (additive):** `PlatformPassQuote` dropped the fields the MP `market/pass` 结算 rows show (`market-view.js` `checkoutRows` / `purchaseView`: 现金 `¥totalCashAmount` with the `cashUnavailableReason` note, 积分兑换 `totalPointsAmount 积分`, and `purchaseRoute`). They are now optional `totalCashAmount`, `totalPointsAmount`, `cashUnavailableReason`, `purchaseRoute` (`Core/PlatformPass.swift`), filled by `PlatformPassQuote.decode`; the init takes them as defaulted trailing parameters, so existing callers are unchanged. No screen was touched; the member lane can draw the rows.
+- Money writes (quote, order, product pay, gift claim, referral token): request shape only. The tests open `ReleaseMoneyWriteSwitch.testDerivation` for `.payment` (or `.payout` for the referral token) inside the test and reset it in `tearDown`; no switch code changed. One test checks that quote, order, claim and pay send nothing while the switch is closed. Group create and activate stay `throws -> Never` and send nothing.
+- `api/marketing/product/orders/{}` (MP `market/pass` `_verify`) has only a path constant; no Core method reads it. Left as a gap for the member lane, not added here (it is a new read, not a decoder fix).
+- MP specs used: `docs/mp-pages/subpackageMember/market/{pass,passes,gift}/index.md`, `pages/activity/baoming/baoming.md` (promotions catalog) and `origin/mp-source:subpackageMember/utils/market-view.js`.
+- `api/onboarding/get|submit` moved to the next slice: the flow is `@MainActor @Observable` with storage + lease state, so it needs its own harness.
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/marketing/*` (money: request shape only), `api/mod-*`, `api/media/asset/list`, `api/native/home`, `api/onboarding/get|submit`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/mod-*` (commerce, installation, owned-report, settlement, upgrade), `api/media/asset/list` and the templated `api/media/asset/{}` (preview, retry), `api/native/home`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
