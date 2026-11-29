@@ -117,10 +117,6 @@ struct OfficialIssueView: View {
         Key(scope: reader.scope, configured: reader.isConfigured, authenticated: reader.isAuthenticated,
             requestID: requestID, isPrivate: isPrivate)
     }
-    private var isShowingLoad: Bool {
-        if isPrivate && !reader.isAuthenticated { return false }
-        return reader.isConfigured && (loadedKey != key || loading)
-    }
     private var refreshLine: Text {
         if !refreshing { return Text("official.refreshFailed") }
         if let refreshingLabel { return Text(refreshingLabel) }
@@ -132,7 +128,13 @@ struct OfficialIssueView: View {
         ZStack(alignment: .topLeading) {
                 if isPrivate && !reader.isAuthenticated { OfficialIssueView(issue: .unauthorized, onLogin: onLogin, label: issueLabel?(.unauthorized)) }
                 else if !reader.isConfigured { OfficialIssueView(issue: .unconfigured) }
-                else if loadedKey != key || loading { Color.clear }
+                // k60-states F6 (P42): first load draws the card skeleton in place; a pull on loaded cards keeps the
+                // cards and the refresh line below (PC-C-3-2), so no overlay spinner is needed.
+                else if loadedKey != key || loading {
+                    CYSkeleton(variant: .card, label: "official.loading")
+                        .padding(.horizontal)
+                        .accessibilityIdentifier("official.loading")
+                }
                 else if let issue { OfficialIssueView(issue: issue, onLogin: onLogin, retry: { Task { await refresh() } }, copy: copy, onBack: onBack,
                                                      label: issueLabel?(issue)) }
                 else if let value {
@@ -146,9 +148,6 @@ struct OfficialIssueView: View {
                         content(value)
                     }
                 }
-        }
-        .overlay {
-            if isShowingLoad { ProgressView { Text("official.loading") } }
         }
         .task(id: key) { await refresh() }
         .refreshable { await refresh() }
