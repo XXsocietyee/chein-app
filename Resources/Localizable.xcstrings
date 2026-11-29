@@ -1,6 +1,193 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "publishModes.request.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近的操作"
+          }
+        }
+      }
+    },
+    "publishModes.request.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A missing list row does not confirm deletion. Tap Check result to confirm the change went through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目从列表里消失不代表已经删除，请点「查看结果」确认。"
+          }
+        }
+      }
+    },
+    "publishModes.request.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
+          }
+        }
+      }
+    },
+    "publishModes.request.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take offline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下架"
+          }
+        }
+      }
+    },
+    "publishModes.request.online": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put online"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上架"
+          }
+        }
+      }
+    },
+    "publishModes.request.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "publishModes.request.notApplied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not completed. The project hasn't changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成，项目没有变化。"
+          }
+        }
+      }
+    },
+    "publishModes.request.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still being confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认结果"
+          }
+        }
+      }
+    },
+    "publishModes.request.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结果"
+          }
+        }
+      }
+    },
+    "publishModes.request.checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result updated."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果已更新。"
+          }
+        }
+      }
+    },
+    "publishModes.request.checkFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't check the result. Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果没查到，网络异常，请重试。"
+          }
+        }
+      }
+    },
     "%@ 条未读消息": {
       "extractionState": "manual",
       "localizations": {
@@ -216858,13 +217045,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The project changed or access is unavailable. Refresh before reviewing again."
+            "value": "This project has changed. Refresh and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目已变化或暂时无权访问，请刷新后重新审核。"
+            "value": "项目已有变化，请刷新后再试。"
           }
         }
       }
@@ -217551,13 +217738,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing was sent. Your access or the content changed — refresh and check it again."
+            "value": "Nothing was sent. The project or your access changed. Refresh and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未发送请求；权限、配置或审核内容发生变化。"
+            "value": "没有提交。项目或权限有变化，请刷新后再试。"
           }
         }
       }
@@ -217928,13 +218115,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation with refunds needs the separate financial workflow."
+            "value": "People have paid to join, so refunds come first before it can be cancelled."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消并退款需要进入单独的金融操作流程。"
+            "value": "已有人付费报名，需要先办理退款才能取消。"
           }
         }
       }
