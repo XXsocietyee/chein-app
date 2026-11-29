@@ -640,7 +640,8 @@ enum MemberBalanceDisplay {
     static func text(_ raw: String, locale: Locale) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
         guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return raw }
-        return value.formatted(.currency(code: "CNY").locale(locale).precision(.fractionLength(2)))
+        // Shared money policy (owner decision 9, US r2): narrow `¥` in every locale, so en never reads `CN¥` beside the ledger's `¥`.
+        return LocaleDisplay.money(value, locale: locale)
     }
 }
 
