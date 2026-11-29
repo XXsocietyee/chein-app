@@ -126,3 +126,11 @@ Half split (fixed at run start; A receipt open rows in file order): 1 `Character
 | 3 · P2-5c participants +1 / US legal copy | — | — | — | — | Still backend + legal owner; nothing app-side (see run 5). Skipped. |
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**, `test_profile_self_medals.py` 25 OK. **Half done** (B half: row 4 fixed, row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
+
+## Run 11 (11-28, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 59, 145a8028a). K50 receipts p01–p03 (the only `cursor-k50-p*` / `cursor-k60-a*` files on any branch) have no mp-mine `lane-layout` rows. The brief's 23:40 sweep (build 6778563ac) has no mp-mine row; "My badges AX5 counts" is an a11y-dt row, left to that lane. Sweep build unchanged (6778563ac, checked clean in A continue 58).
+
+Half split (fixed at run start; A receipt open rows in file order): 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest | 3 P2-5c participants +1 / US legal copy (backend + legal owner). **B half = row 3**, still blocked with nothing app-side to change (see run 5). Skipped.
+
+Gates: no Swift touched. **Half done** (B half: row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
