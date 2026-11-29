@@ -1204,8 +1204,19 @@ Branch up to date with `origin/design/r3-a11y` (run 80); merged `origin/ui/combi
 | 发布 › 题目 preview (choice tiles) | `TemplatePlayerPreviewPager.swift` | ✓ (mp-publish owns order) | Result icon after a pick has no label, but the pager moves to the outcome page that speaks the result. No change. | Checked |
 | map pin list, jigsaw / hangman tiles | `QuestifyDensityMap`, `NativeGameKitsC`, `PlayKitQuestoViews` | ✓ | Pin rows are one labelled element; puzzle tiles must keep rows × cols (done in runs 78–80). No change. | Checked |
 
+
+Run 81, second part: fixed `.presentationDetents([.height(N)])` peek sheets on player screens (10 hits read).
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| permission primer welcome card (location / camera / notifications) | `NativeR2/Motion/MotionR2Flows.swift` | ✓ (glyph, title, 为什么需要 button kept) | The 260 pt welcome detent cut the `.title3` title and pushed the button off screen at AX sizes. The detent scales with Dynamic Type (`@ScaledMetric`, capped at 560 pt); the detail step still opens at large. | Done |
+| `subpackageJourney` free exploration stops sheet | `NativeR2/FreeExplore/NativeFreeExploreMapView.swift` | ✓ (next stop → progress → all stops kept) | 120 pt peek showed a sliver of the next-stop row at AX sizes. The peek scales with Dynamic Type (capped at 300 pt); tapping a map store still opens medium. | Done |
+| 发布 › 编辑 › 地图 node card | `ProjectEditOverviewKit.swift` (`nodeSheet`) | ✓ (mp-publish owns order; name, address, 编辑节点 kept) | 180 pt detent hid the 编辑节点 primary button under the fold at AX sizes. The detent scales with Dynamic Type (capped at 420 pt); a large detent was added so the card can always open fully. | Done |
+| city orientation run peek, `CYPlayerKit` fit sheet, city shield sheet | `CityOrientationRunView`, `DesignSystem/CYPlayerKit`, `CityKit/CityPropertySheet` | ✓ | Already scaled (`@ScaledMetric`) or fitted to the measured content height. No change. | Checked |
+| city property sheet (420 pt), place-gone line (200 pt), nearby teams peek (64 pt) | `CityKit/CityPropertySheet`, `MPGap/PlayRoam/NearbyAndHistoryGapViews` | ✓ | 420 pt with a large detent fits the property header at AX5; the 200 pt sheet holds one wrapping line; the 64 pt nearby peek is the MP minimized bar (title only, drag up to read). No change. | Checked |
+
 ## Not done (next run starts here)
-- Run 81 finished the equal-width helper-row scan (3 fixed). Next: fixed `.presentationDetents([.height(N)])` peek sheets on player screens at AX sizes (route replay fixed; scan the rest), then pages in the area without a row.
+- Run 81 finished the equal-width helper-row scan (3 fixed) and the fixed peek-detent scan (4 fixed). Next: `.frame(minHeight:/maxHeight:)` caps on scrolling text panels at AX sizes, `safeAreaInset(edge: .bottom)` action bars whose buttons sit side by side (stack at AX sizes), then pages in the area without a row.
 - Run 80 finished the multi-column grid scan (4 fixed) and the `stat(...)` helper rows (5 stacked at AX sizes). Next: other equal-width `HStack` rows whose cells are not named `stat` (`metric`, `tile`, `pill` helpers with `frame(maxWidth: .infinity)`) in files with no AX switch, then pages in the area without a row. `NativeGalleryScreens` (gallery, internal) skipped.
 - Run 79 did the play-kit fixed tile scan (both bingo grids go to one column at AX sizes) and the initial avatar scan (clean). Next: other multi-column `LazyVGrid`/`Grid` with `.flexible()` columns and text cells at AX sizes (count 2 grids, `GridItem(.adaptive(minimum:))` with small minimums), then pages in the area without a row.
 - Run 78 did the fixed-frame text scan (hangman tile fixed; everything else is images). Next: pages in the area without a row; candidates are other play-kit tiles with fixed sizes (`PlayKitQuestionForms`, `PlayKitDecisionProgressViews`) at AX sizes, and `@ScaledMetric`-less avatar initials.

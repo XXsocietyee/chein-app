@@ -28,6 +28,9 @@ import SwiftUI
     @State private var chapterFilter: Int?
     @State private var showsSheet = false
     @State private var detent: PresentationDetent = .medium
+    /// Peek of the stops sheet; grows with Dynamic Type so the first row is readable at accessibility sizes.
+    @ScaledMetric(relativeTo: .body) private var peekScaled: CGFloat = 120
+    private var peekDetent: PresentationDetent { .height(min(peekScaled, 300)) }
     @State private var pendingStore: Int?
     @State private var selectedStore: Int?
     @State private var arrivalStore: Int?
@@ -84,7 +87,7 @@ import SwiftUI
             .onChange(of: mapSelection) { _, id in
                 guard let id else { return }
                 focusedStore = id
-                if detent == .height(120) { detent = .medium }
+                if detent == peekDetent { detent = .medium }
             }
             .onChange(of: model.identity) { _, _ in reset() }
             .onChange(of: model.gameplayMode) { _, mode in if mode != nil && mode != .freeExploration { reset() } }
@@ -250,7 +253,7 @@ import SwiftUI
             sheetList
                 .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.height(120), .medium, .large], selection: $detent)
+        .presentationDetents([peekDetent, .medium, .large], selection: $detent)
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled()
