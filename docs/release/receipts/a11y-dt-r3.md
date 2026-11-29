@@ -1392,7 +1392,22 @@ Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8 (02:51
 | `pages/play` 已完成章节 (history cards) | `PlayCompletedHistorySection.swift` | ✓ (read-only chapter cards after the live chapters) | Every card read "Completed chapter" with nothing to tell them apart; each now adds its position ("1 of 3", `a11y.value.ofTotal`). Level B | Done |
 | Roam place note › 资料来源 (copy link per source) | `RoamNearbyParityExtras.swift`, `NativeR2/MapHome/RoamMapHomePlaceNote.swift` | ✓ (来源 N link + copy, MP `copyEntrySource`) | The copy button read "Copy source link" on every row; its value is now "Source N". Level C | Done |
 
+
+## Run 97 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7`. Sweep index still build 8b103a0d8 (a11y sheets already read in earlier runs). No open coordinator finding for this lane.
+Not done item: `ShareLink` with a generic "Share" label repeated per row (54 player `ShareLink`s read; 3 repeat per row, the rest are one per screen, toolbar items or already carry the item name).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/square` feed (`cy-post-card` 分享) | `SquareXcxPostCard.swift` | ✓ (like · comment · share counters kept) | Every card's share button read "Share"; its value is now the author's nickname. Level B | Done |
+| `pages/club` detail › 帖文 (转发 / 分享 per post) | `ClubCommunityViews.swift` (`ClubCommunityPostTile`) | ✓ (repost, share, ⋯ kept) | Icon-only Repost and Share repeated on every post; both now carry the author's nickname as their value. Level B | Done |
+| `subpackageMember` 我的收藏 (mylike 分享) | `AccountCollectionFavoritesView.swift` | ✓ (share + ⋯ removal kept) | "Share post" on every favourite; value is now the author's nickname. Level C | Done |
+| `pages/mylike` topic cards (分享 + topicUnlike heart) | `AccountCollectionFavoritesView.swift` | ✓ (share, unlike heart kept) | Share and Unlike repeated on every topic card; both now carry the topic name as their value. Level C | Done |
+| other `ShareLink`s | topic hero, square detail, route / invite / club toolbars, finish summaries, place card, badge / medal share | — | One per screen with a specific label. Clean | Checked |
+
 ## Not done (next run starts here)
+- Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
 - Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
 - Run 95 finished the `.contain` + label / trait / action scan (2 fixed, the rest clean). Next: pages in the area without a row; the `GroupBox` heading scan is clean too (6 player `GroupBox(label)` uses get the heading from the system; the one hand-built heading, team pool, already has `.isHeader`). Candidate: `DisclosureGroup` labels with extra text that speak twice.
 - Run 94 finished the swipe-action icon scan (clean), the tap-gesture trait scan (medal deck fixed) and the drag-only control scan (9 files without an accessibility action: both scratch cards have a Reveal directly button, the roam stamp note has Send and its tear / scratch switch to plain controls under VoiceOver, object pile has Gather + per-card buttons, mini bar has Collapse, ticket tilt / press wave / pile scatter are decorative, `EditorDragReorderStack` is creator-side with ⋯ menu + rotor; clean). `.contain` + label / trait / action scan started: play verdict fixed. Next: finish that scan (`SearchMapOfflineBanner`, `SessionOfflineRetrySupport`, `RequestReferenceRow`, `CityPropertySheet`, `TeamPoolHintSection`, `E1TicketCard`, `PersonalLocationShareView` hits: check whether the value / hint sits on the container or on a child), then pages in the area without a row.

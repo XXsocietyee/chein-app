@@ -819,6 +819,7 @@ struct ClubCommunityPostTile: View {
                             .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                     }
                     .disabled(!identity.isSignedIn || model.busy || model.context.coordinator?.permitsInjectedWrites != true)
+                    .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                     .accessibilityIdentifier("club.community.repost.\(post.id)")
                     // CLB-detail-30 (fix-r3-club-a round 3): the wired post path travels as an in-app link with the excerpt.
                     if let link = ClubShareLink.post(clubID: clubID, postID: post.id) {
@@ -833,6 +834,7 @@ struct ClubCommunityPostTile: View {
                                 ShareLink(item: link.path) { Label("club.community.share", systemImage: "square.and.arrow.up").labelStyle(.iconOnly).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget) }
                             }
                         }
+                        .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                         .accessibilityIdentifier("club.community.share.\(post.id)")
                     }
                 }

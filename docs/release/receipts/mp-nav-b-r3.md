@@ -178,3 +178,12 @@ Gates: docs only (no Swift change). **Half done.** Run stopped.
 Merged `origin/mp/r3-nav` (fb9ae27cf, clean; A rows (27) Alipay return URL type and (28) iOS notification-settings link → 设置, plus combined-r7 47f86a147). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row in any receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 Gates: docs only (no Swift change). **Half done.** Run stopped.
+
+## Run 11-29 ~21:xx UTC (hourly) — ds-consistency hand-off checked
+Merged `origin/mp/r3-nav` (07aae5caf, clean; A rows (29) event countdown Live Activity → ticket pass and (30) team detail › 加入队伍 › 查看队伍 navigateBack). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half. The B half is empty, so this run took the one unclaimed `→ mp-nav` hand-off in another receipt:
+
+| Hand-off | MP → native | finding | status |
+|---|---|---|---|
+| ds-consistency-r3 "Not done" → mp-nav `MessagingHistoryView:334` (earlier messages: "MP loads on scroll to top", proposed `.onAppear` auto-load with a user-scrolled guard) | MP `subpackageB/pages/im/chat/index.wxml:21-35`: the `scroll-view` has no `bindscrolltoupper`; 加载更早消息 is a tap row (`bindtap="loadMore"`, index.js:388), with `cy-inline-error` 更早消息没有加载 · 重试 on failure → App/MessagingHistoryView.swift `transcript` | the native screen already matches the MP: a `.borderless` "messaging.earlier" row loads on tap, `ChatHistoryLoading(fills: false)` while it loads, `ChatEarlierFailure` (title, reason, retry) on failure. The MP does not auto-load on scroll, so adding `.onAppear` would change the MP behaviour and could chain-load short threads | no change needed (closed for ds-consistency: keep the manual row; it is not a `CYLoadMoreRow` candidate) |
+
+Gates: docs only (no Swift change). **Half done.** Run stopped.

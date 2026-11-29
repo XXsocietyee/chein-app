@@ -481,6 +481,98 @@
         }
       }
     },
+    "bundle.cancel.free": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free cancellation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可免费取消"
+          }
+        }
+      }
+    },
+    "bundle.cancel.freeHours %lld": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Free cancellation up to %lld hour before the start."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Free cancellation up to %lld hours before the start."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可免费取消（开始 %lld 小时前均可免费取消）"
+          }
+        }
+      }
+    },
+    "bundle.cancel.late": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past the free-cancellation window. This counts as a late cancellation and isn't free."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已过免费取消时间，本次将按迟到取消处理，不免费"
+          }
+        }
+      }
+    },
+    "bundle.cancel.outcomeUnknown": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't confirm how this cancellation is handled. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法确认取消方式，请稍后再试"
+          }
+        }
+      }
+    },
+    "bundle.cancel.quoteChanged": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The cancellation terms changed. Review them again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消条件已变化，请重新确认"
+          }
+        }
+      }
+    },
     "bundle.cancel.refresh": {
       "localizations": {
         "en": {
@@ -493,6 +585,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新状态"
+          }
+        }
+      }
+    },
+    "bundle.cancel.sessionExpired": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session expired. Sign in again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录已过期，请重新登录"
+          }
+        }
+      }
+    },
+    "bundle.cancel.signInFirst": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to cancel this reservation."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先登录后再取消"
           }
         }
       }
@@ -541,6 +665,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用本月豁免次数"
+          }
+        }
+      }
+    },
+    "bundle.cancel.waived": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This will use this month's waiver."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将使用本月的豁免次数取消"
+          }
+        }
+      }
+    },
+    "bundle.cancel.waiverUsed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month's waiver has already been used."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月豁免次数已用完"
           }
         }
       }
