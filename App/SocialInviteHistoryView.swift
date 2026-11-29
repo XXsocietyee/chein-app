@@ -9,6 +9,7 @@ import SwiftUI
     @StateObject private var model = SocialInviteHistoryModel()
     /// A2-03: re-applied on each pushed profile so 发消息 opens the chat in place.
     @Environment(\.socialConversationDestination) private var conversationDestination
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var groups: [(String, [SocialInvitedMember])] {
         (model.timeline(reader)?.months ?? []).map { ($0.id, $0.members) }
     }
@@ -60,10 +61,11 @@ import SwiftUI
                             } label: { memberRow(member) }.accessibilityIdentifier("social.invite.\(member.id)")
                         }
                     } header: {
-                        HStack(alignment: .top) {
+                        // a11y-dt r3: month and its reward stack at accessibility sizes (same order).
+                        memberColumns {
                             if group.0.isEmpty { Text("social.invites.otherMonth") }
                             else { Text(verbatim: group.0) }
-                            Spacer()
+                            if !typeSize.isAccessibilitySize { Spacer() }
                             ProfileInviteMonthReward(month: ProfileInviteRewardReview(scan: model.scan).month(members: group.1))
                         }
                     }
@@ -117,18 +119,27 @@ import SwiftUI
         let earned = model.pagination.members.compactMap { member in rewards[String(member.id)].map { (member, $0) } }
         return earned.max { ($0.1.createdAt ?? "") < ($1.1.createdAt ?? "") }
     }
+    private var memberColumns: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
     private func memberRow(_ member: SocialInvitedMember) -> some View {
         // Source myinvite row: initial avatar, name over the timeline line, reward chip on the right.
-        HStack(alignment: .top, spacing: 12) {
-            CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
-            VStack(alignment: .leading, spacing: 4) {
-                if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
-                else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }
-                ProfileInviteTimelineDates(invitationTime: member.createdAt,
-                    reward: model.scan?.rewards[String(member.id)])
+        // a11y-dt r3: at accessibility sizes the reward goes under the name and dates (same order) instead of
+        // squeezing the name to a few letters a line.
+        memberColumns {
+            HStack(alignment: .top, spacing: 12) {
+                CYAvatarView(url: member.avatar.flatMap { URL(string: $0) }, name: member.nickname ?? "—", size: .md)
+                VStack(alignment: .leading, spacing: 4) {
+                    if let nickname = member.nickname { Text(verbatim: nickname).font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    else { Text("profile.inviteHistory.nicknameUnknown").font(.headline).fixedSize(horizontal: false, vertical: true) }
+                    ProfileInviteTimelineDates(invitationTime: member.createdAt,
+                        reward: model.scan?.rewards[String(member.id)])
+                }
             }
-            Spacer(minLength: 8)
-            VStack(alignment: .trailing, spacing: 4) {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: 8) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 4) {
                 if let reward = model.scan?.rewards[String(member.id)] {
                     // Source reward: +N 积分.
                     Text("u9cde.invite.points \(NSDecimalNumber(decimal: reward.points).stringValue)")
