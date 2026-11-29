@@ -290,7 +290,7 @@ struct CityRentLedgerView: View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {
             Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(value ?? 0)))
-                .accessibilityLabel(PageTemplateVoiceOver.spoken(value.map { "\($0)" } ?? PageTemplateVoiceOver.dash, locale: locale))
+                .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
