@@ -45,7 +45,9 @@ struct ClubRowThumbnail: View {
         ZStack {
             if let monogram {
                 tint.opacity(0.18)
+                // The tile is a fixed 48 pt object (decorative, hidden from VoiceOver): cap the letter so AX sizes do not clip it.
                 Text(verbatim: monogram).font(.title2.weight(.semibold)).foregroundStyle(tint)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
             }
