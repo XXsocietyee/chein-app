@@ -811,6 +811,14 @@ On `origin/mp/r3-home` (continue 75; `ui/combined-r7` already merged, up to date
 | `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:113` `activity-comment__stars` (`wx:for="{{item.rating}}"`) → `App/ActivityReviewsSection.swift` `ActivityReviewCard` | A review with no rating printed a bare "—" where the stars go; the MP draws no stars. | **Fixed** — the stars row (id `activity.reviews.rating.N`) is drawn only when the review has a rating; no row otherwise. |
 | same, `activity-comment__head` (name · time) | Name and date shared one `HStack`; at AX sizes the name squeezed word by word. | **Fixed** — `AnyLayout` stacks name over date at accessibility sizes (spacer only in the row layout), same pattern as continue 73. |
 
+## Round 3 continue (77) — search map stale selection had no way back (k60-states H1, OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 76; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 after the `test_global_search_category_recovery` SearchMapExplorerView re-pin (one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8. k60-states H1 hand-off names `→ home: SearchMapExplorerView:198,227` (`mapLayers.changed`). Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` selected-marker card → 查看活动详情 / 查看关联主题 / public layer 查看详情 → `App/SearchMapExplorerView.swift` both `.navigationDestination` else branches | When the area or reader changed before the push landed, the pushed page was a bare `ContentUnavailableView` (页面内容已变化，请返回后重新打开) with no button: the copy says go back but offers nothing (dead end). | **Fixed** — both branches use `MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")`: same words and id, the shared `CYStateLayout` with 返回 / Back (`mapLayers.staleSelection.back`) that pops the page. `RouteUnavailableState(title:)` is not on `ui/combined-r7` yet, so the existing state with a title was used. `.relatedTopic` with no topic id cannot be pushed (`openLayerActivity` guard). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).

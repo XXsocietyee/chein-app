@@ -197,8 +197,7 @@ import SwiftUI
                     SearchMapCityDetailView(id: row.id, reader: reader, origin: route.origin, destination: destination)
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .navigationDestination(item: $publicLayerNavigation) { route in
@@ -226,8 +225,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .onChange(of: publicLayerNavigation) { _, next in
