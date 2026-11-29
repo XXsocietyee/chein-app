@@ -97,6 +97,18 @@ struct PostGovernanceRow: Identifiable, Equatable {
     private static let reasonMax = 500
 
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+
+    /// MP global 登录 from a sheet: close this sheet first, then open the root sign-in once the dismissal finished
+    /// (same hand-off as `ParticipantFormView.signInFromSheet`).
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
+    }
 
     /// MP `done(requestError(res, '申诉未提交'))`: the server's own refusal sentence when it is safe to show.
     /// Server text is Chinese, so English keeps the fixed copy instead of mixing languages.
@@ -143,12 +155,25 @@ struct PostGovernanceRow: Identifiable, Equatable {
             CYSkeleton(variant: .row, label: "mpd.common.loading") // k60 #24, P42 (label is the VoiceOver text)
                 .accessibilityIdentifier("settings.postGov.loading")
         case .signedOut:
-            ContentUnavailableView("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
-                .accessibilityIdentifier("settings.postGov.signedOut")
+            ContentUnavailableView {
+                Label("mpd.postGov.signedOut", systemImage: "person.crop.circle.badge.questionmark")
+            } actions: { CYStateActions {
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { signInFromSheet() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("settings.postGov.signIn")
+                }
+            } }
+            .accessibilityIdentifier("settings.postGov.signedOut")
         case .failed:
-            ContentUnavailableView("mpd.postGov.loadFailed", systemImage: "wifi.exclamationmark")
-                .accessibilityIdentifier("settings.postGov.error")
-            Button("mpd.common.retry") { Task { await reload() } }.accessibilityIdentifier("settings.postGov.retry")
+            ContentUnavailableView {
+                Label("mpd.postGov.loadFailed", systemImage: "wifi.exclamationmark")
+            } actions: { CYStateActions {
+                Button("mpd.common.retry") { Task { await reload() } }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("settings.postGov.retry")
+            } }
+            .accessibilityIdentifier("settings.postGov.error")
         case .ready:
             let rows = PostGovernanceRow.rows(snapshot?.enforcements ?? [])
             if rows.isEmpty {
