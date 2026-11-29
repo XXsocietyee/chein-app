@@ -5,15 +5,6 @@ import SwiftUI
 
 struct HostTipConfigScreen: View {
     let session: AppSession
-    @Environment(\.rootSignIn) private var rootSignIn
-    @Environment(\.rootTabSwitch) private var rootTabSwitch
-
-    /// k60 #420: the signed-out state carries its one action (sign in, or the Me tab when no root sign-in is wired).
-    private var signInPrimary: (title: LocalizedStringKey, action: () -> Void)? {
-        guard let action = rootSignIn.signedOutAction(fallback: rootTabSwitch) else { return nil }
-        return (title: "mp.common.signIn", action: action)
-    }
-
     @State private var load: MPLoad<[HostTipConfigFact]> = .loading
     @State private var signedOut = false
     @State private var enabled = false
@@ -37,9 +28,8 @@ struct HostTipConfigScreen: View {
             }
             Section {
                 if signedOut {
-                    CYStateLayout(kind: .generic, title: Text("hostTip.signedOut"),
-                                  primary: signInPrimary,
-                                  primaryIdentifier: "hostTip.config.signIn")
+                    // k60 #420 / F21: the shared signed-out state (system ContentUnavailableView + one Sign in action).
+                    CYSignInRequiredState(identifier: "hostTip.config.signIn", title: Text("hostTip.signedOut"))
                 } else {
                     MPLoadSwitch(load: load, errorTitle: "hostTip.config.error", identifier: "hostTip.config", onRetry: { Task { await reload() } }) { rows in
                         form(rows)
@@ -172,15 +162,6 @@ private enum HostTipNotice { case none, saved, invalid, pending, unavailable }
 struct HostTipPlayerScreen: View {
     let session: AppSession
     @Environment(\.locale) private var locale
-    @Environment(\.rootSignIn) private var rootSignIn
-    @Environment(\.rootTabSwitch) private var rootTabSwitch
-
-    /// k60 #420: the signed-out state carries its one action (sign in, or the Me tab when no root sign-in is wired).
-    private var signInPrimary: (title: LocalizedStringKey, action: () -> Void)? {
-        guard let action = rootSignIn.signedOutAction(fallback: rootTabSwitch) else { return nil }
-        return (title: "mp.common.signIn", action: action)
-    }
-
     @State private var load: MPLoad<[HostTipIntentFact]> = .loading
     @State private var signedOut = false
     @State private var hostID = ""
@@ -215,9 +196,8 @@ struct HostTipPlayerScreen: View {
                     .accessibilityIdentifier("hostTip.player.prepare")
                 bannerText
                 if signedOut {
-                    CYStateLayout(kind: .generic, title: Text("hostTip.signedOut"),
-                                  primary: signInPrimary,
-                                  primaryIdentifier: "hostTip.player.signIn")
+                    // k60 #420 / F21: the shared signed-out state (system ContentUnavailableView + one Sign in action).
+                    CYSignInRequiredState(identifier: "hostTip.player.signIn", title: Text("hostTip.signedOut"))
                 } else {
                     MPLoadSwitch(load: load, errorTitle: "hostTip.player.error", identifier: "hostTip.player", onRetry: { Task { await reload() } }) { rows in
                         if rows.isEmpty {
