@@ -104,8 +104,12 @@ private struct ProfileComplaintPresentationKey: Hashable {
             } else if let review = model.review {
                 reviewSection(review)
             } else {
-                if model.isLoading {
-                    // Source copy: 正在加载可投诉的活动.
+                if model.isLoading && model.topics == nil {
+                    // Source copy: 正在加载可投诉的活动. k60 #128 (P42): the first read is the form's own skeleton.
+                    CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics")
+                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
+                } else if model.isLoading {
+                    // Re-read above the kept topics: inline busy row (P10).
                     ProgressView { Text("profile.complaint.loadingTopics") }
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)

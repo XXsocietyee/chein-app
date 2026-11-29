@@ -251,7 +251,7 @@ struct CoopStarRatingControl: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: MerchantAreaCopy.text("评分", "Rating", locale)))
-        .accessibilityValue(Text(verbatim: value == 0 ? "—" : "\(value) / 5"))
+        .accessibilityValue(value == 0 ? PageTemplateVoiceOver.spoken(optional: nil) : Text("a11y.value.ofTotal \(value) \(5)"))
         .accessibilityAdjustableAction { direction in
             switch direction {
             case .increment: select(min(5, max(1, value + 1)))

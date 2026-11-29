@@ -54,6 +54,14 @@ private struct ActivityReviewCard: View {
     let review: ActivityReview
     let index: Int
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var headLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+    }
+
     private var reportTarget: UGCSafetyReportTarget {
         .activity(activityID: max(1, safetySubjectID ?? 1))
     }
@@ -61,36 +69,35 @@ private struct ActivityReviewCard: View {
     var body: some View {
         // Mini-program `activity-comment`: name and time, stars, then the text.
         VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
+            // At accessibility sizes the name and the date stack instead of squeezing the name word by word.
+            headLayout {
                 Group {
                     if let name = review.authorName { Text(verbatim: name) }
                     else { Text("activity.reviews.authorUnknown") }
                 }
                 .font(.headline)
                 .accessibilityIdentifier("activity.reviews.author.\(index)")
-                Spacer(minLength: 8)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                 if let date = review.createTime {
                     Text(verbatim: LocaleDisplay.civil(date, locale: locale))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
             }
-            Group {
-                if let rating = review.rating {
-                    HStack(spacing: 2) {
-                        ForEach(0..<5, id: \.self) { star in
-                            Image(systemName: star < rating ? "star.fill" : "star")
-                        }
+            // mp-home r3 (OWNER GOAL P0): MP `activity-comment__stars` repeats `item.rating`, so a review without a
+            // rating draws no stars; native hid nothing and printed a bare "—" as data.
+            if let rating = review.rating {
+                HStack(spacing: 2) {
+                    ForEach(0..<5, id: \.self) { star in
+                        Image(systemName: star < rating ? "star.fill" : "star")
                     }
-                    .font(.footnote)
-                    .foregroundStyle(CYColor.ratingStar)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("a11y.value.ofTotal \(rating) \(5)"))
-                } else {
-                    Text(verbatim: "—").font(.subheadline).foregroundStyle(.secondary)
                 }
+                .font(.footnote)
+                .foregroundStyle(CYColor.ratingStar)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("a11y.value.ofTotal \(rating) \(5)"))
+                .accessibilityIdentifier("activity.reviews.rating.\(index)")
             }
-            .accessibilityIdentifier("activity.reviews.rating.\(index)")
             if let contents = review.contents {
                 Text(verbatim: contents)
                     .textSelection(.enabled)

@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This does not block them, delete chats or refuse existing non-friend conversations."
+            "value": "This doesn't block them, delete your chats or close chats you already have."
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "To become friends again, use the existing friend-request process. Old friend metadata will not return."
+            "value": "To be friends again, send a new friend request. Old remarks, groups and special care won't come back."
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finalize original request…"
+            "value": "Close this removal…"
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm removal of the person and relationship version shown above?"
+            "value": "Remove this person from your friends?"
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the original receipt, not a claim about the current relationship."
+            "value": "This is your earlier request, not your current friendship status."
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finalize this original request?"
+            "value": "Close this removal?"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finalize the original request"
+            "value": "Close removal"
           }
         },
         "zh-Hans": {
@@ -374,7 +374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a write, not a status check. If removal already ran, its receipt is kept. Otherwise this original key is closed without removal, preventing a delayed removal."
+            "value": "If the removal already went through, it stays. If not, it's canceled and won't happen later."
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {

@@ -26,7 +26,7 @@ public enum TemplateAuthoringWireRequestBuilder {
                 guard case .form(let fields) = descriptor.body,
                       let rawPage = fields["pageNum"], let page = Int(rawPage),
                       let keyword = fields["keyword"],
-                      descriptor == (try TemplateOwnShelfPage.request(page: page, keyword: keyword)) else { throw APIError.invalidRequest }
+                      descriptor == (try TemplateOwnShelfPage.request(page: page, keyword: keyword, scope: fields["scope"])) else { throw APIError.invalidRequest }
             }
         case "/api/template/delete", "/api/template/updateLibraryStatus":
             guard descriptor.mutates, case .form(let fields) = descriptor.body,

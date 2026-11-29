@@ -55,9 +55,9 @@ public struct PlayStoryThoughtItem: Identifiable, Equatable, Sendable {
     }
 
     public var statusText: String {
-        if isDone { return "已应验" }
-        if needed > 0 { return "\(progress)/\(needed) 步" }
-        return "还没应验"
+        if isDone { return W8Text.t("已应验", "Came true") }
+        if needed > 0 { return W8Text.t("\(progress)/\(needed) 步", "\(progress)/\(needed) steps") }
+        return W8Text.t("还没应验", "Not yet")
     }
 }
 

@@ -114,8 +114,7 @@ struct RoamItemDetailView: View {
                 if selection.mayRemainOpen(in: eventScope), let eventDestination {
                     eventDestination(selection.destination)
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamEvent.stale")
+                    RouteUnavailableState(identifier: "roamEvent.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $routeTopicNavigation) { selection in
@@ -123,32 +122,28 @@ struct RoamItemDetailView: View {
                     // Reuse the existing full-topic factory, not the map-node ID.
                     eventDestination(.topic(selection.destination.topicID))
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamRouteTopic.stale")
+                    RouteUnavailableState(identifier: "roamRouteTopic.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $playerProfileNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope), let playerProfileDestination {
                     playerProfileDestination(selection.memberID)
                 } else {
-                    CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roamEvent.changed")
-                        .accessibilityIdentifier("roamPlayerProfile.stale")
+                    RouteUnavailableState(identifier: "roamPlayerProfile.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $featuredActivityNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope, snapshotID: merchantReadSnapshot), let eventDestination {
                     eventDestination(.activity(selection.target.activityID))
                 } else {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roamFeaturedActivity.stale")
+                    RouteUnavailableState(identifier: "roamFeaturedActivity.stale", title: Text("roamEvent.changed"))
                 }
             }
             .navigationDestination(item: $featuredCouponWalletNavigation) { selection in
                 if selection.mayRemainOpen(in: eventScope, snapshotID: merchantReadSnapshot), let couponWalletDestination {
                     couponWalletDestination()
                 } else {
-                    CYEmptyState(systemImage: "ticket", "roamEvent.changed")
-                        .accessibilityIdentifier("roamFeaturedCouponWallet.stale")
+                    RouteUnavailableState(identifier: "roamFeaturedCouponWallet.stale", title: Text("roamEvent.changed"))
                 }
             }
             .toolbar {

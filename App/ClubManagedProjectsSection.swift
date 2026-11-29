@@ -136,9 +136,9 @@ struct ClubManagedProjectPermissions: Equatable {
     @ViewBuilder private var content: some View {
         switch model.projectsState {
         case .idle, .loading:
-            // MP `cy-skeleton type="list" count="2"` → mp-states r3: the one loading pattern, a labelled ProgressView.
-            ProgressView { Text("club.projects.placeholder") }
-                .frame(maxWidth: .infinity)
+            // MP `cy-skeleton type="list" count="2"` → P42: the shared row skeleton with the same words.
+            CYSkeleton(variant: .row, label: "club.projects.placeholder")
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("club.projects.loading")
         case .failed:
             ContentUnavailableView {

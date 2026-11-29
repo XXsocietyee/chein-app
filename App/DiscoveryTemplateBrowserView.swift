@@ -345,8 +345,9 @@ struct DiscoveryTemplateBrowserView: View {
     }
 
     private var loadingRow: some View {
-        ProgressView { Text("discovery.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .card, label: "discovery.loading")
+            .accessibilityIdentifier("discovery.games.loading")
+            .listRowBackground(Color.clear)
     }
 
     /// R7-PC-A2-4: MP `openTopic` — a preview-only row says 暂未开放 instead of opening.

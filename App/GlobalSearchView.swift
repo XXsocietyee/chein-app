@@ -330,9 +330,11 @@ import SwiftUI
                                 }
                                 // 16:37 sweep: the capsule rendered as one tall narrow icon pill. Always icon + name on
                                 // one line at its natural width (the flow wraps whole capsules, never the name).
+                                // At accessibility sizes the capsules sit in a column, so a long name wraps inside
+                                // its capsule instead of running past the screen edge.
                                 .labelStyle(.titleAndIcon)
-                                .lineLimit(1)
-                                .fixedSize()
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: true)
                             }
                             .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)

@@ -7,6 +7,8 @@ import SwiftUI
     var onOpenGuideDestination: ((SocialGuideDestination) -> Void)? = nil
     /// W1-4: true when hosted as the Passport tab root (adds the actions + stamp grid, renames the title).
     var showsPassportOverview = false
+    /// mp-nav r3: the wallet ticket id the chein://ticket link names (the pass sheet leads with it).
+    var ticketPassFocusID: Int? = nil
     /// W3-6: a chein://ticket link asks for the ticket pass sheet; consumed (cleared) here.
     var presentsTicketPass: Binding<Bool>? = nil
     @EnvironmentObject private var session: AppSession
@@ -30,6 +32,8 @@ import SwiftUI
     @State private var settingsGuideHandoff = SettingsGuideHandoff()
     @State private var showsTickets=false
     @State private var showsTicketPass=false
+    /// Ticket the open pass sheet leads with (set by a chein://ticket link, cleared when the sheet closes).
+    @State private var ticketPassFocus: Int?
     @State private var showsPassportWallet=false
     @State private var showsPointsLedger=false
     @State private var showsPointsHelp=false
@@ -179,10 +183,11 @@ import SwiftUI
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             }
-            .cySheet(isPresented:$showsTicketPass, onDismiss: { if opensWalletAfterPass { opensWalletAfterPass = false; showsTickets = true } }) {
+            .cySheet(isPresented:$showsTicketPass, onDismiss: { ticketPassFocus = nil; if opensWalletAfterPass { opensWalletAfterPass = false; showsTickets = true } }) {
                 TicketPassSheet(reader: session.ticketWalletReader, onClose: { showsTicketPass = false },
                                 onOpenWallet: { opensWalletAfterPass = true; showsTicketPass = false },
-                                lifecycleCoordinator: session.orderLifecycleCoordinator, makeTeamCoordinator: { session.makeTeamCoordinator() })
+                                lifecycleCoordinator: session.orderLifecycleCoordinator, makeTeamCoordinator: { session.makeTeamCoordinator() },
+                                focusTicketID: ticketPassFocus)
                     .environment(\.ticketWalletPlayProvider, ticketPlayProvider)
                     .id(session.ticketWalletReader.scope)
                     .themeDomain(.player)
@@ -202,7 +207,7 @@ import SwiftUI
         .onDisappear { savedPostOwner.disappear(); savedTopicOwner.disappear(); logoutConfirmation = nil; confirmsLogout = false; presentation?.setSheet("passport", open: false) }
         .onChange(of: presentsTicketPass?.wrappedValue, initial: true) { _, requested in
             guard requested == true else { return }
-            showsTicketPass = true; presentsTicketPass?.wrappedValue = false
+            ticketPassFocus = ticketPassFocusID; showsTicketPass = true; presentsTicketPass?.wrappedValue = false
         }
         .onChange(of: confirmsLogout) { _, visible in if !visible { logoutConfirmation = nil } }
         // Cooperation covers the tabs: a replayed chein:// link waits until it closes (Settings is a push now).

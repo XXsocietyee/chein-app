@@ -97,4 +97,40 @@ final class K60JoinRequestContractTests: XCTestCase {
         } catch { XCTAssertEqual(error as? ChannelAuthorizationError, .invalidCatalog) }
         XCTAssertTrue(t.requests.isEmpty)
     }
+
+    private func catalog() throws -> ChannelCatalogEntry {
+        try ChannelCatalogEntry(channelID: 21, conversationID: 12, kind: .group,
+                                rules: try ChannelRulesCAS(publishedVersion: 3, pendingVersion: nil, expectedVersion: 3))
+    }
+
+    func testSubmitIsPostWithGuildKindIDRequestIDInviteMessageAndDecodesPending() async throws {
+        let t = Recorder()
+        t.reply = envelope(#"{"id":"31","status":0,"request_id":"k60-submit-01","join_state":"PENDING","invite_id":"4"}"#)
+        let value = try await client(t).submit(catalog: catalog(), kind: 1, spaceID: 12, inviteID: 4, message: "  周末一起夜跑  ", requestID: "k60-submit-01")
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(t.requests.count, 1)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/api/join-request/submit")
+        XCTAssertNil(request.url?.query)
+        let sent = try body(request)
+        XCTAssertEqual(Set(sent.keys), ["guild_kind", "guild_id", "request_id", "invite_id", "message"])
+        XCTAssertEqual(sent["guild_kind"] as? Int, 1)
+        XCTAssertEqual(sent["guild_id"] as? Int, 12)
+        XCTAssertEqual(sent["invite_id"] as? Int, 4)
+        XCTAssertEqual(sent["message"] as? String, "周末一起夜跑")
+        XCTAssertEqual(value["id"] as? String, "31")
+        XCTAssertEqual(value["status"] as? Int, 0)
+        XCTAssertEqual(value["join_state"] as? String, "PENDING")
+        XCTAssertEqual(value["request_id"] as? String, "k60-submit-01")
+    }
+
+    func testSubmitWithoutInviteOrMessageSendsOnlyKindIDRequestID() async throws {
+        let t = Recorder()
+        t.reply = envelope(#"{"id":"32","status":0,"request_id":"k60-submit-02"}"#)
+        _ = try await client(t).submit(catalog: catalog(), kind: 3, spaceID: 12, inviteID: nil, message: "   ", requestID: "k60-submit-02")
+        let request = try XCTUnwrap(t.requests.first)
+        let sent = try body(request)
+        XCTAssertEqual(Set(sent.keys), ["guild_kind", "guild_id", "request_id"])
+        XCTAssertEqual(sent["guild_kind"] as? Int, 3)
+    }
 }

@@ -50,7 +50,7 @@ import QuestifyCore
                         // MP rpc__row: rating first, then distance.
                         if rating != nil || ratingFailed {
                             Label {
-                                Text(verbatim: rating ?? "—").monospacedDigit()
+                                Text(verbatim: rating ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: rating)).monospacedDigit()
                             } icon: {
                                 Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar)
                             }
@@ -85,7 +85,7 @@ import QuestifyCore
                         } else if phase.error != nil {
                             Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
                         } else {
-                            ProgressView()
+                            CYColor.skeletonBase
                         }
                     }
                     .frame(maxWidth: .infinity)

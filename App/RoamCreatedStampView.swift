@@ -96,8 +96,7 @@ struct RoamCreatedStampReadOwner: Hashable {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 if !target.isCurrent(reader: album.reader) || lookup.phase == .unavailable {
-                    CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.createdStamp.changed")
-                        .accessibilityIdentifier("roam.createdStamp.changed")
+                    RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed"))
                 } else {
                     RoamExperienceNotice(offline: album.reader.isOfflineExample)
                     CYHeroHeader("roam.createdStamp.confirmed", subtitle: "roam.createdStamp.readNotice")

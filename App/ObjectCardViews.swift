@@ -69,9 +69,9 @@ extension EnvironmentValues {
             else {
                 Section {
                     if model.loading {
-                        // P10 / mp-states r3: the one loading pattern, the words on the ProgressView.
-                        ProgressView { Text("objectCards.loading") }
-                            .frame(maxWidth: .infinity)
+                        // k60 #44 (P42): the page's own card skeleton; the words are the VoiceOver label.
+                        CYSkeleton(variant: .card, label: "objectCards.loading")
+                            .accessibilityIdentifier("objectCards.loading").listRowBackground(Color.clear)
                     }
                     // mp-states r3 (MP object-cards wxml:27-29): denied and 藏品册无法打开 · 重试 as ContentUnavailableView.
                     if model.failed, model.access == .denied {

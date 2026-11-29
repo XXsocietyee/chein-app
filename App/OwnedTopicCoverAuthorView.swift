@@ -102,21 +102,21 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
         NavigationStack {
             Form {
                 Section {
-                    Text(text("ownedCover.scope","Choose a cover for a future reviewed release. Picking a photo stays local. Uploading and selecting are separate explicit actions; existing releases keep their original image."))
+                    Text(text("ownedCover.scope","Choose a cover for the next reviewed version. Your pick stays on this device until you upload it, and you confirm upload and use separately. Published versions keep their original image."))
                         .accessibilityIdentifier("ownedCover.scope")
                     if let current = flow.current {
-                        LabeledContent(text("ownedCover.topic","Saved topic"),value:String(current.topicID))
-                        LabeledContent(text("ownedCover.config","Current content revision"),value:String(current.configVersion))
-                        LabeledContent(text("ownedCover.selectionRevision","Current cover revision"),value:String(current.selectionVersion))
+                        LabeledContent(text("ownedCover.topic","Topic"),value:String(current.topicID))
+                        LabeledContent(text("ownedCover.config","Content version"),value:String(current.configVersion))
+                        LabeledContent(text("ownedCover.selectionRevision","Cover version"),value:String(current.selectionVersion))
                         if let asset = current.asset { assetFields(asset,prefix:"ownedCover.saved") }
-                        if current.selection == .stale { Text(text("ownedCover.stale","The saved cover selection belongs to an earlier content or ownership revision. Review an explicit replacement before applying it.")) }
-                        if current.availability == .unavailable { Text(text("ownedCover.savedUnavailable","The current cover bytes are unavailable. The saved selection has not been cleared.")) }
+                        if current.selection == .stale { Text(text("ownedCover.stale","The saved cover belongs to an earlier version. Confirm the cover again before using it.")) }
+                        if current.availability == .unavailable { Text(text("ownedCover.savedUnavailable","The current cover image isn't available. Your saved choice hasn't been cleared.")) }
                         if let asset = current.asset {
-                            CYPillButton(verbatim: text("ownedCover.readSaved","Read the saved cover image"), style: .secondary) { Task { await model.read(asset) } }
+                            CYPillButton(verbatim: text("ownedCover.readSaved","View the saved cover"), style: .secondary) { Task { await model.read(asset) } }
                                 .disabled(flow.isBusy).accessibilityIdentifier("ownedCover.readSaved").e1ActionRow()
                         }
                     }
-                    CYPillButton(verbatim: text("ownedCover.reload","Read current cover details"), style: .secondary) { Task { await model.loadCurrentDetails() } }
+                    CYPillButton(verbatim: text("ownedCover.reload","Refresh cover details"), style: .secondary) { Task { await model.loadCurrentDetails() } }
                         .disabled(!flow.canReadCurrentDetails).accessibilityIdentifier("ownedCover.reload").e1ActionRow()
                 }
                 if !mayChange() {
@@ -128,11 +128,11 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
                         .disabled(!flow.canPick).accessibilityIdentifier("ownedCover.choose").e1ActionRow()
                     if let local {
                         if let image = UIImage(data:local.image.jpeg) { Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).accessibilityLabel(Text("image.retained.preview")).accessibilityIdentifier("ownedCover.localPreview") }
-                        Text(text("ownedCover.localOnly","This preview uses only the selected, sanitized image on this device. It has not been uploaded."))
+                        Text(text("ownedCover.localOnly","This is a preview on this device. The image hasn't been uploaded yet."))
                             .accessibilityIdentifier("ownedCover.localOnly")
-                        CYPillButton(verbatim: text("ownedCover.upload","Upload this image for checks"), style: .secondary) { model.upload(local) }
+                        CYPillButton(verbatim: text("ownedCover.upload","Upload image"), style: .secondary) { model.upload(local) }
                             .disabled(!flow.canUpload(local)).accessibilityIdentifier("ownedCover.upload").e1ActionRow()
-                        CYPillButton(verbatim: text("ownedCover.cancelLocal","Cancel this local image"), style: .secondary) { model.cancelPicked(local) }
+                        CYPillButton(verbatim: text("ownedCover.cancelLocal","Don't use this image"), style: .secondary) { model.cancelPicked(local) }
                             .disabled(flow.isBusy).accessibilityIdentifier("ownedCover.cancelLocal").e1ActionRow()
                     }
                     if let count = saved?.unresolvedUploadCount, count > 0, !flow.hasUnstoredUploadReceipt {
@@ -141,53 +141,53 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
                     }
                     if flow.hasUnstoredUploadReceipt {
                         Text(text("ownedCover.receiptUnstored","The server returned an asset receipt, but this device could not save it. Keep this screen open and retry saving the receipt before selecting the cover."))
-                        CYPillButton(verbatim: text("ownedCover.saveReceipt","Save the received asset receipt"), style: .secondary) { model.persistReceipt() }
+                        CYPillButton(verbatim: text("ownedCover.saveReceipt","Save the upload result"), style: .secondary) { model.persistReceipt() }
                             .disabled(!flow.canPersistUploadReceipt).accessibilityIdentifier("ownedCover.saveReceipt").e1ActionRow()
                     }
                     if let asset = flow.uploadedAsset {
                         assetFields(asset,prefix:"ownedCover.uploaded")
-                        CYPillButton(verbatim: text("ownedCover.readUploaded","Read the checked uploaded image"), style: .secondary) { Task { await model.read(asset) } }
+                        CYPillButton(verbatim: text("ownedCover.readUploaded","View the uploaded image"), style: .secondary) { Task { await model.read(asset) } }
                             .disabled(flow.isBusy).accessibilityIdentifier("ownedCover.readUploaded").e1ActionRow()
                     }
                 }
                 if let image = model.image, let asset = model.renderedAsset, flow.isCurrent {
                     Section {
                         Image(uiImage:image).resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)).accessibilityLabel(Text("ownedCover.authorImage")).accessibilityIdentifier("ownedCover.serverPreview")
-                        Text(text("ownedCover.verifiedBytes","These bytes were read through this account's exact asset reference and matched its SHA-256. This does not approve or publish the topic."))
+                        Text(text("ownedCover.verifiedBytes","The image was uploaded and checked. This doesn't mean the topic has passed review or been published."))
                         if flow.current == nil {
                             if flow.hasUnstoredReceipt {
-                                Text(text("ownedCover.receiptBeforeCurrent","Save the received receipt on this device before reading current cover details."))
+                                Text(text("ownedCover.receiptBeforeCurrent","Save the upload result before refreshing the cover details."))
                                     .accessibilityIdentifier("ownedCover.receiptBeforeCurrent")
                             } else {
-                                Text(text("ownedCover.currentRequired","Read current cover details before reviewing this image. No content or ownership revision has been inferred."))
+                                Text(text("ownedCover.currentRequired","Refresh the cover details before confirming this image."))
                                     .accessibilityIdentifier("ownedCover.currentRequired")
                             }
-                            CYPillButton(verbatim: text("ownedCover.reload","Read current cover details"), style: .secondary) { Task { await model.loadCurrentDetails() } }
+                            CYPillButton(verbatim: text("ownedCover.reload","Refresh cover details"), style: .secondary) { Task { await model.loadCurrentDetails() } }
                                 .disabled(!flow.canReadCurrentDetails).accessibilityIdentifier("ownedCover.readForSelection").e1ActionRow()
                         }
-                        CYPillButton(verbatim: text("ownedCover.reviewSelection","Review this cover selection")) { model.review(asset) }
+                        CYPillButton(verbatim: text("ownedCover.reviewSelection","Confirm this cover")) { model.review(asset) }
                             .disabled(!flow.canReviewSelection(asset)).accessibilityIdentifier("ownedCover.reviewSelection").e1ActionRow()
                     }
                 }
                 if flow.hasUnstoredSelectionReceipt {
                     Section {
                         Text(text("ownedCover.selectionReceiptUnstored","The server confirmed this selection, but its receipt could not be saved on this device. Save that exact receipt before continuing to review."))
-                        CYPillButton(verbatim: text("ownedCover.saveSelectionReceipt","Save the received selection receipt"), style: .secondary) { model.persistSelectionReceipt() }
+                        CYPillButton(verbatim: text("ownedCover.saveSelectionReceipt","Save the cover choice"), style: .secondary) { model.persistSelectionReceipt() }
                             .disabled(!flow.canPersistSelectionReceipt).accessibilityIdentifier("ownedCover.saveSelectionReceipt").e1ActionRow()
                     }
                 } else if !flow.hasUnstoredReceipt, flow.hasUnknownSelection, let saved {
                     Section {
-                        Text(text("ownedCover.selectionUnknown","The cover selection is unconfirmed. Its original request is saved. A different current revision does not prove it failed."))
+                        Text(text("ownedCover.selectionUnknown","We haven't received the cover result yet. Your choice is saved. Check the result or try again."))
                             .accessibilityIdentifier("ownedCover.selectionUnknown")
-                        CYPillButton(verbatim: text("ownedCover.checkSelection","Check the original selection request"), style: .secondary) { model.check(saved) }
+                        CYPillButton(verbatim: text("ownedCover.checkSelection","Check the cover result"), style: .secondary) { model.check(saved) }
                             .disabled(flow.isBusy).accessibilityIdentifier("ownedCover.checkSelection").e1ActionRow()
-                        CYPillButton(verbatim: text("ownedCover.retrySelection","Retry exactly the original selection"), style: .secondary) { model.retry(saved) }
+                        CYPillButton(verbatim: text("ownedCover.retrySelection","Retry setting the cover"), style: .secondary) { model.retry(saved) }
                             .disabled(flow.isBusy || !mayChange()).accessibilityIdentifier("ownedCover.retrySelection").e1ActionRow()
                     }
                 }
                 if flow.isWorking { CYSkeletonBlock(height: 18).accessibilityLabel(Text("cy.state.loading")).accessibilityIdentifier("ownedCover.working") }
-                if case .failed = flow.state { Text(text("ownedCover.failed","The action could not be verified. Existing cover and submission records are retained.")) }
-                if flow.state == .unauthorized { Text(text("ownedCover.unauthorized","Sign in again before reading or changing the cover.")) }
+                if case .failed = flow.state { Text(text("ownedCover.failed","That didn't go through. Your current cover and submissions are kept.")) }
+                if flow.state == .unauthorized { Text(text("ownedCover.unauthorized","Sign in again to view or change the cover.")) }
             }
             .formStyle(.grouped).cyGroupedSurface().navigationTitle(Text(verbatim: text("ownedCover.title","Author cover"))).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement:.cancellationAction) {
@@ -208,13 +208,13 @@ extension RetainedNativeImagePicker: OwnedTopicCoverSelecting {}
     private func selectionConfirmation(_ captured:OwnedTopicCoverAuthorFlow.SelectionReview) -> some View {
         NavigationStack {
             Form {
-                Text(text("ownedCover.confirmScope","Apply exactly this asset to the captured topic, content revision and CONTENT ownership record. This changes the next review input, not existing releases."))
+                Text(text("ownedCover.confirmScope","This image becomes the cover for the next review. Published versions aren't affected."))
                 assetFields(captured.command.asset,prefix:"ownedCover.confirm")
-                LabeledContent(text("ownedCover.topic","Saved topic"),value:String(captured.command.topicID))
-                LabeledContent(text("ownedCover.contentSlot","Captured CONTENT ownership record"),value:String(captured.command.expectedContentSlotID))
-                LabeledContent(text("ownedCover.config","Current content revision"),value:String(captured.command.expectedConfigVersion))
-                LabeledContent(text("ownedCover.selectionRevision","Current cover revision"),value:String(captured.command.expectedSelectionVersion))
-                CYPillButton(verbatim: text("ownedCover.confirm","Apply this exact cover selection")) { model.confirm(captured) }
+                LabeledContent(text("ownedCover.topic","Topic"),value:String(captured.command.topicID))
+                LabeledContent(text("ownedCover.contentSlot","Cover record"),value:String(captured.command.expectedContentSlotID))
+                LabeledContent(text("ownedCover.config","Content version"),value:String(captured.command.expectedConfigVersion))
+                LabeledContent(text("ownedCover.selectionRevision","Cover version"),value:String(captured.command.expectedSelectionVersion))
+                CYPillButton(verbatim: text("ownedCover.confirm","Use this cover")) { model.confirm(captured) }
                     .accessibilityIdentifier("ownedCover.confirm").e1ActionRow()
             }
             .formStyle(.grouped).cyGroupedSurface().navigationTitle(Text(verbatim: text("ownedCover.confirmTitle","Confirm cover selection"))).navigationBarTitleDisplayMode(.inline)

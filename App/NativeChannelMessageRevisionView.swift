@@ -35,7 +35,7 @@ import SwiftUI
                 }
             }
             if loading {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             }
             if failed {
                 ContentUnavailableView {
