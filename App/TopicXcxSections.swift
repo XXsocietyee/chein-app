@@ -137,7 +137,7 @@ struct TopicXcxStatBar: View {
             switch cell {
             case .rating(let value, _): out.append(Tile(id: "rating", value: String(format: "%.1f", value), label: "topicXcx.stat.rating"))
             case .hours(let text): out.append(Tile(id: "hours", value: text, label: "topicXcx.stat.hours", unit: "topicXcx.stat.hoursUnit"))
-            case .open(let start, let end): out.append(Tile(id: "open", value: start + "-" + end, label: "topicXcx.stat.open"))
+            case .open(let start, let end): out.append(Tile(id: "open", value: start + "\u{2013}" + end, label: "topicXcx.stat.open"))
             case .mileage(let text): out.append(Tile(id: "mileage", value: text, label: "topicXcx.stat.mileage", unit: "topicXcx.stat.mileageUnit"))
             case .merchants(let count): out.append(Tile(id: "merchants", value: String(count), label: "topicXcx.stat.merchants"))
             }

@@ -187,7 +187,11 @@ import Combine
                     .accessibilityLabel("templateHotspots.canvas").accessibilityIdentifier("creator.hotspots.canvas")
             } else if phase.error != nil {
                 Text("templateHotspots.loadFailed").onAppear { editor.imageFailed(request) }
+<<<<<<< HEAD
             } else { CYSkeleton(variant: .card, label: "templateHotspots.loading").frame(minHeight: 200) }
+=======
+            } else { CYSkeleton(variant: .card, label: "templateHotspots.loading").frame(maxWidth: .infinity, minHeight: 200).accessibilityIdentifier("creator.hotspots.loading") }
+>>>>>>> origin/ui/combined-r7
         }
     }
 }

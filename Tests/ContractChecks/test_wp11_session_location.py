@@ -32,9 +32,9 @@ class WP11SessionLocationContracts(unittest.TestCase):
     def test_own_d07a_zh_and_en_purpose_strings_describe_session_background_and_no_sharing(self):
         catalog = self.read('Resources/InfoPlist.xcstrings')
         self.assertIn('keeps recording in the background', catalog)
-        self.assertIn('never shared with other players', catalog)
+        self.assertIn('only if you turn on nearby sharing during a roam', catalog)
         self.assertIn('锁屏后仍会记录轨迹', catalog)
-        self.assertIn('不会把你的位置分享给其他玩家', catalog)
+        self.assertIn('只有在漫游中你开启附近可见后', catalog)
 
     def test_own_d07bc_play_and_roam_hold_the_tracker(self):
         play = self.read('App/PlayExperienceView.swift')
@@ -82,11 +82,13 @@ class WP11SessionLocationContracts(unittest.TestCase):
 
     def test_own_opt042b_countdown_does_not_tick_from_the_device_clock(self):
         screen = self.read('App/PlayKitScreen.swift')
-        self.assertIn('Text(verbatim: "—")', screen)
+        # mp-journey r3: the static dash became a "Timed challenge" line (MP play-stage timer bar); still no device-clock tick.
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', screen)
         self.assertNotIn('TimelineView(.periodic(from: .now, by: 1))', screen)
         advanced = self.read('App/PlayAdvancedView.swift')
         # a11y-dt r3 run 63: the static "—" now also carries a spoken "Unknown" label; still no device-clock tick.
-        self.assertIn('LabeledContent("playx.advanced.remaining") { Text(verbatim: "—").accessibilityLabel(', advanced)
+        self.assertIn('Label("playkit.timedRound", systemImage: "timer")', advanced)
+        self.assertNotIn('remainingSeconds(nowMilliseconds: Int64(Date()', advanced)
         self.assertNotIn('timeIntervalSince1970 * 1000', advanced)
         window = self.read('Core/NativeTimeWindowContract.swift')
         self.assertIn('nextOpenAt.timeIntervalSince1970 - serverNow.timeIntervalSince1970', window)

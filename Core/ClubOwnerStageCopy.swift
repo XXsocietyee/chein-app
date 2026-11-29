@@ -9,34 +9,34 @@ public enum ClubOwnerStage: String, Equatable, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .publish: return "发布主题"
-        case .invite: return "邀请商家"
-        case .pending: return "查看邀请进度"
-        case .accepted: return "管理项目"
-        case .executionAccepted: return "活动运营"
-        case .coopInvite: return "查看合作邀约"
-        case .review: return "主题审核中"
-        case .run: return "开一场"
-        case .recruit: return "去招商"
-        case .price: return "确认终价"
-        case .saleReview: return "开售审核中"
-        case .contract: return "发邀约"
-        case .loading: return "读取管理进度…"
-        case .error: return "重试管理进度"
-        case .admin: return "带好眼下这一场"
+        case .publish: return W8Text.t("发布主题", "Publish a topic")
+        case .invite: return W8Text.t("邀请商家", "Invite merchants")
+        case .pending: return W8Text.t("查看邀请进度", "Check invite status")
+        case .accepted: return W8Text.t("管理项目", "Manage projects")
+        case .executionAccepted: return W8Text.t("活动运营", "Event operations")
+        case .coopInvite: return W8Text.t("查看合作邀约", "Review partner invites")
+        case .review: return W8Text.t("主题审核中", "Topic in review")
+        case .run: return W8Text.t("开一场", "Start a session")
+        case .recruit: return W8Text.t("去招商", "Find merchant partners")
+        case .price: return W8Text.t("确认终价", "Confirm final price")
+        case .saleReview: return W8Text.t("开售审核中", "Sales launch in review")
+        case .contract: return W8Text.t("发邀约", "Send invites")
+        case .loading: return W8Text.t("读取管理进度…", "Loading progress…")
+        case .error: return W8Text.t("重试管理进度", "Retry loading progress")
+        case .admin: return W8Text.t("带好眼下这一场", "Run the session at hand")
         }
     }
 
     public var hint: String {
         switch self {
-        case .publish: return "先发布一个俱乐部项目"
-        case .invite: return "选择一个项目，开始对接商家"
-        case .pending: return "邀请已发出，等待商家回应"
-        case .accepted: return "商家已接受，进入项目主办视图"
-        case .executionAccepted: return "已承接项目，可查看全部项目的场次运营"
-        case .loading: return "正在确认项目与邀请状态"
-        case .error: return "暂时无法确认当前阶段"
-        case .admin: return "管理员：成员与现场执行"
+        case .publish: return W8Text.t("先发布一个俱乐部项目", "Publish a club project first")
+        case .invite: return W8Text.t("选择一个项目，开始对接商家", "Pick a project to start working with merchants")
+        case .pending: return W8Text.t("邀请已发出，等待商家回应", "Invite sent. Waiting for the merchant to reply.")
+        case .accepted: return W8Text.t("商家已接受，进入项目主办视图", "The merchant accepted. Open the project to host it.")
+        case .executionAccepted: return W8Text.t("已承接项目，可查看全部项目的场次运营", "Project accepted. You can run sessions for all projects.")
+        case .loading: return W8Text.t("正在确认项目与邀请状态", "Checking your projects and invites")
+        case .error: return W8Text.t("暂时无法确认当前阶段", "Couldn’t check your progress right now")
+        case .admin: return W8Text.t("管理员：成员与现场执行", "Admin: members and on-site work")
         case .coopInvite, .review, .run, .recruit, .price, .saleReview, .contract: return ""
         }
     }
@@ -179,10 +179,10 @@ public enum ClubOwnerStageMachine {
         var shown = stage
         if stage == .accepted, execution { shown = .executionAccepted }
         var hint: String? = nil
-        if stage == .coopInvite { hint = "有 \(receivedPending) 条合作邀约待确认" }
+        if stage == .coopInvite { hint = (receivedPending == 1 ? W8Text.t("有 1 条合作邀约待确认", "1 partner invite to review") : W8Text.t("有 \(receivedPending) 条合作邀约待确认", "\(receivedPending) partner invites to review")) }
         if (stage == .recruit || stage == .price || stage == .saleReview), let stageTopic { hint = stageTopic.name }
         if stage == .contract, let stageTopic {
-            hint = stageTopic.uncontractedStations.joined(separator: "、") + " 还没有合作单，不能开售"
+            hint = W8Text.t(stageTopic.uncontractedStations.joined(separator: "、") + " 还没有合作单，不能开售", "No partner deal yet for " + stageTopic.uncontractedStations.joined(separator: ", ") + ", so sales can’t open")
         }
         return resolution(shown, hint: hint)
     }

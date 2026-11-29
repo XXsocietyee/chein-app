@@ -36,9 +36,10 @@ enum NativeFreeExploreBundleState: Equatable {
     @ViewBuilder private var content: some View {
         switch state {
         case .loading:
-            // mp-states r3: the one loading pattern, a labelled ProgressView.
-            ProgressView { Text("cy.state.loading") }
-                .frame(maxWidth: .infinity)
+            // mp-journey r3 (k60-states row 254, P42): the page skeleton with the loading words.
+            CYSkeleton(variant: .detail, label: "cy.state.loading")
+                .padding(.horizontal)
+                .frame(maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("freeBundle.topicCatalog.loading")
         case .signedOut:
             ContentUnavailableView {
@@ -120,13 +121,20 @@ enum NativeFreeExploreBundleState: Equatable {
         .listStyle(.insetGrouped)
     }
 
+    /// MP `voucherView.merchantName || '合作商家'`: an unnamed store reads as a partner store, never a bare dash.
+    private func storeName(_ raw: String?) -> Text {
+        let name = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if name.isEmpty { return Text("nativeR2.freeExplore.bundle.store.unnamed") }
+        return Text(verbatim: name)
+    }
+
     private func storeRow(_ store: FreeExploreLaunchCatalog.Item.Store) -> some View {
         LabeledContent {
             Text(LocalizedStringKey(store.available ? "nativeR2.freeExplore.bundle.store.available" : "freeBundle.catalog.storeClosed"))
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: store.merchantName ?? "—")
+                    storeName(store.merchantName)
                     if let end = store.validEnd, !end.isEmpty {
                         Text(verbatim: appLocalized("nativeR2.freeExplore.bundle.validEnd", locale: locale) + " " + LocaleDisplay.civil(end, locale: locale))
                             .font(.footnote)

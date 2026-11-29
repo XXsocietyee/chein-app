@@ -243,7 +243,9 @@ import SwiftUI
                         Button {
                             Task { await submit(proof) }
                         } label: {
-                            Label("bank.withdrawal.confirmSubmit", systemImage: "paperplane.fill").fontWeight(.semibold)
+                            CYBusyLabel(busy: busy) {
+                                Label("bank.withdrawal.confirmSubmit", systemImage: "paperplane.fill").fontWeight(.semibold)
+                            }
                         }
                         .disabled(busy)
                         .accessibilityIdentifier("bank.withdrawal.confirmSubmit")
@@ -271,21 +273,24 @@ import SwiftUI
                         Button {
                             Task { await prepare() }
                         } label: {
-                            Label("bank.withdrawal.prepare", systemImage: "lock").fontWeight(.semibold)
+                            CYBusyLabel(busy: busy) {
+                                Label("bank.withdrawal.prepare", systemImage: "lock").fontWeight(.semibold)
+                            }
                         }
                         .disabled(!available || busy || review == nil)
                         .accessibilityIdentifier("bank.withdrawal.prepare")
                         .accessibilityLabel(Text("bank.withdrawal.prepare"))
                     }
                 }
-                if busy {
-                    Section {
-                        ProgressView { Text("wallet.loading") }
-                            .frame(maxWidth: .infinity)
-                    }
-                }
                 if let issue {
-                    Section { issueLine(issue, identified: false) }
+                    Section {
+                        issueLine(issue, identified: false)
+                        if canRetryPrepare {
+                            Button("action.retry") { Task { await prepare() } }
+                                .disabled(busy)
+                                .accessibilityIdentifier("bankWithdrawal.retry")
+                        }
+                    }
                 }
             }
             .navigationTitle(Text("bank.withdrawal.checkDetails"))
@@ -334,6 +339,11 @@ import SwiftUI
             if let adapter { review = try adapter.review(draft) }
             showReview = true
         } catch { issue = errorKey(error) }
+    }
+    /// k60 #214: a failed 准备提现 can be tried again in place; after a submit or reject failure the review is gone,
+    /// so the player starts over from the form instead.
+    private var canRetryPrepare: Bool {
+        proof == nil && review != nil && available && adapter?.hasUnresolvedOutcome != true
     }
     private func prepare() async {
         guard let adapter, let review, !busy else { return }

@@ -33,10 +33,28 @@ struct TopicBrowserView: View {
                     Toggle("topic.recommended", isOn: $recommend)
                 }
                 if !reader.isConfigured { TopicIssueView(issue: .notConfigured) }
+<<<<<<< HEAD
                 else if loadedKey != key { CYSkeleton(variant: .feedCard, label: "topic.loading").listRowBackground(Color.clear) }
+=======
+                else if loadedKey != key { CYSkeleton(variant: .card, label: "topic.loading").accessibilityIdentifier("topic.loading").listRowBackground(Color.clear) }
+>>>>>>> origin/ui/combined-r7
                 else {
                     if let issue { TopicIssueView(issue: issue) { Task { await load(reset: pagination.rows.isEmpty) } } }
-                    if pagination.rows.isEmpty && !loading && issue == nil { ContentUnavailableView { Label("topic.empty", systemImage: "map") }.accessibilityIdentifier("topic.empty").listRowBackground(Color.clear) }
+                    if pagination.rows.isEmpty && !loading && issue == nil {
+                        // k60-states 174: the empty list keeps one action. A filtered list clears its filters; otherwise reload.
+                        ContentUnavailableView {
+                            Label("topic.empty", systemImage: "map")
+                        } actions: {
+                            if recommend || !keyword.isEmpty {
+                                CYStateActionButton(style: .primary, action: { recommend = false; keyword = "" }) { Text("discovery.clearFilters") }
+                                    .accessibilityIdentifier("topic.empty.clearFilters")
+                            } else {
+                                CYStateActionButton(style: .secondary, action: { Task { await load(reset: true) } }) { Text("action.reload") }
+                                    .accessibilityIdentifier("topic.empty.reload")
+                            }
+                        }
+                        .accessibilityIdentifier("topic.empty").listRowBackground(Color.clear)
+                    }
                     ForEach(pagination.rows) { item in
                         NavigationLink {
                             TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination)

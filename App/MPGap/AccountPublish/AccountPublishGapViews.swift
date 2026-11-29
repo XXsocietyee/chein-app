@@ -217,8 +217,8 @@ public struct TeamDetailGapApplicantsSection: View {
         Section {
             switch state {
             case .loading:
-                ProgressView { Text("fixr8.team.applicants.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "fixr8.team.applicants.loading")
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("team.applicants.loading")
             case .error(let msg):
                 ContentUnavailableView {

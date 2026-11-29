@@ -10,9 +10,9 @@ import SwiftUI
             #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--uitesting-roam-experience") {
                 RoamOfficialTasksFixtureDestination(roamReader: roamReader)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
             #else
-            CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed")
+            RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed"))
             #endif
         } else { SessionRoamOfficialTasksDestination(roamReader: roamReader) }
     }
@@ -25,7 +25,7 @@ import SwiftUI
             RoamOfficialTasksView(roamReader: roamReader, reader: session.officialEventReader,
                                   actions: session.officialActionCoordinator)
                 .id(session.sessionRevision)
-        } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+        } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
     }
 }
 /// Foreground visit admission only; the original Core model owns the two-list snapshot.
@@ -154,7 +154,7 @@ import SwiftUI
                 if model.mayRemainOpen(selection) {
                     RoamOfficialTaskDetail.make(eventID: selection.eventID, reader: reader,
                                                 actions: actions, onLogin: onLogin, onOpenRoam: onOpenRoam)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+                } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
             }
             .accessibilityIdentifier("roam.tasks.browser")
             .privacySensitive()

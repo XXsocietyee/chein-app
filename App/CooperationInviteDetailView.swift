@@ -314,31 +314,30 @@ import UIKit
     let peerReader: (any CoopFlowReading)?
     let inviteID: Int
     let direction: CooperationDirection
-    @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phase = Phase.loading
     private enum Phase { case loading, done, failed }
     var body: some View {
         Group {
             if direction == .sent {
-                Text(verbatim: locale.pick("发起方查看不算已读", "Opening your own invite does not mark it read"))
+                Text("coop.readReceipt.sent")
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("cooperation.detail.read.sent")
             } else {
                 switch phase {
                 case .loading:
-                    Text(verbatim: locale.pick("正在标记已读", "Marking as read")).font(.footnote).foregroundStyle(.secondary)
+                    Text("coop.readReceipt.marking").font(.footnote).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("cooperation.detail.read.loading")
                 case .done:
-                    Label { Text(verbatim: locale.pick("已读", "Read")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                    Label { Text("coop.readReceipt.done") } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("cooperation.detail.read.done")
                 case .failed:
                     VStack(alignment: .leading, spacing: dynamicTypeSize.isAccessibilitySize ? CYSpacing.sm : CYSpacing.xs) {
-                        Text(verbatim: locale.pick("已读没有记下，请重试", "The read receipt did not stick. Try again."))
+                        Text("coop.readReceipt.failed")
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button { Task { await mark() } } label: { Text(verbatim: locale.pick("重试", "Try again")) }
+                        Button { Task { await mark() } } label: { Text("action.retry") }
                             .buttonStyle(.bordered)
                     }.accessibilityIdentifier("cooperation.detail.read.failed")
                 }

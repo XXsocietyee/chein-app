@@ -91,6 +91,16 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
     private let scenario: ClubFixtureScenario
     /// mp-club r3 (19:50 sweep): design fixtures show club data in the UI language; UI tests keep the English pins.
     var designCopy = false
+    /// App Store screenshots (`--appstore-screenshot`) show believable clubs; UI tests keep the pinned fixture names.
+    private static let showcase = AppStoreScreenshotHarness.mountedFixtureID(arguments: ProcessInfo.processInfo.arguments) != nil
+    private func showcaseName(_ id: Int) -> String? {
+        guard Self.showcase else { return nil }
+        switch id {
+        case 81: return dc("Bund Night Walkers", "外滩夜行社")
+        case 82: return dc("Old Lanes Photo Club", "老弄堂摄影社")
+        default: return nil
+        }
+    }
     private func dc(_ en: String, _ zh: String) -> String {
         designCopy && Locale.preferredLanguages.first?.hasPrefix("zh") == true ? zh : en
     }
@@ -254,9 +264,11 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
         let owned = id == 81 && !alternateAccount && [.owner, .retry, .missingMembers, .customerOwner, .customerDenied, .customerInvalidHistory].contains(scenario)
         let joined = id == 81 && !alternateAccount && (owned || [.member, .customerAdministrator].contains(scenario))
         return [
-            "id": id, "name": alternateAccount ? "Second account fixture club \(id)" : dc("Fixture club \(id)", "示例俱乐部 \(id)"),
+            "id": id, "name": alternateAccount ? "Second account fixture club \(id)" : showcaseName(id) ?? dc("Fixture club \(id)", "示例俱乐部 \(id)"),
             "description": dc("Offline sample club description.", "离线示例俱乐部简介。"), "style": dc("City walks", "城市漫步"),
-            "city": dc("Fixture city", "示例城市"), "leaderName": dc("Fixture creator", "示例主理人"), "clubType": dc("Fixture type", "示例类型"),
+            "city": Self.showcase ? dc("Shanghai", "上海") : dc("Fixture city", "示例城市"),
+            "leaderName": dc("Fixture creator", "示例主理人"),
+            "clubType": Self.showcase ? dc("Walking club", "徒步俱乐部") : dc("Fixture type", "示例类型"),
             "memberCount": 3, "isOwner": owned, "isJoined": joined,
             "viewerIsAdmin": id == 81 && [.administrator, .customerAdministrator].contains(scenario) && !alternateAccount,
             "activityPrefs": "walking,photography", "myJoinStatus": joined ? 1 : 2,

@@ -104,7 +104,9 @@ import SwiftUI
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("playx.advanced.summary")
                     if state.deadlineAt != nil {
-                        LabeledContent("playx.advanced.remaining") { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+                        Label("playkit.timedRound", systemImage: "timer")
+                            .cyText(.label).foregroundStyle(CYColor.textSecondary)
+                            .accessibilityIdentifier("playx.advanced.timedRound")
                     }
                     if state.readyForBase {
                         CYPillButton("playx.advanced.continue") {

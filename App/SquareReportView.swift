@@ -45,7 +45,10 @@ extension EnvironmentValues {
                 LabeledContent(target.type == "CONTENT" ? "social.targetPost" : "social.targetComment", value: String(target.id))
                 Text("squareReport.noRemoval").font(.subheadline).foregroundStyle(.secondary)
             }
-            if busy { CYLoadingState(messageIdentifier: "squareReport.loading").listRowBackground(Color.clear) }
+            if busy, snapshot == nil, receipt == nil {
+                CYSkeleton(variant: .formSection, label: "accountCollection.loading")
+                    .accessibilityIdentifier("squareReport.loading").listRowBackground(Color.clear)
+            }
             if let message { Text(LocalizedStringKey(message)).accessibilityIdentifier("squareReport.message") }
             if let receipt { receiptSection(receipt) }
             else if locked {
@@ -179,8 +182,12 @@ extension EnvironmentValues {
                     LabeledContent("squareReport.policyVersion", value: item.snapshot.policy.version)
                     Section("squareReport.description") { Text(verbatim: item.description).textSelection(.enabled) }
                     if context?.coordinator.service.writesEnabled != true { Text("squareReport.boundary") }
-                    Button(context?.coordinator.service.synthetic == true ? "social.simulate" : "social.submit") {
+                    Button {
                         actionTask = Task { await submit(item) }
+                    } label: {
+                        CYBusyLabel(busy: busy) {
+                            Text(LocalizedStringKey(context?.coordinator.service.synthetic == true ? "social.simulate" : "social.submit"))
+                        }
                     }.disabled(busy || context?.coordinator.service.writesEnabled != true)
                         .accessibilityIdentifier("squareReport.confirm")
                 }.navigationTitle("social.review").navigationBarTitleDisplayMode(.inline)
@@ -224,7 +231,9 @@ extension EnvironmentValues {
                 .accessibilityIdentifier("squareReport.stage")
             if let summary = value.decisionSummary { Text(verbatim: summary) }
             Text("squareReport.noRemoval")
-            Button("squareReport.refresh") { actionTask = Task { await refresh(value) } }
+            Button { actionTask = Task { await refresh(value) } } label: {
+                CYBusyLabel(busy: busy) { Text("squareReport.refresh") }
+            }
                 .disabled(busy).accessibilityIdentifier("squareReport.refresh")
         }
     }

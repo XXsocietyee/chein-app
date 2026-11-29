@@ -195,7 +195,14 @@ import QuestifyCore
             case .idle, .loading: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             case .failed(let failure): CreatorStudioIssueView(failure: failure) { Task { await model.reloadTickets() } }
             case .loaded:
-                if model.tickets.isEmpty { ContentUnavailableView("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver") }
+                if model.tickets.isEmpty {
+                    ContentUnavailableView {
+                        Label("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver")
+                    } actions: {
+                        CYStateActionButton(style: .secondary, action: { Task { await model.reloadTickets() } }) { Text("action.reload") }
+                            .accessibilityIdentifier("creatorStudio.tickets.empty.reload")
+                    }
+                }
                 ForEach(model.tickets) { ticket in
                     NavigationLink { CreatorTicketDetailView(model: model, ticketID: ticket.ticketId) } label: {
                         VStack(alignment: .leading, spacing: 4) {

@@ -11,6 +11,8 @@ public enum CYSkeletonVariant: Sendable, Hashable {
     case formSection
     case detail
     case ticket
+    /// k60-states r3 F12: a chat / message thread (incoming bubbles with an avatar, outgoing bubbles on the trailing side).
+    case conversation
 }
 
 /// k60-states r3 (P42): loading is the page's own skeleton, never a spinner, logo or lone icon. Each variant draws
@@ -75,6 +77,29 @@ struct CYSkeletonShapes: View {
                 line(.subheadline, "Placeholder detail line text here")
                 line(.body, "Placeholder body text that fills the line")
                 line(.body, "Placeholder body text")
+            }
+        case .conversation:
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                ForEach(0..<4, id: \.self) { index in bubbleLine(outgoing: index % 2 == 1) }
+            }
+        }
+    }
+
+    private func bubbleLine(outgoing: Bool) -> some View {
+        HStack(alignment: .bottom, spacing: CYSpacing.sm) {
+            if outgoing {
+                Spacer(minLength: avatar)
+            } else {
+                Circle()
+                    .fill(Color(uiColor: .tertiarySystemFill))
+                    .frame(width: avatar, height: avatar)
+            }
+            line(.body, outgoing ? "Placeholder reply" : "Placeholder message text")
+                .padding(.horizontal, CYSpacing.md)
+                .padding(.vertical, CYSpacing.sm)
+                .background(Color(uiColor: .secondarySystemFill), in: RoundedRectangle(cornerRadius: CYRadius.bubble, style: .continuous))
+            if !outgoing {
+                Spacer(minLength: avatar)
             }
         }
     }

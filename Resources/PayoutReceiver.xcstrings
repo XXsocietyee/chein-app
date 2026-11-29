@@ -1656,7 +1656,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment is not open in this release; only a free sign-up can be submitted."
+            "value": "Payments aren’t available yet. You can register for free events only."
           }
         },
         "zh-Hans": {

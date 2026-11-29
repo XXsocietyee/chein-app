@@ -8,6 +8,8 @@ import SwiftUI
     /// 11-28 continue 56 (P30, MP pull-down only): the host's pull to refresh bumps this; there is no refresh row.
     var refreshTrigger: Int = 0
     @State private var model = ProfileSelfMedalsController()
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var context: ProfileSelfMedalsContext? {
         .capture(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent())
     }
@@ -18,13 +20,7 @@ import SwiftUI
                     if model.context != context { ProgressView("social.loading") }
                     else {
                         if model.isLoading { ProgressView("social.loading") }
-                        if let issue = model.issue {
-                            Text(LocalizedStringKey(issue == .signIn ? "social.signIn" : "profile.selfMedals.failed"))
-                                .accessibilityIdentifier("profile.selfMedals.issue")
-                            if model.medals != nil { Text("profile.selfMedals.retained").cyText(.meta) }
-                            Button("action.retry") { Task { await load() } }.disabled(model.isLoading)
-                                .accessibilityIdentifier("profile.selfMedals.retry")
-                        }
+                        if let issue = model.issue { issueRows(signedOut: issue == .signIn) }
                         if let medals = model.medals {
                             // Design pass me (P1): the medal count is the one number here: label small above,
                             // value large and monospaced; it rolls when a refresh brings a new medal.
@@ -68,6 +64,30 @@ import SwiftUI
             Task { await load() }
         }
     }
+    /// mp-states r3 (MP global require-login · 登录; cy-error · 重试): a guest gets 登录, never a retry that reads
+    /// the same signed-out answer again; a failed read keeps 重试. One row pattern: glyph label + one system button.
+    @ViewBuilder private func issueRows(signedOut: Bool) -> some View {
+        Label {
+            Text(LocalizedStringKey(signedOut ? "social.signIn" : "profile.selfMedals.failed"))
+                .accessibilityIdentifier("profile.selfMedals.issue")
+        } icon: {
+            Image(systemName: signedOut ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle")
+                .foregroundStyle(.secondary)
+        }
+        if model.medals != nil { Text("profile.selfMedals.retained").cyText(.meta) }
+        if signedOut {
+            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("profile.selfMedals.signIn")
+            }
+        } else {
+            Button("action.retry") { Task { await load() } }
+                .buttonStyle(.bordered)
+                .disabled(model.isLoading)
+                .accessibilityIdentifier("profile.selfMedals.retry")
+        }
+    }
     private func load() async {
         await model.load(memberID: memberID, accountReader: accountReader, profileReader: profileReader, isCurrent: isCurrent)
     }
@@ -87,7 +107,11 @@ import SwiftUI
         Group {
             if scopedReader.identity == context.owner, scopedReader.isConfigured {
                 ObjectBadgeWallView(reader: scopedReader)
-            } else { Text("social.changed") }
+            } else {
+                // mp-states r3: a wall link opened after the account changed is a state, not a bare line.
+                ContentUnavailableView("social.changed", systemImage: "arrow.uturn.backward.circle")
+                    .accessibilityIdentifier("profile.selfMedals.wall.changed")
+            }
         }
     }
 }

@@ -606,5 +606,13 @@
   "searchMap.place.details": {
     "en": "View details",
     "zh-Hans": "查看详情"
+  },
+  "searchMap.clearFilters": {
+    "en": "Clear filters",
+    "zh-Hans": "清除筛选"
+  },
+  "searchMap.filteredEmpty": {
+    "en": "Nothing here matches your filters. Clear them to see everything in this area.",
+    "zh-Hans": "当前筛选条件下没有结果，清除筛选后可查看这一带的全部内容。"
   }
 }

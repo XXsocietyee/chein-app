@@ -19,7 +19,11 @@ import SwiftUI
         Form {
           if navigation.isCurrentPackageVisit(route) {
             switch browser.phase {
+<<<<<<< HEAD
             case .idle, .loading: CYSkeleton(variant: .formSection, labelText: packageText("loading")).accessibilityIdentifier("workshopOwned.package.loading").listRowBackground(Color.clear)
+=======
+            case .idle, .loading: CYSkeleton(variant: .detail, labelText: packageText("loading")).accessibilityIdentifier("workshopOwned.package.loading").listRowBackground(Color.clear)
+>>>>>>> origin/ui/combined-r7
             case .unavailable: packageText("unavailable").fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("workshopOwned.package.unavailable")
             case .failed, .invalidated:
                 packageText(browser.issue == .staleSession ? "sessionChanged" : "error").fixedSize(horizontal: false, vertical: true)
