@@ -94,7 +94,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier(accessibilityPrefix + ".openSettings")
                     }
-                }
+                }.controlSize(.large)
             } else if requiresSignIn && !reader.clubIdentity.isSignedIn {
                 issueView(ClubLoadIssue(ClubReadFailure.unauthorized(message: nil)))
             } else if issueIdentity == reader.clubIdentity, let issue {
@@ -132,7 +132,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 Button("action.back") { dismiss() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(accessibilityPrefix + ".back")
-            }
+            }.controlSize(.large)
         } else {
             defaultIssueView(issue)
         }
@@ -167,7 +167,7 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(actionID)
             }
-        }
+        }.controlSize(.large)
     }
     private var isMembersPage: Bool { accessibilityPrefix == "club.members" }
     private func membersTitleKey(_ issue: ClubLoadIssue) -> String {

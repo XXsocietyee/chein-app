@@ -706,7 +706,7 @@ struct ClubGovernanceReadView: View {
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }
+                }.controlSize(.large)
             } else if operation == .nodeAnswer, let failure, failure != .forbidden, failure != .signedOut {
                 // CLB-topic-story-03: 答案没取到 + 重试, with the server reason when it sent one.
                 ContentUnavailableView {
@@ -723,7 +723,7 @@ struct ClubGovernanceReadView: View {
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.gov.refresh")
                     }
-                }
+                }.controlSize(.large)
             } else if case .checkin = operation, let failure, failure != .signedOut {
                 // Round 4 (CLB-checkin-detail-03): a failed read clears the snapshot, so the MP full-page states
                 // (核销记录不可见 / the server sentence + 返回 / 核销凭证加载失败 + 重新加载) are drawn here, not the generic block.
@@ -2615,7 +2615,7 @@ struct ClubGovernanceEventView: View {
                     Button("action.retry") { Task { await reload() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.refresh")
-                }
+                }.controlSize(.large)
                     .disabled(loading)
             } else if let presentation {
                 Picker("club.story.sections", selection: $tab) {

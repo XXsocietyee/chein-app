@@ -57,7 +57,7 @@ import SwiftUI
                     } actions: {
                         Button("d7.deliveryLog.retry") { performRead { await $0.rereadPage() } }
                             .disabled(!model.canRead || readTask != nil)
-                    }
+                    }.controlSize(.large)
                 }
             } else if model?.state == .idle {
                 CYLoadingState()

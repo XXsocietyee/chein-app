@@ -68,7 +68,7 @@ struct OfficialIssueView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(copy.backIdentifier)
             }
-        }
+        }.controlSize(.large)
     }
     private var symbol: String {
         switch issue {

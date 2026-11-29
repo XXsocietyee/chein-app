@@ -1,3 +1,4 @@
+import MapKit
 import SwiftUI
 
 // Mini-program subpackageRoam parity pieces (history RunCard, session footprint card, shared
@@ -256,8 +257,8 @@ struct RoamShareLinkDormantNotice: View {
                                  action: { Task { await load() } })
                         .accessibilityIdentifier("roamSub.w208.shared.error")
                 case .gone?:
+                    // MP session `gone`: 这条足迹已不再公开 + 去漫游看看, no sub line.
                     CYEmptyState(systemImage: "eye.slash", "roamSub.w208.shared.goneTitle",
-                                 detail: "roamSub.w208.shared.goneHint",
                                  actionTitle: onOpenRoam == nil ? nil : "roamSub.w208.shared.goRoam",
                                  action: onOpenRoam)
                         .accessibilityIdentifier("roamSub.w208.shared.gone")
@@ -274,29 +275,116 @@ struct RoamShareLinkDormantNotice: View {
             .task(id: token) { await load() }
         .cyDomainScreen(.player)
     }
+    /// K50 `subpackageRoam/session` shared mode renders `scene-roam-session` with the snapshot, in MP order:
+    /// date under 本次漫游 → 本次路线 card (route map, or 这次没有记录到轨迹) → 总距离 / 时长 / 探店 / 到达 / 探索度
+    /// → 解锁奖励 (or its empty line) → 点亮地点 (or its empty line). No share CTA on a friend's snapshot.
     private func snapshotCard(_ snapshot: RoamShareSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(verbatim: snapshot.routeName).cyText(.sheetTitle).accessibilityAddTraits(.isHeader).accessibilityIdentifier("roamSub.w208.shared.routeName")
-            Text("roamSub.w208.session.completeFact")
-            HStack(spacing: 4) {
-                Text(Date(timeIntervalSince1970: Double(snapshot.ts) / 1000), format: .dateTime.month().day().weekday(.abbreviated))
-                Text(verbatim: "· " + snapshot.time)
-            }.foregroundStyle(.secondary).accessibilityElement(children: .combine)
-            HStack(spacing: 20) {
-                metric(snapshot.distance.map { String(format: "%.1f", LocaleDisplay.roadNumber(kilometers: $0, locale: locale)) } ?? "—", Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roamSub.w208.history.km")))
-                metric(snapshot.explorePct.map { "\(Int($0))%" } ?? "--%", Text("roamSub.w208.share.explore"))
-                metric(snapshot.shops.map(String.init) ?? "—", Text("roamSub.w208.share.lit"))
+        let recordedAt = Date(timeIntervalSince1970: Double(snapshot.ts) / 1000)
+        let medals = [snapshot.medal, snapshot.shopMedalName].filter { !$0.isEmpty }
+        return VStack(alignment: .leading, spacing: 20) {
+            Text(recordedAt, format: .dateTime.month().day().weekday(.abbreviated))
+                .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("roamSub.w208.shared.date")
+            RoamExperienceCard {
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("roamSub.w208.session.routeEyebrow").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer(minLength: 8)
+                        Text(recordedAt, format: .dateTime.month().day().weekday(.abbreviated))
+                            .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                    Text(verbatim: snapshot.routeName).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                        .accessibilityIdentifier("roamSub.w208.shared.routeName")
+                    snapshotRouteMap(snapshot)
+                }
             }
-            if snapshot.track.count < 2 { Text("roamSub.w208.shared.noTrack").cyText(.meta).foregroundStyle(.secondary) }
+            VStack(spacing: 0) {
+                statRow("roam.experience.distance") {
+                    if let distance = snapshot.distance {
+                        Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1)))
+                            + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km"))
+                    } else { Text(verbatim: "—") }
+                }
+                statRow("roam.experience.duration") { Text(verbatim: snapshot.time) }
+                statRow("roam.experience.shops") {
+                    if let shops = snapshot.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—") }
+                }
+                statRow("roam.session.arrived") { Text("roam.session.arrivedValue \(Self.footprintCount(snapshot))") }
+                statRow("roam.experience.explorePct") { Text(verbatim: snapshot.explorePct.map { "\(Int($0))%" } ?? "—") }
+            }.monospacedDigit()
+            Text("roam.experience.rewards").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+            if medals.isEmpty {
+                Text("roam.experience.rewardsEmpty").foregroundStyle(CYColor.textSecondary)
+            }
+            ForEach(Array(medals.enumerated()), id: \.offset) { _, medal in
+                HStack(spacing: CYSpacing.md) {
+                    Image(systemName: "star.fill").font(.title3).foregroundStyle(CYColor.brand)
+                        .frame(width: 32).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: medal).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                        Text("roamSub.w208.session.medalCategory").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+                .frame(minHeight: 44, alignment: .leading)
+                .accessibilityElement(children: .combine)
+            }
+            Text("roam.experience.recordedPlaces").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+            if snapshot.pois.isEmpty {
+                Text("roam.experience.recordedPlacesEmpty").foregroundStyle(CYColor.textSecondary)
+            }
             ForEach(Array(snapshot.pois.enumerated()), id: \.offset) { _, place in
-                Label { Text(verbatim: place.name) } icon: { Image(systemName: place.cat == "merchant" ? "storefront" : "mappin") }
+                HStack(spacing: CYSpacing.md) {
+                    Image(systemName: place.cat == "merchant" ? "storefront" : (place.cat == "park" ? "leaf" : "mappin"))
+                        .font(.title3).foregroundStyle(.secondary)
+                        .frame(width: 32).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: place.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+                        if place.catLabel.isEmpty { Text("roamSub.w208.share.lit").cyText(.caption).foregroundStyle(CYColor.textSecondary) }
+                        else { Text(verbatim: place.catLabel).cyText(.caption).foregroundStyle(CYColor.textSecondary) }
+                    }
+                }
+                .accessibilityElement(children: .combine)
             }
-            Text("roamSub.w208.share.brand").cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
         }.accessibilityElement(children: .contain).accessibilityIdentifier("roamSub.w208.shared.card")
     }
-    private func metric(_ value: String, _ label: Text) -> some View {
-        VStack(alignment: .leading) { Text(verbatim: value).cyText(.cardTitle, monospacedDigit: true); label.cyText(.caption).foregroundStyle(.secondary) }
+    @ViewBuilder private func snapshotRouteMap(_ snapshot: RoamShareSnapshot) -> some View {
+        let line = snapshot.track.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lng) }
+        if line.count >= 2, let region = RoamRouteThumbView.region(fitting: line) {
+            Map(initialPosition: .region(region), interactionModes: []) {
+                MapPolyline(coordinates: line).stroke(CYColor.brand, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+            }
+            .mapStyle(.standard(pointsOfInterest: .excludingAll))
+            .allowsHitTesting(false)
+            .frame(height: 180)
+            .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text("roam.experience.routeSketch"))
+        } else {
+            Text("roamSub.w208.shared.noTrack").cyText(.meta).foregroundStyle(.secondary)
+                .accessibilityIdentifier("roamSub.w208.shared.noTrack")
+        }
+    }
+    /// MP `footprintCount`: unique reached places (by name and position).
+    static func footprintCount(_ snapshot: RoamShareSnapshot) -> Int {
+        var seen = Set<String>()
+        for place in snapshot.pois {
+            let clean = place.name.trimmingCharacters(in: .whitespacesAndNewlines)
+            seen.insert("\(clean):\(place.lat ?? 0):\(place.lng ?? 0)")
+        }
+        return seen.count
+    }
+    private func statRow(_ label: LocalizedStringKey, @ViewBuilder value: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(label).cyText(.body).foregroundStyle(CYColor.textSecondary)
+                Spacer(minLength: CYSpacing.md)
+                value().cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
+            }
+            .frame(minHeight: 52)
             .accessibilityElement(children: .combine)
+            Divider().overlay(CYColor.borderSubtle)
+        }
     }
     private func load() async {
         generation += 1; let ticket = generation

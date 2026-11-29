@@ -179,7 +179,7 @@ struct OfficialOrganizerConsoleView: View {
                 } actions: {
                     Button { dismissConsole() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                     .accessibilityIdentifier("official.organizer.denied")
             case .error:
                 ContentUnavailableView {
@@ -189,7 +189,7 @@ struct OfficialOrganizerConsoleView: View {
                 } actions: {
                     Button { Task { await model.load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                     .accessibilityIdentifier("official.organizer.error")
             case .ready: content
             }

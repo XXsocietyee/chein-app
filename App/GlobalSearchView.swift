@@ -486,7 +486,7 @@ import SwiftUI
                     Button("searchMap.refreshResults") { Task { await search() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("searchMap.refreshResults")
-                }
+                }.controlSize(.large)
             }
             ForEach(visible) { row in
                 NavigationLink { destination(row.destination) } label: { SearchMapCard(row: row, offline: reader.isOfflineExample) }

@@ -144,7 +144,7 @@ struct VideoBountyView: View {
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
-                }
+                }.controlSize(.large)
                 .listRowBackground(Color.clear)
             } else {
                 if let campaign { form(campaign) }

@@ -146,7 +146,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
             Button(action: retry) { memberScoreText("score.mine.retry") }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("score.mine.retry")
-        }
+        }.controlSize(.large)
     }
 
     /// Same split as the mini program: open stays in 处理中, accepted and rejected are 已有结论.

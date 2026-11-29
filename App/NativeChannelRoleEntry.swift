@@ -190,7 +190,7 @@ import SwiftUI
                     Label("d7.channelRoles.loadFailed",systemImage:"person.badge.key")
                 } actions: {
                     Button("d7.channelRoles.tryAgain") { Task { await open() } }
-                }
+                }.controlSize(.large)
             }
         }
         .nativeChannelFlowPage()

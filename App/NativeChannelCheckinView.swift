@@ -66,7 +66,7 @@ import SwiftUI
                             Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                                 .buttonStyle(.bordered)
                                 .disabled(!flow.service.canRead || flow.review != nil)
-                        }
+                        }.controlSize(.large)
                     }
                 }
                 if flow.service.canRank {

@@ -114,7 +114,7 @@ struct PassMembershipView: View {
                 } actions: {
                     Button("action.retry", action: onRetry)
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("membership.error")
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "tray")
@@ -460,7 +460,7 @@ struct PassLibraryView: View {
                     Button("action.retry") { onLoad(kind) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("passLibrary.retry")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("passLibrary.error")
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "key")

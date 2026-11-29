@@ -39,7 +39,7 @@ struct ClubOpsFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.failure.retry")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 }

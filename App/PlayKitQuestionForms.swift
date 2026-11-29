@@ -146,7 +146,7 @@ extension PlayKitScreen {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                     } actions: {
                         Button("playkit.imageRetry") { childReset = UUID() }
-                    }
+                    }.controlSize(.large)
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.hidden.scenePending", loading: true) }
             }

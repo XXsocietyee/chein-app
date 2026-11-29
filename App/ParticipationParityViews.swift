@@ -49,7 +49,8 @@ struct ParticipationDetailHeader: View {
                     .accessibilityAddTraits(.isHeader)
                     TimelineView(.periodic(from: Date(), by: 60)) { clock in
                         ParticipationScheduleBadge(presentation: ProfileParticipationSchedule(
-                            start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date))
+                            start: record.order.ownerStartDate, end: record.order.ownerEndDate).presentation(now: clock.date),
+                                                   isTopic: record.isTopic)
                     }
                 }
                 (typeSize.isAccessibilitySize
@@ -70,9 +71,11 @@ struct ParticipationDetailHeader: View {
 
 struct ParticipationScheduleBadge: View {
     let presentation: ProfileParticipationSchedule.Presentation
+    /// MP `calculateTimeStatus(..., isTopic ? '路线' : '活动')`: the countdown names the route or the activity.
+    var isTopic = true
     var body: some View {
         if let days = presentation.reminderDays {
-            Text("playerJourney.parity.countdown \(days)").cyText(.meta, weight: .semibold).foregroundStyle(CYColor.warningText)
+            countdown(days: days).cyText(.meta, weight: .semibold).foregroundStyle(CYColor.warningText)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("playerJourney.countdown")
         } else if let range = presentation.range {
@@ -81,19 +84,32 @@ struct ParticipationScheduleBadge: View {
                 .accessibilityIdentifier("playerJourney.dateRange")
         }
     }
+    /// K50 mycanyuinfo: under 24 hours before the start the MP counts hours, not the calendar-day difference.
+    private func countdown(days: Int) -> Text {
+        if let hours = presentation.reminderHours {
+            return isTopic ? Text("playerJourney.parity.countdownHours \(hours)")
+                : Text("playerJourney.parity.countdownHours.activity \(hours)")
+        }
+        return isTopic ? Text("playerJourney.parity.countdown \(days)")
+            : Text("playerJourney.parity.countdown.activity \(days)")
+    }
 }
 
 struct ParticipationIssueView: View {
     let issue: ParticipationLoadIssue
     let retry: () -> Void
+    /// K50 mycanyuinfo: MP `missing-param` 链接已失效 · 返回. Nil keeps 重试 (a root with nothing to go back to).
+    var back: (() -> Void)? = nil
     var body: some View {
         let kind: CYStateKind = {
             switch issue.kind {
             case .notConfigured: return .offline
-            case .signIn: return .generic
+            case .signIn, .gone: return .generic
             case .failed: return .failure
             }
         }()
+        var primary: (title: LocalizedStringKey, action: () -> Void) = (title: "action.retry", action: retry)
+        if issue.kind == .gone, let back { primary = (title: "playerJourney.parity.detail.goneBack", action: back) }
         let detail: Text? = issue.kind == .failed
             ? (issue.serverMessage.map { Text(verbatim: $0) } ?? Text(LocalizedStringKey(issue.fallbackKey)))
             : (issue.kind == .notConfigured ? Text(LocalizedStringKey(issue.fallbackKey)) : nil)
@@ -101,7 +117,7 @@ struct ParticipationIssueView: View {
             kind: kind,
             title: Text(LocalizedStringKey(issue.titleKey)),
             detail: detail,
-            primary: ("action.retry", retry)
+            primary: primary
         )
         .accessibilityIdentifier("playerJourney.issue")
     }

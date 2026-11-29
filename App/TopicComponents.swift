@@ -64,7 +64,10 @@ struct TopicTotalStops: View {
     var body: some View {
         LabeledContent("topic.totalStops") {
             if let count { Text(verbatim: String(count)).accessibilityIdentifier(identifier) }
-            else if let unknownMark { Text(verbatim: unknownMark).accessibilityIdentifier(identifier) }
+            // a11y-dt r3: VoiceOver says the unknown copy, not "dash".
+            else if let unknownMark {
+                Text(verbatim: unknownMark).accessibilityLabel(Text("topic.countUnknown")).accessibilityIdentifier(identifier)
+            }
             else { Text("topic.countUnknown").accessibilityIdentifier(identifier) }
         }
     }

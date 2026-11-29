@@ -86,7 +86,7 @@ struct ChannelRedeemSheet: View {
             } actions: {
                 Button("action.retry") { Task { await redeem() } }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
         case .pending:
             Text("channelRedeem.pending")
         case .signedOut:

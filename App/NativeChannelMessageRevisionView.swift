@@ -44,7 +44,7 @@ import SwiftUI
                     Button("messaging.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("ncm47.revisions.retry")
-                }
+                }.controlSize(.large)
                 .disabled(retryBlocked)
             }
         }

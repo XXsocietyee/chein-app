@@ -133,7 +133,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("profile.complaint.signIn")
                             }
-                        }
+                        }.controlSize(.large)
                     }
                 }
                 if let topics = model.topics {

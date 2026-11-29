@@ -100,7 +100,7 @@ import QuestifyCore
                     } actions: {
                         Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orderCenter.issue")

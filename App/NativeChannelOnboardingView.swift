@@ -19,7 +19,7 @@ import SwiftUI
                     Button("d7.channelOnboarding.skip") { welcomeVisit.wrappedValue = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(!parentRouteIsActive() || !channels.isCurrent)
-                }
+                }.controlSize(.large)
             }
         }
         .task { reopen() }

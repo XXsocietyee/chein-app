@@ -75,7 +75,7 @@ private enum ObjectBadgeWallColumns {
                         Button("action.retry") { partialReloadToken += 1 }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("profile.badges.partial.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("profile.badges.partial")
                     .listRowBackground(palette.bgElevated)
                 }

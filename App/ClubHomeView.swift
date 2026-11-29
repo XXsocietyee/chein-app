@@ -215,7 +215,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                     Button("action.retry") { Task { await loadLocality() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.home.locality.retry")
-                }
+                }.controlSize(.large)
             }
         case .ready:
             EmptyView()

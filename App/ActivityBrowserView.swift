@@ -35,7 +35,7 @@ private struct ActivityListDestination: Hashable { let id: Int }
                         } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activity.list.retry")
-                    }
+                    }.controlSize(.large)
                 } else if model.items.isEmpty {
                     ContentUnavailableView {
                         Label { Text("activity.empty").accessibilityIdentifier("activity.list.empty") } icon: { Image(systemName: "map") }

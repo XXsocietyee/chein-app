@@ -314,7 +314,7 @@ import UIKit
             } actions: {
                 Button("action.cancel", action: cancel)
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("profile.avatar.crop.failed")
         }
     }

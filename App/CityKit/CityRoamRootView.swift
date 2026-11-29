@@ -549,7 +549,7 @@ struct CityEmptyLine: View {
                     Text(verbatim: actionTitle)
                 }
                 .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityElement(children: .contain)
         } else {
             ContentUnavailableView {

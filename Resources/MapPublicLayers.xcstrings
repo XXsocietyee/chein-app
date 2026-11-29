@@ -41,7 +41,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Some layers failed; current cursor and loaded items are retained."
+            "value" : "Some map layers didn't load. What's already on the map stays."
           }
         },
         "zh-Hans" : {

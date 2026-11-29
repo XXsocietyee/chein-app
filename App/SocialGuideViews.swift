@@ -82,7 +82,7 @@ import SwiftUI
                     Label("mp.common.linkExpired", systemImage: "info.circle")
                 } actions: {
                     Button("roamSub.w208.voucher.back") { dismiss() }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
             else {
                 // mp-states r3 (MP scene-how-to-play-detail wxml:10): a failed read is 玩法说明加载失败 · 重试.
@@ -119,7 +119,7 @@ import SwiftUI
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.removed), systemImage: "doc")
                         } actions: {
                             Button("guideXcx.backToList") { dismiss() }.buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
                     case .empty(.incompleteLink):
                         // mp-states r3 (MP cy-empty kind="missing-param" 链接已失效 · cta 返回).
@@ -127,7 +127,7 @@ import SwiftUI
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.incompleteLink), systemImage: "link")
                         } actions: {
                             Button("action.back") { dismiss() }.buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "")
                     case .unknown:
                         ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")

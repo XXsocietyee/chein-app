@@ -191,16 +191,18 @@ import UIKit
                     if let eta = station["resumeEta"].text { LabeledContent("playx.player.resumeETA") { Text(verbatim: eta) } }
                     if let count = station["pendingVerificationCount"].integer { LabeledContent("playx.director.pendingCount") { Text(verbatim: String(count)) } }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.teams") {
             ForEach(Array(projection.teams.enumerated()), id: \.offset) { _, team in
                 VStack(alignment: .leading) {
                     Text(verbatim: team["name"].text ?? team["teamName"].text ?? "—").cyText(.cardTitle)
-                    if let completed = team["completedNodes"].integer, let total = team["totalNodes"].integer { Text(verbatim: "\(completed) / \(total)") }
+                    if let completed = team["completedNodes"].integer, let total = team["totalNodes"].integer { Text(verbatim: "\(completed) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(completed) \(total)")) }
                     if let stuck = team["blockedReason"].text ?? team["issue"].text { Text(verbatim: stuck) }
                     if let event = team["recentEvent"]["action"].text { Text(verbatim: event).cyText(.meta) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.roles") {
@@ -219,6 +221,7 @@ import UIKit
                     if let status = broadcast["receiptStatus"].text ?? broadcast["status"].text { Text(verbatim: status).cyText(.meta) }
                     if let count = broadcast["recipientCount"].integer { LabeledContent("playx.director.recipients") { Text(verbatim: String(count)) } }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
         Section("playx.director.submissions") {
@@ -229,6 +232,7 @@ import UIKit
                     if let status = submission["status"].text { Text(verbatim: status) }
                     if let reason = submission["decisionReason"].text { Text(verbatim: reason) }
                 }
+                .accessibilityElement(children: .combine)
             }
         }
     }

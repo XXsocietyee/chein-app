@@ -113,7 +113,7 @@ struct MemberReportProgressTimeView: View {
                     } actions: {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("report.progress.error")
                 }
             } else if session.account == nil {
@@ -124,7 +124,7 @@ struct MemberReportProgressTimeView: View {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("report.progress.signIn.action")
-                }
+                }.controlSize(.large)
             } else {
                 // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
                 ContentUnavailableView {

@@ -89,7 +89,7 @@ import SwiftUI
                     Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("social.incompleteLink.backHome")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("social.incompleteLink")
             }
             else {

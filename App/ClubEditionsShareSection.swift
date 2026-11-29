@@ -30,7 +30,7 @@ import SwiftUI
                         Label("club.editions.loadFailed", systemImage: "exclamationmark.triangle")
                     } actions: {
                         Button("action.reload") { Task { await load(force: true) } }
-                    }
+                    }.controlSize(.large)
                 case let .ready(rows):
                     if rows.isEmpty {
                         ClubEditionEmptyReasonView(clubID: clubID, reload: { Task { await load(force: true) } })
