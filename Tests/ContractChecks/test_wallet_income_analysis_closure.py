@@ -46,6 +46,8 @@ class WalletIncomeAnalysisClosureContracts(unittest.TestCase):
   reads=set(re.findall(r'readText\("([^"]+)"',s))|{'interrupted','changed','unverified'}
   # Read-mechanics notes are intentionally not user copy any more (see the view's `an-seg` comment): they remain in the tables unrendered.
   keys|={'excluded','noPayout','received'}; reads|={'progress','scope'}
+  # k60 #29 (P42): the page loader is CYSkeleton(.merchantMetric, label: "wallet.loading"), which reads the default table; 'loading' stays in this table unrendered.
+  keys|={'loading'}
   for table,prefix,names in [('WalletIncomeAnalysis','wallet.analysis.',keys),('WalletIncomeAnalysisRead','wallet.analysis.read.',reads)]:
    catalog=json.loads(self.src('Resources/'+table+'.xcstrings'))['strings']
    self.assertEqual(set(catalog),{prefix+k for k in names})
