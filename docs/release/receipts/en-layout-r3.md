@@ -531,6 +531,13 @@ Merged `origin/ui/combined-r7` (6498c4026, clean). Sweep index still build 67785
 |---|---|---|---|---|
 | 166 | `pages/play` check review sheet (MP order unchanged) → `App/PlayJourneyContentViews.swift:241` (`journey.reroll.cost`) | The reroll confirmation read "Rerolling uses one luck point.." (double period) | en → "Rerolling uses one luck point." (catalog + `docs/square-journey-chat/packets/native-journey-checks-new/docs/localizations.json`, read by `tools/check_journey_content.py`). Pin `Tests/AppUITests/JourneyContentFlowTests.swift:27` follows; its row hash in `tools/current_ci_manifest.json` updated. zh unchanged. Rest of the scan clean: the lowercase-start values are mid-sentence fragments or field placeholders; `guideXcx.heroEmphasis` "ready when you're" is cut, but `SocialGuideXcxHero` is not mounted anywhere (MP `infomation.wxml` dropped the hero line), so left → For other lanes | Done |
 
+### Run 52 (11-29)
+Merged `origin/ui/combined-r7` (438272234, clean; brings mp-publish-b creator copy, club join celebration). Sweep index still build beb1e5567 (00:14Z): the 00:30 findings are mp-club / mp-states; none for en-layout. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the ~15 keys new or changed in this merge (blind-taste option editor, opening slips, coop refreshing line): read well except below.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 167 | `pages/publish/fabu` mini-game config, 留言 / 填资料 / 拍照验证 (MP order unchanged) → `Core/TemplateCreatorSchema.swift:146,160` (`creator.mp.note.maxLength`, `creator.mp.profile.maxLength`, `creator.mp.photoCheck.maxTries`) | The merge regenerated `mp-r3-publish-b.json` and put row 165 back to "Most characters"; the same zh 最多几个字 read "Max characters" on the profile question; "Tries limit (1–10)" is not idiomatic | en → "Character limit" for both 最多几个字 keys, "Attempt limit (1–10)" (catalog + `docs/port/strings/mp-r3-publish-b.json`; no test pins the English). mp-publish-b: please keep these values when you regenerate the fragment. zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
