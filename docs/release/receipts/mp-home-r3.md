@@ -863,7 +863,16 @@ On `origin/mp/r3-home` (continue 81) with `origin/ui/combined-r7` merged (clean;
 
 On `origin/mp/r3-home` (continue 82) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows.
 
+## Round 3 continue (84) — topic 组队 card vs MP `buildTeams`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` 组队 (`index.wxml:286-298`, `topic-motion.js buildTeams`, `index.js openTeamLobby`) → `App/TopicTeamsCard.swift`, `Core/NearbyTeamContracts.swift` `NearbyTeam` | P0 wrong data: `/api/team/nearby` sends faces as the comma string `memberAvatarsJoined` (MP `subpackageRoam/utils/map-team.js:80`, L05-146), but `NearbyTeam` read only a `memberAvatars` array, so every team showed one face (roam nearby list too). The row's sub line had only the place; the MP shows `M/D HH:mm · 地点`. The lobby scope was the topic name; the MP passes `主题 · M月D日 HH:mm 场`. | **Fixed** — `NearbyTeam` reads `memberAvatarsJoined` first (trimmed, empties dropped, max 3), the array stays the fallback, and keeps `startDate` (`NearbyServerTime`, absent stays absent). Card sub line = start time (China time, locale format) · place, either part optional; lobby scope = `topic.teams.scope` "%1$@ · %2$@ 场" / "%1$@ · %2$@ session" when the team has a start time, else the topic name. Test `NearbyTeamJoinedFacesTests` (csv faces capped at 3, array fallback, startDate kept / absent). |
+
+On `origin/mp/r3-home` (continue 83) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; k60-states `→ home` rows all closed. Picked the topic sub-views with no receipt row (`TopicTeamsCard` first). Level B (Crafted).
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 84): topic 组队 card rows show up to three faces and "12/5 19:30 · 地点" (en "12/5, 7:30 PM · Place"); the lobby title carries the session time (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 83): topic contact sheet with a failing save shows the red footer and stays open (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
