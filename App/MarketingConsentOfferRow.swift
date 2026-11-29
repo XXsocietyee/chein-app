@@ -7,7 +7,7 @@ import SwiftUI
 @MainActor struct MarketingConsentOfferRow: View {
     let ownerMemberID: Int?
     let makeService: @MainActor () -> PlayerContentRound4Service?
-    private enum Save: Equatable { case idle, saving, saved, failed(String) }
+    private enum Save: Equatable { case idle, saving, saved, failed(String), sessionExpired }
     @State private var offer: MarketingConsentOffer?
     @State private var optedIn = false
     @State private var save = Save.idle
@@ -38,6 +38,11 @@ import SwiftUI
                         Button("marketingConsent.retry") { submit(offer) }
                             .accessibilityIdentifier("marketingConsent.retry")
                     }
+                case .sessionExpired:
+                    // k60-states #507: a refused token can't succeed on retry, so no 重试 here; the player signs in again.
+                    Label("marketingConsent.sessionExpired", systemImage: "person.crop.circle.badge.exclamationmark")
+                        .font(.footnote).foregroundStyle(CYColor.warningText)
+                        .accessibilityIdentifier("marketingConsent.sessionExpired")
                 case .idle:
                     EmptyView()
                 }
@@ -53,7 +58,7 @@ import SwiftUI
 
     private func submit(_ offer: MarketingConsentOffer) {
         guard let service = makeService() else {
-            save = .failed(appLocalized("marketingConsent.failed", locale: locale)); return
+            save = .sessionExpired; return
         }
         let id = requestID ?? MarketingConsentOffer.newRequestID()
         requestID = id
@@ -69,7 +74,9 @@ import SwiftUI
                 save = .failed(message.flatMap { $0.isEmpty ? nil : $0 } ?? appLocalized("marketingConsent.failed", locale: locale))
             case .retryable(let message):
                 save = .failed(message)
-            case .unauthorized, .unknown:
+            case .unauthorized:
+                save = .sessionExpired
+            case .unknown:
                 save = .failed(appLocalized("marketingConsent.networkFailed", locale: locale))
             }
         }
