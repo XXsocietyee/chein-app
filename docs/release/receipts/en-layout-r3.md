@@ -782,6 +782,21 @@ Pin updated: `Tests/ContractChecks/test_w2_11_play_template.py:55` compares the 
 
 Left (seen, not changed this run): `square.xcx.countPill` only shows for ≥ 2 photos (`Core/SquareXcxPresentation.swift:111`); `discovery.locations` is unused. Multi-argument candidates for the next run: `club.calendar.day` ("1 activities"), `official.summary.search` ("1 results"), `ticketWallet.party.share` / `ticketPass.party` / `profile.order.party.counts` ("1 adults"), `widget.community.inline.short` ("1 posts"), `roam.share.square.copy*` ("lit up 1 shops"), `r1club.quota.*` ("created 1 clubs").
 
+<<<<<<< HEAD
+=======
+### Run 77 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Worked the run-76b multi-argument count-string candidates (`add_i18n_r2_substitutions.py` skips them because a tool / test / docs file spells the key).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 224 | Ticket wallet / pass sheet / order detail party line (`subpackagePass` 票夹, `pages/member` 订单) → `App/TicketWalletDetailView.swift:50`, `TicketWalletView.swift:536`, `TicketPassSheet.swift:327`, `ProfileOrderSourceDetailSections.swift:274` | "1 adults and 1 children share this pass", "Shared by 1 adults and 0 children", "1 adults, 1 children" | en substitutions `%#@adults@` / `%#@children@` (adult/adults, child/children) on `ticketWallet.party.share`, `ticketPass.party`, `profile.order.party.counts` (catalog + `docs/port/strings/fix-r9-member.json`) | Done |
+| 225 | `pages/activity/list` search summary → `App/OfficialEventsBrowserView.swift:111`, `RoamOfficialTasksView.swift:140`; community widget → `LiveActivityWidget/QuestBoardWidgets.swift:764` | "“walk” · 1 results"; "2 unread · 1 posts" | en substitutions `%#@results@` / `%#@posts@` (catalog, widget catalog, `i18n-r2-strings-widget.json`); spec `docs/release/ui-strings-pages-activity-list-index.json` en carries the new template (its test compares the `stringUnit` value) | Done |
+| 226 | Roam share to Square (MP `_shareCopy`) → `App/RoamHistoryShareView.swift:356`; club creation quota → `App/ClubTabParityViews.swift:114-119` | "lit up 1 shops"; "You have created 1 clubs, the most allowed." Both call sites run `String(format:)`, which drops a plural substitution | Reworded without a counted noun: "%1$@ · Shops lit up: %2$ld · …", "Clubs you created: %ld. That is the most allowed." / "… You can create %ld more." / "… The limit is %ld, so you cannot create another one for now." (catalog + `i18n-r2-locale.json`; `tools/build_design_r1_localizations.py` regenerated `DesignR1Club.xcstrings`); zh unchanged | Done |
+
+Left: `club.calendar.day %@ %lld` ("1 activities") is not used (the calendar cell reads `club.calendar.dayCount`, already plural).
+
+>>>>>>> origin/ui/combined-r7
 ## Not done
 
 | Item | Why |
