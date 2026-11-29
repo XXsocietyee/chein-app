@@ -349406,6 +349406,40 @@
         }
       }
     },
+    "roam.placeNote.copyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy source link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制资料链接"
+          }
+        }
+      }
+    },
+    "roam.placeNote.openHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the source page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开资料原文"
+          }
+        }
+      }
+    },
     "roam.placeNote.copied": {
       "extractionState": "manual",
       "localizations": {

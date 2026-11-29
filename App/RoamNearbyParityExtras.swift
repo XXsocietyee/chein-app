@@ -257,25 +257,44 @@ struct RoamPlaceExtrasSection: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .top, spacing: CYSpacing.md) {
                     ForEach(extras.quotes) { quote in
-                        Button {
-                            LocalPasteboard.copy(quote.url)
-                            copiedNotice = c.t("已复制原文链接", "Source link copied")
-                        } label: {
-                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                Text(verbatim: appQuoted(quote.text, locale: locale)).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary).lineLimit(4)
-                                Text(verbatim: "\(quote.sourceLabel) · " + c.t("复制原文链接", "Copy source link")).cyText(.caption).foregroundStyle(CYColor.textSecondary)
-                            }
-                            .frame(width: quoteCardWidth, alignment: .leading)
-                            .padding(CYSpacing.md)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(Text(verbatim: c.t("复制原文链接：", "Copy source link: ") + quote.sourceLabel))
+                        quoteCard(quote)
                     }
                 }
             }
         }
         .accessibilityIdentifier("roam.place.quotes")
+    }
+
+    /// MP `onPoiQuote` copies the link because a mini program cannot open other sites; the app opens the
+    /// cited page (quotes are https only) and keeps "copy link" in the context menu.
+    @ViewBuilder
+    private func quoteCard(_ quote: RoamPlaceQuote) -> some View {
+        let card = VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: appQuoted(quote.text, locale: locale)).cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+            Text(verbatim: "\(quote.sourceLabel) · " + c.t("查看原文", "Read source")).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+        }
+        .frame(width: quoteCardWidth, alignment: .leading)
+        .padding(CYSpacing.md)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+        if let url = URL(string: quote.url) {
+            Link(destination: url) { card }
+                .buttonStyle(.plain)
+                .contextMenu {
+                    Button {
+                        LocalPasteboard.copy(quote.url)
+                        copiedNotice = c.t("已复制原文链接", "Source link copied")
+                    } label: {
+                        Label(c.t("复制原文链接", "Copy source link"), systemImage: "doc.on.doc")
+                    }
+                }
+                .accessibilityLabel(Text(verbatim: c.t("查看原文：", "Read source: ") + quote.sourceLabel))
+                .accessibilityAction(named: Text(verbatim: c.t("复制原文链接", "Copy source link"))) {
+                    LocalPasteboard.copy(quote.url)
+                    copiedNotice = c.t("已复制原文链接", "Source link copied")
+                }
+        } else {
+            card
+        }
     }
 
     private var reviews: some View {

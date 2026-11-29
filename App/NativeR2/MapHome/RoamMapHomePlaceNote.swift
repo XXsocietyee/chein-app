@@ -42,7 +42,8 @@ struct RoamPlaceNote: Equatable {
 }
 
 /// MP entry-place sheet / pace card (pages/roam/index.wxml:57-63, 397-402): the reason quote, then a folded
-/// 资料来源 row whose 来源 N links copy the URL (MP `copyEntrySource`). Native: `DisclosureGroup` for 展开 / 收起.
+/// 资料来源 row whose 来源 N links copy the URL (MP `copyEntrySource`). Native: `DisclosureGroup` for 展开 / 收起;
+/// 来源 N opens the page, the copy button keeps the MP copy-link.
 struct RoamPlaceNoteRows: View {
     let note: RoamPlaceNote
     @State private var sourcesOpen = false
@@ -57,13 +58,7 @@ struct RoamPlaceNoteRows: View {
         if !note.sources.isEmpty {
             DisclosureGroup(isExpanded: $sourcesOpen) {
                 ForEach(note.sources.indices, id: \.self) { index in
-                    Button {
-                        copy(note.sources[index])
-                    } label: {
-                        Label("roam.placeNote.source \(index + 1)", systemImage: "link")
-                    }
-                    .accessibilityHint(Text("roam.placeNote.copyHint"))
-                    .accessibilityIdentifier("roam.placeNote.source.\(index + 1)")
+                    sourceRow(index: index, raw: note.sources[index])
                 }
                 if copied {
                     Text("roam.placeNote.copied")
@@ -74,6 +69,36 @@ struct RoamPlaceNoteRows: View {
                 Text("roam.placeNote.sources")
             }
             .accessibilityIdentifier("roam.placeNote.sources")
+        }
+    }
+
+    /// The MP copies the link only because a mini program cannot open other sites; the app opens the page
+    /// (same as the place card's 资料来源 row) and keeps copy as the secondary button.
+    @ViewBuilder
+    private func sourceRow(index: Int, raw: String) -> some View {
+        HStack {
+            if let url = URL(string: raw), url.scheme == "https" {
+                Link(destination: url) {
+                    Label("roam.placeNote.source \(index + 1)", systemImage: "link")
+                }
+                .accessibilityHint(Text("roam.placeNote.openHint"))
+                .accessibilityIdentifier("roam.placeNote.source.\(index + 1)")
+            } else {
+                Label("roam.placeNote.source \(index + 1)", systemImage: "link")
+                    .accessibilityIdentifier("roam.placeNote.source.\(index + 1)")
+            }
+            Spacer()
+            Button {
+                copy(raw)
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(Text("roam.placeNote.copyLink"))
+            .accessibilityHint(Text("roam.placeNote.copyHint"))
+            .accessibilityIdentifier("roam.placeNote.copy.\(index + 1)")
         }
     }
 
