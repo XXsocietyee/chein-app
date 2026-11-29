@@ -218,10 +218,9 @@ import SwiftUI
                 ProgressView(LocalizedStringKey("stampAlbum.loadingNext")).frame(maxWidth: .infinity)
             }
         }
-        if pager.hasMore && !presentation.loading && pager.loaded {
-            Button("roam.experience.loadMore", action: read)
-                .buttonStyle(.bordered)
-                .frame(maxWidth: .infinity)
+        if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
+            // MP onReachBottom: the next page loads when the row scrolls in; the button stays for VoiceOver.
+            CYLoadMoreRow("roam.experience.loadMore", action: read)
                 .accessibilityIdentifier("roam.experience.album.more")
         }
     }

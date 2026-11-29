@@ -559,8 +559,8 @@ struct RoamPrivatePageScope: Hashable {
             if !model.isBusy && model.items.isEmpty && model.phase == .ready {
                 ContentUnavailableView("roam.capsule.empty", systemImage: "archivebox").accessibilityIdentifier("roam.capsule.empty")
             }
-            if model.hasMore && !model.isBusy {
-                Button("roam.tools.loadMore") { page.read { await model.load(more: true) } }.accessibilityIdentifier("roam.capsule.more")
+            if model.hasMore && !model.isBusy && model.phase == .ready {
+                CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }.accessibilityIdentifier("roam.capsule.more")
             }
         } header: {
             HStack { Text("roam.capsule.mine"); Spacer(); if !model.items.isEmpty { Text("roam.capsule.count.items \(model.items.count)") } }
@@ -720,8 +720,8 @@ extension RoamGoalState {
                                  actionTitle: canCreate ? "roam.goals.new" : nil, actionIdentifier: "roam.goals.emptyNew",
                                  action: canCreate ? { startCreating() } : nil)
                 }
-                if model.hasMore && !model.isBusy {
-                    Button("roam.tools.loadMore") { page.read { await model.load(more: true) } }
+                if model.hasMore && !model.isBusy && model.phase == .ready {
+                    CYLoadMoreRow("roam.tools.loadMore") { page.read { await model.load(more: true) } }
                         .accessibilityLabel(Text("roam.goals.more.a11y")).accessibilityIdentifier("roam.goals.more")
                 }
             } header: {

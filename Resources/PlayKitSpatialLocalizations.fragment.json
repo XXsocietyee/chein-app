@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An approved image could not be loaded. The static fallback remains available."
+            "value": "Couldn't load the 3D view. The still image is shown instead."
           }
         },
         "zh-Hans": {

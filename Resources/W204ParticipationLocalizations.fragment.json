@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Participation records failed to load. Try again."
+            "value": "Couldn't load your activity records. Try again."
           }
         },
         "zh-Hans": {
