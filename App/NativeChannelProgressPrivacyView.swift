@@ -19,7 +19,7 @@ import SwiftUI
                         }.listRowBackground(Color.clear)
                     } else {
                         ProgressView { Text("cy.state.loading") }
-                            .frame(maxWidth: .infinity)
+                            .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.insetGrouped)

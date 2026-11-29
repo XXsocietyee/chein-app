@@ -4,8 +4,8 @@
     "zh-Hans": "每段剧情最多可填六个图片链接。"
   },
   "templateStory.imageCount": {
-    "en": "Images",
-    "zh-Hans": "图片数量"
+    "en": "Images (up to 6)",
+    "zh-Hans": "配图（最多 6 张）"
   },
   "templateStory.historicalImages": {
     "en": "This beat has more than six images. You can keep them or remove some.",

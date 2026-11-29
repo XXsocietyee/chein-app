@@ -33,7 +33,7 @@ import SwiftUI
         List {
             if loading {
                 ProgressView { Text("memberTemplate.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if failure == "memberTemplate.login" {
                 // mp-states r3 (MP cy-empty no-permission · 登录): an expired session offers 登录, not a retry that

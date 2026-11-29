@@ -593,7 +593,7 @@ extension EnvironmentValues {
             if model.pager.isLoading {
                 // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中).
                 if points && !model.pager.hasLoadedPage { CYSkeleton(variant: .row) }
-                else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+                else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             }
             else if hasLocalMore && model.pager.hasLoadedPage && reader.isConfigured && reader.scope != nil {
                 Button("wallet.loadMore") { shownCount += Self.pointsPageSize }
@@ -965,7 +965,7 @@ enum WalletIncomeSegment: Hashable {
             Picker("wallet.sort", selection: $sort) {
                 ForEach(0..<5) { value in Text(LocalizedStringKey("wallet.sort." + String(value))).tag(value) }
             }.onChange(of: sort) { _, _ in scheduleLoad() }
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1039,7 +1039,7 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletProduct>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let item = model.value, model.loadedScope == reader.scope {
                 Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale)).font(.title3.bold())
                 LabeledContent("wallet.price", value: format.points(item.price))
@@ -1070,7 +1070,7 @@ enum WalletIncomeSegment: Hashable {
     @State private var selected = Set<Int>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1105,7 +1105,7 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletCheckoutPreview>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let preview = model.value, model.loadedScope == reader.scope {
                 LabeledContent("wallet.productAmount", value: format.points(preview.productAmount))
                 LabeledContent("wallet.deliveryFee", value: format.points(preview.deliveryFee))
@@ -1137,7 +1137,7 @@ enum WalletIncomeSegment: Hashable {
     var body: some View {
         List {
             Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1205,7 +1205,7 @@ enum WalletMaskedAccountSpeech {
     @StateObject private var model = WalletScreen<[WalletPointsTask]>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("wallet.tasks.loading") }
+            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("wallet.tasks.loading").listRowBackground(Color.clear) }
             else if let rows = model.value, model.loadedScope == reader.scope {
                 // OWN-D-01.a: earn rules, then eventType 14 as 「积分消耗」 (`mp:subpackageMember/components/cy/profile/index.wxml:658-686`).
                 let rules = WalletPointsRules(rows)

@@ -214,12 +214,12 @@ struct ClubOperationsWorkspaceView: View {
                 if target == .create {
                     ProgressView { Text("club.ops.create.checking") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("club.ops.loading")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 } else {
                     // mp-states r3 (MP scene-club-edit wxml:3): the edit read shows 正在读取俱乐部资料 in words.
                     ProgressView { Text("club.ops.edit.loading") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("club.ops.loading")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 }
             }
             // CLB-create-03 (MP create wxml:16-28): guest → 登录; a failed check → 重新检查.

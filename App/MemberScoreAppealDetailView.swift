@@ -40,7 +40,7 @@ import SwiftUI
                 }
                 if flow.busy {
                     ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if let failure = flow.failure {
                     Label {
