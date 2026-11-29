@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original result is still unknown."
+            "value": "We're still confirming that result. Refresh before trying again."
           }
         },
         "zh-Hans": {
@@ -2534,7 +2534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A parameter is not valid."
+            "value": "Some details weren't valid. Check them and try again."
           }
         },
         "zh-Hans": {
