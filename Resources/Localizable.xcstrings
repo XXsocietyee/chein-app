@@ -260257,13 +260257,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Correct text answer"
+            "value": "Correct answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正确文字答案"
+            "value": "正确答案"
           }
         }
       }
@@ -370074,6 +370074,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "血量低时猜数字误差放宽一倍"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What year was this bridge built?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：这座桥建于哪一年？"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What does the pattern on the stone tablet stand for?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：石碑上的图案象征什么？"
           }
         }
       }
