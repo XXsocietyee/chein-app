@@ -877,7 +877,8 @@ Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail`: kept both, the n
 | 355 频道申诉 | `App/NativeChannelAppealEntry.swift:85,87` | Unchanged | **Fixed (P42 + F11).** First read → row skeleton on a clear row; session unavailable → `RouteUnavailableState` with 返回 |
 | 356 频道进度 | `App/NativeChannelProgressEntry.swift:101,102` | Unchanged | **Fixed (P42 + F11).** Spinner → row skeleton, new key `d7.channelProgress.loading` 正在加载进度… / "Loading progress…"; closed → `RouteUnavailableState` |
 | 360 邀请好友进频道 | `App/NativeFriendChannelInviteEntry.swift:50,214` | Unchanged | **Fixed (F11).** Conversation variant unavailable and channel closed → `RouteUnavailableState` (same words + 返回) |
-Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 57).
+| `pages/club/components/club-game-code-sheet` 选场次 step (gate scan, not a k60 row) | `App/ClubKit/ClubGroupCodeSessionStep.swift:46` | Unchanged | **Fixed (P42).** Full-page spinner → `CYSkeleton(.row)` with the same words, top-aligned. Other club/channel `page spinner` hits checked: `NativeChannelHistoryView:127` (load-more with rows shown), `NativeChannelManagementPermissionsView:23` (busy on a loaded form), `ClubPayoutReceiverView:483` (one section), `ChannelRedeemSheet:63` (shared `CYLoadingState` in a sheet), `NativeChannelAttachmentPreviewEntry:29` (one image, accepted in #253): kept |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 56).
 
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
