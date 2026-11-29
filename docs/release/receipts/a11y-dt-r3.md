@@ -1161,6 +1161,7 @@ Merged `origin/ui/combined-r7` (2 commits, clean). Sweep index is still build 8b
 | MP page | Native file | MP sections | Change | Status |
 |---|---|---|---|---|
 | play kit 猜词 (hangman) letter tiles | `PlayKitQuestoViews.swift` (`cell`) | ✓ (mp-journey owns order) | The `.title` letter sat in a fixed 34 × 44 tile (a word must stay on one line), so from xxLarge up it truncated to "…". The letter now stops growing at Large, and the tile shows the letter in the Large Content Viewer; VoiceOver still reads "letter N, X". | Done |
+| play 角色 cast avatars (chapter line, cast rail, 28-56 pt) | `CastViews.swift` (`CastAvatar`) | ✓ (mp-journey owns order) | The `.title3` initial in a fixed circle was cut by the circle clip from xxLarge up (28 pt line avatar worst). The initial now stops at Large; the avatar stays decorative (hidden), the name beside it speaks. Other initial avatars checked: `ProfileParticipantsView`, Questo suspect / confirm and city orientation team faces already use `@ScaledMetric` or drop at AX sizes. | Done |
 | club calendar month grid | `ClubComponents.swift` (`E3MonthGrid`) | — | Already capped at xxxLarge; only used by a design fixture, so the " •" event marker in its label was left. | Checked |
 
 ## Not done (next run starts here)
