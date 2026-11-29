@@ -107,7 +107,7 @@ import UIKit
             }
             Section("roam.locationSettings.status") {
                 switch model.state.phase {
-                case .idle, .loading: ProgressView { Text("roam.locationSettings.loading") }.accessibilityIdentifier("roam.locationSettings.loading")
+                case .idle, .loading: CYSkeleton(variant: .row, label: "roam.locationSettings.loading").listRowBackground(Color.clear).accessibilityIdentifier("roam.locationSettings.loading")
                 case .failed:
                     CYSectionFailure {
                         Text("roam.locationSettings.readFailed").accessibilityIdentifier("roam.locationSettings.readFailed")
