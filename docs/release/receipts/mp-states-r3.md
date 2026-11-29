@@ -464,6 +464,7 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 优惠券 player list signed out (`CouponManagementView`, `coupon/coupon` via `MPReviewedPageScreen`) — code read, no sweep fixture (level B) | `subpackageMember/coupon/coupon.wxml:3` `cy-access-gate kind="login"` (global 登录) | `ContentUnavailableView` 请登录后管理优惠券 with no button (dead end) | `.borderedProminent` 登录 (`mp.common.signIn`, id `couponManagement.signIn`) inside it via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`; hidden when no sign-in path exists |
 | 编辑资料 signed out (`ProfileEditView`, pushed from 我的 / `pages/gerenziliao`) — code read (level B) | `pages/gerenziliao/gerenziliao.wxml:3` `cy-access-gate kind="login"` | `ContentUnavailableView` profile.edit.signIn with no button | same 登录 action (id `profile.edit.signIn`) |
 | 俱乐部 · 入会申请 signed out (`ClubManagementView`, from 俱乐部详情 · 管理) — code read (level C) | `pages/club/join-requests/index.wxml:5` `cy-access-gate kind="club"` (guest → 登录 first) | `ContentUnavailableView` club.management.signin with no button | same 登录 action (id `club.management.signIn`) |
+| 创作者工作台 expired session (`CreatorStudioIssueView` `.unauthorized`, shared by 创作者 · 反馈 / 工单 / 赛后复盘 / 维护) — code read (level C) | MP global 登录 on an expired member session | `ContentUnavailableView` creatorStudio.issue.signIn with no button (other failures had 重试) | same 登录 action (id `creatorStudio.issue.signIn`) |
 
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
