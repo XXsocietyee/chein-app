@@ -1090,6 +1090,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Base `origin/mp/r3-roam` (c87c10994). Brief re-read (handoff-r2, last section 11-29 15:00 Core-test note, no new roam finding); coordinator roam findings all closed (21:30 smallest-detent row and 00:55 sticker dates fixed earlier). B lane took P46 (b0895c325) and left P45 to A.
 - | `subpackageRoam/components/roam-place-card` (`rpc`) → `App/NativeR2/MapHome/RoamMapHomePlaceCard.swift` | MP order: `rpc__hero` photo with the name → `rpc__addr` address → `rpc__row` rating · distance → `rpc__acts` 导航 (main) · 分享. Native had the name + facts **above** the photo, the address only in 详细信息, and 分享 as a fourth bordered button. | **Fixed (P45, level B/A map):** photo / activity cover first; then name, a kind chip (`roam.mapHome.card.kind`, `.fill.tertiary` capsule), the MP address line, and the fact line rating · distance · walking minutes (`nativeR2.mapHome.walkMinutes`, same ≤3 km / 80 m-per-minute rule as the 附近 rows via `RoamMapHomePinRow.walkMinutes`; no dangling dot when there is no distance). Share moved to a toolbar `ShareLink` icon next to close (same id `roam.mapHome.card.share`, same POI-only rule), so the action row is one `.borderedProminent` state action + 导航 (+ 查看详情). No new strings. Not added: dotted walking line + minutes chip on the map (needs the map view to read the selected pin's route — compiled pass). Screenshot: next sweep `d2-roam` pin card. **done** |
+- P48 check on 结算 (`RoamFinishReportView`): already met. MP settle order is kept, the content scrolls under a `safeAreaInset(edge: .bottom)` `.bar` with Share + Done (`ViewThatFits` stacks them), and a success haptic fires once. No change.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46/46 new 0 · design consistency PASS. No Swift build here; integrator compiles.
 
 ## Not done / next
@@ -1116,7 +1117,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
 - k60 batch 11: #333–#335 done (continue 95); #336 arrival-evidence skeleton and #342 HUD pill wrap done (continue 97).
 - k60 batch 12: #385 #386 #388 #392 #393 done (continue 98).
-- P47 official route numerals strip done (continue 99). P45 pin place card done (continue 100; map walking line left for a compiled pass). P46 team lobby: B lane (b0895c325). Next principle passes: P40 / P48 where they fit roam pages.
+- P47 official route numerals strip done (continue 99). P45 pin place card done (continue 100; map walking line left for a compiled pass). P46 team lobby: B lane (b0895c325). P48 already met on 结算. Next principle pass: P40 where it fits roam pages.
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.
