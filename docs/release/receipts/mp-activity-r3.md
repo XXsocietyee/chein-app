@@ -727,6 +727,13 @@ Fetched; `origin/mp/r3-activity` (c17698aeb) current, `origin/ui/combined-r7` al
 |---|---|---|---|
 | `subpackageMember/market/passes/index` 在售 card foot (`mk-card__foot`, wxss:10 `justify-content: space-between`) | `App/PassMarketViews.swift` `PassProductCardView.stackedFoot(priceAlignment:)` | sections unchanged ✓ | screenshot `en-t5-pass-market`: the first card's price ("¥168.00 / 1,200 points") sat on the leading edge under the cover line while the second card's "¥88.00" sat trailing, so prices in one list did not line up (rows 185 and 218 had traded a mid-phrase wrap for this). The stacked fallback keeps the cover phrase unbroken and now puts the price on its own line at the trailing edge, as the MP's space-between foot does; at accessibility sizes the price stays leading. zh (one row) unchanged. Level B; unbuilt here, recheck `t5-pass-market` en in a sweep |
 
+## Eighty-fourth session (11-29 half-hourly, d2-square guest likes)
+Fetched; `origin/mp/r3-activity` (060078867) current, merged `origin/ui/combined-r7` (clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30; `k60-states-r3.md` has no new `→ activity` row. Not done rows are blocked or documented keeps. Re-read `zh-Hans-d2-square`: the gap between the 动态来源 section and the feed is the standard inset-grouped section spacing (not a bug); every post showed a filled brand heart although the fixture viewer is a guest.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `pages/square/index` post-card like state (`components/cy/post-card/index.wxml:122-129`: `heart-filled` only when `post.isLiked == 1`) | `App/SquareFixtureSupport.swift` (design fixture only) | sections unchanged ✓ | screenshot `zh-Hans-d2-square` / `en-d2-square`: all three posts drew `heart.fill` in the brand colour because the shared synthetic JSON carries `"isLiked":1`, while `SquareFixtureReader.isSignedIn` is false. The design-localized posts now swap it to `"isLiked":0`, so a guest sees outline hearts with the counts; Core `SquareSyntheticFixtures` (test-pinned) unchanged. Fixture only, no Release effect. Level B; unbuilt here, recheck `d2-square` in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -747,6 +754,7 @@ Fetched; `origin/mp/r3-activity` (c17698aeb) current, `origin/ui/combined-r7` al
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-third session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** (`check_square_governance.py` needs the Flutter audit tree, not in the cloud)
 - Eighty-first session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` missing 0 / chinese 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · square local-media + square-journey-chat suites OK (28)
