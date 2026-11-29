@@ -346,7 +346,7 @@ Merged `origin/ui/combined-r7`. Club reads that existed as screens but were refu
 | **C-07a** occurrence browser never loads | MP event-ops | `api/club/event-ops/series/occurrences` `{clubId, seriesId}` admitted (`series/list` was P1-12) | same test |
 | **C-19** 报名名册 refused by the "registration" word | MP enroll/index.js:373 | `topicRegistrationsPath` is the one "registration" path this firewall admits, exact `{clubId, topicId}`; every other registration path stays refused (test: `api/registration/info`, `api/club/registration/list`, extra keys) | same test |
 | **#30** merchant sections leak into 管理 (C-01b, C-15) | merchant out of the first release | `App/ClubDetailView.swift`: 可对接商家 (`SessionClubMerchantProfileHost`) and 收到的邀约 (`ClubInvitationFeedbackEntry`) render only when `PlayerLaunch.merchantCenterEnabled` (false in Release; DEBUG/TEST unchanged so fixtures and UI tests keep them). `ClubLeadProgressEntry` stays. | n/a (compile-time flag) |
-| C-08 owner stage 邀请商家 step, C-18 calendar mount, J-18 lead bar | — | **Not done.** Stage machine change (`Core/ClubOwnerStageCopy.swift`) needs the MP no-merchant stage decision; C-18 is a mount move (and `api/club/calendar/sessions` is not admitted; the MP mounts no calendar either, so it may be dropped); J-18 overlaps mp-journey (`playCapabilities`). C-07b and J-15: fixed in pass 35 |
+| C-08 owner stage 邀请商家 step, C-18 calendar mount, J-18 lead bar | — | **Closed (pass 86):** C-08/C-15 stage gated by `merchantEnabled` (`Core/ClubOwnerStageCopy.swift:102,156,177`); C-18 kept unmounted = MP parity (no MP page mounts `club-event-calendar.js`); J-18 fixed in pass 37. Was: **Not done.** Stage machine change (`Core/ClubOwnerStageCopy.swift`) needs the MP no-merchant stage decision; C-18 is a mount move (and `api/club/calendar/sessions` is not admitted; the MP mounts no calendar either, so it may be dropped); J-18 overlaps mp-journey (`playCapabilities`). C-07b and J-15: fixed in pass 35 |
 
 ## Pass 35: planning audit C-07b and J-15 (no new coordinator finding for mp-club; latest sweep ffeef67c7 covers states/activity only)
 Merged `origin/ui/combined-r7` (clean). Level C (club admin) for the event-ops form.
@@ -830,6 +830,26 @@ Merged `origin/ui/combined-r7` (already up to date).
 |---|---|---|---|
 | 频道 附件预览 — k60-states row 253 (MP `previewImage` on a channel image message; level C) | `App/NativeChannelAttachmentPreviewEntry.swift:51,60,81-89` | Unchanged (status line, image, load, clear) | **Fixed (dead end / dead control).** After a failed, expired, pending, unconfirmed or unavailable read the action now reads 重试 / Try again (new key `preview.retry`, en + zh-Hans) instead of 加载图片, so the failure line has its retry; 加载图片 stays for the first load. 未通过审核 and 不支持此文件类型 no longer show a load button that cannot change the result (OWNER RULE 2, no dead controls); 清除图片 stays. The single-image spinner stays (k60: acceptable, not a list) |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 85: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 9 (#270-#300) holds no `→ club` row (275 `ClubDetailEventsSection`, 288 `ClubDetailQuickActions` are ✓); OWNER GOAL P0/P1 audit of club + channel files
+Merged `origin/ui/combined-r7` (clean).
+| Audit | Scope | Result |
+|---|---|---|
+| Composed keys (`"prefix." + enum.rawValue`) show a raw key if a case is missing | 17 prefixes in `App/Club*.swift` (activity list status/category, calendar session state, check-in rail, topic status, lead notice, management action, settings consequences, ops ban/case status, refund phase, roster sort/unit/empty rank, gov choice/action) | **No gap.** Every enum case has a key with en + zh-Hans; topic `selfrun` maps to `running`, roster empty `pace` maps to `composite` (`ClubDetailRankingPort.emptyKey`, MP behaviour) |
+| Chinese literal and dotted literal keys without a catalog entry / en | `App/Club*.swift`, `App/NativeChannel*.swift` | **None missing.** |
+| Inline `copy(zh, en)` / `CYKitCopy(en, zh)` pairs with an empty or untranslated side | same | **None.** (`ClubCheckinRailView:121-123` reads reversed but `CYKitCopy` takes `(en, zh)`; catalog keys `club.checkin.state.*` resolve first) |
+| Dead buttons, `fatalError`, force unwraps | same | **None reachable.** Only UIKit `init(coder:)` stubs and alert `.cancel` buttons |
+| Fixture / example copy reachable in Release (P1) | same | **None.** `ClubOpsFixtureControls`, the discussion trace and the check-in previews are `#if DEBUG`; `club.ops.fixtureOnly` / `confirmFixture` need `writeAvailability == .syntheticOnly` (only `ClubOperationsSyntheticFixtures`); `club.refund.synthetic` needs `canDispatchOffline` (false in `ClubOwnerRefundApprovedAccess`) |
+| P52 compact join rows beyond Find clubs | channel rules gate (`ClubChannelMessagingView:318`) | Already `ViewThatFits` (one line, else the button under the text). Coop list is merchant scope (out) |
+No code change this pass. Next: re-check Find clubs and club home on the next sweep.
+
+## Pass 86: no new sweep (latest still 8b103a0d8; en-d4-detail declined view re-read: 重新申请 bottom bar, face/meta lines OK); no new coordinator finding for mp-club; k60-states batch 9 is the latest (no `→ club` row); last stale Not done row (pass 34 C-08 / C-18 / J-18) closed
+Branch `mp/r3-club` merged `origin/ui/combined-r7` (already up to date).
+| Audit item | Native | Check | Result |
+|---|---|---|---|
+| Planning audit #30 / C-15 owner stage 邀请商家 (merchant reachable in Release, OWNER GOAL P1) | `Core/ClubOwnerStageCopy.swift:100-102,156-157,177` | `merchantEnabled = PlayerLaunch.merchantCenterEnabled`; with merchant off, `.invite` / `.pending` / `.coopInvite` are never chosen (stage falls to `.run`) | **Already fixed**, no change |
+| C-18 club session calendar | `App/ClubDetailEventsSection.swift:56` → `ClubEventCalendarView` (not instantiated from any page) | MP `pages/club/utils/club-event-calendar.js` is mounted by no MP page (audit C-18 evidence) | **Closed as MP parity** (OWNER RULE: MP decides what is on a page); route stays admitted for later |
+No code change this pass. Every club Not done row is now closed; next run re-checks Find clubs and club home on the next sweep.
 
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
