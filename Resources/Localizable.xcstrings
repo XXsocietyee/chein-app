@@ -348470,6 +348470,23 @@
         }
       }
     },
+    "mpr3.coop.invite.receiptPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation result still unconfirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请结果仍待确认"
+          }
+        }
+      }
+    },
     "mpr3.coop.invite.topicsRefreshing": {
       "extractionState": "manual",
       "localizations": {
@@ -348483,6 +348500,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在刷新主题…"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.targetsRefreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing partners…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在刷新合作对象…"
           }
         }
       }
