@@ -20,7 +20,7 @@ struct BundleRefundProgressView: View {
                 LabeledContent {
                     Text(verbatim: Cloud03Copy.shown(presentation.serverState))
                 } label: {
-                    Label(phrase("服务器状态", "Server state"), systemImage: "server.rack")
+                    Label(phrase("当前状态", "Status"), systemImage: "info.circle")
                 }
                 .accessibilityIdentifier("bundleRefund.progress.state")
                 if let refundNo = presentation.refundNo {

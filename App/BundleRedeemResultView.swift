@@ -35,9 +35,10 @@ import SwiftUI
         switch model.redeemState {
         case .idle, .loading:
             Section {
-                ProgressView { Text(verbatim: catalog("bundle.redeem.loading")) }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .ticket)
+                    .accessibilityLabel(Text(verbatim: catalog("bundle.redeem.loading")))
             }
+            .listRowBackground(Color.clear)
         case .unavailable:
             ContentUnavailableView(catalog("bundle.redeem.unavailable"), systemImage: "exclamationmark.circle")
                 .listRowBackground(Color.clear)

@@ -176,7 +176,7 @@ struct ActivityTicketCard: View {
                         .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
                 }
                 if let deadline = ActivityPresentation.nonempty(ticket.signupDeadline) {
-                    Text(verbatim: copy.t("报名截止 \(deadline)", "Sign-up closes \(deadline)"))
+                    Text(verbatim: copy.t("报名截止 \(deadline)", "Registration closes \(deadline)"))
                         .monospacedDigit()
                         .accessibilityIdentifier("activity.ticket.deadline.\(ticket.id)")
                 }

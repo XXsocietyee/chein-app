@@ -136745,7 +136745,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to sign-up"
+            "value": "Go to registration"
           }
         },
         "zh-Hans": {
@@ -136830,7 +136830,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This product is bought through event sign-up"
+            "value": "This product is bought through event registration"
           }
         },
         "zh-Hans": {
@@ -157442,7 +157442,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event sign-up"
+            "value": "Event registration"
           }
         },
         "zh-Hans": {
@@ -222296,7 +222296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up isn't available right now."
+            "value": "Registration isn't available right now."
           }
         },
         "zh-Hans": {
@@ -223605,7 +223605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up submitted"
+            "value": "Registration submitted"
           }
         },
         "zh-Hans": {
@@ -223622,7 +223622,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed up"
+            "value": "Registered"
           }
         },
         "zh-Hans": {
@@ -254899,13 +254899,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save server draft"
+            "value": "Save draft to cloud"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存服务器草稿"
+            "value": "保存云端草稿"
           }
         }
       }
@@ -254979,13 +254979,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server drafts"
+            "value": "Cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器草稿"
+            "value": "云端草稿"
           }
         }
       }
@@ -255203,13 +255203,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw this post’s location? The current server version will be checked first."
+            "value": "Withdraw this post’s location? We’ll check the latest version of the post first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "撤回此帖地点？将先核实当前服务器版本。"
+            "value": "撤回此帖地点？会先核对帖子的最新版本。"
           }
         }
       }
@@ -259370,13 +259370,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have reached the number the server allows for one invitation."
+            "value": "You’ve reached the most people you can invite at once."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已达到服务器允许的单次邀请人数。"
+            "value": "已达到单次邀请人数上限。"
           }
         }
       }
@@ -259387,13 +259387,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not accepted by the server"
+            "value": "Not accepted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器未接受"
+            "value": "未被接受"
           }
         }
       }
@@ -259931,13 +259931,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed you met."
+            "value": "Confirmed: you’ve met."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器已确认你们见面。"
+            "value": "已确认你们见过面。"
           }
         }
       }
@@ -260016,13 +260016,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the server to confirm."
+            "value": "Waiting for confirmation."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待服务器确认。"
+            "value": "等待确认。"
           }
         }
       }
@@ -260118,13 +260118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Meetings happen only inside a team the server has confirmed. There is no interest matching and no location is shared here."
+            "value": "You can only meet within a confirmed team. There’s no interest matching, and no location is shared here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有服务器确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
+            "value": "只有确认成队后才能见面；没有兴趣匹配，这里也不共享位置。"
           }
         }
       }
@@ -280093,7 +280093,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The merchant is closed; sign-up is paused"
+            "value": "The merchant is closed; registration is paused"
           }
         },
         "zh-Hans": {
@@ -332655,7 +332655,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only arrivals after you sign up count."
+            "value": "Only arrivals after you register count."
           }
         },
         "zh-Hans": {
@@ -374726,6 +374726,703 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂不可开通"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.created": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation created"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请已创建"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No original send was found. It may still have been sent. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未查到本次发送记录；仍可能已经发出，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original request cannot be read right now. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求暂无法查询，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取中"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original requests"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still unconfirmed. Do not send again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果仍待确认，请勿重复发送"
+          }
+        }
+      }
+    },
+    "coop.inviteRequests.warning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These invitations are not confirmed yet. Do not send them again. A missing record does not prove nothing was sent; contact the platform if you cannot confirm."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以下邀请结果待确认，请勿重复发送。记录未出现也不能证明未发送；无法确认时请联系平台处理。"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The read receipt did not stick. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读没有记下，请重试"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.marking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marking as read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在标记已读"
+          }
+        }
+      }
+    },
+    "coop.readReceipt.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening your own invite does not mark it read"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发起方查看不算已读"
+          }
+        }
+      }
+    },
+    "activityR3.bundle.exit.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading your passes…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取权益…"
+          }
+        }
+      }
+    },
+    "activityR3.template.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading current templates…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取当前模板…"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.signedOutTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to manage this event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后管理活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.signedOutDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer tools need your account first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办操作需要先确认你的账号。"
+          }
+        }
+      }
+    },
+    "activity.hostCancel.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking paid attendee count…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对已付款人数…"
+          }
+        }
+      }
+    },
+    "registration.sheet.activityHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Activity"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.alreadySubmitted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already submitted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交报名"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.channelUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The payment channel isn't ready"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付通道未就绪"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.childAge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the child's age"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择儿童年龄"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.invalidForm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete the participant details to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先补全参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.missingConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tick the confirmation above to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先勾选上方的确认项"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法继续"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.paymentRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online payment isn't available right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持在线支付，请稍后再试"
+          }
+        }
+      }
+    },
+    "registration.sheet.block.soldOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This ticket is sold out"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该票种已售罄"
+          }
+        }
+      }
+    },
+    "registration.sheet.checkingPrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking the price…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对价格…"
+          }
+        }
+      }
+    },
+    "registration.sheet.footnote.chooseParticipant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a participant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.footnote.sharingConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on sharing consent first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先勾选信息共享同意"
+          }
+        }
+      }
+    },
+    "registration.sheet.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "免费"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.consentBeforePrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to the registration notice, then get the price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先同意报名告知，再获取价格"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.paymentUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment service unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付服务暂不可用"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.priceNeeded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the price again to continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新获取价格后继续"
+          }
+        }
+      }
+    },
+    "registration.sheet.notice.priceRefused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't get the price. Try again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法获取价格，请重试"
+          }
+        }
+      }
+    },
+    "registration.sheet.opensInMaps": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens in Maps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在地图中打开"
+          }
+        }
+      }
+    },
+    "registration.sheet.participantHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与人信息"
+          }
+        }
+      }
+    },
+    "registration.sheet.priceDetailsHeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price details"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "费用明细"
+          }
+        }
+      }
+    },
+    "registration.sheet.priceTBC": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Price to be confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格待定"
+          }
+        }
+      }
+    },
+    "registration.sheet.refetchPrice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get the price again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新获取价格"
+          }
+        }
+      }
+    },
+    "registration.sheet.signupClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registration is closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报名已截止"
+          }
+        }
+      }
+    },
+    "registration.sheet.submit.confirmPriceAndPay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm price and pay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认价格并付款"
+          }
+        }
+      }
+    },
+    "registration.sheet.submit.confirmSignup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认报名"
           }
         }
       }

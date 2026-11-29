@@ -140,14 +140,9 @@ import SwiftUI
                 switch model.phase {
                 case .loading:
                     Section {
-                        HStack(spacing: 12) {
-                            ProgressView()
-                            Text(verbatim: c.t("正在核对已付款人数…", "Checking paid attendee count…"))
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("activity.hostCancel.loading")
+                        CYSkeleton(variant: .formSection, label: "activity.hostCancel.loading")
+                            .accessibilityIdentifier("activity.hostCancel.loading")
+                            .listRowBackground(Color.clear)
                     }
                 case .blocked(let msg):
                     Section {
