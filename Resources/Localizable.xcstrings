@@ -370000,6 +370000,23 @@
           }
         }
       }
+    },
+    "im.list.refreshKeptFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't refresh. Showing your earlier messages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没刷新成功，显示的是之前的消息"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
