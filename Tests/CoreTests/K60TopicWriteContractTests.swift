@@ -62,7 +62,7 @@ import FoundationNetworking
         try store.savePending(op, session: s)
         t.replies["/api/publish/home"] = topicWriteCapability
         t.replies["/api/topic/create"] = try topicWriteEnvelope(.number(7002))
-        let result = await topicWriteService(s, t, store, paths: ["api/topic/create"]).submit(op, session: s)
+        let result = try await topicWriteService(s, t, store, paths: ["api/topic/create"]).submit(op, session: s)
         XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, ["/api/publish/home", "/api/topic/create"])
         let request = try XCTUnwrap(t.requests.last)
         XCTAssertEqual(request.httpMethod, "POST")
@@ -86,7 +86,7 @@ import FoundationNetworking
         try store.savePending(op, session: s)
         t.replies["/api/publish/home"] = topicWriteCapability
         t.replies["/api/topic/v2/create"] = try topicWriteEnvelope(topicWriteBundle)
-        let result = await topicWriteService(s, t, store, paths: ["api/topic/v2/create"]).submit(op, session: s)
+        let result = try await topicWriteService(s, t, store, paths: ["api/topic/v2/create"]).submit(op, session: s)
         XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, ["/api/publish/home", "/api/topic/v2/create"])
         let request = try XCTUnwrap(t.requests.last)
         XCTAssertEqual(request.httpMethod, "POST")
@@ -125,7 +125,7 @@ import FoundationNetworking
         try store.savePending(op, session: s)
         t.replies["/api/topic/edit-detail"] = detail
         t.replies["/api/topic/update"] = try topicWriteEnvelope(.null)
-        let result = await topicWriteService(s, t, store, paths: ["api/topic/update", "api/topic/v2/update"]).submit(op, session: s)
+        let result = try await topicWriteService(s, t, store, paths: ["api/topic/update", "api/topic/v2/update"]).submit(op, session: s)
         XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, ["/api/topic/edit-detail", "/api/topic/update"])
         let request = try XCTUnwrap(t.requests.last)
         XCTAssertEqual(request.httpMethod, "POST")
