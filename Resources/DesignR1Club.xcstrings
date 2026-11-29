@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have created %ld clubs, the most allowed."
+            "value": "Clubs you created: %ld. That is the most allowed."
           }
         },
         "zh-Hans": {
@@ -582,7 +582,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have created %ld clubs; the limit is %ld. You cannot create another one for now."
+            "value": "Clubs you created: %ld. The limit is %ld, so you cannot create another one for now."
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have created %ld clubs. You can create %ld more."
+            "value": "Clubs you created: %ld. You can create %ld more."
           }
         },
         "zh-Hans": {

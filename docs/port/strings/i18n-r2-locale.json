@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ lit up %2$ld shops · %3$@ · %4$ld%% explored #CityFog"
+            "value": "%1$@ · Shops lit up: %2$ld · %3$@ · %4$ld%% explored #CityFog"
           }
         },
         "zh-Hans": {
