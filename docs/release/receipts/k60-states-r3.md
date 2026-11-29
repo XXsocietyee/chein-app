@@ -34,6 +34,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F6 | Shared official-event read host `OfficialReadScreen` drew `Color.clear` and overlaid a centred `ProgressView { official.loading }` on first load (batch-1 Not done) | 官方活动 list, 我发布的, 邀约 inbox, broadcast stats, and every `OfficialReadScreen` page (6 hosts) | `App/OfficialEventComponents.swift`: first load is `CYSkeleton(variant: .card, label: "official.loading")` in place, identifier `official.loading`; the overlay is gone. A pull on loaded cards already kept the cards and showed the 正在更新… line (PC-C-3-2), so no split was needed |
 | F7 | "Page not available" for a route the app can't open was four copies of a bare `CYEmptyState("mp.route.unavailable")` / `ContentUnavailableView` with **no action** — a dead end after a deep link | every `MPReviewedPageScreen` / `MPParityRoute` fallback (bad id, unbound page), subscribe-message taps, Settings club-create without a context | new `RouteUnavailableState` (`App/MemberMissingLinkState.swift`) on `CYStateLayout`: same words, 返回 / Back (`action.back`) whenever the page was pushed or presented (`isPresented`), no dead button on a tab root; identifier `mp.route.unavailable` kept |
 | F8 | Shared club governance read host `ClubGovernanceReadView` loaded with `CYLoadingState` (a spinner) | 44 call sites: club apply status, topic overview / story, governance cases + bans, roles, notify, enroll host, … | `CYSkeleton(variant: .row, label: "club.loading")`, identifier `club.gov.loading` kept (XCUI `ClubGovernanceFlowTests`) |
+| F9 (batch 3) | Shared invoice state host `InvoiceLaunchStateSection` (`App/InvoiceLaunchPresentation.swift`) drew a centred `ProgressView { invoiceText("loading") }` on first read | 我的发票, 开票申请, 发票抬头 + editor, 发票详情 (5 pages, `subpackageMember/invoice*`) | `CYSkeleton(variant: .row, labelText: invoiceText("loading"))` with a clear row, identifier `invoice.loading`. New `CYSkeleton(variant:labelText:)` init in `App/DesignSystem/CYSkeleton.swift` so pages whose loading words live in their own string table (`InvoiceLaunchUI`) keep their words as the VoiceOver label |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -122,6 +123,57 @@ payloads, universal links land here, P1-1). Merchant-only pages skipped.
 | 68 | 漫游记录 `subpackageRoam/history` (signed out) | `MPReviewedPageScreen` | n/a | n/a | n/a | n/a | ✓ | ✓ 登录 action when a sign-in host exists | ✓ | ✓ | ✓ | — |
 | 69 | Unknown / bad-id deep link (any page) | `RouteUnavailableState` | n/a | n/a | fixed (F7, 返回) | n/a | ✓ | n/a | ✓ | ✓ | ✓ | — |
 
+## Matrix — batch 3 (publish wizard, invoices, points, orderinfo, coupons / redeem, member market, roam tools, Settings subpages; 36)
+
+Same columns. `busy` = a submit/working indicator inside a form or button (P10, allowed).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 70 | 发布活动 `pages/publish/activity` | `SessionActivityPublishingDestination` → `ActivityPublishingWizardView` | ✓ | n/a (form; busy only) | n/a | ✓ validation + retry | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 71 | 简单发布 / 协作 `pages/publish/simple` | `SessionPublishingModesView` → `PublishingModesViews` | ✓ | ✗ `PublishingModesViews.swift:1194` `ProgressView { publishModes.collaborator.loading }`, `:1196` `CYLoadingState()` as the list's page loader | ✓ | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: both → `CYSkeleton(.row, label:)` |
+| 72 | 快速发布 (simple page owner) | `QuickPublishSimplePageOwner` | ✓ | ✗ `:42` `HStack { ProgressView(); Text("wp06.publish.loading") }` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `CYSkeleton(.formSection, labelText: Text("wp06.publish.loading", tableName:))` |
+| 73 | 话题编辑 `pages/publish/fabu`, `topicadd` | `ProjectEditView` | ✓ | ✗ `:609` `ProgressView { cy.state.loading }` section | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `.formSection` skeleton on first read only (keep save busy) |
+| 74 | 模板引导 `pages/publish/template-intro` | `TemplateAuthoringIntroExperience` | ✓ | ✗ `:147` `ProgressView` with `minHeight: 150` (MP shows skeleton cards) | ✓ | ✓ `CYSectionFailure` + retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `CYSkeleton(.card, labelText: Text("creatorIntro.loading", tableName: "CreatorIntroExamples"))` |
+| 75 | 模板编辑 `pages/publish/temp?id` | `SessionOwnedTemplateConfigurationView` | ✓ | ✓ `CYSkeleton` (`:21`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 76 | 我的发布管理 | `PublishingManagementViews` | ✓ | ✗ `:46` `Section { CYLoadingState() }` page loader; `:218` identity status row is in-section (P10 OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish** |
+| 77 | 发布者身份 | `PublisherIdentityRegistrationView` | ✓ | busy `:136` OK | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ `:137` `Text(verbatim: zh ? "正在处理，请稍候" : "Processing, please wait")` (not catalog, ignores in-app language) | **→ publish**: catalog key in `PublisherIdentityRegistration` table |
+| 78 | 我的发票 `subpackageMember/invoice` | `InvoiceLaunchHistoryView` | ✓ | fixed (F9) | ✓ | ✓ | ✓ | ✓ 微信登录 → 登录 | ✓ | ✓ | ✓ | — |
+| 79 | 开票申请 `subpackageMember/invoice-apply` | `InvoiceLaunchApplyView` | ✓ | fixed (F9) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 80 | 发票抬头 + 编辑 `subpackageMember/invoice-titles` | `InvoiceLaunchTitlesView`, `InvoiceLaunchTitleEditor` | ✓ | fixed (F9) | ✓ 暂无抬头 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 81 | 发票详情 | `InvoiceLaunchDetailView` | ✓ | ✓ (`:22` + F9) | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 82 | 积分明细 `subpackageMember/points-history` | `PassMarketPointsBridge` → `WalletLedgerView(.assetPoints)` | ✓ | ✓ (mine lane moved the wallet ledgers to `CYSkeleton`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 83 | 订单详情 `subpackageMember/orderinfo` | `SessionOwnedOrderDetailView` → `OrderLifecycleView` | ✓ | ✓ (skeleton now; `:331` is the pay-attempt status) | ✓ | ✓ | ✓ | ✓ sign-in sheet | ✓ | ✓ | ✓ | — |
+| 84 | 券码 `subpackageMember/coupon-qr` | `CouponCodeView` | ✓ | ✗ `:120` (review) and `:160` (loading) `ProgressView { couponCode.loading }` | ✓ 二维码未加载 | ✓ 刷新 | ✓ | ✓ | ✓ | ✓ (`:282,286` black logo on a white disc = QR card art, must stay scannable — OK) | ✓ | **→ mine**: `CYSkeleton(.ticket, label: "couponCode.loading")` |
+| 85 | 优惠券包 `subpackageMember/coupon-wallet` | `AccountCollectionCouponsView` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — (batch 1 #28 closed) |
+| 86 | 渠道兑换 (sheet) | `ChannelRedeemSheet` | ✓ | busy / result `CYLoadingState` (action result, P10 OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 87 | 套票兑换结果 `subpackagePass/*` redeem | `BundleRedeemResultView` | ✓ | ✗ `:38` `ProgressView { catalog("bundle.redeem.loading") }` | ✓ | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ activity**: `CYSkeleton(.ticket, labelText: Text(verbatim: catalog(...)))` |
+| 88 | 通行证详情 `subpackageMember/market/pass` | `PassMarketViews` (detail) | ✓ | ✗ `:683` full-page `ProgressView { cy.state.loading }`; `:801` quote busy OK | ✓ 商品不存在 + 返回 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.detail` skeleton |
+| 89 | 通行证订单 `subpackageMember/market/pass-order` | `PassMarketViews` (order) | ✓ | ✗ `:1097` | ✓ missing-param + 返回 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.detail` |
+| 90 | 礼物 / 兑换码 `subpackageMember/market/gift` | `PassMarketViews` (gift, platform code) | ✓ | busy `:1046,1404` OK | ✓ missing-link | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 91 | 卡库 `subpackageMember/market/library` | `PassMembershipViews` (library) | ✓ | ✗ `:449` `CYLoadingState(messageIdentifier: "passLibrary.loading")` page loader | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.card` |
+| 92 | 纪念日 `subpackageTools/anniversary` | `RoamAnniversaryView` | ✓ | ✗ `RoamPassportToolsViews.swift:259` | ✓ | ✓ | ✓ | ✓ | ⚠ `:381` fixed height (art frame) | ✓ | ✓ | **→ roam**: `.detail` |
+| 93 | 月度回顾 `subpackageTools/monthly-recap` | `RoamMonthlyRecapView` | ✓ | ✗ `RoamPassportToolsViews.swift:784` `ProgressView("roam.tools.recap.loading")` | ✓ all-zero month | ✓ | ✓ | ✓ | ⚠ `:758,771,833` fixed heights (share hero art) — check AX5 | ✓ | ✓ | **→ roam**: `.merchantMetric` |
+| 94 | 探索导出 `subpackageTools/exploration-export` | `RoamExplorationExportView` | ✓ | ✓ determinate export progress + `CYSkeleton` (`:401`); `:344` preparing is an action | ✓ 无记录 | ✓ | ✓ | ✓ | ✓ AX stack | ✓ | ✓ | — |
+| 95 | 参与人信息 `pages/address/address` | `ProfileParticipantsView` | ✓ | ✗ `:246` full-page `ProgressView("participant.form.loadingFirst")`, `:379` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.row` |
+| 96 | 参与人表单 `pages/addressinfo/addressinfo` | `ParticipantFormView` | ✓ | ✗ `:406` first read; `:403,515,552` saving / read-back busy OK | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.formSection` |
+| 97 | 营销消息与优惠券 `pages/shezhi/marketing` (+ 注销 / 隐私 compliance) | `AccountComplianceSheet` (`AccountComplianceViews`) | ✓ | ✗ `:296` first status read is a `ProgressView`; `:942` busy OK; `:1002` is the step indicator | ✓ | ✓ | ✓ own notice | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.formSection` when `status == nil` |
+| 98 | 关于 `pages/shezhi/about` | `SettingsAboutView` | ✓ | ✗ `:133` still a spinner (batch 1 #24 remainder) | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | **→ mine** |
+| 99 | 个人资料 `pages/gerenziliao` | `ProfileEditView` | ✓ | ✗ `:666` first read `Label { profile.edit.loadingFirst } icon: { ProgressView() }`, `:780` `CYLoadingState`; `:754` saving OK | ✓ | ✓ 重新加载 | ✓ | ✓ | ⚠ `:806,935,977` fixed heights (avatar / cover art) | ✓ | ✓ | **→ mine**: `.formSection` on first read |
+| 100 | 提示音设置 | `SettingsSupportSections` | ✓ | ✗ `:111` `ProgressView("settingsNative.loading")` | n/a | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.row` |
+| 101 | 协议 / 隐私政策 `pages/agreement` | `SettingsLegalDocumentView` | ✓ | ✗ `:32` `ProgressView("mpd.common.loading").padding(.vertical, 40)` | ✓ missing + unknown | ✓ | ✓ | n/a public | ✓ | ✓ | ✓ | **→ mine**: `.detail` |
+| 102 | 订阅消息落地 (any subscribe-message `page`) | `SubscribeMessageTapScreens` | ✓ routes to the owning screen | (owner screen) | (owner) | (owner) | ✓ | ✓ | ✓ | ✓ | ✓ | — (no own states; F7 covers an unbound page) |
+| 103 | 漫游护照记录 (server history) | `RoamPassportHistoryView` | ✓ | ✓ `:122,236` are refresh / load-more under the kept list | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 104 | 城市任务历史 | `CityTaskHistoryView` | ✓ | ✓ `CYSkeleton` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 105 | 私信列表 (IM inbox rows) | `IMInboxViews` | ✓ | (host #21) | ✓ | ✓ | ✓ | ✓ | ✓ name stacks at ≥ xxLarge, 44 pt avatar at AX | ✓ | ✓ | — |
+
+## Re-check of earlier hand-offs (this run, by file)
+
+Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
+load-more or busy): #1 Home (`HomeFeedPageSkeleton`), #3, #5, #10, #11, #12, #13 + #49, #14, #16, #17 (`RoamStampViews`),
+#18, #19, #20, #21, #22 feed (`SquareBrowserView`), #23, #24 privacy + post governance, #25 R8 mounts, #27, #28, #29, #30, #36, #53, #54, #56.
+Still open: #22 route card (`SquareCloudFeedViews.swift:56`), #24 about (= #98), #41, #42, #44, #48, #51 (sign-in
+action), #52 goals (`:676`), #55 story, #57, #58, #59, #62, #63, #64, #65.
+
 ## For the area lanes — recipe
 
 Page loader → skeleton (one line, same words, same identifier):
@@ -131,11 +183,9 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- ~~`OfficialEventComponents.swift:151`~~ fixed this run (F6).
-- `MessagingReadScreen` (`MessagingComponents.swift:277`) has a single caller (messages home), so it stays a screen
-  row (#21 → nav), not a shared fix.
-- `CYLoadingState` is still used as a *page* loader in a few screens (#55 story, #63, #65); those are screen rows. If
-  the count grows, next run can add a `check_design_consistency` kind for `CYLoadingState` at a page's top level.
-- Batch 3: publish wizard (`pages/publish/{fabu,simple,activity,template-intro,temp}`), invoice pages, points history,
-  orderinfo, coupons wallet / redeem, roam tools (anniversary, exploration export), subscribe-message tap screens,
-  notifications inbox, Settings subpages (marketing, profile edit, address).
+- `CYLoadingState` as a page loader is now in 6 screen rows (#55, #63, #65, #71, #76, #91). Next run: add a
+  `check_design_consistency` kind for a top-level `CYLoadingState()` in a List section (baseline the current hits) so
+  new ones are caught.
+- Batch 4: club admin remainder (finance, tasks, polls), journey tools (`subpackageTools/*` other than capsule / goals /
+  export / anniversary / recap), square composer, team chat, notification permission + delivery log, account security
+  (phone change, linked accounts), language / region switch, onboarding pages.
