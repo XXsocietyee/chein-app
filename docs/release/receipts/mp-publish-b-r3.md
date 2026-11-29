@@ -102,6 +102,14 @@ B half of batch 8 done.
 
 B half of batch 9 done.
 
+## k60-states batch 10 `page spinner` hand-off, B half (A receipt "k60-states batch 10 `page spinner` hand-offs": A took `ProjectCategoryPicker` / `TemplateAuthoringMetadataSelectors`, left `ProjectNodePlacePicker:196`; 11-29 ~15:10 UTC run, merged `origin/mp/r3-publish` 071dfb724, clean)
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states batch 10 · 节点地点 search | `ProjectNodePlacePicker` (`App/ProjectNodePlacePicker.swift:196`) | **Fixed.** k60 said the row may stay if the results list stays visible, but `search()` calls `invalidateResults()` first (`rows = []`), so while loading the spinner was the only content under the form. `.loading` is now `CYSkeleton(variant: .row, labelText: 搜索地点 / Search places)` on a clear row background (id `projectPlace.searching`), and the 搜索地点 button shows `CYBusyLabel(busy:)` while it is disabled. Same words, no new keys (the catalog count of 14 is pinned by `test_project_node_place_picker`). Empty / failed / unavailable / invalid rows unchanged. | C | `test_project_node_place_picker` + `test_project_pending_node_place_picker` 23 OK; gates below. No Swift compiler here; not run on a simulator. |
+
+B half of batch 10 done.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
@@ -110,6 +118,7 @@ B half of batch 9 done.
 - **K50-P (behaviour, `publish/temp` 问答):** fields missing from the native qa schema (`Core/TemplateCreatorSchema.swift` `case .qa`): TYPE 逐字猜词 (`qzHangmanForm`), 其他可接受写法 (`answerPolicy.acceptedAliases`, `qzAlias*`), PICK 判断答案对错 (`qa.judge`, hides 选择方式 / 次数上限 / correct marks when off), per-option 记住这个选择 (`toggleOptionMemo`), 信任 steppers (`onOptionTrust`, needs cast members) and 指认结案 (`qzAccusation*`); also the whole 逐字猜词 family (`temp/index.wxml:368-395`, `advanced.hangman`: answer, given-letter cells, aliases ≤10, 区分大小写), which the native creator has no family for. Each needs a schema + server-contract decision, not a layout row.
 
 ## Gates (last run on the branch head)
+Run 11-29 ~15:10 UTC (merged `origin/mp/r3-publish` 071dfb724, clean), after the batch 10 `ProjectNodePlacePicker` row: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS (page spinner 57 → 56; the file's baseline entry removed by hand) · contract ratchet 46 / baseline 46 / **new 0** · node-place contract files 23 OK. No Swift compiler here; not run on a simulator.
 Run 11-29 ~13:10 UTC (merged `origin/mp/r3-publish`; 4 loader-row conflicts resolved: kept the identifiers from B and A's skeleton variants), after k60-states row 296: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~11:10 UTC (merged `origin/mp/r3-publish` de2d5989f, clean), after k60-states rows 251 / 258 / 266: generate_project OK · check_scaffold PASS · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~10:10 UTC (merged `origin/mp/r3-publish` 2fe7d0d57, clean), after k60-states row 241: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
