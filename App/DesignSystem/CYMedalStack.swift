@@ -206,8 +206,9 @@ struct CYMedalDeck: View {
                         if abs(value.translation.width) > 60 { next() }
                         withAnimation(CYMotion.release) { drag = 0 }
                     })
-                .accessibilityElement(children: .contain)
+                .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(items.count > 1 ? .isButton : [])
+                .accessibilityValue(items.count > 1 ? Text("a11y.value.ofTotal \((order.front ?? 0) + 1) \(items.count)") : Text(verbatim: ""))
                 .accessibilityHint(items.count > 1 ? Text("medalDeck.next") : Text(verbatim: ""))
                 .accessibilityAction { next() }
                 if items.count > 1 { CYMedalDots(count: items.count, current: order.front ?? 0, onDark: false) }
@@ -371,6 +372,8 @@ struct CYMedalScreen: View {
         .accessibilityElement()
         .accessibilityLabel(Text(verbatim: order.front.flatMap { items.indices.contains($0) ? items[$0].name : nil } ?? ""))
         .accessibilityAddTraits(items.count > 1 ? .isButton : [])
+        .accessibilityValue(items.count > 1 ? Text("a11y.value.ofTotal \((order.front ?? 0) + 1) \(items.count)") : Text(verbatim: ""))
+        .accessibilityHint(items.count > 1 ? Text("medalDeck.next") : Text(verbatim: ""))
         .accessibilityAction { next() }
     }
 
