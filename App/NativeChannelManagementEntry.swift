@@ -46,7 +46,7 @@ import SwiftUI
                         .accessibilityIdentifier("ncm.launch.retry")
                 } }
             }
-            else { ProgressView() }
+            else { CYSkeleton(variant: .row, labelText: Text("loading", tableName: "NativeChannelManagement")) }
         }
         .nativeChannelFlowPage()
         .task { if !attempted { reopen() } }

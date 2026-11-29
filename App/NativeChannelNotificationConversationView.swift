@@ -17,7 +17,7 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
         let ticket = screenGeneration
         Form {
             NativeChannelNotificationStatusSection(model: model, perform: { perform($0, expected: ticket) })
-            Section { NativeChannelUnreadSummaryContent(model: model) }
+            Section { NativeChannelUnreadSummaryContent(model: model, onRetry: { retryUnread(expected: ticket) }) }
             if let row = model.preference {
                 NativeChannelNotificationEditor(model: model, preference: row,
                     perform: { perform($0, expected: ticket) }).id(row.version)
@@ -41,6 +41,10 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
             if phase == .active { reopen() } else { suspend() }
         }
         .tint(Theme.Color.accent(in: domain))
+    }
+    private func retryUnread(expected: UInt64) {
+        guard !model.isBusy else { return }
+        perform({ await $0.refresh() }, expected: expected)
     }
     private func pullToRefresh(expected: UInt64) async {
         guard !model.isBusy else { return }

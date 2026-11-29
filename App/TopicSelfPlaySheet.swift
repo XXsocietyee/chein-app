@@ -8,6 +8,7 @@ import SwiftUI
 private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play; var id: Self { self } }
 @MainActor struct TopicSelfPlaySheet: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @StateObject private var model: TopicSelfPlayModel
     var orders: (() -> AnyView)? = nil
     var tickets: (() -> AnyView)? = nil
@@ -109,7 +110,9 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                         .disabled(!model.flow.canCreate)
                         .accessibilityIdentifier("contextSelfPlay.consent")
                         // MP self-play-checkout ck__pay-row: total + 1 人 on the left, the pay button on the right.
-                        HStack(spacing: CYSpacing.md) {
+                        // a11y-dt: at accessibility sizes the total sits above a full-width pay button.
+                        let payRowLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+                        payRowLayout {
                             VStack(alignment: .leading, spacing: 2) {
                                 if let price = model.flow.topic.selfPlayPrice {
                                     Text(verbatim: NSDecimalNumber(decimal: price).stringValue).cyText(.numericTitle)
