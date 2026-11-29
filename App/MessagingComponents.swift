@@ -274,8 +274,10 @@ struct MessagingReadScreen<Value, Content: View>: View {
         let appearance = model.appearance
         Group {
             if isShowingLoad(input: input) {
-                ProgressView { Text("messaging.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                // k60-states row 21 (P42): first load shows redacted conversation rows, not a spinner.
+                CYSkeleton(variant: .row, label: "messaging.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier(accessibilityPrefix + ".loading")
             } else {
                 readBody(input: input, appearance: appearance)
