@@ -260,8 +260,8 @@ import SwiftUI
                 LabeledContent { text(starred == 1 ? "friendMeta.starredOn" : "friendMeta.starredOff") } label: { text("friendMeta.starred") }
             }
         case .groupSave:
-            LabeledContent { Text(verbatim: command.name ?? "—") } label: { text("friendMeta.groupName") }
-            LabeledContent { Text(verbatim: command.position.map(String.init) ?? "—").monospacedDigit() } label: { text("friendMeta.position") }
+            LabeledContent { Text(verbatim: command.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: command.name)) } label: { text("friendMeta.groupName") }
+            LabeledContent { Text(verbatim: command.position.map(String.init) ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: command.position.map(String.init))).monospacedDigit() } label: { text("friendMeta.position") }
         case .groupDelete:
             LabeledContent { groupNameLabel(command.targetID) } label: { text("friendMeta.delete") }
             LabeledContent { groupNameLabel(command.groupID) } label: { text("friendMeta.moveTo") }

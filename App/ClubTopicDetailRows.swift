@@ -172,7 +172,7 @@ struct ClubTopicStoryCard: View {
                 .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                     .font(.headline)
                     .fixedSize(horizontal: false, vertical: true)
                 if !structureText.isEmpty {

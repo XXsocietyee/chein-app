@@ -676,7 +676,7 @@ extension EnvironmentValues {
                     .font(.subheadline).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: glyph == nil ? 8 : 2) {
                     if value != nil, let glyph { Text(verbatim: glyph).font(.title.bold()) }
-                    Text(verbatim: shown ?? "—")
+                    Text(verbatim: shown ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: shown))
                         .cyText(.data2XL, monospacedDigit: true)
                         .fixedSize(horizontal: false, vertical: true)
                         // a11y-dt r3: an unknown balance shows "—" but is spoken "Unknown" / "未知", not "dash".

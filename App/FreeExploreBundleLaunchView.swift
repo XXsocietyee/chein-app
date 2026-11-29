@@ -103,7 +103,7 @@ import SwiftUI
                 Form {
                     Section {
                         text("notice")
-                        LabeledContent { Text(verbatim: model.order?.registrationNo ?? "—").monospacedDigit() } label: { text("order") }
+                        LabeledContent { Text(verbatim: model.order?.registrationNo ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: model.order?.registrationNo)).monospacedDigit() } label: { text("order") }
                         LabeledContent { Text(verbatim: unitName(review.command.unitId)) } label: { text("unit") }
                         LabeledContent { Text(verbatim: storeName(review.command.offerId)) } label: { text("offer") }
                         LabeledContent {

@@ -1217,11 +1217,11 @@ struct RoamFinishedMedalsSection: View {
     var body: some View {
         Section {
             LabeledContent {
-                Text(verbatim: presentation.journey ?? "—")
+                Text(verbatim: presentation.journey ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: presentation.journey))
             } label: { Label("roam.live.medal.journey", systemImage: "medal") }
                 .accessibilityIdentifier("roam.live.finishedMedals.journey")
             LabeledContent {
-                Text(verbatim: presentation.shop ?? "—")
+                Text(verbatim: presentation.shop ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: presentation.shop))
             } label: { Label("roam.live.medal.shop", systemImage: "storefront") }
                 .accessibilityIdentifier("roam.live.finishedMedals.shop")
         } header: { Text("roam.live.medal.title") }

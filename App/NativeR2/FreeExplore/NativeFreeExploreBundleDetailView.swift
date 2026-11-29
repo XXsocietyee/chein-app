@@ -126,7 +126,7 @@ enum NativeFreeExploreBundleState: Equatable {
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: store.merchantName ?? "—")
+                    Text(verbatim: store.merchantName ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: store.merchantName))
                     if let end = store.validEnd, !end.isEmpty {
                         Text(verbatim: appLocalized("nativeR2.freeExplore.bundle.validEnd", locale: locale) + " " + LocaleDisplay.civil(end, locale: locale))
                             .font(.footnote)
