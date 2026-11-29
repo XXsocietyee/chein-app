@@ -655,6 +655,15 @@ Rebased onto `origin/mp/r3-activity` (27791a1cc) and merged `origin/ui/combined-
 |---|---|---|---|
 | `subpackagePass` shelf / voucher / `market/pass` detail first load | `App/BundleShelfView.swift`, `App/BundleVoucherView.swift`, `App/PassMarketViews.swift` (`PassDetail` `.loading`) | sections unchanged ✓ | P42: the three centred `ProgressView` first loads are now `CYSkeleton` (shelf + voucher `.ticket` with `.listRowBackground(Color.clear)` and the same `BundleCommerce` table words for VoiceOver, like `BundleRedeemResultView`; pass detail `.detail`, top-aligned, identifier `passDetail.loading` kept). In-place progress (claim, quote, working buttons) unchanged. Level B; unbuilt here |
 
+## Seventy-fifth session (11-29 hourly)
+Merged `origin/ui/combined-r7` (clean). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. B lane is half done (nothing new to mark). Not done rows are blocked or documented keeps. Re-read `k60-states-r3.md`: three `→ activity` rows were in neither receipt (#147, #166, #167), so this run takes them.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #167: `pages/team/create` first load | `App/TeamCreateView.swift` | sections unchanged ✓ | P42: while the creation context is still unread, the centred `ProgressView` is now `CYSkeleton(variant: .formSection, label: "team.loading")` with `.listRowBackground(Color.clear)`; once the form is on screen, the in-place progress during a submit stays. Level C; unbuilt here |
+| k60-states #166: `pages/activity/baoming` 选择参与人信息 sheet loading (wxml:283) | `App/RegistrationSheetView.swift` `participantSheetContent` | MP order loading / 加载失败 + 重试 → rows → empty → 管理 ✓ | P42: first load (no rows yet) is a `.row` skeleton with the same words 正在读取参与人… for VoiceOver, not a centred spinner. Level B; unbuilt here |
+| k60-states #147: team 邀请好友入队 entry | `App/NativeFriendTeamInviteEntry.swift` | sections unchanged ✓ | P42: busy with nothing loaded (no friends, offers, review or receipt) shows a `.row` skeleton labelled `team.loading` (正在确认队伍状态…); busy during a review/confirm/load-more keeps `CYLoadingState`. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -674,6 +683,7 @@ Rebased onto `origin/mp/r3-activity` (27791a1cc) and merged `origin/ui/combined-
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-third session (both items): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_official_event_contracts` + `test_cb212_official_detail_page_ready` OK (18)
 - Seventy-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · official + coop contract suites OK (46)
