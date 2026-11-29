@@ -599,7 +599,9 @@ public enum ChinaReviewedRouteCapability {
         "/api/marketing/product/gifts/bought", "/api/marketing/product/gifts/received",
         "/api/content-draft/save", "/api/content-draft/restore", "/api/content-draft/list", "/api/content-draft/delete",
         "/api/common/uploadOSS/receipt",
-        "/api/compliance/usage-records",
+        // core-green r3: `/api/compliance/usage-records` removed. The backend does not serve it
+        // (Tests/ContractChecks/fixtures/backend_route_status.csv NO-BACKEND; mp-nav-r3 receipt), so the
+        // privacy page must keep usage-record history hidden.
         "/api/native/device/enroll", "/api/native/device/enrollment-challenge", "/api/native/device/revoke", "/api/native/device/status",
         "/api/native/home", "/api/native/home/return/policy", "/api/native/home/return/runs", "/api/native/home/return/account",
         "/api/native/home/return/verify", "/api/native/home/return/restore", "/api/native/home/return/receipt"
@@ -1135,7 +1137,7 @@ public enum ChinaReviewedRouteCapability {
         "/api/community-trust/reports/{}": .liveInProduction,
         "/api/compliance/consents": .liveInProduction,
         "/api/compliance/consents/latest": .liveInProduction,
-        "/api/compliance/usage-records": .liveInProduction,
+        "/api/compliance/usage-records": .missing, // NO-BACKEND (backend_route_status.csv); history stays hidden
         "/api/config/features": .liveInProduction,
         "/api/content-draft/": .liveInProduction,
         "/api/coop/": .liveInProduction,

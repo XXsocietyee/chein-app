@@ -11,7 +11,15 @@ import XCTest
 /// Source only. These single-process cases are NOT the required dual-process/crash proof.
 @MainActor final class MerchantOfferWithdrawalUnifiedStoreTests: XCTestCase {
     private func fixture() throws -> (URL, MerchantOfferWithdrawalUnifiedStore) {
-        let directory = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        // core-green r3: `resolvingSymlinksInPath()` strips `/private` on macOS, leaving `/var/...` whose first
+        // component is a symlink, so the journal's O_NOFOLLOW walk (rightly) refused the root with `persistence`.
+        // realpath gives the canonical, symlink-free directory; the production no-symlink rule is unchanged.
+        var base = FileManager.default.temporaryDirectory
+        if let resolved = realpath(base.path, nil) {
+            base = URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
+            free(resolved)
+        }
+        let directory = base.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let url = directory.appendingPathComponent("offer-withdraw-locks-v1.json")
         addTeardownBlock { try? FileManager.default.removeItem(at: directory) }
