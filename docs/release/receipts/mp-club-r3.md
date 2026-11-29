@@ -997,7 +997,10 @@ Merged `origin/ui/combined-r7` (clean).
 | `pages/club/group-code` 选择场次 empty — k60-states #564 (level C) | `App/MPGap/Club/ClubGapRound4Views.swift:192` `ClubGapGroupCodeSessionPickerView` | ✓ 选择场次 title, session rows, 暂无可带队的场次, 缺少路线或场次信息 + 进入俱乐部管理, 当前身份不能出码 + 进入俱乐部管理 | **Fixed (P41).** The empty state had no next step while invalid / no-permission offer 进入俱乐部管理; empty now carries the same `.bordered` 进入俱乐部管理 action (MP `goManage` → club management), same key `gap.club.groupCode.enterManage` |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 19).
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 104: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states list unchanged for club (ends #564, closed in pass 103); OWNER GOAL P0/P1 scan (raw codes shown as text, dead controls, hard-coded Chinese) of club files
 Merged `origin/ui/combined-r7` (clean).
@@ -1005,5 +1008,16 @@ Merged `origin/ui/combined-r7` (clean).
 |---|---|---|---|
 | `pages/club/event-ops` 本场名册 候补 tab member meta (wxml:99 `dl.waitlist(item.state)`; `utils/wxs/display-label.wxs` WAITLIST; level C) | `App/ClubOpsEventInlineRoster.swift:54` (hub inline roster), `App/ClubRosterBucketContent.swift:60` (full roster page) | Unchanged (name, waitlist state or phone, call, 标记到场 / 更正未到) | **Fixed (P0, raw code as text).** Both rosters printed the server state verbatim (`WAITING`, `OFFERED`, `CLAIMED`) in both languages. New `ClubRosterWaitlistLabel` maps them like the MP: 候补排队中 / On the waitlist, 名额已发放，待支付 / Spot offered, awaiting payment, 已生成报名订单 / Registration order created; any other state → 候补中 / Waitlisted (MP fallback). 4 new keys in `ClubOpsEvent.xcstrings` |
 | Scan, no change | disabled `Button {}` in `ClubActionPanel:339` (等待主理人审核), `ClubGovernanceViews:2396` (reviewing), `ClubRosterBucketContent:66` (更正 closed + reason line); `—` fallbacks for unknown names/counts | — | MP-mirrored disabled states with their reason shown; em dash only for unknown values with VoiceOver labels. No hard-coded Chinese literals outside `locale.pick`/fixtures |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 105: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states list unchanged for club (ends #564); open `→ mp-club` hand-offs from `ds-consistency-r3.md` (lines 3372, 3494)
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/topic-detail` director ops confirm (level C) | `App/ClubTopicGenericOpsSheet.swift:49` | Unchanged (fields, ledger, confirm alert with irreversible / apply notice + reason) | **Fixed (en grammar / OWNER RULE 2 copy).** The alert title was `Text("确认" / "Confirm: ") + Text(actionTitle)` (concatenated localized fragments) and its button 确认提交 repeated 确认. Title is now the action name alone; button `club.topic.genericOps.confirmSubmit` 确认 / "Confirm" (the system alert pattern: question-free title + one confirm verb). Unused key `club.topic.genericOps.confirmTitle` removed from the catalog |
+| `pages/club/channel` list failure (level C) | `App/ClubChannelMessagingView.swift:1347` `ClubChannelMessagingHostView` | Unchanged (skeleton → failure + reason + 重试) | **Fixed (one failure wording).** 暂时无法加载频道 → 频道加载失败, the same words as `d7.channelManage.loadFailed` on the channel management page; en unchanged "Couldn't load channels" |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 >>>>>>> origin/ui/combined-r7

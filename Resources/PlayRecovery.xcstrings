@@ -1702,7 +1702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original result…"
+            "value": "Checking whether it went through…"
           }
         },
         "zh-Hans": {
@@ -1719,7 +1719,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original submission went through. It was counted once."
+            "value": "Your submission went through. It was counted once."
           }
         },
         "zh-Hans": {

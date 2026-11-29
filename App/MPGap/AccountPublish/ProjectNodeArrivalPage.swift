@@ -273,7 +273,7 @@ enum ProjectNodeArrivalRefusal: Equatable {
     }
 
     private var summary: String {
-        let names = state.stops.filter { state.fallbackIDs.contains($0.id) }.map { $0.name.isEmpty ? "#\($0.id)" : $0.name }
+        let names = state.stops.filter { state.fallbackIDs.contains($0.id) }.map { $0.name.isEmpty ? String(format: String(localized: "projectNodeArrival.place.node %lld", table: "ProjectNodeArrival"), $0.id) : $0.name }
         return ListFormatter.localizedString(byJoining: names)
     }
 

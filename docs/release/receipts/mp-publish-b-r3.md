@@ -174,6 +174,8 @@ B half of batch 14 done (468, 467, 466, 456, 455).
 
 **B half of batch 16 done (540).** k60-states has no batch after 16 (`origin/mp/r3-k60-states` last commit 17:58 UTC); #543 re-checks #437 / #503, both already closed (A and B, batch 15). No sweep newer than 03:12 with a publish sheet. Stopping per the 15:45 half rule.
 
+**Run 11-29 ~23:59 UTC:** merged `origin/mp/r3-publish` d3a2033e9 (clean; A closed k60-states batch 18 row 584, the only `→ publish` row in that batch). `origin/mp/r3-k60-states` has no batch after 18 (last commit 20:00 UTC); the latest sweep is still 03:12 (build 8b103a0d8) with no publish sheet, and the brief has no new `[mp-publish]` item. No open row in the B half. B half done; stopping per the 15:45 half rule.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
