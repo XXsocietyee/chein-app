@@ -863,6 +863,7 @@ struct MemberConfirmSheet: View {
     private let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.locale) private var locale
 
     init(title: String, message: String, confirmTitle: String,
          cancelTitle: String? = nil,
@@ -899,6 +900,7 @@ struct MemberConfirmSheet: View {
                         Text(verbatim: message)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(message, locale: locale))
                     }
                 }
                 .padding(.vertical, 4)

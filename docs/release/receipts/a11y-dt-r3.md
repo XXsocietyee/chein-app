@@ -1024,10 +1024,20 @@ Not done item: `BundleExitSwapView` target label, then `?? "—"` values passed 
 | roam time capsule (时光胶囊) list + opened card | `RoamPassportPrivateToolsViews.swift` (`RoamCapsuleContent.spokenDate`) | ✓ (mp-roam owns order) | Written-on / unlocks-on / open-ready / opened-meta lines read "dash" for a missing date; now "Unknown" / "未知" in the same catalog sentence. Level C | Done |
 | skipped | `MemberAreaPopupSurfaces` swap confirm message (formatted catalog string with "—") | — | Need a spoken form in the catalog string or helper; next run | Not done |
 
+### Run 67 (11-29)
+Merged `origin/ui/combined-r7` (already up to date). Sweep index still build 8b103a0d8, so the `a11y-badges-ax5` re-read still waits. No `→ a11y-dt` rows in `k60-states-r3.md`.
+Not done items: run 66 leftovers (swap-confirm message, `NearbyTeamMapViews` fallbacks).
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/free-explore` swap confirm (改选商家) + every member confirm sheet | `MemberAreaPopupSurfaces.swift` (`MemberConfirmSheet` message) | ✓ (title → message → consequences → confirm / cancel, unchanged) | A message carrying "—" (swap target with no merchant name: "Switch to —.") was read "dash"; the message now speaks through `PageTemplateVoiceOver.spoken(_:locale:)` ("Unknown" / "未知"); visible text unchanged. Level C | Done |
+| `pages/team` nearby teams (附近队伍 map + list) | `NearbyTeamMapViews.swift` (list header, range chip, sub-line distance) | ✓ (mp-roam owns order) | Radius fallback "—" (read "dash") → the Chinese-style range text the CN UI already shows; an invalid distance is dropped from the sub-line instead of reading "dash"; valid values unchanged (`LocaleDisplay.distanceArgument`). Level B | Done |
+| `pages/index/index` rails (编辑精选 / 附近活动 / 即将上线 shelf cards) | `HomeFeedView.swift` (`HomeFeedShelfLockup` meta line) | ✓ (mp-home owns order) | The combined card read "… · dash" when the price (or time) is unknown; the meta line now speaks through `PageTemplateVoiceOver.spoken(_:locale:)` ("Unknown"); visible "—" unchanged. Checked: `CityDeedCard` speaks its own summary (children ignored), so its visible "—" values need no label. Level B | Done |
+
 ## Not done (next run starts here)
 - Re-read `a11y-badges-ax5` (run 60b: glyph drops at AX sizes so "Unlocked" no longer hyphenates) on the first sweep that contains run 60b.
 - Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist. Deferred-merchant: `CouponManagementView`, `ClubOpsCustomerViews`. Runs 61–62 finished the run 59/61 scan list (run 62: `ProjectEditRichStoryForms`, `ClubOpsGovernanceSections`; `UnifiedTicketExecutionMatrixSectionView` internal). Run 62 also did `WorkshopCommerceView`, `PlayKitScreen` header, `CityMonopolyTerritorySection` result. Run 63 did `OfficialPrivateViews`, `CityAcquisitionView`, `PlayRecoveryViews`, `ClubManagedProjectsSection`, `VideoBountyView`, `PlayAdvancedView`, `E1ActivityDetailParts`, `ClubCheckinRailView`. Run 63 also did `MapPublicStoryNodeDetailView`, `CityFairnessView`, `RegistrationAlipayPayRows`, `NativeChannelCheckinView`, `CityBoardScreens` ledger. The run 62 dash/slash list is finished; run 65 did the `Text(verbatim: x ?? "—")` scan (18 files; PublishingModes reverted). Next run: `BundleExitSwapView.swift:94` target label still concatenates "—" into spoken text; then scan `?? "—"` passed through helpers (`CYFactRow` value args are K26); `CityMonopolyTerritorySection` lines 269/393/412 still show "—" fallbacks in `CYFactRow` (shared row, K26).
-- Run 66 leftovers: swap-confirm message, `NearbyTeamMapViews` radius/distance fallbacks.
+- Run 66 leftovers done in run 67. Next: scan `CYFactRow`/`LabeledContent` callers outside `DesignSystem` passing `?? "—"` with no spoken value (player files only).
 - `OrientScoreView` `.unknown` state shows "—" as the empty-state detail (`CYEmptyState detailVerbatim:`); VoiceOver reads "dash". Needs a spoken-label option in `CYStates` (K26 owns `App/DesignSystem`) — noted, not edited.
 
 
