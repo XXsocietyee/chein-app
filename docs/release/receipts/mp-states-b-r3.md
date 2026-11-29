@@ -224,6 +224,14 @@ A lane's latest commits closed their own new rows (free-explore pass failure pag
 changed 12:33 UTC, Core-test compile note only); latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~16:20 UTC (twenty-seventh B run, split by half)
+
+Merged `origin/mp/r3-states` (3d4736c9f). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the
+A lane's 15:41 UTC commit closed its own new row (club settlement detail states). Brief: no coordinator row for mp-states after
+the 03:12 sweep (handoff-r2 last changed 14:57 UTC, raw-string trap note only); latest sweep still 8b103a0d8.
+`k60-states-r3.md` `→ states` #431 already closed by the A lane.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
