@@ -34218,6 +34218,23 @@
         }
       }
     },
+    "club.statsOverview.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the dashboard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据看板加载失败"
+          }
+        }
+      }
+    },
     "club.statsOverview.noParticipants": {
       "localizations": {
         "en": {
