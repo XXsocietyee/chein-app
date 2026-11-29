@@ -338,7 +338,7 @@ import UIKit
                     VStack(alignment: .leading, spacing: dynamicTypeSize.isAccessibilitySize ? CYSpacing.sm : CYSpacing.xs) {
                         Text(verbatim: locale.pick("已读没有记下，请重试", "The read receipt did not stick. Try again."))
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        Button { Task { await mark() } } label: { Text(verbatim: locale.pick("重试", "Try again")) }
+                        Button { Task { await mark() } } label: { Text(verbatim: locale.pick("重试", "Retry")) }
                             .buttonStyle(.bordered)
                     }.accessibilityIdentifier("cooperation.detail.read.failed")
                 }

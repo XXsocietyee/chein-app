@@ -844,7 +844,7 @@ import SwiftUI
                 activeEditorModal = nil
                 model.review(intent: model.coordinator.canSubmitServerDraft ? .submitServerDraft : .ordinary)
             }
-            Button(MerchantCloseCopy.text("再改改", "Keep Editing", locale), role: .cancel) { activeEditorModal = nil }
+            Button(MerchantCloseCopy.text("再改改", "Keep editing", locale), role: .cancel) { activeEditorModal = nil }
         }
     }
     /// H-08b: AI safety precheck first (degrades to pass), then the existing review step.

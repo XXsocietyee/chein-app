@@ -168,7 +168,7 @@
     },
     {
       "key": "registration.form.phone",
-      "en": "Mobile number",
+      "en": "Phone number",
       "zh-Hans": "手机号",
       "accessibilityIdentifier": "registration.form.phone"
     },

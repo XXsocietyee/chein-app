@@ -36,7 +36,7 @@ final class UGCSafetyFixtureFlowTests: XCTestCase {
         if confirm.waitForExistence(timeout: 3) {
             confirm.tap()
         } else {
-            app.buttons["Block & Hide Content"].tap()
+            app.buttons["Block & hide content"].tap()
         }
 
         XCTAssertTrue(app.otherElements["ugc.safety.blockedBanner"].waitForExistence(timeout: 5))

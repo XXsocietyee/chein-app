@@ -212,7 +212,7 @@ import SwiftUI
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("cooperation.invite.receiptPending")
-                CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
+                CYPillButton(verbatim: locale.pick("重试", "Retry"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
             case .ready:
                 // MP coop/invite/index.wxml:24: human copy per row; raw state / requestId stay hidden.
                 ForEach(Array(requestRows.enumerated()), id: \.offset) { _, row in
