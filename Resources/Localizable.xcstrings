@@ -37172,7 +37172,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupon marketing"
+            "value": "Coupons"
           }
         },
         "zh-Hans": {
@@ -37189,7 +37189,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupons and vouchers this merchant sends you."
+            "value": "Coupons and vouchers this shop sends you."
           }
         },
         "zh-Hans": {
@@ -37205,7 +37205,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In-app marketing"
+            "value": "In-app messages"
           }
         },
         "zh-Hans": {
@@ -37531,7 +37531,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes apply once each merchant and channel is confirmed."
+            "value": "Changes take effect once we confirm the shop and channel."
           }
         },
         "zh-Hans": {
@@ -37547,7 +37547,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant"
+            "value": "Shop"
           }
         },
         "zh-Hans": {
@@ -300094,7 +300094,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to manage marketing messages"
+            "value": "Sign in to manage shop messages"
           }
         },
         "zh-Hans": {
