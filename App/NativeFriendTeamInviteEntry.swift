@@ -110,7 +110,7 @@ extension EnvironmentValues {
                     Label("d7.teamInvite.unavailable", systemImage: "person.3")
                 } actions: {
                     Button { open() } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
         }
         .cyText(.body)

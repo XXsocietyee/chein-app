@@ -291,7 +291,7 @@ private struct RoamTasksStaleEmpty: View {
             Button("official.retry", action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("roam.tasks.staleRetry")
-        }
+        }.controlSize(.large)
     }
 }
 #if DEBUG

@@ -559,7 +559,7 @@ struct HomeIndexEmptyStateView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 }

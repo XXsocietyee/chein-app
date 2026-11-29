@@ -130,7 +130,7 @@ import UIKit
                     Button { owner.requestRead(expected: stamp) } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activityTemplate.retry")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("activityTemplate.status")
             case .empty:
                 ContentUnavailableView {

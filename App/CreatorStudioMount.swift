@@ -103,6 +103,6 @@ struct CreatorStudioIssueView: View {
             if let detail { Text(verbatim: detail) }
         } actions: {
             Button("creatorStudio.retry", action: retry).buttonStyle(.bordered)
-        }
+        }.controlSize(.large)
     }
 }

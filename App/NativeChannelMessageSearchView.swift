@@ -116,7 +116,7 @@ import SwiftUI
                     } actions: {
                         Button("messaging.retry") { search() }
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                     .disabled(!model.isCurrent || model.loading || phase != .active)
                 }
             }

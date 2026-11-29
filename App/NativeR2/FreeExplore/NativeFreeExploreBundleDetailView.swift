@@ -63,7 +63,7 @@ enum NativeFreeExploreBundleState: Equatable {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("freeBundle.topicCatalog.reload")
                 }
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("freeBundle.topicCatalog.failed")
         case .ready(let catalog):
             list(catalog)

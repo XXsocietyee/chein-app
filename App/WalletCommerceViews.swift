@@ -123,7 +123,7 @@ extension WalletScreen where Value == WithdrawalBalance {
                 Button("wallet.retry", action: retry)
                     .buttonStyle(.bordered)
             }
-        }
+        }.controlSize(.large)
     }
 }
 /// Additive destination only. Host must keep existing entry gates and reset .id(reader.scope)
@@ -881,7 +881,7 @@ enum WalletIncomeSegment: Hashable {
                 Button("action.retry") { Task { await revenue.load(g6) } }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("g6.revenue.retry")
-            }
+            }.controlSize(.large)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default: EmptyView()
         }
@@ -1410,7 +1410,7 @@ extension EnvironmentValues {
                     Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
         }
         .task { await load() }

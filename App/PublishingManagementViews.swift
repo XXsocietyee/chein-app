@@ -50,7 +50,7 @@ import SwiftUI
                     Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("publishModes.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
             if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack") }
             if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
@@ -228,7 +228,7 @@ import SwiftUI
                         Button("publishModes.retry") { reloadToken += 1 }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("publishModes.identity.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("publishModes.identity.failed")
                 case .registered:
                     Text("publishModes.registered")

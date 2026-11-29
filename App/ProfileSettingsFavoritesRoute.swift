@@ -172,7 +172,7 @@ struct ProfileSettingsFavoritesRoute: Identifiable, Hashable {
                     Label { Text("settingsNative.favorites.changed", tableName: "ProfileSettingsFavorites") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
                 } actions: {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.favorites.closeChanged")
-                }
+                }.controlSize(.large)
             }
         }
         .background {

@@ -35,7 +35,7 @@ import SwiftUI
                 } actions: {
                     Button { Task { await model.refresh() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }
+                }.controlSize(.large)
                 .listRowBackground(Color.clear)
             default:
                 if model.items.isEmpty {

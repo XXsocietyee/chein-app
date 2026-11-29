@@ -50,7 +50,7 @@ struct SquareIssueView: View {
                 Button("square.retry", action: retry).accessibilityIdentifier("square.retry")
                     .buttonStyle(.bordered)
             }
-        }
+        }.controlSize(.large)
     }
 }
 struct SquareImage: View {

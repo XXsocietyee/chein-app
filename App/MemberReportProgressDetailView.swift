@@ -233,7 +233,7 @@ import SwiftUI
             } actions: {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("report.detail.error")
         }
     }
@@ -332,7 +332,7 @@ import SwiftUI
             } actions: {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
         }
     }
 

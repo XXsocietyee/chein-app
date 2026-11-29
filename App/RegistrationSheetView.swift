@@ -300,7 +300,7 @@ struct RegistrationSheetView: View {
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("registration.participantSheet.add")
                         }
-                    }
+                    }.controlSize(.large)
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { participantSheetFooter }

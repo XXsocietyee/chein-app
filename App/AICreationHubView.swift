@@ -24,7 +24,7 @@ import QuestifyCore
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("aiCreation.signIn")
                     }
-                }
+                }.controlSize(.large)
             } else {
                 list
             }

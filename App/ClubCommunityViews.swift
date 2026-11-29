@@ -406,7 +406,7 @@ struct ClubCommunityFeedView: View {
                         Button("action.retry") { Task { await model.load(operation) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.community.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("club.community.notice")
                 }
             } else if let notice = model.notice { Section { communityNotice(notice, identifier: "club.community.notice") } }
@@ -564,7 +564,7 @@ struct ClubCommunityFeedView: View {
                 Button("club.signIn", action: guestSignIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("club.community.signIn")
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("club.community.signedOut")
         }
     }

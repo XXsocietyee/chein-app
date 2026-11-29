@@ -300,7 +300,7 @@ private struct AccountCollectionFavoriteCard: View {
                     Button("accountCollection.retry") { Task { await refresh() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("accountCollection.retry")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("accountCollection.posts.unknown")
             } else {
                 if model.state.visibleRows(scope: key.scope).isEmpty {

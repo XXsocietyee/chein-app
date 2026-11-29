@@ -731,7 +731,7 @@ private struct PlayerJourneyCount: View {
 private struct PlayerJourneyLogin: View {
     var key: LocalizedStringKey = "playerJourney.login"
     let signIn: () -> Void
-    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) } }
+    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) }.controlSize(.large) }
 }
 private struct PlayerJourneyIssue: View {
     let key: String

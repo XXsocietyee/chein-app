@@ -133,7 +133,7 @@ extension PlayKitScreen {
                         } actions: {
                             Button("playkit.imageRetry") { childReset = UUID() }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     } else {
                         ProgressView("playkit.hidden.scenePending").frame(maxWidth: .infinity, minHeight: 200)
                     }

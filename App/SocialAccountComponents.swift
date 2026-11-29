@@ -43,7 +43,7 @@ struct SocialIssueView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(identifierPrefix + "retry")
             }
-        }
+        }.controlSize(.large)
     }
 }
 /// Includes the reader instance because its immutable deployment may have changed.

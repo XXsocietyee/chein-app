@@ -19,7 +19,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("channel.reportRecovery.reopen")
-                }
+                }.controlSize(.large)
             }
         }
         .cyText(.body)

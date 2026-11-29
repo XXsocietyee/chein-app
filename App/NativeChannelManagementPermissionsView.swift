@@ -88,7 +88,7 @@ private func ncmPermissionText(_ key: String) -> Text { Text(LocalizedStringKey(
                             ncmPermissionText("refresh")
                         }
                         .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 }
             } else {
                 ContentUnavailableView {

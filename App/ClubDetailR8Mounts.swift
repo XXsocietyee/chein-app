@@ -443,7 +443,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("club.detail.leaderboard.retry")
-            }
+            }.controlSize(.large)
         case .ready(let rows) where rows.isEmpty:
             ContentUnavailableView {
                 Label { Text(model.sort.emptyKey).accessibilityIdentifier("club.detail.leaderboard.empty") } icon: {

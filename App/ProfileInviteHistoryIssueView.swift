@@ -27,7 +27,7 @@ struct ProfileInviteHistoryIssueView: View {
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("profile.inviteHistory.issue.action")
             }
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("profile.inviteHistory.issue")
     }
     private func inline(_ kind: ProfileInviteHistoryIssueKind) -> some View {
