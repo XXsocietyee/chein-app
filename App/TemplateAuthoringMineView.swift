@@ -119,6 +119,7 @@ import SwiftUI
                             .contentShape(Rectangle())
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityLabel(Text("a11y.label.moreFor \(row.title)"))
                     .accessibilityIdentifier("templateAuthor.shelf.more.\(row.id)")
                 }
             }
