@@ -234417,13 +234417,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add to favorites"
+            "value": "Save"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收藏此据点"
+            "value": "收藏"
           }
         }
       }
@@ -234434,7 +234434,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove from favorites"
+            "value": "Remove from saved"
           }
         },
         "zh-Hans": {
