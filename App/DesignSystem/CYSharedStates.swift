@@ -29,24 +29,40 @@ public struct CYSkeletonBlock: View {
 
 // MARK: 2. Loading state
 
-/// Native r2: the system `ProgressView` with the MP `cy-empty kind="loading"` / `cy-loading-mask` words visible
-/// (加载中… / Loading…), the one loading pattern on player screens. `rows` is kept for call sites.
+/// k60-states r3 (P42): the page's own skeleton (redacted placeholder rows via `CYSkeletonShapes`), never a spinner.
+/// `rows` picks how many placeholder rows; `label` (default 加载中…) is the VoiceOver label of the whole placeholder.
 public struct CYLoadingStateView: View {
     private let rows: Int
     private let label: LocalizedStringKey
+    @ScaledMetric(relativeTo: .body) private var avatar: CGFloat = 40
 
-    /// `label` is the page's own loading words (default 加载中…); they show on screen and VoiceOver reads them.
+    /// `label` is the page's own loading words (default 加载中…); VoiceOver reads them for the placeholder.
     public init(rows: Int = 3, label: LocalizedStringKey = "cy.state.loading") {
         self.rows = max(1, rows)
         self.label = label
     }
 
     public var body: some View {
-        ProgressView {
-            Text(label)
+        VStack(alignment: .leading, spacing: CYSpacing.md) {
+            ForEach(0..<rows, id: \.self) { _ in
+                HStack(spacing: CYSpacing.md) {
+                    Circle()
+                        .fill(Color(uiColor: .tertiarySystemFill))
+                        .frame(width: avatar, height: avatar)
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text(verbatim: "Placeholder title").font(.headline).lineLimit(1)
+                        Text(verbatim: "Placeholder subtitle text").font(.subheadline).lineLimit(1)
+                    }
+                }
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CYSpacing.xxl)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, CYSpacing.lg)
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(label))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
 

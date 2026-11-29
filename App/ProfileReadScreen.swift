@@ -71,8 +71,10 @@ struct ProfileReadScreen<Value, Content: View>: View {
         .cyToast(message: $refreshToast, tone: .warning)
     }
     private func loadingView(label: LocalizedStringKey) -> some View {
-        ProgressView(label)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // k60-states r3 (P42): the shared profile read host loads with the page skeleton, not a spinner.
+        CYSkeleton(variant: .row, label: label)
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .accessibilityIdentifier(accessibilityPrefix + ".loading")
     }
     @ViewBuilder private var readBody: some View {
