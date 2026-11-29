@@ -312646,6 +312646,23 @@
         }
       }
     },
+    "topic.teams.scope %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ 场"
+          }
+        }
+      }
+    },
     "topic.teams.title": {
       "extractionState": "manual",
       "localizations": {
