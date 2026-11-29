@@ -353016,7 +353016,36 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld时前"
+            "value": "%lld小时前"
+          }
+        }
+      }
+    },
+    "mpr3.square.ageMinutes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld minute ago"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld minutes ago"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld分钟前"
           }
         }
       }

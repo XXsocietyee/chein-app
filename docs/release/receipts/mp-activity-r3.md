@@ -576,6 +576,13 @@ Merged `origin/ui/combined-r7` (clean). No newer sweep than d70797fe2 (01:51); n
 |---|---|---|---|
 | `pages/activity/baoming/baoming` 参与人信息 / 票种 rows (wxml:31-46, 144-153: plain row title, value + arrow) | `App/RegistrationSheetView.swift` participant row and ticket picker row (`.tint(.primary)` on the row `Button`), `RegistrationPickerRow` (explicit `Color.primary` / `Color.secondary`) | sections unchanged ✓ | screenshot `en-t5-baoming` / `zh-Hans-t5-baoming`: the row titles "Saved participant" / 已保存的参与人 (and, before 9671440df, "Ticket option" / 票种) were drawn in the accent blue, so they read as links rather than Settings-style choice rows. Cause: inside a `Button`, `.foregroundStyle(.primary)` resolves to the button tint. The row buttons are now tinted `.primary` (title black, value `.secondary` grey, chevron `.tertiary`), and the sheet picker rows keep a black title with a blue checkmark. One list-row pattern across the sheet (OWNER RULE 2). Level B; registration contract suites OK (11). Unbuilt here, recheck in a sweep |
 
+## Sixty-fifth session (11-29 hourly)
+Merged `origin/ui/combined-r7` (clean). Sweep d70797fe2 (01:51) `mp-activity/{zh-Hans,en}-d2-square.jpg`: the 13:15 P2 posts-fixture finding is closed (three people, three memoji, 25 min / 3 h / 2 days). Not done rows are blocked or documented keeps; every area MP path has a row, so this session took the next visible problem on that shot.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `components/cy/post-card` `postTimeLabel` (used by `pages/square/index`: 刚刚 · N 分钟前 · N 小时前 · N 天前 · M月D日 · YYYY年M月D日) | `App/SquareXcxPostCard.swift` `SquareXcxRelativeTime`; key `mpr3.square.ageMinutes` added, `mpr3.square.ageHours` zh fixed (catalog + `docs/port/strings/mp-activity-r3-square.json`) | time label ✓ (**fixed**: within a day the card read two units, 3时10分前 / "3 h 10 min ago"; the MP shows one unit, so it is now 3小时前 / "3 hours ago"; zh copy 分前 / 时前 → the MP 分钟前 / 小时前; en full plural units per the 19:50 note) | screenshot `zh-Hans-d2-square` / `en-d2-square`. `square.xcx.ageHoursMinutes` / `square.xcx.ageMinutes` now unused by this card (left in the catalog). The gap above the first card is the standard inset-grouped section spacing (kept). B · Crafted; unbuilt here, recheck in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -595,6 +602,7 @@ Merged `origin/ui/combined-r7` (clean). No newer sweep than d70797fe2 (01:51); n
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Sixty-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square contract suites OK (12; `test_square_workspace` fails identically on the base)
 - Sixty-fourth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (11)
 - Sixty-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop parity + chrome domain suites OK (11 tests)
 - Sixty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (28 + 64 tests)
