@@ -17,11 +17,11 @@ import SwiftUI
                 CYSkeleton(variant: .row, label: "wallet.loading")
                     .listRowBackground(Color.clear)
             case .failed:
-                HStack {
-                    Text("wallet.failed").foregroundStyle(.secondary)
-                    Spacer()
+                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                CYSectionFailure {
+                    Text("wallet.failed")
+                } actions: {
                     Button("wallet.retry") { Task { await load() } }
-                        .buttonStyle(.borderless)
                         .accessibilityIdentifier("clubSettlement.funds.retry")
                 }
             case .ready(let value):

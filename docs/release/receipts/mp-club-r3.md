@@ -860,6 +860,13 @@ No code change this pass. Every club Not done row is now closed; next run re-che
 | `pages/club/customer-detail` 客户 (owner / MEMBER_MANAGE; level C) | `App/ClubOpsCustomerViews.swift` `ClubOpsCustomerDetailContent`, `ClubCustomerInlineEditor.swift` | ✓ name (L1) + avatar, 累计实付 (无查看权限 when the server sends no amount, never ¥0), 拨打电话, 客户概览 (到店次数 / 待核销 / 已退款), 参与记录 (· 查看活动; 暂无参与记录), 标签与备注 with in-place 编辑 / 取消 | Present in MP order; no change |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 88: design review 11-29 (`docs/release/design-review-1129.md`, build be7df0d03 / TestFlight 15, Clubs "Needs polish"); no new sweep (latest still 8b103a0d8); no Not done rows; no new k60-states `→ club` row
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 查找俱乐部 (`components/cy/club-card` rows; level B) — App Store screenshot `--appstore-screenshot clubs` (= `d4-directory`) | `App/ClubComponents.swift` `ClubRowThumbnail`, `ClubDirectoryView.swift:179`, `ClubHomeView.swift:303`, `ClubFixtureSupport.swift`, `DesignFixtures/D4Fixtures.swift` | Unchanged (rows, P25 sections, P52 join rows) | **Fixed (review: "club logos are the app mark").** Offline fixtures have no logo URL, so every row showed the MP default logo. `ClubRowThumbnail` now takes the club id and reads a fixture-only environment map `clubRowFixtureArt` (default empty; production never sets it, rows keep logo/cover URL → MP `d_logo` fallback). D4 fixtures hand it bundled MP club art (fe-night, club city camera, team race, street puzzle, gather). **Fixed (review: "directory looks sparse with two rows").** Screenshot mode only (`AppStoreScreenshotHarness` mounted): three more clubs (滨江跑团 / Riverside Run Crew, 街头解谜社 / Street Puzzle Society, 周末寻茶社 / Weekend Tea Trail) with their own style tags and believable member counts (128, 46, 312, 57, 23); detail admits the new ids. UI tests and the d4 sweep keep the pinned two clubs with 3 members |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

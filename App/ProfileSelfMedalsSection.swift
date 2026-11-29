@@ -17,9 +17,18 @@ import SwiftUI
         Group {
             if let context {
                 Section("profile.selfMedals.title") {
-                    if model.context != context { ProgressView("social.loading") }
-                    else {
-                        if model.isLoading { ProgressView("social.loading") }
+                    if model.context != context {
+                        CYSkeleton(variant: .row, label: "social.loading")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        if model.isLoading {
+                            if model.medals == nil && model.issue == nil {
+                                CYSkeleton(variant: .row, label: "social.loading")
+                                    .listRowBackground(Color.clear)
+                            } else {
+                                ProgressView("social.loading")
+                            }
+                        }
                         if let issue = model.issue { issueRows(signedOut: issue == .signIn) }
                         if let medals = model.medals {
                             // Design pass me (P1): the medal count is the one number here: label small above,

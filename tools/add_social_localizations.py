@@ -28,7 +28,7 @@ PAIRS = {
 'social.published': ('Published routes and activities', '已发布路线和活动'),
 'social.likes': ('Likes received', '获赞'),
 'social.followers': ('Followers', '粉丝'),
-'social.followingCount': ('Following', '关注人数'),
+'social.followingCount': ('Following', '关注'),
 'social.introduction': ('Introduction', '个人介绍'),
 'social.noIntroduction': ('No introduction provided.', '暂无个人介绍。'),
 'social.interests': ('Interests', '兴趣'),
