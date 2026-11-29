@@ -3543,7 +3543,7 @@ Kept (MP literal 读取更多 in `subpackageTools/anniversary`, `exploration-goa
 Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
 
 ### Not done (next run)
-- "Try again" has 9 zh forms (再试一次 / 重新加载 / 重试 / …): sort into retry-same-action (重试) vs reload (重新加载) per screen, MP literal first.
+- Reviewed (closed): "Try again" zh forms are MP or context wording (MP `pages/club/badges` 重新加载; games 再来一次 / 再来一轮; report 重新提交; creator 重试示例); none changed.
 - `modInstalledText.text.picker` en "Copy" ↔ zh 版本 looks like a mistranslation (creator/mod lane, out of scope) → creator lane.
 - Kept-MP labels lack the trailing … the en has; leave unless i18n decides.
 - → mp-club: `App/ClubChannelMessagingView.swift:1347` 暂时无法加载频道 → 频道加载失败. → mp-publish: `projectEdit.loadFailed`, `templateOwnerConfig.failed`.
