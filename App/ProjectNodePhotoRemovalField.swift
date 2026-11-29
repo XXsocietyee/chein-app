@@ -60,6 +60,7 @@ import SwiftUI
     @ObservedObject private var model: ProjectEditModel
     @StateObject private var controller: ProjectNodePhotoRemovalController
     @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .body) private var thumb: CGFloat = 56
     init(model: ProjectEditModel, chapterID: String, nodeID: String) {
         self.model = model; _controller = StateObject(wrappedValue: .init(model: model, chapterID: chapterID, nodeID: nodeID))
     }
@@ -74,12 +75,18 @@ import SwiftUI
                 LabeledContent { Text(verbatim: String(snapshot.photos.count) + "/9") } label: { Text("projectNodePhotos.count", tableName: "ProjectNodePhotoRemoval") }
                 if snapshot.photos.isEmpty { Text("projectNodePhotos.empty", tableName: "ProjectNodePhotoRemoval").foregroundStyle(.secondary) }
                 ForEach(snapshot.photos) { photo in
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(verbatim: "#" + String(photo.id + 1)).font(.headline)
-                        Text(verbatim: photo.reference).font(.caption).textSelection(.enabled)
+                    HStack(spacing: 12) {
+                        CYCachedAsyncImage(photo.reference.isEmpty ? nil : photo.reference, role: .cover)
+                            .frame(width: thumb, height: thumb)
+                            .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous))
+                            .accessibilityHidden(true)
+                        Text("projectNodePhotos.item \(photo.id + 1)", tableName: "ProjectNodePhotoRemoval")
+                            .font(.body).monospacedDigit()
+                        Spacer(minLength: 8)
                         Button(role: .destructive) {
                             guard let captured else { return }; controller.open(slot: photo.id, captured: captured)
                         } label: { Text("projectNodePhotos.remove", tableName: "ProjectNodePhotoRemoval") }
+                        .buttonStyle(.borderless)
                         .disabled(captured == nil || original != nil).accessibilityIdentifier("projectNodePhotos.remove." + String(photo.id))
                     }
                 }
@@ -93,8 +100,7 @@ import SwiftUI
                 controller.apply(original)
             }
         } message: { original in
-            Text(verbatim: "#\(original.photo.id + 1) · \(original.photo.reference)\n"
-                + String(localized: LocalizedStringResource("projectNodePhotos.scope", table: "ProjectNodePhotoRemoval", locale: locale)))
+            Text(verbatim: String(localized: LocalizedStringResource("projectNodePhotos.scope", table: "ProjectNodePhotoRemoval", locale: locale)))
         }
         .onChange(of: model.editorIncarnation) { _, _ in controller.retire() }
         .onDisappear { controller.retire() }
