@@ -348465,6 +348465,23 @@
         }
       }
     },
+    "mpr3.coop.invite.targetsRefreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing partners…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在刷新合作对象…"
+          }
+        }
+      }
+    },
     "mpr3.coop.invite.topicsFailed": {
       "extractionState": "manual",
       "localizations": {
