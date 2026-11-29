@@ -587,6 +587,14 @@ The 6778563ac build contains pass 59 (`ac2c8d423`), and the en Find clubs rows a
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0 (46/46), design consistency PASS.
 
+## Pass 62: no new sweep since 6778563ac (pass 61 handled `en-d4-directory`; re-check Find clubs on the next sweep); no Not done rows; every MP club page has a row; brief "Next round" item 2 + OWNER RULE 3 celebration "club joined" (mp-club owns it)
+Merged `origin/ui/combined-r7`. No K50/K60 `lane-layout` rows for club.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 欢迎加入 sheet (wxml:1044-1062 `cy-sheet`; js:2597-2620 `buildWelcomeItems`: 主理人说 note → posts → events with sub-line 成员优先报名、成员价 (none for a merchant viewer) → overview; 知道了 / 去看活动; level A celebration per OWNER RULE 3) | `App/ClubMemberWelcomeSheet.swift`; new `App/ClubJoinCelebration.swift` `ClubJoinCelebrationMark` | All MP parts present in MP order. Bug: the member-price perk drew twice, once as its own Section from Core's `memberPricePerk` printed verbatim (「成员价 ¥…」 in **English** too) and once as a 4th step row; MP has it only as the events item's sub-line | **Fixed.** (1) Member price is now the events step's secondary sub-line via the localized `club.welcome.memberPrice %@` (Member price ¥12.50 / 成员价 ¥12.50), hidden for a merchant viewer as in the MP; the verbatim Section and the extra step are gone (same id `club.welcome.memberPrice`). (2) Celebration "club joined": the symbol's spring + bounce moved into `ClubJoinCelebrationMark`, which adds one short lantern `CYBurst` (32 particles, 1.15 s) behind it and the single `.success` haptic; Reduce Motion shows the symbol in place with no particles, Low Power / thermal draw nothing (`CYLightBudget` in `CYBurst`). The file name is a celebration surface for the `effect on clean page` gate; the welcome sheet itself stays clean. No new keys |
+
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (effect on clean page 0).
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
