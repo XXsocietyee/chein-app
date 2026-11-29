@@ -374709,6 +374709,23 @@
           }
         }
       }
+    },
+    "activity.hostCancel.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking paid attendee count…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在核对已付款人数…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
