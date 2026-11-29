@@ -1238,7 +1238,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取到场凭证…"
+            "value": "正在加载到场凭证…"
           }
         },
         "en": {
