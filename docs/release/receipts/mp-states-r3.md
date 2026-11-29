@@ -764,3 +764,14 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 
 For other lanes:
 - **mp-mine:** the same run rows print raw ids (`选择单局 #123 · 来源活动 #45 · 来源话题 #67`, `App/NativeHomeReturnRunSection.swift` ForEach). Show the activity / topic names, or hide the ids (OWNER GOAL P1, internal ids visible).
+
+## Run 11-29 ~18:40 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; contract-cleanup rows closed). Scan: bare `ProgressView()` / developer status text used as a page state. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 俱乐部 · 频道通知 · 俱乐部共同通知默认 (`NativeClubNotificationDefaultView` in `App/NativeClubNotificationDefaultView.swift`, from a club channel's notification settings) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-error 加载失败 · 重试, no-permission = short reason in player words | first load = a centred bare `ProgressView` 正在读取原权限 / "Reading permissions"; refresh = 正在读取原服务 / "Reading service state" spinner label; idle status line 仅使用当前原服务及原请求回执 / "Uses only the live service and original request receipt" always visible; failure = 当前状态读取未完成，不使用旧政策代替; no-permission description = 需要原俱乐部管理权限及独立通知操作授权；本页不会授予权限 | loading + refresh → `CYSkeleton(variant: .row, labelText:)` 加载中… / Loading… (clear row bg, ids `clubNotificationDefault.loading` / `.busy`); idle / ready / saving status line hidden (outcome lines for applied / pending / closed kept); failure → 加载失败，请重试 / "Couldn’t load. Please try again." with the existing `.bordered` reload; no-permission → 只有俱乐部管理员可以设置成员的默认通知。 / "Only club admins can set the default notifications for members." Save / receipt logic untouched |
+
+For other lanes:
+- **mp-club:** the same page still shows internal text: the raw pending request id (`原请求` `LabeledContent` with `pendingRequestID`), 政策版本 numbers, and the 原请求… outcome / rejection sentences (`CLUB_DEFAULT_VERSION_EXHAUSTED`). Rewrite in player words or hide (OWNER GOAL P1).
