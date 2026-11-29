@@ -843,6 +843,20 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag: compiled pass; P1-22: owner value). **A half done**.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (75) — k60-states `→ roam` loading rows (A half): P42 skeletons
+
+- Merged `origin/ui/combined-r7` (196 files, clean). Brief unchanged for mp-roam since 00:55; latest sweep still d70797fe2. New input: `origin/mp/r3-k60-states:docs/release/receipts/k60-states-r3.md` hands seven `→ roam` loading rows (matrix #2, #10, #13, #14, #16, #17, #18). Split per the 15:45 rule: **A takes #2, #10, #13** (first half), #14 is the middle row (A takes it next run if the B lane has not), B takes #16–#18.
+
+| k60 row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #2 漫游 map home sheet → `App/NativeR2/MapHome/RoamMapHomeSheet.swift` `nearbyRows` + `searchSections` | page loaders were centred `ProgressView("nativeR2.mapHome.loading")` (P42: rows load as skeleton) | both → `CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")` (same words, spoken label kept); the inline search-button spinner stays (busy control, P10) | A · Signature (map sheet) |
+| #10 roam peek → `App/RoamHomeTabsView.swift` peek `.loading` + team read | `ProgressView` for 正在读取附近活动 and the team-info read | `CYSkeleton(variant: .row, …)` with the same keys (`roam.w208.entry.loading`; `roam.nearbyEvents.teamsLoading` from `Localizable`, same text as the `RoamNearbyEvents` table) and identifiers `roam.home.peek.loading` / `.teamsLoading` unchanged | A · Signature |
+| #13 节点详情 → `App/RoamItemDetailView.swift` place read + merchant block | full-page `ProgressView("roam.place.loading")`; merchant section spinner | place → `CYSkeleton(variant: .detail, …)`; merchant section → `CYSkeleton(variant: .row, …)`, identifier `roam.merchant.retry.loading` kept (`test_roam_merchant_detail_retry.py`) | B · Crafted |
+
+- `CYSkeleton` on this branch still draws the labelled spinner; once `mp/r3-k60-states` F1 lands it draws the redacted row/detail shapes at these call sites with no further change.
+- #14 (`NearbyMapDiscoveryView.swift:247`) uses `NearbyMapDiscovery`-table keys that `CYSkeleton` (default table) cannot take; next run: add the two keys to `Localizable` or leave the inline map-layer spinner with a reason.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -850,6 +864,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
+- k60-states `→ roam` #14 nearby map layer loader (middle row; A next run unless B takes it).
 - my-teams lobby (K50, continue 70): already-joined teams 已加入 / 进入队伍 — done (continue 71); needs a compiled check by the integrator.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an
