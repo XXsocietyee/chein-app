@@ -404,6 +404,8 @@ No Core model change: every field in these fixtures was already decoded. `api/ve
 
 No Core model change: every MP baoming / mycanyu / order-detail field in these fixtures was already decoded. Merchant registration paths (`api/registration/merchant/{list,info,select,create,update,cancel}`, `scan_dynamic_code`, `scan_qr_code{,_chapter,_station}`) are merchant desk / content tools: deferred-merchant.
 
+<<<<<<< HEAD
+=======
 ## Slice 17 (11-29): Alipay app pay, 2 paths
 
 | path | method / params | test | status |
@@ -413,10 +415,15 @@ No Core model change: every MP baoming / mycanyu / order-detail field in these f
 
 No Core model change. Switches unchanged.
 
+>>>>>>> origin/ui/combined-r7
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
 - **Team prefixes:** `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
+<<<<<<< HEAD
+- **Next runs, by domain:** `api/play/*` (~98), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only), `api/support/tickets*`, `api/video-bounty/campaign`.
+=======
 - **Next runs, by domain:** `api/play/*` (~98), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only; left: `create`, `stripe/{intent,applepay,checkout}`), `api/support/tickets*`, `api/video-bounty/campaign`.
+>>>>>>> origin/ui/combined-r7
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.

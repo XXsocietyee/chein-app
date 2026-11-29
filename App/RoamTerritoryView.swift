@@ -120,6 +120,12 @@ import SwiftUI
         ChannelCopy.text(zh, en, locale: locale)
     }
 
+    /// OWNER GOAL P1: a place without a name reads as MP `map-layers.js` 未命名地点, never its point / territory id.
+    private func placeTitle(_ title: String?) -> String {
+        let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy("未命名地点", "Unnamed place") : trimmed
+    }
+
     /// k60 #311: the unavailable state is never a dead end. Signed out: 登录 (sheet over this page, or the 我的 tab);
     /// signed in but outside an open region: 返回.
     private var unavailableAction: (title: String, action: () -> Void) {
@@ -227,7 +233,7 @@ import SwiftUI
             ForEach(items) { item in
                 let resolvedOwner = item.ownerNickname ?? item.ownerMemberId.map { _ in copy("一位玩家", "A player") }
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text(verbatim: item.title ?? item.pointId ?? item.id)
+                    Text(verbatim: placeTitle(item.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     // a11y-dt r3: up to six chips wrap onto new lines instead of running off the card (long English, AX sizes).
@@ -261,7 +267,7 @@ import SwiftUI
                             errorMessage = nil
                         }
                         .disabled(busyAction || item.isProtected || photoContext == nil || captureFix == nil)
-                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(item.title ?? item.pointId ?? item.id)", "Claim \(item.title ?? item.pointId ?? item.id) with photo")))
+                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(placeTitle(item.title))", "Claim \(placeTitle(item.title)) with photo")))
                         .accessibilityIdentifier("roamTerritory.claim.\(item.id)")
 
                         if item.claimed {
@@ -269,7 +275,7 @@ import SwiftUI
                                 Task { await submitCheckin(item) }
                             }
                             .disabled(busyAction || captureFix == nil)
-                            .accessibilityLabel(Text(verbatim: copy("打卡 \(item.title ?? item.pointId ?? item.id)", "Check in at \(item.title ?? item.pointId ?? item.id)")))
+                            .accessibilityLabel(Text(verbatim: copy("打卡 \(placeTitle(item.title))", "Check in at \(placeTitle(item.title))")))
                             .accessibilityIdentifier("roamTerritory.checkin.\(item.id)")
                         }
                         if monopolyService != nil, item.propertyId != nil {
@@ -303,7 +309,7 @@ import SwiftUI
         } else {
             ForEach(myRows) { row in
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: row.title ?? row.pointId ?? row.territoryId)
+                    Text(verbatim: placeTitle(row.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: row.status ?? "—")
@@ -387,7 +393,7 @@ import SwiftUI
     @ViewBuilder private func claimSheetCard(_ item: RoamTerritoryItem) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             CYSectionHeader(LocalizedStringKey(copy("实景占领证明", "Photo + GPS Claim")))
-            Text(verbatim: item.title ?? item.pointId ?? item.id)
+            Text(verbatim: placeTitle(item.title))
                 .cyText(.cardTitle)
                 .foregroundStyle(CYColor.textPrimary)
             if let photoContext {
