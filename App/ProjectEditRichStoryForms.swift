@@ -389,7 +389,7 @@ struct ProjectEditRichBlockSummary: View {
             if block.kind == .odd { Text(verbatim: block.fieldText("level")) }
             if !block.fieldText("who").isEmpty { LabeledContent("projectEdit.rich.speaker", value: block.fieldText("who")) }
             if block.isNarrative {
-                Text(verbatim: block.fieldText("beat") + " / " + block.fieldText("field")).font(.caption)
+                Text(verbatim: [block.fieldText("beat"), block.fieldText("field")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
                 LabeledContent("projectEdit.rich.targetNode", value: nodes.first { $0.id == block.nodeID }?.name ?? block.nodeID)
                 if !block.fieldText("qid").isEmpty { LabeledContent("projectEdit.rich.questionID", value: block.fieldText("qid")) }
                 if !block.fieldText("npcId").isEmpty { LabeledContent("projectEdit.rich.npcID", value: block.fieldText("npcId")) }
@@ -447,13 +447,17 @@ struct ProjectEditRichBlockSummary: View {
     @ObservedObject var model: ProjectEditModel
     @StateObject private var presentation: ProjectAlbumPhotoOrderPresentation
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     init(model: ProjectEditModel, chapterID: String, blockID: String, index: Int) {
         self.model = model
         _presentation = StateObject(wrappedValue: .init(model: model, chapterID: chapterID, blockID: blockID, index: index))
     }
     var body: some View {
         let captured = presentation.capture()
-        HStack {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout())
+        layout {
             moveButton(.up, key: "projectAlbumOrder.up", captured: captured)
             moveButton(.down, key: "projectAlbumOrder.down", captured: captured)
         }

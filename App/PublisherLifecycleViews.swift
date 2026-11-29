@@ -83,10 +83,10 @@ import SwiftUI
             // MP skeleton / 正在确认最新定价… while the preview is read (index.wxml:8, :14), with visible words (P10).
             if busy {
                 Section {
-                    ProgressView { Text(verbatim: text("publisherPricing.checkingTheLatestPricing")) }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .card, label: "publisherPricing.checkingTheLatestPricing")
                         .accessibilityIdentifier("publisher.pricing.loading")
                 }
+                .listRowBackground(Color.clear)
             }
             // `productType == 2` is free explore. The page hides 有人带 / 无人带. Confirm still sends nothing.
             if preview?.productType != 2 {
@@ -462,8 +462,8 @@ import SwiftUI
                     switch TopicPricingXcx.partnerPreviewPhase(loading: loading, inspection: scopedResult, failed: resultKey == readKey && failed) {
                     // MP skeleton loading-label 合作信息加载中 (partner/index.wxml:21), shown as words (P10).
                     case .loading:
-                        ProgressView { Text(verbatim: text("publisherPricing.loadingPartnerInformation")) }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .detail, label: "publisherPricing.loadingPartnerInformation")
+                            .listRowBackground(Color.clear)
                     case .error:
                         // MP cy-error 合作信息加载失败 (partner/index.wxml:9).
                         Label("cooperation.failure", systemImage: "exclamationmark.triangle")

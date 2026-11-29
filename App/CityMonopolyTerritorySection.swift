@@ -347,10 +347,13 @@ import SwiftUI
             CYNoteBanner(text: Text(verbatim: outcomeText(result)), symbol: success ? "flag.fill" : "flag.slash", tone: success ? .success : .warning)
             if let roll = result.roll {
                 CYFactRow(label: Text(verbatim: copy("d20 + 修正 / DC", "d20 + mods / DC")), value: rollSummary(result, roll: roll))
+                    .accessibilityLabel(Text(verbatim: rollSpoken(result, roll: roll)))
             }
             if let split = result.feeSplit {
                 CYFactRow(label: Text(verbatim: copy("费用去向（守方 / 销毁）", "Fee split (defender / burned)")),
                           value: points(split.defender ?? 0) + " / " + points(split.burned ?? 0))
+                    .accessibilityLabel(Text(verbatim: copy("费用去向：守方 \(points(split.defender ?? 0))，销毁 \(points(split.burned ?? 0))",
+                                                            "Fee split: defender \(points(split.defender ?? 0)), burned \(points(split.burned ?? 0))")))
             }
             ForEach(result.reasons ?? [], id: \.self) { reason in
                 CYStatusChip(verbatim: reason, tone: .warning)
@@ -358,6 +361,13 @@ import SwiftUI
         }
     }
 
+    /// VoiceOver: "Rolled 12 plus 3, total 15, DC 14" instead of "slash" / "dash".
+    private func rollSpoken(_ result: CityTerritoryCommandResult, roll: Int) -> String {
+        let mods = (result.mods ?? []).reduce(0) { $0 + $1.value }
+        let total = result.total ?? (roll + mods)
+        let dc = result.dc.map { String($0) } ?? copy("未知", "unknown")
+        return copy("d20 掷出 \(roll)，修正 \(mods)，合计 \(total)，难度 \(dc)", "d20 rolled \(roll), mods \(mods), total \(total), DC \(dc)")
+    }
     private func rollSummary(_ result: CityTerritoryCommandResult, roll: Int) -> String {
         let mods = (result.mods ?? []).reduce(0) { $0 + $1.value }
         let total = result.total ?? (roll + mods)

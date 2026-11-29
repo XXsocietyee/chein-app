@@ -98,8 +98,7 @@ import SwiftUI
         // retry lives in the error state only.
         List {
             if model.loading || permit == nil {
-                ProgressView { Text("club.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .card, label: "club.loading")
                     .accessibilityIdentifier("club.statsOverview.loading").listRowBackground(Color.clear)
             }
             if let permit, let failure = model.failure {

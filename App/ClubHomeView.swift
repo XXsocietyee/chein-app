@@ -203,8 +203,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         switch locality.phase(in: discoveryScope) {
         case .idle, .loading:
             Section {
-                ProgressView { Text("club.locality.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "club.locality.loading")
                     .accessibilityIdentifier("club.home.locality.loading")
             }
         case .unavailable:

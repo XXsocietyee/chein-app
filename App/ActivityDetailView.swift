@@ -377,7 +377,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             brand: appLocalized("share.card.brand", locale: locale))
     }
     private var loadingState: some View {
-        ProgressView { Text("activity.loading") }
+        // k60-states P42: the detail skeleton (hero + lines) at the top instead of a centred spinner.
+        CYSkeleton(variant: .detail, label: "activity.loading")
+            .frame(maxHeight: .infinity, alignment: .top)
     }
 
     private func clubGate(_ message: String?) -> some View {
