@@ -496,6 +496,7 @@ import SwiftUI
                 if filtersActive {
                     Button("searchMap.clearFilters", action: clearFilters)
                         .buttonStyle(.bordered)
+                        .controlSize(.large)
                         .accessibilityIdentifier("searchMap.empty.clearFilters")
                 }
             }
