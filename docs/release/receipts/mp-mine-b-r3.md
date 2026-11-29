@@ -256,3 +256,21 @@ No test or contract check pins these spinners, ids or the old `locale.pick` copy
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
 
 **Half done** (B half of k60 batch 5: #145, #146, #164, #165). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 20 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 79, c5c739237). Brief tip still the 04:50 merge notes: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. A continue 78/79 split at run start and left to the B half: **#180 (member) `OrientScoreGapViews:35`**, k60 batch 6 **#199 weekly points, #208 ticket wallet team, #209 earnings overview**, and the H1 B sites **`SessionWalletCommerceView:149,170`, `TicketWalletTeamView:70,178`**. A said H1 waits for F11 in combined; this branch already carries F11 `title:` byte-identical from `origin/mp/r3-k60-states` (run 19, #164), so the B sites are done here. Taken bottom-up.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #209 收益概览 (wallet) | (wallet earnings) | `App/WalletEarningsOverview.swift:62` | C | **Waits.** k60 asks for `CYSkeleton(.merchantMetric, labelText: Text(…, tableName: "WalletEarningsOverview"))`; the `labelText:` init is only on `origin/mp/r3-k60-states` (`CYSkeleton.swift:33`, which also changes the stored `label` to `Text`). Not copied into the shared DS file from a lane branch; take it after the coordinator merges k60-states into combined. |
+| #208 票夹 队伍 + H1 `:70`, `:178` | `pages/team/detail` (wallet) | `App/TicketWalletTeamView.swift` | B | **Fixed.** First read (`loading`, no rows, no detail) → `CYSkeleton(.row, label: "ticketTeam.loading")`, new id `ticketTeam.loading`, clear row; a re-read over kept rows stays the labelled inline spinner (P10). Both "changed" dead ends (`ContentUnavailableView("ticketTeam.changed")` in the destination and in the list) → F11 `RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed"))`, so they get 返回 / Back. |
+| H1 `SessionWalletCommerceView:149,170` | Me → 个人工具 → 收益 / 投诉 | `App/SessionWalletCommerceView.swift` | C | **Fixed.** `CYEmptyState("social.changed")` ×2 → `RouteUnavailableState(identifier: "profile.personalTools.wallet.changed" / ".complaint.changed", title: Text("social.changed"))` (same words, plus 返回 / Back on the pushed page). |
+| #199 每周积分 (Me section) | `pages/member/index` | `App/ProfileWeeklyPointsSection.swift:107` | B | **Fixed (loader).** `ProgressView("profile.loading")` → `CYSkeleton(.row, label: "profile.loading")`, id `profile.weekly.loading` kept. `:111` unavailable stays ⚠: it's a section inside the Me tab root, where F11 shows no Back anyway. `:126` changed is the A half's H1 site, left alone. |
+| #180 (member) 定向赛排行 empty `:35` | `subpackageMember/orient-score` (board sheet) | `App/MPGap/Member/OrientScoreGapViews.swift` | B | **Fixed.** The empty board `ContentUnavailableView` carries its one action 关闭 / Close (`action.close` via `CYStateActionButton(style: .primary)` → `onClose`, id `orientScore.board.empty.close`), same shape as A's `MemberRound4Views:42` fix. |
+
+All labels/titles are existing default-table keys (`ticketTeam.loading`, `ticketTeam.changed`, `social.changed`, `profile.loading`, `action.close`). No test or contract check pins the changed views or ids (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `RouteUnavailableState(identifier:title:)` memberwise order; `ContentUnavailableView { label } actions: { }` system init; `CYStateActionButton(style:action:label:)` per `CYStateKit.swift:247`; new branches are plain `if / else if` in the existing `List`.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 6 + #180 member + H1 B sites); #209 waits for `CYSkeleton(labelText:)` in combined. A receipt row P2-5c stays blocked (backend + legal).
