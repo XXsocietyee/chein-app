@@ -236,8 +236,8 @@ struct PassMarketView: View {
             switch state.content {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("passMarket.loading")
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
             case .failed(let message):
                 ContentUnavailableView {

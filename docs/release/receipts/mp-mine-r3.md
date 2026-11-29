@@ -1012,3 +1012,30 @@ Merged `origin/ui/combined-r7`. One conflict: `App/TicketWalletView.swift` page 
 A half: still only the two blocked rows (`CharacterCardReadbackView` byte pin; `pass-unlock` rest, `MPCommerceGate.purchasesEnabled = false`).
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (after the money fix), contract ratchet 46 failing / baseline 46 / **new 0** (on the merge; the two money edits touch no contract pin). **Half done.**
+
+## Continue 70 (11-29, hourly run): build-breaking conflict markers + public profile badge count
+
+Merged `origin/ui/combined-r7`. **P0 build break found:** the branch tip (`ae4710f2a`) had committed conflict markers (`<<<<<<< HEAD` / `=======` / `>>>>>>>`) in `App/SettingsPrivacyLocationView.swift` (media review loader) and `App/TicketWalletDetailView.swift` (detail loader), left by an earlier merge. The merge took combined-r7's clean version of both files and of `App/TicketWalletView.swift` (the k60 `CYSkeleton` loaders with `.listRowBackground(Color.clear)`, same content as ours). `git grep` finds no conflict marker left in `App`, `Core` or `Tests`. Coordinator: if `ae4710f2a` was merged into `ui/combined-r7` the markers were resolved there already; this branch is clean again.
+
+Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row. B lane `1a963cdf7` did k60 #27–#30 (B half), nothing to mark here. Screens checked: `docs/sweeps/latest/mp-mine/sheet-zh-Hans.jpg`, `sheet-en.jpg` (build 8b103a0d8).
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` 成就 tab on the public profile (`e4-self-medals`): 已点亮勋章 **2** (杭州城市勋章, 城市漫步者) for 林雨, while 我的 (`d2-me`, 徽章 3/6), the passport (`ia-passport`, 3 共 6) and the badge wall (`e5b-badge-wall`, 已收集 3) show three badges for the same person (wrong number across screens, OWNER GOAL P0) | `App/ProfileSelfMedalsFixture.swift` | ✓ (unchanged) | B | **Fixed (fixture).** The sweep host (`showsTestControls: false`) now reads the same three badges as the other mine fixtures: 夜猫子 / Night Owl (2026-10-01), 第一枚印章 / First Stamp (2026-09-12), 菜场常客 / Market Regular (2026-08-03), so every screen says 3. UI tests (`ProfileSelfMedalsFlowTests`, default host) keep the city medal rows they read. Coordinator: please re-sweep `e4-self-medals`. |
+
+A half: still only the two blocked rows (`CharacterCardReadbackView` byte pin; `pass-unlock` rest, `MPCommerceGate.purchasesEnabled = false`).
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+## Continue 71 (11-29, half-hourly run): k60-states batch 2 hand-off rows (P42 loading), A half
+
+Rebased on `origin/mp/r3-mine` (tip `d3d6cdfc3`). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep is still build 8b103a0d8 (checked in continue 70). New input: `k60-states-r3.md` batch 2 hands 7 more rows `→ mine` (#41, #42, #44, #62, #63, #65, #66), all P42 page loaders. Split at run start (15:45 rule): **A half = #41, #42, #44, #62; B half = #63 membership, #65 report/appeal, #66 invite history** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #41 成长中心 | `subpackageP3/pages/growthcenter` | `App/GrowthCenterView.swift` | B | **Fixed.** `ProgressView { growth.loading }` → `CYSkeleton(variant: .merchantMetric, label: "growth.loading")` (metric grid, as k60 asks); id `growth.loading` and clear row kept. |
+| #42 排行榜 | `…/growthcenter/leaderboard` (MP cy-skeleton list ×3) | `App/GrowthLeaderboardView.swift` | B | **Fixed.** → `CYSkeleton(variant: .row, label: "growth.board.loading")`, new id `growth.board.loading`, clear row. The `:242` name `.lineLimit(1)` ⚠ stays (a11y-dt checks AX5). |
+| #44 物件卡 | `subpackageP3/pages/object-cards` | `App/ObjectCardViews.swift` list loader | B | **Fixed.** → `CYSkeleton(variant: .card, label: "objectCards.loading")`, id `objectCards.loading`, clear row. The detail media busy `ProgressView` (`:322`) stays (inline busy, P10). |
+| #62 通行证商城 | `subpackageMember/market/passes` | `App/PassMarketViews.swift` `case .loading` | B | **Fixed.** → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `passMarket.loading` unchanged, clear row. Other `ProgressView`s in the file are inline busy states (quote, claim, steps) and stay. |
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these four done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

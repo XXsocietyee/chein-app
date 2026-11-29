@@ -699,7 +699,7 @@ private struct RoamStampReadOnlyUnavailable: View {
                     .background { RoamAlbumMetadataLifetime(scope: scope).id(scope.id) }
             } else if reader.identity == nil {
                 RoamExperienceIssue(error: APIError.unauthorized)
-            } else { ProgressView { Text("roam.stamps.loading") } }
+            } else { CYSkeleton(variant: .card, label: "roam.stamps.loading") }
         }
         .onAppear { mounted = true; attachIfVisible() }
         .onDisappear { mounted = false }

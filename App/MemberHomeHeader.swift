@@ -259,21 +259,16 @@ import SwiftUI
         case .failed(let signedOut):
             // R1 error state (169:4754): the same inline error as 首页 (166:3280): one line with the warning glyph and one
             // secondary 重新加载. Signed out is not an error (no glyph, no retry); 积分 and 等级 stay "—", never 0.
-            VStack(alignment: .leading, spacing: 8) {
-                Group {
-                    if signedOut { Text("member.card.signedOut", tableName: "MemberProfile") }
-                    else {
-                        Label {
-                            if reader.isConfigured { Text("member.card.failed", tableName: "MemberProfile") }
-                            else { Text("member.card.unavailable", tableName: "MemberProfile") }
-                        } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                    }
-                }.font(.subheadline).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if reader.isConfigured, !signedOut {
-                    Button { Task { await load() } } label: { Text("member.card.retry", tableName: "MemberProfile") }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("member.card.retry")
+            // ds-consistency r3 run 68: the failure is the kit section error (`CYInlineError`), the same look as 首页.
+            Group {
+                if signedOut {
+                    Text("member.card.signedOut", tableName: "MemberProfile")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else if reader.isConfigured {
+                    CYInlineError(text: Text("member.card.failed", tableName: "MemberProfile"), retryText: Text("member.card.retry", tableName: "MemberProfile"), retryIdentifier: "member.card.retry") { Task { await load() } }
+                } else {
+                    CYInlineError(text: Text("member.card.unavailable", tableName: "MemberProfile"), retryTitle: nil)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

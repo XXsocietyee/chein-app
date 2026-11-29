@@ -404,8 +404,7 @@ import QuestifyCore
         if !pins.isEmpty {
             ForEach(pins) { pin in RoamMapHomePinRow(pin: pin) }
         } else if isLoading {
-            ProgressView { Text("nativeR2.mapHome.loading") }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
         } else if entryState == .login, model.places.isEmpty {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.signIn.title", systemImage: "person.crop.circle")
@@ -510,8 +509,7 @@ import QuestifyCore
     @ViewBuilder private var searchSections: some View {
         Section {
             if pins.isEmpty, model.searchPhase == .loading {
-                ProgressView { Text("nativeR2.mapHome.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "nativeR2.mapHome.loading")
             } else if pins.isEmpty, model.hasSubmittedSearch, model.searchPhase == .failed {
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.search.failed", systemImage: "wifi.slash")
