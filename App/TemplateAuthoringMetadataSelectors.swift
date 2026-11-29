@@ -168,7 +168,7 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                 }
             }
             switch editor.visibleState {
-            case .idle, .loading: ProgressView("templateMetadata.loading")
+            case .idle, .loading: CYSkeleton(variant: .row, label: "templateMetadata.loading").listRowBackground(Color.clear)
             case .empty: Text("templateMetadata.empty").accessibilityIdentifier("templateMetadata.empty")
             case .failed:
                 CYSectionFailure {
