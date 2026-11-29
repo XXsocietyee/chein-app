@@ -200,7 +200,7 @@ import SwiftUI
             else {
                 if busy {
                     ProgressView { Text("d7.channelActivity.loading") }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if failed { Section { ContentUnavailableView("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle") } }
                 if let page {

@@ -165,6 +165,11 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   signed-out state is drawn on the page (badges error, messages signed-out, no posts) and never in
                   a white row card (ticket wallet error / guest, official routes empty; sweep 7261f0bc4, mp-states)
                   -> `.listRowBackground(Color.clear)`; a state inside a `Section` keeps the row card
+  loading card    the same for a page-level loading row: `ProgressView` (not `ProgressView(value:`) /
+                  `CYLoadingState` / `CYLoadingStateView` as a direct `List` / `Form` row without
+                  `.listRowBackground(...)`; a `ProgressView` counts only when centred as the page's loader
+                  (`.frame(maxWidth: .infinity)`), a bare inline status spinner among Form rows does not (ticket wallet loading sat in a white card while its error / guest
+                  states sit on the page, run 63) -> `.listRowBackground(Color.clear)`
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -345,6 +350,10 @@ STATE_CARD_NESTED = frozenset((
     'toolbar', 'GroupBox', 'Menu', 'popover', 'safeAreaInset', 'fullScreenCover', 'alert', 'confirmationDialog',
     'navigationDestination', 'TabView'))
 STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
+LOADING_CARD = 'loading card'
+# Run 67: the page-level loading row follows the run 63 state look (sweep d70797fe2 verified states on the page).
+# A determinate `ProgressView(value:` is a meter, not a page state.
+LOADING_VIEW = re.compile(r'\b(?:ProgressView|CYLoadingState|CYLoadingStateView)\b(?!\s*\.)(?!\s*\(\s*value\s*:)')
 STATE_CONTROL = re.compile(r'\b(?:Button|NavigationLink|ShareLink|Link|Menu|PasteButton|SignInWithAppleButton)\b\s*[({]')
 STATE_SMALL = re.compile(r'\.controlSize\(\s*\.(?:regular|small|mini)\s*\)')
 STATE_LARGE = '.controlSize(.large)'
@@ -430,8 +439,9 @@ def state_action_hits(lines):
         if STATE_SMALL.search(actions) or not large:
             out.append((line_at(match.start()), STATE_ACTION_SIZE, text[match.start():match.start() + 80].split('\n')[0].strip()))
     return out
-def state_card_hits(lines):
-    """`ContentUnavailableView` as a direct `List` / `Form` row with no `.listRowBackground` in its modifier chain."""
+def state_card_hits(lines, pattern=STATE_VIEW, kind=STATE_CARD):
+    """`ContentUnavailableView` (or, with `LOADING_VIEW`, a page loading view) as a direct `List` / `Form` row with
+    no `.listRowBackground` in its modifier chain."""
     text = ''
     starts = []
     for number, code in lines:
@@ -451,7 +461,8 @@ def state_card_hits(lines):
             i += 1
         return i
 
-    targets = [m.start() for m in STATE_VIEW.finditer(text)]
+    found = {m.start(): m.end() for m in pattern.finditer(text)}
+    targets = sorted(found)
     if not targets:
         return []
     wanted = set(targets)
@@ -483,7 +494,7 @@ def state_card_hits(lines):
         container = max([i for i, name in enumerate(stack) if name in STATE_CARD_CONTAINERS] + [-1])
         if container < 0 or any(name in STATE_CARD_NESTED for name in stack[container + 1:]):
             continue
-        i = skip(start + len('ContentUnavailableView'))
+        i = skip(found[start])
         end = i
         if i < len(text) and text[i] == '(':
             j = _match_close(text, i, '(', ')')
@@ -518,8 +529,11 @@ def state_card_hits(lines):
                 if q <= 0:
                     break
             pos = q
-        if 'listRowBackground' not in text[end:pos]:
-            out.append((line_at(start), STATE_CARD, text[start:start + 80].split('\n')[0].strip()))
+        chain = text[end:pos]
+        if kind == LOADING_CARD and not text.startswith('CY', start) and 'maxWidth: .infinity' not in chain:
+            continue
+        if 'listRowBackground' not in chain:
+            out.append((line_at(start), kind, text[start:start + 80].split('\n')[0].strip()))
     return out
 
 
@@ -673,7 +687,8 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
-         MONOGRAM_AVATAR, BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD)
+         MONOGRAM_AVATAR, BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD,
+         LOADING_CARD)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -1113,6 +1128,7 @@ def scan_file(rel, text):
                 hits.append((number, LEVEL_TEXT, code.strip()))
     hits.extend(state_action_hits(lines))
     hits.extend(state_card_hits(lines))
+    hits.extend(state_card_hits(lines, LOADING_VIEW, LOADING_CARD))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):
