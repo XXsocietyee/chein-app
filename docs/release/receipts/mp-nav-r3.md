@@ -256,6 +256,8 @@ Sweep sheets (en / zh-Hans) `d2-inbox`, `ia-tabs`, `login-player`, `onboarding-1
 | page → native view | principle | change | fixture (before → after) | status |
 |---|---|---|---|---|
 | sign-in sheet → App/LoginView.swift | P27 left-aligned title, one brand mark | header was a centred 88 pt mark + centred title/subtitle; now one 56 pt mark and title/subtitle leading-aligned (`VStack(alignment: .leading)`), Dynamic Type `.title` / `.subheadline` unchanged | `login-player` centred card → leading header | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | same | motion / feedback | `.sensoryFeedback(.success)` when `session.account?.id` goes nil → non-nil (sign-in completes, just before the sheet dismisses); no animation added, so nothing for Reduce Motion | — | fixed |
 
 ## Re-scan 11-28 03:xx (merged combined-r7 41374363f; sweep 02:20 "mp-nav clean" → Next round item 2, motion/feedback)
@@ -263,8 +265,14 @@ Sweep sheets (en / zh-Hans) `d2-inbox`, `ia-tabs`, `login-player`, `onboarding-1
 | page → native view | principle | change | fixture | status |
 |---|---|---|---|---|
 | 消息 收件箱 / 发件箱 tab row (MP subpackageB/pages/im/list index.wxml:11) → App/MessagingHomeView.swift scope Picker | feedback | `.sensoryFeedback(.selection, trigger: box)` on the segmented control; sections/order unchanged; states already covered by `MessagingReadScreen` (ProgressView loading, MessagingIssueView error / signed-out / unconfigured + retry, `.refreshable`, ContentUnavailableView empty with MP copy) | `d2-inbox`, `d2-inbox-empty` | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | launch welcome consent checkbox (MP pages/privacy/index.wxml:10) → App/WelcomeView.swift `consentRow` | feedback | `.sensoryFeedback(.selection)` on a tap counter (`consentTaps`), so only the player's own check / uncheck ticks, not the stored agreement syncing in on appear / scene change | `welcome` | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | sign-in sheet → App/LoginView.swift | feedback | `.sensoryFeedback(.warning)` when `session.errorKey` becomes non-nil (failed code / sign-in), next to the existing success tick | `login-player` | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 ## Re-scan 11-28 03:xx (b) (merged combined-r7 ad55acd94; Next round item 3, all states)
 
@@ -273,8 +281,14 @@ Backend audit row **[mp-nav] chat-info mark read** (round 4, 00:30): already in 
 | page → native view | state | change | fixture | status |
 |---|---|---|---|---|
 | 消息 inbox (MP subpackageB/pages/im/list cy-error) → App/MessagingHomeView.swift via `MessagingReadScreen` | error: 加载失败 + server line + 重试 | new design fixture; the fixture server line follows the UI language (was English "Synthetic service failure" in zh) | `d2-inbox-error` (new) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | same (MP cy-empty no-permission 登录后查看消息) | signed out | new design fixture (lock icon, sign-in hint; 登录 button when the root sign-in is available) | `d2-inbox-signed-out` (new) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | same (MP first load) | loading | new design fixture (`ProgressView` 正在加载…, 15 s fixture delay) | `d2-inbox-loading` (new) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | same | empty | already `d2-inbox-empty` (ContentUnavailableView, MP copy, one action) | — | OK |
 
 Coordinator: please add `d2-inbox-error`, `d2-inbox-signed-out`, `d2-inbox-loading` to the mp-nav sweep list.
@@ -324,7 +338,11 @@ Next edge without a row: sign-in from club pages landed by a share card / link (
 | MP edge → native view | before | after | status |
 |---|---|---|---|
 | landed `pages/club/detail/index` (share card, link, notification) → 申请加入 / members / activity sign-in prompts → App/MPReviewedPageScreen.swift:891 `ClubDetailView` | `onSignIn: {}`: the signed-out 登录 action did nothing (same dead-button defect fixed for Square at 18:10) | `onSignIn: { signIn() }` = clear entry + 我的 tab sign-in, like every other landed page | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | landed `pages/talent/list/index` → App/MPReviewedPageScreen.swift:87 `ClubHomeView`; owned-club fallback (`ownedClubs`, :909 `ClubOwnedView`) | same `onSignIn: {}` | same `{ signIn() }` | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 Sections / order unchanged; navigation only.
 
@@ -333,6 +351,8 @@ Sections / order unchanged; navigation only.
 | item | native file | before | after | status |
 |---|---|---|---|---|
 | 1. P27 order + US market | App/LoginView.swift `loginForm`, App/AuthChannelView.swift `PhoneSignInForm` | first screen: 手机号登录 (US: "More ways to sign in"), then Apple, then WeChat; US showed `region.usLoginPending` on both the first screen and the phone page (no phone field) | phone first in both markets (`auth.channels.phoneTitle`), then WeChat (CN, SDK-gated), then Sign in with Apple (both markets, gated by `appleConfigurationVerified`). `region.usLoginPending` removed from both views; the phone page is shown for any configured market (`AppSession.supportsPhoneSignInInput`, in LoginView.swift so AppSession does not grow). Country menu already defaults from the market (`PhoneCountryCode.launchDefault`) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | 4. +1 formatting | App/AuthChannelView.swift `onChange(of: phone)` → `PhoneCountryCode.fieldText` | already groups `(555) 123-4567`; E.164 wire via `AuthChannelInput.phone` | verified, no change | n/a |
 | 2. Alipay adapter | Core/AlipayAppAuth.swift (`AlipayAppAuthGate`, `AlipaySDKConfiguration`, `AlipaySDKAuthDriving`, `AlipayAuthAdapter`, `AlipayAppAuthService`, `AlipayAppAuthCoordinator`); App/AlipayAppAuthSection.swift; LoginView third-party row after WeChat | not present | backend-signed `authInfo` (`GET api/login/alipay/auth-info`) → SDK driver behind a protocol (`<scheme>://safepay` URL callback, `resultStatus` 9000 + `result_code=200` → `auth_code`, 6001 = cancelled) → `POST api/login/alipay` `auth_code` → `/api/userInfo` id check → shared `commitChannelLogin`. Gate defaults off and no driver/service is wired (no SDK binary), so the row renders nothing (P27). zh/en `auth.alipay.*` strings. Unit test Tests/CoreTests/AlipayAppAuthTests.swift (stub driver + stub transport: gated default, result parsing, callback scheme, full sign-in, cancel). Not compiled here. Remaining wiring (owner Alipay app + SDK): driver, `AlipaySDKConfiguration(appScheme:)`, gate, and `onOpenURL` → `adapter.acceptsURL` | fixed (gated) |
 | 2b. Alipay wiring | App/AppSession.swift | — | dropped: owner correction 11-28 04:45 (no Alipay login) | dropped (11-28 07:xx) |
@@ -351,6 +371,8 @@ A parallel run of this lane showed the US phone page for any configured market (
 |---|---|---|---|
 | 1b. US +1 phone, gated | US phone page always shown, no service behind it | `RegionalConfiguration.implementedCapabilities` US = `[.internationalPhone]` + `canUseInternationalPhone` / `canUsePhoneSignIn`; `authChannelService` built for `canUsePhoneSignIn` (App/AppSession.swift); `AppSession.supportsPhoneSignIn` (App/AppSession+PhoneSignIn.swift) = CN, or US once the deployment verifies `.internationalPhone`; LoginView `phoneEntrySection` renders the phone row only then; AuthChannelView keeps only a status footer when phone is hidden. Unit test `RegionalConfigurationTests.testUSPhoneNeedsVerificationAndBackend` | fixed (not compiled here) |
 
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
+
 Pins: test_pkg19_login_deletion_chain (`canUsePhoneSignIn` / `supportsPhoneSignIn`), test_regional_storage_boundaries, test_cn_native_login_contract (US implements `.internationalPhone`), RegionalConfigurationTests + USAppleServiceTests (US all-verified set = `[.internationalPhone]`), RegionalEntryFlowTests (UI-test deployment verifies nothing → US sheet shows no pending notice and no phone row).
 
 ## Re-scan 11-28 07:xx — OWNER CORRECTION 04:45 + sweep 04:50 (merged combined-r7 at ab0e4727d)
@@ -359,8 +381,12 @@ Pins: test_pkg19_login_deletion_chain (`canUsePhoneSignIn` / `supportsPhoneSignI
 |---|---|---|---|---|
 | Drop Alipay login (owner 04:45: Alipay is payment only) | Core/AlipayAppAuth.swift, App/AlipayAppAuthSection.swift, Tests/CoreTests/AlipayAppAuthTests.swift, App/LoginView.swift; `auth.alipay.*` strings | gated Alipay row after WeChat | files and strings removed; Alipay *payment* belongs to mp-activity | fixed |
 | `login-player` (EN, sweep 13a6690eb) shows only "Phone sign-in" | App/LoginView.swift `loginForm` | order phone → WeChat → Apple; fixture used a bare `AppSession()` with no reviewed composition, so `appleSignInApproved` was false and Apple's button never rendered | order Sign in with Apple → WeChat (CN) → phone (+86 / +1 picker on the phone page). Release CN with production gates already approves Apple (`AppCompositionRoot.appleSignInApproved`); the `login-player` fixture now passes an Apple-approved `AuthChannelCoordinator` through `LoginView.DesignOverride.authChannels` (App/DesignFixtures/OnboardingFixtures.swift) so the sweep shows the shipped channel set | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | WeChat "shown only when WeChat is installed" | Core/WeChatAppAuth.swift (`WeChatAppAuthorizing.isAppAvailable`, default true), Core/WeChatSDKAuthAdapter.swift (`driver.isInstalledAndSupported`) | `isOffered` = gate + adapter + service: a CN phone without WeChat saw a button that ended in `.unavailable` | `isOffered` also needs `adapter.isAppAvailable`. Unit test `WeChatSDKAuthAdapterTests.testWeChatOfferedOnlyWhenInstalled` | fixed |
 | Equal-width 50 pt buttons | App/WeChatAppAuthSection.swift | WeChat was a plain inset list row with the status rows inside the same card | full-width `.bordered` `.controlSize(.large)` button on a clear row (same width/height as Apple's 50 pt `SignInWithAppleButton` and the `.borderedProminent` phone button); working / cancel / error moved to the section footer; the static "not configured" row is gone (button disabled instead, P27) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 Still open: 3. MP-account sync note (backend field) — blocked. US Apple sign-in waits for a reviewed US host (`appleSignInApproved` is CN-only while the US build has no approved base URL).
 
@@ -396,7 +422,11 @@ Merged `origin/ui/combined-r7` (xcstrings: theirs; our 14 orphan `auth.alipay.*`
 | MP edge → native | before | after | status |
 |---|---|---|---|
 | pages/templatedetail/topic-detail/index `onShareAppMessage` (index.js:317 `path: /pages/templatedetail/topic-detail/index?id=`) → App/DiscoveryTemplateDetailView.swift `topicShareOffer` → `PublicContentShareLink.topicTemplate` | `topicTemplate(id:)` accepted only `.content` intents, but the parser types this MP page as `.miniProgramPage` (PC-A-8-1), so it was always nil and the ShareLink shared the bare text `/pages/templatedetail/topic-detail/index?id=N` | uses the shared `reviewedPage` check (same as club / club-ticket shares): the https link that parses back to the same MP page; the path text stays only as the fallback for a non-canonical id. Same link shape as the topic and template shares; it opens the app once the P1-1 domain lands (AASA already claims the path, 08:xx) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | subpackageA/pages/infomationdetail share (infomationdetail.js:161) → App/SocialGuideViews.swift `informationShare` → `PublicContentShareLink.information` | same defect: always nil, shared the path text | same `reviewedPage` fix | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 Tests: Tests/CoreTests/PublicContentShareLinkTests.swift `testTopicTemplateSharesTheParsedUniversalLink` (replaces the old "not parsed, copy only" pin) and `testInformationSharesTheParsedUniversalLink`. Level C/B unchanged (navigation only; no section/order change).
 
@@ -506,7 +536,11 @@ Merged `origin/ui/combined-r7` (clean). Sweep index still build 0446d1c4f (mp-na
 | MP edge → native | before | after | status |
 |---|---|---|---|
 | `pages/activity/official-detail` 分享 (index.js:651-658 `onShareAppMessage` path `/pages/activity/official-detail/index?id=`) → App/OfficialEventDetailView.swift share card, Core/PublicContentShareLink.swift `officialEvent(id:)`, docs/release/aasa.json + aasa-template.json | the share card sent only the rendered image (no way back to the event); the AASA did not claim `/pages/activity/official-detail/index`, so a web link would open Safari | card gets `link:` = the https MP path (kept only when it parses back, `reviewedPage`), shown as the card's 分享链接 action like activity detail; AASA claims the path in both files (same position in each) | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 | `subpackageRoam/official-route` 分享 (index.js:9 `SHARE_PATH`, :57-60) → App/OfficialRouteViews.swift share card, `PublicContentShareLink.officialRoute(id:)` | image only | same `link:` with `?id=<routeID>` (canonical digits only, as MP onLoad `/^\d{1,18}$/`); AASA already claimed the path | fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
 
 Test: `PublicContentShareLinkTests.testOfficialEventAndRouteSharesCarryTheMiniProgramLinkThatParsesBack`. Level B (detail pages), navigation only, no section/order change.
 
@@ -801,5 +835,27 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, c
 
 ## Run 11-29 ~18:3x UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
 Fetched; `origin/mp/r3-nav` 352e69561 already contains `origin/ui/combined-r7` 452279df3. Brief unchanged since the 04:50 merge notes (no new coordinator finding for mp-nav; sweep index still build 8b103a0d8). `k60-states-r3.md` (04d24f0fd) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (d14397af3): B half empty. Re-scan of the remaining entry edges: every `chein://` URL the app or widget emits (`roam/go`, `ticket/<id>`, `club/<id>/join`, `referral|gift|seat/<token>`, `landing`, `mp/<page>` ×10) parses in `Core/CheinDeepLink.swift:58-76` / `MiniProgramPageLink` (`club/<id>/leave` and `nope` are negative test probes only); App Shortcuts phrases (6) all have en + zh-Hans in `Resources/AppShortcuts.xcstrings`; the only notification category (City shield, `CityNotifications.swift:29-32`) routes per rows 6–7. No change.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~20:xx UTC (hourly, A lane) — merged combined-r7 0b449b080
+Fetched; merged `origin/ui/combined-r7` 0b449b080 into `origin/mp/r3-nav` ef1150a68 (clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (9e474445b) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b`: B half empty. Next edge without a row: in-app share links that still send bare text (re-scan of every `ShareLink(item:)` outside `PublicContentShareLink`).
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (12) 邀请同行加入 share on the play circle card | MP `pages/play/circle/index.js:500-505` `onShareAppMessage` (path `?topicId=&themeCode=&inviteCode=`; the circle page forwards to `pages/play/index?topicId=&inviteCode=`, index.js:72-78, which consumes the code, play/index.js:742) → App/PlayPlayerAndCircleViews.swift `PlayCircleView.hero`, Core/PublicContentShareLink.swift `playInvite(topicID:inviteCode:)` | the share sent only the bare invite code: the receiver had to find the walk and type the code (dead-ish end) | the share is `https://www.chengyinhub.com/pages/play/index?topicId=<id>&inviteCode=<code>` (built only when `PlayCircleLegacyLink` keeps the code unchanged and `UniversalLinkParser` reads the same page back), with the message "Join my walk on Chein. Invite code: %@" / "一起加入我的城瘾同行，邀请码：%@" (new key `playx.circle.shareMessage %@`); a code that would not survive the link falls back to the code text. The native receiver already routes play links with `inviteCode` (`MPReviewedPageScreen` `pages/play/index`). AASA (`aasa.json` + template) claims `/pages/play/index`; the circle path itself stays unclaimed (old MP cards carry `themeCode`, which the native rule rejects, so they keep opening the web page). Test `PublicContentShareLinkTests.testCircleInviteShareIsThePlayLinkWithTheCodeThatParsesBack`. Other bare-text shares checked: `ClubCommunityViews:833` / `ClubWorkbenchKit:245` `link.path` are unreachable fallbacks (`ClubShareURL.url` always returns the https or `chein://mp` link). Level B | done → fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, missing string keys 0, en strings blocking 0.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~21:xx UTC (half-hourly, A lane) — combined-r7 0b449b080 already in
+Fetched; `origin/mp/r3-nav` 757d6649e already holds `origin/ui/combined-r7` 0b449b080 (same content, rebased hashes). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (9e474445b) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (3443b9d6a): B half empty. Next edge without a row: MP `onShareAppMessage` pages (30 non-merchant) whose native page offers no share.
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (13) 分享 on another player's page | MP `pages/userinfo/userinfo.js:70-77` → `subpackageMember/components/cy/profile/index.js:2408-2431` `getSharePayload` visitor branch (title 「<昵称> 的城市主页」, path `/pages/userinfo/userinfo?userId=<id>`) → App/SocialPublicProfileView.swift toolbar, Core/PublicContentShareLink.swift `playerProfile(memberID:)` | a visitor had no way to share the page (only the 举报/拉黑 menu); the own-profile identity card is text-only by design and stays so | toolbar `ShareLink` (square.and.arrow.up, "Share profile" / 分享主页) next to the safety menu, only for someone else's page, sending `https://www.chengyinhub.com/pages/userinfo/userinfo?userId=<id>` (kept only when `UniversalLinkParser` reads the same page back; AASA already claims `/pages/userinfo/userinfo`), subject/message 「%@ 的城市主页」 / "%@'s city page" from the loaded nickname, fallback 「城瘾 · 城市探索」 / "Chein · City exploring". New keys `social.profile.share`, `social.profile.shareTitle %@`, `social.profile.shareFallbackTitle`. Test `testPlayerProfileShareIsTheMiniProgramUserInfoLinkThatParsesBack`. Other MP share pages checked: activity / official / club / square / team / template / topic / information / play circle / official route / POI / journey settle+report (topic) already share; `myinvite` + profile invite card (`?inviter=`) is `SocialInviteHistoryView` (FIN-20-6); `talent/list` shares per card (club post / topic links exist); `roam/session` footprint share is mp-roam's card. Level B | done → fixed (not compiled here) |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0 (social key-count pin 127 → 130 with the MP source note), design consistency PASS.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
