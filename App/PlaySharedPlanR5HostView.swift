@@ -55,10 +55,10 @@ import SwiftUI
         .task { await host.load() }
         .cyModalConfirm(
             isPresented: startConfirmation,
-            title: "开始当前原题组？",
-            message: "只使用当前方案的真实节点与场次。启动响应丢失时会保留原记录，不自动重做。",
-            cancelTitle: "取消",
-            confirmTitle: "确认开始",
+            title: appLocalized("开始当前原题组？", locale: .current),
+            message: appLocalized("只使用当前方案的真实节点与场次。启动响应丢失时会保留原记录，不自动重做。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
+            confirmTitle: appLocalized("确认开始", locale: .current),
             onCancel: { startConfirmation = false },
             onConfirm: {
                 startConfirmation = false
@@ -103,9 +103,9 @@ import SwiftUI
         }
         .cyModalConfirm(
             isPresented: actionConfirmation,
-            title: "确认原检定动作",
-            message: "使用当前服务器检定和原版本，不在设备上生成骰点或通过结果。",
-            cancelTitle: "取消",
+            title: appLocalized("确认原检定动作", locale: .current),
+            message: appLocalized("使用当前服务器检定和原版本，不在设备上生成骰点或通过结果。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
             confirmTitle: offered.map { appLocalized("sharedPlanR5.confirm \(title($0.action))", locale: .current) } ?? appLocalized("确认", locale: .current),
             onCancel: { actionConfirmation = false; offered = nil },
             onConfirm: {
@@ -125,10 +125,10 @@ import SwiftUI
         )
         .cyModalConfirm(
             isPresented: retryConfirmation,
-            title: "重试同一原请求？",
-            message: "只重放已保存的原请求与原编号，不创建新的检定。",
-            cancelTitle: "取消",
-            confirmTitle: "确认原请求重试",
+            title: appLocalized("重试同一原请求？", locale: .current),
+            message: appLocalized("只重放已保存的原请求与原编号，不创建新的检定。", locale: .current),
+            cancelTitle: appLocalized("取消", locale: .current),
+            confirmTitle: appLocalized("确认原请求重试", locale: .current),
             onCancel: { retryConfirmation = false },
             onConfirm: {
                 retryConfirmation = false
