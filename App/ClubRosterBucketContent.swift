@@ -53,7 +53,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 8) {
                     if let name = member.nickname { Text(verbatim: name).cyText(.cardTitle) } else { Text("club.roster.unnamed").cyText(.cardTitle) }
                     Text("club.memberNumber \(member.id)").cyText(.meta).foregroundStyle(.secondary)
-                    if let phone = member.phone, let url = URL(string: "tel:\(phone)") {
+                    if let phone = member.phone, let url = PhoneDialLink.url(phone) {
                         Link(destination: url) { Text(verbatim: phone) }
                             .accessibilityIdentifier("club.roster.call.\(member.id)")
                     }

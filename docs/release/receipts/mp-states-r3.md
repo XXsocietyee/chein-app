@@ -519,6 +519,15 @@ Merged `origin/ui/combined-r7` (clean, e1e314682). Open rows at start: none (no 
 | 俱乐部结算 · 个人资金阶段 (`ClubPersonalFundsStagesSection`, club settlement) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a hand-made `HStack` (grey text + `Spacer` + borderless 重试) | `CYSectionFailure` with 重试 beside it (id `clubSettlement.funds.retry` kept) |
 | 提现 · 余额卡 (`WithdrawalSupportLandingView` balance card, 钱包 · 提现说明) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed balance read was a bare `wallet.failed` line with a loose secondary pill 重试 under it | failed → one `CYSectionFailure` row with the borderless 重试 beside it (same disabled rule); the not-configured `wallet.unavailable` line keeps its pill unchanged; no new keys; `test_withdrawal_support_binding` / `test_bank_withdrawal_contracts` OK |
 
+## Run 11-29 ~14:40 UTC (A lane, sweep 8b103a0d8)
+
+Branch up to date with `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half done at 13:51, no overlap). Scan: section failures drawn as bare text + a loose retry (files with a `.retry` identifier and no shared state component). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 项目 tab · 我的项目 preview (`ProfileSelfProjectsSection`, Me → 项目; MP `subpackageMember/components/cy/profile/index.wxml` 我的项目 block) — code read, no sweep fixture for the failure (level B) | MP cy-inline-error 加载失败 · 重试 | a failed read was a bare issue line, a separate grey "kept rows" footnote and a loose 重试 row under it (three list rows) | one `CYSectionFailure` row: warning glyph + the issue sentence (id `profile.selfProjects.issue` kept), the kept-rows note as its footnote, borderless 重试 beside it (id `profile.selfProjects.retry` kept; no retry when the issue is sign-in). `ProfileSelfProjectsFlowTests` ids unchanged; no new keys |
+| 俱乐部 · 参与趋势 (`ClubParticipationTrendSection`, club admin) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试; cy-error denied = back only | a hand-made `VStack` (message, raw server line, 44 pt 重试) that offered 重试 even for denied / signed-out / not-configured, where retrying cannot change anything | one `CYSectionFailure` (server line as its footnote); 重试 only for retryable failures (`ClubParticipationTrendSection.retryable`); ids `club.trend.failure` / `club.trend.retry` kept; no new keys |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
@@ -661,6 +670,23 @@ Merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for
 |---|---|---|---|
 | 重组队伍 · 邀请好友 / 见面确认 (`TeamReformFlowViews` invite + meeting sheets, from 队伍 · 重组) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试 (page content replaced) | a failed first read was a red-glyph `Label` row with a plain 重试 row under it in the List | one `ContentUnavailableView` with the existing title (好友列表暂时无法加载 / 见面状态暂时无法加载) and `.bordered` 重试 inside `CYStateActions` (ids `teamReform.invite.loadFailed` / `teamReform.meeting.loadFailed` kept on the title, new `teamReform.invite.retry` / `teamReform.meeting.retry`); no new keys |
 | 已购玩法包 · 详情 (`WorkshopPurchasedDetailView` in `App/WorkshopPurchasedLibraryView.swift`, from 已购玩法包 list) — code read, fixtures `cur2-ws-purchased-*` (level C) | global cy-error 加载失败 · 重试 / cy-empty not-found | detail failure / not found / session changed = a bare text row with a plain unstyled 重试 row (the list page was already fixed, row above) | one `ContentUnavailableView` per issue (same copy as the list page; session-changed keeps its person glyph and no retry), `.bordered` 重试 (new id `workshopPurchased.detailRetry`, same payments-open rule) |
+
+## Run 11-29 ~20:40 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows done; B half empty; P1-9 remote push still blocked on the backend route). Scan: page-level failures drawn as a bare label + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已拥有玩法包 · 包详情 (`WorkshopOwnedPackageView`, from 已拥有 → 详情 → 包) — code read, no sweep fixture (level C) | global cy-error 加载失败 · 重试 / cy-empty unavailable | failed / session changed / unavailable = a bare text row in the Form with a loose `.bordered` 重试 row under it | one `ContentUnavailableView` per state (unavailable: `shippingbox`; failed: warning glyph; session changed: person glyph, no retry), `.bordered` 重试 inside actions (new id `workshopOwned.package.retry`, id `workshopOwned.package.unavailable` kept); no new keys. The k60 loading `labelText` row stays with mp-publish. |
+
+## Run 11-29 ~14:05 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` into `mp/r3-states`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty, B's last push was receipt-only). Scan: page / sheet failures drawn as bare text + a loose 重试 button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 广场 · 举报 (`SquareReportView` in `App/SquareReportView.swift`, sheet from a post / comment ··· 举报) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed policy read (no snapshot, no receipt) was a bare `Text` row with the 重试 alone in a separate Section under it | one `CYSectionFailure` row in its own Section: warning glyph + the failure sentence (id `squareReport.message` kept) with the borderless 重试 beside it (same disabled rule, id `squareReport.retry` kept); the loose retry Section now only shows when there is no message. Submit / stale messages over a loaded form stay the plain line. `test_square_report_contracts` OK |
+| 自由探索权益 (`ParticipationFreeExploreBundleRoute` / `ParticipationFreeExploreBundlePage` in `App/PlayerJourneyViews.swift`, from 我的参与 · 自由探索权益; and `FreeExploreBundleReadDestination` in `App/FreeExploreBundleReadEntry.swift`, from an order) — code read, no sweep fixture (level C) | `subpackageMember/free-explore` state branch error = cy-error 加载失败 · 重试 (page content replaced) | failed / session-stale / no-ledger pages were a bare centred `Text` (plus a plain unstyled 重新确认 button on failure) | `CYEmptyState` (`ContentUnavailableView`): failure = warning art + 权益加载失败，请重试 with `.bordered` 重新确认 (ids `playerJourney.freeExploreBundle.recover` / `.error` kept, new `playerJourney.freeExploreBundle.openError`, `freeExploreBundle.read.error` / `.recover`); stale and no-ledger = the same state without an action (ids `.stale` / `.legacy` kept). No new keys |
 
 ## Gates
 

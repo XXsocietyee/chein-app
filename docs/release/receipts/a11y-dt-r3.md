@@ -1215,6 +1215,10 @@ Run 81, second part: fixed `.presentationDetents([.height(N)])` peek sheets on p
 | city orientation run peek, `CYPlayerKit` fit sheet, city shield sheet | `CityOrientationRunView`, `DesignSystem/CYPlayerKit`, `CityKit/CityPropertySheet` | ✓ | Already scaled (`@ScaledMetric`) or fitted to the measured content height. No change. | Checked |
 | city property sheet (420 pt), place-gone line (200 pt), nearby teams peek (64 pt) | `CityKit/CityPropertySheet`, `MPGap/PlayRoam/NearbyAndHistoryGapViews` | ✓ | 420 pt with a large detent fits the property header at AX5; the 200 pt sheet holds one wrapping line; the 64 pt nearby peek is the MP minimized bar (title only, drag up to read). No change. | Checked |
 
+<<<<<<< HEAD
+## Not done (next run starts here)
+- Run 81 finished the equal-width helper-row scan (3 fixed) and the fixed peek-detent scan (4 fixed). Next: `.frame(minHeight:/maxHeight:)` caps on scrolling text panels at AX sizes, `safeAreaInset(edge: .bottom)` action bars whose buttons sit side by side (stack at AX sizes), then pages in the area without a row.
+=======
 
 Run 81, third part: bottom action bars (`safeAreaInset(edge: .bottom)`, `MPBottomBar`, `CYFooterBar`) with side-by-side buttons and no AX switch (1 hit).
 
@@ -1246,10 +1250,31 @@ Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8, so
 | badge lock label, journey verdicts, friend star, ticket cleared tag, POI favorite, city receipt cards, compare / classify verdicts, dice crit chip, square bookmark action | `ProfileBadgesView`, `PlayJourneyContentViews`, `NativeFriendDirectoryView`, `TicketWalletView`, `RoamPOIActions`, `PlayRoamRound2Views`, `RoamSubpageParityViews`, `CityNeutralTaskView`, `CityOnsiteTaskView`, `CityArrivalEvidenceView`, `NativeGameKitsC`, `DiceD20View`, `SquareCloudFeedViews` | ✓ | The glyph swaps go with a text that already says the state (Locked / Passed / Starred / Favorited / Recorded …). No change. | Checked |
 | `E3PostCard` like button (icon + count only, no "Like" label) | `ClubComponents.swift` | — | Used only by `DesignFixtures/E3Fixtures`, not a player screen. No change. `PlayExperienceView.stateRow` is unused. | Skipped |
 
+## Run 84 (2026-11-29)
+
+Merged `origin/ui/combined-r7` (fast-forward, clean). Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding. Worked the run 83 Not done item: custom selection lists / tab bars outside `CYTabs` / `Picker` whose selected state was only a glyph or fill (scripted scan of `Button` inside `ForEach` with a `x == y` selection test and no `.isSelected` / `accessibilityValue`: 10 hits read; `PlaySharedPlanLifecycleView` already uses `SharedPlanSelectionMark` with `.isSelected`, the `== nil` hits are guards, not selection).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/templatedetail` 试玩预览 choice question | `DiscoveryTemplateDetailParitySections.swift` | ✓ (mp-publish owns order; question → options → 完成 kept) | The chosen option showed only a tint checkmark, which VoiceOver read as "checkmark" and not as the selection. The option button now adds `.isSelected`; the glyph is hidden. Level C | Done |
+| 发布 › 编辑 › 节点路线映射 (route mapping target list) | `ProjectNodeRouteMappingEditor.swift` | ✓ (scope → targets → reason → 确认 kept) | Same: the chosen target is now announced "Selected"; checkmark glyph hidden. Level C | Done |
+| `pages/search` map explorer category filter | `MPGap/PlayerContent/SearchMapExplorerGapView.swift` | ✓ (mp-home owns order) | The toolbar filter menu only changed its icon fill when a category was on; VoiceOver now reads the active category name as the menu's value (empty when none). Level B | Done |
+| expand / collapse buttons (scan) | `CityPropertySheet`, `EditorKitCards`, `MotionR2Flows`, `CYStepChecklist`, `PlayRouteMapView`, `ClubGovernanceViews`, `DiscoveryTemplateDetailView` | — | All 7 already speak an expanded / collapsed value or swap the button title (show / hide, more / less). Clean | Done |
+
+## Run 84b (2026-11-29)
+Twin run, same half hour. Worked the run 83 Not done item: custom tab / segment rows outside `CYTabs` missing `.isSelected` (scripted scan of `ForEach` tab rows and `x == y ? colour` styling in files with no `.isSelected`; 30 files read). Every selectable custom row found already carries the trait (`CityRoamRootView` layer chips) or is not a selector (lead-action pill styles, status chips, empty-state switch buttons, the settle progress dots which are an adjustable element). One layout bug found on the way.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| 玩法 d20 check card, difficulty tiers (简单 / 普通 / 困难) | `PlayJourneyContentViews.swift` (`checkChips`) | ✓ (tier row under the skill, MP order kept) | The three tier capsules sat in one fixed `HStack`; the outer `ViewThatFits` only stacked the tier row against the advantage chips, so at AX sizes the capsules still ran off the card. The capsules now stack vertically when they do not fit one row (`ViewThatFits`, shared `tierCapsules`); VoiceOver still reads one "Difficulty: Medium" element. | Done |
+
 ## Not done (next run starts here)
+- Run 84 finished the glyph-only selection list scan (3 fixed), the expand / collapse value scan (clean) and the `Toggle`-inside-`HStack` scan (no player hits; toggles sit in `Form` / `List` rows, which wrap at AX sizes). Next: pages in the area without a row; candidate: `TextField` with only a placeholder and no label inside `Form` (VoiceOver drops the placeholder once text is typed).
+- Run 84b finished the custom tab / segment `.isSelected` scan (clean) and stacked the d20 tier capsules at AX sizes. Next: pages in the area without a row (`TopicDetailView` sections, `ClubDetailView` tabs at AX5); other fixed chip rows (`ForEach` inside a plain `HStack` with 3+ text capsules) beyond the `allCases` ones checked here.
 - Run 83 finished the hidden-label control scan (clean) and the glyph-only state scan (3 fixed + 2 contrast). Next: pages in the area without a row; candidates are custom tab bars outside `CYTabs` missing `.isSelected`. (Square card like / comment counters in `SquareComponents` / `SquareXcxPostCard` checked: read-only labels that speak "n likes" / "n comments"; clean.)
 - Run 82 finished the bottom action bar scan (self-play pay row fixed; journey report done by the twin run) and the `maxHeight` cap scan (clean). `.bottomBar` toolbar items checked (system-managed). Bottom overlay scan done (27 hits, 1 fixed). Top overlay scan done (clean). Next: pages in the area without a row (e.g. `TopicDetailView` sections, `ClubDetailView` tabs at AX5), then `Toggle` rows with long labels inside `HStack`.
 - Run 81 finished the equal-width helper-row scan (3 fixed), the fixed peek-detent scan (4 fixed), the bottom action bar scan (1 fixed) and the `.frame(maxHeight: N)` scan (19 player hits, all images / art / key frames; clean). Next: pages in the area without a row; candidates are toolbar `Menu`s whose only state is an icon change (accessibility value, like the run 77 friend filter), and `Toggle`-like custom buttons missing `.isSelected` / `.isToggle`.
+>>>>>>> origin/ui/combined-r7
 - Run 80 finished the multi-column grid scan (4 fixed) and the `stat(...)` helper rows (5 stacked at AX sizes). Next: other equal-width `HStack` rows whose cells are not named `stat` (`metric`, `tile`, `pill` helpers with `frame(maxWidth: .infinity)`) in files with no AX switch, then pages in the area without a row. `NativeGalleryScreens` (gallery, internal) skipped.
 - Run 79 did the play-kit fixed tile scan (both bingo grids go to one column at AX sizes) and the initial avatar scan (clean). Next: other multi-column `LazyVGrid`/`Grid` with `.flexible()` columns and text cells at AX sizes (count 2 grids, `GridItem(.adaptive(minimum:))` with small minimums), then pages in the area without a row.
 - Run 78 did the fixed-frame text scan (hangman tile fixed; everything else is images). Next: pages in the area without a row; candidates are other play-kit tiles with fixed sizes (`PlayKitQuestionForms`, `PlayKitDecisionProgressViews`) at AX sizes, and `@ScaledMetric`-less avatar initials.

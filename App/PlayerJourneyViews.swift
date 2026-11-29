@@ -186,17 +186,12 @@ extension AppSession {
             if let host {
                 ParticipationFreeExploreBundlePage(host: host)
             } else if failed {
-                VStack(spacing: CYSpacing.md) {
-                    Text("error", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    Button {
-                        let request = UUID()
-                        generation = request
-                        Task { await open(request) }
-                    } label: {
-                        Text("recover", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                    }
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.recover")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "error", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.openError", actionTitle: "recover",
+                             actionIdentifier: "playerJourney.freeExploreBundle.recover", kind: .failure) {
+                    let request = UUID()
+                    generation = request
+                    Task { await open(request) }
                 }
                 .accessibilityIdentifier("playerJourney.freeExploreBundle.error")
             } else {
@@ -253,26 +248,22 @@ extension AppSession {
     var body: some View {
         Group {
             if !host.current {
-                Text("stale", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.stale")
+                CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "stale", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.stale")
             } else if let model = host.model {
                 FreeExploreBundleLaunchView(model: model)
             } else if host.busy {
                 FreeExploreBundleLoadingSkeleton()
                     .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
             } else if host.legacy {
-                Text("legacy", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.legacy")
+                CYEmptyState(systemImage: "ticket", "legacy", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.legacy")
             } else if host.failed {
-                VStack(spacing: CYSpacing.md) {
-                    Text("error", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                    Button { Task { await host.load() } } label: {
-                        Text("recover", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                            .frame(minHeight: CYSpacing.minTouchTarget)
-                    }
-                    .accessibilityIdentifier("playerJourney.freeExploreBundle.recover")
+                CYEmptyState(systemImage: "exclamationmark.triangle", "error", tableName: "FreeExploreBundleLaunch",
+                             messageIdentifier: "playerJourney.freeExploreBundle.error", actionTitle: "recover",
+                             actionIdentifier: "playerJourney.freeExploreBundle.recover", kind: .failure) {
+                    Task { await host.load() }
                 }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.error")
             }
         }
         .task { await host.load() }

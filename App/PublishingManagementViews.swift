@@ -3,7 +3,6 @@ import SwiftUI
 @MainActor struct PublishingProjectsView: View {
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
-    private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
     let service: PublishingService?
     let account: PublishingSession?
     var openResource: (PublishedResource) -> Void
@@ -57,25 +56,26 @@ import SwiftUI
             if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
                 Section {
                     ForEach(requests) { saved in
+                        // mp-publish (OWNER GOAL P1): player copy for a toggle / delete request whose result is still being confirmed.
+                        // MP myproject toasts 操作成功 / 操作失败 / 网络异常，请重试; no request IDs or writer/lock wording.
                         VStack(alignment: .leading, spacing: 4) {
                             Text(saved.title).font(.headline)
-                            Text(saved.action == .remove ? (chinese ? "已确认的原移除请求" : "Original confirmed removal request") : (saved.submit.command?.expectedOnline == true ? (chinese ? "已确认的原下架请求" : "Original confirmed offline request") : (chinese ? "已确认的原上架请求" : "Original confirmed online request")))
+                            Text(LocalizedStringKey(Self.requestActionKey(saved)))
                                 .font(.subheadline).foregroundStyle(.secondary)
-                            Text(saved.id).font(.footnote).foregroundStyle(.tertiary).textSelection(.enabled)
                             if let receipt = saved.receipt {
-                                Text(receipt.applied ? (chinese ? "原 writer 已执行本次操作" : "The original writer applied this request") : receipt.terminal ? (chinese ? "原请求已结束，目标操作未执行" : "The original request ended without applying the action") : (chinese ? "结果仍未知，保持原请求锁" : "Outcome remains unknown; the original request stays locked"))
+                                Text(LocalizedStringKey(receipt.applied ? "publishModes.request.done" : receipt.terminal ? "publishModes.request.notApplied" : "publishModes.request.pending"))
                                     .font(.subheadline).foregroundStyle(.secondary)
                                 if let reason = receipt.originalResult?.object?["msg"]?.text { Text(reason).font(.subheadline).foregroundStyle(.secondary) }
-                            } else { Text((chinese ? "尚未读回原请求结果" : "The original outcome has not been read back")).font(.subheadline).foregroundStyle(.secondary) }
-                            Button((chinese ? "回读这次操作" : "Read this request’s outcome")) { Task { await readOutcome(saved) } }
+                            } else { Text("publishModes.request.pending").font(.subheadline).foregroundStyle(.secondary) }
+                            Button("publishModes.request.check") { Task { await readOutcome(saved) } }
                                 .buttonStyle(.bordered)
                                 .disabled(busy || service?.canReadStateReceipt != true)
                         }
                     }
                 } header: {
-                    Text(verbatim: chinese ? "原状态操作记录" : "Original status requests")
+                    Text("publishModes.request.header")
                 } footer: {
-                    Text((chinese ? "列表消失不代表删除成功；只读取原请求回执，不翻转重放。" : "A missing list row does not confirm deletion. Read the original receipt without replaying the request."))
+                    Text("publishModes.request.footer")
                 }
             }
             if !rows.isEmpty {
@@ -168,6 +168,10 @@ import SwiftUI
         do { requests = try service.stateRequests(session: account); requestAccount = account; let page = try PublishingContracts.decodeProjects(await service.read(query, session: account)); guard stamp == generation else { return }; rows = page.rows; total = page.total; unknown = page.unknownRows.count; busy = false }
         catch { guard stamp == generation else { return }; busy = false; failed = true }
     }
+    private static func requestActionKey(_ saved: ProjectStateRequestContract.Saved) -> String {
+        if saved.action == .remove { return "publishModes.request.remove" }
+        return saved.submit.command?.expectedOnline == true ? "publishModes.request.offline" : "publishModes.request.online"
+    }
     private func hasPendingRequest(_ resource: PublishedResource) -> Bool {
         guard let account, let service else { return true }
         return (try? service.hasUncertainOutcome(targetKey: "publishModes:\(resource.kind.rawValue):\(resource.value)", session: account)) ?? true
@@ -184,10 +188,10 @@ import SwiftUI
             _ = try await service.readStateOutcome(saved, session: account)
             guard stamp == generation, service.currentSession == account else { return }
             requests = try service.stateRequests(session: account); busy = false
-            message = (chinese ? "已回读原请求；没有重新执行状态操作。" : "The original receipt was read without replaying the action.")
+            message = appLocalized("publishModes.request.checked", locale: locale)
         } catch {
             guard stamp == generation else { return }; busy = false
-            message = (chinese ? "原请求回读暂不可用，保留原记录和未知锁。" : "Readback is unavailable. The original record and uncertainty lock remain.")
+            message = appLocalized("publishModes.request.checkFailed", locale: locale)
         }
     }
     private func submit(_ snapshot: PublishingReview) async {

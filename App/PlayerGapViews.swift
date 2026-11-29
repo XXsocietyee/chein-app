@@ -413,6 +413,8 @@ struct LeadMemberActionsSection: View {
     @Environment(\.locale) private var locale
     let activityID: Int
     let meArrived: Bool
+    /// The leader has its own broadcast in the lead section, so it gets only the located check-in.
+    var showsBroadcast = true
     var reload: () -> Void = {}
     @State private var askLocation = false
     @State private var busy = false
@@ -428,10 +430,12 @@ struct LeadMemberActionsSection: View {
                         .buttonStyle(CYPillButtonStyle(style: .primary, fullWidth: true))
                         .accessibilityIdentifier("gap.lead.arrive")
                 }
-                TextField("playerGap.lead.broadcastPlaceholder", text: $text, axis: .vertical)
-                Button("playerGap.lead.broadcast") { broadcast() }
-                    .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                if showsBroadcast {
+                    TextField("playerGap.lead.broadcastPlaceholder", text: $text, axis: .vertical)
+                    Button("playerGap.lead.broadcast") { broadcast() }
+                        .disabled(busy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))
+                }
                 if let message { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
             }
             .confirmationDialog("playerGap.lead.arriveTitle", isPresented: $askLocation, titleVisibility: .visible) {

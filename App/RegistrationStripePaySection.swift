@@ -230,7 +230,7 @@ import SwiftUI
     private func preflight() async -> StripeIntentRequest? {
         guard ReleaseMoneyWriteSwitch.paymentEnabled,
               StripePayEligibility.applies(currency: StripePayWire.currency, paymentChannels: paymentChannels) else {
-            phase = .notice(c.t("支付开关未开启", "Payment switch is closed")); return nil
+            phase = .notice(localized("registration.pay.r3.closed")); return nil
         }
         guard consented else {
             phase = .notice(c.t("请先阅读并同意报名须知", "Agree to the registration terms first.")); return nil
@@ -365,13 +365,13 @@ import SwiftUI
 
     private func message(_ failure: StripePayFailure) -> String {
         switch failure {
-        case .closed: return c.t("支付开关未开启", "Payment switch is closed")
+        case .closed: return localized("registration.pay.r3.closed")
         case .signedOut, .unauthorized: return c.t("登录已过期，请重新登录", "Session expired. Sign in again.")
         case .rejected(let text): return text ?? c.t("支付请求暂未成功", "Payment request was not accepted.")
         case .declined: return localized("registration.stripe.declined")
         case .expired: return localized("registration.stripe.expired")
         case .alreadyPaid, .outcomeUnknown: return c.t("正在确认支付结果…", "Checking payment…")
-        case .invalid, .unknown: return c.t("支付服务暂不可用", "Payment service unavailable")
+        case .invalid, .unknown: return localized("registration.pay.r3.unavailable")
         }
     }
 }
