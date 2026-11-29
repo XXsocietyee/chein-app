@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time shown in Asia/Shanghai. This record was returned by the service."
+            "value": "Times are shown in China Standard Time."
           }
         },
         "zh-Hans": {
