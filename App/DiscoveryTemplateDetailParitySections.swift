@@ -213,9 +213,10 @@ struct TemplateNodePreviewSheet: View {
                             HStack {
                                 Text(verbatim: "\(option.key). \(option.text)")
                                 Spacer()
-                                if state.selectedOption == option.key { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                if state.selectedOption == option.key { Image(systemName: "checkmark").foregroundStyle(.tint).accessibilityHidden(true) }
                             }
                         }
+                        .accessibilityAddTraits(state.selectedOption == option.key ? .isSelected : [])
                         .accessibilityIdentifier("discovery.templateDetail.preview.option.\(option.key)")
                     }
                     completeButton
