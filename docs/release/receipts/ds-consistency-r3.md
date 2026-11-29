@@ -3199,6 +3199,25 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
 - → mp-journey: `play.nr2.reader.viewRole` sentence case.
-- Next word scan: Save / Submit / Send (保存 / 提交 / 发送) labels.
+- Next word scan: Delete / Remove / Cancel (删除 / 移除 / 取消) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+### Save / Submit / Send scan (same run, second push)
+House pairs: **Save ↔ 保存**, **Submit ↔ 提交**, **Send ↔ 发送**, **Save on this device ↔ 保存到本机**, **Save to Photos ↔
+保存到相册**, **Save to Files ↔ 保存到“文件”** (Apple's zh name for the Files app). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `playx.poi.submit` (`ChallengePOIView:219`) | en Submit Challenge → **Submit challenge** |
+| `memberPopup.coopInviteSheet.6` (`MemberAreaPopupSurfaces:776`, nav title) | en Send Invitation → **Send invitation** (= `mpr3.coop.invite.send`) |
+| `orientScore.review.confirmTitle` (`MemberAreaPopupSurfaces:357`) | en Send this? → **Submit this?** (zh 确认提交？; its button is Submit) |
+| `nativePlatform.steps.send` (`NativeMotionReminderViews:139`) | en Send steps → **Submit steps** (zh 提交步数) |
+| `roam.export.save` (`RoamExplorationExportView:382`, a `fileExporter`) | zh 保存到手机 → **保存到“文件”** (en Save to Files; generator `build_roam_private_tools_localizations.py` too) |
+| `projectEdit.saveLocal` (`ProjectEditDetailForms:421`, `ProjectEditView:638`) | en Save draft / zh 存到本机 → **Save on this device / 保存到本机** (en and zh said different things) |
+| `squareWorkspace.saveLocal` (`SquareWorkspaceView:138`), `templateAuthor.saveLocal` (`TemplateAuthoringView:423`, `PrefabPreviewView:51`) | zh 保存在本机 / 保存到此设备 → **保存到本机** (= `publishModes.saveLocal`) |
+| `participant.recovery.title` (`ParticipantOriginalCreateRetrySection:25`) | zh 重试原新增请求 (request jargon) → **重新保存参与人** (en Save participant again) |
+
+Kept: `square.bookmark.add` / `topic.favorite.add` / `i18nR3.favorite` en Save ↔ zh 收藏 (bookmark sense, Apple idiom);
+`g6.promo.save` Save ¥%@ ↔ 省 (discount); confirm-dialog buttons 确认提交 / 确认保存. Merchant keys (`PublicMerchantHomeView`) out of scope.
+Pin updated: `docs/square-journey-chat/packets/native-square-workspace-new/docs/square-workspace-localizations.json` `squareWorkspace.saveLocal` zh → 保存到本机 (packet mirrors the catalog; house pair).
+Gates: all PASS, ratchet 46 / 46, **new 0**.
