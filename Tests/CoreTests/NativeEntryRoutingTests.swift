@@ -64,4 +64,14 @@ final class NativeEntryRoutingTests: XCTestCase {
         XCTAssertNil(router.intent(userInfo: ["route": 7]))
         XCTAssertEqual(PushTapRouter(routeKeys: ["missing", "other"]).intent(userInfo: payload), .content(NativeContentTarget(kind: .club, id: 2)!))
     }
+    /// mp-nav r3 (26): a push page no rule routes follows the MP onPageNotFound; external targets still route nothing.
+    func testPushPageNotFoundFollowsTheMiniProgramFallback() {
+        let home = MiniProgramPageLink(path: "pages/index/index", query: [:])!
+        XCTAssertEqual(PushTapRouter.pageNotFoundIntent(page: "pages/topic/catalog/detail?id=42"), .content(NativeContentTarget(kind: .topic, id: 42)!))
+        XCTAssertEqual(PushTapRouter.pageNotFoundIntent(page: "/pages/removed/index?id=1"), .miniProgramPage(home))
+        XCTAssertEqual(PushTapRouter.pageNotFoundIntent(page: "pages/topic/catalog/detail?id=abc"), .miniProgramPage(home))
+        for bad in ["", "   ", "//evil.test/pages/index/index", "https://evil.test/x", "weixin://dl/business", "pages\\x"] {
+            XCTAssertNil(PushTapRouter.pageNotFoundIntent(page: bad), bad)
+        }
+    }
 }

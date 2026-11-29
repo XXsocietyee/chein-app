@@ -1363,7 +1363,7 @@ public struct RewardPledgeReviewItem: Identifiable, Equatable {
             if entry?.current()?.preview != true {
                 Text("rewards.unavailable").accessibilityIdentifier("rewards.pledge.merchantClosed")
             } else if let entry {
-                if !model.awardsLoaded { ProgressView("accountCollection.loading") }
+                if !model.awardsLoaded { CYSkeleton(variant: .row, label: "accountCollection.loading").listRowBackground(Color.clear) }
                 else if model.listFailed {
                     Button("accountCollection.refresh") { Task { await model.loadStoreAwards(entry: entry) } }
                         .accessibilityIdentifier("rewards.pledge.retry")

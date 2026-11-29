@@ -318,8 +318,9 @@ import SwiftUI
                         Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(.secondary)
                     }
                 } else if flow.busy {
-                    ProgressView { Text("cloud31.loading.friends") }
-                        .frame(maxWidth: .infinity)
+                    // P42: the profile's first read is the detail skeleton, not a spinner.
+                    CYSkeleton(variant: .detail, label: "cloud31.loading.friends")
+                        .listRowBackground(Color.clear)
                 }
                 if let detail = flow.detail {
                     if detail.conversationID != nil {
