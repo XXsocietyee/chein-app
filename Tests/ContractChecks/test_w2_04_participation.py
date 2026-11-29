@@ -60,8 +60,11 @@ class ParticipationParityChecks(unittest.TestCase):
         bottom = detail.split('.safeAreaInset(edge: .bottom)', 1)[1].split('.navigationDestination(item: $merchantApplyID)', 1)[0]
         self.assertIn('Button("playerJourney.start", systemImage: "play.fill") { open(.play(target)) }', bottom)
         self.assertIn('Button("playerJourney.start", systemImage: "ticket") { open(.ticketWallet) }', bottom)
-        modify = bottom.split('if detail.needsModification {', 1)[1]
-        self.assertEqual(bottom.count('if detail.needsModification {'), 1)
+        # a11y-dt r3: 取消参与 / 去修改 / 联系客服 live in footerSecondaryActions (bar below AX sizes, last list section at AX).
+        self.assertIn('footerSecondaryActions(detail)', bottom)
+        footer = detail.split('@ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {', 1)[1].split('private func lifecycleLink(', 1)[0]
+        modify = footer.split('if detail.needsModification {', 1)[1]
+        self.assertEqual(footer.count('if detail.needsModification {'), 1)
         self.assertIn('Button("participation.editMerchantApply") {', modify)
         self.assertIn('guard id > 0 else { return }', modify)
         self.assertIn('merchantApplyID = id', modify)
