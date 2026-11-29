@@ -50,7 +50,14 @@ import SwiftUI
                         }
                     }
                 }
-                if model.state == .loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                if model.state == .loading {
+                    // k60-states row 137 (P42): the first page loads as redacted rows; a reread keeps the inline spinner.
+                    if model.page == nil {
+                        CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
+                    } else {
+                        ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
+                }
                 if model.state == .unavailable {
                     ContentUnavailableView {
                         Label("d7.deliveryLog.failed", systemImage: "exclamationmark.triangle")
@@ -60,10 +67,10 @@ import SwiftUI
                     } }.listRowBackground(Color.clear)
                 }
             } else if model?.state == .idle {
-                CYLoadingState().listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             } else if attempted {
                 ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle").listRowBackground(Color.clear)
-            } else { CYLoadingState().listRowBackground(Color.clear) }
+            } else { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("d7.deliveryLog.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()

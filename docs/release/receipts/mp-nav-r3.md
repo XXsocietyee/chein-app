@@ -722,3 +722,12 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, c
 Fetched; checked out `origin/mp/r3-nav` f1b469322 and merged `origin/ui/combined-r7` (one docs conflict in `docs/release/core-test-failures-1129.md`, kept both sides). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 21 and 53 are done; no new ones. The merge adds `RouteUnavailableState` (k60-states F7, Back on a bad deep link): checked, no nav change needed. B receipt: nothing new in progress. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~10:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 937acac21 already contains `origin/ui/combined-r7` 452279df3. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` (da287f72f) has a new `→ nav` row 137, in neither receipt, so the A lane took it (B half empty).
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (4) k60-states row 137 → nav: 通知送达记录 delivery log loading (P42) | notification destinations → App/NativeNotificationDeliveryLogView.swift (:53, :63, :66) | first page and the pre-reader states showed a centred `ProgressView` / `CYLoadingState` | `CYSkeleton(variant: .row, label: "cy.state.loading")` with `.listRowBackground(Color.clear)` while no page is loaded; a reread with rows on screen keeps the inline spinner (k60 recipe: in-place refresh). Level C | done → fixed |
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
