@@ -1215,3 +1215,18 @@ Merged `origin/ui/combined-r7` (`626669f62`) and `origin/mp/r3-mine-b` (`3ed2f0c
 ## Continue 90 (11-29, half-hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `d98970573`); merged `origin/ui/combined-r7` (`1821d32e7`, clean). Brief tip still `b9bd8f468`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `cac67613c` (batch 11, no `→ mine` row); every earlier `→ mine` row is closed (#267 by the B lane, #274 / #306 / #319 here, #331 / #332 by the B lane). Re-scan of the 135 Me-area files (`Profile*`, `Settings*`, `Wallet*`, `Member*`, `Withdraw*`, `Ticket*`, `Private*`) for `.font(.system(size:))`, `.tracking` / `.kerning` and bare English `Text("…")` literals: no hit. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
+
+## Continue 91 (11-29, hourly run): Me 当前权益 first-read skeleton; wallet ledger skeleton row background
+
+Merged `origin/ui/combined-r7` (`945e58742`, fast-forward) and `origin/mp/r3-mine-b` (`714ee1f89`, run 25). Brief tip still `b9bd8f468`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 12 (`10f16248c`, #363–#395) hands rows only to journey and roam: **no `→ mine` row**. Every earlier `→ mine` row (#214, #247–#252, #264, #267, #274, #306, #319, #331, #332) is closed in code. All 57 MP `pages/member` / `subpackageMember` wxml pages have a row. Re-scan of the 139 Me-area files for first-read `ProgressView` loaders (k60 F17 shape) found two gaps:
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP profile 关于 → 当前权益 (wxml ~533, `buildBenefits`) | `App/MemberHomeHeader.swift` `MemberBenefitsSection` | B (hero: Me) | **Fixed.** `.loading` showed a bare, unlabelled `ProgressView()` (VoiceOver read nothing; P42 never a spinner on a first read). Now `CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))` with `.listRowBackground(Color.clear)` (加载中… / Loading…, existing key). Id `member.benefits.loading` kept; no test reads it. |
+| MP points / income ledger first page (`cy-skeleton type="list"`) | `App/WalletCommerceViews.swift:596` | C | **Fixed.** The first-page `CYSkeleton(variant: .row, label: "wallet.loading")` had no `.listRowBackground(Color.clear)` (OWNER GOAL loading rule: skeleton inside a List gets a clear row), so it sat in a white grouped cell. Added it. |
+
+Compile check: `CYSkeleton(variant:labelText:)` matches `App/DesignSystem/CYSkeleton.swift:33`; both edits are modifier chains on existing views inside existing `switch` / `if` bodies; no closures added; no `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
