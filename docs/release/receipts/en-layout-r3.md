@@ -851,6 +851,7 @@ Merged `origin/ui/combined-r7` (832c613b9, clean, 42 files: mod upgrade receipt,
 | # | MP page → native view | Problem in English | Fix | Status |
 |---|---|---|---|---|
 | 236 | HTML game catalog / my submissions (Explore → games, `ExternalGameImportView`) → `App/ExternalGameReviewScreens.swift:48,245` | Error lines "The catalog did not load." / "Submissions did not load." read stiff next to the app's "Couldn't load …" voice, and "catalog" is internal | "Couldn't load the games." / "Couldn't load your submissions." (zh unchanged); UI test label pin `WorkflowJourneyGoldenPathUITests.swift:183,193` updated | Done |
+| 237 | Ticket wallet (`pages/ticket/*`) → `App/TicketPassSheet.swift:140`; play-area meeting popup → `App/PlayAreaPopupCloseSurfaces.swift:410`; co-op invite redemption stations → `App/CoopInviteSupplyStationSection.swift:55`; group checkout / coupons → `Resources/WP07Commerce.xcstrings` (`wp07.group.error`, `wp07.coupon.error`) | "Some tickets did not load. Refresh from the menu." (zh also says pull down), "Meeting info did not load", "Stations did not load", "Coupons did not load.", "The quote did not load." | "Some tickets didn't load. Pull down to refresh, or use the menu.", "Couldn't load meeting info", "Couldn't load stations", "Couldn't load coupons.", "Couldn't load the group price." (zh unchanged; no pins) | Done |
 
 ## Not done
 

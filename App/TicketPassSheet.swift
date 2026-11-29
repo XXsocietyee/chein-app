@@ -137,7 +137,7 @@ enum CYPassCardPick {
                             .accessibilityIdentifier("ticketPass.play")
                         }
                         if let partial = snapshot.partialFailure {
-                            Text(verbatim: c.t("部分票券没能读取，下拉或在菜单里刷新", "Some tickets did not load. Refresh from the menu."))
+                            Text(verbatim: c.t("部分票券没能读取，下拉或在菜单里刷新", "Some tickets didn't load. Pull down to refresh, or use the menu."))
                                 .font(.footnote).foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                                 .accessibilityIdentifier("ticketPass.partial.\(partial.lane == .route ? "route" : "activity")")

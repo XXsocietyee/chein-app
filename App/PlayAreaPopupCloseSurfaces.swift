@@ -407,7 +407,7 @@ struct PlayCloseResultSheet: View {
     @ViewBuilder private var meetSection: some View {
         if loadFailed {
             Section {
-                CYInlineError(verbatim: PlayCloseCopy.text("集合信息加载失败", "Meeting info did not load", locale),
+                CYInlineError(verbatim: PlayCloseCopy.text("集合信息加载失败", "Couldn't load meeting info", locale),
                               retryTitle: "action.retry") { Task { await load() } }
                     .accessibilityIdentifier("attendance.player.error")
             } header: {
