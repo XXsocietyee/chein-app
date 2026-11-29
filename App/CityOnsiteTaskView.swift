@@ -145,6 +145,9 @@ struct CityOnsiteTaskContent<Entry: View>: View {
                         }
                     }
                 }
+            } else if busy {
+                CYSkeleton(variant: .card, labelText: Text("cityOnsite.loading", tableName: table))
+                    .accessibilityIdentifier("cityOnsite.loading")
             }
             if let result = selectedResult {
                 CYInfoCard(title: Text("cityOnsite.originalResult", tableName: table), symbol: "doc.text.magnifyingglass") {

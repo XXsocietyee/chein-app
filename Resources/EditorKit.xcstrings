@@ -876,7 +876,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已存"
+            "value": "已保存"
           }
         }
       }
@@ -908,7 +908,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未存"
+            "value": "未保存"
           }
         }
       }

@@ -20,6 +20,9 @@ enum CityArrivalCopy {
             CYArtCoverHeader(title: CityArrivalCopy.text("title"), subtitle: CityArrivalCopy.text("boundary"), symbol: "mappin.and.ellipse", seed: "arrival") { EmptyView() }
         } content: {
             CYNoteBanner(text: Text(LocalizedStringKey(controller.messageKey), tableName: "CityArrivalEvidence"), symbol: controller.busy ? "hourglass" : "info.circle")
+            if controller.player == nil && controller.merchant == nil && controller.busy {
+                CYSkeleton(variant: .card, labelText: CityArrivalCopy.text("loading")).accessibilityIdentifier("cityArrival.loading")
+            }
             if live, let state = controller.player {
                 CYNoteBanner(text: CityArrivalCopy.text("state." + state.status), symbol: "location.circle")
                 if let binding = state.binding {

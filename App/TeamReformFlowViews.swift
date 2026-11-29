@@ -92,10 +92,13 @@ struct TeamReformSheetHost: View {
                     }.listRowBackground(Color.clear)
                 case .loading: CYSkeleton(variant: .row, label: "teamReform.loading").listRowBackground(Color.clear)
                 case .failed:
-                    Label { Text("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("teamReform.invite.loadFailed")
-                    Button("action.retry") { Task { await box.run { await $0.open() } } }
+                    ContentUnavailableView {
+                        Label { Text("teamReform.invite.loadFailed").accessibilityIdentifier("teamReform.invite.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: { CYStateActions {
+                        Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("teamReform.invite.retry")
+                    } }.listRowBackground(Color.clear)
                 case .ready: content
                 }
             }.cyPageTitle("teamReform.invite.title")
@@ -208,8 +211,13 @@ struct TeamReformSheetHost: View {
                         Label { Text("teamReform.meeting.notEligible").accessibilityIdentifier("teamReform.meeting.notEligible") } icon: { Image(systemName: "person.crop.circle.badge.xmark") }
                     }.listRowBackground(Color.clear)
                 case .failed:
-                    Label { Text("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
-                    Button("action.retry") { Task { await box.run { await $0.open() } } }
+                    ContentUnavailableView {
+                        Label { Text("teamReform.meeting.loadFailed").accessibilityIdentifier("teamReform.meeting.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: { CYStateActions {
+                        Button { Task { await box.run { await $0.open() } } } label: { Text("action.retry") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("teamReform.meeting.retry")
+                    } }.listRowBackground(Color.clear)
                 case .active: if let meeting = flow.meeting { active(meeting) }
                 }
             }.cyPageTitle("teamReform.meeting.title")
