@@ -6867,13 +6867,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured category IDs"
+            "value": "Categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的分类 ID"
+            "value": "分类"
           }
         }
       }
@@ -6918,7 +6918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No current approved snapshot could be verified. Review may be pending, changed, unsupported or unavailable. This check did not create or retry a release; any saved request is retained."
+            "value": "We couldn't confirm the approved version. Review may still be in progress, the content may have changed, or the service is unavailable. Nothing was published, and your saved request is kept."
           }
         },
         "zh-Hans": {
@@ -7054,13 +7054,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No current approved snapshot could be verified. Review may still be pending, changed, unsupported or unavailable. Nothing was published."
+            "value": "We couldn't confirm the approved version. Review may still be in progress, the content may have changed, or the service is unavailable. Nothing was published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实当前已审核快照。审核可能仍在等待、已变更，或内容暂不支持、服务不可用。本次操作未发布任何内容。"
+            "value": "暂时无法确认已通过的版本：审核可能还在进行、内容有变化，或服务暂不可用。没有发布任何内容。"
           }
         }
       }
@@ -7071,13 +7071,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured release-head revision"
+            "value": "Current release version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的当前发布头版本"
+            "value": "当前发布版本"
           }
         }
       }
@@ -7088,13 +7088,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image reference (not fetched)"
+            "value": "Image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片引用（未加载）"
+            "value": "图片"
           }
         }
       }
@@ -7105,13 +7105,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local publication record could not be safely read or saved. Existing bytes were not cleared. No new request is authorized by this error."
+            "value": "The publishing record on this device can't be read right now. Nothing was deleted. To avoid publishing twice, you can't publish again yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法安全读取或保存本地发布记录。现有字节没有被清除，此错误不授权发送新请求。"
+            "value": "这台设备上的发布记录暂时读不到。记录没有被删除；为避免重复发布，现在不能再次发布。"
           }
         }
       }
@@ -7207,13 +7207,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Creating an immutable release records this exact approved version. It does not by itself prove public listing, player eligibility or successful play."
+            "value": "Publishing locks this approved version; it can't be changed afterwards. It does not by itself prove public listing, player eligibility or successful play."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "创建不可变发布版本会记录这份已审核的准确内容。此回执本身不代表已公开展示、玩家具备参与资格或已成功游玩。"
+            "value": "发布会固定这份已通过审核的内容，之后无法再修改。发布版本本身不代表已上架，也不代表玩家已可报名或游玩。"
           }
         }
       }
@@ -7326,13 +7326,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact saved request"
+            "value": "Retry this publish"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试已保存的准确请求"
+            "value": "重试这次发布"
           }
         }
       }
@@ -7428,13 +7428,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template activity category IDs"
+            "value": "Play activity categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的玩法活动分类 ID"
+            "value": "玩法活动分类"
           }
         }
       }
@@ -7445,13 +7445,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template category ID"
+            "value": "Play category"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的玩法分类 ID"
+            "value": "玩法分类"
           }
         }
       }
@@ -7496,13 +7496,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template title"
+            "value": "Template title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的模板标题"
+            "value": "模板标题"
           }
         }
       }
@@ -7581,13 +7581,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The publication result is unconfirmed. The exact request is retained; check its result before creating another request."
+            "value": "The publishing result isn't confirmed yet. Your request is saved. Check its result before publishing again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "发布结果尚未确认。准确请求已保留；请先查询该请求结果，再创建其他请求。"
+            "value": "发布结果还没有确认。这次发布请求已保存，请先查询结果，再重新发布。"
           }
         }
       }
@@ -164086,13 +164086,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核验的所选封面"
+            "value": "所选封面"
           }
         }
       }
@@ -164102,13 +164102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only this account can read this selected asset. This image is not a player grant or a publication receipt."
+            "value": "Only you can see this image for now. It isn't shown to players yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅此账号可读取这项所选素材。此图片不代表玩家访问许可或发布回执。"
+            "value": "这张图片目前只有你能看到，还没有对玩家公开。"
           }
         }
       }
@@ -164134,13 +164134,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local image"
+            "value": "Don't use this image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消这张本地图片"
+            "value": "不用这张图片"
           }
         }
       }
@@ -164150,13 +164150,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original selection request"
+            "value": "Check the cover result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原封面选择请求"
+            "value": "查看封面设置结果"
           }
         }
       }
@@ -164198,13 +164198,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current content revision"
+            "value": "Content version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前内容版本"
+            "value": "内容版本"
           }
         }
       }
@@ -164214,13 +164214,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply this exact cover selection"
+            "value": "Use this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用此精确封面选择"
+            "value": "使用这张封面"
           }
         }
       }
@@ -164230,13 +164230,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply exactly this asset to the captured topic, content revision and CONTENT ownership record. This changes the next review input, not existing releases."
+            "value": "This image becomes the cover for the next review. Published versions aren't affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将这项精确素材应用到已捕获的主题、内容版本和 CONTENT 权属记录。此操作变更下一次审核的输入，已发布版本保持原样。"
+            "value": "这张图片会成为下一次审核的封面，已发布的版本不受影响。"
           }
         }
       }
@@ -164262,13 +164262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -164278,13 +164278,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details before reviewing this image. No content or ownership revision has been inferred."
+            "value": "Refresh the cover details before confirming this image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先读取当前封面详情，再审阅这张图片。系统尚未推断任何内容版本或权属版本。"
+            "value": "请先刷新封面信息，再确认这张图片。"
           }
         }
       }
@@ -164310,13 +164310,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The action could not be verified. Existing cover and submission records are retained."
+            "value": "That didn't go through. Your current cover and submissions are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实此次操作。现有封面和提交记录已保留。"
+            "value": "操作没有完成，现有封面和提交记录都已保留。"
           }
         }
       }
@@ -164342,13 +164342,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This exact image is unavailable. No other version or image URL will be substituted."
+            "value": "This image can't be shown right now. No other image will be used instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这张精确版本的图片暂不可用。不会改用其他版本或图片网址。"
+            "value": "这张图片暂时无法显示，不会替换成其他图片。"
           }
         }
       }
@@ -164358,13 +164358,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This preview uses only the selected, sanitized image on this device. It has not been uploaded."
+            "value": "This is a preview on this device. The image hasn't been uploaded yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此预览仅使用本机所选且已净化的图片，尚未上传。"
+            "value": "这是本机预览，图片还没有上传。"
           }
         }
       }
@@ -164390,13 +164390,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this selected cover image"
+            "value": "View this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取此所选封面图片"
+            "value": "查看这张封面"
           }
         }
       }
@@ -164406,13 +164406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the saved cover image"
+            "value": "View the saved cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已保存的封面图片"
+            "value": "查看已保存的封面"
           }
         }
       }
@@ -164422,13 +164422,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the checked uploaded image"
+            "value": "View the uploaded image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已检查的上传图片"
+            "value": "查看已上传的图片"
           }
         }
       }
@@ -164438,13 +164438,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received receipt on this device before reading current cover details."
+            "value": "Save the upload result before refreshing the cover details."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先在本机保存已收到的回执，再读取当前封面详情。"
+            "value": "请先保存上传结果，再刷新封面信息。"
           }
         }
       }
@@ -164470,13 +164470,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details"
+            "value": "Refresh cover details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取当前封面详情"
+            "value": "刷新封面信息"
           }
         }
       }
@@ -164486,13 +164486,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this exact image again"
+            "value": "Load the image again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取此精确图片"
+            "value": "重新加载图片"
           }
         }
       }
@@ -164502,13 +164502,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry exactly the original selection"
+            "value": "Retry setting the cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原请求重试封面选择"
+            "value": "重试设置封面"
           }
         }
       }
@@ -164518,13 +164518,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this cover selection"
+            "value": "Confirm this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "审阅此封面选择"
+            "value": "确认这张封面"
           }
         }
       }
@@ -164534,13 +164534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received asset receipt"
+            "value": "Save the upload result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的素材回执"
+            "value": "保存上传结果"
           }
         }
       }
@@ -164550,13 +164550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received selection receipt"
+            "value": "Save the cover choice"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的选择回执"
+            "value": "保存封面设置"
           }
         }
       }
@@ -164566,7 +164566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current cover bytes are unavailable. The saved selection has not been cleared."
+            "value": "The current cover image isn't available. Your saved choice hasn't been cleared."
           }
         },
         "zh-Hans": {
@@ -164582,13 +164582,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a cover for a future reviewed release. Picking a photo stays local. Uploading and selecting are separate explicit actions; existing releases keep their original image."
+            "value": "Choose a cover for the next reviewed version. Your pick stays on this device until you upload it, and you confirm upload and use separately. Published versions keep their original image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为后续经审核的发布版本选择封面。选图仅保留在本机，上传和应用选择均需分别确认；现有发布版本继续使用原图片。"
+            "value": "为下一个审核版本选择封面。选图只保存在本机，上传和使用需要分别确认；已发布的版本继续使用原图片。"
           }
         }
       }
@@ -164630,13 +164630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current cover revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前封面版本"
+            "value": "封面版本"
           }
         }
       }
@@ -164646,13 +164646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cover selection is unconfirmed. Its original request is saved. A different current revision does not prove it failed."
+            "value": "We haven't received the cover result yet. Your choice is saved. Check the result or try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "封面选择的结果尚未确认，原始请求已保存。当前版本发生变化并不能证明原请求失败。"
+            "value": "还没收到封面设置结果，原设置已保存。可以查看结果或重试。"
           }
         }
       }
@@ -164662,13 +164662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved cover selection belongs to an earlier content or ownership revision. Review an explicit replacement before applying it."
+            "value": "The saved cover belongs to an earlier version. Confirm the cover again before using it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的封面选择属于较早的内容或权属版本。请审阅明确的替换选择后再应用。"
+            "value": "已保存的封面属于较早的版本。请重新确认封面后再使用。"
           }
         }
       }
@@ -164694,13 +164694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved topic"
+            "value": "Topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的主题"
+            "value": "主题"
           }
         }
       }
@@ -164710,13 +164710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before reading or changing the cover."
+            "value": "Sign in again to view or change the cover."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再读取或更改封面。"
+            "value": "请重新登录后再查看或更改封面。"
           }
         }
       }
@@ -164742,13 +164742,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this image for checks"
+            "value": "Upload image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此图片以供检查"
+            "value": "上传图片"
           }
         }
       }
@@ -164774,13 +164774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These bytes were read through this account's exact asset reference and matched its SHA-256. This does not approve or publish the topic."
+            "value": "The image was uploaded and checked. This doesn't mean the topic has passed review or been published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此图片通过该账号的精确素材引用读取，字节与其 SHA-256 一致。此步骤不代表主题审核通过或已发布。"
+            "value": "图片已上传并通过校验。这还不代表主题已通过审核或已发布。"
           }
         }
       }
@@ -278106,13 +278106,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Capture this draft"
+            "value": "Use this draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获当前草稿"
+            "value": "使用当前草稿"
           }
         }
       }
@@ -278123,13 +278123,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured category IDs"
+            "value": "Categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的分类 ID"
+            "value": "分类"
           }
         }
       }
@@ -278140,13 +278140,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This review context is no longer current. Any saved request is retained."
+            "value": "The draft has changed. Close and reopen this. Your earlier request is kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次审核上下文已失效。已保存的请求仍保留。"
+            "value": "草稿已有变化，请关闭后重新打开。之前的申请仍保留。"
           }
         }
       }
@@ -278174,13 +278174,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check saved request"
+            "value": "Check request status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询已保存的请求"
+            "value": "查看申请状态"
           }
         }
       }
@@ -278242,13 +278242,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cover reference (not fetched)"
+            "value": "Cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "封面引用（不加载）"
+            "value": "封面"
           }
         }
       }
@@ -278274,13 +278274,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected asset ID"
+            "value": "Image number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选资产 ID"
+            "value": "图片编号"
           }
         }
       }
@@ -278306,13 +278306,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified asset byte SHA-256"
+            "value": "Image check code"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已验证图片字节 SHA-256"
+            "value": "图片校验码"
           }
         }
       }
@@ -278322,13 +278322,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image bytes are not loaded by this record view. The author-only locator is not opened as an arbitrary URL."
+            "value": "The image preview isn't shown here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此记录页没有加载图片字节，也不会把作者专用地址当作任意图片链接打开。"
+            "value": "这里不显示图片预览。"
           }
         }
       }
@@ -278354,13 +278354,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selection revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的选择版本"
+            "value": "封面版本"
           }
         }
       }
@@ -278370,13 +278370,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -278386,13 +278386,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的所选封面"
+            "value": "所选封面"
           }
         }
       }
@@ -278450,13 +278450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task now references a different capture. The original submitted request has not been changed."
+            "value": "This request now refers to a different version. Your original request hasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务现已对应另一份内容。原提交请求没有被改写。"
+            "value": "该申请现在对应另一版内容，你的原申请没有被修改。"
           }
         }
       }
@@ -278466,13 +278466,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current task could not be verified. Your saved request is unchanged. Close and reopen if its context has changed."
+            "value": "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法核验当前任务。已保存的请求未改变；如上下文已变更，请关闭后重新打开。"
+            "value": "暂时无法查看审核状态，你的申请没有变化。请稍后重试，或关闭后重新打开。"
           }
         }
       }
@@ -278498,13 +278498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task still references your submitted capture."
+            "value": "The content under review matches what you submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务仍对应你提交时捕获的内容。"
+            "value": "审核中的内容与你提交时一致。"
           }
         }
       }
@@ -278562,13 +278562,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task state when checked"
+            "value": "Current status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务状态"
+            "value": "当前状态"
           }
         }
       }
@@ -278626,13 +278626,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task version when checked"
+            "value": "Current review version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务版本"
+            "value": "当前审核版本"
           }
         }
       }
@@ -278694,13 +278694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image reference (not fetched)"
+            "value": "Image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片引用（不加载）"
+            "value": "图片"
           }
         }
       }
@@ -278728,13 +278728,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured current title"
+            "value": "Title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前捕获的标题"
+            "value": "标题"
           }
         }
       }
@@ -278847,13 +278847,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This recovered receipt belongs to an earlier submitted draft. You can now capture the current acknowledged draft."
+            "value": "This record belongs to an earlier draft. You can now start a new request with the current draft."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次恢复的回执属于此前提交的草稿。现在可捕获当前已确认提交的草稿。"
+            "value": "这条记录属于之前提交的草稿。现在可以用当前草稿发起新的申请。"
           }
         }
       }
@@ -278898,13 +278898,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read saved state and retry"
+            "value": "Refresh and try again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取保存状态并重试"
+            "value": "刷新并重试"
           }
         }
       }
@@ -278915,13 +278915,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved request ID"
+            "value": "Request number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的请求 ID"
+            "value": "申请编号"
           }
         }
       }
@@ -278932,13 +278932,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry the exact saved request"
+            "value": "Retry submission"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原样重试已保存的请求"
+            "value": "重试提交"
           }
         }
       }
@@ -278949,13 +278949,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this exact request"
+            "value": "Review the request"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对本次精确请求"
+            "value": "核对申请内容"
           }
         }
       }
@@ -279085,13 +279085,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task version when submitted"
+            "value": "Version when submitted"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "提交时的任务版本"
+            "value": "提交时的版本"
           }
         }
       }
@@ -279119,13 +279119,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member play template ID"
+            "value": "Play template number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "个人玩法模板 ID"
+            "value": "玩法模板编号"
           }
         }
       }
@@ -279136,13 +279136,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template activity category IDs"
+            "value": "Play activity categories"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩法活动分类 ID"
+            "value": "玩法活动分类"
           }
         }
       }
@@ -279153,13 +279153,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Template category ID"
+            "value": "Play category"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "玩法分类 ID"
+            "value": "玩法分类"
           }
         }
       }
@@ -279187,13 +279187,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured template title"
+            "value": "Play title"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的玩法标题"
+            "value": "玩法标题"
           }
         }
       }
@@ -279221,13 +279221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic ID"
+            "value": "Topic number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 ID"
+            "value": "主题编号"
           }
         }
       }
@@ -279238,13 +279238,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before reading this review request."
+            "value": "Sign in again to view this review request."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再读取本次审核申请。"
+            "value": "请重新登录后查看此审核申请。"
           }
         }
       }
@@ -279272,13 +279272,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We couldn’t confirm your review was sent. It’s saved here: check its status or send the same review again."
+            "value": "We haven't received the result yet. Your request is saved. Check its status or retry; no duplicate request will be created."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果尚未确认，原请求已保存。可查询状态或原样重试该请求，不会自动生成新的申请。"
+            "value": "还没收到提交结果，申请已保存。可以查看状态或重试提交，不会重复生成新的申请。"
           }
         }
       }
@@ -376358,6 +376358,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "合作邀请加载失败"
+          }
+        }
+      }
+    },
+    "topic.detail.backHome": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back to home"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回首页"
           }
         }
       }

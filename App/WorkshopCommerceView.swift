@@ -23,7 +23,10 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label { commerceText("title") } icon: { Image(systemName: "storefront") }
-                } description: { commerceText("unavailable") }
+                } description: { commerceText("unavailable") } actions: {
+                    WorkshopUnavailableBackAction(identifier: "workshopCommerce.unavailable.back")
+                }
+                .accessibilityIdentifier("workshopCommerce.unavailable")
             }
         }
         .modifier(WorkshopLibrarySurface())
@@ -240,7 +243,7 @@ import SwiftUI
     @Environment(\.scenePhase) private var scenePhase
     var body: some View {
         Form {
-            if controller.licenseSnapshotLoading { ProgressView { commerceText("loadingLicense") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if controller.licenseSnapshotLoading { CYSkeleton(variant: .detail, labelText: commerceText("loadingLicense")).accessibilityIdentifier("workshopCommerce.licenseLoading").listRowBackground(Color.clear) }
             else if let snapshot = controller.licenseSnapshot, snapshot.license.licenseId == licenseId, controller.isCurrent {
                 let item = snapshot.license
                 Section {
