@@ -942,7 +942,12 @@ struct PlayThemeMusicKey: Equatable {
     }
     @ViewBuilder private var cityRunPanel: some View {
         VStack(spacing: 0) {
-            CityOrientationRunMetricsRow(model: model, walkedMeters: cityLocation.walkedMeters, nextStopMeters: cityNextStopMeters) {
+            if model.clock.phase == .paused {
+                CityOrientationPausedPanelHeader(canEnd: model.canManageRun,
+                                                 onEnd: model.snapshot == nil ? nil : { cityEndDialog = true })
+            }
+            CityOrientationRunMetricsRow(model: model, walkedMeters: cityLocation.walkedMeters, nextStopMeters: cityNextStopMeters,
+                                         topPadding: model.clock.phase == .paused ? 8 : 20) {
                 // Next round (motion): start / resume taps land with a medium impact, pause with a light one; a restored
                 // paused record (idle → paused) stays silent.
                 cityRunPrimary

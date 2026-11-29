@@ -153,7 +153,7 @@ struct RoamHomeTabPicker: View {
                 if let onChooseArea { Button("roam.area.title", action: onChooseArea) }
             } else { content }
             if !showsCityTab, model.visibleTeamState(reader: reader) == .loading {
-                ProgressView { Text("roam.nearbyEvents.teamsLoading", tableName: "RoamNearbyEvents") }
+                CYSkeleton(variant: .row, label: "roam.nearbyEvents.teamsLoading")
                     .accessibilityIdentifier("roam.home.peek.teamsLoading")
             } else if !showsCityTab, model.visibleTeamState(reader: reader) == .failed {
                 CYSectionFailure {
@@ -193,7 +193,7 @@ struct RoamHomeTabPicker: View {
             Label("roam.w208.entry.denied", systemImage: "hand.raised").accessibilityIdentifier("roam.home.peek.denied")
         case .loading:
             // MP aria 正在读取附近活动.
-            ProgressView { Text("roam.w208.entry.loading") }.accessibilityIdentifier("roam.home.peek.loading")
+            CYSkeleton(variant: .row, label: "roam.w208.entry.loading").accessibilityIdentifier("roam.home.peek.loading")
         case .failed:
             // MP wxml:164 cy-error load-failure · 重试: one state, retry inside.
             CYEmptyState(systemImage: "exclamationmark.triangle", "roam.w208.entry.failed", messageIdentifier: "roam.home.peek.failed",

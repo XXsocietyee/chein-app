@@ -124,8 +124,7 @@ import SwiftUI
         }
     }
     private var rosterLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityElement(children: .combine)
     }
     private var rosterError: some View {

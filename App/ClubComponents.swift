@@ -141,7 +141,7 @@ struct E3Avatar: View {
     var body: some View {
         CYIMCoverArt(seed: seed, systemImage: systemImage, symbolSize: size * 0.42)
             .frame(width: size, height: size).clipShape(Circle())
-            .overlay(Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 1))
+            .overlay(Circle().strokeBorder(CYColor.borderSubtle, lineWidth: 1))
     }
 }
 
