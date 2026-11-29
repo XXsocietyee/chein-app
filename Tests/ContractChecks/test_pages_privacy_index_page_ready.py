@@ -58,8 +58,10 @@ class PagesPrivacyIndexPageReadyTests(unittest.TestCase):
         self.assertIn("public enum PrivacyProtectionPageFixtureData", block)
         self.assertNotIn("public enum PrivacyProtectionPageFixtureData", source[end:])
         routes = ROUTES.read_text(encoding="utf-8")
-        self.assertIn('"/api/compliance/usage-records": .liveInProduction', routes)
-        self.assertNotIn('"/api/compliance/usage-records": .missing', routes)
+        # core-green r3: the backend does not serve usage-records (backend_route_status.csv NO-BACKEND),
+        # so the route stays .missing and the privacy page keeps the history hidden.
+        self.assertIn('"/api/compliance/usage-records": .missing', routes)
+        self.assertNotIn('"/api/compliance/usage-records": .liveInProduction', routes)
         for name in ("paymentEnabled", "payoutEnabled", "withdrawalEnabled", "virtualGoodsEnabled"):
             self.assertIn(f"public static var {name}: Bool {{ testDerivation?", routes)
         welcome = (ROOT / "App/WelcomeView.swift").read_text(encoding="utf-8")
