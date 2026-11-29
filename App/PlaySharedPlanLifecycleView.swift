@@ -236,15 +236,23 @@ import SwiftUI
     let makeDestination: (PlaySharedPlanLifecycle, PlaySharedPlanOperationTicket) -> AnyView?
     @Environment(\.dismiss) private var dismiss
     @State private var destination: AnyView?
+    @State private var validating = true
     var body: some View {
         NavigationStack {
             Group {
                 if model.operationIsCurrent(ticket), let destination { destination }
+                else if validating {
+                    CYSkeleton(variant: .detail, label: "sharedPlan.loading")
+                        .padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("sharedPlan.task.loading")
+                }
                 else { ContentUnavailableView("sharedPlan.task.unavailable", systemImage: "lock", description: Text("sharedPlan.task.unavailable.detail")) }
             }.toolbar { ToolbarItem(placement: .cancellationAction) { Button("sharedPlan.task.back") { dismiss() } } }
         }.task {
             do { try await model.validateOperation(ticket); guard !Task.isCancelled else { return }; destination = makeDestination(model, ticket) }
             catch { destination = nil }
+            validating = false
         }
     }
 }
