@@ -4930,7 +4930,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Topic grant"
+          "value": "Given out by the topic"
         }
       },
       "zh-Hans": {
@@ -4947,7 +4947,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Chapter %lld grant"
+          "value": "Given out in chapter %lld"
         }
       },
       "zh-Hans": {

@@ -43,7 +43,7 @@ class IMCoopInviteStripWiringTests(unittest.TestCase):
         source = self.read('App/IMInviteReminderController.swift')
         self.assertIn('CYPermissionSystemPrompt.precede(.notification)', source)
         self.assertIn('guard Self.hasWindowScene else { return .unavailable }', source)
-        self.assertIn('requestAuthorization(options: [.alert, .sound, .badge])', source)
+        self.assertIn('requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings])', source)
         self.assertIn('case .unknown: return .unknown', source)
         self.assertNotIn('registerForRemoteNotifications', source)
         self.assertNotIn('coopInvited', source)

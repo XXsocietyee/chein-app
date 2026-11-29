@@ -762,10 +762,21 @@ import SwiftUI
     var body: some View {
         Section {
             if let budget {
-                Text(verbatim: "\(budget.totalXP.map(String.init) ?? "—") / \(budget.budget.map(String.init) ?? "—")")
-                Text(verbatim: zh ? "通关奖励：\(budget.remain.map(String.init) ?? "—")" : "Completion reward: \(budget.remain.map(String.init) ?? "—")")
-                Text(verbatim: budget.over.map { $0 ? (zh ? "超出经验预算" : "Over the XP budget") : (zh ? "未超出经验预算" : "Within the XP budget") } ?? (zh ? "预算状态未知" : "Budget status unknown"))
-                ForEach(budget.nodes) { node in Text(verbatim: "\(node.name ?? "#\(node.id)"): \(node.xp.map(String.init) ?? "—")") }
+                LabeledContent {
+                    Text(verbatim: "\(budget.totalXP.map(String.init) ?? "—") / \(budget.budget.map(String.init) ?? "—")").monospacedDigit()
+                } label: { Text(verbatim: zh ? "已用 / 上限" : "Used / limit") }
+                LabeledContent {
+                    Text(verbatim: budget.remain.map(String.init) ?? "—").monospacedDigit()
+                } label: { Text(verbatim: zh ? "通关奖励" : "Completion reward") }
+                if let over = budget.over {
+                    Text(verbatim: PublisherXPBudgetSection.overLine(over: over, by: budget.overBy, zh: zh))
+                        .foregroundStyle(over ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
+                }
+                ForEach(Array(budget.nodes.enumerated()), id: \.element.id) { index, node in
+                    LabeledContent {
+                        Text(verbatim: node.xp.map(String.init) ?? "—").monospacedDigit()
+                    } label: { Text(verbatim: PublisherXPBudgetSection.nodeName(node.name, index: index, zh: zh)) }
+                }
             } else if failed {
                 Text(verbatim: zh ? "经验值暂时读不到。" : "Couldn't load XP.").foregroundStyle(.secondary)
                 Button { failed = false; attempt += 1 } label: { Text(verbatim: zh ? "重试" : "Try again") }
@@ -781,6 +792,17 @@ import SwiftUI
         .task(id: [topicID, attempt]) {
             do { budget = try await client.budget(topicID: topicID); failed = false } catch { budget = nil; failed = true }
         }
+    }
+    /// A node without a name reads as its position (地点 2 / Stop 2), never its server id.
+    static func nodeName(_ name: String?, index: Int, zh: Bool) -> String {
+        let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        return zh ? "地点 \(index + 1)" : "Stop \(index + 1)"
+    }
+    static func overLine(over: Bool, by: Int?, zh: Bool) -> String {
+        guard over else { return zh ? "未超出经验上限" : "Within the XP limit" }
+        guard let by, by > 0 else { return zh ? "超出经验上限" : "Over the XP limit" }
+        return zh ? "超出经验上限 \(by)" : "Over the XP limit by \(by)"
     }
 }
 enum PublisherLifecycleCopy {
