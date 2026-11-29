@@ -5,6 +5,7 @@ import SwiftUI
     let canDraft: Bool
     @Environment(\.gameplayPresetClient) private var client
     @Environment(\.cyPalette) private var palette
+    @Environment(\.wp09APIHost) private var apiHost
     @StateObject private var model: GameplayPresetModel
 
     init(canDraft: Bool) {
@@ -28,10 +29,16 @@ import SwiftUI
     }
 
     @ViewBuilder private var phaseBody: some View {
-        if client == nil {
+        if client == nil, apiHost != nil {
+            // k60-states #478 (F21): the API is configured, so a missing client means no signed-in token.
+            CYSignInRequiredState(
+                identifier: "preset.gameplay.signIn",
+                title: Text(verbatim: W8Text.t("登录后查看玩法预设", "Sign in to see gameplay presets"))
+            )
+        } else if client == nil {
             status(W8Text.t("预设列表还不能读取。", "The preset list cannot be read yet."), id: "preset.gameplay.unavailable")
         } else if model.phase == .loading || model.phase == .idle {
-            ProgressView { Text(verbatim: W8Text.t("正在读取预设", "Loading presets")) }
+            CYSkeleton(variant: .row, labelText: Text(verbatim: W8Text.t("正在读取预设", "Loading presets")))
                 .accessibilityIdentifier("preset.gameplay.loading")
         } else if model.phase == .empty {
             status(W8Text.t("还没有玩法预设。", "There are no gameplay presets."), id: "preset.gameplay.empty")

@@ -419,20 +419,19 @@ import SwiftUI
             CYLoadingStateView(rows: 2)
                 .frame(minHeight: CurA11y.hit, alignment: .leading)
                 .accessibilityLabel(Text("play.teamBackpack.loading"))
-                .accessibilityHint(Text("curA11y.playTeam.retry.hint", tableName: "CurA11y"))
                 .accessibilityAddTraits(.isStaticText)
                 .accessibilityIdentifier("play.teamBackpack.loading")
         case .empty:
             CurA11yNotice(
                 text: Text("play.teamBackpack.empty"),
-                hint: Text("curA11y.playTeam.item.hint", tableName: "CurA11y"),
+                hint: Text("curA11y.playTeam.empty.hint", tableName: "CurA11y"),
                 identifier: "play.teamBackpack.empty",
                 heading: true
             )
         case .failed:
             CurA11yNotice(
                 text: Text("play.teamBackpack.failed"),
-                hint: Text("curA11y.fixture.failed.hint", tableName: "CurA11y"),
+                hint: Text("curA11y.playTeam.failed.hint", tableName: "CurA11y"),
                 identifier: "play.teamBackpack.failed",
                 heading: true,
                 tone: CYColor.dangerText

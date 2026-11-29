@@ -534,13 +534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends ITEM_USE for this item."
+            "value": "Uses this item for your team."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对这件物品发送 ITEM_USE。"
+            "value": "为队伍使用这件道具。"
           }
         }
       }
@@ -550,13 +550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends ITEM_DISCARD for this item."
+            "value": "Removes this item from the team backpack."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对这件物品发送 ITEM_DISCARD。"
+            "value": "把这件道具移出团队背包。"
           }
         }
       }
@@ -566,13 +566,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sends ITEM_RECEIVE for this item."
+            "value": "Puts this item in the team backpack."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "对这件物品发送 ITEM_RECEIVE。"
+            "value": "把这件道具收进团队背包。"
           }
         }
       }
@@ -598,13 +598,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command receipt. Unknown numbers show as a dash and are spoken as Unknown."
+            "value": "Result of your last item action. A missing number is spoken as Unknown."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "命令回执。未知数字显示为破折号，朗读为未知。"
+            "value": "上一次道具操作的结果。缺少的数字朗读为未知。"
           }
         }
       }
@@ -653,6 +653,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "建队没有打开。没有发送请求。"
+          }
+        }
+      }
+    },
+    "curA11y.playTeam.empty.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Items your team picks up appear here."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队伍拿到的道具会出现在这里。"
+          }
+        }
+      }
+    },
+    "curA11y.playTeam.failed.hint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Retry below to load it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以点下方的重试再读一次。"
           }
         }
       }

@@ -1284,3 +1284,15 @@ Rebased on `origin/mp/r3-mine` (tip `fd8f82576`, continue 95) and merged `origin
 Compile check: same `Section { CYSkeleton(variant:label:) }.accessibilityIdentifier(...)` shape as the `.loading` branch 15 lines above; `else { … }` block replaces a one-line `else`. No `//` before a closing brace. `Tests/ContractChecks/test_assetcenter_analysis_page_ready.py` and `test_wallet_income_analysis_closure.py` pass (14 tests). (`tools/current_ci_manifest.json` hashes this file; not re-pinned, per the 03:45 rule.)
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 97 (11-29, hourly run): k60-states batch 15 #477 (participation detail first-load skeleton)
+
+Rebased on `origin/mp/r3-mine` (tip `290255809`, continue 96); merged `origin/ui/combined-r7` (`8496c3abb`) and `origin/mp/r3-mine-b` (`c8757739c`, run 28: **#420 host-tips F21 swap done (B lane)**). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 15 (`989fe06ef`, F22 first-List-row loader gate) hands one row `→ mine`: #477 (A half; a one-row list splits to A).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #477 参与详情 | MP `subpackageMember/mycanyuinfo` (Me → 我的参与 → detail, pushed) | `App/PlayerJourneyViews.swift` `ParticipationDetail…` body | B | **Fixed.** The first read put one bare `ProgressView("playerJourney.parity.detailLoading")` as the only List row (F22 / P42). Now, while loading with no detail yet, the List shows `CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")` with `.listRowBackground(Color.clear)` (id `participation.detail.loading`); a re-read with the detail on screen keeps the labelled inline spinner (P10 busy). MP sections, order, issue/retry/sign-in paths unchanged. |
+
+Compile check: `CYSkeleton(variant: .detail, label:)` is the same call as `ActivityDetailView.swift:380`; `loading` and `detail` are existing `@State`; plain `if / else if` inside the `List`.  The re-read spinner carries id `participation.detail.refreshing` (it is a refresh over content on screen, which the F22 gate exempts). No `//` before a closing brace. `test_w2_04_participation` (still pins the re-read spinner label), `test_w2_04_p2_orders_participation`, `test_profile_participation_schedule`, `test_pkg01_play_entry_closure`, `test_native_presentation_reuse`, `test_player_release_gate`: OK. (`tools/current_ci_manifest.json` hashes this file; not re-pinned, per the 03:45 rule.)
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 15 `→ mine` (#477) done; #420 done by the B lane. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
