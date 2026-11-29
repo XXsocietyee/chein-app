@@ -202,7 +202,11 @@ public struct ClubGapEventOpsExtrasSection: View {
                 }
             }
             Section {
-                LabeledContent(ClubEventOpsGapCopy.hostTipTitle, value: ClubEventOpsGapCopy.hostTipUnavailable)
+                LabeledContent {
+                    Text("clubOpsEvent.hostTip.unavailable")
+                } label: {
+                    Text("clubOpsEvent.hostTip.title")
+                }
             }
             if showsEmptyPublishCTA {
                 Section {

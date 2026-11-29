@@ -298601,7 +298601,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the owner and co-owner can govern members"
+            "value": "Only the owner and co-owners can manage members"
           }
         },
         "zh-Hans": {
@@ -374485,6 +374485,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "核对后仍未知。请求号 %@"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.hostTip.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host tips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持小费"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.hostTip.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不可开通"
           }
         }
       }

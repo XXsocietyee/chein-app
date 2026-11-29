@@ -841,7 +841,7 @@ enum ProjectEditLook {
                 ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle").listRowBackground(Color.clear)
             case .denied:
                 ContentUnavailableView {
-                    Label { Text(verbatim: SettingsAccountProfileClient.deniedCopy) } icon: { Image(systemName: "lock") }
+                    Label { Text("settings.home.denied") } icon: { Image(systemName: "lock") }
                 }.listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {

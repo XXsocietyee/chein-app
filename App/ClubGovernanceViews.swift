@@ -1619,7 +1619,7 @@ struct ClubGovernanceReadView: View {
                 }
                 if snapshot.permissions?.permissions.contains("club:member:manage") == true,
                    snapshot.permissions?.canGovernMembers != true {
-                    Text(verbatim: ClubGovernancePermissions.memberGovernanceDenial)
+                    Text("club.memberGovernance.denied")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.memberGovernance.denied")
                 }
