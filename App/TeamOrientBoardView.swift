@@ -12,7 +12,7 @@ extension EnvironmentValues {
 }
 
 /// Orienteering team progress board (`/api/orient/team/detail`) and session ranking (`/api/orient/team/ranking`)
-/// plus non-leader report entry from `pages/team/detail/index.{js,wxml}`.
+/// from `pages/team/detail/index.{js,wxml}`. The non-leader 举报队伍 entry is `TeamReportEntryButton`, after 退出 / 解散 (MP order).
 @MainActor struct TeamOrientBoardSection: View {
     let detail: TeamDetail
     @Environment(\.teamOrientBoardAccess) private var access
@@ -24,7 +24,6 @@ extension EnvironmentValues {
     private enum RankingPhase: Equatable { case hidden, loading, failed, ready }
     @State private var loading = false
     @State private var loadError = false
-    @State private var showingReportSheet = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
@@ -53,28 +52,18 @@ extension EnvironmentValues {
                         rankingCard
                     }
                 }
-                if detail.leader != true {
-                    Button { showingReportSheet = true } label: {
-                        Label { Text(verbatim: c.t("举报队伍", "Report team")) } icon: { Image(systemName: "flag") }
-                    }
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("team.orient.report")
-                }
             }
             .task(id: detail.team.id) {
                 await load()
             }
-            .cySheet(isPresented: $showingReportSheet) { Group {
-                // Source `team-report-sheet`: five fixed reasons, sent verbatim.
-                TeamReportReasonSheet(teamID: detail.team.id)
-            }.cySheet() }
         }
     }
 
     private var progressCard: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             HStack {
-                Text(c.t("任务进度", "Task progress"))
+                // MP team/detail wxml:115 section title 队伍进度.
+                Text(c.t("队伍进度", "Team progress"))
                     .cyText(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
@@ -90,8 +79,8 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("team.orient.error")
             } else if let board {
                 // mp-states r3 (MP team/detail wxml:120-122): the summary line always, then cy-empty 暂无节点 when empty.
-                Text(c.t("全队已完成 \(board.completedCount) / \(board.tasks.count) 个节点",
-                         "Team completed \(board.completedCount) / \(board.tasks.count) nodes"))
+                Text(c.t("全队已完成 \(board.completedCount) / \(board.totalTaskCount) 个节点",
+                         "Team completed \(board.completedCount) / \(board.totalTaskCount) nodes"))
                 .cyText(.bodyCompact)
                 .foregroundStyle(.secondary)
                 .contentTransition(reduceMotion ? .identity : .numericText())
@@ -130,6 +119,18 @@ extension EnvironmentValues {
                                     }
                                 }
                             }
+                            if board.hasTeamFooter {
+                                Divider()
+                                // MP wxml:130 `.tm-mx-foot`: 全队, then 完成 or completedCount/threshold.required per node.
+                                GridRow {
+                                    Text(verbatim: c.t("全队", "Team"))
+                                        .cyText(.meta)
+                                    ForEach(board.tasks) { task in
+                                        footerCell(board: board, task: task)
+                                    }
+                                }
+                                .accessibilityIdentifier("team.orient.footer")
+                            }
                         }
                     }
                     .accessibilityIdentifier("team.orient.matrix")
@@ -139,6 +140,19 @@ extension EnvironmentValues {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("team.orient.board")
+    }
+
+    @ViewBuilder private func footerCell(board: TeamOrientBoardDetail, task: TeamOrientTask) -> some View {
+        if let fraction = board.footerFraction(for: task) {
+            Text(verbatim: fraction)
+                .cyText(.caption)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+        } else {
+            Text(verbatim: c.t("完成", "Done"))
+                .cyText(.caption)
+                .foregroundStyle(CYColor.successText)
+        }
     }
 
     /// G-039: an inline failure as Settings shows one: a red SF Symbol label and a bordered 重试 button.
@@ -185,7 +199,8 @@ extension EnvironmentValues {
 
             ForEach(ranking) { row in
                 HStack(spacing: 10) {
-                    Text(verbatim: "#\(row.rank)")
+                    // MP wxml:140 `.tm-rank` shows the bare rank number.
+                    Text(verbatim: "\(row.rank)")
                         .cyText(.bodyMedium)
                         .monospacedDigit()
                         .frame(minWidth: 32, alignment: .leading)
