@@ -314,6 +314,32 @@ Slice notes:
 - Money: none. Writes stay behind their route grants (`enabledPaths`, notification authority, message authority); the in-game and IM safety tests also check that nothing is sent while a path is closed.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality (the pin-sort body is cast to `[String]`).
 
+## Slice 10 (11-29): templated official actions, event attendance, official merchant invites, own-media list/status: 14 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/official/events/{}/complete` | POST, no body | `K60OfficialActionContractTests.testCompleteIsBodilessPostToEventAndIsAcknowledged` | pinned (adapter `enabled` opened in the test) |
+| `/api/official/events/{}/arrivals` | POST JSON `missionCode, latitude, longitude, accuracyM, sessionId, requestId` | `K60OfficialActionContractTests.testArrivalIsPostJSONWithMissionLocationSessionRequestIDAndDecodesResult`, `testArrivalWithoutTheResultShapeIsUnknown` | pinned |
+| `/api/official/v2/parties/{}/ACCEPT` | POST JSON `{}` | `K60OfficialActionContractTests.testPartyAcceptIsPostToUppercaseActionWithEmptyJSONBody` | pinned |
+| `/api/official/v2/parties/{}/DECLINE` | POST JSON `reason` | `K60OfficialActionContractTests.testPartyDeclineIsPostWithReasonOnly` | pinned |
+| `/api/official/v2/parties/{}/WITHDRAW` | POST JSON `reason` | `K60OfficialActionContractTests.testPartyWithdrawIsPostWithReasonAndARejectionKeepsServerSentence` | pinned |
+| `/api/official/v2/organizer-invites/{}/accept` | POST, no body when there is no reason | `K60OfficialActionContractTests.testOrganizerInviteAcceptIsBodilessPostToLowercaseAction` | pinned |
+| `/api/official/v2/organizer-invites/{}/decline` | POST JSON `reason` | `K60OfficialActionContractTests.testOrganizerInviteDeclineIsPostWithReasonBody`, `testOrganizerWithdrawAndClosedAdapterSendNothing` | pinned |
+| `/api/official/events/{}/attendance` | GET (no query) | `K60OfficialActionContractTests.testAttendanceIsGetWithoutQueryAndDecodesMeetingContactDutyAndMine`, `testAttendanceForbiddenIsUnauthorizedAndNoTokenSendsNothing` | pinned (model fix, below) |
+| `/api/official/events/{}/attendance/manage` | GET (no query) | `K60OfficialActionContractTests.testAttendanceManageIsGetForOrganizerAndOlderServerLeavesNewFieldsEmpty` | pinned |
+| `/api/official/events/{}/share-code` | POST, no data (path builder only) | `K60OfficialActionContractTests.testShareCodePathIsTheEventShareCodeRoute` | pinned (path; Core has no sender) |
+| `/api/official/broadcast/{}/recover` | POST, no body, no query (request builder) | `K60OfficialActionContractTests.testBroadcastRecoverIsBodilessPostToBroadcastID` | pinned (builder; Core does not send it) |
+| `/api/official/merchant-invites` | GET, no body | `K60OfficialActionContractTests.testMerchantInvitesIsGetWithoutBodyAndDecodesRewardStageDeadline` | pinned (merchant-facing list on `pages/coop/list`, read only) |
+| `/api/media/asset/list` | GET (no query; `beforeId` for older pages) | `K60MediaAssetContractTests.testListIsGetWithoutQueryAndDecodesStateReasonTypeAndUploadDate`, `testListOlderPageSendsOnlyBeforeIDAndRefusesRowsNotOlderThanTheCursor` | pinned (model fix, below) |
+| `/api/media/asset/{}` | GET (no query) | `K60MediaAssetContractTests.testStatusIsGetByAssetIDAndDecodesTheSameRow`, `testStatusForAnotherAssetIsMalformed` | pinned |
+| `/api/mod-commerce/*` (offers, orders, licenses, native-transactions/restore) | — | — | not pinnable as-is: `WorkshopCommerceService` builds its own `URLSession` and takes no `HTTPTransport`, so no recording transport can be injected. Making it injectable is a Core API change, not an additive decoder fix; left for the workshop owner. |
+
+Slice notes:
+- **Core model fix (additive):** `OfficialAttendanceSnapshot` dropped fields the MP `components/event-attendance` card shows: `config.role` / `config.backupRole` (值班岗位 / 备用岗位 next to the phone numbers), `config.dutyStart` / `dutyEnd` (the `dutyWindow` line, 北京时间) and the top-level `receiving` / `receivingReason` (the not-receiving sentence). They are now optional `role`, `backupRole`, `dutyStartMs`, `dutyEndMs`, `receiving`, `receivingReason` (`Core/OfficialAttendanceService.swift`), defaulted vars so existing inits are unchanged; older servers that omit them still decode.
+- **Core model fix (additive):** `OwnMediaAsset` dropped `createdAt`, which MP `pages/privacy` shows as `uploadTimeText` (OR-042). It is now `uploadDate` (`yyyy-MM-dd`, empty when unreadable), filled by both the list and the status decoders with the MP rules: a `yyyy-MM-dd…` string keeps its date part, epoch ms or ISO 8601 become a Beijing date (`Core/OwnMediaReview.swift`, `Core/OwnMediaStatus.swift`). No screen was touched; the privacy lane can show it.
+- Money: none in this slice. The official actions are free signup / attendance / party responses; `OfficialActionService` stays dormant by default and the tests open `enabled: true` explicitly, with one test checking nothing is sent while it is closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 and 12:40 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality, `try` on every `APIConfiguration(...)` and throwing helper (`actions(_:)`, `configuration()`), and every Core symbol was grepped for its signature.
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*`, `api/media/asset/list`, the remaining templated `api/official/*` (arrivals, complete, attendance, merchant-invites, v2 parties / organizer-invites), and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*` (needs an injectable transport, see slice 10), `api/mod-installation`, `api/mod-owned-report`, `api/onboarding/get|submit`, and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
