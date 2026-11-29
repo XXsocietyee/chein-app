@@ -143,7 +143,7 @@ struct NPCChatDataPresentation: Identifiable {
                 if coordinator.phase == .loading {
                     Section {
                         // MP npc-chat wxml:24 visible 正在读取你账号下的全部 AI 对话… (aria-role status).
-                        CYSkeleton(variant: .row, label: "npcData.loading")
+                        CYSkeleton(variant: .conversation, label: "npcData.loading")
                             .listRowBackground(Color.clear)
                             .accessibilityIdentifier("npcData.loading")
                     }

@@ -188,12 +188,12 @@ extension EnvironmentValues {
                         TextField(text: input(\.latitude)) { Text("projectPlace.latitude", tableName: "ProjectNodePlacePicker") }.keyboardType(.numbersAndPunctuation)
                         TextField(text: input(\.longitude)) { Text("projectPlace.longitude", tableName: "ProjectNodePlacePicker") }.keyboardType(.numbersAndPunctuation)
                         TextField(text: input(\.keyword)) { Text("projectPlace.keyword", tableName: "ProjectNodePlacePicker") }
-                        Button { let action = controller.captureSearch(original); Task { await controller.search(original, action: action) } } label: { Text("projectPlace.search", tableName: "ProjectNodePlacePicker") }
+                        Button { let action = controller.captureSearch(original); Task { await controller.search(original, action: action) } } label: { CYBusyLabel(busy: controller.state == .loading) { Text("projectPlace.search", tableName: "ProjectNodePlacePicker") } }
                             .disabled(controller.state == .loading).accessibilityIdentifier("projectPlace.search")
                     }
                     switch controller.state {
                     case .idle: EmptyView()
-                    case .loading: ProgressView { Text("projectPlace.search", tableName: "ProjectNodePlacePicker") }
+                    case .loading: CYSkeleton(variant: .row, labelText: Text("projectPlace.search", tableName: "ProjectNodePlacePicker")).listRowBackground(Color.clear).accessibilityIdentifier("projectPlace.searching")
                     case .loaded: EmptyView()
                     case .empty: Text("projectPlace.empty", tableName: "ProjectNodePlacePicker")
                     case .failed: Text("projectPlace.failed", tableName: "ProjectNodePlacePicker")

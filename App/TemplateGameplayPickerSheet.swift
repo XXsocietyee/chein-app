@@ -59,8 +59,16 @@ struct TemplateGameplayPickerSheet: View {
     }
 
     private func methodChoices(in categoryKey: String) -> [EditorGameplayChoice] {
-        let methods: [TemplateAuthoringMethod] = TemplateAuthoringMethod.allCases.filter { Self.categoryKey($0) == categoryKey }
+        let methods: [TemplateAuthoringMethod] = TemplateAuthoringMethod.allCases.filter {
+            Self.categoryKey($0) == categoryKey && Self.isListed($0, current: current)
+        }
         return methods.map { methodChoice($0) }
+    }
+
+    /// MP `publish/temp/index.js:117-119` (owner decision F, 11-22): 偏好题组 is official-template only, so it is not
+    /// offered to authors. A draft that already uses it keeps its row, like the MP `_methodTile` read-back.
+    static func isListed(_ method: TemplateAuthoringMethod, current: TemplateAuthoringMethod) -> Bool {
+        method != .preference || current == .preference
     }
 
     /// MP node-game-catalog.js:118 — 排序 / 连线 / 分类 under 推理 (Core `TemplateAuthoringGameplayCatalog.inference`).

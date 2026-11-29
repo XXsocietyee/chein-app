@@ -75,4 +75,80 @@ final class K60MediaAssetContractTests: XCTestCase {
         XCTAssertThrowsError(try OwnMediaModelPreviewRoute.decode(previewReply(), status: 200, origins: ["https://other.example.test"]))
         XCTAssertThrowsError(try OwnMediaAudioPreviewRoute.decode(previewReply(), status: 401, origins: origins))
     }
+
+    // MARK: slice 10: own-media list and status (MP `pages/privacy` 我的待审媒体 `loadOwnMedia`, `checkOwnMedia`)
+
+    func testListIsGetWithoutQueryAndDecodesStateReasonTypeAndUploadDate() async throws {
+        let recorder = K60MediaRecorder()
+        recorder.reply = Data(#"{"code":200,"msg":"ok","data":[{"assetId":"4402","reviewState":"REJECTED","reviewReason":"  画面含联系方式  ","mediaType":"IMAGE","createdAt":"2026-11-20 09:30:00"},{"assetId":4401,"reviewState":"HOLD","mediaType":"AUDIO","createdAt":1764000000000},{"assetId":4400,"reviewState":"APPROVED","mediaType":"VIDEO"}]}"#.utf8)
+        let page = try await OwnMediaService(configuration: try APIConfiguration(baseURL: base), transport: recorder).page(before: nil, token: token)
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/media/asset/list")
+        XCTAssertNil(request.url?.query)
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), token)
+        XCTAssertTrue(OwnMediaReadRoute.accepts(request, baseURL: base))
+        XCTAssertEqual(page.rows.count, 3)
+        let first = try XCTUnwrap(page.rows.first)
+        XCTAssertEqual(first.id, 4402)
+        XCTAssertEqual(first.reviewState, .rejected)
+        XCTAssertEqual(first.reviewReason, "画面含联系方式")
+        XCTAssertEqual(first.mediaType, .image)
+        XCTAssertEqual(first.uploadDate, "2026-11-20")
+        XCTAssertEqual(page.rows[1].reviewState, .hold)
+        XCTAssertEqual(page.rows[1].mediaType, .audio)
+        XCTAssertEqual(page.rows[1].uploadDate, "2025-11-25")
+        XCTAssertEqual(page.rows[2].mediaType, .other)
+        XCTAssertEqual(page.rows[2].uploadDate, "")
+        XCTAssertFalse(page.hasMore)
+        XCTAssertNil(page.nextCursor)
+    }
+
+    func testListOlderPageSendsOnlyBeforeIDAndRefusesRowsNotOlderThanTheCursor() async throws {
+        let recorder = K60MediaRecorder()
+        recorder.reply = Data(#"{"code":200,"msg":"ok","data":[{"assetId":4500,"reviewState":"HOLD","mediaType":"IMAGE"}]}"#.utf8)
+        let service = OwnMediaService(configuration: try APIConfiguration(baseURL: base), transport: recorder)
+        do {
+            _ = try await service.page(before: 4400, token: token)
+            XCTFail("a row newer than the cursor was accepted")
+        } catch {
+            XCTAssertEqual(error as? APIError, .malformedResponse)
+        }
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/media/asset/list")
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(items.map(\.name), ["beforeId"])
+        XCTAssertEqual(items.first?.value, "4400")
+    }
+
+    func testStatusIsGetByAssetIDAndDecodesTheSameRow() async throws {
+        let recorder = K60MediaRecorder()
+        recorder.reply = Data(#"{"code":200,"msg":"ok","data":{"assetId":"4402","reviewState":"UNAVAILABLE","reviewReason":"原文件已失效","mediaType":"MODEL3D","createdAt":"2026-11-20T01:30:00Z"}}"#.utf8)
+        let status = try await OwnMediaService(configuration: try APIConfiguration(baseURL: base), transport: recorder).status(id: 4402, token: token)
+        let request = try XCTUnwrap(recorder.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/media/asset/4402")
+        XCTAssertNil(request.url?.query)
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(OwnMediaStatusRoute.assetID(request, baseURL: base), 4402)
+        XCTAssertEqual(status.asset.id, 4402)
+        XCTAssertEqual(status.asset.reviewState, .unavailable)
+        XCTAssertEqual(status.asset.reviewReason, "原文件已失效")
+        XCTAssertEqual(status.asset.mediaType, .model3D)
+        XCTAssertEqual(status.asset.uploadDate, "2026-11-20")
+    }
+
+    func testStatusForAnotherAssetIsMalformed() async throws {
+        let recorder = K60MediaRecorder()
+        recorder.reply = Data(#"{"code":200,"msg":"ok","data":{"assetId":"9","reviewState":"HOLD"}}"#.utf8)
+        do {
+            _ = try await OwnMediaService(configuration: try APIConfiguration(baseURL: base), transport: recorder).status(id: 4402, token: token)
+            XCTFail("a row for another asset decoded")
+        } catch {
+            XCTAssertEqual(error as? APIError, .malformedResponse)
+        }
+        XCTAssertEqual(recorder.requests.count, 1)
+    }
 }
