@@ -205778,7 +205778,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {
@@ -222659,7 +222659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {
@@ -228287,7 +228287,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roaming history"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -237059,7 +237059,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam records"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -281332,7 +281332,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam records"
+            "value": "Roam history"
           }
         },
         "zh-Hans": {
@@ -312070,7 +312070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mobile number"
+            "value": "Phone number"
           }
         },
         "zh-Hans": {

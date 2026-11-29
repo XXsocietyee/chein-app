@@ -2824,8 +2824,22 @@ UI test pins it) are out of scope and unchanged. zh copy unchanged.
 follows. No test pins these words. zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new,
 contract ratchet new 0.
 
+### Roam history and phone label (1 catalog, 1 UI test, 5 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 漫游记录: `roam.experience.history`, `roam.w208.passport.tile.history`, `u10.roamFinish.history` · B | Roaming history / Roam records | Roam history |
+| 手机号 field: `registration.form.phone`, `profile.participants.phone`, `mp.seats.transfer.phone` · C | Mobile number | Phone number (US English; matches `profile.phone.title`, `playGap.sms.phone`) |
+
+"Roam history" was already the entry word on Passport and the live "More" menu. `roamHistory.title` "Roam History"
+(nav title case) and `roam.serverHistory.recordTitle` "Session record" are different objects and stay; short "Phone"
+labels in ticket rows stay. Pins updated: `AcceptRoamHistoryFlowTests` en marker, `docs/roam-experience-localizations.json`,
+`docs/profile-localizations.json`, `docs/registration-ui-localizations.json`, `docs/port/strings/fix-r8-play-roam.json`,
+`docs/release/ui-strings-pages-activity-baoming-baoming.json` (pinned by `test_pages_activity_baoming_baoming`).
+zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0.
+
 ### Not done (next run)
 - Next scan candidates: 待审核 Pending review vs Awaiting approval / Pending; 已拒绝 Rejected / Declined / Refused;
-  漫游记录 Roam history / Roam records / Roaming history; 手机号 Phone number / Mobile number.
+  nav title case check (`roamHistory.title` "Roam History" vs sentence-case titles) across tab/pushed titles.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
