@@ -88579,13 +88579,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原游标重试"
+            "value": "重试"
           }
         }
       }
@@ -163419,13 +163419,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取"
+            "value": "重试"
           }
         }
       }
@@ -258353,7 +258353,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新加载"
+            "value": "刷新"
           }
         }
       }
