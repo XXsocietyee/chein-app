@@ -137,6 +137,14 @@ Brief: no coordinator row for mp-states after the 03:12 sweep (8b103a0d8 confirm
 8b103a0d8. `k60-states-r3.md` has no `→ states` rows; no `lane-layout` rows for mp-states in `cursor-k50-*` / `cursor-k60-a*`.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~09:10 (sixteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (cd42940b0). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+07:40 / 08:40 runs closed their own new rows (coupons / profile edit / club join requests / creator studio signed out, identity
+picker, discovery expired session). Brief: no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8.
+`k60-states-r3.md` has only `→ home/roam/publish/club/mine/activity/nav` rows, none `→ states`.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
