@@ -111,7 +111,9 @@ public struct ObjectCardPileAndGridView: View {
     @State private var isGathered = false
     @State private var dragOffsets: [String: CGSize] = [:]
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: 3)
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm), count: typeSize.isAccessibilitySize ? 2 : 3)
+    }
 
     public init(items: [ObjectCardPileItem], onSelectItem: @escaping (ObjectCardPileItem) -> Void = { _ in }) {
         self.items = items
@@ -120,7 +122,7 @@ public struct ObjectCardPileAndGridView: View {
 
     public var body: some View {
         let latest = Array(items.prefix(40))
-        if reduceMotion || voiceOverEnabled {
+        if reduceMotion || voiceOverEnabled || typeSize.isAccessibilitySize {
             gridLayout(latest)
         } else {
             pileLayout(latest)
