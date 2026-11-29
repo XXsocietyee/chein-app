@@ -155,4 +155,4 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 |---|---|---|---|
 | — | no failures in the newest run (19297/0); 3 Core changes and 9 new/extended test files reviewed, no problems found | — | — |
 
-Gates: design consistency pass, a11y lint pass; contract ratchet still running at push time (merge-only run, no code edits by this lane).
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
