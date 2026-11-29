@@ -223,6 +223,32 @@ Slice notes:
 - MP specs used: `docs/mp-pages/subpackageMember/market/{pass,passes,gift}/index.md`, `pages/activity/baoming/baoming.md` (promotions catalog) and `origin/mp-source:subpackageMember/utils/market-view.js`.
 - `api/onboarding/get|submit` moved to the next slice: the flow is `@MainActor @Observable` with storage + lease state, so it needs its own harness.
 
+## Slice 7 (11-29): group poll, own-media preview/retry, MOD creator settlement, MOD upgrade versions: 15 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/poll/create-receipt` | GET `conversation_id, client_poll_key` | `K60GroupPollContractTests.testCreationReceiptIsGetWithConversationAndPollKeyAndDecodesAppliedPoll` | pinned |
+| `/api/im/poll/result` | POST multipart `poll_id` | `K60GroupPollContractTests.testResultIsPostFormWithPollIDAndDecodesTalliesAndMyChoice` | pinned |
+| `/api/im/poll/create` | POST JSON `conversationId, clientPollKey, question, options, deadlineAt` | `K60GroupPollContractTests.testCreateIsPostJSONWithDraftKeysAndDecodesTheNewCard` | pinned |
+| `/api/im/poll/vote` | POST JSON `pollId, optionId` | `K60GroupPollContractTests.testVoteIsPostJSONWithPollAndOptionAndDecodesMyOption` | pinned |
+| `/api/im/poll/close` | POST JSON `pollId, expectedVersion` | `K60GroupPollContractTests.testCloseIsPostJSONWithPollAndExpectedVersionAndDecodesClosedNextVersion`, `testRoutesOutsideTheEnabledGrantSendNothing` | pinned (nothing sent outside `enabledPaths`) |
+| `/api/media/asset/{}/retry` | POST, no body, no query | `K60MediaAssetContractTests.testRetryIsPostWithoutBodyOrQueryAndAcceptsTheOkEnvelope`, `testRetryRejectionCodeSurfacesAsRejected` | pinned (MP `pages/privacy` 重新提审) |
+| `/api/media/asset/{}/preview` | GET, no body, no query; decodes `authorPreviewUrl` | `K60MediaAssetContractTests.testAudioPreviewIsGetWithoutBodyAndDecodesAuthorPreviewURL`, `testModelPreviewIsTheSameGetAndRefusesAnUnapprovedOrigin` | pinned (audio + 3D model routes) |
+| `/api/mod-settlement/mine` | GET `limit=100` (+ `before` on the next page) | `K60ModContractTests.testOverviewReadsTheLedgerWithLimitThenQualificationAndDecodesRows`, `testNextPageIsGetWithLimitAndBeforeAndDecodesOlderDraftRow` | pinned (read only; no write route in Core) |
+| `/api/mod-settlement/mine/qualification` | GET (no query) | `K60ModContractTests.testOverviewReadsTheLedgerWithLimitThenQualificationAndDecodesRows` | pinned |
+| `/api/mod-settlement/mine/{id}` | GET (no query) | `K60ModContractTests.testDetailIsGetByIDWithoutQueryAndDecodesTheRecord` | pinned |
+| `/api/mod-settlement/mine/income` | GET (no query; `before` with a cursor) | `K60ModContractTests.testIncomePageIsGetWithoutQueryAndDecodesCreatorAllocationFacts`, `testIncomePageWithCursorSendsOnlyBefore`, `testIncomeEnvelopeWithAnUnknownFieldIsRefused` | pinned |
+| `/api/mod-settlement/mine/income/{orderKey}` | GET (no query) | `K60ModContractTests.testIncomeDetailThenRevisionsAreGetWithOrderKeyAndAsOf` | pinned |
+| `/api/mod-settlement/mine/income/{orderKey}/revisions` | GET `asOf` (+ `before`) | same test | pinned |
+| `/api/mod-upgrade/` | prefix of the upgrade routes | `K60ModContractTests.testUpgradeVersionsIsGetUnderTheLicenseWithBeforeAndDecodesThePage` | pinned (prefix) |
+| `/api/mod-upgrade/licenses/{}/versions` | GET `before` | same test | pinned (read; `stage` stays behind `stageApprovalReference`, `canStage` false) |
+
+Slice notes:
+- No Core model change: the poll, media and settlement decoders already keep every field the native screens show. The MP has no poll or MOD settlement page (both are native-only W18 surfaces); `pages/privacy` only reads `reviewState`/`reviewReason` and the preview URL, which are decoded.
+- The settlement income envelope is strict (unknown fields are refused); one test pins that.
+- Money: none in this slice. The settlement reader has GET routes only. The upgrade fixture uses the `merchant` role, as the workshop upgrade flow does.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed, and locals no longer shadow helper methods (`makeReader`, `makeContext`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/mod-*` (commerce, installation, owned-report, settlement, upgrade), `api/media/asset/list` and the templated `api/media/asset/{}` (preview, retry), `api/native/home`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/mod-commerce/*`, `api/mod-installation/*`, `api/mod-owned-report/licenses/*`, `api/mod-upgrade/requests*` (stage), `api/native/home`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, file/voice/video message). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
