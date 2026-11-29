@@ -406,13 +406,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Amounts are shown in the server currency’s minor units without conversion or mixed-currency totals. CNY 100 fen equals 1 yuan."
+            "value": "Amounts are shown in each record's own currency. Different currencies are never converted or added together."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "金额按服务端原始最小货币单位展示，不擅自换算币种或汇总不同币种。CNY 的 100 分为 1 元。"
+            "value": "金额按每条记录的原币种显示，不换算，也不合计不同币种。"
           }
         }
       }
@@ -1517,6 +1517,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "支付时间"
+          }
+        }
+      }
+    },
+    "modSettlement.off": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlements aren't available right now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算暂未开放。"
+          }
+        }
+      }
+    },
+    "modSettlement.incomeLink": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MOD sales and refunds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MOD 销售与退款"
+          }
+        }
+      }
+    },
+    "modSettlement.more": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载更多"
           }
         }
       }
