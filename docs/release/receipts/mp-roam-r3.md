@@ -1162,6 +1162,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (55456a485) + merged `ui/combined-r7` (5ff89a510; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 18 (74131556b, no `→ roam` row). B lane head ef51a4ddf (B half done).
 - Re-scan (OWNER GOAL P0 truncation / placeholder): `minimumScaleFactor` in roam views is only on numerals (finish-report cells, live distance hero, free-explore digits); live HUD `lineLimit(1)` labels are 时长 / Time and 迷雾 / Fog inside a `ViewThatFits` that stacks; the elapsed mm:ss formatter's fixed `en` locale only builds digits. No change needed. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
+## Round 3 continue (112) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (eba6d6ff8) + merged `ui/combined-r7` (15b76d486; mp-states receipt conflict taken from combined; a11y-dt / mp-nav one-line edits in `RoamNearbyParityExtras` and `RoamMapHomePlaceNote` kept). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 19 (d17064009): roam rows #591, #620, #630, #631 all ✓, no `→ roam` hand-off. B lane head a3a694c23 (B half done).
+- Re-scan (OWNER GOAL P0/P1): no empty-action buttons, no `Color(red:)` / `.font(.system(size:))` / `.tracking`, no TODO/FIXME in roam views; the `testtube` example notes show only for offline samples. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
