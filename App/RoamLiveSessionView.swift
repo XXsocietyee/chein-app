@@ -1657,11 +1657,12 @@ struct RoamCheckinTarget: Identifiable {
 @MainActor struct RoamCheckinSheet: View {
     let target: RoamCheckinTarget
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.locale) private var locale
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Text("roam.checkin.sub \(target.at.formatted(date: .omitted, time: .shortened))")
+                    Text("roam.checkin.sub \(LocaleDisplay.time(target.at, locale: locale))")
                         .cyText(.bodyCompact).foregroundStyle(.secondary)
                         .accessibilityIdentifier("roam.checkin.sub")
                     RoamCheckinStampRows(place: target.place)

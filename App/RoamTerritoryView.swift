@@ -225,7 +225,7 @@ import SwiftUI
                             CYStatusChip(verbatim: tier.code + " " + tier.name(chinese: ChannelCopy.isChinese(locale)), tone: .info)
                         }
                         if let level = item.upgradeLevel {
-                            CYStatusChip(verbatim: "Lv\(level) " + CityMonopolyLevel.name(level, chinese: ChannelCopy.isChinese(locale)), tone: .neutral)
+                            CYStatusChip(verbatim: CYLevelText.text(level) + " " + CityMonopolyLevel.name(level, chinese: ChannelCopy.isChinese(locale)), tone: .neutral)
                         }
                         if let decay = CityDecayState(wire: item.decayState), decay != .ok {
                             CYStatusChip(verbatim: decay.label(chinese: ChannelCopy.isChinese(locale)), tone: .warning)
