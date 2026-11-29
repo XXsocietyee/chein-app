@@ -77442,6 +77442,23 @@
         }
       }
     },
+    "freeExploreBundle.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading current records…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取当前记录…"
+          }
+        }
+      }
+    },
     "g6.ai.confirmNew.armed": {
       "extractionState": "manual",
       "localizations": {
@@ -136699,7 +136716,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to sign-up"
+            "value": "Go to registration"
           }
         },
         "zh-Hans": {
@@ -136784,7 +136801,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This product is bought through event sign-up"
+            "value": "This product is bought through event registration"
           }
         },
         "zh-Hans": {
@@ -148954,6 +148971,40 @@
         }
       }
     },
+    "nearby.map.eventsLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading nearby activities and free-exploration themes…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取附近活动与自由探索主题…"
+          }
+        }
+      }
+    },
+    "nearby.map.poisLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading places and merchants…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取地点与商家…"
+          }
+        }
+      }
+    },
     "nearby.members": {
       "localizations": {
         "en": {
@@ -157362,7 +157413,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event sign-up"
+            "value": "Event registration"
           }
         },
         "zh-Hans": {
@@ -204863,13 +204914,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete payment in the mini-program"
+            "value": "Payment isn’t available in the app right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在小程序完成支付"
+            "value": "App 内暂不支持支付"
           }
         }
       }
@@ -222200,7 +222251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up isn't available right now."
+            "value": "Registration isn't available right now."
           }
         },
         "zh-Hans": {
@@ -223509,7 +223560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up submitted"
+            "value": "Registration submitted"
           }
         },
         "zh-Hans": {
@@ -223526,7 +223577,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed up"
+            "value": "Registered"
           }
         },
         "zh-Hans": {
@@ -232022,6 +232073,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续前先核对本次漫游，不会重复计算。"
+          }
+        }
+      }
+    },
+    "roam.live.recoveryTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your roam result needs confirming"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游结果需要确认"
           }
         }
       }
@@ -252503,7 +252571,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The square is quiet"
+            "value": "Square is quiet"
           }
         },
         "zh-Hans": {
@@ -260529,13 +260597,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio duration"
+            "value": "Duration (optional)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频时长"
+            "value": "时长（选填）"
           }
         }
       }
@@ -265053,13 +265121,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio"
+            "value": "Audio narration"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语音"
+            "value": "语音讲解"
           }
         }
       }
@@ -279850,7 +279918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The merchant is closed; sign-up is paused"
+            "value": "The merchant is closed; registration is paused"
           }
         },
         "zh-Hans": {
@@ -332380,7 +332448,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only arrivals after you sign up count."
+            "value": "Only arrivals after you register count."
           }
         },
         "zh-Hans": {
@@ -367830,6 +367898,23 @@
         }
       }
     },
+    "templateAuthor.prompt.audioDuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 45"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：45"
+          }
+        }
+      }
+    },
     "templateAuthor.prompt.feedbackText": {
       "extractionState": "manual",
       "localizations": {
@@ -372766,7 +372851,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My square posts"
+            "value": "My Square posts"
           }
         },
         "zh-Hans": {
@@ -372783,7 +372868,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You have no square posts"
+            "value": "You haven’t posted on Square yet"
           }
         },
         "zh-Hans": {
@@ -372800,7 +372885,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The list did not load. Try again."
+            "value": "Your posts didn’t load. Try again."
           }
         },
         "zh-Hans": {

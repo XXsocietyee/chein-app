@@ -128,9 +128,13 @@ struct OfficialIssueView: View {
         ZStack(alignment: .topLeading) {
                 if isPrivate && !reader.isAuthenticated { OfficialIssueView(issue: .unauthorized, onLogin: onLogin, label: issueLabel?(.unauthorized)) }
                 else if !reader.isConfigured { OfficialIssueView(issue: .unconfigured) }
-                // k60-states P42: first load draws the row skeleton in place; a same-key refresh keeps the cards
-                // and shows the 正在更新… line instead, so this branch is first-load only.
-                else if loadedKey != key || loading { CYSkeleton(variant: .row, label: "official.loading") }
+                // k60-states F6 (P42): first load draws the card skeleton in place; a pull on loaded cards keeps the
+                // cards and the refresh line below (PC-C-3-2), so no overlay spinner is needed.
+                else if loadedKey != key || loading {
+                    CYSkeleton(variant: .card, label: "official.loading")
+                        .padding(.horizontal)
+                        .accessibilityIdentifier("official.loading")
+                }
                 else if let issue { OfficialIssueView(issue: issue, onLogin: onLogin, retry: { Task { await refresh() } }, copy: copy, onBack: onBack,
                                                      label: issueLabel?(issue)) }
                 else if let value {

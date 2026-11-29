@@ -128,7 +128,7 @@ final class PayoutReceiverClientTests: XCTestCase {
         for route in [PayoutReceiverRoute.receiverStatus, .merchantPayoutAccount] {
             XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + route.rawValue), route.rawValue)
         }
-        for route in PayoutReceiverRoute.allCases where ![.settlementSummary, .receiverStatus, .merchantPayoutAccount].contains(route) {
+        for route in PayoutReceiverRoute.allCases where ![.settlementSummary, .settlementMine, .receiverStatus, .merchantPayoutAccount].contains(route) { // d91183eb8 r8 CLB-settlement-05: settlement/mine is a read
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall("/" + route.rawValue), route.rawValue)
             var request = URLRequest(url: china.appendingPathComponent(route.rawValue)); request.httpMethod = route.method
             do { _ = try await transport.send(request); XCTFail(route.rawValue) }

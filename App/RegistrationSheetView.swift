@@ -666,7 +666,7 @@ struct RegistrationSheetView: View {
             quotePayAmount: quote?.payAmount,
             paymentsOpen: paymentsOpen
         ) {
-        case .confirmSignup: return copy.t("确认报名", "Confirm sign-up")
+        case .confirmSignup: return copy.t("确认报名", "Confirm registration")
         case .confirmPriceAndPay: return copy.t("确认价格并付款", "Confirm price and pay")
         case .pay:
             guard let amount = quote?.payAmount else { return nil }
@@ -706,7 +706,7 @@ struct RegistrationSheetView: View {
         case .priceRefused(let message?): return copy.tr(message)
         case .priceRefused(.none): return copy.t("暂时无法获取价格，请重试", "Couldn't get the price. Try again")
         case .priceNeeded: return copy.t("请重新获取价格后继续", "Get the price again to continue")
-        case .consentBeforePrice: return copy.t("请先同意报名告知，再获取价格", "Agree to the sign-up notice, then get the price")
+        case .consentBeforePrice: return copy.t("请先同意报名告知，再获取价格", "Agree to the registration notice, then get the price")
         case .paymentUnavailable(let message): return message.map { copy.tr($0) } ?? copy.t("支付服务暂不可用", "Payment service unavailable")
         }
     }
