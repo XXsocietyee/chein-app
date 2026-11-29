@@ -880,7 +880,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 |---|---|---|---|
 | #14 附近 Nearby teams (`subpackageRoam/nearby`) → `App/NearbyMapDiscoveryView.swift` `NearbyMapDiscoveryStatusView.status(.loading)` | the places / events map-layer reads showed a centred `ProgressView` with the MP words (P42: lists load as a skeleton); `CYSkeleton` takes only default-table keys | `nearby.map.poisLoading` (正在读取地点与商家… / Loading places and merchants…) and `nearby.map.eventsLoading` (正在读取附近活动与自由探索主题… / Loading nearby activities and free-exploration themes…) copied into `Localizable` with the same zh-Hans + en; each loading layer → `CYSkeleton(variant: .row, label:)`; when both layers load at once only the places skeleton draws (one placeholder over the list, both words still in the table). MP sections, order and the failed / unavailable states unchanged. | B · Crafted |
 
-- All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B).
+- All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B). Remaining A-half rows need a compiled pass (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag) or an owner value (P1-22). **A half done.**
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0 · check_nearby_team_module OK. No Swift build here.
 
 ## Not done / next
