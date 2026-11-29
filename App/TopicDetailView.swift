@@ -373,7 +373,11 @@ struct TopicDetailView: View {
                 if value.betaFlag == 1 {
                     // Source topic-beta block: badge plus feedback note; the owner's 转为正式主题 inside it (index.wxml:138).
                     VStack(alignment: .leading, spacing: 8) {
-                        HStack(spacing: 8) {
+                        // a11y-dt: badge and note stack at accessibility sizes so the note is not wrapped beside the badge.
+                        let betaLayout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(spacing: 8))
+                        betaLayout {
                             Text("topic.source.betaBadge").font(.subheadline.weight(.semibold))
                                 .foregroundStyle(.tint)
                             Text("topic.source.betaNote").font(.caption).foregroundStyle(.secondary)
@@ -476,7 +480,12 @@ struct TopicDetailView: View {
                         showingSessionSelection = true
                     } label: {
                     // Mini-program `sess`: name / time / meeting point / refund on the left, price and seats left on the right.
-                    HStack(alignment: .top, spacing: CYSpacing.md) {
+                    // a11y-dt: at accessibility sizes the trailing price column squeezed the name to a few letters per
+                    // line, so the price and seats go under the session facts there.
+                    let sessionLayout = typeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                        : AnyLayout(HStackLayout(alignment: .top, spacing: CYSpacing.md))
+                    sessionLayout {
                         // Grouped session card: one element. The visible rows stay in source order.
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text(verbatim: ticket.name).font(.headline).foregroundStyle(.primary)
@@ -488,8 +497,8 @@ struct TopicDetailView: View {
                             if let meeting = ticket.meetingPoint { Text("topic.source.meetingPoint \(meeting)").font(.footnote).foregroundStyle(.secondary) }
                             if let refund = ticket.refundRule { Text("topic.source.refundRule \(refund)").font(.footnote).foregroundStyle(.secondary) }
                         }
-                        Spacer(minLength: CYSpacing.sm)
-                        VStack(alignment: .trailing, spacing: CYSpacing.xs) {
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
                             TopicPrice(value: ticket.price, label: "topic.price").font(.body).monospacedDigit()
                             if let remaining = ticket.remaining { Text("topic.source.seatsLeft \(remaining)").font(.footnote).monospacedDigit().foregroundStyle(.secondary) }
                             else { Text("topic.source.seatsUnknown").font(.footnote).foregroundStyle(.secondary) }
