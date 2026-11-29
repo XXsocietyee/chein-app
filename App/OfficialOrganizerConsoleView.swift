@@ -167,8 +167,8 @@ struct OfficialOrganizerConsoleView: View {
             switch model.phase {
             case .loading:
                 // MP cy-state-shell kind="loading" title="正在确认主办身份": say what is loading.
-                ProgressView { Text("activityR3.official.organizer.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "activityR3.official.organizer.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("official.organizer.loading")
             case .denied(let reason):
                 // R7-PC-C7-2 (MP official-organizer/index.wxml:26 primary="返回").
@@ -187,7 +187,7 @@ struct OfficialOrganizerConsoleView: View {
                 } description: {
                     Text("activityR3.official.organizer.errorDetail")
                 } actions: { CYStateActions {
-                    Button { Task { await model.load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
+                    Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                 } }
                     .accessibilityIdentifier("official.organizer.error")
