@@ -177,6 +177,8 @@ import SwiftUI
     @State private var notes: [String: String] = [:]
     @State private var answers: [String: String] = [:]
     @State private var keywords: Set<String> = []
+    @State private var actionNotice: (id: String, copied: Bool)?
+    @Environment(\.locale) private var locale
 
     var body: some View {
         ScrollView {
@@ -248,9 +250,23 @@ import SwiftUI
 
     private func hero(_ card: PlayCircleCard) -> some View {
         let count = card.raw["recordedMerchantCount"].tolerantInteger ?? card.records.count
+        let combination = model.offers.compactMap { $0["candidateName"].text }.filter { !$0.isEmpty }.joined(separator: "＋")
         return VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Text("playx.circle.eyebrow").cyText(.caption).foregroundStyle(CYColor.brand)
-            Text("playx.circle.title").cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+            // K50 pages/play/circle hero: theme name → subtitle → 本地组合 → progress → invite (MP order).
+            if Self.themeCodes.contains(card.themeCode) {
+                Text(LocalizedStringKey("playx.circle.theme." + card.themeCode + ".name")).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+                Text(LocalizedStringKey("playx.circle.theme." + card.themeCode + ".subtitle")).cyText(.label).foregroundStyle(CYColor.textSecondary)
+            } else {
+                Text("playx.circle.title").cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
+            }
+            Group {
+                if combination.isEmpty {
+                    Text("playx.circle.combination") + Text("playx.circle.combination.none")
+                } else {
+                    Text("playx.circle.combination") + Text(verbatim: combination)
+                }
+            }
+            .cyText(.caption).foregroundStyle(CYColor.textSecondary)
             Text("playx.circle.progress \(count)").cyText(.numericBody).foregroundStyle(CYColor.textPrimary)
             if let code = card.raw["inviteCode"].text, !code.isEmpty {
                 LabeledContent("playx.circle.inviteLabel") { Text(verbatim: code) }
@@ -300,26 +316,19 @@ import SwiftUI
             if offer["candidateName"].text != nil, let supply = offer["supplyName"].text, !supply.isEmpty {
                 Text(verbatim: supply).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
             }
-            ForEach(Array(offerLines(offer).enumerated()), id: \.offset) { _, line in
-                Text(verbatim: line).cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            // K50 pages/play/circle: the MP labels every fact (主题作用 / 日常价 · 人数 / 可用时间 / 体验约 · 预约 /
+            // 供给复核 / 可选权益 / 权益规则 / 玩家动作), in MP order.
+            ForEach(Array(offerFacts(offer).enumerated()), id: \.offset) { _, line in
+                line.cyText(.meta).foregroundStyle(CYColor.textSecondary)
             }
-            if let benefit = offer["optionalBenefit"].text, !benefit.isEmpty {
-                Text(verbatim: benefit).cyText(.meta).foregroundStyle(CYColor.textPrimary)
-            }
-            if let rules = offer["benefitRules"].text, !rules.isEmpty {
-                Text(verbatim: rules).cyText(.meta).foregroundStyle(CYColor.textTertiary)
-            }
+            offerAction(offer, id: id)
             if !recorded, !locked {
                 TextField("playx.circle.note", text: noteBinding(id), axis: .vertical)
                     .accessibilityIdentifier("playx.circle.note." + id)
                 Button {
                     Task { await model.submit(.record(offerID: id, note: notes[id] ?? "")) }
                 } label: {
-                    if let title = offer["actionButtonText"].text, !title.isEmpty {
-                        Text(verbatim: title)
-                    } else {
-                        Text("playx.circle.recordOne")
-                    }
+                    Text("playx.circle.recordOne")
                 }
                 .buttonStyle(.cySecondary(fullWidth: true))
                 .disabled(model.phase != "ready")
@@ -329,17 +338,116 @@ import SwiftUI
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    /// Server sentences on the offer row. Empty fields stay hidden.
-    private func offerLines(_ offer: PlayWireValue) -> [String] {
-        var lines: [String] = []
-        for key in ["roleLabel", "priceText", "availableHours", "bookingText", "reviewText", "actionLabel", "actionValue"] {
-            if let text = offer[key].text, !text.isEmpty { lines.append(text) }
+    /// MP `decorateOffers`: the labelled fact lines of one offer. Empty fields stay hidden.
+    private func offerFacts(_ offer: PlayWireValue) -> [Text] {
+        var lines: [Text] = []
+        let role = offer["circleRole"].text ?? offer["roleLabel"].text ?? ""
+        let roleText: Text
+        switch role {
+        case "EXPERIENCE", "REST", "EXPRESSION": roleText = Text(LocalizedStringKey("playx.circle.role." + role))
+        case "": roleText = Text("playx.circle.role.default")
+        default: roleText = Text(verbatim: role)
+        }
+        lines.append(Text("playx.circle.fact.role") + roleText)
+        let price: Text
+        if let amount = offer["regularPrice"].double {
+            price = Text(verbatim: LocaleDisplay.money(Decimal(amount), locale: locale))
+        } else if let raw = offer["regularPrice"].text, !raw.isEmpty {
+            price = Text(verbatim: LocaleDisplay.money(text: raw, locale: locale))
+        } else {
+            price = Text("playx.circle.price.merchant")
         }
         if let min = offer["minPeople"].tolerantInteger, let max = offer["maxPeople"].tolerantInteger, min > 0, max >= min {
-            lines.append("\(min)–\(max)")
+            lines.append(Text("playx.circle.fact.price") + price + Text(verbatim: " · ") + Text("playx.circle.fact.people \(min) \(max)"))
+        } else {
+            lines.append(Text("playx.circle.fact.price") + price)
         }
-        if let minutes = offer["durationMinutes"].tolerantInteger, minutes > 0 { lines.append(String(minutes)) }
+        if let hours = offer["availableHours"].text, !hours.isEmpty {
+            lines.append(Text("playx.circle.fact.hours") + Text(verbatim: hours))
+        }
+        let booking: Text = offer["splitBookingAllowed"].tolerantInteger == 1 || offer["splitBookingAllowed"].bool == true
+            ? Text("playx.circle.booking.split") : Text("playx.circle.booking.together")
+        if let minutes = offer["durationMinutes"].tolerantInteger, minutes > 0 {
+            lines.append(Text("playx.circle.fact.duration \(minutes)") + Text(verbatim: " · ") + booking)
+        } else {
+            lines.append(booking)
+        }
+        lines.append(Text("playx.circle.fact.review") + reviewText(offer["checkedAt"].text))
+        if let benefit = offer["optionalBenefit"].text, !benefit.isEmpty {
+            lines.append(Text("playx.circle.fact.benefit") + Text(verbatim: benefit))
+        }
+        if let rules = offer["benefitRules"].text, !rules.isEmpty {
+            lines.append(Text("playx.circle.fact.benefitRules") + Text(verbatim: rules))
+        }
+        lines.append(Text("playx.circle.fact.action") + actionLabel(offer) + Text("playx.circle.fact.actionTail"))
         return lines
+    }
+
+    /// MP `supplyReviewText`: the merchant's confirmation day and the days left in the 30-day review window.
+    private func reviewText(_ value: String?) -> Text {
+        guard let value, value.count >= 10 else { return Text("playx.circle.review.pending") }
+        let day = String(value.prefix(10))
+        let parser = DateFormatter()
+        parser.calendar = Calendar(identifier: .gregorian)
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "yyyy-MM-dd"
+        guard let date = parser.date(from: day) else { return Text("playx.circle.review.pending") }
+        let age = max(0, Int(Date().timeIntervalSince(date) / 86_400))
+        let remaining = max(0, 30 - age)
+        return Text("playx.circle.review.date \(LocaleDisplay.day(date, locale: locale)) \(remaining)")
+    }
+
+    private func actionLabel(_ offer: PlayWireValue) -> Text {
+        switch offer["actionType"].text ?? "" {
+        case "NAVIGATE": return Text("playx.circle.action.NAVIGATE")
+        case "BOOK": return Text("playx.circle.action.BOOK")
+        case "BUY": return Text("playx.circle.action.BUY")
+        default: return Text("playx.circle.action.default")
+        }
+    }
+
+    /// MP `openOfferAction`: a mobile number calls; any other entry is copied. No entry → the MP toast line.
+    @ViewBuilder private func offerAction(_ offer: PlayWireValue, id: String) -> some View {
+        let value = (offer["actionValue"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let isPhone = value.range(of: "^1[0-9]{10}$", options: .regularExpression) != nil
+        if isPhone, let url = URL(string: "tel:" + value) {
+            Link(destination: url) { Label("playx.circle.actionButton.call", systemImage: "phone") }
+                .buttonStyle(.cySecondary(fullWidth: true))
+                .accessibilityIdentifier("playx.circle.action." + id)
+        } else {
+            Button {
+                if value.isEmpty {
+                    actionNotice = (id, false)
+                } else {
+                    LocalPasteboard.copy(value)
+                    actionNotice = (id, true)
+                }
+            } label: {
+                Label { actionButtonTitle(offer) } icon: { Image(systemName: "doc.on.doc") }
+            }
+            .buttonStyle(.cySecondary(fullWidth: true))
+            .sensoryFeedback(.success, trigger: actionNotice?.copied == true && actionNotice?.id == id)
+            .accessibilityIdentifier("playx.circle.action." + id)
+            if let notice = actionNotice, notice.id == id {
+                Group {
+                    if notice.copied {
+                        Text("playx.circle.action.copied") + Text(verbatim: " · ") + actionLabel(offer)
+                    } else {
+                        Text("playx.circle.action.missing")
+                    }
+                }
+                .cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            }
+        }
+    }
+
+    private func actionButtonTitle(_ offer: PlayWireValue) -> Text {
+        switch offer["actionType"].text ?? "" {
+        case "NAVIGATE": return Text("playx.circle.actionButton.NAVIGATE")
+        case "BOOK": return Text("playx.circle.actionButton.BOOK")
+        case "BUY": return Text("playx.circle.actionButton.BUY")
+        default: return Text("playx.circle.actionButton.default")
+        }
     }
 
     @ViewBuilder private func interactions(_ card: PlayCircleCard) -> some View {
@@ -443,12 +551,15 @@ import SwiftUI
                 Text("playx.circle.records").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
                 ForEach(Array(card.records.enumerated()), id: \.offset) { _, record in
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                        Text(verbatim: record["candidateName"].text ?? record["supplyName"].text ?? "—")
-                            .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
-                            // a11y-dt r3: a nameless record was read "dash"; spoken "Unknown" / "未知".
-                            .accessibilityLabel((record["candidateName"].text ?? record["supplyName"].text) == nil
-                                ? Text("growth.unknownValue")
-                                : Text(verbatim: record["candidateName"].text ?? record["supplyName"].text ?? ""))
+                        // K50: a nameless record reads the MP 已记录商家, not a dash.
+                        Group {
+                            if let name = record["candidateName"].text ?? record["supplyName"].text, !name.isEmpty {
+                                Text(verbatim: name)
+                            } else {
+                                Text("playx.circle.recordUntitled")
+                            }
+                        }
+                        .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                         if record["candidateName"].text != nil, let supply = record["supplyName"].text, !supply.isEmpty {
                             Text(verbatim: supply).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                         }
@@ -462,6 +573,8 @@ import SwiftUI
             .accessibilityIdentifier("playx.circle.records")
         }
     }
+
+    private static let themeCodes: Set<String> = ["FITNESS", "MIDLIFE", "DATE", "FRIENDS", "SHANGHAI"]
 
     private func isReadOnly(_ card: PlayCircleCard) -> Bool {
         card.raw["readOnly"].bool == true || card.raw["readonly"].bool == true

@@ -43,6 +43,14 @@ final class PlayStoreDayPresentationTests: XCTestCase {
         XCTAssertEqual(merged.options?.map(\.key), ["A", "B"])
         XCTAssertTrue(node.proofLanded(after: merged)); XCTAssertFalse(merged.proofLanded(after: merged))
     }
+    /// K50 pages/play/merchant P1-9: `supplyState` is truthy in the MP (any non-empty value).
+    func testSupplyStateIsReadLikeTheSource() throws {
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(listRow))).supplyAdjusting)
+        XCTAssertTrue(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":"WITHDRAWN"}"#))).supplyAdjusting)
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":""}"#))).supplyAdjusting)
+        XCTAssertFalse(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":null}"#))).supplyAdjusting)
+        XCTAssertTrue(try XCTUnwrap(PlayStoreDayNode(row: wire(#"{"nodeId":7,"supplyState":1}"#))).supplyAdjusting)
+    }
     func testAdvancedConfigAndMissingIdentity() {
         XCTAssertNil(PlayStoreDayNode(row: wire(#"{"name":"no id"}"#)))
         let advanced = PlayStoreDayNode(row: wire(#"{"nodeId":7,"advancedConfigJson":"{\"schemaVersion\":1,\"random\":{\"enabled\":true}}"}"#))
