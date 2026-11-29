@@ -959,6 +959,18 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - String audit over `App/Roam*.swift` + `App/NativeR2/MapHome/*.swift`: every literal key resolves (`primer.location.allow` lives in `DesignR1.xcstrings`); no roam key lacks en or zh-Hans; no raw CJK / English literals in `Text`/`Button`/`Label`.
 - Remaining open rows unchanged (all need a compiled pass or an owner value): P2-7 map POI 点亮 (`MapFeature` tap), citystamp exchange coordinator, P21 mini bar, P1-22.
 
+## Round 3 continue (84) — k60 batch 4/5 roam rows (#170, #177, #180)
+
+- Base: `origin/mp/r3-roam` already contains `origin/ui/combined-r7` (452279df3). Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. B lane (`62c10f88e`) has not taken #170 / #177 / #180; three open rows, A takes the first two plus the middle per the 15:45 rule (only #180 needed code).
+
+| MP page → native | MP | Native before | Fix / status | Level |
+|---|---|---|---|---|
+| #170 官方路线 `pages/roam/index` routes → `App/NativeR2/MapHome/RoamMapHomeRoutes.swift` | `cy-skeleton feed-card` | k60 hint `.routeTimeline` for `:22`, `:106` | already `CYSkeleton(.feedCard)` at `:23`, `:109` (continue 82, MP type wins over the hint): done | A · Signature |
+| #177 漫游护照 intro `pages/roam/index` `_loadIntroPassport` → `App/PlayerParityBViews.swift` `RoamPassportServerSummarySection` | R-02 首读占位 (rows with —) | k60 `:160` spinner | stale line: the passport (`:70–133`) already shows the four rows with — (continue 61). `:160` / `:268` are now `SharedRunControlSection` / `Entry` (club topic-detail director, **→ mp-club**); `:459` ticket scan → mp-journey: done (roam part) | B · Crafted |
+| #180 附近正在走的人 `pages/roam/index` `openNearestRunner` → `App/MPGap/PlayRoam/RoamSessionToolsSheetView.swift` `runnersList` | presence off → `openRoamSettings()` (the 附近的人位置分享 switch); none nearby → toast 这会儿附近没人在走 (no action) | presence off was a grey text row with no way forward (dead end) | **Fixed:** presence off is a `ContentUnavailableView` (附近正在走的人 · `location.slash`, same reason line) with one `.borderedProminent` `.large` action 设置 / Settings that pushes the settings form holding the switch (MP target); action hidden when the switch is hidden (`onSetPresence == nil`). Clear row background (state on the page). None-nearby empty keeps no action (MP has none). Existing keys only. `PlayRoamRound2Views.swift:186` (report photos) is journey: **→ mp-journey**. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
