@@ -15,6 +15,8 @@ import SwiftUI
 @MainActor struct RegistrationStripePayRows: View {
     @Environment(\.locale) private var locale
     @Environment(\.analyticsEventClient) private var analytics
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
 
     let context: StripePayContext
     let registrationID: Int
@@ -45,6 +47,7 @@ import SwiftUI
         case inSheet
         case confirming
         case notice(String)
+        case signedOut
     }
 
     struct CheckoutTarget: Identifiable {
@@ -188,6 +191,21 @@ import SwiftUI
                 .cyText(.body)
                 .foregroundStyle(CYColor.warningText)
                 .accessibilityIdentifier("registration.pay.stripe.notice")
+        case .signedOut:
+            signedOutRows
+        }
+    }
+
+    /// k60-states #536: a refused token can't pay on retry, so the row says why and offers the root 登录 (F21).
+    @ViewBuilder private var signedOutRows: some View {
+        Text(verbatim: c.t("登录已过期，请重新登录", "Session expired. Sign in again."))
+            .cyText(.body)
+            .foregroundStyle(CYColor.warningText)
+            .accessibilityIdentifier("registration.pay.stripe.signedOut")
+        if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+            Button("mp.common.signIn", action: signIn)
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("registration.pay.stripe.signIn")
         }
     }
 
@@ -354,6 +372,8 @@ import SwiftUI
         switch failure {
         case .outcomeUnknown:
             Task { await settle(confirm: nil, afterCheckout: false) }
+        case .signedOut, .unauthorized:
+            phase = .signedOut
         default:
             phase = .notice(message(failure))
         }
