@@ -741,6 +741,13 @@ Fetched; `origin/mp/r3-activity` (f08bd4da6) current, merged `origin/ui/combined
 |---|---|---|---|
 | k60-states #315: `pages/square` composer workspace, 修订记录 load | `App/SquareWorkspaceView.swift:193` | sections unchanged ✓ | P42 / OWNER GOAL 03:45 loading rule: the revisions section's centred `ProgressView { cy.state.loading }.frame(maxWidth:)` is now `CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)` (same words). The `:150` / `:197` "inline copy" cells are the player's own draft body and the server revision text, shown `verbatim` by design (not app copy), so kept. Level C; unbuilt here |
 
+## Eighty-sixth session (11-29 half-hourly, k60-states #215 inline copy)
+Fetched; checked out `origin/mp/r3-activity` (4742df713) and merged `origin/ui/combined-r7` (clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 note is for k60 Core tests; `design-review-1129.md` has no activity row). `k60-states-r3.md` has no `→ activity` row after #315 (#326 is a modifier, no UI). Not done rows are blocked or documented keeps. So this run takes the ⚠ left open on k60-states #215 (inline `phrase(zh, en)` on a mounted screen, `BundleCommerceMount.swift:714`).
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| k60-states #215 ⚠: 套票取消 (`subpackagePass` cancel reservation), inline copy + `:121` section spinner | `App/BundleCancelView.swift`, `Resources/BundleCommerce.xcstrings` | states idle → quoting → confirm → cancelling → cancelled / failed / awaiting server ✓ (unchanged) | The 15 inline `W8Text.t(zh, en)` pairs are now 10 `bundle.cancel.*` keys in the `BundleCommerce` catalog (en + zh-Hans, same words; en "Canceling" US spelling to match "canceled"); 重试 / 返回 use the shared `action.retry` / `action.back` (the duplicate `accessibilityLabel` on 返回 dropped, the text is the label). P42: the quote read (`.quoting`) is a `CYSkeleton(.row)` with the 正在查询取消结果 words (id `bundle.cancel.quoting`); the `.cancelling` write is a leading progress row with its words, like the transfer / appeal screens, instead of a centred section spinner (design-consistency "page spinner" count for this file 1 → 0). Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -761,6 +768,7 @@ Fetched; `origin/mp/r3-activity` (f08bd4da6) current, merged `origin/ui/combined
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-third session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
