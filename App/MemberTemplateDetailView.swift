@@ -81,8 +81,18 @@ import SwiftUI
                         Color.clear
                             .aspectRatio(16.0 / 10.0, contentMode: .fit)
                             .overlay {
+                                // mp-states r3: a failed cover shows the system photo placeholder instead of an endless spinner.
                                 AsyncImage(url: cover) { phase in
-                                    if let image = phase.image { image.resizable().scaledToFill() } else { ProgressView() }
+                                    if let image = phase.image {
+                                        image.resizable().scaledToFill()
+                                    } else if phase.error != nil {
+                                        ZStack {
+                                            CYColor.bgSurfaceSubtle
+                                            Image(systemName: "photo").font(.title).foregroundStyle(.secondary)
+                                        }
+                                    } else {
+                                        ProgressView()
+                                    }
                                 }
                             }
                             .clipped()
