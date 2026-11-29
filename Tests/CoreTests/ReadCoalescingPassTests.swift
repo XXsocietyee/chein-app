@@ -20,7 +20,9 @@ final class ReadCoalescingPassTests: XCTestCase {
         let first = Task { _ = try? await service.orders(token: "perf-profile-orders") }
         await transport.waitUntilPaused()
         let second = Task { _ = try? await service.orders(token: "perf-profile-orders") }
-        await Task.yield()
+        // One yield did not let the second call reach the join under full-suite load (it then sent on its own).
+        for _ in 0..<20 { await Task.yield() }
+        try? await Task.sleep(nanoseconds: 100_000_000)
         XCTAssertEqual(transport.sends, 1)
         transport.resume()
         _ = await first.value
