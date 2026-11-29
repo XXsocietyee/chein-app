@@ -19,17 +19,15 @@ struct GroupCheckoutPanel: View {
                     .accessibilityLabel(Text("wp07.group.loading", tableName: "WP07Commerce"))
                     .accessibilityIdentifier("wp07.group.loading")
             case .failed:
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                CYSectionFailure {
                     Text("wp07.group.error", tableName: "WP07Commerce")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .accessibilityIdentifier("wp07.group.error")
+                } actions: {
                     Button(action: onRetry) {
                         Text("wp07.group.retry", tableName: "WP07Commerce")
                     }
-                    .buttonStyle(CYPillButtonStyle(style: .secondary))
                     .accessibilityIdentifier("wp07.group.retry")
                 }
-                .accessibilityIdentifier("wp07.group.error")
             case .ready(let display):
                 if display.isEmpty {
                     Text("wp07.group.empty", tableName: "WP07Commerce")

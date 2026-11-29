@@ -48,7 +48,19 @@ import UIKit
                         .accessibilityIdentifier("club.groupCode.save")
                     }.frame(maxWidth: .infinity)
                 } else {
-                    Text("groupCode.imageUnavailable", tableName: "ClubGroupCodeDisplay")
+                    // mp-club r3 pass 87 (MP club-game-code-sheet wxml:15-19 error state): the sentence plus 重试
+                    // (aria 重新出码), so a code whose image cannot be read is not a dead end.
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("groupCode.imageUnavailable", tableName: "ClubGroupCodeDisplay")
+                        if let onReissue {
+                            Button(action: onReissue) {
+                                Label("clubR8b.retry", systemImage: "arrow.clockwise").frame(minHeight: 44)
+                            }
+                            .buttonStyle(.bordered)
+                            .accessibilityLabel(Text("clubR3b.groupCode.reissue"))
+                            .accessibilityIdentifier("club.groupCode.imageRetry")
+                        }
+                    }
                 }
             } else {
                 VStack(alignment: .leading, spacing: 8) {

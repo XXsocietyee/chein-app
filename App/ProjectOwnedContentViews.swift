@@ -143,7 +143,36 @@ import SwiftUI
         if reader.scope == target.readerScope, reader.isAuthenticated, let coordinator = makeEditor(target) {
             ProjectEditView(coordinator: coordinator, sessionRevision: revision,
                 publisherClient: publisherClient, publisherHost: publisherHost).id(editorContextID.map { target.id + ":" + $0 } ?? target.id)
-        } else { ContentUnavailableView("projectRemote.stale", systemImage: "exclamationmark.arrow.triangle.2.circlepath").accessibilityIdentifier("projectRemote.stale") }
+        } else { ProjectRemoteUnavailableState(signedOut: !reader.isAuthenticated) }
+    }
+}
+/// k60-states 296: the stale / signed-out 项目编辑 host was a dead end (no action). Signed out offers 登录; a stale
+/// selection offers 返回 when the page was pushed or presented, so the player gets back to 我的项目.
+@MainActor private struct ProjectRemoteUnavailableState: View {
+    let signedOut: Bool
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    var body: some View {
+        ContentUnavailableView {
+            if signedOut {
+                Label("projectRemote.signedOut", systemImage: "person.crop.circle")
+            } else {
+                Label("projectRemote.stale", systemImage: "exclamationmark.arrow.triangle.2.circlepath")
+            }
+        } actions: { CYStateActions {
+            if signedOut, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("projectRemote.signIn")
+            } else if isPresented {
+                Button("action.back") { dismiss() }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("projectRemote.stale.back")
+            }
+        } }
+        .accessibilityIdentifier("projectRemote.stale")
     }
 }
 @MainActor struct SessionCreatorProjectsView: View {

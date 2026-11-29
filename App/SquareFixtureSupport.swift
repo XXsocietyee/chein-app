@@ -53,6 +53,8 @@ import SwiftUI
             ("\"createTime\":\"2026-01-01 10:00\"", "\"createTime\":\"\(createdMillis)\",\"memberAvatar\":\"\(SquareAuthorAvatar.fixtureMemojiPrefix)\(design.memoji)\""),
             ("\"memberId\":81", "\"memberId\":\(80 + design.memoji)"),
             ("\"likeNum\":12", "\"likeNum\":\(design.likes)"),
+            // The design viewer is a guest (`isSignedIn` false), so no post can read as liked by them.
+            ("\"isLiked\":1", "\"isLiked\":0"),
             ("\"commentCount\":3", "\"commentCount\":\(scenario == .empty ? 0 : design.comments)")
         ]
         var json = SquareSyntheticFixtures.legacyPostJSON.replacingOccurrences(of: "\"id\":701", with: "\"id\":\(id)")
