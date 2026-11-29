@@ -689,6 +689,7 @@ Merged `origin/ui/combined-r7` (conflict in `ClubStatsOverviewView.swift`: kept 
 | `pages/club/detail` 活动 summary section (loading) | `App/ClubDetailEventsSection.swift:40` | Unchanged (loading → 失败 / 暂无活动 / 进行中 · 已结束 · 即将开始 counts) | **Fixed (P42).** `CYSkeleton(.row)` (cy.state.loading words); id `club.detail.events.loading` kept for `test_club_detail_events_section` |
 | club activity report (`pages/club/detail` 活动报告 topic picker first load) | `App/ClubActivityReportView.swift:154` | Unchanged | **Fixed (P42).** `CYSkeleton(.row)` on a clear row |
 | club-lead progress (`pages/play` club-lead bar → 团进度) first load | `App/ClubLeadProgressView.swift:158` | Unchanged | **Fixed (P42).** `CYSkeleton(.card)`; id `club.leadProgress.loading` kept |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 Kept as spinners: in-place busy/submit indicators (`ClubActionPanel`, `ClubHomeView` join, governance form submit, enroll expanded-team detail), which are action progress, not page loads.
 
 ## For other lanes
