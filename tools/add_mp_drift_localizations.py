@@ -56,7 +56,7 @@ S = {
     'mpd.review.business': ('Business', '业务'),
     'mpd.review.current': ('Current review record', '当前审核记录'),
     'mpd.review.loading': ('Reading the current review record…', '正在读取当前审核记录…'),
-    'mpd.review.failed': ('The review record did not load', '审核记录没有加载'),
+    'mpd.review.failed': ("Couldn't load the review status", '审核记录没有加载'),
     'mpd.review.status': ('Current review status', '当前审核状态'),
     # Looks
     'mpd.look.style.stardust': ('Stardust', '星尘'),

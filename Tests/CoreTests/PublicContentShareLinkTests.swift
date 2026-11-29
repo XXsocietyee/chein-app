@@ -215,4 +215,17 @@ final class PublicContentShareLinkTests: XCTestCase {
         XCTAssertNil(PublicContentShareLink.officialRoute(id: "012"))
         XCTAssertNil(PublicContentShareLink.officialRoute(id: "r-1"))
     }
+
+    /// mp-nav r3 (23): the roam footprint share is the MP `sharePath(token)` as the https universal link, and it routes back.
+    func testRoamFootprintShareIsTheMiniProgramSessionLinkThatRoutesBack() throws {
+        let token = String(repeating: "ab", count: 16)
+        let url = try XCTUnwrap(PublicContentShareLink.roamSession(shareToken: token))
+        XCTAssertEqual(url.absoluteString, "https://www.chengyinhub.com/subpackageRoam/session/index?shareToken=\(token)")
+        XCTAssertEqual(RoamShareSnapshotPublisher.link(token: token), url)
+        let page = try XCTUnwrap(MiniProgramPageLink(path: "subpackageRoam/session/index", query: ["shareToken": token]))
+        XCTAssertEqual(UniversalLinkParser(verifiedHTTPSOrigins: [PublicContentShareLink.httpsOrigin]).parse(url), .miniProgramPage(page))
+        XCTAssertEqual(AppUniversalLinkRouter(verifiedHTTPSOrigins: [PublicContentShareLink.httpsOrigin]).route(url), .entry(.miniProgramPage(page)))
+        XCTAssertNil(PublicContentShareLink.roamSession(shareToken: "tok"))
+        XCTAssertNil(PublicContentShareLink.roamSession(shareToken: token.uppercased()))
+    }
 }

@@ -165,6 +165,10 @@ extension PlayKitScreen {
                 } icon: { Image(systemName: "clock") }
                 .font(CYTypography.bodyMedium.italic())
                 .foregroundStyle(CYNight.lantern)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("playkit.silent.performing"))
+                .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
+                .accessibilityAddTraits(.updatesFrequently)
             }
             if gaveUp { Text("playkitLegacy.silent.stopped") }
             else if startedAt == nil {

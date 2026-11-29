@@ -381,7 +381,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Official-event content could not be loaded"
+            "value": "Couldn't load the official event"
           }
         },
         "zh-Hans": {
