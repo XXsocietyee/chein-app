@@ -90,3 +90,8 @@ Merged `origin/mp/r3-nav` (a4c36e34e, clean). Brief re-read through the 03:12 sw
 | (2) k60-states row 21 → nav: 消息 Messages loading (P42) | MP `subpackageB/pages/im/list` → App/MessagingComponents.swift `MessagingReadScreen.body` (first-load branch) | first load (nothing on screen yet) showed a centred `ProgressView { messaging.loading }` | k60 recipe: `CYSkeleton(variant: .row, label: "messaging.loading")` with `.padding()` and top alignment (same as `ClubReadScreen`), identifier `<prefix>.loading` kept, VoiceOver still reads 正在加载消息 / the loading words. Pull-to-refresh keeps rows under the system control (unchanged, earlier B fix). Level B. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; `test_im_conversation_row_actions` + `test_im_history_bridge` OK | done → fixed |
 
 **Half done** (A half is only the owner-blocked hub sheet). Run stopped.
+
+## Run 11-29 ~08:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (f1b469322, clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8; mp-nav fixtures welcome / login-player / onboarding-1 / ia-tabs / d2-inbox read clean earlier). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.
