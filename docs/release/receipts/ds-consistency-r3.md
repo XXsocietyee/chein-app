@@ -3526,3 +3526,27 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 97 (2026-11-29): paging labels read 加载更多 ↔ Load more (no MP 读取/查看 wording)
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scanned all catalogs for one short en label with several zh. Rule (OWNER RULE: MP
+copy wins): a list's next-page button reads **加载更多 / Load more** (app convention, 55 keys) unless the MP page has its own literal. No MP page for
+these screens; copy only, MP sections / order / identifiers unchanged. Level: C (paging buttons).
+
+| Screen | Key | Was | Now |
+|---|---|---|---|
+| `App/NativeFriendDirectoryView.swift` | `friendDirectory.more` | 查看更多 | 加载更多 |
+| `App/NativeChannelProgressBoardView.swift`, `…OwnHistoryView.swift` | `NativeChannelProgress more` | 载入更多 | 加载更多 |
+| `App/SupportTicketReadView.swift` | `listMore`, `messagesMore` | 读取更多工单 / Read more tickets; 读取更多公开消息 / Read more public messages | 加载更多工单 / Load more tickets; 加载更多公开消息 / Load more public messages ("Read more" in en means expand text) |
+
+Kept (MP literal 读取更多 in `subpackageTools/anniversary`, `exploration-goals`): `roam.tools.loadMore`, `roam.goals.more.a11y`. Kept "Show more ↔ 查看更多"
+(expand, not paging). Kept `report.target.UNKNOWN` 对象举报 (MP test `report-transparency-n1` pins it).
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- Reviewed (closed): "Try again" zh forms are MP or context wording (MP `pages/club/badges` 重新加载; games 再来一次 / 再来一轮; report 重新提交; creator 重试示例); none changed.
+- `modInstalledText.text.picker` en "Copy" ↔ zh 版本 looks like a mistranslation (creator/mod lane, out of scope) → creator lane.
+- Kept-MP labels lack the trailing … the en has; leave unless i18n decides.
+- → mp-club: `App/ClubChannelMessagingView.swift:1347` 暂时无法加载频道 → 频道加载失败. → mp-publish: `projectEdit.loadFailed`, `templateOwnerConfig.failed`.
+- Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
+  → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).

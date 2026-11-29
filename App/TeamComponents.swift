@@ -212,10 +212,14 @@ struct TeamMemberRow: View {
             List {
                 if let detail = review.detail {
                     Section {
-                        LabeledContent {
-                            Text(verbatim: "#\(detail.team.id)")
-                        } label: {
+                        // MP never shows the team id; the sheet names the team and its seats.
+                        if detail.team.title.isEmpty {
+                            Text("team.untitled").font(.headline)
+                        } else {
                             Text(verbatim: detail.team.title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        }
+                        if let joined = detail.team.joinedCount, let max = detail.team.maxMembers {
+                            LabeledContent("team.members.count") { Text(verbatim: "\(joined) / \(max)").monospacedDigit() }
                         }
                     }
                 }
