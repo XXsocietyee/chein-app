@@ -717,6 +717,7 @@ Fetched; `origin/mp/r3-activity` (a837898ea) current, `origin/ui/combined-r7` al
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-ninth session: `generate_project` ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · 14 registration contract suites OK (63 + 6 suites)
 - Seventy-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0
