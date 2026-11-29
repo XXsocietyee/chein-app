@@ -322829,7 +322829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld people"
+            "value": "%lld"
           }
         },
         "zh-Hans": {

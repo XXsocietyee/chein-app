@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld orders refunded"
+            "value": "Refunded orders: %lld"
           }
         },
         "zh-Hans": {
@@ -918,7 +918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This occurrence’s roster · %lld people"
+            "value": "This occurrence’s roster · %lld"
           }
         },
         "zh-Hans": {
