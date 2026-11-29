@@ -275,11 +275,15 @@ struct MessagingHistoryView: View {
                             }
                         }
                             .frame(width: 28, height: 28).clipShape(Circle())
-                        if !dynamicTypeSize.isAccessibilitySize {
-                            MessagingConversationName(conversation: conversation).font(.headline).cyWrapText()
-                        }
+                        // a11y-dt r3 run 77: the name used to be dropped at AX sizes, so VoiceOver heard only the
+                        // avatar. It stays on one line, capped like the system inline title (long-press shows the Large Content Viewer).
+                        MessagingConversationName(conversation: conversation).font(.headline)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? 1 : 2)
                     }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .accessibilityShowsLargeContentViewer()
                     .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isHeader)
                 } else { Text("messaging.history.title").font(.headline) }
             }
         }

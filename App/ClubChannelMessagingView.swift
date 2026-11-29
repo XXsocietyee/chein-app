@@ -401,7 +401,7 @@ public struct ClubChannelMessagingView: View {
                             .foregroundStyle(.secondary)
                         Text(channel.name)
                             .font(.headline)
-                            .cyWrapText(alignment: .center)
+                            .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
                     }
                     if channel.isReadOnlyAnnouncement {
                         Text(copy("公告 · 只读", "Announcement · read only"))
@@ -416,6 +416,10 @@ public struct ClubChannelMessagingView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
+                // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
+                // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
@@ -909,6 +913,9 @@ private struct ChannelBurstGroupCard: View {
                         .foregroundStyle(.secondary)
                     VStack { Divider() }
                 }
+                // a11y-dt r3 run 77: the date divider is a heading, so the VoiceOver headings rotor jumps by day.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.vertical, 4)
             }
 

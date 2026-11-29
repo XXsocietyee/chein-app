@@ -1145,7 +1145,18 @@ Branch up to date with `origin/design/r3-a11y` (run 75) and `origin/ui/combined-
 | message detail | `MessagingMessageDetailView.swift` | ✓ (mp-activity owns order) | Created-at and fact rows (`playerFactOrDash`) read "dash" when blank; now "Unknown". Card icon tile already hidden, drops at AX sizes. | Done |
 | member score appeal detail | `MemberScoreAppealDetailView.swift` | ✓ (mp-mine owns order) | Blank title read "dash"; now "Unknown". | Done |
 
+### Run 77 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 76) and `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8, so the `a11y-badges-ax5` re-read waits. No new coordinator a11y-dt finding. Worked the run 76 Not done list.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageB/pages/im/chat` 聊天 title | `MessagingHistoryView.swift` (`.principal`) | ✓ (mp-activity owns order) | At AX sizes the conversation name was removed, so the combined title element spoke only the avatar. The name now stays (two lines, one at AX sizes), capped at xxxLarge like the system inline title, with the Large Content Viewer and the header trait. | Done |
+| club channel chat (P04x 频道) | `ClubChannelMessagingView.swift` (`channelTopBar` principal, burst date divider) | ✓ (mp-club owns order) | Principal title used `cyWrapText` (unlimited lines, vertical fixedSize) inside the fixed-height nav bar, so an AX5 channel name spilled over the transcript. Now two lines (one at AX sizes), capped at xxxLarge, with the Large Content Viewer. The date divider ("Today" / date) is now one header element, so the VoiceOver headings rotor jumps by day. The pin in `test_accessibility_hardening_wave` was updated with the reason. Icon buttons were checked: list, ···, cancel reply and send are all labelled at 44 pt. | Done |
+| member 好友 filter menu | `NativeFriendDirectoryView.swift` | ✓ (mp-mine owns order) | The active filter showed only as the icon fill. The menu now carries the accessibility value "Filter on" / "已筛选" (new key `friendDirectory.filterOn`, en + zh-Hans). | Done |
+
 ## Not done (next run starts here)
+- Run 77 closed the run 76 list (chat title, channel title + date heading, friend filter value). Next: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line). Scan of other player `.principal` titles using `cyWrapText`: none left.
 - Run 76 did chat history, message detail, appeal detail (dash reads). Next: `ClubChannelMessagingView` (no dash/slash hits; check AX layout and icon buttons), `Text` inside `.frame(height: N)` containers, friend directory filter accessibility value. Chat history principal title at AX sizes shows only the avatar; check it still speaks the conversation name.
 - Run 75 finished the run 74 page list (Messaging home, club calendar, friend directory, stamp camera). Next: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then remaining area pages without a row (`MessagingHistoryView`, `MessagingMessageDetailView`, `ClubChannelMessagingView`). The friend directory filter menu icon only changes fill when a filter is on; consider an accessibility value ("Filter on") with a new catalog key.
 - Run 74 did the long-press / swipe / context-menu scan (clean) and the `minimumScaleFactor` scan (2 fixed). Fixed-width label column scan (`Text` + `.frame(width: N)`): only internal `*SectionView` audit screens hit (SevenDayLaunch, PublishTopicModeration, GrowthAndLeaderboardParity), out of scope. Next idea: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then pages in the area without a row (`MessagingHomeView`, `ClubEventCalendarView`, `NativeFriendDirectoryView`, `RoamStampCameraView`).
@@ -1157,6 +1168,7 @@ Branch up to date with `origin/design/r3-a11y` (run 75) and `origin/ui/combined-
 
 
 ## For other lanes
+- en-layout: `ClubChannelMessagingView.swift` new-message jump pill reads "1 new messages" in en (inline `copy(...)`, no plural); use a plural catalog key.
 - mp-club: `tools/check_club_event_calendar.py` fails on combined-r7 at its first check ("normal club-detail entry": `ClubDetailView.swift` no longer contains `ClubEventCalendarView(clubID: id, identity: reader.clubIdentity, governance: governance)` verbatim). Pre-existing, not caused by a11y-dt; update the entry or the check.
 - ds-consistency: `CYFactRow` (`App/DesignSystem/CYCityKit.swift:38`) combines label + `Text(verbatim: value)`, so a "—" value is read "dash" on 9 city/roam rows. Add `var spokenValue: Text? = nil` used as the value text's accessibility label (or map "—" to `PageTemplateVoiceOver.spoken`).
 - mp-publish: `PublishingModesViews.swift:131` (unconfirmed place) and `:664` (fact row value) show `Text(verbatim: x ?? "—")`, read "dash" by VoiceOver; add `.accessibilityLabel(PageTemplateVoiceOver.spoken(optional: x))` and re-pin the wizard digests (a11y-dt cannot, the slices are sha-pinned).

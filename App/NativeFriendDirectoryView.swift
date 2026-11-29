@@ -159,7 +159,10 @@ import SwiftUI
                     Label { text("d7.friendDirectory.filter") } icon: {
                         Image(systemName: filterActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
                     }
-                }.disabled(flow.busy)
+                }
+                // a11y-dt r3 run 77: only the icon fill showed an active filter; VoiceOver now hears "Filter on".
+                .accessibilityValue(filterActive ? Text(LocalizedStringKey("friendDirectory.filterOn"), tableName: "NativeFriendDirectory") : Text(verbatim: ""))
+                .disabled(flow.busy)
             }
         }
     }
