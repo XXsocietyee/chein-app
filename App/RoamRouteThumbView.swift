@@ -62,7 +62,7 @@ private struct RoamRouteThumbDot: View {
     let tint: Color
     var body: some View {
         Circle()
-            .fill(filled ? tint : Color.white)
+            .fill(filled ? AnyShapeStyle(tint) : AnyShapeStyle(.background))
             .overlay(Circle().strokeBorder(tint, lineWidth: 2))
             .frame(width: size, height: size)
             .accessibilityHidden(true)

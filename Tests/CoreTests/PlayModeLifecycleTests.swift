@@ -85,10 +85,16 @@ import FoundationNetworking
         let wire = PlayRecoveryRecordingTransport(), owner = try session()
         wire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(free()), 200)
         let value = try model(wire, ModePauseSpy(), owner); await value.load()
-        for evidence in [PlayCompletionEvidence.answer("answer"), .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02"),
+        for evidence in [PlayCompletionEvidence.answer("answer"),
                          .sensor(type: "still", payload: ["heldSec": .int(5)]), .photo(uploadedURL: "https://example.test/proof")] {
             XCTAssertThrowsError(try value.review(nodeID: 701, evidence: evidence))
         }
+        // MP fe-story-visit.js:10 normCheck: a store without visitCheck is checked in by GPS (默认到访方式), so a
+        // GCJ02 fix is store-arrival evidence in free mode (mode 2 = shopDay, index.js:4798), not an orientation GPS answer.
+        let gps = try value.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02"))
+        XCTAssertEqual(gps.gameplayMode, .freeExploration); XCTAssertNil(gps.advance)
+        value.cancelReview()
+        XCTAssertThrowsError(try value.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "WGS84")))
         let review = try value.review(nodeID: 701, evidence: .scan("store-code"))
         XCTAssertEqual(review.gameplayMode, .freeExploration); XCTAssertNil(review.advance)
         XCTAssertEqual(wire.requests.count, 1)

@@ -57,10 +57,8 @@ struct RoamLiveTopicInfo: Equatable {
                 if let info {
                     content(info)
                 } else {
-                    ProgressView {
-                        Text("roam.live.topic.loading").cyText(.meta)
-                    }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    CYSkeleton(variant: .detail, label: "roam.live.topic.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("roam.live.topic.loading")
                 }
             }

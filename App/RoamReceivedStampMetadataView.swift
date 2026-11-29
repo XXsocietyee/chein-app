@@ -153,7 +153,11 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
     private var page: some View {
         Group {
             if !isCurrent { receivedStampText("changed") }
-            else if reader.identity == nil { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.signInRequired") }
+            else if reader.identity == nil {
+                // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录), the same state as 收到的章 on the album.
+                RoamReceivedStampSignedOutState()
+                    .accessibilityIdentifier("roam.receivedMetadata.signedOut")
+            }
             else if !reader.isConfigured { CYEmptyState(systemImage: "lock", "roam.notConfigured") }
             else if scenePhase == .active {
                 if let scope, scope.isCurrent {

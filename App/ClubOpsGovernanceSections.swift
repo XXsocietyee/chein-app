@@ -72,7 +72,8 @@ struct ClubOpsBanSection: View {
         if page?.hidden != true, capability?.manageMembers != false {
         Section {
             // CLB-governance-07 (parity r2): the count carries its label, never a lone number.
-            if let text = countText { Text("clubOpsGov.count.bans \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
+            if let text = countText { Text("clubOpsGov.count.bans \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                .accessibilityLabel(Text("clubOpsGov.count.bans \(clubOpsGovSpokenCount(text))", tableName: "ClubOpsGovernance")) }
             if list.rows.isEmpty {
                 ClubOpsGovernanceCopy.text("clubOpsGov.bans.empty").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("clubOpsGov.bans.empty")
             }
@@ -108,6 +109,7 @@ struct ClubOpsGovernanceMembersSection: View {
     var document: ClubGovernanceValue? = nil
     var showsBan = true
     var memberGovernanceDenial: String? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.clubFocusMemberID) private var focusMemberID
     private var page: ClubOpsGovernancePage? {
         guard let scope, let capability else { return nil }
@@ -120,7 +122,8 @@ struct ClubOpsGovernanceMembersSection: View {
     var body: some View {
         Section {
             if let text = countText {
-                Text("clubOpsGov.count.members \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit().accessibilityIdentifier(ClubOpsGovernancePage.Accessibility.memberCount)
+                Text("clubOpsGov.count.members \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                .accessibilityLabel(Text("clubOpsGov.count.members \(clubOpsGovSpokenCount(text))", tableName: "ClubOpsGovernance")).accessibilityIdentifier(ClubOpsGovernancePage.Accessibility.memberCount)
             }
             if let memberGovernanceDenial {
                 Text(verbatim: memberGovernanceDenial)
@@ -150,7 +153,10 @@ struct ClubOpsGovernanceMembersSection: View {
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(member.id == focusMemberID ? .isSelected : [])
-                    HStack(spacing: 8) {
+                    // At accessibility sizes 封禁 / 转让 stack so the member's name is not squeezed.
+                    (dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                        : AnyLayout(HStackLayout(spacing: 8))) {
                         // CLB-governance-18: VoiceOver names the member on 封禁 / 转让.
                         if showsBan {
                             ban(member).foregroundStyle(.red)
@@ -159,7 +165,7 @@ struct ClubOpsGovernanceMembersSection: View {
                         if roster.viewerIsOwner {
                             transfer(member).accessibilityLabel(Text("club.gov.a11y.transfer \(member.nickname ?? "#\(member.id)")"))
                         }
-                    }.buttonStyle(.bordered).controlSize(.small)
+                    }.buttonStyle(.bordered).controlSize(dynamicTypeSize.isAccessibilitySize ? .regular : .small)
                 }.accessibilityIdentifier("clubOpsGov.member.\(member.id)")
             }
         } header: { ClubOpsGovernanceCopy.text("clubOpsGov.members.title") } footer: {
@@ -217,7 +223,8 @@ struct ClubOpsCaseSection: View {
         }
         Section {
             if let text = countText {
-                Text("clubOpsGov.count.cases \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit().accessibilityIdentifier(ClubOpsGovernancePage.Accessibility.caseCount)
+                Text("clubOpsGov.count.cases \(text)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                .accessibilityLabel(Text("clubOpsGov.count.cases \(clubOpsGovSpokenCount(text))", tableName: "ClubOpsGovernance")).accessibilityIdentifier(ClubOpsGovernancePage.Accessibility.caseCount)
             }
             if list.rows.isEmpty {
                 ClubOpsGovernanceCopy.text("clubOpsGov.cases.empty").font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("clubOpsGov.cases.empty")
@@ -469,4 +476,9 @@ struct ClubOpsGovernanceSuccess: View {
         default: return nil
         }
     }
+}
+
+/// VoiceOver says "Unknown" / "未知" for an unknown count instead of "dash".
+func clubOpsGovSpokenCount(_ text: String) -> Text {
+    text == "—" ? Text("growth.unknownValue") : Text(verbatim: text)
 }
