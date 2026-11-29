@@ -954,6 +954,18 @@ On `origin/mp/r3-home` (continue 93) with `origin/ui/combined-r7` merged (clean)
 
 On `origin/mp/r3-home` (continue 94) with `origin/ui/combined-r7` merged (receipt conflicts in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 15:00); sweep still build 8b103a0d8; no open k60-states `→ home` row (batch 15 hands nothing to home).
 
+## Round 3 continue (96) — K50 rows for the Home-reachable pages still without one
+
+On `origin/mp/r3-home` (continue 95) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); the k60-states `→ home` rows (#1, #9, #168, #169, #262, #452, `mapLayers.changed`) are all closed in code (the two remaining `ProgressView("homeFeed.loadingMore")` are pagination footers, F15 exempt).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| K50 `pages/activity/list/index` (`docs/mp-pages/pages/activity/list/index.md`; Home banner 和朋友报名活动) → `App/OfficialEventsBrowserView.swift`, `App/OfficialEventComponents.swift` (`OfficialReadScreen`, `OfficialEventCard`) | Section order search (hidden on 我的) → chip tabs → summary row (我发布的 / 邀约 in the toolbar, OWNER RULE 2) → 我的 sign-in / forbidden states (登录后查看我的活动 / 当前身份不能查看这些活动) → first-load skeleton → 活动列表没能打开 + 重试 → per-tab empty → 正在更新活动列表… line → cards (cover or `cover-route` fallback, title + status badge, subtitle, information-incomplete line, time · city · N 人参与 / —, 全城已点亮 N%). MP `cy-skeleton type="feed-card"` vs native `.card`: `CYSkeletonShapes` draws both variants identically, so no visible gap. | **Done** (no change). |
+| K50 `pages/activity/detail/index` | MP page is a deep-link shell (`switchTab /pages/index/index`); content is `scene-play-activity-detail` → `App/ActivityDetailView.swift`, covered in continues 5, 20, 34–37, 87–91. | **Done** (shell). |
+| K50 `pages/topic/catalog/index` | MP F14c: city collections are offline; the page only redirects old share cards and renders nothing. Native `MPReviewedPageScreen` opens the topic for a canonical `id`, else 首页. | **Done** (redirect). |
+| `subpackageMember/signup` (topic → 票夹) | Owned by mp-mine (`mp-mine-r3.md` rows 203, 423, 576–994). | Skipped (other lane). |
+| `App/HomeReturnAndCityDeltaSectionView.swift` (hard-coded zh "W19 / W20" lines) | Not mounted anywhere in `App/` (only `HomeReturnAndCityDeltaSectionViewTests`), so no player can reach it; no P1. | No change. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 95): self-play topic in the sweep build shows no price / 立即解锁, the bar reads 暂未开售 and 查看场次 still opens sessions (en + zh-Hans, AX5 stack). Owner: when self-play goes on sale it must be IAP (3.1.1), see release-readiness 14.
 - Needs a simulator pass (continue 93): `d2-home` stream card with no price shows 价格 ¥0 起 / "From ¥0" (en + zh-Hans, AX5).
