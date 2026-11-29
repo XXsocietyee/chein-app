@@ -195105,6 +195105,22 @@
         }
       }
     },
+    "playx.prefab.walk.progress": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walking animation progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "步行动画进度"
+          }
+        }
+      }
+    },
     "playx.prefab.walk.start": {
       "localizations": {
         "en": {
