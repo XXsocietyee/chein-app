@@ -171,8 +171,12 @@ import SwiftUI
             } else {
                 SessionHomeFeedView().environmentObject(session)
             }
+        case "pages/template/index" where rootTabSwitch.isAvailable:
+            // mp-nav r3: the 发布 tab root (MP switchTab). Select the 发布 tab, like 首页 / 漫游 / 我的, instead of pushing
+            // the older template browser, which differs from the tab's own root (PublishTabRootView).
+            MPTabHandoff { session.dismissNativeEntry(); rootTabSwitch(.publish) }
         case "pages/template/index", "pages/templatedetail2/templatedetail2":
-            // PC-A-2-6: the same 应用 / 发布 capabilities as the 发布 tab entry.
+            // PC-A-2-6: the same 应用 / 发布 capabilities as the 发布 tab entry (host without the tab switch).
             DiscoveryTemplateBrowserView(
                 reader: session,
                 authoringFactory: { session.templateAuthoringEditor(adopting: $0) },

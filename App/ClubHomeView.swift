@@ -300,7 +300,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         // Plain HStack, not `Label`: a List row squeezes a Label icon into its fixed icon column (Find clubs, sweep
         // 0446d1c4f), and the action under the row needs the text to start at thumbnail + `CYSpacing.md`.
         return HStack(spacing: CYSpacing.md) {
-            ClubRowThumbnail(url: imageURL, clubID: club.id)
+            ClubRowThumbnail(url: imageURL, clubID: club.id, name: club.name)
             VStack(alignment: .leading, spacing: 2) {
                 ClubName(value: club.name)
                     .font(.headline)

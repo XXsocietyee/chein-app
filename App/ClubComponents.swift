@@ -26,11 +26,29 @@ extension EnvironmentValues {
 struct ClubRowThumbnail: View {
     let url: URL?
     var clubID: Int? = nil
+    /// Club name for the monogram fallback (Contacts pattern); without it the brand mark stays.
+    var name: String? = nil
     @Environment(\.clubRowFixtureArt) private var fixtureArt
+
+    private var monogram: String? {
+        guard let first = name?.trimmingCharacters(in: .whitespacesAndNewlines).first else { return nil }
+        return String(first).uppercased()
+    }
+    /// Stable per-club tint from the name, so one club keeps its colour across screens.
+    private var tint: Color {
+        let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .mint, .cyan, .brown]
+        let sum = (name ?? "").unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+        return palette[sum % palette.count]
+    }
 
     var body: some View {
         ZStack {
-            MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            if let monogram {
+                tint.opacity(0.18)
+                Text(verbatim: monogram).font(.title2.weight(.semibold)).foregroundStyle(tint)
+            } else {
+                MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            }
             if let clubID, let art = fixtureArt[clubID] {
                 art.resizable().scaledToFill()
             } else if let url {
