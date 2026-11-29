@@ -63,7 +63,7 @@ import VisionKit
                                     .buttonStyle(.bordered)
                                     .disabled(!enabled || model.busy)
                             }
-                        }
+                        }.controlSize(.large)
                 }
                 if let bytes = capturedBytes {
                     if let image = UIImage(data: bytes) {

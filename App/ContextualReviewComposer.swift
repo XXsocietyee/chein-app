@@ -188,7 +188,7 @@ import SwiftUI
                 .buttonStyle(.bordered)
                 .disabled(!draft.isValid || busy || uploadingPhotos || owner?.canSubmit != true)
                 .accessibilityIdentifier("context.review.retry")
-        }
+        }.controlSize(.large)
     }
     private func submit(_ value: ContextualReviewDraft) async {
         guard let owner, let captured, owner.target == target, owner.writer.session == captured else { return }

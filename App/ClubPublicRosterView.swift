@@ -11,6 +11,8 @@ import SwiftUI
     let isLeaderboard: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var mode: ClubPublicRosterMode
     @State private var snapshot: ClubPublicRosterSnapshot?
     @State private var snapshotKey: ReadKey?
@@ -53,7 +55,7 @@ import SwiftUI
     var body: some View {
         Group {
             if !reader.clubIdentity.isSignedIn {
-                rosterGate(systemImage: "person.crop.circle.badge.exclamationmark", "club.signInRequired", table: nil)
+                rosterSignInGate
             } else if source?.authorization == nil {
                 rosterGate(systemImage: "lock", "club.publicRoster.unavailable", table: "ClubPublicRoster")
             } else {
@@ -83,6 +85,21 @@ import SwiftUI
         }.cyPushedChrome()
         }
         .cyDomainScreen(.player)
+    }
+    /// mp-states r3: MP club detail signed out = cy-empty no-permission · cta 登录 (`pages/club/detail/index.wxml:22-23`).
+    /// The roster is pushed while signed in; after a sign-out or account change it offered no way back (dead end).
+    private var rosterSignInGate: some View {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        return ContentUnavailableView {
+            Label("club.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
+        } actions: {
+            if let signIn {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("club.publicRoster.signIn")
+            }
+        }.controlSize(.large)
     }
     private func rosterGate(systemImage: String, _ message: LocalizedStringKey, table: String?) -> some View {
         ContentUnavailableView {

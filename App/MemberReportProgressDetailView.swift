@@ -124,7 +124,7 @@ import SwiftUI
                 } description: {
                     Text("report.error.disabled", tableName: "MemberReportProgress")
                 }
-                .accessibilityIdentifier("report.detail.unavailable")
+                .accessibilityIdentifier("report.detail.unavailable").listRowBackground(Color.clear)
             }
             // PLY-29-2: the developer boundary footer (which contradicted the appeal button) is gone.
             // R7-MEM-29-1: MP report-detail 查看我的全部举报 (wxml:48-49) opens 我的举报.
@@ -233,7 +233,7 @@ import SwiftUI
             } actions: {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("report.detail.error")
         }
     }
@@ -332,7 +332,7 @@ import SwiftUI
             } actions: {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
         }
     }
 

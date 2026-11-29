@@ -337,7 +337,8 @@ extension AppSession {
                         .accessibilityIdentifier("playerJourney.refreshing")
                 }
                 if visible.isEmpty {
-                    CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), detail: LocalizedStringKey(filter.emptyDetailKey), messageIdentifier: "playerJourney.empty", kind: .orders)
+                    // mp-states r3: MP mycanyu.wxml cy-empty is title only (暂无参与记录 / 当前筛选暂无参与记录), no invented sub line.
+                    CYEmptyState(systemImage: "tray", LocalizedStringKey(filter.emptyTitleKey), messageIdentifier: "playerJourney.empty", kind: .orders)
                         .listRowBackground(Color.clear)
                 }
                 ForEach(visible) { row in
@@ -355,7 +356,7 @@ extension AppSession {
                         }
                     }
                 }
-            } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }) }
+            } else if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, signIn: signIn) }
         }.cyGroupedSurface()
         .cyDomainScreen(.player)
         .cyPageTitle("playerJourney.participations")
@@ -489,6 +490,7 @@ private struct ParticipationCoverPlaceholder: View {
     @Environment(\.participationBundleEntryEnabled) private var bundleEntryEnabled
     @Environment(\.participationCharacterProbe) private var characterProbe
     @Environment(\.participationModifyEditor) private var modifyEditor
+    @Environment(\.dismiss) private var dismiss
     /// R7-MEM-23-1: nil until the probe answers (row hidden), then the MP `characterEntry`.
     @State private var characterEntry: Bool?
     @State private var detail: ParticipationDetail?
@@ -501,7 +503,7 @@ private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         List {
             if loading { ProgressView("playerJourney.parity.detailLoading") }
-            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }) }
+            if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }) }
             if let detail {
                 // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
                 // 我的角色卡, 定向成绩, 核销 stats, template, rules. No 参与日程 block (the date lives in the title row).
@@ -714,7 +716,7 @@ private struct ParticipationCoverPlaceholder: View {
                     }.buttonStyle(.plain).disabled(row.destination == nil)
                 }
                 if let issue { Text(LocalizedStringKey(issue)).cyText(.bodyCompact).foregroundStyle(.secondary) }
-            } else if let issue { PlayerJourneyIssue(key: issue, retry: { Task { await load() } }) }
+            } else if let issue { PlayerJourneyIssue(key: issue, retry: { Task { await load() } }, signIn: signIn) }
         }.cyGroupedSurface().navigationTitle("playerJourney.completed").navigationBarTitleDisplayMode(.inline)
         .task(id: reader.scope) { rows = nil; await load() }.refreshable { await load() }
         .onDisappear { generation = UUID() }
@@ -742,12 +744,31 @@ private struct PlayerJourneyCount: View {
 private struct PlayerJourneyLogin: View {
     var key: LocalizedStringKey = "playerJourney.login"
     let signIn: () -> Void
-    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) } }
+    /// mp-states r3 (MP cy-empty no-permission · 登录): the sign-in is the next step, so `.borderedProminent`.
+    var body: some View {
+        ContentUnavailableView { Label(key, systemImage: "lock") } actions: {
+            Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent)
+        }.controlSize(.large)
+    }
 }
+/// mp-states r3: one `ContentUnavailableView` (was a bare sentence over a plain 重试 row). An expired session offers
+/// 登录, not 重试; an unconfigured reader offers nothing (a retry cannot help); a failure keeps `.bordered` 重试.
 private struct PlayerJourneyIssue: View {
     let key: String
     let retry: () -> Void
-    var body: some View { VStack(alignment: .leading, spacing: 12) { Text(LocalizedStringKey(key)); Button("action.retry", action: retry) } }
+    var signIn: (() -> Void)? = nil
+    var body: some View {
+        if key == "playerJourney.login" {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: {
+                if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent) }
+            }.controlSize(.large)
+        } else {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: {
+                if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.bordered) }
+            }.controlSize(.large)
+            .accessibilityIdentifier("playerJourney.issue")
+        }
+    }
     static func key(_ error: Error) -> String {
         if error as? APIError == .unauthorized { return "playerJourney.login" }
         if error as? APIError == .notConfigured { return "playerJourney.notConfigured" }

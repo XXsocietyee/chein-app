@@ -24,7 +24,7 @@ struct ClubDirectoryView<Reader: ClubReading & ObservableObject>: View {
                             Label { Text("club.emptyDirectory").accessibilityIdentifier("club.directory.empty") } icon: { Image(systemName: "person.3") }
                         } description: {
                             Text("club.emptyDirectoryHint")
-                        }
+                        }.listRowBackground(Color.clear)
                     } else {
                         // P25: the viewer's own clubs are navigation (chevron rows), every other club is a decision
                         // (one trailing bordered Join); the two never share a row style. Server order is kept inside each.
@@ -103,7 +103,7 @@ struct ClubOwnedView<Reader: ClubReading & ObservableObject>: View {
                             Label { Text("club.emptyOwned").accessibilityIdentifier("club.owned.empty") } icon: { Image(systemName: "person.3") }
                         } description: {
                             Text("club.emptyOwnedHint")
-                        }
+                        }.listRowBackground(Color.clear)
                     } else {
                         ForEach(rows, id: \.id) { club in
                             ClubDirectoryCard(club: club, style: .yours, viewerIsMerchant: false,
@@ -146,8 +146,10 @@ private struct ClubDirectoryCard: View {
 
     var body: some View {
         let action = club.cardAction(viewerIsMerchant: viewerIsMerchant)
-        // AX sizes: the fixed-width Join / Apply button would squeeze the name to a sliver, so it moves under the row.
-        let stacked = typeSize.isAccessibilitySize
+        // Sweep beb1e5567 en-d4-directory: a trailing Join / Apply pill took a fixed width and wrapped the meta and tag
+        // lines one word per line. Discover rows put the action under the text (P45 / P38), so the text column takes
+        // the full width; "yours" rows keep the trailing chevron.
+        let stacked = style == .discover
         let layout = stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
             : AnyLayout(HStackLayout(spacing: CYSpacing.md))
@@ -187,31 +189,36 @@ private struct ClubDirectoryCard: View {
             .foregroundStyle(.primary)
             .accessibilityIdentifier(identifier)
             if style == .discover {
-                if !stacked {
-                    Spacer(minLength: 0)
-                }
-                switch action {
-                case .join:
-                    Button(action: onOpen) {
-                        Label("club.action.join", systemImage: "plus")
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .fixedSize()
-                    .accessibilityIdentifier(identifier + ".join")
-                case .apply:
-                    Button("club.action.apply", action: onOpen)
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
-                        .fixedSize()
-                        .accessibilityIdentifier(identifier + ".join")
-                case .pending:
-                    Label("club.membership.pending", systemImage: "clock")
-                        .font(.subheadline).foregroundStyle(CYColor.warningText)
-                case .joined, .owner, .none:
-                    EmptyView()
-                }
+                actionView(action)
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : Self.textInset)
             }
+        }
+    }
+
+    /// Thumbnail (48 pt) plus the row spacing: the action lines up with the club name above it.
+    private static let textInset: CGFloat = 48 + CYSpacing.md
+
+    @ViewBuilder private func actionView(_ action: CYClubCardAction) -> some View {
+        switch action {
+        case .join:
+            Button(action: onOpen) {
+                Label("club.action.join", systemImage: "plus")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize()
+            .accessibilityIdentifier(identifier + ".join")
+        case .apply:
+            Button("club.action.apply", action: onOpen)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .fixedSize()
+                .accessibilityIdentifier(identifier + ".join")
+        case .pending:
+            Label("club.membership.pending", systemImage: "clock")
+                .font(.subheadline).foregroundStyle(CYColor.warningText)
+        case .joined, .owner, .none:
+            EmptyView()
         }
     }
 

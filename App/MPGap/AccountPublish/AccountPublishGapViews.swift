@@ -229,7 +229,7 @@ public struct TeamDetailGapApplicantsSection: View {
                     Button("重试", action: onRetry)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("team.applicants.retry")
-                }
+                }.controlSize(.large)
             case .ready(let items):
                 // Native r2: one list row per applicant (no card, no drawn dividers).
                 if items.isEmpty {

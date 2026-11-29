@@ -752,7 +752,7 @@ enum ProjectEditLook {
                     Button("重试") { Task { await read.load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activityPublish.organizer.retry")
-                }
+                }.controlSize(.large)
                 .disabled(read.loading)
             }
         }
@@ -838,11 +838,11 @@ enum ProjectEditLook {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.identityPicker.loading")
             case .signedOut:
-                ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle")
+                ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle").listRowBackground(Color.clear)
             case .denied:
                 ContentUnavailableView {
                     Label { Text(verbatim: SettingsAccountProfileClient.deniedCopy) } icon: { Image(systemName: "lock") }
-                }
+                }.listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {
                     Label("fixr8.settings.identityPicker.failed", systemImage: "exclamationmark.triangle")
@@ -850,13 +850,13 @@ enum ProjectEditLook {
                     Button("重试") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("settings.identityPicker.retry")
-                }
+                }.controlSize(.large).listRowBackground(Color.clear)
             case .ready:
                 if let profile, SettingsIdentityApplications.isOffered(toRole: profile.role, isClubLeader: profile.isClubLeader) {
                     SettingsIdentityApplicationEntries(session: session, profile: profile)
                         .environment(\.settingsTileTint, SettingsTint.orange)
                 } else {
-                    ContentUnavailableView("fixr8.settings.identityPicker.none", systemImage: "checkmark.seal")
+                    ContentUnavailableView("fixr8.settings.identityPicker.none", systemImage: "checkmark.seal").listRowBackground(Color.clear)
                 }
             }
         }

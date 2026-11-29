@@ -21,8 +21,8 @@ import SwiftUI
                     Label("context.route.failed", systemImage: "map")
                 } actions: {
                     Button("action.retry") { Task { await load(reset: true) } }.buttonStyle(.bordered)
-                }
-                .accessibilityIdentifier("context.route.failed")
+                }.controlSize(.large)
+                .accessibilityIdentifier("context.route.failed").listRowBackground(Color.clear)
             } else if failed { Button("action.retry") { Task { await load(reset: false) } } }
             if !busy, !failed, loadedScope != nil, rows.rows.isEmpty {
                 ContentUnavailableView {
@@ -30,7 +30,7 @@ import SwiftUI
                 } description: {
                     Text("context.route.empty.hint")
                 }
-                .accessibilityIdentifier("context.route.empty")
+                .accessibilityIdentifier("context.route.empty").listRowBackground(Color.clear)
             }
             ForEach(rows.rows) { row in
                 Button {

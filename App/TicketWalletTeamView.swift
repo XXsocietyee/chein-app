@@ -175,7 +175,7 @@ struct TicketWalletTeamContext: Hashable {
     var body: some View {
         let offeredPresentation = model.presentation
         List {
-            if !model.ownerIsCurrent { ContentUnavailableView("ticketTeam.changed", systemImage: "lock") }
+            if !model.ownerIsCurrent { ContentUnavailableView("ticketTeam.changed", systemImage: "lock").listRowBackground(Color.clear) }
             else {
                 if let issue = model.issue {
                     // MP pages/team/detail cy-state-shell: title 队伍暂时不可用 · sub reason · 重新加载 (one system state).
@@ -188,14 +188,14 @@ struct TicketWalletTeamContext: Hashable {
                             .buttonStyle(.bordered)
                             .disabled(offeredPresentation == nil)
                             .accessibilityIdentifier("ticketTeam.retry")
-                    }
-                    .accessibilityIdentifier("ticketTeam.issue")
+                    }.controlSize(.large)
+                    .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
                 }
                 if model.loading {
                     ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity)
                 }
                 if model.loaded && model.rows.isEmpty && model.issue == nil {
-                    ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint"))
+                    ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint")).listRowBackground(Color.clear)
                 }
                 if !model.rows.isEmpty {
                     Section("ticketTeam.choose") {

@@ -86,10 +86,12 @@ public enum HomeIndexParityPresentation {
 
         /// The one action label inside the hero card (sweep 11-28 15:50, P34). The MP title is the action
         /// (`home-action-banner.js` "横幅标题就是动作"); this short verb makes the card read as tappable.
+        /// mp-states (sweep 11-29 00:30): the MP shows 和朋友报名活动 to every viewer and it opens the activity list, so the
+        /// en verb names that destination; "Sign up" read as an account sign-up prompt to a signed-in player.
         public func actionTitle(locale: Locale) -> String {
             let english = HomeIndexParityPresentation.isEnglish(locale)
             switch id {
-            case "activity_list": return english ? "Sign up" : "去报名"
+            case "activity_list": return english ? "Find events" : "去报名"
             case "club_apply", "merchant_apply": return english ? "Apply" : "去申请"
             case "mini_games": return english ? "Play" : "去玩"
             default: return english ? "Open" : "查看"

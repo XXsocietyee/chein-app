@@ -166,7 +166,7 @@ import SwiftUI
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("roam.experience.album.signIn")
                     }
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("roam.experience.error")
             case .retryWholePage:
                 ContentUnavailableView {
@@ -175,7 +175,7 @@ import SwiftUI
                 } actions: {
                     Button("action.retry", action: read).buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.experience.retry")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("roam.experience.error")
             case .retryContinuation:
                 EmptyView() // below the stamps
@@ -194,7 +194,7 @@ import SwiftUI
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("roam.experience.album.openCamera")
                 }
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("roam.experience.album.empty")
         }
         grid

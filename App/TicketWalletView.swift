@@ -63,7 +63,7 @@ import SwiftUI
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("ticketWallet.empty.explore")
                             }
-                        }
+                        }.controlSize(.large).listRowBackground(Color.clear)
                     }
                     // R9-MEM-NIT-1: the MP signup wallet has no filter (signup/index.wxml), so every ticket shows.
                     let shown = snapshot.tickets

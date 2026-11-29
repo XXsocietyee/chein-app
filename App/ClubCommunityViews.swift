@@ -406,7 +406,7 @@ struct ClubCommunityFeedView: View {
                         Button("action.retry") { Task { await model.load(operation) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.community.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("club.community.notice")
                 }
             } else if let notice = model.notice { Section { communityNotice(notice, identifier: "club.community.notice") } }
@@ -433,16 +433,16 @@ struct ClubCommunityFeedView: View {
                     // Cross-club feed (发现 · 帖文): mini-program cy-empty shows one title, 还没有帖文.
                     ContentUnavailableView(LocalizedStringKey(ClubTabPresentation.feedEmptyKeys(clubCount: snapshot.clubCount).title),
                                            systemImage: "text.bubble")
-                        .accessibilityIdentifier("clubTab.feed.emptyHint")
+                        .accessibilityIdentifier("clubTab.feed.emptyHint").listRowBackground(Color.clear)
                 } else if snapshot.clubCount == 0 {
-                    ContentUnavailableView("club.community.joinFirst", systemImage: "person.3")
+                    ContentUnavailableView("club.community.joinFirst", systemImage: "person.3").listRowBackground(Color.clear)
                 } else if snapshot.posts.isEmpty {
                     // CLB-detail-15 (parity r2): MP 暂无帖文, with 入会后可发布 for viewers who cannot post yet.
                     ContentUnavailableView {
                         Label("club.community.empty", systemImage: "text.bubble")
                     } description: {
                         if clubID != nil && !canCompose { Text("club.community.emptyJoinHint") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 ForEach(snapshot.feedItems) { item in
                     Section {
@@ -564,7 +564,7 @@ struct ClubCommunityFeedView: View {
                 Button("club.signIn", action: guestSignIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("club.community.signIn")
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("club.community.signedOut")
         }
     }
@@ -1468,7 +1468,7 @@ struct ClubCommunityHistoryView: View {
                 }
             }
             if model.snapshot?.history.isEmpty == true {
-                ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath")
+                ContentUnavailableView("club.community.noHistory", systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
             }
             ForEach(model.snapshot?.history ?? []) { revision in
                 Section {

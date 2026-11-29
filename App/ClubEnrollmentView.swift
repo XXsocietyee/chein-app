@@ -116,7 +116,7 @@ extension EnvironmentValues {
                 if reader.teams.isEmpty {
                     ContentUnavailableView {
                         Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 ForEach(reader.teams) { team in
                     Section {
@@ -297,7 +297,7 @@ extension EnvironmentValues {
                     .buttonStyle(.bordered)
                     .disabled(reader.loading)
                     .accessibilityIdentifier("club.enroll.loadRetry")
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("club.enroll.loadFailed")
         } else {
             Section {
@@ -361,7 +361,7 @@ extension EnvironmentValues {
                     .buttonStyle(.bordered)
                     .disabled(reader.detailLoading.contains(team.id))
                     .accessibilityIdentifier("club.enroll.retry.\(team.id)")
-            }
+            }.controlSize(.large)
         } else if let issue = reader.detailFailures[team.id] {
             if reader.rosters[team.id] != nil {
                 Text("club.enroll.stale").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

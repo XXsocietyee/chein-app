@@ -23,7 +23,8 @@ class ParticipationParityChecks(unittest.TestCase):
         self.assertNotIn('.pickerStyle(.menu)', history)
         self.assertIn('rows.filter { filter.matches($0) }', history)
         self.assertIn('LocalizedStringKey(filter.emptyTitleKey)', history)
-        self.assertIn('LocalizedStringKey(filter.emptyDetailKey)', history)
+        # mp-states r3: MP mycanyu.wxml cy-empty is title only; the invented sub line was removed on purpose.
+        self.assertNotIn('LocalizedStringKey(filter.emptyDetailKey)', history)
 
     def test_refresh_snapshot_is_silent_but_unauthorized_still_clears(self):
         history = self.journey.split('@MainActor struct ParticipationHistoryView: View {', 1)[1].split('private struct ParticipationRow: View {', 1)[0]
@@ -94,7 +95,8 @@ class ParticipationParityChecks(unittest.TestCase):
     def test_fragment_bilingual_and_merged(self):
         fragment = json.loads(read('Resources/W204ParticipationLocalizations.fragment.json'))['strings']
         catalog = json.loads(read('Resources/Localizable.xcstrings'))['strings']
-        self.assertEqual(len(fragment), 22)
+        # mp-mine B K50 mycanyuinfo: +3 countdown (hours / 活动) and +2 链接已失效 · 返回 keys.
+        self.assertEqual(len(fragment), 27)
         for key, entry in fragment.items():
             self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'})
             self.assertEqual(catalog.get(key), entry, key)
@@ -109,7 +111,8 @@ class ParticipationParityChecks(unittest.TestCase):
 
     def test_core_tests_present(self):
         tests = read('Tests/CoreTests/ParticipationParityTests.swift')
-        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 9)
+        # mp-mine B K50 mycanyuinfo: +1 gone-record (403 / 404) test.
+        self.assertEqual(len(re.findall(r'func test\w+\(', tests)), 10)
 
 
 if __name__ == '__main__':

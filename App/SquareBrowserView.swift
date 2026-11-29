@@ -72,7 +72,7 @@ import SwiftUI
                         Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("square.retry")
-                    }
+                    }.controlSize(.large).listRowBackground(Color.clear)
                 }
                 else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
                 else if loadedKey != key { loadingRow }
@@ -208,7 +208,7 @@ import SwiftUI
             if let message { Text(verbatim: message) }
         } actions: {
             if let retry { Button("square.retry", action: retry).buttonStyle(.bordered).accessibilityIdentifier("square.retry") }
-        }
+        }.controlSize(.large)
     }
 
     private func feedEmpty(_ title: LocalizedStringKey, detail: LocalizedStringKey? = nil, systemImage: String, messageIdentifier: String) -> some View {

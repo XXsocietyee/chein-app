@@ -442,7 +442,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("compliance.error.retry")
             }
-        }
+        }.controlSize(.large)
     }
     private var marketingIssueTitle: String {
         model.state.marketingLoaded
@@ -461,7 +461,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("compliance.error.retry")
             }
-        }
+        }.controlSize(.large)
     }
     private func retryMarketingRead() {
         guard scenePhase == .active, let intent = model.marketingRead() else { return }

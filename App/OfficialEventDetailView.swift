@@ -164,7 +164,7 @@ enum OfficialDetailID {
                     Button { dismiss() } label: { Text("official.detailParity.unavailable.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(OfficialDetailID.backToList)
-                }
+                }.controlSize(.large)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {

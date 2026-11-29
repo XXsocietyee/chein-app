@@ -282,13 +282,13 @@ import SwiftUI
             }
             if let issue = model.issue { Section { PlayExperienceIssueView(issue: issue) } }
             if !model.available {
-                ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled"))
+                ContentUnavailableView("playx.disabled.title", systemImage: "nosign", description: Text("playx.disabled")).listRowBackground(Color.clear)
             }
             if let snapshot {
                 if snapshot.availability == .registrationRequired {
                     Section { Label("playFree.registrationRequired", systemImage: "ticket") }
                 } else if stores.isEmpty {
-                    ContentUnavailableView("playFree.stores.empty", systemImage: "storefront")
+                    ContentUnavailableView("playFree.stores.empty", systemImage: "storefront").listRowBackground(Color.clear)
                 } else {
                     nextStopSection(snapshot)
                     progressSection(snapshot)

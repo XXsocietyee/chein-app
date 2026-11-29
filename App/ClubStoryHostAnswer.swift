@@ -73,7 +73,7 @@ struct ClubStoryHostAnswerSheetContent: View {
                     Button("action.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.hostAnswer.retry")
-                }
+                }.controlSize(.large).listRowBackground(Color.clear)
             case .loaded(let answer):
                 ClubNodeAnswerContent(value: .object([
                     "question": answer.question.map(ClubGovernanceValue.string) ?? .null,

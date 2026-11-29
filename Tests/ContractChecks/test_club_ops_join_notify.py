@@ -64,7 +64,7 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
         self.assertEqual(self.zh(s, 'clubOpsJoin.retry'), '重新加载')
         self.assertEqual(self.zh(s, 'clubOpsJoin.stale'), '入会申请暂未更新')
         self.assertEqual(self.zh(s, 'clubOpsJoin.retryStale'), '重试更新')
-        self.assertEqual(self.zh(s, 'clubOpsNotify.denied.title'), '你没有发通知的权限')
+        self.assertEqual(self.zh(s, 'clubOpsNotify.denied.title'), '当前身份不能发通知')
         self.assertEqual(self.zh(s, 'clubOpsNotify.denied.body'), '发俱乐部通知需要「通知成员」权限,可以请主理人给你委派。')
         self.assertEqual(self.zh(s, 'clubOpsNotify.failed'), '通知工具暂时不可用')
         self.assertEqual(self.zh(self.event, 'clubOpsEvent.series.conflict'), '系列已被更新，正在刷新')

@@ -2160,6 +2160,50 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Roam finish / check-in times in the app language (twin run 59).
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 
+## Continue run 61 (2026-11-29, merged combined-r7)
+
+Merge clean. New sweep build beb1e5567 (00:14Z) includes run 58: **profile medal art verified** — `mp-mine/en-e4-self-medals.jpg`
+and `zh-Hans-e4-self-medals.jpg` draw both earned medals with the same navy-star `ObjectBadgeTileArtwork` tile as the
+badge wall and Me records (run 58 row closed). Runs 59 / 60 (dates, `Lv.`) are not in this build yet. No coordinator
+row for this lane in the 00:30 sweep (mp-club, mp-states). Run 60 Not done rows otherwise still blocked.
+
+### Batch 1 — one size for a state's action (`ContentUnavailableView` actions = `.controlSize(.large)`)
+
+Seen in `mp-states/sheet-en.jpg` (beb1e5567): on one sheet the state actions came in three sizes. "Search again"
+(`d2-search-empty`), "Back to map" (`r3-roam-routes-empty`), "See activities" (`d2-home-empty`) and "Retry"
+(`d2-home-failed` 编辑精选) were mini pills, while "Retry" / "Sign in" on `e4-tickets-error`, `e4-tickets-guest` and
+`d4-badges-error` were large. Cause: the shared kit (`CYStateActionButton`, `CYEmptyState`, `TicketWalletIssueView`)
+sets `.controlSize(.large)`; ~230 page-level `ContentUnavailableView`s left the default, which a List row renders as
+the small capsule, and four set `.regular` explicitly.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| 233 page-level `ContentUnavailableView`s with a control in `actions:`, 157 player files (empty / error / offline / signed-out states across home, search, roam, club, mine, activity, journey, publish) · B/C | `.controlSize(.large)` on the state view itself (one modifier after its closing brace), so every action in it takes the kit size; prominence (`.borderedProminent` primary / `.bordered` retry) unchanged |
+| 首页 feed empty "See activities" + feed failed/offline "Retry" → `HomeFeedView.swift:261,476` · B | explicit `.controlSize(.regular)` removed (state size applies). The 15:50 sweep asked for "prominent at normal size" against a *small* pill; large is the kit's state size, prominence kept |
+| topic 路线配置中 / story empty "Browse other themes" → `TopicXcxSections.swift:628,870` · B | explicit `.regular` removed |
+
+MP sections / copy keys / identifiers / actions unchanged; size only.
+
+New checker kind **state action size**: a `ContentUnavailableView` (trailing `actions:` closure or `actions:` argument)
+whose actions hold a control and that is not `.controlSize(.large)` on the view (within its modifier chain), on an
+action, or through `CYStateActionButton`; or any action set to `.regular` / `.small` / `.mini`. Baseline 0, nothing
+allowed. Self-test: the pre-fix App tree fails in all 157 files.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (state action size 0, manual paging 18, 187 allowed), `contract_ratchet --check` 46
+failing, baseline 46, **new 0** after three byte-hash re-pins with a one-line reason each (only the added
+`.controlSize(.large)` changed the span): `test_activity_publishing_wizard` SUFFIX_SHA, `test_club_leaderboard_member_navigation`
+customers span, `test_global_search_category_recovery` CURRENT_VIEW_SHA256.
+
+### Not done (next run)
+- Simulator look at the next sweep: state actions at one size on `mp-states` (d2-search-empty, r3-roam-routes-empty,
+  d2-home-empty, d2-home-failed); runs 59 / 60 dates and `Lv.` on Me / profile.
+- Open for the coordinator (run 46 row, still unanswered): Retry prominence — `.bordered` (kit, ~all states) vs
+  `.borderedProminent` (首页 offline only). Size is now one; prominence still two.
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.
@@ -2197,3 +2241,82 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Continue run 4 (8576daddc, merged combined-r7 f043090ce): `generate_project` PASS, `check_scaffold` PASS (includes design
   consistency: 0 debt, 64 allowed, text on art 0), `check_a11y_lint` PASS (0 new), `contract_ratchet --check` 52 failing,
   baseline 52, **new 0**.
+
+## Continue run 62 (2026-11-29, merged combined-r7 d499645d6)
+
+Merge clean. Sweep build 7261f0bc4 (00:44Z) includes runs 59 / 60: **`Lv.3 City explorer`** on `mp-mine/en-d2-me.jpg`
+(one level string, run 60 row closed). Run 61 (state action size) is not in this build yet. No coordinator row for this
+lane in the 00:55 sweep (mp-home, mp-roam; the sticker date row is mp-roam's).
+
+### Batch 1 — official route icons in the brand colour, one pending hue on the invite review
+
+Seen in `mp-roam/sheet-en.jpg` (7261f0bc4, `r3-roam-routes`): the Official routes list drew each route glyph in raw
+system green, a second accent next to the blue brand. The folder (`NativeR2/MapHome`) is a map surface and exempt from
+`accent hue` / `semantic hue`, but this page is a plain list.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| `subpackageRoam/official-routes` `.orl-card` (no cover) → `RoamMapHomeRoutes.swift:68` · B | route glyph `.green` → `CYColor.brand` |
+| `subpackageRoam/official-route` `.orr-node__no` (MP: `color: var(--cy-color-brand)`) → `RoamMapHomeRoutes.swift:199` · B | numbered stop circle `.green` → `CYColor.brand` (MP colour) |
+| member invite rewards "partial" note → `ProfileInviteRewardReviewSection.swift:40` · C | pending `hourglass` raw `.orange` → `CYColor.warningText` (file is exempt only by its `*Reward*` name; it is a profile list) |
+
+MP sections / copy / identifiers unchanged; colour only.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS,
+`contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- Simulator look at the next sweep: Official routes glyphs in brand blue (`r3-roam-routes`); run 61 state actions at
+  one size on `mp-states`.
+- Open for the coordinator (run 46 row, still unanswered): Retry prominence — `.bordered` (kit) vs
+  `.borderedProminent` (首页 offline only).
+- Checker gap: `effect_surface` exempts whole folders / `*Reward*` names, so plain list pages inside them (official
+  routes list, invite review) escape `accent hue` / `warning hue`. Narrow it per view once a Swift build can confirm.
+- manual paging debt (18): tests-first sites only; leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner.
+
+## Continue run 63 (2026-11-29, merged combined-r7 b787844f1 and the twin run 62)
+
+Merge clean (fast-forward of the lane's run 61, now in combined-r7). Sweep is build 7261f0bc4 (00:44Z), which does
+not yet include run 61 (state action size), so that look waits for the next sweep. No coordinator row for this lane in
+the 00:55 sweep (mp-home, mp-roam). Run 61 Not done rows otherwise still blocked (manual paging needs Swift; switch
+colour and Retry prominence wait on the coordinator / owner).
+
+### Batch 1 — one look for a page-level state (no white row card)
+
+Seen in `mp-states/sheet-en.jpg` (7261f0bc4): on one sheet the page-level states came in two looks. "Your badges
+didn't load" (`d4-badges-error`), "Sign in to view messages" (`d2-inbox-signed-out`) and "No posts yet" (profile) sit
+on the page, as Apple's own empty states do; "Couldn't open your ticket wallet" (`e4-tickets-error`), "Sign in to see
+your tickets" (`e4-tickets-guest`) and "No official routes yet" (`r3-roam-routes-empty`) sit in a white inset-grouped
+row card. Cause: a `ContentUnavailableView` that is a direct row of a `List` / `Form` gets the row card; 170 of them
+across 90 player files had no `.listRowBackground`, while the plain look came from loader wrappers and 20 rows that
+already clear the background.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| 170 page-level `ContentUnavailableView`s that are a direct `List` / `Form` row (not inside a `Section`, `ForEach`, stack or overlay), 90 player files (wallet, routes, club directory / members / ops, square, channels, publishing, passes, favourites, coupons, team, free explore, city orienteering lobby …) · B/C | `.listRowBackground(Color.clear)` appended to the state's modifier chain: the state is drawn on the grouped page like badges / messages / profile |
+| 票夹 / 票详情 / 漫游章节 failure and signed-out → `TicketWalletIssueView` (`App/TicketWalletModel.swift`, used by `TicketWalletView`, `TicketWalletDetailView`, `RoamEnrolledChaptersView`) · B | `.listRowBackground(Color.clear)` inside the shared state view (all three call sites are direct List rows) |
+
+States inside a `Section` (section-level: "No members yet" under a header, search "Nothing found" under the filters)
+keep the row card. MP sections / copy keys / identifiers / actions unchanged; background only.
+
+New checker kind **state card**: a `ContentUnavailableView` whose innermost container is `List` / `Form` with no
+`Section` / `ForEach` / stack / overlay in between and no `.listRowBackground` in its modifier chain. Baseline 0,
+nothing allowed. Self-test: the pre-fix App tree fails in all 90 files (e.g. `TicketWalletView` 1,
+`RoamMapHomeRoutes` 4).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (state card 0, state action size 0, manual paging 18, 187 allowed), `contract_ratchet --check`
+46 failing, baseline 46, **new 0** after two byte-hash re-pins with a one-line reason each (only the added
+`.listRowBackground(Color.clear)` changed the span): `test_activity_publishing_wizard` SUFFIX_SHA,
+`test_club_leaderboard_member_navigation` customers span.
+
+### Not done (next run)
+- Simulator look at the next sweep: page states without the card on `mp-states` (e4-tickets-error, e4-tickets-guest,
+  r3-roam-routes-empty) and run 61 state action size (d2-search-empty, d2-home-empty, d2-home-failed).
+- Loading rows: `ProgressView` as a direct List row still draws a white card (ticket wallet loading, `TicketWalletView.swift:45`);
+  same rule as states once the sweep confirms batch 1 reads right.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.

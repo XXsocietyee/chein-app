@@ -56,7 +56,7 @@ struct SearchMapAllResultsSheet: View {
                         Text("searchMap.w208.sheet.refreshingNodes").font(.subheadline).foregroundStyle(.secondary)
                     }
                     if loading {
-                        ProgressView("search.r3.loading.map").frame(maxWidth: .infinity).padding(.vertical)
+                        SearchMapResultsSkeleton()
                     } else if failed && rows.isEmpty {
                         ContentUnavailableView {
                             Label("searchMap.w208.sheet.failed", systemImage: "exclamationmark.triangle")
@@ -64,7 +64,7 @@ struct SearchMapAllResultsSheet: View {
                             Text("searchMap.w208.sheet.failed.detail")
                         } actions: {
                             Button("searchMap.retry", action: retry).buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                         .accessibilityIdentifier("searchMap.w208.sheet.failed")
                     } else if rows.isEmpty {
                         ContentUnavailableView {
@@ -134,6 +134,35 @@ struct SearchMapAllResultsSheet: View {
                 }
             }
         }
+    }
+}
+
+/// P42: the 全部结果 sheet's first load draws the result cards' own shape (cover, name, kind, place, time),
+/// redacted, no shimmer (Reduce Motion safe), not hittable. VoiceOver reads the P10 loading words once.
+struct SearchMapResultsSkeleton: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 260 : 180)
+                    Text(verbatim: "Placeholder activity name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder kind and place")
+                        .font(.subheadline)
+                    Text(verbatim: "Placeholder start time")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("search.r3.loading.map"))
+        .accessibilityIdentifier("searchMap.w208.sheet.loading")
     }
 }
 

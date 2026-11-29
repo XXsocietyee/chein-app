@@ -69,6 +69,29 @@ struct MessagingIssueView: View {
     }
 }
 
+/// MP im/list index.wxml:25-26 `cy-inline-error kind="network"` + 重试: under the tabs, above every row, while the
+/// earlier rows stay on screen.
+struct MessagingRefreshKeptNotice: View {
+    let identifier: String
+    let retry: () -> Void
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Label("im.list.refreshKeptFailed", systemImage: "wifi.exclamationmark")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button("messaging.retry", action: retry)
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityIdentifier(identifier + ".retry")
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 struct MessagingEmptyView: View {
     let title: LocalizedStringKey
     let hint: LocalizedStringKey
@@ -109,6 +132,10 @@ struct MessagingReadScreenToken: Equatable {
     /// Bumps when a server snapshot is published so the visible rows are recreated,
     /// not patched in place. A same-input reread still has to reappear.
     @Published private(set) var snapshotToken: UInt64 = 0
+    /// MP im/list index.js:172-174 `refreshError`: a pull-to-refresh that fails (not sign-in / access) keeps the
+    /// loaded rows and says 没刷新成功，显示的是之前的消息 above them.
+    @Published private(set) var refreshIssue: MessagingLoadIssue?
+    private var keptRefresh: MessagingReadScreenToken?
     private(set) var input: MessagingReadScreenInput?
     private var reader: (any MessagingReading)?
     private var queued: MessagingReadScreenToken?
@@ -148,6 +175,19 @@ struct MessagingReadScreenToken: Equatable {
         clearSnapshot(); isLoading = true
         return token
     }
+    /// MP im/list index.js:111-112 `preserveConfirmed`: a pull-to-refresh of the same loaded input keeps the rows on
+    /// screen (正在刷新消息) instead of clearing them; anything else is an ordinary `prepareRefresh`.
+    func preparePullRefresh(appearance expected: UUID?, input expectedInput: MessagingReadScreenInput) -> MessagingReadScreenToken? {
+        guard value != nil, loadedInput == expectedInput, issue == nil, !isLoading else {
+            return prepareRefresh(appearance: expected, input: expectedInput)
+        }
+        guard let expected, appearance == expected, input == expectedInput,
+              matchesLiveReader(expectedInput) else { return nil }
+        let token = MessagingReadScreenToken(id: UUID(), appearance: expected, input: expectedInput)
+        queued = token; currentRequest = token; keptRefresh = token
+        refreshIssue = nil
+        return token
+    }
     func perform(_ token: MessagingReadScreenToken, load: () async throws -> Value) async {
         guard queued == token, hasCurrentBinding(token) else { return }
         queued = nil
@@ -162,6 +202,7 @@ struct MessagingReadScreenToken: Equatable {
             guard isCurrent(token) else { return }
             if Task.isCancelled { finishFailure(CancellationError(), token: token); return }
             value = result; loadedInput = token.input; issue = nil; isLoading = false
+            refreshIssue = nil; keptRefresh = nil
             snapshotToken &+= 1
             currentRequest = nil
         } catch { finishFailure(error, token: token) }
@@ -178,11 +219,12 @@ struct MessagingReadScreenToken: Equatable {
         return true
     }
     func disappear() {
-        appearance = nil; queued = nil; currentRequest = nil; isLoading = false
+        appearance = nil; queued = nil; currentRequest = nil; isLoading = false; keptRefresh = nil
         // Completed data remains scoped to loadedInput for Back navigation only.
     }
     private func clearSnapshot() {
         value = nil; loadedInput = nil; issue = nil; isLoading = false
+        refreshIssue = nil; keptRefresh = nil
     }
     private func matchesLiveReader(_ expected: MessagingReadScreenInput) -> Bool {
         guard let reader else { return false }
@@ -197,7 +239,14 @@ struct MessagingReadScreenToken: Equatable {
     }
     private func finishFailure(_ error: Error, token: MessagingReadScreenToken) {
         guard isCurrent(token) else { return }
-        value = nil; loadedInput = nil; issue = MessagingLoadIssue(error); isLoading = false
+        let failure = MessagingLoadIssue(error)
+        // MP im/list _setConversationError: sign-in / access failures still clear the list; others keep it.
+        if keptRefresh == token, value != nil, loadedInput == token.input, !failure.isTerminal {
+            keptRefresh = nil; currentRequest = nil
+            if !(error is CancellationError) { refreshIssue = failure }
+            return
+        }
+        value = nil; loadedInput = nil; issue = failure; isLoading = false
         currentRequest = nil
     }
 }
@@ -234,7 +283,7 @@ struct MessagingReadScreen<Value, Content: View>: View {
         }
         .privacySensitive()
         .refreshable {
-            guard let token = model.prepareRefresh(appearance: appearance, input: input) else { return }
+            guard let token = model.preparePullRefresh(appearance: appearance, input: input) else { return }
             await model.perform(token, load: load)
         }
         .onAppear { queue(model.appear(reader: reader, refreshRevision: refreshRevision)) }
@@ -268,7 +317,14 @@ struct MessagingReadScreen<Value, Content: View>: View {
                     queue(model.prepareRefresh(appearance: appearance, input: input))
                 }
             } else if let value = model.value, model.loadedInput == input {
-                content(value).id(model.snapshotToken)
+                VStack(spacing: 0) {
+                    if model.refreshIssue != nil {
+                        MessagingRefreshKeptNotice(identifier: accessibilityPrefix + ".refreshError") {
+                            queue(model.preparePullRefresh(appearance: appearance, input: input))
+                        }
+                    }
+                    content(value).id(model.snapshotToken)
+                }
             } else {
                 Color.clear
             }

@@ -27,7 +27,7 @@ import SwiftUI
                 } actions: {
                     Button("action.reload") { model.perform { await $0.refresh() } }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
         }
         .disabled(model.working)
@@ -91,7 +91,7 @@ import SwiftUI
                 } actions: {
                     Button { model.perform { await $0.refresh() } } label: { Text("retry", tableName: "ClubBadge") }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             case .loading:
                 EmptyView()
             case .empty, .ready:
@@ -290,9 +290,18 @@ import SwiftUI
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         case .unknown:
-            Text("unknown", tableName: "ClubBadge")
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                // mp-club K50 (MP badges wxml:54): an unconfirmed create is titled 创建结果未确认.
+                if lastWasCreate {
+                    Text("clubR8b.badges.createUnknownTitle")
+                        .font(.headline)
+                }
+                Text("unknown", tableName: "ClubBadge")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
             Button { model.perform { await $0.refresh() } } label: { Text("recover", tableName: "ClubBadge") }
         case .needsReview where lastWasCreate:
             // MP badges js:264,282: 勋章没有创建成功, or the server's own sentence when it gave one.

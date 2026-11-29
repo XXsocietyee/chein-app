@@ -41,7 +41,7 @@ import SwiftUI
                     Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("nativeR2.city.hint.openStop")
-                }
+                }.controlSize(.large)
             }
         }
         .presentationDetents([.medium, .large])

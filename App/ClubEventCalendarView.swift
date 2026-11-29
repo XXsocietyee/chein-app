@@ -101,8 +101,8 @@ import SwiftUI
                     Button { refresh() } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .disabled(model.loading)
-                }
-                .accessibilityIdentifier("club.calendar.error")
+                }.controlSize(.large)
+                .accessibilityIdentifier("club.calendar.error").listRowBackground(Color.clear)
             }
             if let snapshot = accepted {
                 if calendarMode { calendar(snapshot) }

@@ -240,6 +240,9 @@ private struct PassportRollingCount: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity)
+        // mp-mine r3 (sweep beb1e5567, ia-passport): the row's hairline started under the first capsule's label
+        // (~75 pt in); it now starts at the row edge like the stamps / badges hairline below it.
+        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
     }
 
     /// `short` is the one-line fallback ("Earnings") when the full title would wrap; VoiceOver always hears the full title.

@@ -45,7 +45,7 @@ import UIKit
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("media.stamp.cameraDenied")
             } else {
                 form

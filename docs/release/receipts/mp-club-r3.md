@@ -602,6 +602,37 @@ Rebased onto `origin/mp/r3-club` (twin pass 62). Not done rows: none left. Pass 
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0, design consistency PASS.
 
+## Pass 64: coordinator sweep 11-29 00:30 UTC (build beb1e5567, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`): mp-club P1 Find clubs rows
+Merged `origin/ui/combined-r7`. The sweep shows pass 61 holding (one row per club, Apply on the club's own row) but the text column squeezed by the trailing pill: "3 members · City / walks · Fixture city", "Fixture type · Free / to join".
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` (logo, name, 人数 · 风格 · 城市, tag line wxml:85, 申请加入 / 加入) on 查找俱乐部 (level B) | `App/ClubDirectoryView.swift` `ClubDirectoryCard` (`.discover`) | All present, MP order | **Fixed (P1).** Discover rows are now logo + full-width text column (name, meta, tag line), with the Join / Apply / pending action on its own line under the text, aligned with the club name (inset 48 pt thumbnail + `CYSpacing.md`; flush leading at AX sizes). The trailing fixed-width pill and its `Spacer` are gone, so the meta and tags wrap only at the row edge. "Yours" rows keep the trailing chevron. Same ids (`<row>.join`), no new keys. Check on the next sweep: `d4-directory` en + zh-Hans |
+| `pages/talent/list` club cards on the 俱乐部 tab (附近俱乐部 with 加入 / 申请加入, 我的俱乐部 with 已加入 / 待审核; level B) | `App/ClubHomeView.swift` `clubRows` / `clubRowLabel` | All present, MP order | **Fixed (same pattern).** The tab rows had the same trailing pill beside a `Label` (place, member count and tag line squeezed, Label icon column). Now one row pattern with Find clubs: plain `HStack` thumbnail + full-width text column, the action (Join / Apply / spinner / Pending / Joined) on its own line under the text at the name's inset (flush at AX sizes). Same ids, no new keys. No sweep fixture covers the tab rows yet |
+
+
+## Pass 65: no new coordinator finding for mp-club (latest sweep 7261f0bc4 predates pass 64; Find clubs re-check waits for the next sweep); no Not done rows; K50 page parity (re-plan 00:40) against `docs/mp-pages/pages/club/*` + `talent/list`
+Merged `origin/ui/combined-r7`. Method: every "Visible copy" line of the 21 club/talent specs grepped against App/Core Swift + xcstrings; each miss checked in the MP wxml.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| K50 `pages/club/join-requests` | `App/ClubManagementView.swift` | Title, intro, loading, missing-param, business / network error, refresh, stale inline error, empty, request cards with 通过 / 拒绝, action error: present | **done.** The only spec line not in native copy is the refresh float 正在更新入会申请… (wxml:16); native uses the system pull-to-refresh spinner (OWNER RULE 2, one refresh pattern) |
+| K50 `pages/club/badges` | `App/ClubBadgeManagementView.swift` | All sections present (pass 56) | **gap → fixed.** An unconfirmed create (MP wxml:54 cy-inline-error 创建结果未确认 · 我已确认) showed only the generic "original result unconfirmed" line; it now leads with the headline 创建结果未确认 / "Creation result not confirmed" when the unknown result follows a create (grants keep the plain line), combined for VoiceOver. 1 new key `clubR8b.badges.createUnknownTitle`. 正在确认勋章列表… refresh float: pull-to-refresh as above |
+| K50 `pages/club/notify` | `App/ClubOpsJoinNotifyViews.swift`, `App/ClubOpsNotifySections.swift` | Loading, no-permission, network / error, audience, preview (loading / error / empty / ready), content, send status: present | **gap → fixed (MP copy).** No-permission title was 你没有发通知的权限; MP wxml:15 says 当前身份不能发通知 (en "Your role can’t send notices"; the delegate-permission explanation under it stays). Empty preview was a long sentence; MP wxml:65 says 0 人 · 该分群暂无成员 (en "No members in this group"). Same keys; the two contract tests that pin the zh values updated |
+| K50 `pages/club/enroll` | `App/ClubEnrollmentView.swift` | Loading, denied, load failure, stale, teams, registrants, money: present | **done (merged state).** MP runs a separate permission read first (wxml:10-12, 暂时无法确认查看权限 · 重新检查); native has one read whose 403 shows the denied state and whose other failures show 报名名册加载失败 · 重新加载, so the player still gets one titled state with one retry |
+| K50 `pages/club/event-ops` 本场管理 | `App/ClubOpsEventView.swift` | 本场已取消 + 原因, 取消本场, cancel incomplete: present | **done.** MP 重试取消本场 (wxml:67) belongs to the in-page cancel error; native submits the cancel in the pushed 取消本场 form, which keeps its own retry and readback (`ClubOpsEventCancellationReceipt` 重新读取) |
+| K50 `pages/club/checkin-detail` 清退退款 | `App/ClubOwnerRefundPanel.swift` | Refund foot (canRefund only), unknown-result inline error with 重新查询, failed inline error with 重试, 清退并退款 action: present | **gap → fixed.** The two inline errors had no MP title: an unconfirmed refund now leads with 退款结果待确认 / "Refund result pending" (wxml:80) above the existing 不要重复提交 sentence and 重新查询; a refund that was not sent with a failure leads with 退款没有完成 / "Refund not completed" (wxml:82). 2 new keys `club.refund.unknownTitle`, `club.refund.failedTitle` |
+| K50 `pages/club/apply` done state | `ClubGovernanceReadView(.hostStatus)` | Bootstrap error, form steps, done card (状态 / 主理人 / 可建俱乐部 / 创建我的俱乐部): present | **done (merged state).** MP reads the leader status twice (bootstrap, then done: wxml:171 主理人状态未确认 · 重新确认); native has one `.hostStatus` read, whose failure shows 主理人资格未确认 · 重新检查 |
+
+Remaining K50 copy misses for the next run: `club/topic-detail` (主题设置获取失败, 暂时不能查看主题设置, 报名名单获取失败, 报名趋势获取失败, 这一档还没有人), `talent/list` feed states. `club/detail` 商家 / 合作邀约 / AI 策划 lines are **deferred-merchant**.
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 65b: K50 `pages/club/apply` post-submit done card (twin of pass 65; same hour)
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| K50 `pages/club/apply` done right after submit (js:407-411 `mode: 'done', doneState: 'ready'`, wxml:173-185: 已生效 → 主理人 → 可建俱乐部 · 最多 2 个 → 创建我的俱乐部) | `App/ClubGovernanceCommandForm.swift` `commandReceiptBlock` (hostApply) | The receipt after a successful 成为俱乐部主理人 showed 主理人 and 创建我的俱乐部 only | **gap → fixed.** Added 状态 · 已生效 (same `Label` as the status-read done card) above 主理人 and 可建俱乐部 below it (server `allowance` integer when the receipt carries one, else the MP copy 最多 2 个 / "Up to 2", existing key `club.host.done.limitValue`). Ids `club.host.receipt.status`, `club.host.receipt.allowance`; existing keys only |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

@@ -37,7 +37,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
     var body:some View {
         List {
             if !model.isCurrent {
-                stateRow { ContentUnavailableView("d7.channelContext.unavailable", systemImage: "lock") }
+                stateRow { ContentUnavailableView("d7.channelContext.unavailable", systemImage: "lock").listRowBackground(Color.clear) }
             }
             else if let page=model.page {
                 if page.older.has_more,let cursor=page.older.next_cursor,let id=NativeChannelMessageID(rawValue:cursor) {
@@ -63,7 +63,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
                         Button("messaging.retry") { open() }
                             .buttonStyle(.bordered)
                             .disabled(model.loading || phase != .active)
-                    }
+                    }.controlSize(.large).listRowBackground(Color.clear)
                 }
             }
             if model.loading { stateRow { loading } }

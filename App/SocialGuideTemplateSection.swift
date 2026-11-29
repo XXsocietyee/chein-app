@@ -140,7 +140,7 @@ enum SocialGuideTemplateRows {
                             openSquare(catalogPermit)
                         }
                         .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 }
                 ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
                     Button {
@@ -174,19 +174,19 @@ enum SocialGuideTemplateRows {
                     }.accessibilityIdentifier("social.guideTemplates.detail.\(item.id)")
                 }
             } else if model.phase == .failed {
-                // R7-PC-D2-3 (MP infomation.wxml:33-34): the failure is a state with its 重新加载 action.
+                // R7-PC-D2-3 (MP infomation.wxml:33-34): the failure is a state with its 重新加载 action (K50: MP retry copy, not 重试).
                 ContentUnavailableView {
                     Label { Text("social.guideTemplates.failed").accessibilityIdentifier("social.guideTemplates.failed") } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
                 } actions: {
-                    Button("action.retry") {
+                    Button("action.reload") {
                         guard scenePhase == .active else { return }
                         Task { await model.reload(reader: reader, permit: retryPermit) }
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("social.guideTemplates.retry")
-                }
+                }.controlSize(.large)
             } else {
                 ProgressView("guideXcx.templatesLoading").frame(maxWidth: .infinity)  // P10: says what loads
             }

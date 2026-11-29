@@ -63,7 +63,7 @@ enum NativeFreeExploreBundleState: Equatable {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("freeBundle.topicCatalog.reload")
                 }
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("freeBundle.topicCatalog.failed")
         case .ready(let catalog):
             list(catalog)
@@ -105,7 +105,7 @@ enum NativeFreeExploreBundleState: Equatable {
                 Text("nativeR2.freeExplore.bundle.routeNote")
             }
             if catalog.items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront")
+                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront").listRowBackground(Color.clear)
             }
             ForEach(Array(catalog.items.enumerated()), id: \.offset) { _, item in
                 Section {

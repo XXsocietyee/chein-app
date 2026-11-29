@@ -88,7 +88,7 @@ struct MemberReportProgressTimeView: View {
                     // PLY-28-3: one empty line per filter, as the mini-program.
                     ContentUnavailableView {
                         Label { Text(LocalizedStringKey("report.history.empty." + flow.filter.rawValue), tableName: "MemberReportProgress") } icon: { Image(systemName: "tray") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 if flow.hasMore {
                     Button {
@@ -113,8 +113,8 @@ struct MemberReportProgressTimeView: View {
                     } actions: {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
                             .buttonStyle(.bordered)
-                    }
-                    .accessibilityIdentifier("report.progress.error")
+                    }.controlSize(.large)
+                    .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
             } else if session.account == nil {
                 // PLY-28-4: signed out → mini-program login gate with a way to sign in.
@@ -124,7 +124,7 @@ struct MemberReportProgressTimeView: View {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("report.progress.signIn.action")
-                }
+                }.controlSize(.large).listRowBackground(Color.clear)
             } else {
                 // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
                 ContentUnavailableView {
@@ -132,7 +132,7 @@ struct MemberReportProgressTimeView: View {
                 } description: {
                     memberReportProgressText("report.error.disabled")
                 }
-                .accessibilityIdentifier("report.progress.unavailable")
+                .accessibilityIdentifier("report.progress.unavailable").listRowBackground(Color.clear)
             }
         }
         .listStyle(.insetGrouped)
