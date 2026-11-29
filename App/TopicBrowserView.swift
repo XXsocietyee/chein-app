@@ -69,7 +69,7 @@ struct TopicBrowserView: View {
                     }
                     if loading { ProgressView("topic.loading").frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                     else if pagination.hasMore && issue == nil {
-                        Button("topic.loadMore") { Task { await load(reset: false) } }
+                        CYLoadMoreRow("topic.loadMore", isLoading: loading) { Task { await load(reset: false) } }
                             .accessibilityIdentifier("topic.loadMore")
                     }
                 }

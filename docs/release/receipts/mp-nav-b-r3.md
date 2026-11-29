@@ -173,3 +173,8 @@ Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consist
 Merged `origin/mp/r3-nav` (b026e093e, fast-forward; A rows (25) unroutable universal links → MP onPageNotFound and (26) unroutable push pages → MP onPageNotFound). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 Gates: docs only (no Swift change). **Half done.** Run stopped.
+
+## Run 11-29 ~23:xx UTC (hourly, re-arm 2)
+Merged `origin/mp/r3-nav` (fb9ae27cf, clean; A rows (27) Alipay return URL type and (28) iOS notification-settings link → 设置, plus combined-r7 47f86a147). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row in any receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: docs only (no Swift change). **Half done.** Run stopped.

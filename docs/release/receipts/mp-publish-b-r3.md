@@ -120,6 +120,15 @@ B half of batch 11 done.
 
 **B half done (11-29 ~17:10 UTC run):** re-read the A receipt bottom-up after the batch 11 row. The A row "Next (A half): `PublishingProjectsView` 原状态操作记录" is A's (started there), skipped. `publish/fabu` 主题详情 sheet: every item is struck or done (主题配乐, 宾果, 线索与物品, runtime values, node-binding refs). `publish/temp` field-level audit: only the schema-blocked items remain (背景音乐, R5 tool rows, 结果反馈 配图 upload / 消耗与效果 sheet; see For other lanes). No other `→ publish` row open in `k60-states-r3.md` (batch 11 is the newest), no sweep newer than 03:12 with a publish sheet. Stopping per the 15:45 half rule.
 
+## Run 11-29 ~19:50 UTC (B half; merged `origin/mp/r3-publish`, clean)
+k60-states batch 17 (`origin/mp/r3-k60-states` f11786d0d, #544–#573) has **no `→ publish` hand-off**; its "still open" list (#437 #503 #538 #540 → publish) is stale, all four are closed in code (A: 437, 538; B: 503, 540). A receipt Not done rows, bottom-up: `fabu` internals, `step3`, `runtime-structure-editor endings`, 主题详情 sheet, `temp` field audit, 编辑角色 are done or checked; 画面风格 particles wait on story flow (owner), 新建优惠券 is off in the MP, simulator runs can't happen here. So the only work was an OWNER GOAL P1 scan of the B-half files (`TemplateAuthoring*`, `TemplateCreator*`, `ProjectEdit*`, `ProjectInitialState*`, `App/MPGap/AccountPublish/*`) for engineering / fixture copy reachable in Release:
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| OWNER GOAL P1 · `publish/fabu` 线索与物品 "用在" places (MP `fabu/theme-keys-items.js:9-11` 主题发放 / 第 N 章发放) | `ProjectEditTopicKeysSheet.placeResource` (`App/MPGap/AccountPublish/ProjectEditTopicKeysRow.swift:384`) | **Fixed (en copy).** en read like field names: "Topic grant", "Chapter %lld grant". Now "Given out by the topic", "Given out in chapter %lld" (zh-Hans unchanged, MP words). `Localizable.xcstrings` + fragment `docs/port/strings/mp-r3-publish.json`. Every other key used by those files reads as player copy; the `*.fixture.*` keys render only from `*FixtureSupport` / `canSimulate`. | C | gates below |
+
+**B half done again**; nothing else open for the B lane. Stopping per the 15:45 half rule.
+
 **B half still done (11-29 ~18:10 UTC run):** merged `origin/mp/r3-publish` 5f10f0f4c (clean). The new A rows (我的项目 recent changes, template editor submit-result copy) are A's. k60-states batch 12 (#363–#395) has no `→ publish` row, and no sweep newer than 03:12 has a publish sheet. No open rows in the B half, so this run stops per the 15:45 half rule.
 
 ## k60-states batch 13 `→ publish`, B half (11-29 ~19:10 UTC run; merged `origin/mp/r3-publish` be9f26375, fast-forward; A receipt: "A half (402, 406) done", B half named there = 410 / 417 / 419; taken bottom-up)
@@ -173,6 +182,7 @@ B half of batch 14 done (468, 467, 466, 456, 455).
 - **K50-P (behaviour, `publish/temp` 问答):** fields missing from the native qa schema (`Core/TemplateCreatorSchema.swift` `case .qa`): TYPE 逐字猜词 (`qzHangmanForm`), 其他可接受写法 (`answerPolicy.acceptedAliases`, `qzAlias*`), PICK 判断答案对错 (`qa.judge`, hides 选择方式 / 次数上限 / correct marks when off), per-option 记住这个选择 (`toggleOptionMemo`), 信任 steppers (`onOptionTrust`, needs cast members) and 指认结案 (`qzAccusation*`); also the whole 逐字猜词 family (`temp/index.wxml:368-395`, `advanced.hangman`: answer, given-letter cells, aliases ≤10, 区分大小写), which the native creator has no family for. Each needs a schema + server-contract decision, not a layout row.
 
 ## Gates (last run on the branch head)
+Run 11-29 ~19:50 UTC (merged `origin/mp/r3-publish`, clean), after the 线索与物品 en copy fix: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~23:30 UTC (merged `origin/mp/r3-publish`, clean), after k60-states batch 16 row 540: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~22:10 UTC (merged `origin/mp/r3-publish` f3dffa92a), after k60-states batch 15 row 503: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0** (first try with identifier `templateAuthor.prefab.signIn` tripped two catalog contracts; renamed). No Swift compiler here; not run on a simulator.
 Run 11-29 ~19:50 UTC (merged `origin/mp/r3-publish` ac2b5c394, clean), after k60-states batch 14 rows 468 / 467 / 466 / 456 / 455: generate_project OK · check_scaffold OK · a11y 0 new · design consistency PASS · missing keys 0 · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.

@@ -83,7 +83,7 @@ func modCreatorIncomeAmount(_ minorUnits: Int64, currency: String, locale: Local
                             .disabled(model.loading || model.loadingMore)
                             .listRowBackground(Color.clear)
                     }
-                    if model.loadingMore { ProgressView() }
+                    if model.loadingMore { ProgressView { Text(verbatim: modSettlementText("modSettlement.loading", locale: locale)) } }
                     if let at = model.readAt {
                         LabeledContent(text("updated")) { Text(at, style: .time) }
                     }
@@ -229,7 +229,7 @@ func modCreatorIncomeAmount(_ minorUnits: Int64, currency: String, locale: Local
                                 .disabled(model.loading || model.loadingMore)
                                 .listRowBackground(Color.clear)
                         }
-                        if model.loadingMore { ProgressView() }
+                        if model.loadingMore { ProgressView { Text(verbatim: modSettlementText("modSettlement.loading", locale: locale)) } }
                         Text(verbatim: text("historyNote"))
                         .cyText(.meta)
                         .foregroundStyle(CYColor.textSecondary)
