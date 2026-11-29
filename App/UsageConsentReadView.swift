@@ -25,6 +25,7 @@ private func usageEvidenceButton(_ key: String, action: @escaping () -> Void) ->
     @State private var requestId = ""
     @State private var isVisible = false
     @State private var presentation: UsageConsentReadPresentation?
+    @State private var lastRead: UsageConsentLastRead?
     var body: some View {
         let read = readIntent()
         List {
@@ -35,8 +36,18 @@ private func usageEvidenceButton(_ key: String, action: @escaping () -> Void) ->
                     usageEvidenceButton("usageEvidence.readOriginal") { requestOriginal(requestId, read: read) }
                         .disabled(coordinator.busy || !UsageConsentReadRoute.validKey(requestId))
                 }
-                if coordinator.busy { ProgressView() }
-                if let failure = coordinator.failure { usageEvidenceText("usageEvidence.error.\(failure)") }
+                if coordinator.busy {
+                    CYSkeleton(variant: .row, labelText: usageEvidenceText("usageEvidence.loading"))
+                        .listRowBackground(Color.clear)
+                }
+                if let failure = coordinator.failure {
+                    CYInlineError(
+                        text: usageEvidenceText("usageEvidence.error.\(failure)"),
+                        retryTitle: "action.retry",
+                        retryIdentifier: "usageEvidence.retry",
+                        onRetry: { retryLastRead(read: read) }
+                    )
+                }
                 if let detail = coordinator.detail {
                     UsageConsentOriginalSection(detail: detail)
                 }
@@ -89,18 +100,32 @@ private func usageEvidenceButton(_ key: String, action: @escaping () -> Void) ->
     }
     private func requestReload(more: Bool = false, read: (UsageConsentReadCoordinator, UsageConsentReadIntent)?) {
         guard let (flow, intent) = read, flow.isCurrent(intent) else { return }
+        lastRead = .list(more: more)
         Task { await flow.reload(more: more, intent: intent) }
+    }
+    private func retryLastRead(read: (UsageConsentReadCoordinator, UsageConsentReadIntent)?) {
+        switch lastRead {
+        case .original(let key): requestOriginal(key, read: read)
+        case .list(let more): requestReload(more: more, read: read)
+        case nil: requestReload(read: read)
+        }
     }
     private func requestOriginal(_ key: String, read: (UsageConsentReadCoordinator, UsageConsentReadIntent)?) {
         guard let (flow, intent) = read, flow.isCurrent(intent) else { return }
         requestId = key
+        lastRead = .original(key)
         // Use the rendered owner, then capture the exact key before the Task is queued.
         Task { await flow.read(key, intent: intent) }
     }
     private func retire() {
         if let presentation { coordinator?.endPresentation(presentation) }
-        coordinator = nil; presentation = nil; requestId = ""
+        coordinator = nil; presentation = nil; requestId = ""; lastRead = nil
     }
+}
+/// mp-nav-b r3 (k60 row 469): what the inline error's Retry repeats, the list page or the original read that failed.
+private enum UsageConsentLastRead: Equatable {
+    case list(more: Bool)
+    case original(String)
 }
 private struct UsageConsentOriginalSection: View {
     let detail: UsageConsentOriginalEvidence
