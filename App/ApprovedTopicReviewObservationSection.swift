@@ -13,18 +13,18 @@ import SwiftUI
             case .notRequested: EmptyView()
             case .loading: ProgressView()
             case .unauthorized:
-                Text(String(localized: LocalizedStringResource("topicReview.unauthorized", defaultValue: "Sign in again before reading this review request.", locale: locale))).accessibilityIdentifier("topicReview.current.unauthorized")
+                Text(String(localized: LocalizedStringResource("topicReview.unauthorized", defaultValue: "Sign in again to view this review request.", locale: locale))).accessibilityIdentifier("topicReview.current.unauthorized")
             case .failed:
-                Text(String(localized: LocalizedStringResource("topicReview.currentFailed", defaultValue: "The current task could not be verified. Your saved request is unchanged. Close and reopen if its context has changed.", locale: locale)))
+                Text(String(localized: LocalizedStringResource("topicReview.currentFailed", defaultValue: "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this.", locale: locale)))
                     .accessibilityIdentifier("topicReview.current.failed")
             case .ready(let value):
                 field(String(localized: LocalizedStringResource("topicReview.currentTask", defaultValue: "Observed task ID", locale: locale)), String(value.auditTaskID), "task")
-                field(String(localized: LocalizedStringResource("topicReview.currentVersion", defaultValue: "Task version when checked", locale: locale)), String(value.observedTaskVersion), "version")
-                field(String(localized: LocalizedStringResource("topicReview.currentState", defaultValue: "Task state when checked", locale: locale)), status(value.status), "state")
+                field(String(localized: LocalizedStringResource("topicReview.currentVersion", defaultValue: "Current review version", locale: locale)), String(value.observedTaskVersion), "version")
+                field(String(localized: LocalizedStringResource("topicReview.currentState", defaultValue: "Current status", locale: locale)), status(value.status), "state")
                 field(String(localized: LocalizedStringResource("topicReview.currentHash", defaultValue: "Observed snapshot hash", locale: locale)), value.observedSnapshotHash, "hash")
                 Text(value.matchesSubmittedCapture
-                    ? String(localized: LocalizedStringResource("topicReview.currentMatches", defaultValue: "This task still references your submitted capture.", locale: locale))
-                    : String(localized: LocalizedStringResource("topicReview.currentDifferent", defaultValue: "This task now references a different capture. The original submitted request has not been changed.", locale: locale)))
+                    ? String(localized: LocalizedStringResource("topicReview.currentMatches", defaultValue: "The content under review matches what you submitted.", locale: locale))
+                    : String(localized: LocalizedStringResource("topicReview.currentDifferent", defaultValue: "This request now refers to a different version. Your original request hasn't changed.", locale: locale)))
                     .accessibilityIdentifier("topicReview.current.captureMatch")
             }
             Button(String(localized: LocalizedStringResource("topicReview.currentRead", defaultValue: "Check current review task", locale: locale))) { model.observe(original) }

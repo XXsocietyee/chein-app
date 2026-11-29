@@ -66,7 +66,7 @@ import Observation
                         Task { await load(retryOwner) }
                     }
                 }
-                else { ProgressView { Text("searchMap.loading") }.frame(maxWidth: .infinity) }
+                else { CYSkeleton(variant: .mapCard, label: "searchMap.loading").accessibilityIdentifier("searchMap.route.loading") }
                 Text("searchMap.routeBoundary").font(.footnote).foregroundStyle(.secondary)
             }.padding()
         }

@@ -485,14 +485,28 @@ public struct PlatformPassQuote: Equatable, Sendable {
     public let quoteSign: String?
     public let quoteExpiresAt: Int?
     public let availablePayModes: [Int]
+    /// `market-view.js` `checkoutRows`: 现金 row amount. Nil when the server sends none (the row is not drawn).
+    public let totalCashAmount: Double?
+    /// 积分兑换 row amount, shown only when points is an available mode.
+    public let totalPointsAmount: Double?
+    /// Server reason code written on the 现金 row while cash is off (`CASH_DISABLED`, ...). Never guessed.
+    public let cashUnavailableReason: String?
+    /// `purchaseRoute` (2 ticket checkout, 3 extra seat). Nil when absent.
+    public let purchaseRoute: Int?
 
-    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int]) {
+    public init(productID: String, quantity: Int, fulfillmentKind: Int, quoteSign: String?, quoteExpiresAt: Int?, availablePayModes: [Int],
+                totalCashAmount: Double? = nil, totalPointsAmount: Double? = nil, cashUnavailableReason: String? = nil,
+                purchaseRoute: Int? = nil) {
         self.productID = productID
         self.quantity = quantity
         self.fulfillmentKind = fulfillmentKind
         self.quoteSign = quoteSign
         self.quoteExpiresAt = quoteExpiresAt
         self.availablePayModes = availablePayModes
+        self.totalCashAmount = totalCashAmount
+        self.totalPointsAmount = totalPointsAmount
+        self.cashUnavailableReason = cashUnavailableReason
+        self.purchaseRoute = purchaseRoute
     }
 
     static func decode(_ row: [String: Any], productID: String, fulfillmentKind: Int) -> PlatformPassQuote {
@@ -503,7 +517,11 @@ public struct PlatformPassQuote: Equatable, Sendable {
             fulfillmentKind: PlatformPassJSON.int(row["fulfillmentKind"]) ?? fulfillmentKind,
             quoteSign: PlatformPassJSON.text(row["quoteSign"]),
             quoteExpiresAt: PlatformPassJSON.int(row["quoteExpiresAt"]),
-            availablePayModes: modes)
+            availablePayModes: modes,
+            totalCashAmount: PlatformPassJSON.number(row["totalCashAmount"]),
+            totalPointsAmount: PlatformPassJSON.number(row["totalPointsAmount"]),
+            cashUnavailableReason: PlatformPassJSON.text(row["cashUnavailableReason"]),
+            purchaseRoute: PlatformPassJSON.int(row["purchaseRoute"]))
     }
 }
 

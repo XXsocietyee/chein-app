@@ -299,14 +299,14 @@ struct FreeExplorationStoreName: View {
                         // mp-journey-b r3: MP `openFinish` → `loadEnding()` reads the ending by itself once every store
                         // is redeemed; a failed read is one soft line with 重新加载 (`endingError`), never a page error.
                         if model.freeEndingUnavailable {
-                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                                Text("playx.freeEnding.failed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            CYSectionFailure {
+                                Text("playx.freeEnding.failed")
+                            } actions: {
                                 Button("action.reload") { Task { await model.loadFreeExplorationEnding() } }
-                                    .buttonStyle(.borderless)
                                     .accessibilityIdentifier("playFree.ending.retry")
                             }
                         } else if model.ending == nil {
-                            ProgressView { Text("playx.freeEnding.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("playFree.ending.loading")
+                            CYSkeleton(variant: .row, label: "playx.freeEnding.loading").accessibilityIdentifier("playFree.ending.loading")
                                 .task { await model.loadFreeExplorationEnding() }
                         }
                         if let ending = model.ending {

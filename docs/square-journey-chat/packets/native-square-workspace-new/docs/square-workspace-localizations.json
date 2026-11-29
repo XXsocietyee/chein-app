@@ -486,13 +486,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save server draft"
+            "value": "Save draft to cloud"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存服务器草稿"
+            "value": "保存云端草稿"
           }
         }
       }
@@ -614,13 +614,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server drafts"
+            "value": "Cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务器草稿"
+            "value": "云端草稿"
           }
         }
       }
@@ -726,13 +726,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw this post’s location? The current server version will be checked first."
+            "value": "Withdraw this post’s location? We’ll check the latest version of the post first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "撤回此帖地点？将先核实当前服务器版本。"
+            "value": "撤回此帖地点？会先核对帖子的最新版本。"
           }
         }
       }

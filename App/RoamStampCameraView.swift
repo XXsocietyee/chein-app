@@ -178,7 +178,7 @@ import UIKit
             .navigationDestination(item: $createdStampTarget) { target in
                 if let album, target.isCurrent(reader: album.reader) {
                     RoamCreatedStampView(target: target, album: album)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.createdStamp.changed") }
+                } else { RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed")) }
             }
             .cySheet(isPresented: $showingPriming, onDismiss: {
                 if primingAllowed { primingAllowed = false; requestCamera(primed: true) }
@@ -251,7 +251,9 @@ import UIKit
                 Spacer(minLength: 8)
                 // Measured UTF-16 length from StampCameraPageReady; an over-limit caption still shows its real count.
                 let units = StampCameraPageReady.captionUnits(captionText)
-                Text(verbatim: "\(units.phase == .ready ? units.text : String(captionText.utf16.count))/30").cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                let used: String = units.phase == .ready ? units.text : String(captionText.utf16.count)
+                Text(verbatim: "\(used)/30").cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("a11y.value.ofTotalText \(used) \(String(30))"))
                     .accessibilityIdentifier("media.stamp.caption.remaining")
             }
         }.accessibilityIdentifier("media.stamp.caption.section")

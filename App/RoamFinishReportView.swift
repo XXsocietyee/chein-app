@@ -115,12 +115,17 @@ struct RoamFinishReport: Equatable {
     /// P30 bottom bar: Share (bordered capsule, MP 分享 CTA) beside the one primary Done (MP ✕), then the MP minor
     /// exits. Identifiers kept.
     private var bottomBar: some View {
-        // a11y-dt r3: at accessibility sizes the half-width capsules cut "Share" / "完成" (lineLimit 1); they stack full-width.
-        let pair = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
-        return VStack(spacing: CYSpacing.xs) {
-            pair {
-                shareButton
-                doneButton
+        // k60 #305: side by side while both labels fit whole; otherwise (large / AX sizes, long en) they stack full-width.
+        VStack(spacing: CYSpacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CYSpacing.sm) {
+                    shareButton
+                    doneButton
+                }
+                VStack(spacing: CYSpacing.sm) {
+                    shareButton
+                    doneButton
+                }
             }
             actions
         }
@@ -130,7 +135,7 @@ struct RoamFinishReport: Equatable {
     private var shareButton: some View {
         Button { showShare = true } label: {
             Label("u10.roamFinish.share", systemImage: "square.and.arrow.up")
-                .lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, minHeight: 44)
         }
         .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
@@ -140,7 +145,7 @@ struct RoamFinishReport: Equatable {
     }
     private var doneButton: some View {
         Button { dismiss() } label: {
-            Text("action.done").lineLimit(1).frame(maxWidth: .infinity, minHeight: 44)
+            Text("action.done").fixedSize(horizontal: false, vertical: true).frame(maxWidth: .infinity, minHeight: 44)
         }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
             .accessibilityHint(Text("u10.roamFinish.close"))
@@ -197,7 +202,7 @@ struct RoamFinishReport: Equatable {
         .padding(.top, CYSpacing.xl)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("design.roam.footprints"))
-        .accessibilityValue(Text(verbatim: footprints.map(String.init) ?? "—"))
+        .accessibilityValue(PageTemplateVoiceOver.spoken(optional: footprints.map(String.init)))
         .accessibilityIdentifier("roam.finishReport.footprints")
     }
     private var grid: some View {
@@ -277,7 +282,7 @@ struct RoamFinishReport: Equatable {
     }
     private func cell(_ value: String?, _ label: LocalizedStringKey, id: String) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: value ?? "—").cyText(.dataXL).italic().foregroundStyle(CYColor.textPrimary)
+            Text(verbatim: value ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value)).cyText(.dataXL).italic().foregroundStyle(CYColor.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.6)
             Text(label).cyText(.bodyCompact).foregroundStyle(CYColor.textTertiary)
         }

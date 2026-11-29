@@ -1,63 +1,63 @@
 {
   "projectStoryImage.scope": {
-    "en": "Choose and crop a local story image, then explicitly upload it. Apply the returned reference to this captured chapter and save the local draft. This does not publish or approve the story.",
-    "zh-Hans": "选择并裁剪本地故事图片，再明确上传。将返回的引用应用到此次捕获的章节并保存本地草稿。此操作不会发布或批准故事。"
+    "en": "Choose an image, crop it, then upload it and add it to this chapter. This doesn't publish the story.",
+    "zh-Hans": "选择并裁剪图片，上传后添加到此章节。这不会发布故事。"
   },
   "projectStoryImage.changed": {
-    "en": "The draft has changed. Save any received receipt, then close and reopen this field before choosing another image.",
-    "zh-Hans": "草稿已变化。请先保存已收到的回执，再关闭并重新打开此字段后选择图片。"
+    "en": "The story changed while this was open. Finish adding any uploaded image, then close and reopen this field to choose another image.",
+    "zh-Hans": "打开期间故事有改动。请先完成添加已上传的图片，再关闭并重新打开来选择其他图片。"
   },
   "projectStoryImage.choose": {
     "en": "Choose an image",
     "zh-Hans": "选择图片"
   },
   "projectStoryImage.previewScope": {
-    "en": "Preview of the selected, sanitized image on this device. The uploaded bytes are not fetched through this preview.",
-    "zh-Hans": "这是本机所选图片经清除元数据后的预览，此预览不会读取已上传的图片。"
+    "en": "Preview of the image you chose. Location and other photo details are removed.",
+    "zh-Hans": "你所选图片的预览。位置等照片信息已移除。"
   },
   "projectStoryImage.notUploaded": {
-    "en": "This selection hasn't been uploaded.",
-    "zh-Hans": "此选择尚未上传。"
+    "en": "Not uploaded yet.",
+    "zh-Hans": "尚未上传。"
   },
   "projectStoryImage.upload": {
-    "en": "Upload this story image",
-    "zh-Hans": "上传此故事图片"
+    "en": "Upload",
+    "zh-Hans": "上传"
   },
   "projectStoryImage.cancelLocal": {
-    "en": "Cancel this local selection",
-    "zh-Hans": "取消此次本地选择"
+    "en": "Cancel",
+    "zh-Hans": "取消"
   },
   "projectStoryImage.unstored": {
-    "en": "Your image was uploaded but couldn't be saved on this device. Save it before applying it. It's kept only while the app stays open.",
-    "zh-Hans": "图片已上传，但未能保存在本机。请先保存再应用，此信息仅在应用保持打开时保留。"
+    "en": "Your image was uploaded but isn't added yet. Finish adding it before leaving.",
+    "zh-Hans": "图片已上传但尚未添加，离开前请完成添加。"
   },
   "projectStoryImage.saveReceipt": {
-    "en": "Save the received reference receipt",
-    "zh-Hans": "保存已收到的引用回执"
+    "en": "Finish adding image",
+    "zh-Hans": "完成添加图片"
   },
   "projectStoryImage.referenceScope": {
     "en": "Image uploaded. This doesn't confirm that you own it or that it has passed review.",
     "zh-Hans": "图片已上传。这不代表你拥有其版权或已通过审核。"
   },
   "projectStoryImage.referenceTooLong": {
-    "en": "The returned reference exceeds the story's existing 500-character limit. Its receipt is retained, but it cannot be applied.",
-    "zh-Hans": "返回的引用超过故事现有的500字符限制。回执会保留，但无法应用。"
+    "en": "This image link is too long to add to the story. Choose another image.",
+    "zh-Hans": "这个图片链接过长，无法添加到故事中。请选择其他图片。"
   },
   "projectStoryImage.apply": {
-    "en": "Apply to this chapter and save locally",
-    "zh-Hans": "应用到此章节并保存到本地"
+    "en": "Add to chapter",
+    "zh-Hans": "添加到此章节"
   },
   "projectStoryImage.unknown": {
     "en": "We couldn't confirm whether your upload went through. Uploading again starts a new upload.",
     "zh-Hans": "无法确认上次上传是否成功。重新上传会创建新的上传。"
   },
   "projectStoryImage.localFailed": {
-    "en": "Local draft or application receipt saving did not complete. The original upload receipt is retained. Retry the local save; no upload will be sent.",
-    "zh-Hans": "本地草稿或应用回执尚未保存完成。原上传回执已保留。请重试本地保存，不会再次上传。"
+    "en": "Couldn't add the image. Try again; it won't upload twice.",
+    "zh-Hans": "未能添加图片，请重试，不会重复上传。"
   },
   "projectStoryImage.failed": {
-    "en": "The local record could not be verified. Existing story references remain available.",
-    "zh-Hans": "无法核实本地记录。现有故事引用仍然保留。"
+    "en": "Couldn't add the image. Your existing images are kept.",
+    "zh-Hans": "未能添加图片，原有图片保留。"
   },
   "projectStoryImage.title": {
     "en": "Story image",
@@ -76,7 +76,7 @@
     "zh-Hans": "图片上传暂不可用，或此章节尚未保存。现有图片会保留。"
   },
   "projectStoryImage.unauthorized": {
-    "en": "Sign in again before uploading another story image. The unresolved attempt is retained.",
-    "zh-Hans": "请重新登录后再上传故事图片。尚未确认的尝试会保留。"
+    "en": "Sign in again to upload images.",
+    "zh-Hans": "请重新登录后再上传图片。"
   }
 }

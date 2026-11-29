@@ -62,7 +62,7 @@ enum WorkshopLicenseLibraryPresentation {
                     }
                     Section {
                         if controller.busy || !hasReadLicenses {
-                            ProgressView { licenseLibraryText("library.loading") }.frame(maxWidth: .infinity)
+                            CYSkeleton(variant: .row, labelText: licenseLibraryText("library.loading")).listRowBackground(Color.clear)
                                 .accessibilityIdentifier("workshopLicenseLibrary.loading")
                         }
                         if let message = controller.licensesMessageKey {

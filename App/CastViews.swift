@@ -22,7 +22,12 @@ public extension EnvironmentValues {
         ZStack {
             Circle().fill(CYCastSwatch.color(hex: member.color))
             if let image { Image(uiImage: image).resizable().scaledToFill() }
-            else { Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(.white) }
+            else {
+                // a11y-dt r3: the circle is a fixed size (28-56 pt), so the initial stops at Large instead of being cut by
+                // the circle clip at AX sizes; the avatar is decorative (the name beside it is the label).
+                Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+            }
         }
         .frame(width: size, height: size).clipShape(Circle())
         .accessibilityHidden(true)
@@ -67,7 +72,7 @@ struct ChapterStoryLineView: View {
                     if let onTapName {
                         Button(action: onTapName) { marginName(name) }
                             .buttonStyle(.plain)
-                            .accessibilityLabel(Text("cast.card.open \(name)"))
+                            .accessibilityRepresentation { Text(verbatim: name) }
                             .accessibilityIdentifier("cast.marginName")
                     } else { marginName(name) }
                 }
@@ -77,6 +82,12 @@ struct ChapterStoryLineView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+        // a11y-dt r3: the combined line reads "name, text"; opening the cast card is a named action.
+        .accessibilityActions {
+            if let name, let onTapName {
+                Button(action: onTapName) { Text("cast.card.open \(name)") }
+            }
+        }
     }
     private func marginName(_ name: String) -> some View {
         Text(verbatim: name).font(.caption).foregroundStyle(.tertiary)

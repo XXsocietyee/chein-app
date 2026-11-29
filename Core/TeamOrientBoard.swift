@@ -90,8 +90,10 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
     public let reportedRank: Int?
     public let reportedCompletedCount: Int?
     public let reportedTotalTasks: Int?
+    /// MP team/detail ranking row `teamDoneCount` (`本场队伍排名` list field). Nil when the row omitted it or it is negative.
+    public let teamDoneCount: Int?
 
-    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil) {
+    public init(rank: Int, teamID: Int, teamName: String, completedCount: Int, totalTasks: Int, durationText: String?, reportedRank: Int? = nil, reportedCompletedCount: Int? = nil, reportedTotalTasks: Int? = nil, teamDoneCount: Int? = nil) {
         self.id = teamID > 0 ? teamID : rank
         self.rank = rank
         self.teamID = teamID
@@ -102,6 +104,7 @@ public struct TeamOrientRankingRow: Equatable, Identifiable {
         self.reportedRank = reportedRank.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedCompletedCount = reportedCompletedCount.flatMap { $0 >= 0 ? $0 : nil }
         self.reportedTotalTasks = reportedTotalTasks.flatMap { $0 >= 0 ? $0 : nil }
+        self.teamDoneCount = teamDoneCount.flatMap { $0 >= 0 ? $0 : nil }
     }
 
     public var rankText: String { TeamOrientBoardRules.metricText(reportedRank) }
@@ -217,7 +220,8 @@ public enum TeamOrientBoardRules {
                 durationText: duration?.isEmpty == true ? nil : duration,
                 reportedRank: explicitRank,
                 reportedCompletedCount: explicitCompleted,
-                reportedTotalTasks: explicitTotal
+                reportedTotalTasks: explicitTotal,
+                teamDoneCount: intValue(item["teamDoneCount"])
             )
         }
     }

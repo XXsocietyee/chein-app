@@ -310,7 +310,8 @@ extension PlayKitScreen {
             }
         }
         Section {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+            // One column at accessibility sizes so the three-line cell titles are not cut to "…".
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 ForEach(0..<9, id: \.self) { index in nativeBingoCell(board, index: index) }
             }
             Text("playkit.bingo.filledCount \(board.filled.count)")
@@ -424,9 +425,13 @@ extension PlayKitScreen {
                 }
             }
             Section {
-                LabeledContent { Text(verbatim: goal.map { $0.formatted() } ?? "—").monospacedDigit() } label: { Text("playkit.walk.goal") }
+                if let goal {
+                    LabeledContent { Text(verbatim: goal.formatted()).monospacedDigit() } label: { Text("playkit.walk.goal") }
+                }
                 LabeledContent { Text(verbatim: steps.formatted()).monospacedDigit() } label: { Text("playkit.walk.walked") }
-                LabeledContent { Text(verbatim: raw["co2Kg"].double.map { String(format: "%.2f kg", $0) } ?? "—").monospacedDigit() } label: { Text("playkit.walk.co2") }
+                if let co2 = raw["co2Kg"].double, co2.isFinite, co2 >= 0 {
+                    LabeledContent { Text(verbatim: String(format: "%.2f kg", co2)).monospacedDigit() } label: { Text("playkit.walk.co2") }
+                }
             } footer: {
                 Label("playkit.walk.providerGate", systemImage: "figure.walk")
             }

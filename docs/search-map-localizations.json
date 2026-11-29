@@ -252,7 +252,7 @@
     "zh-Hans": "未提供位置"
   },
   "searchMap.routeNodeDomain": {
-    "en": "This is a route stop. Its node ID is not a city POI ID.",
+    "en": "This is a route stop, not a city place.",
     "zh-Hans": "这是路线站点，其节点编号不等于城市地点编号"
   },
   "searchMap.nodeDetail": {
@@ -606,5 +606,13 @@
   "searchMap.place.details": {
     "en": "View details",
     "zh-Hans": "查看详情"
+  },
+  "searchMap.clearFilters": {
+    "en": "Clear filters",
+    "zh-Hans": "清除筛选"
+  },
+  "searchMap.filteredEmpty": {
+    "en": "Nothing here matches your filters. Clear them to see everything in this area.",
+    "zh-Hans": "当前筛选条件下没有结果，清除筛选后可查看这一带的全部内容。"
   }
 }

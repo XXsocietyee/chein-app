@@ -244,9 +244,8 @@ import SwiftUI
     @ViewBuilder private var identityState: some View {
         switch phase {
         case .loading:
-            // mp-states r3: the one loading pattern — a labelled system ProgressView.
-            ProgressView { Text("member.card.loading", tableName: "MemberProfile") }
-                .frame(maxWidth: .infinity)
+            // mp-mine r3 (k60 #249): the kit loading placeholder, same words (MemberProfile table) and id.
+            CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))
                 .accessibilityIdentifier("member.card.loading")
         case .failed(let signedOut) where failureOffline && !signedOut:
             // ds-consistency r3 run 69: the kit offline section look (secondary wifi.slash footnote, borderless retry).

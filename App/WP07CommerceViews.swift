@@ -19,17 +19,15 @@ struct GroupCheckoutPanel: View {
                     .accessibilityLabel(Text("wp07.group.loading", tableName: "WP07Commerce"))
                     .accessibilityIdentifier("wp07.group.loading")
             case .failed:
-                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                CYSectionFailure {
                     Text("wp07.group.error", tableName: "WP07Commerce")
-                        .cyText(.bodyCompact)
-                        .foregroundStyle(CYColor.textSecondary)
+                        .accessibilityIdentifier("wp07.group.error")
+                } actions: {
                     Button(action: onRetry) {
                         Text("wp07.group.retry", tableName: "WP07Commerce")
                     }
-                    .buttonStyle(CYPillButtonStyle(style: .secondary))
                     .accessibilityIdentifier("wp07.group.retry")
                 }
-                .accessibilityIdentifier("wp07.group.error")
             case .ready(let display):
                 if display.isEmpty {
                     Text("wp07.group.empty", tableName: "WP07Commerce")
@@ -48,8 +46,8 @@ struct GroupCheckoutPanel: View {
     private func ready(_ display: GroupCheckoutDisplay) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             labeled(Text("wp07.group.kind", tableName: "WP07Commerce"), value: kind(display.productKind), identifier: "wp07.group.kind")
-            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—"), identifier: "wp07.group.tier")
-            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—"), identifier: "wp07.group.total")
+            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.tierLabel)), identifier: "wp07.group.tier")
+            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.totalText)), identifier: "wp07.group.total")
             if display.totalText != nil {
                 Text("registration.form.currencyUnknown")
                     .cyText(.meta)
@@ -165,7 +163,7 @@ struct CouponUsabilitySection: View {
                             reason(row)
                                 .foregroundStyle(CYColor.textPrimary)
                         } label: {
-                            Text(verbatim: row.name ?? "—")
+                            Text(verbatim: row.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.name))
                         }
                         .accessibilityIdentifier("wp07.coupon.row." + row.id)
                     }

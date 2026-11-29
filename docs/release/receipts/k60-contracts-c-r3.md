@@ -43,6 +43,277 @@ Slice notes:
 - `pages/club/join-requests` in `docs/mp-pages/` calls `/api/club/join-request/approve|reject`, not `/api/join-request/*`. `ChannelAdmissionGovernanceClient` returns the raw `data` dictionary, so no decoder can drop a field the MP page shows. The tests pin the keys the admission validator reads (`id`, `status`, `join_state`, `invite_id`, `request_id`).
 - No Core model change in this slice.
 
+## Slice 2 (11-29, run 2): map, growth, official signup, object cards, member score, recap, order center, medal wall, blacklist list, channel read-through: 24 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/map/geocode` | POST form `address, region` | `K60MapContractTests.testGeocodeIsPostFormWithAddressAndRegionAndDecodesCoordinate` | pinned |
+| `/api/map/place-search` | POST form `keyword, longitude, latitude` | `K60MapContractTests.testPlaceSearchIsPostFormWithKeywordAndCentreAndDecodesPlaces` | pinned |
+| `/api/map/weather` | GET `lat, lng` (cell centre, never the exact position) | `K60MapContractTests.testWeatherIsGetWithCellCentreLatLngAndDecodesKindAndIntensity` | pinned |
+| `/api/map/nearby` | POST multipart `longitude, latitude, radius, limit` | `K60MapContractTests.testNearbyAndReverseGeocodeArePostFormAndDecodeNodesAndCity` | pinned |
+| `/api/map/reverse-geocode` | POST multipart `longitude, latitude` | `K60MapContractTests.testNearbyAndReverseGeocodeArePostFormAndDecodeNodesAndCity`, `testReverseGeocodeRateLimitDecodesReasonAndManualInput` | pinned |
+| `/api/map/public-layers` | POST JSON (caller body passed through; `aggregatedQueryEnabled: true` not sent) | `K60MapContractTests.testPublicLayersIsPostJSONWithCallerBodyAndReturnsDataObject`, `testPublicLayersRefusesAggregatedQueryWithoutSending` | pinned |
+| `/api/growth/center` | POST JSON `{}` | `K60GrowthContractTests.testCenterIsPostWithEmptyJSONBodyAndDecodesGrowthPointsBadgesMissions` | pinned |
+| `/api/growth/leaderboard` | POST multipart `metric, period, limit` | `K60GrowthContractTests.testLeaderboardIsPostFormWithMetricPeriodLimitAndDecodesListAndMe`, `testLeaderboardWithAnotherMetricThanAskedIsRejected` | pinned |
+| `/api/growth/leaderboard/anonymous` | POST urlencoded `limit, metric, period` | `K60GrowthContractTests.testAnonymousLeaderboardIsPostURLEncodedAndDecodesAnonymousRows` | pinned (contract `.anonymous`; route stays `.missing` in the capability map) |
+| `/api/native/blacklist/list` | GET `cursor` | `K60NativeBlacklistContractTests.testListIsGetWithCursorAndDecodesItemsAndWriteFlag` | pinned |
+| `/api/native/channels/read-through` | POST multipart `conversation_id, read_to` | `K60NativeChannelReadContractTests.testReadThroughIsPostFormWithConversationAndReadToAndDecodesReceipt` (+ mismatch, switch off) | pinned (read-receipt switch) |
+| `/api/official/active-for-roam` | GET (no query) | `K60PlayerGapContractTests.testActiveForRoamIsGetWithoutQueryAndDecodesFirstTitleCountCover`, `testActiveForRoamWithOneEventCarriesItsID` | pinned |
+| `/api/official/signup-command` | POST JSON `targetId, action, requestId` | `K60PlayerGapContractTests.testSignupCommandIsPostJSONWithTargetActionRequestIDAndDecodesApplied` | pinned (free signup, no payment) |
+| `/api/official/signup-command/query` | POST JSON `requestId` | `K60PlayerGapContractTests.testSignupQueryIsPostJSONWithOnlyRequestIDAndDecodesSafetyRejection`, `testSignupReceiptForAnotherRequestIsNotAResult` | pinned |
+| `/api/official/signup-command/cancel` | POST JSON `targetId, action, requestId` | `K60PlayerGapContractTests.testSignupCancelIsPostJSONWithFrozenCommandAndDecodesCancelled` | pinned |
+| `/api/media/asset/attribution` | GET `reference` | `K60PlayerGapContractTests.testMediaAssetAttributionIsGetWithReferenceAndDecodesCreditLine` | pinned |
+| `/api/object-card/rename` | POST urlencoded `id, title` | `K60PlayerGapContractTests.testObjectCardRenameIsPostFormWithIDAndTitleAndDecodesSavedTitle`, `testObjectCardRenameRefusalKeepsServerSentence` | pinned |
+| `/api/object-card/list` | POST urlencoded `pageNum, pageSize=40, category` | `K60ObjectCardContractTests.testListIsPostFormWithPageCategoryAndDecodesCards`, `testListWithheldTotalIsNotAnEmptyAlbum` | pinned |
+| `/api/member/reputation` | GET (no query) | `K60MemberScoreContractTests.testReputationIsGetWithoutQueryAndDecodesStatus` | pinned |
+| `/api/orient/scoring/mine` | GET `pageNum, pageSize=50` (+`status`) | `K60MemberScoreContractTests.testScoringMineIsGetWithPageNumPageSizeStatusAndDecodesRows`, `testScoringMineAllFilterSendsNoStatus` | pinned |
+| `/api/orient/scoring/session/{id}` | GET (no query) | `K60MemberScoreContractTests.testScoringSessionIsGetByIDAndDecodesOwnRecordAndExactTotal` | pinned |
+| `/api/monthly-recap` | GET `month, kind, limit` (+`beforeId`) | `K60MonthlyRecapContractTests.testMonthlyRecapIsGetWithMonthKindLimitAndDecodesCountsAndItems`, `testMonthlyRecapContinuationSendsBeforeIDAndDecodesNextCursor`, `testFutureMonthIsNotSent` | pinned |
+| `/api/order-center/detail` | POST urlencoded `outTradeNo` | `K60OrderCenterContractTests.testDetailIsPostFormWithOutTradeNoAndDecodesSummary` (+ malformed amount, disabled/bad link) | pinned (read only; status is the server's `statusText`) |
+| `/api/medal/wall` | POST JSON `{}` | `K60MedalWallContractTests.testMedalWallIsPostWithEmptyJSONAndDecodesMedalRows`, `testMedalWallDenialKeepsIdentitiesAndMarksPartial` | pinned |
+| `/api/npc/chat/delete` | — | — | no Core caller (audit constant only; nothing to drive) |
+
+Slice notes:
+- The a–f lane (`k60-contracts`) pinned 24 `api/im/*` paths in its slice 2 (`K60IMContractTests`), which are in this lane's g–o range. To avoid a collision, this run took no `api/im/*` path; the remaining `api/im/*` paths stay here and are not re-pinned where `k60-contracts-r3.md` already lists them.
+- MP fields checked: growth center (`growthcenter/index`, badges `iconUrl`/`name`), leaderboard, badge wall (`获得时间` = `getTime`), monthly recap (`title`, `dateText`, weekly bars), appeal-mine (`topicId`, `sessionId`, `title`). Every field these pages show is decoded, so no Core model change in this slice.
+- `/api/npc/chat/delete` has no Core caller (only the audit constant `NPCChatAndSceneAISafetyAudit.remoteChatDeleteRoute`), so there is no request to drive (row above).
+
+## Slice 3 (11-29, run 3): invoice, login/logout, join-request submit, live-activity token: 24 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/invoice` | prefix (capability key) | covered by every `K60InvoiceContractTests` row below | pinned (prefix) |
+| `/api/invoice/` | prefix of `InvoiceLaunchRoute.path` | covered by every `K60InvoiceContractTests` row below | pinned (prefix) |
+| `/api/invoice/titles` | POST JSON `{}` | `K60InvoiceContractTests.testTitlesIsPostEmptyJSONAndDecodesMaskedTitles` | pinned |
+| `/api/invoice/titles/save` | POST JSON `id?, titleType, titleName, taxNo?, isDefault` | `K60InvoiceContractTests.testSaveTitleIsPostJSONWithDraftFieldsAndDecodesTitle` | pinned (mutation switch) |
+| `/api/invoice/titles/delete` | POST JSON `id` (data `null`) | `K60InvoiceContractTests.testDeleteTitleIsPostJSONWithIDAndAcceptsNullData` | pinned (mutation switch) |
+| `/api/invoice/orders/eligible` | POST JSON `{}` | `K60InvoiceContractTests.testEligibleOrdersIsPostEmptyJSONAndDecodesIssuerAmountAndTitle` | pinned |
+| `/api/invoice/apply` | POST JSON `requestId, titleId, orderIds` | `K60InvoiceContractTests.testApplyIsPostJSONWithRequestTitleOrderIDsOnlyAndDecodesApplication`, `testWritesAndReceiptReadsStayOffWithoutTheirSwitches` | pinned (mutation switch; no amount sent) |
+| `/api/invoice/list` | POST JSON `{}` | `K60InvoiceContractTests.testListIsPostEmptyJSONAndDecodesSummaryWithIssuerAndReconciliation` | pinned |
+| `/api/invoice/detail` | POST JSON `id` | `K60InvoiceContractTests.testDetailIsPostJSONWithIDAndDecodesEveryMPDetailField` | pinned |
+| `/api/invoice/cancel` | POST JSON `id` | `K60InvoiceContractTests.testCancelIsPostJSONWithIDAndDecodesCancelled` | pinned (mutation switch) |
+| `/api/invoice/request` | POST JSON `requestId` | `K60InvoiceContractTests.testOriginalRequestIsPostJSONWithOnlyRequestIDAndDecodesApplication`, `testOriginalRequestNotFoundIsAMissNotARollback` | pinned (original-receipt switch) |
+| `/api/invoice/titles/save-request` | POST JSON flattened draft + `requestId` | `K60InvoiceContractTests.testSaveTitleRequestIsPostJSONWithFlattenedDraftAndRequestIDAndDecodesReceipt` | pinned (original-receipt switch) |
+| `/api/invoice/titles/request` | POST JSON `requestId` | `K60InvoiceContractTests.testTitleRequestIsPostJSONWithOnlyRequestIDAndDecodesReceipt` | pinned |
+| `/api/invoice/cancel-request` | POST JSON `requestId, id` (string) | `K60InvoiceContractTests.testCommandRoutesSendRequestIDAndStringTargetAndDecodeReceipt` | pinned (command-receipt switch) |
+| `/api/invoice/titles/delete-request` | POST JSON `requestId, id` (string) | same test | pinned (command-receipt switch) |
+| `/api/invoice/commands/request` | POST JSON `requestId` | same test | pinned (command-receipt switch) |
+| `/api/login` | POST multipart `password, username` | `K60LoginContractTests.testPasswordLoginIsPostFormWithUsernamePasswordAndDecodesTokenAndAccount`, `testLoginWithoutTokenOrAccountIsMalformed` | pinned |
+| `/api/login/phone` | POST multipart `code, phone` | `K60LoginContractTests.testPhoneLoginIsPostFormWithPhoneAndCodeAndDecodesTokenAndAccount` | pinned |
+| `/api/login/apple` | POST multipart `identityToken` (+ `givenName`, `familyName`) | `K60LoginContractTests.testAppleLoginIsPostFormWithIdentityTokenAndNamePartsAndDecodesAccount`, `testAppleLoginWithoutNameSendsOnlyIdentityToken` | pinned |
+| `/api/login/wechat/app` | POST multipart `code` | `K60LoginContractTests.testWeChatAppLoginIsPostFormWithCodeAndDecodesLinkedMiniProgram` | pinned |
+| `/api/login/code` | POST urlencoded `code` (request builder only, `Cov3AMPContract`) | `K60LoginContractTests.testLoginCodeRequestIsPostURLEncodedWithOnlyCode` | pinned (no Core sender) |
+| `/api/logout` | POST multipart (no fields) + raw `Authorization` | `K60LoginContractTests.testLogoutIsPostEmptyFormWithRawAuthorization` | pinned |
+| `/api/join-request/submit` | POST JSON `guild_kind, guild_id, request_id` (+ `invite_id`, `message`) | `K60JoinRequestContractTests.testSubmitIsPostWithGuildKindIDRequestIDInviteMessageAndDecodesPending`, `testSubmitWithoutInviteOrMessageSendsOnlyKindIDRequestID` | pinned (non-China host; the China host maps club join to `api/club/join`) |
+| `/api/live-activity/token` | POST JSON `scope, token?, attributesType, planKey?, activityId?, environment, bundleId, locale` | `K60LiveActivityContractTests.testActivityTokenIsPostJSONWithEveryFieldAndAcceptsCode200`, `testPushToStartOmitsPlanKeyAndEndedOmitsToken`, `testRejectedEnvelopeIsNotAcceptedAndSignedOutSendsNothing` | pinned |
+
+Slice notes:
+- **Core model fix (additive):** `InvoiceLaunchApplication` dropped two fields the MP shows. `subpackageMember/invoice-detail` renders `detail.issuerName` (开票单位) and the invoice list renders `issuerName · N 笔订单`. `utils/user-invoice.js` also reads `reconciliationStatus` (REQUIRED / NO_ISSUE_CONFIRMED / TAX_REVIEW_REQUIRED, the 退款核对中 notice). Both are now decoded as optional `issuerName` / `reconciliationStatus` (`Core/InvoiceLaunchContracts.swift`); validation is unchanged and older servers that omit them still decode. No app screen was touched; the invoice lane can show them.
+- Invoice is not a money write (no amount, tax or payment is sent; amounts are server-owned). Writes still run only behind `mutationsEnabled` / `originalReceiptsEnabled` / `commandReceiptsEnabled`, which the tests open explicitly. One test checks that nothing is sent while they are closed.
+- `api/onboarding/submit` was left for a later slice: it needs an `OperationEndpointApproval` plus a `RuntimeDependencyContext` harness.
+
+## Slice 4 (11-29, run 4): game session, orient scoring/task/team/safety
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/game/session/view` | GET `activityId, perspective` (CLUB and PLAYER) | `K60GameSessionContractTests.testDirectorViewIsGetWithActivityAndClubPerspectiveAndDecodesProjection`, `testTeamBackpackViewIsGetWithActivityAndPlayerPerspectiveAndDecodesSnapshot` | pinned |
+| `/api/game/session/command` | POST JSON `activityId, nodeId, expectedRevision, requestId, action, payload` (+ `authorityEpoch` for team items) | `K60GameSessionContractTests.testDirectorCommandIsPostJSONWithExactBodyAndDecodesReceipt`, `testTeamItemCommandIsPostJSONWithAuthorityEpochAndDecodesReceipt` | pinned (`.directorCommands` / `.playerCommands`) |
+| `/api/game/session/receipt` | GET `activityId, requestId` | `K60GameSessionContractTests.testDirectorReceiptIsGetWithActivityAndRequestIDAndDecodesOutcome` | pinned |
+| `/api/game/session/recap/export` | GET `activityId` | `K60GameSessionContractTests.testRecapExportIsGetWithActivityAndDecodesNormalizedRecap` | pinned |
+| `/api/game/session/shared/preview` | POST JSON `activityId, action, payload` | `K60GameSessionContractTests.testSharedPreviewIsPostJSONWithActivityActionPayloadAndDecodesPreview` | pinned (never a write) |
+| `/api/game/session/shared/control` | GET `activityId` | `K60GameSessionContractTests.testSharedControlIsGetWithActivityAndDecodesControlSummary`, `testPlanFallbackStatusReadsSharedControlWithActivityAndDecodesEligibility` | pinned |
+| `/api/game/session/shared/export` | GET `activityId` | `K60GameSessionContractTests.testSharedExportIsGetWithActivityAndDecodesExportSummary` | pinned |
+| `/api/game/session/shared/export/anchor` | POST JSON `activityId` | `K60GameSessionContractTests.testSharedExportAnchorIsPostJSONWithActivityOnlyAndDecodesAnchor` | pinned |
+| `/api/game/session/` | prefix (`PlayExperienceService` "view" read) | `K60GameSessionContractTests.testSharedPlanRequestBuildsGameSessionPrefixViewWithActivityAndPlayerPerspective` | pinned (prefix) |
+| `/api/orient/safety/check` | POST JSON `topicId` (int); session variant `topicId, activityId` (strings) | `K60OrientTaskContractTests.testSafetyCheckGapIsPostJSONTopicIDAndDecodesAllowed`, `testSafetyCheckSessionIsPostJSONTopicActivityAndDecodesBlockers` | pinned |
+| `/api/orient/scoring/appeal` | POST form `sessionId, entryId, nodeId, reason, idempotencyKey`; gap variant POST JSON `sessionId, nodeId, entryId, reason` | `K60OrientScoringContractTests.testAppealIsPostFormWithSessionEntryNodeReasonKeyAndDecodesRecord`, `testMemberGapAppealIsPostJSONWithSessionNodeEntryReason` | pinned (two shapes, see notes) |
+| `/api/orient/scoring/dispute` | POST form `sessionId, reason, idempotencyKey` | `K60OrientScoringContractTests.testDisputeIsPostFormWithSessionReasonKeyAndDecodesRecord` | pinned |
+| `/api/orient/scoring/receipt` | GET `kind, sessionId, idempotencyKey` | `K60OrientScoringContractTests.testReviewReceiptIsGetWithKindSessionKeyAndDecodesWrappedRecord`, `testSettlementWriterRecoverReadsSettleReceiptAfterSessionView` | pinned |
+| `/api/orient/scoring/session/{}/sync` | POST form `sessionId, idempotencyKey` | `K60OrientScoringContractTests.testSyncIsPostFormWithSessionKeyAndDecodesSyncReceipt`, `testSettlementWriterSyncSendsItsLockedKeyAndConfirms` | pinned (`contract: .currentC6`) |
+| `/api/orient/scoring/session/{}/settle` | POST form `sessionId, idempotencyKey` | `K60OrientScoringContractTests.testSettleIsPostFormWithSessionKeyAndDecodesSettlement`, `testSettlementWriterSettleConfirmsOnMatchingSession` | pinned (points/XP only, no money) |
+| `/api/orient/scoring/session/{}/recovery` | POST form `kind` only | `K60OrientScoringContractTests.testRecoveryIsPostFormWithKindOnlyAndDecodesReviewRow`, `testSettlementWriterManualReviewSendsKindForUnkeyedRow` | pinned |
+| `/api/orient/scoring/session/{}/leaderboard` | GET (no query) | `K60OrientScoringContractTests.testLeaderboardIsGetBySessionAndDecodesRowsAndMe` | pinned |
+| `/api/orient/task/alternative` | POST JSON `topicId, taskId, alternativeTaskType, promptText, enabled, answer` | `K60OrientTaskContractTests.testAlternativeEditorSaveIsPostJSONWithTopicTaskTypePromptEnabledAnswer` | pinned |
+| `/api/orient/task/alternative/receipt` | GET `topicId, activityId, taskId, playInstanceId, idempotencyKey` | `K60OrientTaskContractTests.testAlternativeReceiptIsGetWithScopeTaskInstanceKeyAfterSessionView` | pinned |
+| `/api/orient/task/alternative/submit` | POST JSON `idempotencyKey, topicId, activityId, taskId, playInstanceId, alternativeTaskType, answer` (no `sessionId`) | `K60OrientTaskContractTests.testAlternativeSubmitIsPostJSONWithScopeTaskEvidenceKeyAndDecodesAttempt` | pinned |
+| `/api/orient/task/state` | GET `topicId, activityId, taskId, playInstanceId` | `K60OrientTaskContractTests.testTaskStateIsGetWithScopeTaskInstanceAndDecodesAlternatives` | pinned |
+| `/api/orient/team/detail` | GET `teamId` | `K60OrientTeamContractTests.testTeamDetailIsGetWithTeamIDAndDecodesBoard`, `testSessionTeamDetailIsGetWithTeamIDAndKeepsServerTeam` | pinned |
+| `/api/orient/team/ranking` | GET `ownerType, ownerId` | `K60OrientTeamContractTests.testTeamRankingIsGetWithOwnerTypeOwnerIDAndDecodesRows`, `testSessionRankingMapsActivityScopeToOwnerTypeTwoAndDecodesRanks` | pinned |
+| `/api/orient/team/lobby` | GET `ownerType, ownerId` | `K60OrientTeamContractTests.testTeamLobbyIsGetWithOwnerTypeOwnerIDAndDecodesTeams`, `testTeamLobbyByTopicScopeSendsOwnerTypeOne` | pinned |
+
+Slice notes:
+- Game session: `docs/port/` has no spec for these paths and `docs/mp-pages/` only lists `/api/game/session/merchant/entries` (merchant, deferred); no Core model change for game session.
+- **Core model fix (additive):** `TeamOrientRankingRow` dropped `teamDoneCount`, which the MP `pages/team/detail` ranking list shows (`rank`, `title`, `teamDoneCount`; `docs/mp-pages/pages/team/detail/index.md`). It is now an optional trailing field filled by `TeamOrientBoardRules.decodeRanking` (`Core/TeamOrientBoard.swift`); validation unchanged, no screen touched.
+- **For the journey/member lanes:** the scoring appeal is sent in two shapes today. `OrientSessionService` posts a form with `idempotencyKey`; `MemberGapService` posts JSON without a key and with `entryId` as a string. Both are pinned as-is; whoever owns the appeal sheet should decide whether the second one is intended.
+- Orient writes run through `OrientSessionService` with its own `contract: .currentC6` switch; no money switch is touched. `PWaveReader` / `JourneyLoopSource` also send `team/detail` and `team/ranking` (already covered by `JourneyLoopSourceTests`).
+
+## Slice 5 (11-29, run 5): official events/actions/organizer, personal location share, host tip: 32 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/official/events` | GET `city` (optional; no query and no `Authorization` for a guest) | `K60OfficialContractTests.testEventsIsGetWithCityAndDecodesListFieldsAndDropsIncompleteRows`, `testEventsWithoutCityOrTokenSendsNoQueryAndNoAuthorization` | pinned |
+| `/api/official/events/{}` | GET (no query) | `K60OfficialContractTests.testDetailIsGetByIDAndDecodesSafetyNoticeParticipationAndLeaderboard`, `testEventStateFallsBackToMyPublishedForAV1RowAndDecodesControl` | pinned |
+| `/api/official/events/{}/signup` | POST, no body | `K60OfficialContractTests.testSignupIsBodilessPostToEventAndIsAcknowledged` | pinned (free signup, adapter `enabled` opened in the test) |
+| `/api/official/my-events` | GET (no query) | `K60OfficialContractTests.testMyEventsIsGetWithoutQueryAndDecodesSignedRows` | pinned |
+| `/api/official/can-publish` | GET (no query) | `K60OfficialContractTests.testCanPublishIsGetWithoutQueryAndDecodesFlag`, `testCanPublishPermissionSentenceIsANormalNoPermissionState` | pinned |
+| `/api/official/v2/party-inbox` | GET (no query) | `K60OfficialContractTests.testPartyInboxIsGetWithoutQueryAndDecodesRoleScopeCapacityAndWindow` | pinned |
+| `/api/official/my-published` | GET (no query) | `K60OfficialContractTests.testMyPublishedIsGetWithoutQueryAndDecodesEventsAndBroadcastRowFacts`, `testEventStateFallsBackToMyPublishedForAV1RowAndDecodesControl` | pinned |
+| `/api/official/broadcast/{}/stats` | GET (no query) | `K60OfficialContractTests.testBroadcastStatsIsGetByIDAndDecodesRecoverFlagAndDeliveryCounts` | pinned |
+| `/api/official/publish` | POST JSON `title, subtitle, city, category, activityStart, activityEnd, settleTime, collectiveEnabled, collectiveMetric, collectiveThreshold, rewardJson` | `K60OfficialContractTests.testPublishIsPostJSONWithDraftFieldsAndDecodesEventID` | pinned (adapter `enabled` opened in the test) |
+| `/api/official/broadcast` | POST JSON `eventId, title, audience, copyMode, contentJson, channels, city` | `K60OfficialContractTests.testBroadcastIsPostJSONWithAudienceChannelsCopyAndDecodesBroadcastID` | pinned |
+| `/api/official/broadcast/{}/click` | POST, query `channel`, no body | `K60OfficialContractTests.testBroadcastClickIsPostWithChannelQueryOnly` | pinned |
+| `/api/official/invites` | POST JSON `merchantIds`; GET `status` (tracking) | `K60OfficialContractTests.testInviteMerchantsIsPostJSONWithMerchantIDsAndDecodesInviteIDs`, `testInviteTrackingIsGetWithStatusAndKeepsScalarFacts`, `testActionWritesStayOffWhileTheAdapterIsDisabled` | pinned (both shapes) |
+| `/api/official/v2/events` | prefix of `publish-check` | `K60OfficialContractTests.testPublishCheckIsGetUnderV2EventsAndDecodesBlockersAndRisks` | pinned (prefix) |
+| `/api/official/v2/events/{}/publish-check` | GET (no query) | same test | pinned |
+| `/api/official/command` | POST JSON pause/resume fields + `targetId` (string), `action`, `requestId` | `K60OfficialContractTests.testCommandSubmitIsPostJSONWithFieldsTargetActionRequestIDAndDecodesReceipt` | pinned (organizer `enabled` closure) |
+| `/api/official/command/query` | POST JSON `requestId` only | `K60OfficialContractTests.testCommandQueryIsPostJSONWithOnlyRequestIDAndDecodesRejection` | pinned |
+| `/api/official/command/cancel` | POST JSON frozen command (fields + `targetId, action, requestId`) | `K60OfficialContractTests.testCommandCancelIsPostJSONWithFrozenCommandAndAReceiptForAnotherRequestIsUnknown` | pinned |
+| `/api/location-share/personal` | prefix of the routes below | every `K60LocationShareContractTests` row | pinned (prefix) |
+| `/api/location-share/personal/context` | GET `recipientId` | `K60LocationShareContractTests.testContextIsGetWithRecipientIDAndDecodesEligibilityAndPolicyChoices`, `testContextForSelfIsNotSent` | pinned |
+| `/api/location-share/personal/grants` | POST JSON `requestKey, recipientId, policyId, policyVersion, policyDigest, modeChoiceId, durationChoiceId, foregroundOnly, acknowledgedDisclosures` | `K60LocationShareContractTests.testCreateIsPostJSONToGrantsWithFrozenChoicesAndDecodesActiveReceipt`, `testCreateWithoutTheWriteApprovalIsNotSent` | pinned (write approval) |
+| `/api/location-share/personal/requests/{}` | GET (no query) | `K60LocationShareContractTests.testRequestStatusIsGetByRequestKeyAndDecodesReceipt` | pinned |
+| `/api/location-share/personal/requests/{}/revoke` | POST JSON `{}` | `K60LocationShareContractTests.testRevokeIsPostWithEmptyJSONAndDecodesRevokedReceipt` | pinned |
+| `/api/location-share/personal/owned` | GET (no query) | `K60LocationShareContractTests.testOwnedIsGetWithoutQueryAndDecodesGrants` | pinned |
+| `/api/location-share/personal/received` | GET (no query) | `K60LocationShareContractTests.testReceivedIsGetWithoutQueryAndDecodesSnapshotEntriesAndLeases` | pinned |
+| `/api/location-share/personal/received/events` | GET `cursor` | `K60LocationShareContractTests.testReceivedEventsIsGetWithCursorAndDecodesKindsAndReset` | pinned |
+| `/api/location-share/personal/grants/{}/observations` | POST JSON `sequence, observedAtMs, datum, latitude, longitude, foreground` | `K60LocationShareContractTests.testPublishIsPostJSONToGrantObservationsAndDecodesSequence` | pinned |
+| `/api/host-tip/config/mine` | GET, no body | `K60HostTipContractTests.testConfigMineIsGetWithoutBodyAndDecodesClubConfigs` | pinned |
+| `/api/host-tip/config` | POST JSON `clubId, enabled, minAmount, currency, channelFeeBearer` | `K60HostTipContractTests.testSaveConfigIsPostJSONWithExactFieldsAndNoShareOrPayout` | pinned (money: request shape only) |
+| `/api/host-tip/prepare` | POST JSON `hostMemberId, amount, requestId` (+ `clubId`, `note`) | `K60HostTipContractTests.testPrepareIsPostJSONWithHostAmountRequestIDClubNoteAndIsNeverAPayment`, `testPrepareWithoutClubOrNoteSendsOnlyHostAmountRequestIDAndChannelOffIsUnavailable` | pinned (money: request shape only; never a payment success) |
+| `/api/host-tip/intent/mine` | GET, no body | `K60HostTipContractTests.testIntentMineIsGetWithoutBodyAndDecodesStatusAmountAndCancelFlag` | pinned |
+| `/api/host-tip/intent/` | prefix of the cancel route | `K60HostTipContractTests.testCancelIsBodilessPostToIntentAndABadIDIsNotSent` | pinned (prefix) |
+| `/api/host-tip/intent/{}/cancel` | POST, no body | same test | pinned |
+
+Slice notes:
+- MP fields checked: `pages/activity/list` (`id`, `title`, `subtitle`, `city`, cover, status, time), `official-inbox` (`partyId`, `status`, role, window, capacity, paused, `responsibilitySummary`), `official-mine` (`_st`, `_city`, `_mode` = `copyMode`, `_aud` = `audience`, `_canRecover` = stats `canRecoverInapp`), `official-detail` (safety notice, participation state, leaderboard). Every field these pages show is decoded, so no Core model change in this slice.
+- Location share and host tip have no `docs/mp-pages/` or `docs/port/` spec (native-only); fields come from the Core wire v1 models and `HostTipSource`.
+- Writes: `OfficialActionService` and `OfficialInviteTrackingService` are dormant by default; the tests open `enabled: true` explicitly, and one test checks nothing is sent while it is off. The location-share create is refused without its write approval (tested). Host tip: request shape only; no switch touched, and the tests check that none of `hostSharePercent, payChannel, payAmount, price, payableAmount` is ever sent.
+- `api/official/command` is also sent by `OfficialAttendanceService` (attendance manage); this slice pins the organizer caller only.
+
+## Slice 6 (11-29, run 6): marketing (pass market, gifts, group checkout, promotions, revenue, affiliate, referral): 21 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/marketing/product/list` | GET `limit=20` (no `Authorization` for a guest) | `K60MarketingContractTests.testProductListIsGetWithLimitAndDecodesCardFields`, `testProductListForAGuestSendsNoAuthorization` | pinned |
+| `/api/marketing/product/orders` | GET `limit=20` | `K60MarketingContractTests.testOrdersIsGetWithLimitAndDecodesStateAmountAndDay` | pinned |
+| `/api/marketing/product/gifts/bought` | GET `limit=20` | `K60MarketingContractTests.testGiftsReadBoughtThenReceivedWithLimitAndDecodeStatesAndDeadline` | pinned |
+| `/api/marketing/product/gifts/received` | GET `limit=20` | same test | pinned |
+| `/api/marketing/product/{}` | GET (no query) | `K60MarketingContractTests.testProductDetailIsGetByIDAndRefusesActionSegments`, `testMarketingProductIsGetByIDAndDecodesTheListCard` | pinned (PlatformPass and G6 callers) |
+| `/api/marketing/product/` | prefix of the detail route (`PlatformPass.productDetailPrefix`) | `K60MarketingContractTests.testProductDetailIsGetByIDAndRefusesActionSegments` | pinned (prefix; `quote`/`order`/`list` ids refused, not sent) |
+| `/api/marketing/product` | prefix (`PWaveReader.product`) | covered by the detail rows above | pinned (prefix) |
+| `/api/marketing/product/quote` | POST JSON `productId, quantity, fulfillmentKind` | `K60MarketingContractTests.testQuoteIsPostJSONWithProductQuantityFulfillmentAndDecodesCheckoutRows`, `testQuoteWithoutTotalsKeepsThemUnknown` | pinned (money: request shape only) |
+| `/api/marketing/product/order` | POST JSON `productId, payMode, quantity, fulfillmentKind, quoteSign, quoteExpiresAt, requestId` | `K60MarketingContractTests.testOrderIsPostJSONEchoingTheQuoteAndDecodesOrder` | pinned (money: request shape only) |
+| `/api/marketing/product/orders/{}/pay` | POST JSON `{}` (no provider field) | `K60MarketingContractTests.testProductOrderPayIsPostWithEmptyJSONAndNoProviderField` | pinned (money: request shape only) |
+| `/api/marketing/product/gifts/claim` | POST JSON `token, requestId` | `K60MarketingContractTests.testClaimIsPostJSONWithTokenAndRequestIDAndDecodesRegistration`, `testGiftClaimSourceIsPostJSONWithTokenAndRequestIDAndDecodesOutcomes`, `testMoneyWritesSendNothingWhileThePaymentSwitchIsClosed` | pinned (PlatformPass + gift landing source) |
+| `/api/marketing/product/orders/{}` | GET: constant `PlatformPass.productOrderDetailPath` only | none: no Core method sends it | gap → member lane (MP `market/pass` `_verify` reads it) |
+| `/api/marketing/group-checkout/quote` | POST JSON `productId, quantity` | `K60MarketingContractTests.testGroupCheckoutQuoteIsPostJSONWithProductAndQuantityAndDecodesServerTotal` | pinned |
+| `/api/marketing/group-checkout/create` | never sent (`WP07CommerceClient.create` throws `.closed`) | `K60MarketingContractTests.testGroupCheckoutCreateAndActivateStayClosedAndSendNothing` | pinned (closed; money kind `.payment`) |
+| `/api/marketing/group-checkout/` | prefix (offline idempotent queue) | same test | pinned (prefix) |
+| `/api/marketing/product/activate` | never sent (`WP07CommerceClient.activate` throws `.closed`) | same test | pinned (closed; money kind `.payment`) |
+| `/api/marketing/promotions/catalog` | GET `ownerType=2, ownerId` | `K60MarketingContractTests.testPromotionCatalogIsGetWithOwnerTypeAndOwnerIDAndDecodesOffersPromotionsTiers` | pinned |
+| `/api/marketing/revenue/author/mine` | GET (no query, no body) | `K60MarketingContractTests.testAuthorRevenueIsGetWithoutQueryAndDecodesAllocationLines` | pinned |
+| `/api/marketing/attribution/claim` | not built (G6 `hiddenPaths`) | `K60MarketingContractTests.testAttributionClaimIsListedHiddenAndNoG6MethodBuildsIt` | pinned (hidden) |
+| `/api/marketing/affiliate/summary` | GET `limit=20` | `K60MarketingContractTests.testAffiliateSummaryIsGetWithLimitAndDecodesCountsAndHeldAmount`, `testJourneyAffiliateIsGetWithLimit` | pinned (PWave + journey callers) |
+| `/api/marketing/referral/token` | POST JSON `targetType, targetId` | `K60MarketingContractTests.testReferralTokenIsPostJSONWithTargetTypeAndTargetIDOnlyWhileThePayoutSwitchIsOpen` | pinned (payout switch; nothing sent while closed) |
+
+Slice notes:
+- **Core model fix (additive):** `PlatformPassQuote` dropped the fields the MP `market/pass` 结算 rows show (`market-view.js` `checkoutRows` / `purchaseView`: 现金 `¥totalCashAmount` with the `cashUnavailableReason` note, 积分兑换 `totalPointsAmount 积分`, and `purchaseRoute`). They are now optional `totalCashAmount`, `totalPointsAmount`, `cashUnavailableReason`, `purchaseRoute` (`Core/PlatformPass.swift`), filled by `PlatformPassQuote.decode`; the init takes them as defaulted trailing parameters, so existing callers are unchanged. No screen was touched; the member lane can draw the rows.
+- Money writes (quote, order, product pay, gift claim, referral token): request shape only. The tests open `ReleaseMoneyWriteSwitch.testDerivation` for `.payment` (or `.payout` for the referral token) inside the test and reset it in `tearDown`; no switch code changed. One test checks that quote, order, claim and pay send nothing while the switch is closed. Group create and activate stay `throws -> Never` and send nothing.
+- `api/marketing/product/orders/{}` (MP `market/pass` `_verify`) has only a path constant; no Core method reads it. Left as a gap for the member lane, not added here (it is a new read, not a decoder fix).
+- MP specs used: `docs/mp-pages/subpackageMember/market/{pass,passes,gift}/index.md`, `pages/activity/baoming/baoming.md` (promotions catalog) and `origin/mp-source:subpackageMember/utils/market-view.js`.
+- `api/onboarding/get|submit` moved to the next slice: the flow is `@MainActor @Observable` with storage + lease state, so it needs its own harness.
+
+## Slice 7 (11-29): group poll, own-media preview/retry, MOD creator settlement, MOD upgrade versions: 15 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/poll/create-receipt` | GET `conversation_id, client_poll_key` | `K60GroupPollContractTests.testCreationReceiptIsGetWithConversationAndPollKeyAndDecodesAppliedPoll` | pinned |
+| `/api/im/poll/result` | POST multipart `poll_id` | `K60GroupPollContractTests.testResultIsPostFormWithPollIDAndDecodesTalliesAndMyChoice` | pinned |
+| `/api/im/poll/create` | POST JSON `conversationId, clientPollKey, question, options, deadlineAt` | `K60GroupPollContractTests.testCreateIsPostJSONWithDraftKeysAndDecodesTheNewCard` | pinned |
+| `/api/im/poll/vote` | POST JSON `pollId, optionId` | `K60GroupPollContractTests.testVoteIsPostJSONWithPollAndOptionAndDecodesMyOption` | pinned |
+| `/api/im/poll/close` | POST JSON `pollId, expectedVersion` | `K60GroupPollContractTests.testCloseIsPostJSONWithPollAndExpectedVersionAndDecodesClosedNextVersion`, `testRoutesOutsideTheEnabledGrantSendNothing` | pinned (nothing sent outside `enabledPaths`) |
+| `/api/media/asset/{}/retry` | POST, no body, no query | `K60MediaAssetContractTests.testRetryIsPostWithoutBodyOrQueryAndAcceptsTheOkEnvelope`, `testRetryRejectionCodeSurfacesAsRejected` | pinned (MP `pages/privacy` 重新提审) |
+| `/api/media/asset/{}/preview` | GET, no body, no query; decodes `authorPreviewUrl` | `K60MediaAssetContractTests.testAudioPreviewIsGetWithoutBodyAndDecodesAuthorPreviewURL`, `testModelPreviewIsTheSameGetAndRefusesAnUnapprovedOrigin` | pinned (audio + 3D model routes) |
+| `/api/mod-settlement/mine` | GET `limit=100` (+ `before` on the next page) | `K60ModContractTests.testOverviewReadsTheLedgerWithLimitThenQualificationAndDecodesRows`, `testNextPageIsGetWithLimitAndBeforeAndDecodesOlderDraftRow` | pinned (read only; no write route in Core) |
+| `/api/mod-settlement/mine/qualification` | GET (no query) | `K60ModContractTests.testOverviewReadsTheLedgerWithLimitThenQualificationAndDecodesRows` | pinned |
+| `/api/mod-settlement/mine/{id}` | GET (no query) | `K60ModContractTests.testDetailIsGetByIDWithoutQueryAndDecodesTheRecord` | pinned |
+| `/api/mod-settlement/mine/income` | GET (no query; `before` with a cursor) | `K60ModContractTests.testIncomePageIsGetWithoutQueryAndDecodesCreatorAllocationFacts`, `testIncomePageWithCursorSendsOnlyBefore`, `testIncomeEnvelopeWithAnUnknownFieldIsRefused` | pinned |
+| `/api/mod-settlement/mine/income/{orderKey}` | GET (no query) | `K60ModContractTests.testIncomeDetailThenRevisionsAreGetWithOrderKeyAndAsOf` | pinned |
+| `/api/mod-settlement/mine/income/{orderKey}/revisions` | GET `asOf` (+ `before`) | same test | pinned |
+| `/api/mod-upgrade/` | prefix of the upgrade routes | `K60ModContractTests.testUpgradeVersionsIsGetUnderTheLicenseWithBeforeAndDecodesThePage` | pinned (prefix) |
+| `/api/mod-upgrade/licenses/{}/versions` | GET `before` | same test | pinned (read; `stage` stays behind `stageApprovalReference`, `canStage` false) |
+
+Slice notes:
+- No Core model change: the poll, media and settlement decoders already keep every field the native screens show. The MP has no poll or MOD settlement page (both are native-only W18 surfaces); `pages/privacy` only reads `reviewState`/`reviewReason` and the preview URL, which are decoded.
+- The settlement income envelope is strict (unknown fields are refused); one test pins that.
+- Money: none in this slice. The settlement reader has GET routes only. The upgrade fixture uses the `merchant` role, as the workshop upgrade flow does.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed, and locals no longer shadow helper methods (`makeReader`, `makeContext`).
+
+## Slice 8 (11-29): IM file / voice / video message media, unread total: 26 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/file/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` part | `K60IMMediaContractTests.testFileUploadIsPostMultipartWithConversationRequestHashAndFileAndDecodesPendingScan, testFileUploadAndScanSendNothingWhileTheirSwitchesAreClosed` | pinned (`uploadEnabled` switch) |
+| `/api/im/file/scan` | POST multipart `conversation_id, upload_request_id, source_sha256` (no file part) | `K60IMMediaContractTests.testFileScanIsPostFormWithoutFilePartAndDecodesCleanApproved` | pinned (`scanEnabled` switch) |
+| `/api/im/file/message` | prefix of the file message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/file/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (prefix) |
+| `/api/im/file/message/{}/authorization` | GET, no query, no body; decodes `source, message` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (read before and after the media read) |
+| `/api/im/file/message/{id}/authorization` | template `.imFilePreviewStatus`, GET, one positive numeric id | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/message/{}/preview` | GET, no query; decodes `source, message_id, conversation_id, reference, state, url, expires_in_seconds` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead, testFilePreviewFromAnUnapprovedOriginNeverReadsMedia` | pinned (media read has no `Authorization`; unapproved origin is never fetched) |
+| `/api/im/file/message/{id}/preview` | template `.imFilePreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/delete` | catalogue only (`channelsSocialOwnerGrant`) | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/voice/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` (`voice.m4a`, `audio/mp4`) | `K60IMMediaContractTests.testVoiceUploadIsPostMultipartWithM4AFilePartAndDecodesHeldAsset` | pinned (`uploadEnabled` switch) |
+| `/api/im/voice/message` | prefix of the voice message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/voice/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes` | pinned (prefix) |
+| `/api/im/voice/message/{}` | GET, `Accept: audio/mp4`, no query; returns raw bytes | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes, testVoicePlaybackSendsNothingWhileTheSwitchIsClosed` | pinned (`playbackEnabled` switch) |
+| `/api/im/voice/message/{id}` | template `.imVoicePlayback` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/message/{}/authorization` | GET, no query; decodes `source, message` (same `IMVoiceReference`) | `K60IMMediaContractTests.testVoicePlaybackAuthorizationIsGetByMessageIDAndChecksTheSameReference` | pinned |
+| `/api/im/voice/message/{id}/authorization` | template `.imVoicePlaybackStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/video/receipt` | GET `conversation_id, upload_request_id, source_sha256`; decodes `video_review_state, cover_review_state, reference{durationMS,width,height}` | `K60IMMediaContractTests.testVideoReceiptIsGetWithConversationRequestHashAndDecodesCoverlessReference` | pinned |
+| `/api/im/video/message` | prefix of the video message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/video/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (prefix) |
+| `/api/im/video/message/{}/authorization` | GET, no query; decodes `source, message` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned |
+| `/api/im/video/message/{id}/authorization` | template `.imVideoPreviewStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/message/{}/preview` | GET, no query; decodes `videoURL, coverURL (null), reference, expires_in_seconds` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (null cover is not fetched) |
+| `/api/im/video/message/{id}/preview` | template `.imVideoPreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/unread-total` | POST, empty form; decodes `data` total (null → 0, negative refused) | `K60IMMediaContractTests.testUnreadTotalIsPostWithEmptyFormAndDecodesTheServerTotal, testUnreadTotalNullDataIsZeroAndNegativeIsRefused` | pinned (MP `pages/talent/list` loadImUnread) |
+
+Slice notes:
+- No Core model change: `IMFileReference`, `IMVoiceUploadReceipt`, `IMVideoReference` and the preview envelopes already keep every field the native chat bubbles show. These are native-only chat surfaces (the MP has no file/voice/video message page); the unread total is MP `pages/talent/list`.
+- The three `*/delete` routes are only in `channelsSocialOwnerGrant`; no Core client sends them, so they are pinned as catalogued, not as requests.
+- Money: none. Uploads and playback stay behind their switches; one test per service checks nothing is sent while closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality.
+
+## Slice 9 (11-29): IM channel chain read/recovery, in-game channel, channel message edit/unpin/sort/revisions, notification preferences and receipts, IM safety writes: 17 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/chain/info` | GET `conversation_id, chain_id, cursor, limit` (cursor `0`, limit `50`); decodes chain `title, status, maxSlots, activeCount, deadlineAt, accepting, canParticipate, canClose`, rows `memberId, position, status, content` (withdrawn → nil), `mine, hasMore, nextCursor` | `K60IMChannelContractTests.testChainInfoIsGetWithConversationChainCursorLimitAndDecodesCardRowsAndCursor` | pinned (driven through `NativeChannelChainFlow.activate`) |
+| `/api/im/interaction/request` | GET `conversation_id, request_id`, no body; decodes APPLIED JOIN receipt `requestHash, result.chainVersion, activeCount, entry` | `K60IMChannelContractTests.testInteractionRequestIsGetWithConversationAndRequestIDAndRecoversAppliedJoin` | pinned (timed-out POST → `recover()` reads the same request id, journal cleared) |
+| `/api/im/ingame/resolve` | POST multipart `scope, activity_id` (scope fields per target); decodes `conversationId, type, scope, bizKey, title, unread, muted, memberCount, lastMsgText, teamId, cityTeamId` | `K60IMChannelContractTests.testInGameResolveIsPostFormWithScopeAndActivityIDAndDecodesChannel` | pinned |
+| `/api/im/ingame/summary` | GET `scope, city_team_id, board_id`; decodes `exists, conversationId, scope, bizKey, title, unread, muted, lastMsgText` | `K60IMChannelContractTests.testInGameSummaryIsGetWithScopeCityTeamAndBoardAndDecodesBadge, testInGameSendsNothingWhileItsPathsAreNotEnabled` | pinned (nothing sent while path not enabled) |
+| `/api/im/message/edit` | POST JSON `conversation_id, request_id, message_id, expected_version, content, mention_member_ids, mention_role_ids, mention_everyone`; decodes `message_id, version, revision, changed` | `K60IMChannelContractTests.testMessageEditIsPostWithExactBodyAndDecodesNextVersion` | pinned |
+| `/api/im/unpin` | POST JSON `conversation_id, request_id, message_id`; decodes `pinned=false, unpinned=true` | `K60IMChannelContractTests.testUnpinIsPostWithConversationRequestMessageAndDecodesUnpinned` | pinned |
+| `/api/im/pins/sort` | POST JSON `conversation_id, request_id, ordered_pin_ids`; decodes `updated, sort_nos` | `K60IMChannelContractTests.testPinSortIsPostWithOrderedPinIDsAndDecodesSortNumbers` | pinned |
+| `/api/im/message/{}/revisions` | GET `limit` (+ `cursor` on later pages); decodes `revision_no, check_status, content` (unapproved → nil), `has_more, next_cursor` | `K60IMChannelContractTests.testRevisionsIsGetByMessageIDWithLimitAndHidesUnapprovedContent, testRevisionsNextPageSendsCursor` | pinned |
+| `/api/im/message/\(messageID.rawValue)/revisions` | same route as above (service interpolation) | `K60IMChannelContractTests.testRevisionsIsGetByMessageIDWithLimitAndHidesUnapprovedContent` | pinned (path `/api/im/message/8/revisions`) |
+| `/api/im/notify-pref` | GET, no query (directory) or `scope_type, scope_id`; POST JSON `request_id, scope_type, scope_id, level, version, muted_until, quiet_start, quiet_end, quiet_tz, suppress_broadcast, suppress_team_status, show_preview`; decodes rows `level, effective, permanent_muted, muted_until, quiet_*, suppress_*, show_preview (nil = inherit), version`, defaults, `server_time`, APPLIED receipt | `K60IMChannelContractTests.testNotifyPrefDirectoryIsGetWithoutQueryAndDecodesRowsAndDefaults, testNotifyPrefScopedReadIsGetWithScopeTypeAndScopeID, testNotifyPrefSaveIsPostWithExactBodyAndDecodesAppliedReceipt` | pinned |
+| `/api/im/notification-requests/{}` | GET, no query, no body; decodes `status, operation, scope_*, result.muted_until/permanent_muted`; NOT_FOUND → `outcome UNKNOWN`, no result | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute, testNotificationRequestNotFoundIsUnknownWithoutResult` | pinned |
+| `/api/im/notification-requests/` | prefix of the receipt route (`lookupPath`) | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute` | pinned (prefix) |
+| `/api/im/notification-requests` | catalogue prefix of the same route | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute` | pinned (prefix) |
+| `/api/im/delete` | POST multipart `conversation_id` (MP im/list `onRowDelete`) | `K60IMChannelContractTests.testIMDeleteIsPostFormWithConversationIDOnly` | pinned |
+| `/api/im/report` | POST multipart `message_id, reason` (fixed `用户举报` or the chosen reason) | `K60IMChannelContractTests.testIMReportIsPostFormWithMessageIDAndReason` | pinned (MP im/chat 举报) |
+| `/api/im/block` | POST multipart `target_member_id`; server `code 403` envelope throws | `K60IMChannelContractTests.testIMBlockAndUnblockArePostFormWithTargetMemberID, testIMSafetyRefusesServerErrorAndSendsNothingWhenPathIsClosed` | pinned (MP im/chat 拉黑) |
+| `/api/im/unblock` | POST multipart `target_member_id` | `K60IMChannelContractTests.testIMBlockAndUnblockArePostFormWithTargetMemberID` | pinned (MP im/chat 解除拉黑) |
+
+Slice notes:
+- No Core model change: `NativeChannelChainPage`, `InGameChannelRef`/`InGameChannelSummary`, `NativeChannelMessageResult`/`RevisionPage`, `NativeChannelNotificationPreference` and the receipts already keep every field the native channel screens show. In-game channel and IM safety follow MP `subpackageB/pages/im/list` and `im/chat`; chain, pins, revisions and notification preferences are native-only channel surfaces.
+- The chain receipt decoder is `fileprivate`, so `interaction/request` is driven through `NativeChannelChainFlow`: a join POST that times out leaves the journal pending, and `recover()` reads the same request id and settles it. The POST is checked for shape only.
+- Money: none. Writes stay behind their route grants (`enabledPaths`, notification authority, message authority); the in-game and IM safety tests also check that nothing is sent while a path is closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality (the pin-sort body is cast to `[String]`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a literal test: the rest of `api/im/*` (chain, channel check-in, file/voice/video receipt/policy/upload, message context/mutations/recall/request/search/pins, moderation ban/kick, notify-log, unread-summary, device/attempts), `api/game/session`, `api/host-tip/intent`, `api/invoice`, `api/live-activity/token`, `api/location-share/personal*`, `api/login/wechat/app`, `api/marketing/*`, `api/mod-*`, `api/official/*`, `api/onboarding/get`, `api/orient/*`. After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*`, `api/media/asset/list`, the remaining templated `api/official/*` (arrivals, complete, attendance, merchant-invites, v2 parties / organizer-invites), and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.

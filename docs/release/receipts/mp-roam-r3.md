@@ -895,6 +895,154 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For mp-nav / core-green: `InboundLinkCatalogTests.swift:79` and `Core/InboundLinkCatalogPages.swift:260` use `shareToken=tok`, but `MiniProgramPageLink` accepts only an opaque 32-hex token (RSESS-1, `:320`), so the decision is "no navigation". Use a 32-hex sample token in both places. Not edited here (route table is mp-nav's).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (78) — merge `ui/combined-r7` (9 commits; one test conflict); P52 lobby join rows
+
+- Merged `origin/ui/combined-r7`: conflict in `Tests/CoreTests/RoamOfficialTasksTests.swift` (both sides fixed the D-73 pin the same way; kept this lane's version, which also asserts the empty 我的). Brief unchanged for mp-roam since 00:55; OWNER GOAL order applied. Sweep 8b103a0d8 `mp-roam/sheet-en.jpg` re-read: map home + Start roaming peek, stamp album, City sticker dates, official routes all correct; no P0/P1 seen. Both roam entries in `core-test-failures-1129.md` are closed (official-tasks pin: continue 77; share-link route: coordinator 04:27).
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby rows (`本场招募`: name · 队长 · n/max · 已加入 → 进入队伍 / 申请加入) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` `row` | P52 (join rows): the row was a `LabeledContent` whose trailing value 申请加入 / "Apply to join" competed for width with the name and the leader · members line, so long English names and leader names wrapped word by word at 375 pt and AX sizes | row = text column (name `.body` 2 lines · leader `·` n/max `.subheadline` secondary on one line, the count keeps priority · 已加入 label) taking all remaining width + a compact `.fixedSize()` trailing action (`.subheadline` semibold tint); at accessibility sizes the action moves under the text (`AnyLayout` V/H, same pattern as `ParticipationDetailHeader`). MP fields, order, destinations, identifiers and VoiceOver combine unchanged; no new strings. | B · Crafted / no fixture shot |
+
+- Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag (compiled pass); P1-22 (owner value). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (79) — merge `ui/combined-r7`; MP intro tickets drop the removed sub lines
+
+- Merged `origin/ui/combined-r7` (same `Tests/CoreTests/RoamOfficialTasksTests.swift` conflict as continue 78; kept this lane's superset). Brief unchanged for mp-roam since 00:55 (latest sections 04:00 / 04:50 have no mp-roam rows). Sweep 8b103a0d8 `mp-roam/sheet-zh-Hans.jpg` re-read: the map-home peek read 开始漫游 (header) · 开始漫游 / 走到哪，雾散到哪 · 开始, a sub line the MP no longer has. Every roam MP page already has a row, so this run re-scanned the hero surface against the MP source.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `pages/roam/index` intro tickets (`introCards`: NO.01 开始漫游 `sub: ''`, NO.02 打开地图 · 寻找组队, NO.03 我的队伍 `sub: ''`; MP test `round11-g2-team-roam-copy` F9 forbids 走到哪，雾散到哪 and 已加入 · 申请中) → `App/NativeR2/MapHome/RoamMapHomeSheet.swift` `roamTickets` (shipping) + `App/RoamHomeTabsView.swift` specs (legacy browser) | Native still printed the removed subs 走到哪，雾散到哪 under 开始漫游 and 查看已加入和申请中的队伍 under 我的队伍. | Both rows are title-only like the MP; 打开地图 keeps 寻找组队 and the live 附近 N 支队伍在组队 line. Legacy `Spec.sub` is optional. Identifiers, order, destinations and the 继续漫游 state unchanged; the peek detent still shows the first row (comment in `RoamMapHomeModel.peekHeight` updated). No new strings (keys `roam.w208.intro.start.sub` / `.teams.sub` now unused in Swift; left in the catalog for the strings lane). | A · map home / `d2-roam` |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (80) — merge `ui/combined-r7`; official route: stop pictures + MP feed-card skeleton
+
+- Merged `origin/ui/combined-r7` (clean). Brief unchanged for mp-roam since 00:55; sweep index still 8b103a0d8 (`mp-roam/sheet-en.jpg` re-read: map home, stamp album, City sticker, official routes; no P0/P1). Every roam MP page has a row, so this run re-read `subpackageRoam/official-route(s)` wxml against the shipping route views.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/official-route/index.wxml` `.orr-node__img` (`item.img` = node `imgUrl`, trailing thumbnail after name · address · 参考停留) → `App/NativeR2/MapHome/RoamMapHomeRoutes.swift` `RoamMapHomeRouteCard.stopRow` | Stop rows dropped the node picture (Core already decodes `imageURL`). | Row = the numbered `Label` text column + a trailing 56 pt (`@ScaledMetric`) rounded `E1CoverArt` thumbnail when the stop has an image (VoiceOver-hidden, like the route cover). MP order, destinations and identifiers unchanged; no new strings. | B · Crafted / `r3-roam-routes` (detail not in sweep) |
+| `subpackageRoam/official-routes` + `official-route` `cy-skeleton type="feed-card"` → `RoamMapHomeRoutesList` / `RoamMapHomeRouteCard` `.loading` | Both shipping route pages still showed a centred `ProgressView` (P42). | `CYSkeleton(variant: .feedCard, label: "nativeR2.mapHome.loading")` with `.listRowBackground(Color.clear)` (OWNER GOAL loading rule). Same VoiceOver words. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (81) — history RunCard badges (MP `rc__badges`)
+
+- Rebased on `origin/mp/r3-roam`; `origin/ui/combined-r7` already merged. Brief unchanged for mp-roam since 00:55; sweep still 8b103a0d8. A-half page re-read: `subpackageRoam/history` (`scene-roam-history`) wxml + wxss against `RoamHistoryView`.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `scene-roam-history` `.rc__badges` (wxml: `rc__hex` + `star-filled` per medal, then `{{stamps}} 枚邮票`; wxss: 52 rpx `bg-elevated` tile, radius-sm, `status-warning` ink; stamps = tertiary label, no icon) → `App/RoamSubpageParityViews.swift` `RoamRunCardParityMeta` | Medals drew a bare `hexagon.fill` in the night lantern colour, and the stamp count carried an extra star icon in secondary text. | Each medal is a `star.fill` in a small elevated rounded tile (`@ScaledMetric` 26 pt, `CYRadius.sm`, `CYColor.warningText`), VoiceOver label = medal name as before; the stamp count is plain `.caption` tertiary text. Order, divider, identifiers unchanged; no new strings; no night token on the clean list page. | C · list / `r3-roam-history` |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (82) — k60-states `→ roam` A-half rows #46, #48, #49, #51
+
+- Branch at `origin/mp/r3-roam` (ebaf665e7); `origin/ui/combined-r7` already merged. Brief unchanged for mp-roam since 00:55 (latest section 04:50, no roam row); sweep index still 8b103a0d8. B receipt (05:40) split the seven new k60 `→ roam` rows: A = #46, #48, #49, #51; B closed #52, #92, #93.
+
+| k60-states row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #51 我的队伍 `subpackageRoam/my-teams` orient lobby, signed out → `App/OrientLobbyTeamsView.swift` `legacyBody` | P0 dead end in the legacy body: `CYEmptyState("orientLobby.signIn")` with no 登录 action. The shipping body (`CityOrientationTeamLobbyView`, flag `nativeR2.cityOrientation` default on) already had it. | Legacy body uses the same `OrientLobbySignedOutState` (now file-internal in `CityOrientationTeamLobbyView.swift`) with `rootSignIn.signedOutAction(fallback: rootTabSwitch)`: MP no-permission + 登录 (`.borderedProminent`, id `orientLobby.signIn.action`); no button when sign-in can't open there. No new strings. | C · Utility |
+| #48 官方路线 list + detail → `App/OfficialRouteViews.swift` `OfficialRouteListView` / `OfficialRouteDetailView` `.loading` (legacy browser path; shipping `RoamMapHomeRoutes` done in continue 80) | Centred `ProgressView` (P42). | `CYSkeleton(variant: .feedCard, label:)` in a top-aligned, scroll-disabled `ScrollView` (MP `cy-skeleton type="feed-card"` on both pages; MP type wins over the k60 hint `.routeTimeline` / `.detail`); same loading words for VoiceOver. | B · Crafted |
+| #46 足迹分享 `subpackageRoam/session?shareToken` → `App/RoamSubpageParityViews.swift` `RoamSharedFootprintView` (dark check) | k60 flagged a raw colour near the route art. | **Resolved by reading:** the shared card uses CY semantic tokens only; the route sketch is a MapKit `.standard` map (follows the appearance) with a `CYColor.brand` polyline. The only raw colour in the file is the white paper stub on the fixed printer photo (`RoamStampPrinterView`), which is paper in both appearances. No change. | B · Crafted |
+| #49 点位详情 `subpackageRoam/poi-detail` (= #13) | Same loader as #13. | Done with #13 (continue 75). | B · Crafted |
+
+- All k60-states `→ roam` rows for the A half are done. Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar (compiled pass); P1-22 (owner value). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (83) — re-scan; no new mp-roam finding
+
+- Base: `origin/mp/r3-roam` already contains `origin/ui/combined-r7` (452279df3). Brief unchanged since 04:50 (no new mp-roam coordinator finding); latest sweep still 8b103a0d8.
+- Page coverage: every `pages/roam/*` and `subpackageRoam/*` `.wxml` (27) has a row or a covered-by note (continue 48, rows 30/88/90).
+- Sweep 8b103a0d8 re-read (`mp-roam/sheet-en.jpg`): map sheet, stamp album, city sticker (dates in order since continue 69), official routes read correctly. Section 开始漫游 over ticket 开始漫游 is MP content (`introTabs[0]` + `introCards[0]`), kept.
+- String audit over `App/Roam*.swift` + `App/NativeR2/MapHome/*.swift`: every literal key resolves (`primer.location.allow` lives in `DesignR1.xcstrings`); no roam key lacks en or zh-Hans; no raw CJK / English literals in `Text`/`Button`/`Label`.
+- Remaining open rows unchanged (all need a compiled pass or an owner value): P2-7 map POI 点亮 (`MapFeature` tap), citystamp exchange coordinator, P21 mini bar, P1-22.
+
+## Round 3 continue (84) — k60 batch 4/5 roam rows (#170, #177, #180)
+
+- Base: `origin/mp/r3-roam` already contains `origin/ui/combined-r7` (452279df3). Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. B lane (`62c10f88e`) has not taken #170 / #177 / #180; three open rows, A takes the first two plus the middle per the 15:45 rule (only #180 needed code).
+
+| MP page → native | MP | Native before | Fix / status | Level |
+|---|---|---|---|---|
+| #170 官方路线 `pages/roam/index` routes → `App/NativeR2/MapHome/RoamMapHomeRoutes.swift` | `cy-skeleton feed-card` | k60 hint `.routeTimeline` for `:22`, `:106` | already `CYSkeleton(.feedCard)` at `:23`, `:109` (continue 82, MP type wins over the hint): done | A · Signature |
+| #177 漫游护照 intro `pages/roam/index` `_loadIntroPassport` → `App/PlayerParityBViews.swift` `RoamPassportServerSummarySection` | R-02 首读占位 (rows with —) | k60 `:160` spinner | stale line: the passport (`:70–133`) already shows the four rows with — (continue 61). `:160` / `:268` are now `SharedRunControlSection` / `Entry` (club topic-detail director, **→ mp-club**); `:459` ticket scan → mp-journey: done (roam part) | B · Crafted |
+| #180 附近正在走的人 `pages/roam/index` `openNearestRunner` → `App/MPGap/PlayRoam/RoamSessionToolsSheetView.swift` `runnersList` | presence off → `openRoamSettings()` (the 附近的人位置分享 switch); none nearby → toast 这会儿附近没人在走 (no action) | presence off was a grey text row with no way forward (dead end) | **Fixed:** presence off is a `ContentUnavailableView` (附近正在走的人 · `location.slash`, same reason line) with one `.borderedProminent` `.large` action 设置 / Settings that pushes the settings form holding the switch (MP target); action hidden when the switch is hidden (`onSetPresence == nil`). Clear row background (state on the page). None-nearby empty keeps no action (MP has none). Existing keys only. `PlayRoamRound2Views.swift:186` (report photos) is journey: **→ mp-journey**. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (85) — image placeholders: spinner → skeleton base
+
+- Base `origin/mp/r3-roam` (76ab594fa), `ui/combined-r7` already merged. Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. Every `subpackageRoam` / `pages/roam` page has a row; k60 `→ roam` rows all closed (#52/#92/#93 by B, `f1b289b01`). Re-scan: no dead buttons, no fixture copy, no raw font sizes in the roam files.
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| 集邮册 stamp detail `scene-roam-stamp-album` → `App/RoamStampViews.swift` `RoamStampImage` | `cy-skeleton` / image fade-in (no spinner) | `ProgressView()` while the stamp picture loads | `CYColor.skeletonBase` fill in the same frame (P42: no spinners for content) | A · stamp album |
+| citystamp step note `sgnote__shot` → `App/RoamSubpageParityViews.swift` `photoSquare` | shot square | spinner in a 64 pt square | `CYColor.skeletonBase` square, same clip shape | B |
+| 点位卡 photo `roam-place-card` → `App/NativeR2/MapHome/RoamMapHomePlaceCard.swift` | cover image | spinner in the 16:9 cover row | `CYColor.skeletonBase` fill keeps the 16:9 cover shape while loading | A · map home |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- Inline progress kept on purpose: search-in-progress in `RoamMapHomeSheet.swift:530`, favourite / check-in working state in `RoamPOIActions.swift` (button state, not a page load).
+
+## Round 3 continue (86) — k60 batch 6 `→ roam` (#194, #201) + H1 "changed" dead ends (A half)
+
+- Base `origin/mp/r3-roam` (11074c404), `ui/combined-r7` already merged. Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. New `→ roam` rows in `mp/r3-k60-states:k60-states-r3.md` (e35082d6f, 08:15): #194, #201 and the H1 roam site list. Split per the 15:45 rule: A = #194, #201 and the first six H1 files (tasks, gap tasks, item detail, home tabs, coupon wallet; `RoamBrowserView:229` skipped: legacy browser, coordinator froze that file at 02:05); B = `RoamBadgeWallDestination`, `RoamCreatedStampView`, `RoamStampCameraView`, `NativeStampCaptureView`.
+- `RouteUnavailableState` gains the F11 `title:` parameter, copied byte-for-byte from `mp/r3-k60-states:App/MemberMissingLinkState.swift` so both merges are identical (combined does not have it yet).
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| #194 城市定向 提示 sheet → `App/NativeR2/CityOrientation/CityOrientationHintSheet.swift` | hint ladder loads in place | full-sheet `ProgressView("playx.loading")` (P42) | `CYSkeleton(variant: .detail, label: "playx.loading")`, top-aligned, same words | A · map sheet |
+| #201 已报名章节 → `App/RoamEnrolledChaptersView.swift` | `cy-skeleton` ticket rows; changed → back | `ProgressView` page loader (`:179`, `:181`); `roam.chapters.changed` ×3 bare `CYEmptyState` (no action) | first read `CYSkeleton(.ticket, label: "ticketWallet.loading")` + clear row background; refresh keeps the inline progress; changed ×3 → `RouteUnavailableState(identifier: "roam.chapters.changed", title:)` with 返回 / Back | B · Crafted |
+| H1 官方任务 → `App/RoamOfficialTasksView.swift:13,15,28,157`, `App/PlayerGapViews.swift:234` | 页面内容已变化 → back | `CYEmptyState("roam.tasks.changed")`, no action (dead end) | `RouteUnavailableState(identifier: "roam.tasks.changed", title:)` (返回 when pushed/presented) | C |
+| H1 点位详情 → `App/RoamItemDetailView.swift:117–150` (5 destinations) | same | `CYEmptyState("roamEvent.changed")` ×5 | `RouteUnavailableState`, existing ids kept (`roamEvent.stale`, `roamRouteTopic.stale`, `roamPlayerProfile.stale`, `roamFeaturedActivity.stale`, `roamFeaturedCouponWallet.stale`) | A · map home |
+| H1 漫游首页 sheet → `App/RoamHomeTabsView.swift:331,373` | same | `CYEmptyState` ×2 | `RouteUnavailableState` (`roam.home.sheet.stale`, `roamEvent.changed`) | A · map home |
+| H1 精选券包 → `App/SessionRoamCouponWalletView.swift:38` | same | `ContentUnavailableView("roamEvent.changed")`, no action | `RouteUnavailableState` (`roamFeaturedCouponWallet.stale`) | C |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- Existing keys only (`*.changed`, `action.back`). No test pins the replaced lines (`test_roam_featured_coupon_wallet` checks the key in the catalog, still present).
+
+## Round 3 continue (87) — re-scan; A half done
+
+- Base `origin/mp/r3-roam` (587157182), `ui/combined-r7` already merged. Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. `mp/r3-k60-states` batch 7 (2996c619e) has no `→ roam` rows (#223/#224 → journey, #241 → publish). B lane took the H1 B half (`cc570f7a7`).
+- P0/P1 re-scan of roam files: bare `CYEmptyState` / `ContentUnavailableView` left are pushed pages with the system Back (`RoamMapHomeRoutes:146`, `OfficialRouteViews:110`, map-home sheet `card.gone`) or match the MP (my-teams lobby 本场暂无招募中的队伍 has no action in `my-teams/index.wxml:72`); `RoamPosterScanView:31` is an inline busy status (P10), not a page loader; live-session fixed heights (`:1320`, `:1429`, `:1734`) are art frames; `NativeFreeExploreBundleDetailView` `————` rows are the redacted loading shape only. No placeholder copy reachable.
+- Open A-half rows unchanged and compiled-pass only (P2-7 map POI tap, citystamp write step, P21 mini bar). **A half done**, no code change this run.
+
+## Round 3 continue (88) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (1f3852dd6), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 7 (2996c619e), no new `→ roam` rows; B lane head cc570f7a7 (H1 B half). Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
+
+## Round 3 continue (89) — k60 batch 8 `→ roam` #261 (A half)
+
+- Base `origin/mp/r3-roam` (ee581c8c9), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b). New input: `mp/r3-k60-states` batch 8 (04d24f0fd, 10:00) has one `→ roam` row, #261; B lane head 5075a061e has not touched it. Single row → A half.
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| #261 收到的印章 section → `App/RoamReceivedStampSectionView.swift` | `cy-skeleton` on first page | `ProgressView("roam.stamps.loading")` on first load and next page alike (P42) | first page (`visibleStamps.isEmpty`) → `CYSkeleton(variant: .card, label: "roam.stamps.loading")`, id `roam.receivedStamp.loading` kept; next page keeps the inline progress (`roam.receivedStamp.loadMoreProgress`, F15 pagination exempt) | B |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here. No test pins `roam.receivedStamp.loading`. **A half done.**
+
+## Round 3 continue (90) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (628c72233), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 8 (04d24f0fd): every `→ roam` row is done (#261 in continue 89). B lane head 5075a061e reports its half done. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
+- Gates: design consistency PASS · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0.
+
+## Round 3 continue (91) — k60 #281 roam share save busy label
+
+- Base `origin/mp/r3-roam` (9687c7b05) + merged `ui/combined-r7` (0b449b080). Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. New input: `mp/r3-k60-states` batch 9 (9e474445b) row **#281 → roam**.
+- k60 #281 (MP `pages/roam/index` 分享 → 保存到相册 → `App/RoamHistoryShareView.swift` `photoSaveControls`, level B): the saving-photos busy state was a page `CYSkeleton` under the button. Now the save button itself shows `CYBusyLabel(busy:)` (small `ProgressView` + 正在保存 / Saving…, existing `roam.share.savingPhotos` key, en + zh) while saving, keeps the system `.borderedProminent` chrome (`CYNativeButtonChrome`) and stays disabled; the status line / Settings row show only when not saving. Gates: design consistency PASS · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0. Identifier `roam.share.savePhotos` unchanged when idle (UI test `RoamShareChannelFlowTests`), `roam.share.savingPhotos` while saving. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass).
+
+## Round 3 continue (92) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (bd211b7c7), `ui/combined-r7` (0b449b080) already merged. Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 9 (9e474445b): every `→ roam` row is done (#281 in continue 91). B lane head ae0ab5611 reports its half done. Re-scan: no `.font(.system(size:))` / `.tracking` / `.kerning` in roam views. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, no code change this run.
+
+## Round 3 continue (93) — k60 batch 10: #305 finish-report buttons, #311 territory dead end
+
+- Base `origin/mp/r3-roam` (5c83fbcd1) + merged `ui/combined-r7` (be7df0d03). Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. New input: `mp/r3-k60-states` batch 10 (6cb75ec46) hands roam #305, #311 and the F17 hit `RoamLocationSettingsDestination:110`. Split by half: A takes #305 + #311, the F17 location-settings spinner is the B half.
+- k60 #305 (MP `pages/roam/index` 结束 → settle; `App/RoamFinishReportView.swift` `bottomBar`, level A): Share + Done sat side by side with `.lineLimit(1)`, so at large sizes "分享" / "Share route" cut. Now `ViewThatFits(in: .horizontal)` keeps them side by side while both labels fit whole and stacks them full-width otherwise (replaces the AX-only `AnyLayout` switch); labels wrap instead of truncating. Identifiers `roam.finishReport.share` / `.close` unchanged. **done**.
+- k60 #311 (MP 漫游领地; `App/RoamTerritoryView.swift` `roamTerritory.unavailable`, level B): the unavailable state said "Sign in…" with no button. Now signed out → 登录 / Sign in (`rootSignIn.signedOutAction(fallback: rootTabSwitch)`: sheet over the page, or the 我的 tab); signed in but no open region → 返回 / Back (`dismiss`). `SessionRoamTerritoryView` passes `session.isSignedIn`; identifier `roamTerritory.unavailable.action`. Inline zh/en copy like the rest of the file. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

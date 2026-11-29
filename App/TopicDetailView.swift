@@ -63,6 +63,7 @@ struct TopicDetailView: View {
     @State private var contactRealName = ""
     @State private var contactPhone = ""
     @State private var popupBusy = false
+    @State private var contactSaveError: String?
     @State private var resultSheetTitle: String?
     @State private var resultSheetMessage: String?
     @State private var topicToastMessage: String?
@@ -209,6 +210,12 @@ struct TopicDetailView: View {
                                   prompt: Text(verbatim: PlayCloseCopy.text("请输入手机号", "Enter phone", locale)))
                             .textContentType(.telephoneNumber)
                             .keyboardType(.phonePad)
+                    } footer: {
+                        if let contactSaveError {
+                            Text(verbatim: contactSaveError)
+                                .foregroundStyle(CYColor.dangerText)
+                                .accessibilityIdentifier("topic.contactSheet.error")
+                        }
                     }
                 }
                 .navigationTitle(Text(verbatim: PlayCloseCopy.text("补全姓名和手机号", "Complete Name & Phone", locale)))
@@ -275,6 +282,7 @@ struct TopicDetailView: View {
             Button(role: .cancel) { showingContactPromptModal = false } label: { Text(verbatim: PlayCloseCopy.cancel(locale)) }
             Button {
                 showingContactPromptModal = false
+                contactSaveError = nil
                 showingContactSheet = true
             } label: { Text(verbatim: PlayCloseCopy.text("去填写", "Fill in", locale)) }
                 .accessibilityIdentifier("topic.contactPrompt.fill")
@@ -829,9 +837,10 @@ struct TopicDetailView: View {
 
     private func saveContactBeforeSelfPlay() {
         guard let save = popupCloseActions.saveUserPhoneAndName else {
-            showingContactSheet = false
+            contactSaveError = PlayCloseCopy.text("暂时无法保存，请稍后再试", "Can't save right now. Try again later", locale)
             return
         }
+        contactSaveError = nil
         popupBusy = true
         Task {
             defer { popupBusy = false }
@@ -841,7 +850,8 @@ struct TopicDetailView: View {
                 topicToastMessage = PlayCloseCopy.text("资料已保存，请继续建单", "Contact saved. Continue placing your order", locale)
                 asSignedIn { showingSelfPlay = true }
             case .failure:
-                topicToastMessage = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale)
+                // The toast sits under this sheet, so the reason shows in the sheet itself.
+                contactSaveError = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale)
             }
         }
     }
@@ -911,8 +921,27 @@ struct TopicChapterView: View {
     var wallet: AnyView? = nil
     var retry: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     var body: some View {
         switch issue {
+        case .unauthorized:
+            // MP PR10 F-W1-12: no session / 401 is not a load failure; 登录 leads, 重试 stays secondary.
+            ContentUnavailableView {
+                Label("topic.unauthorized", systemImage: "lock")
+            } actions: {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button(action: signIn) { Text("mp.common.signIn") }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("topic.signIn")
+                }
+                if let retry {
+                    Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+                }
+            }
+            // Same container id as TopicIssueView: UI tests find the one 重试 by `topic.error`; 登录 keeps its own id.
+            .accessibilityIdentifier("topic.error")
         case .unavailable:
             // R10-PC-B-N2: the refused state is a plain ContentUnavailableView; 返回 is its `.bordered` action.
             ContentUnavailableView {
@@ -939,7 +968,7 @@ struct TopicChapterView: View {
             }
             .padding(CYSpacing.pageHorizontal)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        case .notConfigured, .unauthorized:
+        case .notConfigured:
             TopicIssueView(issue: issue, retry: retry)
         }
     }

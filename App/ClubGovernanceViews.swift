@@ -1617,7 +1617,7 @@ struct ClubGovernanceReadView: View {
                 }
                 if snapshot.permissions?.permissions.contains("club:member:manage") == true,
                    snapshot.permissions?.canGovernMembers != true {
-                    Text(verbatim: ClubGovernancePermissions.memberGovernanceDenial)
+                    Text("club.memberGovernance.denied")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.memberGovernance.denied")
                 }
@@ -1812,7 +1812,7 @@ struct ClubGovernanceReadView: View {
                         .clipped()
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
-                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                         .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)

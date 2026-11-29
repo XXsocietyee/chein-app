@@ -28,9 +28,10 @@ struct ClubGapPlayRecordPickerRow: View {
                     }
                     .buttonStyle(.borderless)
                     .frame(minWidth: 44, minHeight: 44)
-                    .accessibilityLabel(Text("club.postRef.clear"))
+                    .accessibilityHidden(true)
                 }
                 .accessibilityElement(children: .combine)
+                .accessibilityAction(named: Text("club.postRef.clear")) { self.selected = nil }
             }
             Button {
                 showPicker = true
@@ -202,7 +203,11 @@ public struct ClubGapEventOpsExtrasSection: View {
                 }
             }
             Section {
-                LabeledContent(ClubEventOpsGapCopy.hostTipTitle, value: ClubEventOpsGapCopy.hostTipUnavailable)
+                LabeledContent {
+                    Text("clubOpsEvent.hostTip.unavailable")
+                } label: {
+                    Text("clubOpsEvent.hostTip.title")
+                }
             }
             if showsEmptyPublishCTA {
                 Section {

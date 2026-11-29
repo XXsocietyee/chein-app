@@ -146,7 +146,7 @@ import SwiftUI
         Group {
             if association.walletIsCurrent {
                 ProfilePersonalToolsAssociation.earningsHome(reader: reader)
-            } else { CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "social.changed") }
+            } else { RouteUnavailableState(identifier: "profile.personalTools.wallet.changed", title: Text("social.changed")) }
         }
         .environment(\.bankWithdrawalDestination, nil)
         // 1128 gap #11: 提现 here opens the same bundled support contact as every other entry (no request is sent).
@@ -167,7 +167,7 @@ import SwiftUI
             if association.complaintIsCurrent {
                 ProfileComplaintPreparationView(reader: reader,
                     isCurrent: { association.complaintIsCurrent })
-            } else { CYEmptyState(systemImage: "arrow.triangle.2.circlepath", "social.changed") }
+            } else { RouteUnavailableState(identifier: "profile.personalTools.complaint.changed", title: Text("social.changed")) }
         }.id(session.sessionRevision)
     }
 }

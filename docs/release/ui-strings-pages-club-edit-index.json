@@ -185,7 +185,7 @@
     },
     {
       "key": "club.ops.retryRead",
-      "en": "Try again",
+      "en": "Retry",
       "zh-Hans": "重试",
       "accessibilityIdentifier": "club.ops.retryRead"
     },

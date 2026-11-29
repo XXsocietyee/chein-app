@@ -38,8 +38,8 @@ enum WalletReadFailurePresentation {
     }
     static func incomeSourceBadge(for row: WalletLedgerRow) -> String? {
         switch row.eventType {
-        case 1: return "创"
-        case 2, 5: return "品"
+        case 1: return "wallet.income.badge.creation"
+        case 2, 5: return "wallet.income.badge.brand"
         default: return nil
         }
     }
@@ -677,7 +677,7 @@ extension EnvironmentValues {
                     .font(.subheadline).foregroundStyle(.secondary)
                 HStack(alignment: .firstTextBaseline, spacing: glyph == nil ? 8 : 2) {
                     if value != nil, let glyph { Text(verbatim: glyph).font(.title.bold()) }
-                    Text(verbatim: shown ?? "—")
+                    Text(verbatim: shown ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: shown))
                         .cyText(.data2XL, monospacedDigit: true)
                         .fixedSize(horizontal: false, vertical: true)
                         // a11y-dt r3: an unknown balance shows "—" but is spoken "Unknown" / "未知", not "dash".
@@ -728,7 +728,7 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     if income, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
-                        Text(verbatim: badge)
+                        Text(LocalizedStringKey(badge))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("wallet.income.badge.\(row.id)")

@@ -137,10 +137,9 @@ enum CommunityMemberReportTaxonomy {
     @ViewBuilder private var content: some View {
         switch stage {
         case .loading:
-            Section {
-                ProgressView { Text("im.reportPeer.loading") }
-                    .frame(maxWidth: .infinity)
-            }
+            CYSkeleton(variant: .formSection, label: "im.reportPeer.loading")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("im.reportPeer.loading")
         case .loadFailed(let why):
             result(title: "im.reportPeer.loadFailed.title", why: why, identifier: "im.reportPeer.loadFailed",
                    systemImage: "exclamationmark.triangle") {

@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Values changed elsewhere. A fresh account read is required."
+            "value": "Values changed elsewhere. Refresh to load the latest."
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A location sample is taken only when you tap Verify. Restoring requires a separate confirmation. No background location."
+            "value": "Your location is checked once, only when you tap Verify. You confirm the restore separately. No background location."
           }
         },
         "zh-Hans": {
@@ -614,7 +614,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The request receipt is confirmed, but current HP readback is pending. Refresh; no old balance is shown."
+            "value": "Your request went through, but your latest HP hasn’t loaded yet. Refresh to see it."
           }
         },
         "zh-Hans": {
@@ -662,7 +662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore only this selected run’s HP to its server-frozen maximum. No luck, items, or other runs are affected."
+            "value": "Restores HP for the selected run only, up to that run’s maximum. Luck, items and other runs aren’t affected."
           }
         },
         "zh-Hans": {
@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only your active runs with explicit home-restore rules are listed. Choose the run to restore."
+            "value": "Only your active runs that allow restoring at home are listed. Choose the run to restore."
           }
         },
         "zh-Hans": {

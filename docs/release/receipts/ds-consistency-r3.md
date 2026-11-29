@@ -2655,3 +2655,487 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 71 (2026-11-29, merged combined-r7)
+
+Merge clean. No new sweep since **8b103a0d8** (02:51Z), so no new coordinator rows and the sweep-gated rows still wait.
+Every gate kind is at 0 baselined debt except manual paging (18, needs Swift). Re-scanned for the next cross-screen
+difference: **one action, two English words.** zh 重试 is "Retry" in the kit (`action.retry`) and 64 catalog keys, but
+"Try again" in 54 keys and 6 verbatim `("重试", "Try again")` pairs, so a player meets both words for the same button
+(wallet, friends, channels, roam capsule, badge wall, bundles …). zh is unchanged.
+
+### Batch 1 — new kind `retry word`; first 5 catalogs (≤10 files per push, OWNER GOAL 11-29)
+
+| Where · level | Before | Now |
+|---|---|---|
+| — gate `tools/check_design_consistency.py` kind **retry word** | — | a non-merchant `Resources/**/*.xcstrings` entry whose zh-Hans is exactly 重试 must read "Retry" in en; a player Swift line must not pair "重试" with "Try again" (再试一次 keeps "Try again"). Baselined 45 (the rest of this run's list) |
+| `BundleCommerce` `bundle.redeem.retry`, `bundle.voucher.retry` · B | Try again | Retry |
+| `NativeChannelNotification` `d7.channelNotify.recovery.retry` / `.checkAndRetry` · C | Try again | Retry |
+| `NativeFriendRemoval` `friendRemoval.retryOriginal` / `.retryConfirm` · C | Try again | Retry |
+| `WP07Commerce` `wp07.coupon.retry` / `wp07.group.retry` · B | Try again | Retry |
+| `NativeFriend` `friend.retryOriginal` · B | Try again | Retry |
+
+Keys, zh copy, identifiers and actions unchanged; English wording only.
+
+### Batch 2a — `Localizable.xcstrings` 21 keys + their manifests
+
+| Where · level | Before | Now |
+|---|---|---|
+| `Localizable` 21 keys: creatorContent / creatorStudio, closew5d.state, d7.channelActivity / Audit / Moderation (×2) / Personal (×2) / Roles (×2) / chatInfo / deliveryLog / friendInvite / rowActions, im.safety.retrySame, playkit / playx.retryExact, roam.capsule / roam.goals.retryOriginal, ticketWallet.focus.retry · B/C | Try again | Retry |
+| manifests pinning them: `docs/creator-content-localizations.json`, `docs/release/ui-strings-subpackageA-pages-myproject-index.json`, `tools/build_roam_private_tools_localizations.py` (`--check` PASS) | Try again | Retry |
+
+`retry word` baseline 45 → 24.
+
+### Batch 2b — `Localizable.xcstrings` last 5 keys + their manifests + UI test
+
+| Where · level | Before | Now |
+|---|---|---|
+| `wallet.retry` (earnings, income detail, withdrawals) · C | Try again | Retry (+ `docs/release/ui-strings-…-earnings-index.json`, `…-income-detail-income-detail.json`; `Tests/AppUITests/WalletCommerceFlowTests.swift` `buttons["Retry"]`) |
+| `club.ops.retryRead` (club create / edit) · C | Try again | Retry (+ `ui-strings-pages-club-create-index.json`, `…-club-edit-index.json`) |
+| `badgeWall.state.retry` · B | Try again | Retry (+ `ui-strings-subpackageP3-pages-badge-wall-index-index.json`) |
+| `play.retry` · A | Try again | Retry (+ `docs/play-localizations.json`) |
+| `rewardCoupon.retry` · B | Try again | Retry (+ `docs/port/strings/mp-r3-publish.json`) |
+
+`retry word` baseline 24 → 19; `Localizable.xcstrings` clean.
+
+### Batch 3a — 6 single-key catalogs
+
+| Where · level | Before | Now |
+|---|---|---|
+| `ClubParticipationTrend` `club.trend.retry` · C | Try again | Retry |
+| `CreatorIntroExamples` `creatorIntro.retry` · B | Try again | Retry (`test_template_intro_page_ready` OK; its manifest pins the Localizable twin 重试示例, unchanged) |
+| `FreeExploreBundleLaunch` `retry`, `InvoiceLaunchUI` `retry` · C | Try again | Retry |
+| `NativeBlacklist` `blacklist.retry` · C | Try again | Retry |
+| `WalletEarningsOverview` `wallet.earnings.stages.retry` · C | Try again | Retry (+ `docs/release/ui-strings-…-earnings-index.json`) |
+
+`retry word` baseline 19 → 13.
+
+### Batch 3b — 7 single-key catalogs
+
+| Where · level | Before | Now |
+|---|---|---|
+| `NativeChannelManagement` `retryOriginal`, `NativeChannelProgress` `d7.channelProgress.retryOriginal` · C | Try again | Retry |
+| `NativeFriendDirectory` `friendDirectory.retryPage`, `NativeFriendMetadata` `friendMeta.retryCleanup` · B/C | Try again | Retry |
+| `PlayFullStory` `chapterStory.image.retry`, `PlayRecovery` `pack.reload` · A | Try again | Retry |
+| `ProjectNodeTemplateCreation` `projectNodeCreate.retryRead` · C | Try again | Retry |
+
+No manifest pins these keys. `retry word` baseline 13 → 6 (catalogs clean).
+
+### Not done (next run)
+- **retry word** batch 3c: the 6 verbatim pairs (ActivityHostCancelView ×2, BundlePayResultView,
+  CooperationContextualViews, CooperationInviteDetailView, GameplayPresetSection); then 0.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 72 (2026-11-29, merged combined-r7; on top of the twin's run 71 batches 2a–3b)
+
+No new sweep since **8b103a0d8** (02:51Z). The twin pushed 3a and 3b while this run worked the same rows, so this run
+kept only batch 3c.
+
+### Batch 3c: the 6 verbatim pairs (5 Swift files + baseline + receipt)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `ActivityHostCancelView.swift:308,312` (button + a11y label) · C | `("重试", "Try again")` | `("重试", "Retry")` |
+| `BundlePayResultView.swift:66` failed action · B | Try again | Retry |
+| `CooperationContextualViews.swift:215`, `CooperationInviteDetailView.swift:341` · C | Try again | Retry |
+| `GameplayPresetSection.swift:86` · C | Try again | Retry |
+
+No test or manifest pins these pairs (grep of `Tests/`, `tools/`, `docs/`). zh copy and actions are unchanged.
+`retry word` 6 → **0 baselined**. Gates: design consistency PASS, a11y 0 new, contract ratchet new 0.
+
+### Not done (next run)
+- Every gate kind is at 0 except manual paging (18, needs Swift). Re-scan for the next cross-screen difference.
+  Run 72 scan of common action words across non-merchant catalogs: 取消 Cancel 97/97, 完成 Done 39/39, 保存 Save,
+  加载更多 Load more, 登录 Sign in, 分享 Share and 编辑 Edit are each one word. Small leftovers to look at next: 查看全部
+  "View all" ×1 vs "See All" ×1 (system: "See All"), 返回 "Go back" ×3 / "Return" ×1 vs "Back" ×31, 提交 "Send" ×1.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); switch colour (owner).
+
+## Continue run 73 (2026-11-29, merged combined-r7, no conflicts)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 72 leftovers from the action-word scan.
+
+### Back word: 返回 reads "Back" everywhere (5 files + 2 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `compliance.back` (`AccountCompliance.xcstrings` + `Localizable.xcstrings`; `AccountComplianceViews.swift:628`) · C | Go back | Back |
+| `userinfo.missing.back` (`MPReviewedPageScreen.swift:1448`; + `docs/port/strings/mp-settings-r3.json`) · C | Go back | Back |
+| `cloud21.mapPublic.return` (`MapPublicLayerCallerView.swift:95,98` verbatim fallback; + `docs/release/ui-strings-cloud-21.json`) · C | Return | Back |
+
+No test pins these words (grep of `Tests/`, `tools/`). zh copy and actions are unchanged. Non-merchant 返回 is now Back 35/35.
+
+### Checked, left as is
+- 查看全部: the only "View all" is `merchantInsight.pool.all` (merchant, out of scope); the player key reads "See All".
+- 提交 "Send" ×1 is `mp.feedback.submit` (feedback form). "Send" is the system word for sending feedback; kept.
+
+### Not done (next run)
+- Re-scan for the next cross-screen word / style difference (e.g. 确定 OK/Confirm, 关闭 Close/Done, 删除 Delete/Remove).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 74 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Ran the run 73 word scan (确定 / 关闭 / 删除 / 确认): each already reads one
+word in context (关闭 Close 52; "Dismiss" ×2 are banner/island a11y actions, the system word; 删除 "Remove" ×3 are
+friend / search history / preference removal, the system word for those). Then scanned every short zh catalog value
+with more than one English rendering, and took the feature names and status words that should read one way.
+
+### Feature name: 城市定向 reads "City orienteering" everywhere (2 catalogs, 3 UI tests, 2 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `城市定向`, `projectEdit.city`, `club.activityList.category.orientation`, `club.ops.value.城市定向` (`Localizable.xcstrings`) · C | City orientation | City orienteering |
+| `workshopPaidProfessional.mode.CITY_ORIENTATION` (`WorkshopPaidProfessional.xcstrings`) · C | City orientation | City orienteering |
+
+Player keys (play title, home feed, roam, tickets, Live Activity) already said "City orienteering" ×14. UI tests that
+pinned the old word (`ProjectOwnedModeCopyFlowTests`, `ProjectOwnedEditorFlowTests`, `PublishingModesFlowTests`) and
+`docs/project-edit-localizations.json`, `docs/club-operations-localizations.json` follow. zh copy unchanged.
+Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0.
+
+### Status word: 审核中 reads "Under review" everywhere (6 catalogs/files + 2 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `club.topic.status.reviewing`, `square.xcx.lifecycle.CHECKING` (`Localizable.xcstrings`) · B | In review | Under review |
+| `editorKit.review.pending` (`EditorKit.xcstrings`), `ExternalGameReviewScreens.swift:150` inline pair · C | In review | Under review |
+| `mapCore.state.inReview` (`MapCoreEntry.xcstrings`), `mapPublicLayers.markerState.inReview` (`MapPublicLayers.xcstrings`) · C | In review / In Review | Under review |
+| `d7.webhook.inbound.inReview` (`NativeWebhook.xcstrings`) · C | In review | Under review |
+
+"Under review" was already the word on 11 player keys (friend requests, nearby posts, templates, topics, payout,
+bundle redeem). `docs/square-localizations.json` and `docs/parity/w2-07-localizations.json` (pinned by `test_w2_07_guide_parity`) follow. Merchant keys and `storeCharacter.badge.reviewing` (merchant
+UI test pins it) are out of scope and unchanged. zh copy unchanged.
+
+### Checked, left as is
+- 已完成 Completed/Done, 进行中 In progress/Live/Running, 已核销 Checked in/Redeemed: the words differ by object
+  (task done vs order completed; live session vs open sign-up; ticket check-in vs coupon redemption). Not unified.
+- `club.topic.genericOps.confirmTitle` "Confirm: " is a prefix joined to the action title; reads right.
+
+### Feature names and dialog word (3 catalogs + 1 manifest)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 自由探索: `mp.library.kind.free`, `roam.w208.entry.tag.free`, `ticketWallet.type.explore`, `roam.live.topic.tagFree` (`Localizable`), `liveActivity.explore.title` (widget) · B | Free explore / Free roam | Free exploration |
+| 继续编辑 (discard dialog keep): `club.postEditExit.keep`, `profile.complaint.continueEditing`, `walkingAuthor.discard.cancel` · C | Keep Editing / Continue editing | Keep editing |
+| 开始漫游 control widget: `widget.control.roam` (app + widget catalogs) | Start roam | Start Roaming (matches the App Intent and widget titles, title case as Apple shortcut titles) |
+
+"Free exploration" was already the word ×15, "Keep editing" ×21. `squareWorkspace.resume` "Resume editing" and
+`templateAuthor.continue` "Continue to editor" mean something else and stay. `docs/port/strings/mp-r3-roam.json`
+follows. No test pins these words. zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new,
+contract ratchet new 0.
+
+### Roam history and phone label (1 catalog, 1 UI test, 5 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 漫游记录: `roam.experience.history`, `roam.w208.passport.tile.history`, `u10.roamFinish.history` · B | Roaming history / Roam records | Roam history |
+| 手机号 field: `registration.form.phone`, `profile.participants.phone`, `mp.seats.transfer.phone` · C | Mobile number | Phone number (US English; matches `profile.phone.title`, `playGap.sms.phone`) |
+
+"Roam history" was already the entry word on Passport and the live "More" menu. `roamHistory.title` "Roam History"
+(nav title case) and `roam.serverHistory.recordTitle` "Session record" are different objects and stay; short "Phone"
+labels in ticket rows stay. Pins updated: `AcceptRoamHistoryFlowTests` en marker, `docs/roam-experience-localizations.json`,
+`docs/profile-localizations.json`, `docs/registration-ui-localizations.json`, `docs/port/strings/fix-r8-play-roam.json`,
+`docs/release/ui-strings-pages-activity-baoming-baoming.json` (pinned by `test_pages_activity_baoming_baoming`).
+zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0.
+
+### Not done (next run)
+- Next scan candidates: 待审核 Pending review vs Awaiting approval / Pending; 已拒绝 Rejected / Declined / Refused;
+  nav title case check (`roamHistory.title` "Roam History" vs sentence-case titles) across tab/pushed titles.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 75 (2026-11-29, merged combined-r7, already up to date; rebased on the twin's run 74b)
+
+No new sweep or brief change since run 74. The twin run (9a343ca27) already took 自由探索 / 继续编辑 / 开始漫游; this run
+adds what that commit left out.
+
+| Where · level | Before | Now |
+|---|---|---|
+| `club.postEditExit.keep` source fragment (`Resources/ClubPostEditExitLocalizations.fragment.json`) · B | Keep Editing | Keep editing (the catalog already said so; the fragment would have restored the old word on regeneration) |
+| 待审核 `review.pending` (`PublishClarity.xcstrings`; `TopicPublicationViews.swift:231`) · C | Waiting for review | Pending review (the word on the other 6 待审核 keys) |
+
+Not pinned in tests/tools. zh unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new, ratchet new 0.
+
+### Checked, left as is
+- 待审核 "Awaiting approval" (`d7.friendInvite.state.pendingReview`) and "Pending" (`projectSubmission.pending`,
+  `publishModes.filter.pending` filter chips) are context words; kept.
+- Note for the twin's `profile.complaint.continueEditing` change: the old value "Continue editing" also appears verbatim in
+  `tools/run138_editor_readiness_contract.json` and `tools/run_targeted_native.py` (historic run scripts, not gates;
+  the ratchet still reads new 0). Left as is.
+
+### Not done (next run)
+- Next word scan: 已拒绝 Rejected / Declined / Refused (漫游记录 and 手机号 done by the twin, cfd6acfeb).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 76 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 75 Not done word scan (已拒绝 / 未通过 / 已通过).
+
+### Review and invitation status words (3 catalogs + 1 fragment)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 已拒绝 invitation `club.inviteFeedback.status.2` (`Localizable.xcstrings` + `ClubInvitationFeedbackLocalizations.fragment.json`; `ClubInvitationFeedbackView`) · C | Rejected | Declined (the word on the other 4 invitation keys: club join, cooperation invite, friend invite) |
+| 未通过 review `review.rejected` (`PublishClarity.xcstrings`; `TopicPublicationViews.swift:234`) · C | Not passed | Not approved (the word on the other 11 未通过 review keys) |
+| 已通过 review `review.passed` (same switch, `:233`) · C | Passed | Approved (pair of the row above; 已通过 reads Approved ×8 elsewhere) |
+| 未通过 redemption `bundle.redeem.rejected` (`BundleCommerce.xcstrings`; `BundleRedeemResultView.swift:88`, sibling of "Under review") · B | Not accepted | Not approved |
+
+No test, gate or manifest pins these values (grep of `Tests/`, `tools/*.py`, `docs/**/*.json`; `ClubInvitationFeedbackTests`
+checks status ids/keys only). zh copy unchanged.
+
+### Checked, left as is
+- `playkit.result.notPassed` "Not passed" and `verify.state.passed` "Passed" are game / check results, not review states.
+- `im.preview.refused` "Refused": the server refused to issue a media preview grant (beside "Not issued"); not a review.
+- Filter chips `creatorContent.filter.rejected`, `publishModes.filter.rejected` "Rejected" are short filter words; kept.
+- 拒绝 actions: "Decline" for invitations/requests, "Reject" for applicant/moderation, "Deny" for channel permission; each in context.
+
+Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0 (46/46).
+
+### Not done (next run)
+- Next word scan: nav title case (`roamHistory.title` "Roam History" vs sentence-case pushed titles) across tab/pushed titles.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 77 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 76 Not done word scan (nav title case).
+
+### Title case → sentence case on title keys (3 catalogs + 3 fragments)
+
+Scan of every en `*title` / `*Title` key with 2–5 words: 1228 sentence case, 35 Title Case. Sentence case is the
+house style (Apple HIG for nav titles in this app, e.g. "Under review", "Keep editing"), so the player titles move to it.
+zh copy unchanged.
+
+| Key(s) | Before | Now |
+|---|---|---|
+| `roamHistory.title` | Roam History | Roam history |
+| `mapPublicLayers.title` (Localizable + MapPublicLayers), `mapPublicLayers.storyNode.navigationTitle` | Public Map Layers / Story Node Detail | Public map layers / Story node detail |
+| `config.gameplay.title` (ConfigR4) | Choose Gameplay | Choose gameplay |
+| `bundle.exitCases.title`, `bundle.receipt.title` + `participation.freeExploreBundle` + 自由探索权益, `bundle.units.title` | After-Sales Records / Free-Explore Bundle / Bundle Units | After-sales records / Free-explore bundle / Bundle units |
+| `citystamp.messageTitle`, `ingame.channel.errorTitle` | A Note for You / Channel Unavailable | A note for you / Channel unavailable |
+| `official.leaderboard(.title)`, `officialRoute.title` | Event Leaderboard / Official Routes | Event leaderboard / Official routes |
+| `passOrder.refund.reasonTitle`, `registration.childAge.title`, `registration.hostResv.title` | Refund Reason / Child Age / Host Reservation | Refund reason / Child age / Host reservation |
+| `topicPreview.title`, `topicPricing.perTicket.title`, `projectRuntimeEndings.title`, `gap.club.director.rowTitle` | Topic Template Preview / Per-Ticket Pricing / Run Endings / Activity Director | sentence case |
+
+Fragments `docs/port/strings/gap-g1-player.json`, `gap-g2-ops.json`, `mp-r3-publish-b.json` updated with the catalog so a
+re-port does not revert them. No test or gate pins these values (only Swift `// MARK` comments mention them).
+
+### Checked, left as is
+- App Intent titles (`appIntent.*` "Start Roaming", "Continue Story", "Open City Passport"): Shortcuts/Siri action names use title case.
+- Proper names: "Welcome to Chein", "City Passport" (widget), "Post to Square", "Create with AI", "Now Playing" (system term),
+  story title "The Ark at Tilanqiao".
+- Merchant keys (`merchant*`, `merchantHost.*`): merchant is out of scope.
+
+### Not done (next run)
+- Next word scan: section header case (`*.section*` / `*.header*` keys) with the same scanner.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 78 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 77 Not done word scan (section header case).
+
+### Section headers → sentence case (2 catalogs + 1 fragment)
+
+Scan of every en `*section*` / `*header*` key with 2–5 words (merchant keys skipped): 124 keys, 118 already sentence
+case. The rest, plus the Title Case siblings on the same screen, move to sentence case. zh copy unchanged.
+
+| Where · level | Before | Now |
+|---|---|---|
+| `mapPublicLayers.storyNode.narrativeSection` / `parentSection` / `templateSection` (`MapPublicStoryNodeDetailView`) · B | Node Narrative / Parent Theme & Chapter / Node Template | Node narrative / Parent theme & chapter / Node template |
+| same screen: `merchantsSection`, `openParentTheme`, `unavailable` · B | Associated Shops / Open Parent Theme Detail / Story Node Unavailable | Associated shops / Open parent theme / Story node unavailable |
+| `orientScore.board.allSection` / `mineSection` (`OrientScoreGapViews`; Localizable + `docs/port/strings/gap-g1-player.json`) · B | All Ranks / My Rank | All scores (zh 全部成绩) / My rank |
+
+No test, gate or tool pins these values (grep of `Tests/`, `tools/`, `docs/port`).
+
+### Checked, left as is
+- `aiCreation.section` "Start with AI": already sentence case (AI is an acronym).
+
+### Not done (next run)
+- Next word scan: `ContentUnavailableView` / error titles (`*unavailable*`, `*errorTitle*`, `*emptyTitle*`) case.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 79 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 78 Not done word scan (`ContentUnavailableView` / error titles).
+
+### Error / empty titles: already consistent
+Scan of every en value on `*unavailable*` / `*errorTitle*` / `*emptyTitle*` / `*failed*` keys (1475 keys, merchant skipped):
+0 Title Case values left. Nothing to change.
+
+### Odd-one-out action labels → the house form (1 catalog + 5 fragments + 1 tool + 1 Swift literal)
+Same scanner widened to all 2–6 word en values, then grouped by action. Where one label differed from the many, it
+moves to the majority. Settings / Photos / Maps / Calendar / Apple Wallet stay capitalised (Apple app names).
+
+| Key · file | Before | Now | Majority |
+|---|---|---|---|
+| `nativeGames.retry`, `nativeGames.tryAgain` (+ `native-r2-games-a.json`) | Try Again | Try again | 18 × Try again |
+| `topicPreview.viewDetail` (+ `gap-g1-player.json`) | View Details | View details | 7 × View details |
+| `aiSafety.blocked.keepEditing` (+ `tools/add_fix_1128c_ai_showcase_localizations.py`), `App/ProjectEditView.swift:847` | Keep Editing | Keep editing | 35 × Keep editing |
+| `club.ops.recheck` (+ `fix-r3-club-a.json`) | Check Again | Check again | 25 × Check again |
+| `clubR8.settings.open` (+ `fix-r8-club.json`) | Open settings | Open Settings | 9 × Open Settings (app name) |
+| `passport.stamps.seeAll` 查看全部 (+ `native-r2-story-audio.json`) | See All | View all | same zh 查看全部 reads View all |
+
+zh copy unchanged. No test or gate pins these values (grep of `Tests/`, `tools/`).
+
+### Checked, left as is
+- Proper names and Apple app names: Privacy Policy, Terms of Service, Save to Photos, Open in Maps, Add to Calendar.
+- Merchant inline literals (`MerchantAreaPopupCloseSurfaces.swift` "Keep Editing"): merchant is out of scope.
+- Many other 2–3 word Title Case buttons (`gap.club.director.*`, `registration.hostResv.*`, `reportAppeal.*`,
+  `playkit.*`): no conflicting majority on the same action; left for one screen-by-screen pass.
+
+### Not done (next run)
+- Next word scan: Title Case buttons per screen (`reportAppeal.*` Back to Edit / Check Later / Confirm Submit,
+  `registration.hostResv.*`, `playkit.*` Submit Arrangement / Reveal Directly) → sentence case.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 80 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 79 Not done word scan (Title Case buttons per screen).
+
+### Title Case labels → sentence case (1 file: `Resources/Localizable.xcstrings`, en only)
+Each family's other keys already read sentence case (e.g. 42 of 46 `playkit.kind.*`, `reportAppeal.title.*`,
+`registration.hostResv.title` "Host reservation", `gap.club.director.rowTitle` "Activity director"); the odd ones move
+to the house form.
+
+| Keys | Before → now |
+|---|---|
+| `gap.club.director.*` (11) | Chapter Release, Live Events, Preparation Overview, Role Assignment, Targeted Broadcast, Team Progress, Session Tools, Assign Leader, Notify Session Members, Edit & Resubmit, Roster & Verification → sentence case |
+| `playkit.kind.imageGuess / jigsaw / scratchCard / trueFalse` | Image Guess, Jigsaw Puzzle, Scratch Card, True or False → Image guess, Jigsaw puzzle, Scratch card, True or false |
+| `playkit.jigsaw.submit`, `playkit.scratch.revealDirect` | Submit Arrangement, Reveal Directly → Submit arrangement, Reveal directly |
+| `registration.hostResv.cancel / deadline / request` | Cancel Request, Payment Deadline, Request Host → Cancel request, Payment deadline, Request host |
+| `reportAppeal.backToEdit / checkLater / confirmSubmit / reasonLabel` | Back to Edit, Check Later, Confirm Submit, Appeal Reason → Back to edit, Check later, Confirm and submit, Appeal reason |
+
+zh-Hans unchanged (checked key by key). No fragment, tool, Swift literal or test holds these values (grep).
+Kept: `playkit.media.openSettings` "Open Settings" (app name), `playkit.d20.roll` "Roll D20" (die name).
+
+### Not done (next run)
+- Next word scan: Title Case labels in the remaining player catalogs (`Resources/*.xcstrings` other than Localizable).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 81 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 80 Not done word scan (Title Case labels in the player
+catalogs other than `Localizable`). Scan: en values of 2–5 words, every non-small word capitalized, merchant catalogs
+skipped; 29 hits.
+
+### Title Case labels → sentence case (4 files)
+| File | Before → now | Siblings |
+|---|---|---|
+| `Resources/MapPublicLayers.xcstrings` | City Board, Side Quest, Story Nodes → City board, Side quest, Story nodes | Activities, Stores, Themes, Roam POI |
+| `Resources/UGCSafety.xcstrings` | Block & Hide Content, Report & Safety → Block & hide content, Report & safety | Block user, Report content, Submit report |
+| `Resources/ConfigR4.xcstrings` | Delete Option → Delete option | Option %@ |
+| `Tests/AppUITests/UGCSafetyFixtureFlowTests.swift:39` | button lookup follows the new label | — |
+
+zh-Hans unchanged. Kept (proper names / screen names): Terms of Service, Privacy Policy, Go to Friends, Reopen in My
+Projects, Continue with Apple In-App Purchase, Allowed IPs, Webhook URLs. Left for the creator lane (author-only rule
+events): `nativeAttribute.event.*` (Session Start … Level Up, 15 values); `storeCharacter.title.*` is merchant (out).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Continue run 82 (2026-11-29, combined-r7 already merged)
+
+No new sweep since **8b103a0d8** (02:51Z). Took a new word scan: one-word acknowledge / close labels across the player
+catalogs (en `OK` / `Done` / `Dismiss` / `Got it` / `Close` against their zh). The house pairs: **Got it ↔ 知道了** (9),
+**Done ↔ 完成** (39), **Close ↔ 关闭** (53), system alert **OK ↔ 好**.
+
+### Odd ones out → house pair (2 catalogs)
+| Key (used at) | Before → now |
+|---|---|
+| `common.done` (sheet toolbar `.confirmationAction`, 5 player uses e.g. `SocialGuideViews:63`, `TopicXcxSections:467`) | zh 知道了 → **完成** (toolbar Done is 完成 everywhere else) |
+| `cy.state.offline.write.dismiss` (`CYStatusOfflineBanner:195`) | en Dismiss → **Got it** (zh 知道了) |
+| `club.scan.ok` (`ClubDetailQuickActions:72`, result alert) | en OK → **Got it** (zh 知道了) |
+| `club.scan.gotIt` (`ClubDetailQuickActions:67`, same view's other alert) | zh 我知道了 → **知道了** |
+| `mapPublicLayers.status.ok / empty / idle` (`MapPublicLayerSectionView:338`, layer status line) | en OK / OK (Empty) / Idle → **Loaded / Loaded (no places here) / Not loaded yet** (zh 已加载 / 成功（当前范围无点位）/ 待查询) |
+
+No test or tool pins these values (grep Tests / tools). Kept: `playkit.estimate.result.hit` Got it ↔ 猜中了 (a guess
+result, not an acknowledge), `playx.prefab.boss.0` Understood ↔ 收到 (story line).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency`
+PASS (manual paging 18 baselined), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Cancel / back scan (same run, second push)
+House pairs: **Cancel ↔ 取消** (97), **Back ↔ 返回** (35), **Skip ↔ 跳过** (11), **Later ↔ 稍后**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `projectRuntimeEndings.exit` (`ProjectRuntimeEndingsSheet:67`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+| `mpPublish.values.custom.cancel` (`ProjectEditRuntimeCustomValues:262`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+
+Kept: `Not now` ↔ 暂不… / 先不… variants (each names its own action in zh, reads well); `Go back` ↔ 返回上一页 on
+full-page dead-end states (a page action, not toolbar chrome); `publishModes.wizard.back` Back ↔ 上一步 (wizard step);
+`zeroHP.copy.031` (author copy, creator lane). Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
+
+### Close / Confirm scan (same run, third push)
+| Key (used at) | Before → now |
+|---|---|
+| `projectInitialState.exit` (`ProjectInitialStateEditor:148`, sheet `.cancellationAction` beside Done) | Close / 退出 → **Cancel / 取消** (same sheet pattern as the two above) |
+
+Kept: `Confirm` ↔ 确认处理 / 确认提交 / 确认启用 (zh names the action; en Confirm reads fine), `im.safety.title` /
+`sharedPlan.review.title` (nav titles), `playkit.accusation.collapse` Close ↔ 收起 (closes a clue card),
+`playStoreDay.mask.close` (merchant, out), `roam.w208.entry.close` (no Swift use). Gates re-run: all PASS, ratchet
+46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Next word scan: Save / Submit / Send labels (Save ↔ 保存 / 提交; Submit ↔ 提交 / 确认提交; Send ↔ 发送 / 发布).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Run 83 (2026-11-29): Save / Submit / Send word scan
+House pairs: **Save ↔ 保存** (28), **Submit ↔ 提交** (16, 确认提交 on confirm sheets), **Send ↔ 发送** (7), **Publish ↔ 发布**,
+**Saved ↔ 已收藏** for favourites. Odd ones out (1 catalog, `Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `parityB.circle.save` (`PlayerParityBViews:532`, sheet `.confirmationAction` beside Cancel) | zh 保存供给角色 → **保存** (toolbar Save; the nav title already names the pick) |
+| `mp.feedback.submit` (`JourneyFeedbackSheet:128`, form button) | en Send → **Submit** (zh 提交) |
+| `orientScore.review.send` (`MemberAreaPopupSurfaces:359`, confirm sheet) | en Send → **Submit** (zh 确认提交, same as the other confirm sheets) |
+
+Kept: `i18nR3.favorite` Save ↔ 收藏 (pairs with Saved ↔ 已收藏); `square.cloud.bookmark` Bookmark ↔ 收藏 (feed bookmark);
+`myProject.cta.topic` Publish ↔ 去发布 (CTA); `mp.vb.form.submit` / `memberPopup.reportAppealConfirmSheet.3` (zh names the
+action); merchant Send keys (out of scope). Reverse scan (zh 保存/提交/发送/发布 with another en): only nav title
+`publishModes.title` and `topicXcx.publisher.posted`, both correct.
+
+### Delete / Remove / Edit scan (same run): no change
+Delete ↔ 删除 (17), Remove ↔ 移除 (12), Edit ↔ 编辑 (11), Clear ↔ 清空 / 清除 (both read well). Kept: Remove ↔ 删除 for
+friends and search history (`friendRemoval.confirm`, `search.r3.history.remove`, the WeChat idiom); Edit ↔ 去修改 / 返回修改
+(CTAs); `workshopUpgrade.added/removed` 新增 / 移除 (diff pair); `playerGap.card.rename` 改名 vs `creatorEditor.keys.rename`
+重命名 (one use each, no house form).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Next word scan: Open / View / Go (打开 / 查看 / 前往) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Run 84 (2026-11-29): Open / View / Go word scan
+Merged combined-r7 (already up to date). No new sweep since **8b103a0d8** (02:51Z). House pairs: **Open ↔ 打开**,
+**View … ↔ 查看…** (sentence case), **Open Settings ↔ 打开设置** (5 of 10 uses), **Go back ↔ 返回上一页** on dead-end pages.
+Odd ones out (`Resources/Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `widget.control.open` (Control Center widget, app catalog copy) | zh 打开**城因**页面 → **打开城瘾页面** (brand typo; widget catalog and CFBundleDisplayName are 城瘾) |
+| `nativeR2.mapHome.location.openSettings` (`RoamMapHomeSheet:260`) | zh 去设置 → **打开设置** |
+| `playkit.media.openSettings` (`PlayKitSensorChallengeView:45`, `PlayKitPersonalForms:295/361`) | zh 去设置 → **打开设置** |
+| `searchMap.openSettings` (`SearchMapExplorerGapView:106`) | zh 去设置 → **打开设置** |
+| `d7.notifyPermission.settings` (`IMDriftEntries:105`) | zh 前往设置 → **打开设置** |
+| `u10.roam.permission.settings` (`RoamHomeLocationNotice:26`) | Go to Settings / 去设置 → **Open Settings / 打开设置** (generator `tools/add_u10_screens_localizations.py` too) |
+| `bundle.catalog.openTopic` (`MemberRound4Views:64`) | en View Topic → **View topic** (same as `nativeR2.mapHome.card.viewTopic`) |
+
+Kept: status words where en "Open" is a state (营业中 / 进行中 / 处理中 / 开放中 — each reads right in its own row);
+`Go` ↔ 走起 (roam start, brand voice); 去… CTAs (去探索 / 去报名 / 去分享, MP idiom for "go do"); `View` ↔ 视图 (a view-mode
+picker label). Gates: all PASS; `contract_ratchet --check` 46 failing, baseline 46, **new 0**. → mp-journey (story on hold): `play.nr2.reader.viewRole` View Character → View character. Unused keys
+`gap.club.coopPool.viewApplication`, `gap.square.viewTemplate` (Title Case, no Swift use) left alone.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- Next word scan: Done / OK / Got it (完成 / 好 / 知道了) acknowledgements.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

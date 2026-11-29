@@ -65,6 +65,8 @@ public struct NearbyTeam: Decodable, Equatable, Identifiable {
     public let latitude: Double?
     public let longitude: Double?
     public let memberAvatars: [String]
+    /// MP `buildTeams` / `map-team.js:80`: team start time for the sub line; absent stays absent.
+    public let startDate: NearbyServerTime?
     /// Presentation provenance only. Missing or invalid source counts are not zero.
     public let reportedJoinedCount: Int?
     public let reportedMaxMembers: Int?
@@ -76,14 +78,20 @@ public struct NearbyTeam: Decodable, Equatable, Identifiable {
     public private(set) var viewerStatus: NearbyViewerStatus
     public private(set) var viewerHasTicket: Bool
     public private(set) var applyExpireTime: NearbyServerTime?
-    enum CodingKeys: String, CodingKey { case teamId, activityId, topicId, title, activityName, leaderName, leaderAvatar, addressName, coordSource, productType, distance, latitude, longitude, memberAvatars, joinedCount, maxMembers, pendingCount, viewerStatus, viewerHasTicket, applyExpireTime }
+    enum CodingKeys: String, CodingKey { case teamId, activityId, topicId, title, activityName, leaderName, leaderAvatar, addressName, coordSource, productType, distance, latitude, longitude, memberAvatars, memberAvatarsJoined, startDate, joinedCount, maxMembers, pendingCount, viewerStatus, viewerHasTicket, applyExpireTime }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = c.nearbyInt(.teamId), id > 0 else { throw NearbyTeamFailure.contract }
         teamID = .init(id); activityID = c.nearbyInt(.activityId); topicID = c.nearbyInt(.topicId)
         title = c.nearbyText(.title); activityName = c.nearbyText(.activityName); leaderName = c.nearbyText(.leaderName); leaderAvatar = c.nearbyText(.leaderAvatar); addressName = c.nearbyText(.addressName); coordSource = c.nearbyText(.coordSource)
         productType = c.nearbyInt(.productType); distance = c.nearbyDouble(.distance); latitude = c.nearbyDouble(.latitude); longitude = c.nearbyDouble(.longitude)
-        memberAvatars = Array((try c.decodeIfPresent([String].self, forKey: .memberAvatars) ?? []).filter { !$0.isEmpty }.prefix(3))
+        // L05-146: /api/team/nearby sends only `memberAvatarsJoined` (comma string); the array form is the old fallback.
+        let joinedFaces: String = (try? c.decodeIfPresent(String.self, forKey: .memberAvatarsJoined)) ?? ""
+        let csvFaces: [String] = joinedFaces.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+        let arrayFaces: [String] = csvFaces.isEmpty ? ((try c.decodeIfPresent([String].self, forKey: .memberAvatars)) ?? []) : csvFaces
+        memberAvatars = Array(arrayFaces.filter { !$0.isEmpty }.prefix(3))
+        let start: NearbyServerTime? = try? c.decodeIfPresent(NearbyServerTime.self, forKey: .startDate)
+        startDate = start
         reportedJoinedCount = c.nearbyInt(.joinedCount).flatMap { $0 >= 0 ? $0 : nil }
         reportedMaxMembers = c.nearbyInt(.maxMembers).flatMap { $0 >= 0 ? $0 : nil }
         reportedPendingCount = c.nearbyInt(.pendingCount).flatMap { $0 >= 0 ? $0 : nil }

@@ -1,0 +1,50 @@
+# core-green r3 receipt: Core test suite to green
+
+Branch `mp/r3-core-green` from `origin/ui/combined-r7` (`fe911ad13`). Source list: `docs/release/core-test-failures-1129.md` (coordinator Mac run 11-29 04:03 UTC, 31 cases).
+No compiler on this lane: every edit is small and checked by hand for types and labels. Needs a Mac `swift test --filter QuestifyCoreTests` to confirm.
+Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged.
+
+## Run 1 (11-29)
+
+The coordinator had already fixed or updated 24 of the 31 cases (see "Fixed by the coordinator" and the notes in the failure list, commits `a8016897d`..`fe911ad13`). This run closes the remaining 7.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| PrivacyProtectionPageModelTests.testDeviceGrantWithoutAServerRowIsReady | `/api/compliance/usage-records` was marked `.liveInProduction` and was in `playGapOwnerGrant`, so the page dropped `usageRecordHistoryHidden`. The deployed backend does not serve the route: `Tests/ContractChecks/fixtures/backend_route_status.csv` says NO-BACKEND, the backend lane's 20:40 contract cleanup (brief round3-1127 §"Contract cleanup", row usage-records → repoint) says the same, and mp-nav-r3 removed the Settings row for that reason | (a) route marked `.missing` and removed from the grant; history stays hidden | `Core/ChinaReviewedRouteCapability.swift` |
+| PrivacyProtectionPageModelTests.testUnknownEventIsNotZeroAndLiteralZeroStaysZero | same cause: `usageRecordCountText` returned "—" / "0" for an unserved route | (a) same fix | `Core/ChinaReviewedRouteCapability.swift` |
+| PrivacyProtectionPageModelTests.testMoneyWritesAndUsageRecordRouteStayOff | same cause | (a) same fix. The contract check `test_pages_privacy_index_page_ready.py` had pinned the mistake (h-ratchet row 21); it now pins `.missing` | `Core/ChinaReviewedRouteCapability.swift`, `Tests/ContractChecks/test_pages_privacy_index_page_ready.py` |
+| PlayModeLifecycleTests.testFreeEvidenceRejectsOrientationAnswerGPSAndSensorCommands | free mode `review()` accepted a GPS fix (`.merchantScan` + `.location`) for any store not set to SCAN/ONLINE. The only GPS path, `PlayArrivalService.offer` → `.freeVisit`, also requires `snapshot.isStoryLocked(node)`, so an unlocked store could be "arrived" by location without the 我已到达 control ever showing | (a) review requires `isStoryLocked`, matching the offer | `Core/PlayExperienceCoordinator.swift` |
+| PublicPlayTemplateReadRouteTests.testInfoListAndHomeDataMatchTheDiscoveryServiceBodies | the multipart parser did `afterName.dropFirst(4)`, but `"\r\n"` is one Swift Character, so it also dropped the first two characters of every value (`id=8` → ""). Every `api/template/info` / `api/template/list` read was refused by the route gate. Same bug as `db3a2af14` in the ticket-wallet parser | (a) drop `"\r\n\r\n".count` Characters | `Core/PublicPlayTemplateReadRoute.swift` |
+| SignedInContentDetailTests.testGuestTopicDetailDoesNotDispatchAndRoleABADropsLate401 | topic detail is the public MP read `api/topic/info-to-user`; `TopicSessionReader.topicDetailDocument` sends a guest's request with no token (deliberate, `Core/TopicReading.swift`) | (b) the guest now dispatches. The test still asserts there is no Authorization header, no session expiry, and that the role A-B-A late 401 is dropped | `Tests/CoreTests/SignedInContentDetailTests.swift` |
+| SignedInContentDetailTests.testActivityMalformedAndUnauthorizedEnvelopeStayErrors | `api/activity/info` decodes `code` as an Int or a numeric string (`ActivityService.DetailEnvelope`, with R7-PC-C1-1; the MP compares `res.code == 200` loosely), so `{"code":"200","data":{"id":21}}` is a valid answer | (b) the string-code case uses a wrong id (22) and still has to fail; the other malformed and 401 cases are unchanged | `Tests/CoreTests/SignedInContentDetailTests.swift` |
+| MerchantOfferWithdrawalUnifiedStoreTests.testKnownHistoricalRootReadsExactScopeAndNeverAcknowledgesOrRewrites | fixture: on macOS `URL.resolvingSymlinksInPath()` strips `/private`, which leaves `/var/...`; `/var` is a symlink, so the journal's `O_NOFOLLOW` walk refused the root with `persistence`. That refusal is correct production behaviour | (b) fixture uses `realpath` for a canonical, symlink-free temp directory; the journal's no-symlink rule is unchanged | `Tests/CoreTests/MerchantOfferWithdrawalUnifiedStoreTests.swift` |
+
+Gates before push: `check_design_consistency.py` pass, `check_a11y_lint.py` pass, `contract_ratchet.py --check` 46 failing, baseline 46, new 0.
+
+## Run 2 (11-29)
+
+No newer failure list: `docs/release/core-test-failures-1129.md` is still the 04:03 UTC run, and run 1 closed all 31 of its cases. Merged `origin/ui/combined-r7` (`452279df3`). Since run 1 it changes nothing in `Core/`. It only adds 16 new `Tests/CoreTests/K60*` files from the k60-contracts lane. I checked those files by hand for the four compile traps in the brief (03:10 UTC section) and found none: no `await` inside an `XCTAssert`/`XCTUnwrap` call, no `hash`/`description`/`name` properties, every `OperationEndpointApproval(...)` is called with `try` inside a throwing function, and no `[Any]` equality. Whether they pass needs the next Mac run. No test or production edits this run.
+
+## Run 3 (11-29)
+
+The failure list is still the 04:03 UTC run. The coordinator added one note since run 2 (`0b449b080`): they decided that `/api/compliance/usage-records` going `.liveInProduction` in 5f15cb741 was deliberate, and they updated the three privacy tests on `ui/combined-r7` so the page shows the history. ('—' for unknown and '0' for a literal zero; money switches are still asserted off.) That contradicts my run-1 fix, which marked the route `.missing`. After merging, this branch had the coordinator's tests against my `.missing` code, so all three would fail again.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| PrivacyProtectionPageModelTests (3: DeviceGrantWithoutAServerRow, UnknownEventIsNotZero, MoneyWritesAndUsageRecordRouteStayOff) | coordinator decision `0b449b080`: usage-records is live on purpose (5f15cb741) | run-1 route change reverted to the `ui/combined-r7` version, and the contract check `test_pages_privacy_index_page_ready.py` too (it pins `.liveInProduction` again). Tests are the coordinator's. The privacy tests still assert money, payout, withdrawal and virtual goods off, and that unknown never reads as 0 | `Core/ChinaReviewedRouteCapability.swift`, `Tests/ContractChecks/test_pages_privacy_index_page_ready.py` |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+Open for the owner/backend: `Tests/ContractChecks/fixtures/backend_route_status.csv` still lists usage-records as NO-BACKEND. If the deployed backend really doesn't serve it, the history read fails and shows the unknown state ('—'), not a false 0.
+
+This branch's other run-1 fixes still hold and don't overlap the coordinator's: PlayModeLifecycle (free GPS arrival needs a story lock), PublicPlayTemplateReadRoute (multipart `\r\n` Character drop), SignedInContentDetail (2, stale), MerchantOfferWithdrawal (fixture realpath). `ui/combined-r7` doesn't have them yet.
+
+## Run 4 (11-29)
+
+No failing tests left to work on. The coordinator's Mac run on `ui/combined-r7` at `6c9ac7e80` (11:44 UTC) reports the **full Core suite green: 19191 passed, 0 failed** (commit message). That run already includes this branch's run 1–3 fixes (merged at `bbc8fe5cb` / `8c22d3c9d`). The coordinator also tightened the PlayModeLifecycle free-GPS case on top of my story-lock fix. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list and every case on it is closed.
+
+I merged `origin/ui/combined-r7` (`6c9ac7e80`) cleanly. After the merge this branch has the same tree as `ui/combined-r7`, apart from this receipt. No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19191/0) | — | — |

@@ -135,6 +135,8 @@ import XCTest
         XCTAssertEqual(FreeExploreBundleLaunchView.reservationHeading(shopName: "店", chapterName: "章", locale: Locale(identifier: "zh-Hans")), "店")
         XCTAssertEqual(FreeExploreBundleLaunchView.reservationHeading(shopName: "", chapterName: "章", locale: Locale(identifier: "zh-Hans")), "章")
         XCTAssertNil(FreeExploreBundleLaunchView.refundHoldTitle("NOPE"))
+        XCTAssertNil(FreeExploreBundleLaunchView.shown("  "))
+        XCTAssertEqual(FreeExploreBundleLaunchView.shown(" 河坊街 "), "河坊街")
         XCTAssertNotNil(FreeExploreBundleLaunchView.refundHoldTitle("PREPARED"))
         XCTAssertNotNil(FreeExploreBundleLaunchView.refundHoldTitle("RECONCILIATION_REQUIRED"))
         XCTAssertNil(FreeExploreBundleLaunchView.exitCaseTitle("OTHER"))

@@ -236,9 +236,10 @@ struct PassMarketView: View {
             switch state.content {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("passMarket.loading")
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -496,10 +497,14 @@ struct PassProductCardView: View {
         }
     }
 
-    private var stackedFoot: some View {
+    /// Sweep 8b103a0d8 en-t5-pass-market: the stacked foot put the price on the leading edge while the next card kept it
+    /// trailing, so prices in one list did not line up. Outside accessibility sizes the stacked price stays trailing
+    /// (MP `mk-card__foot` is `justify-content: space-between`); at accessibility sizes it reads leading.
+    private func stackedFoot(priceAlignment: Alignment) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             coverText
             PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
+                .frame(maxWidth: .infinity, alignment: priceAlignment)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -520,7 +525,7 @@ struct PassProductCardView: View {
             // breaking "Covers 3 plays · 2 people" mid-phrase.
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    stackedFoot
+                    stackedFoot(priceAlignment: .leading)
                 } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -530,7 +535,7 @@ struct PassProductCardView: View {
                             PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
-                        stackedFoot
+                        stackedFoot(priceAlignment: .trailing)
                     }
                 }
             }
@@ -680,8 +685,11 @@ struct PassDetailView: View {
         Group {
             switch state.product {
             case .loading:
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("passDetail.loading")
+                ScrollView {
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #88, P42
+                        .padding(.horizontal)
+                }
+                .accessibilityIdentifier("passDetail.loading")
             case .failed(let reason):
                 ContentUnavailableView {
                     Label { reason.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -1094,12 +1102,16 @@ struct PassOrderDetailView: View {
             switch phase {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
                         .accessibilityIdentifier("passOrder.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
+                // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
                 ContentUnavailableView {
-                    Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                } description: {
+                    if let message, !message.isEmpty { Text(verbatim: message) }
                 } actions: {
                     Button(action: onRetry) { Text("action.retry") }
                         .buttonStyle(.bordered).controlSize(.large)

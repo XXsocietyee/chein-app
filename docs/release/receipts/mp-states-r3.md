@@ -466,6 +466,48 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 俱乐部 · 入会申请 signed out (`ClubManagementView`, from 俱乐部详情 · 管理) — code read (level C) | `pages/club/join-requests/index.wxml:5` `cy-access-gate kind="club"` (guest → 登录 first) | `ContentUnavailableView` club.management.signin with no button | same 登录 action (id `club.management.signIn`) |
 | 创作者工作台 expired session (`CreatorStudioIssueView` `.unauthorized`, shared by 创作者 · 反馈 / 工单 / 赛后复盘 / 维护) — code read (level C) | MP global 登录 on an expired member session | `ContentUnavailableView` creatorStudio.issue.signIn with no button (other failures had 重试) | same 登录 action (id `creatorStudio.issue.signIn`) |
 
+## Run 11-29 ~08:40 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt half done, no overlap). Next pages without a row (signed-out dead ends found by scanning signed-out `ContentUnavailableView` / `Label` titles with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 设置 · 选择要申请的身份 signed out (`SettingsIdentityPickerHost` in `App/MPGap/AccountPublish/AccountPublishR8Mounts.swift`, MP `pages/shezhi/shezhi?scene=settings-identity-picker`) — code read, no sweep fixture (level C) | `pages/shezhi/shezhi.wxml:14` signed out = 登录后查看账号信息 → `goUserInfo` opens the global 登录 | `ContentUnavailableView` 登录后申请身份 with no button (dead end); after signing in elsewhere the page stayed signed out (`.task` ran once) | `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `settings.identityPicker.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (hidden with no sign-in path); `.task(id: session.account?.id)` re-reads once the account arrives, so the rows appear after sign-in |
+| 玩法 / 主题模板详情 expired session (shared `DiscoveryErrorView` in `App/DiscoveryComponents.swift`, 5 call sites: template detail, template browser …) — code read (level B) | MP global cy-empty no-permission · 登录 on a member read that lost its session | `ContentUnavailableView` 请登录后继续 · “此服务需要有效的登录状态。请返回登录后再试。” with **no button** (the copy asked the player to go back and find sign-in); 重试 had no button style | 登录 `.borderedProminent` `.controlSize(.large)` (id `discovery.signIn`, root sign-in sheet, 我的 tab fallback, nil → none); hint now 登录状态已失效，登录后即可继续查看。 / “Your session has ended. Sign in to see this again.”; 重试 `.bordered` (id `discovery.retry` kept) |
+
+## Run 11-29 ~09:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 04:57, no overlap). Next pages without a row (signed-out text rows with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 主题创作 launch list signed out (`ProjectEditLaunchView`, from 我的 · 创作 and the home feed toolbar) — code read, no sweep fixture (level C) | MP 登录后创建主题 + 去登录 (C-F9, the editor's own gate) | bare row 登录后创建主题 with no button (guests can still draft locally) | same row + `.borderedProminent` 登录 (`mp.common.signIn`, id `projectEdit.launch.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; the guest draft links below stay |
+| 优惠券出示 expired session (`CouponCodeView` `.login`, pushed from 我的优惠券 · 出示) — code read (level B) | `subpackageMember/components/cy/scene-qr-coupon/index.js:108` 登录已过期，请重新进入 in the voucher error state | bare line 登录已过期，请重新进入 in the code section, no action | `ContentUnavailableView` with the same MP copy + `.borderedProminent` 登录 (id `couponCode.signIn`) through the root sign-in sheet; the phase is terminal, so after sign-in the page shows the existing 账号已变化 · reopen line (no auto retry) |
+
+## Run 11-29 ~10:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 04:57, no overlap). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 主题详情 · 我的游玩记录 signed out (`TopicThemeRecordsView`, pushed from the 我的游玩记录 row on topic detail, shown to guests too) — code read, no sweep fixture (level B) | `utils/theme-records.js` reads `api/play/theme/history` with the login flag (`req(…, true)`), so a guest goes to the global 登录; `401/403` are not read failures (`themeRecordsReadFailure` false) | a guest got `APIError.unauthorized` → `ContentUnavailableView` 游玩记录暂未加载，请稍后重试 + 重新加载, a retry loop that can never succeed (the entry row comment claimed the page handled sign-in) | `ContentUnavailableView` 登录后查看游玩记录 / “Sign in to see your play records” (id `topic.records.signedOut`) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `topic.records.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `.task(id: reader.scope)` reloads the list after sign-in. Other failures keep the MP failure copy + 重新加载 |
+
+## Run 11-29 ~06:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half, no overlap). Scans this run: signed-out `ContentUnavailableView` / text rows with no action, and failure states with no retry. Hits that were already fine: settings 401 row (a `Button` in `SettingsView`; `ProfileSettingsProfileEntry` has no callers), club lead progress (retry row below), square detail (重试). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 编辑资料 first read failed (`ProfileEditView`, pushed from 我的 / `pages/gerenziliao`) — code read, fixture `e4-profile-edit` shows the loaded form (level B) | `pages/gerenziliao/gerenziliao.wxml:11-13` `cy-state-shell` title loadError · sub · primary 重新加载 | `ContentUnavailableView` 资料暂时不可用 with no action; the 重新加载 was a separate full-width form button further down | `.borderedProminent` `.controlSize(.large)` 重新加载 (`profile.edit.reload`, id `profile.edit.loadRetry`) inside the state; the form-bottom reload is hidden while the first read has failed (`firstReadFailed`) and returns once a snapshot exists. Both go through one `reloadTapped()` → `requestReload()` (the reload-discard contract still sees one entry) |
+
+## Run 11-29 ~11:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at 05:54, no overlap). Scan this run: unavailable / denied `ContentUnavailableView`s whose catalog copy is developer text (OWNER GOAL P1: no internal text visible in Release). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 共同方案 unavailable / empty (`PlaySharedPlanLifecycleEntry`, pushed from the play results list when the run has an activity scope; its 题组 host `PlaySharedPlanR5HostEntry`; empty list in `PlaySharedPlanLifecycleView`) — code read, no sweep fixture (level C) | MP global cy-empty: a short reason in player words, system back leaves | the description read 需要当前活动原 PLAYER 读取、回执与安全恢复配置；公共地图和工作人员权限不能代替。 / “Requires the current event's original PLAYER read, receipt and safe-recovery configuration…” in **both** languages whenever the Release composition does not admit the play reads (the link stays visible); the 题组 state said 需要有效的方案票据、读取权限和可恢复的本机存储; the empty list said 当前原视图没有共同方案 / “The current original view has no shared plan.” | catalog values only (`Resources/Localizable.xcstrings`, keys unchanged, no Swift change): 这场活动的共同方案还没有开放，稍后再来看看。 / “This event’s shared plan isn’t open yet. Check back later.”; 题组还没有准备好，请返回共同方案后再试。 / “This question set isn’t ready yet. Go back to the shared plan and try again.”; 这场活动还没有共同方案。 / “This event doesn’t have a shared plan yet.” |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
@@ -491,6 +533,105 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 
 - **mp-roam (live roam finish, run 11-28 15:40):** MP `pages/roam/index.wxml:926-935` finish errors — `settleErr` cy-error 探索记录尚未确认，暂未结束 / 漫游结果需要确认 · 结果未保存，请重试 · 确认漫游结果 / 重新提交, and `eventErr` 活动进度还没确认 / 这次没能计入活动进度 · 重新上报 — have no native string; the native finish only shows `roam.experience.settlementIncomplete` as a chip (`App/RoamRecoveryView.swift:39`). Not taken here: live roam is with `fix/1128b-maps` / mp-roam.
 - **mp-activity (registration sheet, run 11-28 15:40):** MP `pages/activity/baoming/baoming.wxml:317` submit failure cy-inline-error 这次报名还没完成 · submitError · 重新提交 (暂不可报名 for a quote refusal) has no native string. Not taken here: `RegistrationSheetView` is under `fix/1128-cn-pay` / mp-activity and is compile-time sensitive.
+
+- **mp-journey (共同方案 · 题组, `App/PlaySharedPlanR5HostView.swift`):** the loaded 题组 page still shows internal wording as player copy (原服务器骰点, 原身份或回执合同尚未确认，不能提交检定, 只重放已保存的原请求与原编号…, 重试同一原请求). mp-states only rewrote the unavailable state; the play copy and whether the 共同方案 link should hide when `playSharedPlanLifecycle` returns nil (Release) belong to the journey lane.
+
+## Run 11-29 ~12:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 订单中心 failure states (`OrderCenterEntryView`, from 设置 · 发票 / 订单中心 and the `order-center-entry` deep link) — code read, fixture `DesignFixtureRegistry` order-center shows the loaded summary (level B) | `subpackageMember/components/cy/order-center-entry/index.js` `onEntryAction`: 登录后查看订单 · 登录; 当前身份不能查看此订单 · 返回; 链接已失效 · 返回; 未找到订单 / 订单暂未加载成功 / 订单信息暂不可用 · 重试 | every failure showed 重试, so a guest retried into the same 登录后查看订单 and a forbidden / bad link retried forever; forbidden read 当前账号无权查看此订单, bad link 订单链接无效 | `failureAction(_:)` in the state: signed out → `.borderedProminent` 登录 (`mp.common.signIn`, root sign-in or the 我的 tab, id `orderCenter.signIn`); forbidden / bad link → `.bordered` 返回 (`common.back`, dismiss, id `orderCenter.back`); others keep 重试. Titles now MP copy: 当前身份不能查看此订单 / Your current identity can’t view this order., 链接已失效 / This link is no longer valid. |
+| 漫游私密工具 signed out (`RoamPrivateIssueView`, shared by 漫游导出 / 时光胶囊 / 护照私密工具, pushed from 漫游历史 · 护照工具) — code read, no sweep fixture (level C) | MP require-login: a guest reaching a private roam tool is sent to the global 登录 | 需要登录 line with no action (retry is hidden for `.signInRequired`), a dead end | `.borderless` 登录 (`mp.common.signIn`, root sign-in or the 我的 tab, id `roam.private.signIn`) next to the existing 知道了; other issues unchanged |
+
+## Run 11-29 ~13:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows). Re-scanned the MP `cy-error` / `cy-empty` titles of player pages with no receipt row: 优惠券, 发票 (apply / title edit / detail), 我的队伍, 券码, 主题库, promo, 挑战 are already MP copy with the MP action. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 参与详情, deep-linked (`SessionParticipationDetailHost` → `ParticipationDetailView`, MP `subpackageMember/mycanyuinfo?id=` → `scene-member-participation-detail`) — code read, no sweep fixture (level B) | `scene-member-participation-detail/index.wxml:10-14` behind the global login gate: a guest is sent to 登录 | a guest (or expired session) opening the link got 需要登录 (`playerJourney.login`) with no button: `ParticipationIssueView` only shows 登录 when a sign-in is passed, and the detail never passed one (dead end) | `ParticipationDetailView(signIn:)`; the deep-link host passes `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (root sign-in sheet, else the 我的 tab), so the state shows `.borderedProminent` 登录. The in-sheet detail from 我的参与 is unchanged (signed-in list; it has 关闭) |
+| 通行证订单详情 (`PassOrderDetailView` in `App/PassMarketViews.swift`, from 通行证 · 订单 row / `market/pass-order?orderNo=`) — code read, no sweep fixture (level C) | `subpackageMember/market/pass-order/index.wxml:9-11` cy-skeleton / cy-empty missing-param 返回 / cy-error 加载失败 · 重试 | a failed read put the raw server sentence in the `ContentUnavailableView` title slot (no MP title) | title 加载失败 (Couldn't load, `mp.common.loadFailed`), the server sentence as the description when present, `.bordered` 重试 unchanged (id `passOrder.retry`); loading and missing-link states were already MP |
+
+## Run 11-29 ~08:10 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty at 07:51). Scan: `ContentUnavailableView`s and failure rows with no action or developer copy. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已购玩法包 (`WorkshopPurchasedLibraryView`, from 我的 · 创作 section `account.workshopPurchased`) — code read, fixtures `cur2-ws-purchased-*` (level C; no MP page, MP global cy-error / cy-empty pattern) | global cy-error 加载失败 · 重试; cy-empty with a short player reason | failed = a bare text row plus a plain button; session-changed = a bare text row with no way on; the unavailable / empty / payments-closed copy was developer text (需要独立的已购记录读取批准和已审查服务…, 暂无可读取的已购许可记录, 本次不请求已购接口) | failed → `ContentUnavailableView` 暂时无法读取已购记录 with `.bordered` 重试 (id `workshopPurchased.retry`); session changed → `ContentUnavailableView` 账号已切换，请返回后重新打开 (system back leaves); catalog copy in player words: 已购玩法包暂未开放 · 这项功能还在准备中，稍后再来看看 / 还没有已购的玩法包 / 已购记录暂时无法刷新，请稍后再来看看 (en alongside) |
+
+## Run 11-29 ~09:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: `CYEmptyState` / `ContentUnavailableView` failure and sign-in states with no action or the wrong state's copy (OrientScore, NearbyTeam, self orders, object cards, NPC data, character card: already MP with the MP action). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 旅程报告 · 节点照片 pager (`JourneyNodePhotoPages` in `App/JourneyReportViews.swift`, from a node photo in the report) — code read, no sweep fixture (level B) | `subpackageJourney/pages/report/index.js:91-95` `wx.previewImage` (system viewer: a photo that cannot load shows as broken, never as "no photos") | a photo whose download failed showed the empty state 还没有照片 / "No photos yet" on a page opened from that photo (wrong state) | failure state 这张照片没能打开 / "This photo couldn’t load" (`mp.report.photos.failed`, en + zh-Hans) with the warning glyph and `kind: .failure`; swipe to the other photos or 关闭 to leave, as in the system viewer |
+
+## Run 11-29 ~09:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: signed-out / failed phases rendered as bare text with no action. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 设置 · 隐私 · 我的媒体 (`OwnMediaReviewView` in `App/SettingsPrivacyLocationView.swift`) — code read, no sweep fixture (level C) | MP global require-login (guest → 登录); cy-error 加载失败 · 重试 | signed out: `ContentUnavailableView` 登录查看本人媒体 with no button (dead end); first-read failure: a bare text line plus a loose 刷新 button | signed out: same state + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `member.media.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `onChange(of: controller.access)` reloads after sign-in. Failure: `ContentUnavailableView` 媒体列表加载失败，请重试 (triangle glyph) with `.bordered` 刷新 inside it (id `member.media.retry` kept) |
+
+## Run 11-29 ~09:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty at 08:59). Scan: page-level 重试 buttons outside the system state pattern, and guests offered 重试. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 成就 · 勋章 section + 勋章墙 link (`ProfileSelfMedalsSection` / `ProfileSelfMedalsWallDestination` in `App/ProfileSelfMedalsSection.swift`, own profile 成就 tab) — code read, fixture `e4-self-medals` loaded state (level B) | MP global require-login (guest → 登录); cy-error 勋章加载失败 · 重试 | signed out: 请先登录 text + a 重试 that re-reads the same signed-out answer (dead loop); failure: bare text + an unstyled 重试; the wall opened after an account switch: a bare `Text` line | one row pattern: glyph `Label` + one system button. Signed out → `.borderedProminent` 登录 (`mp.common.signIn`, id `profile.selfMedals.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; failed → `.bordered` 重试 (id `profile.selfMedals.retry` kept). Changed-account wall → `ContentUnavailableView` 页面内容已变化，请返回后重新打开 (system back leaves) |
+| 设置 · 声音与触感 (`SettingsSoundPreferencesView` in `App/SettingsSupportSections.swift`) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | a failed first read left an empty Form with a grey text line and an unstyled 重试 | nothing loaded → `ContentUnavailableView` (message key as the title, triangle glyph) with `.bordered` `.controlSize(.large)` 重试, disabled while loading (ids `settingsNative.sound.error` / `.retry` kept); a failed write with the toggles loaded keeps the inline footnote line |
+
+## Run 11-29 ~16:40 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; contract-cleanup rows already closed; B half empty). Scan: page-level failures drawn as bare text + a loose 重试 (the earlier 我的媒体 / 声音与触感 pattern). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 探索完成 (`ExploreCompletionView` in `App/ExploreCompletionView.swift`, from an order's 查看完成情况) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试; denied = cy-error with back only | the whole page's failure was a Section with a bare text line (the server sentence, or 无权查看 / 加载失败) and an unstyled 重试; a 403 still offered 重试, which re-reads the same denial | 403 → one `CYEmptyState` (`ContentUnavailableView`) `exploreCompletion.denied`, lock glyph, `kind: .failure`, no retry (system back leaves); other failures → `CYEmptyState` `exploreCompletion.failed` with the server sentence as the description and 重试 inside it (id `exploreCompletion.retry` kept, rendered-presentation ticket captured as before). No new keys; `test_explore_completion_read` 14/14 |
+| 频道 · 置顶消息 (`NativeChannelMessagePinsView`, from a channel chat · 置顶) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | with no pins loaded, the failure was a `ContentUnavailableView` with no action and the 重新读取置顶 button as a loose row under it | nothing loaded → 重新读取置顶 is a `.bordered` button inside the state (`CYStateActions`, same disabled rule and label); a failed refresh over loaded pins keeps the inline warning row + reload, as the search / revision pages already do |
+
+## Run 11-29 ~17:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half done, no overlap). Scan: section-level failures drawn as a bare text line + a loose button instead of the shared `CYSectionFailure`. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 漫游 · 定位设置 (`RoamLocationSettingsDestination` in `App/RoamLocationSettingsDestination.swift`, from 漫游 settings) — code read, no sweep fixture (level C) | native-only system location read (no MP page; MP global cy-inline-error · 重试 pattern) | a failed status read left a grey text row and a separate full-width 重试读取状态 button row in the 状态 section | one `CYSectionFailure` row: warning glyph + 无法读取定位状态，请重试。 with the borderless 重试读取状态 beside it (stacks at large type); ids `roam.locationSettings.readFailed` / `.retry` kept for `RoamLocationSettingsFlowTests`; no new keys |
+
+## Run 11-29 ~11:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed). Scan: section failures drawn as bare text + a loose button. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 通行证 · 团体/学校报价 (`GroupCheckoutPanel` in `App/WP07CommerceViews.swift`, inside the 通行证 checkout `Section` in `App/PassMarketViews.swift`) — code read, fixture `CurFixtures5` group `.failed` (level C) | MP global cy-inline-error 加载失败 · 重试 | a failed quote was a grey text line with a separate pill 重试 under it | one `CYSectionFailure` row: warning glyph + `wp07.group.error` with the borderless 重试 beside it (stacks at large type); ids `wp07.group.error` / `.retry` kept, no new keys. `CouponUsabilitySection` has the same shape but is only mounted in a fixture, so it was left |
+| 俱乐部 · 帖子评论 (`ClubPostDiscussionView` in `App/ClubPostDiscussion.swift`, opened inline from a club post's 评论) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 under the post | a failed comment read was a bare `Text` line followed by a loose 重试 button | one `CYSectionFailure` row: warning glyph + `club.community.loadError` with the borderless 重试 beside it; id `club.discussion.retry` kept, no new keys; `test_ugc_surfaces_report_entries` / `test_ugc_1_2_completeness` OK |
+
+## Run 11-29 ~12:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 模板编辑 · 分类/场地选择 (`TemplateAuthoringMetadataSelector` in `App/TemplateAuthoringMetadataSelectors.swift`, from the template editor's metadata fields) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed option read was a bare `Text` row with a loose 重试 row under it in the List | one `CYSectionFailure` row: warning glyph + `templateMetadata.failed` with the borderless 重试 beside it (id `templateMetadata.retry` kept) |
+| 游玩 · 出发 (`PlayOpeningCompletionSection` in `App/PlayOpeningCompletionSection.swift`, the opening-chapter section in play) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | a failed read was a bare `Text` line followed by a loose 刷新 button with no identifier | one `CYSectionFailure` row: warning glyph + `playx.opening.loadFailed` with the borderless 刷新 beside it (new id `playx.opening.refresh`) |
+| 我的 · 取消收藏 (`ProfileFavoriteRemovalView` in `App/ProfileFavoriteRemovalView.swift`, sheet from a favorited post) — code read, no sweep fixture (level C) | MP cy-inline-error 操作失败 · 重试 | a failed preparation was a bare `Text` row with a loose 重试 row under it | one `CYSectionFailure` row: warning glyph + `profile.favoriteRemoval.failed` with the borderless 重试 beside it (id `profile.favoriteRemoval.retry` kept); the 无法确认 · 核对 row stays its own reconcile action |
+
+## Run 11-29 ~12:40 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 聊天信息 · 成员 (`IMExpandedViews` chat-info members section, from a group chat's 聊天信息) — code read, no sweep fixture (level C) | `subpackageB/pages/im/chat` cy-inline-error 加载失败 · 重试 | a failed member-directory read was a bare `Text` row with a loose 重试 row under it | one `CYSectionFailure` row: warning glyph + `d7.chatInfo.membersFailed` with the borderless 重试 beside it (id `admission.unavailable` kept) |
+| 合作 · 章节承接 / 官方邀约 (`CoopListParitySections`, sections in the 合作 list, `pages/coop/*` player side) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | chapter: a hand-made red semibold label + a loose 刷新 in a `VStack`; official: a bare `Text` row + a loose 刷新 row without an id | both one `CYSectionFailure` row with the borderless 刷新 beside the message (ids `cooperation.list.chapter.failed` / `.chapter.retry` / `.official.failed` kept, new `cooperation.list.official.retry`) |
+| 自由探索 · 结局 (`FreeExplorationViews` ending block after every store is redeemed) — code read, no sweep fixture (level C) | MP `endingError` soft line · 重新加载 | a hand-made grey `HStack` (meta text + borderless button), not the kit section-failure look | `CYSectionFailure` with 重新加载 beside it (id `playFree.ending.retry` kept); still a section line, never a page error (MP) |
 
 ## Gates
 
