@@ -1026,3 +1026,16 @@ Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), no [m
 A half: still only the two blocked rows (`CharacterCardReadbackView` byte pin; `pass-unlock` rest, `MPCommerceGate.purchasesEnabled = false`).
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+## Continue 71 (11-29, half-hourly run): k60-states batch 2 hand-off rows (P42 loading), A half
+
+Rebased on `origin/mp/r3-mine` (tip `d3d6cdfc3`). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep is still build 8b103a0d8 (checked in continue 70). New input: `k60-states-r3.md` batch 2 hands 7 more rows `→ mine` (#41, #42, #44, #62, #63, #65, #66), all P42 page loaders. Split at run start (15:45 rule): **A half = #41, #42, #44, #62; B half = #63 membership, #65 report/appeal, #66 invite history** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #41 成长中心 | `subpackageP3/pages/growthcenter` | `App/GrowthCenterView.swift` | B | **Fixed.** `ProgressView { growth.loading }` → `CYSkeleton(variant: .merchantMetric, label: "growth.loading")` (metric grid, as k60 asks); id `growth.loading` and clear row kept. |
+| #42 排行榜 | `…/growthcenter/leaderboard` (MP cy-skeleton list ×3) | `App/GrowthLeaderboardView.swift` | B | **Fixed.** → `CYSkeleton(variant: .row, label: "growth.board.loading")`, new id `growth.board.loading`, clear row. The `:242` name `.lineLimit(1)` ⚠ stays (a11y-dt checks AX5). |
+| #44 物件卡 | `subpackageP3/pages/object-cards` | `App/ObjectCardViews.swift` list loader | B | **Fixed.** → `CYSkeleton(variant: .card, label: "objectCards.loading")`, id `objectCards.loading`, clear row. The detail media busy `ProgressView` (`:322`) stays (inline busy, P10). |
+| #62 通行证商城 | `subpackageMember/market/passes` | `App/PassMarketViews.swift` `case .loading` | B | **Fixed.** → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `passMarket.loading` unchanged, clear row. Other `ProgressView`s in the file are inline busy states (quote, claim, steps) and stay. |
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these four done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
