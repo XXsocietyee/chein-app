@@ -51,7 +51,7 @@ import SwiftUI
                 } else if model.phase == .loading || model.phase == .submitting {
                     ProgressView("playx.loading").frame(maxWidth: .infinity)
                 } else {
-                    ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront")
+                    ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront").listRowBackground(Color.clear)
                 }
             }
             .listStyle(.insetGrouped)

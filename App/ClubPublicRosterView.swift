@@ -99,7 +99,7 @@ import SwiftUI
                     .controlSize(.large)
                     .accessibilityIdentifier("club.publicRoster.signIn")
             }
-        }
+        }.controlSize(.large)
     }
     private func rosterGate(systemImage: String, _ message: LocalizedStringKey, table: String?) -> some View {
         ContentUnavailableView {

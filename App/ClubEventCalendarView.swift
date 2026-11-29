@@ -102,7 +102,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .disabled(model.loading)
                 }.controlSize(.large)
-                .accessibilityIdentifier("club.calendar.error")
+                .accessibilityIdentifier("club.calendar.error").listRowBackground(Color.clear)
             }
             if let snapshot = accepted {
                 if calendarMode { calendar(snapshot) }

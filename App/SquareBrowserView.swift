@@ -72,7 +72,7 @@ import SwiftUI
                         Button("square.retry") { gateScope = nil; Task { await loadGate(); await load(reset: true) } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("square.retry")
-                    }.controlSize(.large)
+                    }.controlSize(.large).listRowBackground(Color.clear)
                 }
                 else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
                 else if loadedKey != key { loadingRow }

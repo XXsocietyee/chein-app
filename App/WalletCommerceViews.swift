@@ -548,7 +548,7 @@ extension EnvironmentValues {
                     if income || points || kind == .balance {
                         // mp-mine r3: 余额流水 uses the one empty pattern too (OWNER RULE 2), same key and id.
                         ContentUnavailableView(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter)), systemImage: "tray")
-                            .accessibilityIdentifier("wallet.ledger.empty")
+                            .accessibilityIdentifier("wallet.ledger.empty").listRowBackground(Color.clear)
                     } else {
                         Text(LocalizedStringKey(WalletPointsLedgerEmptyState.key(direction: direction, isIncomeLedger: income, isPointsLedger: points, incomeFilter: incomeFilter))).accessibilityIdentifier("wallet.ledger.empty")
                     }
@@ -967,7 +967,7 @@ enum WalletIncomeSegment: Hashable {
             }.onChange(of: sort) { _, _ in scheduleLoad() }
             if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     NavigationLink { WalletProductView(reader: reader, productID: item.id) } label: {
                         VStack(alignment: .leading) {
@@ -1072,7 +1072,7 @@ enum WalletIncomeSegment: Hashable {
         List {
             if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     Toggle(isOn: Binding(get: { selected.contains(item.id) }, set: { yes in
                         if yes { selected.insert(item.id) } else { selected.remove(item.id) }
@@ -1139,7 +1139,7 @@ enum WalletIncomeSegment: Hashable {
             Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
             if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity) }
             else if let page = model.value, model.loadedScope == reader.scope {
-                if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty") }
+                if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
                     VStack(alignment: .leading, spacing: 4) {
                         Text("wallet.withdrawal.rowTitle").font(.headline)
@@ -1210,7 +1210,7 @@ enum WalletMaskedAccountSpeech {
                 // OWN-D-01.a: earn rules, then eventType 14 as 「积分消耗」 (`mp:subpackageMember/components/cy/profile/index.wxml:658-686`).
                 let rules = WalletPointsRules(rows)
                 // mp-states r3: MP profile wxml:660 cy-empty 暂无积分任务.
-                if rules.earn.isEmpty && rules.spend.isEmpty { ContentUnavailableView("wallet.tasks.empty", systemImage: "list.bullet").accessibilityIdentifier("wallet.tasks.empty") }
+                if rules.earn.isEmpty && rules.spend.isEmpty { ContentUnavailableView("wallet.tasks.empty", systemImage: "list.bullet").accessibilityIdentifier("wallet.tasks.empty").listRowBackground(Color.clear) }
                 ForEach(rules.earn) { item in
                     VStack(alignment: .leading, spacing: 6) {
                         Text(verbatim: item.title ?? appLocalized("wallet.entry", locale: locale))

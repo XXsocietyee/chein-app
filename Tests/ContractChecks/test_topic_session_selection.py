@@ -83,7 +83,7 @@ class TopicSessionSelectionChecks(unittest.TestCase):
         self.assertEqual(used, set(strings) - {'topic.sessionSelection.enroll'})
         for key, entry in strings.items():
             self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'}, key)
-        self.assertIn('Sign up now', strings['topic.sessionSelection.enroll']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('Register now', strings['topic.sessionSelection.enroll']['localizations']['en']['stringUnit']['value'])
         self.assertIn('立即报名', strings['topic.sessionSelection.enroll']['localizations']['zh-Hans']['stringUnit']['value'])
         self.assertIn('ticket-to-activity', strings['topic.sessionSelection.ticketDependency']['localizations']['en']['stringUnit']['value'])
 

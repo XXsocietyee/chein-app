@@ -266,14 +266,14 @@ extension EnvironmentValues {
                     .frame(maxWidth: .infinity)
             }
             if let failure = flow.failure {
-                ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
+                ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle").listRowBackground(Color.clear)
             }
             if !flow.isCurrent {
-                ContentUnavailableView("club.terminal.changed", systemImage: "arrow.triangle.2.circlepath")
+                ContentUnavailableView("club.terminal.changed", systemImage: "arrow.triangle.2.circlepath").listRowBackground(Color.clear)
             }
             if flow.isCurrent {
                 if flow.activities.isEmpty, !flow.loading {
-                    ContentUnavailableView("club.terminal.empty", systemImage: "flag.checkered")
+                    ContentUnavailableView("club.terminal.empty", systemImage: "flag.checkered").listRowBackground(Color.clear)
                 }
                 if !flow.activities.isEmpty {
                     Section {

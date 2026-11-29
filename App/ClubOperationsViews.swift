@@ -233,7 +233,7 @@ struct ClubOperationsWorkspaceView: View {
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
             else if !access.isConfigured { Text("club.ops.unavailable") }
             if target != .create, errorKey == "club.ops.error.forbidden" {
@@ -244,7 +244,7 @@ struct ClubOperationsWorkspaceView: View {
                     Button { dismiss() } label: { Text("club.ops.edit.backToClub") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.ops.edit.backToClub")
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             } else if let errorKey, target == .create, snapshot == nil {
                 // Round 4 copy (MP create wxml:16-18): a failed create check is 创建资格未确认 + the reason + 重新检查.
                 // CLB-r10-nat-create-04: shown as a `ContentUnavailableView`.
@@ -262,7 +262,7 @@ struct ClubOperationsWorkspaceView: View {
                     Button("team.page.goBack") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubCreate.checkFailed.back")
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             } else if let errorKey, target != .create, snapshot == nil, errorKey == "club.ops.readFailed" {
                 // mp-states r3 (MP scene-club-edit wxml:6): a failed edit read is one 编辑资料没能打开 state,
                 // the server sentence (or the local fallback) as its description and 重新加载 inside.
@@ -277,7 +277,7 @@ struct ClubOperationsWorkspaceView: View {
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.ops.recheck")
                     }
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             } else if let errorKey {
                 Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error")
                 if !loading, identity != nil {

@@ -317,7 +317,7 @@ enum NativeWebhookSheet: String, Identifiable {
                 }
                 NativeWebhookStatusSection(model: model)
             } else {
-                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.confirm.expired"), systemImage: "clock.arrow.circlepath")
+                ContentUnavailableView(nativeWebhookLocalized("d7.webhook.confirm.expired"), systemImage: "clock.arrow.circlepath").listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()
@@ -363,7 +363,7 @@ enum NativeWebhookSheet: String, Identifiable {
                         || (pending.redactedFields.contains("avatar_url") && originalAvatarURL.isEmpty))
                     .accessibilityIdentifier("webhook.recovery.prepare")
                 }
-            } else { ContentUnavailableView(nativeWebhookLocalized("d7.webhook.resume.none"), systemImage: "tray") }
+            } else { ContentUnavailableView(nativeWebhookLocalized("d7.webhook.resume.none"), systemImage: "tray").listRowBackground(Color.clear) }
         }
         .nativeChannelFlowPage()
         .navigationTitle(nativeWebhookLocalized("d7.webhook.resume.title")).navigationBarTitleDisplayMode(.inline)

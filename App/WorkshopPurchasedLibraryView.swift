@@ -41,7 +41,7 @@ struct WorkshopPurchasedAccountLink: View {
             switch browser.phase {
             case .idle, .loading: ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity)
             case .notEnabled: PurchasedUnavailableView()
-            case .empty: ContentUnavailableView { Label { purchasedText("empty") } icon: { Image(systemName: "bag") } }
+            case .empty: ContentUnavailableView { Label { purchasedText("empty") } icon: { Image(systemName: "bag") } }.listRowBackground(Color.clear)
             case .failed, .invalidated:
                 purchasedText(browser.phase == .invalidated ? "sessionChanged" : "failed")
                 if browser.phase != .invalidated { Button { if paymentsOpen { navigation.scheduleList(rendered) } } label: { purchasedText("retry") } }

@@ -599,9 +599,20 @@ import SwiftUI
                             .accessibilityIdentifier("clubOpsEvent.series.windowWarning")
                     }
                     // CLB-apply-11 (MP apply/index.js:415, wxml:177): 主理人 comes from the submitted draft, not a status read.
+                    // mp-club r3 pass 65 (MP apply wxml:173-178, js:407-411 mode done): 状态 已生效 above 主理人.
+                    if route.operation == .hostApply {
+                        LabeledContent("club.host.done.status") {
+                            Label("club.host.done.active", systemImage: "checkmark.circle.fill")
+                        }
+                        .accessibilityIdentifier("club.host.receipt.status")
+                    }
                     if route.operation == .hostApply, let leader = draft.text["leaderName"]?.trimmingCharacters(in: .whitespacesAndNewlines), !leader.isEmpty {
                         LabeledContent("club.host.done.leaderLabel") { Text(verbatim: leader) }
                             .accessibilityIdentifier("club.host.receipt.leader")
+                    }
+                    // MP apply wxml:178: 可建俱乐部 · 最多 2 个 (the server allowance when the receipt carries one).
+                    if route.operation == .hostApply {
+                        hostApplyAllowanceRow(receipt["allowance"])
                     }
                 } header: {
                     Text("club.gov.acknowledged")
@@ -629,6 +640,17 @@ import SwiftUI
                 }
                 if route.operation == .hostApply { Section { ClubCreateMyClubLink(identity: identity) } }
             }
+    }
+
+    @ViewBuilder private func hostApplyAllowanceRow(_ allowance: ClubGovernanceValue) -> some View {
+        switch ClubHostApplyCount.parse(allowance) {
+        case .value(let number):
+            LabeledContent("club.host.done.limitLabel") { Text(verbatim: String(number)) }
+                .accessibilityIdentifier("club.host.receipt.allowance")
+        case .unknown:
+            LabeledContent("club.host.done.limitLabel") { Text("club.host.done.limitValue") }
+                .accessibilityIdentifier("club.host.receipt.allowance")
+        }
     }
 
     private var hostMaterialsContext: ClubHostApplicationMaterials.Context {

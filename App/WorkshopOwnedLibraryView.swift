@@ -57,7 +57,7 @@ private struct WorkshopOwnedUnavailableView: View {
             case .empty:
                 ContentUnavailableView {
                     Label { workshopText("empty") } icon: { Image(systemName: "square.stack.3d.up") }
-                }.accessibilityIdentifier("workshopOwned.empty")
+                }.accessibilityIdentifier("workshopOwned.empty").listRowBackground(Color.clear)
             case .failed, .invalidated:
                 WorkshopOwnedFailureView(issue: browser.issue)
                 if browser.phase != .invalidated {

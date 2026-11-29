@@ -105,7 +105,7 @@ enum NativeFreeExploreBundleState: Equatable {
                 Text("nativeR2.freeExplore.bundle.routeNote")
             }
             if catalog.items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront")
+                ContentUnavailableView("bundle.catalog.empty", systemImage: "storefront").listRowBackground(Color.clear)
             }
             ForEach(Array(catalog.items.enumerated()), id: \.offset) { _, item in
                 Section {

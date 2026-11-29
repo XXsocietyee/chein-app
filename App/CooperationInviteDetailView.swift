@@ -44,6 +44,14 @@ import UIKit
         .font(.subheadline.weight(.semibold))
         .accessibilityIdentifier("cooperation.detail.status")
     }
+    /// MP `.kv meta-contact` muted value: the 联系方式 label with the reason the contact isn't shown.
+    private func contactNote(_ note: LocalizedStringKey) -> some View {
+        LabeledContent {
+            Text(note).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        } label: { Text("cooperation.detail.section.contact") }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("cooperation.detail.contactNote")
+    }
     private func partnerLine(_ row: CooperationInvite) -> some View {
         HStack(spacing: CYSpacing.xs) {
             Text(LocalizedStringKey(key.direction == .received ? "cooperation.detail.from" : "cooperation.detail.to"))
@@ -104,20 +112,21 @@ import UIKit
                     CooperationTopicReference(id: topic)
                     CooperationProjectNavigationLink(topicID: topic, invite: key, destination: topicDestination, openedTopic: $openedTopic)
                 }
+                // MP has no 邀约编号 / 创建时间 / 招募截止时间 rows: the time is on the partner line, validity in the countdown.
+                CoopInviteReadReceiptRow(peerReader: peerReader, inviteID: row.id, direction: key.direction)
+            }
+            // mp-activity r3 (MP invite-detail wxml:69-95, 走查 v2 "联系方式并进条款卡"): one 合作条款 card in MP order —
+            // own club, contact, parties, split, station, seats, deposit, then the partner's credit.
+            Section("cooperation.detail.section.terms") {
                 if let party = row.viewerPartyName {
                     LabeledContent { Text(verbatim: party) } label: { Text(LocalizedStringKey(key.direction == .received ? "cooperation.detail.receivingClub" : "cooperation.detail.sendingClub")) }
                         .accessibilityIdentifier("cooperation.detail.viewerParty")
                 }
-                // MP has no 邀约编号 / 创建时间 / 招募截止时间 rows: the time is on the partner line, validity in the countdown.
-                CoopInviteReadReceiptRow(peerReader: peerReader, inviteID: row.id, direction: key.direction)
-            }
-            if let peerReader, let peer = CoopPeerMember(direction: key.direction, fromType: row.fromType, fromID: row.fromId, toType: row.toType, toID: row.toId) {
-                Section { NavigationLink("context.coop.peerCredit") { CoopPeerCreditView(reader: peerReader, peer: peer) } }
-            }
-            Section("cooperation.detail.section.contact") {
                 switch view.contact {
                 case .visible(let text):
-                    Text(verbatim: text).textSelection(.enabled).accessibilityIdentifier("cooperation.detail.contact")
+                    LabeledContent("cooperation.detail.section.contact") {
+                        Text(verbatim: text).textSelection(.enabled).accessibilityIdentifier("cooperation.detail.contact")
+                    }
                     if let intent = phoneCopy.intent(detail: detail, reader: reader, key: key) {
                         Button {
                             phoneCopy.copy(intent) { phone in
@@ -130,14 +139,13 @@ import UIKit
                     if let result = phoneCopy.resultKey {
                         Text(LocalizedStringKey(result)).accessibilityIdentifier("cooperation.phone.copy.result")
                     }
-                case .afterAcceptReceived: Text("cooperation.detail.contact.afterAcceptReceived").foregroundStyle(.secondary)
-                case .afterAcceptSent: Text("cooperation.detail.contact.afterAcceptSent").foregroundStyle(.secondary)
-                case .acceptedWithoutContact: Text("cooperation.detail.contact.none").foregroundStyle(.secondary)
-                case .ended: Text("cooperation.detail.contact.ended").foregroundStyle(.secondary)
+                case .afterAcceptReceived: contactNote("cooperation.detail.contact.afterAcceptReceived")
+                case .afterAcceptSent: contactNote("cooperation.detail.contact.afterAcceptSent")
+                // MP k9 (p2 N-14): accepted without contact details → no contact row; 联系合作方 below covers it.
+                case .acceptedWithoutContact: EmptyView()
+                case .ended: contactNote("cooperation.detail.contact.ended")
                 }
-            }
-            Section("cooperation.detail.section.terms") {
-                // Mini-program invite detail lists the two parties first (utils/coop-invite-view.js typeText).
+                // MP 合作双方 (utils/coop-invite-view.js typeText) after the contact row.
                 LabeledContent { CooperationInvitePartyText(view: view) } label: { Text("cooperation.parties") }
                     .accessibilityElement(children: .combine).accessibilityIdentifier("cooperation.detail.parties")
                 // MR-36 (`186:6119`): the terms read as a table; the split is the one bold row.
@@ -163,6 +171,9 @@ import UIKit
                 LabeledContent { CooperationInviteDepositText(deposit: view.deposit) } label: { Text("cooperation.detail.section.deposit") }
                     .accessibilityIdentifier("cooperation.detail.deposit")
                 if row.termsFrozen { Label("cooperation.termsFrozen", systemImage: "lock") }
+                if let peerReader, let peer = CoopPeerMember(direction: key.direction, fromType: row.fromType, fromID: row.fromId, toType: row.toType, toID: row.toId) {
+                    NavigationLink("context.coop.peerCredit") { CoopPeerCreditView(reader: peerReader, peer: peer) }
+                }
             }
             Section("cooperation.detail.messages") {
                 if let message = row.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
