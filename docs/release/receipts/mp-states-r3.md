@@ -861,3 +861,13 @@ Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open
 | Screen | MP state | Before | After (level) |
 |---|---|---|---|
 | 俱乐部详情 / 成员 / 发现俱乐部 / 我创建的 refresh (`ClubReadScreen` overlay, used by `ClubDetailView`, `ClubMembersView`, `ClubDirectoryView` ×2) — code read (level C) | MP cy-refresh-float status text while the loaded page stays (`club/enroll` 正在更新报名名册…, `join-requests` 正在更新入会申请…) | a wordless spinner capsule floated over the kept content on every non-tab club read (VoiceOver: nothing) | `ProgressView { 正在更新… / Updating… }` (new key `club.read.updating`) in the same material capsule; the club tab keeps 正在更新俱乐部; identifier `<prefix>.updating` now on both |
+
+## Run 11-29 ~22:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; B half receipt-only). Scan continued: page-level loading indicators with no words (every remaining wordless `ProgressView()` in player files checked: the rest are in-button busy spinners beside their own label, or carry an accessibility label). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 通行证详情 · 底部购买栏 (`PassDetailView.barContent` in `App/PassMarketViews.swift`, `subpackageMember/market/pass/index`) — code read, no sweep fixture (level B) | MP `quote()` sets `buy.state = 'loading'`; the `mp-bar` keeps its slot (no reason, no buttons) until the quote answers | a wordless small spinner in the bar while the quote ran (VoiceOver: nothing; the bar read as stuck) | `ProgressView { 正在获取价格… / Getting your price… }` (new key `mp.pass.buy.quotePending`), in the same centred 44 pt slot (a bar busy state, P10, not a page loader); id `passDetail.quoteLoading` kept; buy buttons still appear only from the quote's pay modes (MP order unchanged) |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. The wordless-spinner scan is closed: every other `ProgressView()` left in player files is a busy spinner beside its own label or inside a button. Next scan for a later run: offline states (pages that show a generic failure instead of the MP offline copy).

@@ -1415,7 +1415,26 @@ Not done item: per-row like / favourite / bookmark / rating toggles missing `.is
 |---|---|---|---|---|
 | `subpackageJourney` explore completion (stamps / awards lists) | `ExploreCompletionView.swift` | ✓ (stamps then awards, MP order kept) | Each stamp row (title · collected · time) and award row (title · amount · time) were three separate VoiceOver stops; each row is now one combined element. Level C | Done |
 
+### Run 99 (11-29)
+Merged `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 98 Not done item:
+`ForEach` rows built as a bare `VStack`/`HStack` of 2+ `Text`s with no `.combine` (scripted scan, 55 hits; internal/creator/merchant
+files and rows holding buttons, pickers or long selectable clue text skipped). 10 player rows now read as one VoiceOver element each.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackagePass` bundle voucher units | `BundleVoucherView.swift` | ✓ | unit code · status · valid-to = one stop per unit | Done |
+| club rules (`pages/club` rules) | `ClubContextualViews.swift` | ✓ | rule title + body = one stop | Done |
+| `subpackageJourney` narrative log | `JourneyNarrativeView.swift` | ✓ | log text · date · HP · luck = one stop | Done |
+| `pages/playkit` compare | `PlayCompareView.swift` | ✓ | marked item side · time · text · id = one stop | Done |
+| free-explore redeemed fragments | `NativeFreeExploreMapView.swift` | ✓ | fragment name + text = one stop | Done |
+| play evidence cards | `PlayExperienceView.swift` | ✓ | card title + text = one stop | Done |
+| team backpack trade rows | `PlayTeamBackpackView.swift` | ✓ | status · station · give · take = one stop | Done |
+| theme backpack plans | `PlayThemeBackpackView.swift` | ✓ | plan title · phase · teams = one stop | Done |
+| member earnings month rows | `WalletCommerceViews.swift` | ✓ | reason · day · amount = one stop | Done |
+| personal location share | `PersonalLocationShareView.swift` | ✓ | owner · mode · coords · times = one stop | Done |
+
 ## Not done (next run starts here)
+- Run 99 finished the multi-`Text` `ForEach` row scan (10 combined). Left on purpose: `FreeExploreBundleGapSections` / `ClubGapReferenceSettlementView` rows hold buttons (combining would hide them); `TopicTeamsCard` rows sit in one tappable card. Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs in a `VStack` (label and value read twice) and `Text` + `Image` status rows with no `.combine`.
 - Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
 - Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
 - Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.

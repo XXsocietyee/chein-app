@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor struct ProjectChapterAudioAuthorView: View {
     let original: ProjectChapterAudioPresentation.Presentation
     let close: () -> Void
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: ProjectStoryAudioAuthorModel
     init(original: ProjectChapterAudioPresentation.Presentation, picker: (any ProjectStoryAudioSelecting)? = nil,
          apply: @escaping (ProjectChapterAudioPresentation.Presentation) -> Void, close: @escaping () -> Void) {
@@ -52,7 +53,16 @@ import SwiftUI
                 if flow.unresolvedUploadCount > 0 && !flow.hasUnstoredReceipt { Text("projectStoryAudio.unknown") }
                 if flow.state == .localSaveFailed { Text("projectStoryAudio.localFailed") }
                 if flow.state == .failed { Text("projectStoryAudio.failed") }
-                if flow.state == .unauthorized { Text("projectStoryAudio.unauthorized") }
+                if flow.state == .unauthorized {
+                    Section {
+                        Text("projectStoryAudio.unauthorized")
+                        if rootSignIn.isAvailable {
+                            Button { signInFromSheet() } label: { Text("mp.common.signIn") }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("projectChapterAudio.signIn")
+                        }
+                    }
+                }
                 if flow.state == .uploading { ProgressView() }
             }
             .navigationTitle(Text("projectChapterAudio.title", tableName: "ProjectChapterAudio")).navigationBarTitleDisplayMode(.inline)
@@ -63,5 +73,17 @@ import SwiftUI
         .background(RetainedImagePresenterHost(host: model.pickerHost).frame(width: 0, height: 0))
         .onAppear { model.load() }
         .onDisappear { model.close(); close() }
+    }
+
+    /// k60-states #623 (F21 in a sheet, as #417): close this sheet first, then open the root sign-in sheet over
+    /// the chapter page, so the player is never left on a text-only 请重新登录 line.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.close()
+        close()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
 }

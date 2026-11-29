@@ -264,8 +264,19 @@ import SwiftUI
                 if let key = model.coordinator.messageKey {
                     Section { Text(LocalizedStringKey(key)).accessibilityIdentifier("projectStoryAudio.localStatus") }
                 }
-            } else { Text("projectEdit.signIn") }
-        }.modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(!model.fullEdit)
+            } else if model.coordinator.session == nil {
+                CYSignInRequiredState(identifier: "projectEditChapter.signIn", title: Text("projectEdit.signIn"))
+                    .listRowBackground(Color.clear)
+            } else {
+                ContentUnavailableView {
+                    Label { Text("projectEdit.chapterGone") } icon: { Image(systemName: "doc.questionmark") }
+                } description: {
+                    Text("projectEdit.chapterGoneDetail")
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("projectEditChapter.gone")
+            }
+        }.modifier(ProjectEditIssueInitialScroll(anchor: initialIssueAnchor)).disabled(exists && !model.fullEdit)
             .appNavigationTitle(key: starterLease == nil && chapterOverride == nil ? "projectEdit.chapterDetails" : "projectEdit.storyFlow").navigationBarTitleDisplayMode(.inline)
             .toolbar { EditButton().disabled(!model.fullEdit) }
             .scrollDismissesKeyboard(.interactively)
