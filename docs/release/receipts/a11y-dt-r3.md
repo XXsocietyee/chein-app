@@ -1332,7 +1332,20 @@ Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (al
 | 背包 0 血 recovery countdown | `PlayThemeBackpackView.swift` (`zeroRecovery`) | ✓ | 1 s countdown text gains `.updatesFrequently` (the catalog line already speaks "About n min n s left"). Level A | Done |
 | other 1 s `TimelineView` ticks | registration block reason / pay button, team pool timer, auth resend cooldown, team progress | — | Not countdowns read as clocks (state refresh, or a button whose label updates); clean | Checked |
 
+### Run 91 (2026-11-29)
+Merged `origin/ui/combined-r7` (73 files, clean). Sweep index is still build 8b103a0d8 (already read), no new coordinator a11y-dt finding. Worked the run 90 Not done item: `Slider` / `Stepper` values that VoiceOver reads without a unit (37 player hits read).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| 发布 › 图片裁剪 (zoom) | `TemplateImageCropView.swift`, `ProjectNodeImageCrop.swift`, `ProjectTopicMediaHost.swift` | ✓ (horizontal / vertical / zoom kept) | A 1…4 zoom slider was read as a share of its range ("33%" at 2×). Value now spoken as the zoom ("200%", locale percent). Level C | Done |
+| 模板 › 扫码 AR 叠加比例 | `TemplateScanResponseEditor.swift` | ✓ | 20…100 scale slider read "50%" at 60. Value now the real percent. Level C | Done |
+| 模板 › 传感器试玩 (compass / loudness) | `TemplateSensorRehearsalView.swift` | ✓ (target, bearing, accuracy, peak kept) | Bearing / accuracy sliders read as range percent; now "45 degrees" (`Measurement<UnitAngle>` wide, follows locale). Peak reads the shown "0.10" instead of "10%". Level C | Done |
+| `pages/play` 背包 › 丢弃持有物资 | `PlayThemeBackpackView.swift` | ✓ | Stepper label "name · 2 / 5" read "slash". Label = item name, value "2 of 5" (`a11y.value.ofTotal`). Level B | Done |
+| `pages/play` 结算 › 放弃奖励 | `PlayRuntimeGapViews.swift` | ✓ | zh label "放弃 x：2 / 本次共 5 件" read "斜杠". Label "放弃 x" / "Give up x", value "2，共 5". Level B | Done |
+| other hits | audio scrubbers (`NR2StoryAudioTransport`, `OwnMediaAudioPreviewView`: spoken time), estimate wheel stepper (unit in label), photo-frame opacity (0…100 = percent), cooperation rating (already "n of 5"), creator / editor steppers (label carries the value), price slider (spoken ¥), d20 / runtime value steppers | — | Clean. No change | Checked |
+
 ## Not done (next run starts here)
+- Run 91 finished the `Slider` / `Stepper` unit scan (7 fixed). Next: pages in the area without a row; candidate: `Picker(.wheel)` / `DatePicker` in play kits and registration whose label is hidden (`labelsHidden()` with no `.accessibilityLabel`).
 - Run 90 finished the fixed side-column scan and the Reduce Motion loop scan (both clean). Next: pages in the area without a row; candidate: `.transition(.move(...))` / `.offset` slide-ins on hero screens that ignore Reduce Motion (should cross-fade), (slide-in scan clean: every file with a move / push / asymmetric transition reads Reduce Motion); 1 s countdown scan done (3 fixed). `ProgressView(value:)` scan re-checked (32 player bars: every one is labelled with a spoken value or hidden beside a spoken count; clean). Next candidate: `Slider` / `Stepper` in play kits whose value reads as a raw number without a unit.
 - Run 89 finished the map overlay capsule scan (2 chips + 1 toast capped). Next: pages in the area without a row; candidate: `CYFogCoverageBadge` VoiceOver drops the "n unconfirmed" part (label + percent only) and reads "—" as dash (DesignSystem, see For other lanes); the fixed-height detent scan is done too (1 scaled); candidate: `.frame(width: N)` side columns beside text in sheets at AX5.
 - Run 88 finished the top-inset header scan (2 stacked). Next: pages in the area without a row; candidate: `.overlay(alignment: .top)` / `.overlay(alignment: .bottom)` capsules on map screens holding text with `lineLimit(1)` at AX sizes.
