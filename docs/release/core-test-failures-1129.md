@@ -58,3 +58,9 @@ Tests/CoreTests/ZzZzCov4AccountPublishPinTests.swift:203: error: -[QuestifyCoreT
 Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:272: error: -[QuestifyCoreTests.ZzZzZzCov4ClubContractPinTests testPayRefundPayoutWithdrawalPaidOrdersQuoteCreateAndPricingConfirmSendNothing] : XCTAssertFalse failed
 Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreTests.ZzZzZzCov4ClubContractPinTests testPayRefundPayoutWithdrawalPaidOrdersQuoteCreateAndPricingConfirmSendNothing] : XCTAssertThrowsError failed: did not throw an error
 ```
+
+## Fixed by the coordinator (04:09 UTC, verified on the Mac): skip these
+- PlayReadCapabilityTests.testServerSpectatorMarkerDoesNotGrantRegistrationOrCompletion: test updated to the MP lead-spectator rule; the answer block is still asserted.
+- ProfileContractTests.testOrderDetailFactsFollowTheMiniProgramCard: **bug fixed**, 金额待确认 shows only on the current refund stage's row (`Core/ProfileContracts.swift`).
+- ProfileContractTests.testOrderTeamStartedFollowsTheMiniProgramStartTime: the fixture date had passed (time bomb); moved to 2099.
+- PlayToolsSessionStatsTests.testElapsedFallsBackToStartedAtWithoutTheBoard: **bug fixed**, restored the MP `scoreScreen` elapsed fallback lost in the A/B merge (`Core/PlayToolsSessionStats.swift`).
