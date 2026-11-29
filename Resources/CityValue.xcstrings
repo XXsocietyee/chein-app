@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There’s no CITY board in this city yet"
+            "value": "There’s no city board here yet"
           }
         },
         "zh-Hans": {
@@ -1174,7 +1174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY store visits"
+            "value": "City store visits"
           }
         },
         "zh-Hans": {
