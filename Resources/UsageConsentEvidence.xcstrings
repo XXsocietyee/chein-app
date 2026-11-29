@@ -416,6 +416,22 @@
           }
         }
       }
+    },
+    "usageEvidence.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading records…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取记录…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

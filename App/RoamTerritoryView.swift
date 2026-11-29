@@ -120,6 +120,12 @@ import SwiftUI
         ChannelCopy.text(zh, en, locale: locale)
     }
 
+    /// OWNER GOAL P1: a place without a name reads as MP `map-layers.js` 未命名地点, never its point / territory id.
+    private func placeTitle(_ title: String?) -> String {
+        let trimmed = (title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? copy("未命名地点", "Unnamed place") : trimmed
+    }
+
     /// k60 #311: the unavailable state is never a dead end. Signed out: 登录 (sheet over this page, or the 我的 tab);
     /// signed in but outside an open region: 返回.
     private var unavailableAction: (title: String, action: () -> Void) {
@@ -225,9 +231,9 @@ import SwiftUI
 
         if let items = nearby?.items, !items.isEmpty {
             ForEach(items) { item in
-                let resolvedOwner = item.ownerNickname ?? item.ownerMemberId.map { "#\($0)" }
+                let resolvedOwner = item.ownerNickname ?? item.ownerMemberId.map { _ in copy("一位玩家", "A player") }
                 VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                    Text(verbatim: item.title ?? item.pointId ?? item.id)
+                    Text(verbatim: placeTitle(item.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     // a11y-dt r3: up to six chips wrap onto new lines instead of running off the card (long English, AX sizes).
@@ -251,8 +257,8 @@ import SwiftUI
                     }
                     CYFactRow(label: Text(verbatim: copy("地主", "Owner")), value: resolvedOwner ?? "—")
                         .accessibilityLabel(Text(verbatim: copy("地主 \(resolvedOwner ?? copy("未知", "Unknown"))", "Owner \(resolvedOwner ?? copy("Unknown", "Unknown"))")))
-                    CYFactRow(label: Text(verbatim: copy("打卡积分收益", "Check-in revenue (pts)")), value: "\(item.ownerRevenuePoints) pts")
-                    CYFactRow(label: Text(verbatim: copy("访客过路积分", "Visitor toll (pts)")), value: "\(item.checkinTollPoints) pts")
+                    CYFactRow(label: Text(verbatim: copy("打卡积分收益", "Check-in revenue (pts)")), value: copy("\(item.ownerRevenuePoints) 积分", "\(item.ownerRevenuePoints) pts"))
+                    CYFactRow(label: Text(verbatim: copy("访客过路积分", "Visitor toll (pts)")), value: copy("\(item.checkinTollPoints) 积分", "\(item.checkinTollPoints) pts"))
                     // a11y-dt r3: the actions stack (same order) at accessibility sizes so no label is cut.
                     actionStack {
                         CYPillButton(verbatim: copy("照片占领", "Claim (Photo)"), style: .primary, fullWidth: false) {
@@ -261,7 +267,7 @@ import SwiftUI
                             errorMessage = nil
                         }
                         .disabled(busyAction || item.isProtected || photoContext == nil || captureFix == nil)
-                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(item.title ?? item.pointId ?? item.id)", "Claim \(item.title ?? item.pointId ?? item.id) with photo")))
+                        .accessibilityLabel(Text(verbatim: copy("照片占领 \(placeTitle(item.title))", "Claim \(placeTitle(item.title)) with photo")))
                         .accessibilityIdentifier("roamTerritory.claim.\(item.id)")
 
                         if item.claimed {
@@ -269,7 +275,7 @@ import SwiftUI
                                 Task { await submitCheckin(item) }
                             }
                             .disabled(busyAction || captureFix == nil)
-                            .accessibilityLabel(Text(verbatim: copy("打卡 \(item.title ?? item.pointId ?? item.id)", "Check in at \(item.title ?? item.pointId ?? item.id)")))
+                            .accessibilityLabel(Text(verbatim: copy("打卡 \(placeTitle(item.title))", "Check in at \(placeTitle(item.title))")))
                             .accessibilityIdentifier("roamTerritory.checkin.\(item.id)")
                         }
                         if monopolyService != nil, item.propertyId != nil {
@@ -303,12 +309,12 @@ import SwiftUI
         } else {
             ForEach(myRows) { row in
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: row.title ?? row.pointId ?? row.territoryId)
+                    Text(verbatim: placeTitle(row.title))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     CYFactRow(label: Text(verbatim: copy("状态", "Status")), value: row.status ?? "—")
                         .accessibilityLabel(Text(verbatim: copy("状态 \(row.status ?? copy("未知", "Unknown"))", "Status \(row.status ?? "Unknown")")))
-                    CYFactRow(label: Text(verbatim: copy("累计积分收益", "Total revenue (pts)")), value: "\(row.revenueTotalPoints ?? 0) pts")
+                    CYFactRow(label: Text(verbatim: copy("累计积分收益", "Total revenue (pts)")), value: copy("\(row.revenueTotalPoints ?? 0) 积分", "\(row.revenueTotalPoints ?? 0) pts"))
                     CYFactRow(label: Text(verbatim: copy("打卡次数", "Check-ins")), value: "\(row.checkinCount ?? 0)")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -323,12 +329,12 @@ import SwiftUI
             CYSectionHeader(LocalizedStringKey(copy("赛季积分地主榜", "Season Points Leaders")))
             ForEach(board.leaders) { leader in
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: leader.ownerNickname ?? "#\(leader.ownerMemberId)")
+                    Text(verbatim: leader.ownerNickname ?? copy("一位玩家", "A player"))
                         .cyText(.cardTitle)
                         .foregroundStyle(CYColor.textPrimary)
                     CYFactRow(label: Text(verbatim: copy("领地数", "Territories")), value: "\(leader.territoryCount)")
                     CYFactRow(label: Text(verbatim: copy("打卡人次", "Check-ins")), value: "\(leader.totalCheckins)")
-                    CYFactRow(label: Text(verbatim: copy("积分总收益", "Total points")), value: "\(leader.totalRevenuePoints) pts")
+                    CYFactRow(label: Text(verbatim: copy("积分总收益", "Total points")), value: copy("\(leader.totalRevenuePoints) 积分", "\(leader.totalRevenuePoints) pts"))
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.md)
@@ -387,7 +393,7 @@ import SwiftUI
     @ViewBuilder private func claimSheetCard(_ item: RoamTerritoryItem) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             CYSectionHeader(LocalizedStringKey(copy("实景占领证明", "Photo + GPS Claim")))
-            Text(verbatim: item.title ?? item.pointId ?? item.id)
+            Text(verbatim: placeTitle(item.title))
                 .cyText(.cardTitle)
                 .foregroundStyle(CYColor.textPrimary)
             if let photoContext {

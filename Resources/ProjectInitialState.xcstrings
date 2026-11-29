@@ -662,13 +662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load. Please try again."
+            "value": "Couldn't load. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有读取成功，请再试一次。"
+            "value": "加载失败，请重试。"
           }
         }
       }

@@ -10,7 +10,7 @@ from pathlib import Path
 KEYS = {
     'roam.private.new': ('NEW', '新'),
     'roam.private.loading': ('Reading…', '正在读取…'),
-    'roam.private.readFailed': ("Couldn't read this yet. Try again.", '暂时没读到，请重试'),
+    'roam.private.readFailed': ("Couldn't load. Try again.", '加载失败，请重试。'),
     'roam.private.changedContext': ('Your sign-in changed. Reopen this page.', '登录状态已变化，请重新打开此页'),
     'roam.private.writesDisabled': ("Changes can't be saved right now.", '暂时无法保存更改。'),
     'roam.private.outcomeUnknown': ("We couldn't confirm that. Check before trying again.", '暂时无法确认结果，请先核对再重试。'),

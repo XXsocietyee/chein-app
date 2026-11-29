@@ -16,7 +16,7 @@
   },
   {
     "key": "roam.experience.readFailed",
-    "en": "This didn't load. Try again.",
+    "en": "Couldn't load. Try again.",
     "zh-Hans": "加载失败，请重试。"
   },
   {
