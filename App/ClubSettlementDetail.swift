@@ -294,8 +294,25 @@ import UIKit
         let expected = context
         let _ = model.bind(expected)
         List {
-            if model.loading { ProgressView("club.loading").accessibilityIdentifier("club.settlementDetail.loading") }
-            if let failure = model.failure { Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.settlementDetail.failure") }
+            if model.loading {
+                CYSkeleton(variant: .row, label: "club.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("club.settlementDetail.loading")
+            }
+            if let failure = model.failure {
+                if failure == .forbidden {
+                    Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.settlementDetail.failure")
+                } else {
+                    CYSectionFailure {
+                        Text(LocalizedStringKey(failure.localizationKey))
+                    } actions: {
+                        Button("action.retry") { reload(expected) }
+                            .disabled(model.loading || model.permit(in: expected) == nil)
+                            .accessibilityIdentifier("club.settlementDetail.reload")
+                    }
+                    .accessibilityIdentifier("club.settlementDetail.failure")
+                }
+            }
             if sourceIsCurrent(), let row = model.accepted(expected, access: access) {
                 Section {
                     Text(verbatim: row.name).font(.headline)
@@ -326,11 +343,8 @@ import UIKit
             } else if sourceIsCurrent(), model.acceptedMissing(expected, access: access) {
                 Text("club.settlementDetail.missing").accessibilityIdentifier("club.settlementDetail.missing")
             }
-            if model.failure != .forbidden {
-                Button(LocalizedStringKey(model.failure == nil ? "club.gov.refresh" : "action.retry")) {
-                    guard sourceIsCurrent(), let permit = model.permit(in: expected) else { return }
-                    Task { await model.load(permit, target: target, access: access, current: sourceIsCurrent) }
-                }.disabled(model.loading || model.permit(in: expected) == nil).accessibilityIdentifier("club.settlementDetail.reload")
+            if model.failure == nil {
+                Button("club.gov.refresh") { reload(expected) }.disabled(model.loading || model.permit(in: expected) == nil).accessibilityIdentifier("club.settlementDetail.reload")
             }
         }
         .navigationTitle("club.settlementDetail.title").navigationBarTitleDisplayMode(.inline)
@@ -339,5 +353,10 @@ import UIKit
             await model.load(permit, target: target, access: access, current: sourceIsCurrent)
         }
         .onDisappear { model.leave(expected) }
+    }
+
+    private func reload(_ expected: ClubSettlementDetailReadModel.Context) {
+        guard sourceIsCurrent(), let permit = model.permit(in: expected) else { return }
+        Task { await model.load(permit, target: target, access: access, current: sourceIsCurrent) }
     }
 }
