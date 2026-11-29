@@ -475,8 +475,11 @@ import UIKit
             if offline { Text("cy.kit.offline.body") }
         } actions: {
             // Sweep 15:50: the page's one action reads as the primary (.borderedProminent); size from the state (.large).
+            // Sweep 01:51 (d70797fe2): the outer .controlSize(.large) did not reach the action inside the List row
+            // (重试 still drew as a small pill); the button carries its own size.
             Button("homeFeed.retry", action: action)
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .accessibilityIdentifier("homeFeed.retry.feed")
         }.controlSize(.large)
         .frame(maxWidth: .infinity)
