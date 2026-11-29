@@ -73255,7 +73255,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "前往设置"
+            "value": "打开设置"
           }
         }
       }
@@ -134988,7 +134988,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -163747,7 +163747,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -166149,7 +166149,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存供给角色"
+            "value": "保存"
           }
         }
       }
@@ -181272,7 +181272,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -281489,13 +281489,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to Settings"
+            "value": "Open Settings"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -298575,7 +298575,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -303559,7 +303559,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Topic"
+            "value": "View topic"
           }
         },
         "zh-Hans": {
@@ -320069,7 +320069,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "去设置"
+            "value": "打开设置"
           }
         }
       }
@@ -334747,7 +334747,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开城因页面"
+            "value": "打开城瘾页面"
           }
         }
       }
@@ -359634,7 +359634,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出"
+            "value": "取消"
           }
         }
       }
@@ -365156,7 +365156,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退出"
+            "value": "取消"
           }
         }
       }

@@ -9,7 +9,7 @@ S = {
     # B03 pages/roam/index intro-permission
     'u10.roam.permission.title': ('Location is needed to start roaming', '需要定位才能开始漫游'),
     'u10.roam.permission.sub': ("Location is off, so roaming can't see where you are", '定位没打开，漫游看不到你在哪'),
-    'u10.roam.permission.settings': ('Go to Settings', '去设置'),
+    'u10.roam.permission.settings': ('Open Settings', '打开设置'),
     # B04 pages/roam/index settle (finish report)
     'u10.roamFinish.zoneFallback': ('This area', '这片街区'),
     'u10.roamFinish.title %@': ('%@ · Free roam', '%@ · 自由漫游'),
