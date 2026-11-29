@@ -56,14 +56,14 @@ enum NativeFreeExploreBundleState: Equatable {
                 } else {
                     Label("freeBundle.catalog.loadFailed", systemImage: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 // R11 F-7: 刷新 is hidden when the server says BUNDLE_LEDGER_OFF.
                 if !ledgerOff {
                     Button("刷新", action: onReload)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("freeBundle.topicCatalog.reload")
                 }
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("freeBundle.topicCatalog.failed")
         case .ready(let catalog):
             list(catalog)

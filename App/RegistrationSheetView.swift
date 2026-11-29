@@ -298,13 +298,13 @@ struct RegistrationSheetView: View {
                 if flow.participantsState == .received && flow.participants.isEmpty {
                     ContentUnavailableView {
                         Label("profile.participants.empty", systemImage: "person.crop.circle.badge.plus")
-                    } actions: {
+                    } actions: { CYStateActions {
                         if canAddParticipant {
                             Button("mpr3.baoming.addParticipant") { addAfterParticipantSheet = true; showingParticipantSheet = false }
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("registration.participantSheet.add")
                         }
-                    }.controlSize(.large)
+                    } }
                 }
             }
             .safeAreaInset(edge: .bottom, spacing: 0) { participantSheetFooter }

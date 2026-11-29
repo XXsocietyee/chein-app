@@ -43,9 +43,9 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("d7.channelChat.openFailed", systemImage: "bubble.left")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("messaging.retry") { resume() }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }
         .nativeChannelScreen()

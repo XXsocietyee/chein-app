@@ -45,12 +45,12 @@ struct SquareIssueView: View {
             Label { Text(key).accessibilityIdentifier("square.error") } icon: { Image(systemName: "exclamationmark.triangle") }
         } description: {
             if let serverMessage { Text(verbatim: serverMessage).textSelection(.enabled) }
-        } actions: {
+        } actions: { CYStateActions {
             if let retry {
                 Button("square.retry", action: retry).accessibilityIdentifier("square.retry")
                     .buttonStyle(.bordered)
             }
-        }.controlSize(.large)
+        } }
     }
 }
 struct SquareImage: View {

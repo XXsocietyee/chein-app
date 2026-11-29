@@ -110,21 +110,21 @@ struct MemberReportProgressTimeView: View {
                         Label { memberReportProgressText("report.error.title") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } description: {
                         Text(message, tableName: "MemberReportProgress")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { load(rendered) } label: { memberReportProgressText("report.retry") }
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("report.progress.error").listRowBackground(Color.clear)
                 }
             } else if session.account == nil {
                 // PLY-28-4: signed out → mini-program login gate with a way to sign in.
                 ContentUnavailableView {
                     Label { memberReportProgressText("report.signIn.title").accessibilityIdentifier("report.progress.signIn") } icon: { Image(systemName: "person.crop.circle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { showsSignIn = true } label: { memberReportProgressText("report.signIn.action") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("report.progress.signIn.action")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else {
                 // mp-states r3: reader unavailable while signed in — one state view, not a bare list line.
                 ContentUnavailableView {

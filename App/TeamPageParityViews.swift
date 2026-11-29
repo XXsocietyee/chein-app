@@ -102,13 +102,13 @@ struct TeamPageStateView: View {
             }
         } description: {
             Text(LocalizedStringKey(state.detailKey))
-        } actions: {
+        } actions: { CYStateActions {
             if let actionKey = state.actionKey, let handler {
                 Button(action: handler) { Text(LocalizedStringKey(actionKey)) }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("teamPage.state.action")
             }
-        }.controlSize(.large)
+        } }
     }
     private var handler: (() -> Void)? {
         switch state.action {

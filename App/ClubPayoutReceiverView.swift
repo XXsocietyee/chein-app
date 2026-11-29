@@ -84,10 +84,10 @@ enum PayoutPageState<Value: Equatable>: Equatable {
             Section {
                 ContentUnavailableView {
                     Label { Text("clubR3b.payout.clubMissing").accessibilityIdentifier("payoutReceiver.clubMissing") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("clubR3b.checkin.back") }
                         .buttonStyle(.borderedProminent)
-                }.controlSize(.large)
+                } }
             }
         case .failed(let issue):
             // CLB-r9-native-03: the read failure is a system ContentUnavailableView (title, the reason, 重新加载).
@@ -96,11 +96,11 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     Label { Text("payoutReceiver.loadFailed", tableName: "PayoutReceiver") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
                     PayoutReceiverIssueText(issue: issue, fallbackKey: "payoutReceiver.statusUnavailable")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("payoutReceiver.reload")
-                }.controlSize(.large)
+                } }
             }
         case .ready(let status):
             Section {
@@ -229,10 +229,10 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         // CLB-r9-native-03: system failure state with 重新加载.
                         ContentUnavailableView {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                     }
                 case .ready(let clubs):
                     Section {
@@ -297,10 +297,10 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         // CLB-r9-native-03: system failure state with 重新加载.
                         ContentUnavailableView {
                             Label { PayoutReceiverIssueText(issue: issue, fallbackKey: "clubSettlement.unavailable") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                     }
                 case .ready(let summary): ready(summary)
                 }

@@ -113,14 +113,14 @@ import SwiftUI
                     }
                 } description: {
                     Text(LocalizedStringKey(failure.localizationKey))
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") {
                         Task { await model.load(permit, access: governance.access) }
                     }
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
                     .accessibilityIdentifier("club.statsOverview.reload")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
             if let overview = model.accepted(expected, access: governance.access) {
                 summary(overview)

@@ -68,7 +68,7 @@ private final class SquareNotificationLeaseHTTP: HTTPTransport {
         XCTAssertEqual(appealBody["enforcementId"] as? Int, 91)
         XCTAssertEqual(appealBody["reason"] as? String, "facts")
         XCTAssertEqual(appealBody["requestId"] as? String, appeal.requestID)
-        XCTAssertEqual(appealBody["evidenceAssetIds"] as? [Any], [])
+        XCTAssertEqual((appealBody["evidenceAssetIds"] as? [Any])?.count, 0)
     }
 
     func testPreferenceWritesSitOnTheLeaseOnlyWhenAsked() throws {

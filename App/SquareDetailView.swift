@@ -967,7 +967,7 @@ struct SquareDetailIssueView: View {
                         Text("mpr3.square.detail.networkError")
                     }
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if kind == .failed {
                     Button("square.retry", action: retry).buttonStyle(.borderedProminent).accessibilityIdentifier("square.retry")
                 }
@@ -979,7 +979,7 @@ struct SquareDetailIssueView: View {
                     Button("square.detail.back", action: back).buttonStyle(.bordered)
                         .accessibilityIdentifier("square.detail.back")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 }

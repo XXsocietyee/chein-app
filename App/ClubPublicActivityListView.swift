@@ -107,13 +107,13 @@ import SwiftUI
                     Section {
                         ContentUnavailableView {
                             Label { Text("club.detail.events.empty").accessibilityIdentifier("club.detail.events.empty") } icon: { Image(systemName: "calendar") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             if let onPublish {
                                 Button("club.detail.events.publish", action: onPublish)
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("club.detail.events.emptyPublish")
                             }
-                        }.controlSize(.large)
+                        } }
                     }
                 } else {
                     ClubActivityListContent(rows: rows, canOpen: visible && scenePhase == .active && opening == nil, open: { row in
@@ -280,7 +280,7 @@ import SwiftUI
                 if let message = issue.message {
                     Text(verbatim: message)
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if issue.needsSignIn, let onSignIn {
                     Button(action: onSignIn) { Text("club.signIn") }
                         .buttonStyle(.borderedProminent)
@@ -289,7 +289,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.publicTopics.retry")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 }

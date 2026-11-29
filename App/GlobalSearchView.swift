@@ -234,6 +234,12 @@ import SwiftUI
     private var categoryFailed: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .failed }
     private var categoryLoading: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loading }
     private var categoryLoaded: Bool { categoryRecovery.owns(categoryOwner) && categoryRecovery.phase == .loaded }
+    /// mp-home r3 (continue 64, sweep d70797fe2 zh `d2-search`): before the scene is active the directory read has not
+    /// started (`.idle`), so 类别 was missing and popped in later. A configured reader always reads it once active, so
+    /// the page shows the MP §3.12 skeleton until the directory settles (an empty directory still hides the section).
+    private var categoryPending: Bool {
+        categoryLoading || (categoryOwner.configured && categoryRecovery.phase == .idle && categories.isEmpty)
+    }
     private func openFilters() {
         filterPresentationID = UUID(); filterSheetVisible = false; showsFilters = true
         updateCategoryPresentation()
@@ -296,9 +302,9 @@ import SwiftUI
             } header: { sectionTitle("searchMap.recommended") }
         }
         // 类别 hides once the directory is known to be empty; loading and failure still show.
-        if categoryLoading || categoryFailed || !categories.isEmpty {
+        if categoryPending || categoryFailed || !categories.isEmpty {
             Section {
-                if categoryLoading {
+                if categoryPending {
                     // MP search2 §3.12: the 类别 first load draws the capsules' own shape (skeleton), not loading text.
                     categorySkeleton
                 } else if categoryFailed {
@@ -506,12 +512,12 @@ import SwiftUI
                     }
                 } description: {
                     GlobalSearchEmptyDescription(keyword: filter.keyword)
-                } actions: {
+                } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("searchMap.refreshResults")
-                }.controlSize(.large)
+                } }
             }
             ForEach(visible) { row in
                 NavigationLink { destination(row.destination) } label: { SearchMapCard(row: row, offline: reader.isOfflineExample) }

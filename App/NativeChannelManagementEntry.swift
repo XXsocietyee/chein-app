@@ -40,11 +40,11 @@ import SwiftUI
             } else if attempted {
                 ContentUnavailableView {
                     Label { Text("unavailable", tableName: "NativeChannelManagement") } icon: { Image(systemName: "lock.shield") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { reopen() } label: { Text("refresh", tableName: "NativeChannelManagement") }
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("ncm.launch.retry")
-                }.controlSize(.large)
+                } }
             }
             else { ProgressView() }
         }

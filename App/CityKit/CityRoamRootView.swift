@@ -544,12 +544,12 @@ struct CityEmptyLine: View {
                     .accessibilityHidden(true)
             } description: {
                 Text(verbatim: text)
-            } actions: {
+            } actions: { CYStateActions {
                 Button(action: action) {
                     Text(verbatim: actionTitle)
                 }
                 .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
             .accessibilityElement(children: .contain)
         } else {
             ContentUnavailableView {

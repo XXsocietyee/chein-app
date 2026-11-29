@@ -18,13 +18,13 @@ import QuestifyCore
                     Label("aiCreation.signedOut.title", systemImage: "wand.and.stars")
                 } description: {
                     Text("aiCreation.signedOut.body")
-                } actions: {
+                } actions: { CYStateActions {
                     if rootSignIn.isAvailable {
                         Button("action.goSignIn") { rootSignIn() }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("aiCreation.signIn")
                     }
-                }.controlSize(.large)
+                } }
             } else {
                 list
             }

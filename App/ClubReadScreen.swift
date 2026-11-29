@@ -88,13 +88,13 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                     }
                 } description: {
                     Text("auth.notConfigured")
-                } actions: {
+                } actions: { CYStateActions {
                     if rootTabSwitch.isAvailable {
                         Button("settings.title") { rootTabSwitch(.mine) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier(accessibilityPrefix + ".openSettings")
                     }
-                }.controlSize(.large)
+                } }
             } else if requiresSignIn && !reader.clubIdentity.isSignedIn {
                 issueView(ClubLoadIssue(ClubReadFailure.unauthorized(message: nil)))
             } else if issueIdentity == reader.clubIdentity, let issue {
@@ -128,11 +128,11 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 Label { Text(LocalizedStringKey(sentence)).accessibilityIdentifier(accessibilityPrefix + ".error") } icon: {
                     Image(systemName: "exclamationmark.triangle")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.back") { dismiss() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(accessibilityPrefix + ".back")
-            }.controlSize(.large)
+            } }
         } else {
             defaultIssueView(issue)
         }
@@ -161,13 +161,13 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                 if let message = issue.message { Text(verbatim: message) }
                 else { Text(LocalizedStringKey(issue.hintKey)) }
             }
-        } actions: {
+        } actions: { CYStateActions {
             if let actionTitle, let action {
                 Button(action: action) { Text(actionTitle) }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(actionID)
             }
-        }.controlSize(.large)
+        } }
     }
     private var isMembersPage: Bool { accessibilityPrefix == "club.members" }
     private func membersTitleKey(_ issue: ClubLoadIssue) -> String {

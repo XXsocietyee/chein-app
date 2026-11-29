@@ -823,6 +823,26 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (73) — sweep d70797fe2 check (parallel run of continue 72)
+
+- Sweep d70797fe2 (01:51 UTC, contains continue 69; predates continue 72's paused header), `mp-roam/sheet-en.jpg` + `sheet-zh-Hans.jpg`: **City sticker dates now agree** (en header Nov 28 · Old street, Left at Nov 26, 2026 at 2:52 PM; zh 11.28 · 老街, 留于 2026-11-26 14:51 = MP server string). Map home peek row, stamp album art, official routes (en mi / zh 公里) read correctly in both languages. No new finding.
+- Merged roam-adjacent changes from other lanes reviewed (a11y-dt place-card facts stack at AX sizes and "—" spoken as 未知; route empty/error rows on a clear background; history "—" label): kept, no MP section moved.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag: compiled pass; P1-22: owner value). **A half done**.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (74) — my-teams lobby segment: MP order 我的 → 本场招募 · n
+
+- Re-armed on `origin/mp/r3-roam` (contains `origin/ui/combined-r7`, nothing new to merge). Brief unchanged for mp-roam since 00:55 (City sticker dates, confirmed fixed in continue 73); latest sweep still d70797fe2. No `k60-states-r3.md` receipt on any branch yet, so no `→ mp-roam` rows. Every roam MP page has a row; open A-half rows still need a compiled pass.
+- Re-scan of the A-half pages (index, citynode-code, citystamp, history, my-teams): no `.font(.system(size:))`, `.tracking`, `Color(red:)` or custom fonts in roam files; history (`scene-roam-history`) order and states re-checked against the wxml, unchanged.
+
+| MP page → native | Difference | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby mode (`mt-seg`: 我的 · {{lobby ? '本场招募' : '附近招募'}}{{openRows.length ? ' · ' + n : ''}}; `pages/topic/index` opens it with `tab=open`) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` toolbar picker | Native segments were reversed (加入队伍 first, 我的队伍 second) and the open segment read 加入队伍 with no count, so neither the MP order nor the MP 本场招募 · n copy showed. | Picker order now 我的队伍 → 本场招募 (MP order); the open segment reads 本场招募 / "This run", and 本场招募 · n / "This run · n" once the lobby read lands with n > 0 (n = teams still recruiting, full ones hidden, same filter as the list; search does not change it). Default stays the open segment (MP `tab=open` entry). `filtered` now reuses the new `openTeams`. New keys `orientLobby.segment.open`, `orientLobby.segment.openCount %lld` (en + zh-Hans, also in `docs/port/strings/mp-r3-roam.json`); en kept short so the segmented picker still fits beside "My team". | B · Crafted / no fixture shot (lobby reads the live session; no injectable reader) |
+
+- For mp-journey (city orienteering owner of the S6/S7 lobby design): the lobby keeps a team-name `.searchable` and a footer the MP lobby does not have; left as is (native-r2 design), flag if the coordinator wants MP-only.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag: compiled pass; P1-22: owner value). **A half done**.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

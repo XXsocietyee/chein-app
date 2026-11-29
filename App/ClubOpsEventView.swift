@@ -68,11 +68,11 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOpsEvent.retry")
-                }.controlSize(.large)
+                } }
             }
         }
         .navigationTitle(Text("clubOpsEvent.title", tableName: "ClubOpsEvent"))
@@ -97,12 +97,12 @@ import SwiftUI
             }
         } description: {
             Text("clubOpsEvent.denied.body", tableName: "ClubOpsEvent")
-        } actions: {
+        } actions: { CYStateActions {
             // MP event-ops wxml:15-16: 当前身份不能运营活动 + 返回.
             Button("action.back") { dismiss() }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("clubOpsEvent.denied.back")
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("clubOpsEvent.denied")
     }
     @ViewBuilder private func section(_ section: ClubOpsEventSection, model: ClubOpsEventAccess) -> some View {
@@ -157,7 +157,7 @@ import SwiftUI
             Section {
                 ContentUnavailableView {
                     Label("club.eventOps.noTopics", systemImage: "calendar.badge.plus")
-                } actions: {
+                } actions: { CYStateActions {
                     if let clubID = scope.clubID {
                         NavigationLink {
                             MPReviewedPageScreen(page: "pages/publish/fabu/index", query: ["clubId": String(clubID)])
@@ -167,7 +167,7 @@ import SwiftUI
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("clubOpsEvent.publishTopic")
                     }
-                }.controlSize(.large)
+                } }
             }
         case .series:
             // mp-club r3 (MP event-ops wxml:121-170): the 日期清单 card lists the series inline —

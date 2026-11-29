@@ -155,7 +155,8 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   wrote "Lv.3", attributes / city territory / level-up "Lv3", the level-up line "Level 3"
                   -> `CYLevelText.text(level)` or a `Lv.%lld` catalog key
   state action size  a `ContentUnavailableView` whose `actions:` hold a control and that is not `.controlSize(.large)`
-                  (on the view, its actions or `CYStateActionButton`), or an action set to `.regular/.small/.mini`:
+                  (inside its actions: `CYStateActions { … }`, `CYStateActionButton` or on an action; a size on the state view's
+                  own chain does not reach the actions and no longer counts, sweep d70797fe2), or an action set to `.regular/.small/.mini`:
                   one state-action size, the shared kit's (`CYStateActionButton`, `CYEmptyState`); inside a List row
                   the default size shrank "Search again" / "Back to map" / "See activities" to mini pills next to
                   the kit's large Retry / Sign in (sweep beb1e5567, mp-states)
@@ -423,8 +424,9 @@ def state_action_hits(lines):
                 i = k + labelled.end() - 1
         if actions is None or not STATE_CONTROL.search(actions):
             continue
-        chain = re.match(r'(?:\s*\.[^\n]*\n?){0,6}', text[end:end + 400]).group(0)
-        large = STATE_LARGE in actions or 'CYStateActionButton' in actions or STATE_LARGE in chain
+        # Run 66: `.controlSize(.large)` on the state view's own chain does not count: the system view sets its
+        # actions' size itself (the 01:51 sweep still drew mini pills), so the size must sit inside `actions:`.
+        large = STATE_LARGE in actions or 'CYStateActionButton' in actions or 'CYStateActions' in actions
         if STATE_SMALL.search(actions) or not large:
             out.append((line_at(match.start()), STATE_ACTION_SIZE, text[match.start():match.start() + 80].split('\n')[0].strip()))
     return out

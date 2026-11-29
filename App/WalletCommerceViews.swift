@@ -118,12 +118,12 @@ extension WalletScreen where Value == WithdrawalBalance {
             Label { Text(LocalizedStringKey(titleKey)).accessibilityIdentifier("wallet.issue") } icon: {
                 Image(systemName: canRetry ? "exclamationmark.triangle" : "lock")
             }
-        } actions: {
+        } actions: { CYStateActions {
             if canRetry {
                 Button("wallet.retry", action: retry)
                     .buttonStyle(.bordered)
             }
-        }.controlSize(.large)
+        } }
     }
 }
 /// Additive destination only. Host must keep existing entry gates and reset .id(reader.scope)
@@ -877,11 +877,11 @@ enum WalletIncomeSegment: Hashable {
         case .error:
             ContentUnavailableView {
                 Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { Task { await revenue.load(g6) } }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("g6.revenue.retry")
-            }.controlSize(.large)
+            } }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default: EmptyView()
         }
@@ -1408,9 +1408,9 @@ extension EnvironmentValues {
             case .failed:
                 ContentUnavailableView {
                     Label("wallet.withdraw.permissionFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }
         .task { await load() }

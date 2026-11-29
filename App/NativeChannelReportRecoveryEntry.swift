@@ -14,12 +14,12 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { reopen() } label: { Text("messaging.retry") }
                         .buttonStyle(.bordered)
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("channel.reportRecovery.reopen")
-                }.controlSize(.large)
+                } }
             }
         }
         .cyText(.body)

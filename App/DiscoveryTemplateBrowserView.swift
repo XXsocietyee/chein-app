@@ -515,12 +515,12 @@ struct DiscoveryTemplateBrowserView: View {
             Label(title, systemImage: offline ? "wifi.slash" : "exclamationmark.triangle")
         } description: {
             if let detail { Text(detail) }
-        } actions: {
+        } actions: { CYStateActions {
             if canRetry {
                 Button("action.retry", action: retry)
                     .accessibilityIdentifier("discovery.retry")
             }
-        }.controlSize(.large)
+        } }
     }
 
     private func topicCardLabel(_ item: DiscoveryTopicTemplate) -> Text {

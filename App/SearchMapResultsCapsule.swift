@@ -62,9 +62,9 @@ struct SearchMapAllResultsSheet: View {
                             Label("searchMap.w208.sheet.failed", systemImage: "exclamationmark.triangle")
                         } description: {
                             Text("searchMap.w208.sheet.failed.detail")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("searchMap.retry", action: retry).buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                         .accessibilityIdentifier("searchMap.w208.sheet.failed")
                     } else if rows.isEmpty {
                         ContentUnavailableView {
