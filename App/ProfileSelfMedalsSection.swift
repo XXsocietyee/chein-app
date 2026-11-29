@@ -44,8 +44,10 @@ import SwiftUI
                                     if medal.medalName.isEmpty { Text("profile.badges.medals") }
                                     else { Text(verbatim: medal.medalName) }
                                 } icon: {
-                                    // HANDOFF-R1 MC-30: each medal shows its own art, not one shared glyph.
-                                    ClubBadgeArt(name: medal.medalName, seed: "\(index)-\(medal.medalName)", category: .achievement, size: 28)
+                                    // ds-consistency run 58 (ADA "one collection object"): the medal's own server art
+                                    // (MP `medalImg`), drawn by the same tile as the badge wall and the Me records row.
+                                    ObjectBadgeTileArtwork(url: medal.medalImage, locked: false)
+                                        .frame(width: 28, height: 28)
                                 }
                                 .accessibilityIdentifier("profile.selfMedals.row.\(index)")
                             }

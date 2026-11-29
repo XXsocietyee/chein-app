@@ -294,6 +294,9 @@
     },
     "App/CityKit/CityDeedCard.swift": {
       "shrink words": "City board game art (level A): the deed card's photo-slot title is drawn inside a fixed-size game card cover"
+    },
+    "App/ClubBadgeManagementView.swift": {
+      "badge art": "club admin (level C): a club-defined badge with no uploaded iconUrl gets the club crest family art (MC-30); uploaded art shows the image. Club lane owns the file"
     }
   },
   "baseline": {

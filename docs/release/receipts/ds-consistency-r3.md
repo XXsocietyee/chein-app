@@ -2034,6 +2034,52 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Friend directory / blacklist rows have no avatar at all (Label glyph); if the MP rows show faces, the owning lane
   (mp-mine / mp-nav) adds `MPAvatar` with the peer's avatar URL.
 
+## Continue run 58 (2026-11-28, merged combined-r7)
+
+Merge clean. New sweep build 6778563ac (23:19Z) contains run 56: **closed** the locked-badge look row:
+`mp-mine/en-e5b-badge-wall.jpg` and `mp-club/en-d4-badges.jpg` show every locked badge in one grey shade, art and
+name readable. No new coordinator row for this lane. Run 57 Not done rows otherwise still blocked (manual paging
+needs a Swift compiler; switch colour waits on the owner; run 57 avatars are not in this build yet). Next scan in the
+area, seen in `mp-mine/en-e4-self-medals.jpg`: **one badge identity** (ADA audit §3 "Badge identity: star medal
+(wall, club) vs orange hexagon").
+
+### Batch 1 — a medal is drawn by its own art, the same tile everywhere
+
+The same `ProfileMedal` rendered three ways: the badge wall, Me records row and passport use
+`ObjectBadgeTileArtwork` (server `medalImg` / `image`, MP default art, `cyLockedArt`); the public profile
+"My earned medals" rows drew a procedural orange `ClubBadgeArt` hexagon and ignored `medalImage`; the profile badge
+list / detail drew a brand-tinted SF Symbol (`trophy.fill` / `medal.fill` / `person.crop.circle.badge.checkmark`).
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| `subpackageMember/components/cy/profile` 成就 tab medals (wxml:336-338 `medals[i].medalImg`) → `ProfileSelfMedalsSection.swift` rows | B | `ClubBadgeArt` hexagon → `ObjectBadgeTileArtwork(url: medal.medalImage)` 28 pt (`e4-self-medals`) |
+| profile badges list + detail → `ProfileBadgesView.swift` `ProfileBadgeMedal` | B | tinted SF Symbol → `ObjectBadgeTileArtwork(url: badge.image, locked: badge.isLocked)` at the same sizes (36 / 96) |
+
+MP sections / order / copy / identifiers / VoiceOver (label = the row text, art hidden) unchanged; images go through
+the bounded media loader (no `AsyncImage`, pin `test_profile_self_medals` line 67 still holds). Fallback art is the
+badge wall's MP default (`badge-demo`), so a medal without uploaded art looks the same on the wall and the profile.
+
+New checker kind **badge art**: a `ClubBadgeArt(` call in player App/ outside `App/ClubKit/`. Allowed:
+`ClubBadgeManagementView` (club admin, level C: club-defined badge with no uploaded `iconUrl` keeps the crest art).
+Self-test: the pre-fix `ProfileSelfMedalsSection` fails at line 48.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (badge art 0, avatar fallback 0, locked look 0, manual paging 18, 187 allowed),
+`contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### For other lanes
+- mp-club: `ClubBadgeManagementView.swift:137` loads uploaded badge art with `AsyncImage` (unbounded); the member
+  surfaces use the bounded `ObjectBadgeTileArtwork` / `BoundedMediaThumbnail`. Same art, one loader.
+- mp-mine: `ProfileBadgesView` is not mounted anywhere (no caller); mount it or delete it.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: profile medal rows (`e4-self-medals`) show the wall's medal art, not hexagons;
+  d_profile faces in `rep3-activity-detail` registrants and the explore face pile (run 57); accents unchanged.
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+- Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.
