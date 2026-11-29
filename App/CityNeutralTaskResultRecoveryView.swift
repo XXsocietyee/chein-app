@@ -14,7 +14,7 @@ import SwiftUI
                 if controller.busy {
                     CYSkeleton()
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(Text(verbatim: ChannelCopy.text("正在读取", "Loading", locale: locale)))
+                        .accessibilityLabel(Text(verbatim: ChannelCopy.text("加载中", "Loading", locale: locale)))
                 }
                 if controller.current, scenePhase == .active {
                     CYFactRow(label: Text("cityNeutralResult.request", tableName: table), value: cloud06Shown(controller.requestID.uuidString))
