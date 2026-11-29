@@ -105,3 +105,8 @@ Merged `origin/mp/r3-nav` (937acac21, clean). Brief re-read through the 04:50 me
 Merged `origin/mp/r3-nav` (a9a3cbaca, clean); it already contains `origin/ui/combined-r7` 452279df3. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav. `k60-states-r3.md` (da287f72f) `→ nav` rows 21 (B), 53 and 137 (A) are all done; no new ones. The A lane's rows (4) delivery-log skeleton and (5) coop-invite strip skeleton are done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 **Half done.** Run stopped.
+
+## Run 11-29 ~13:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (0f67fe38e, clean); it already contains `origin/ui/combined-r7`. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (29b08899b) `→ nav` rows 21 (B), 53 and 137 (A) are all done; no new ones. The A lane's new row (6) City protection notification destinations is done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. **Half done.** Run stopped.
