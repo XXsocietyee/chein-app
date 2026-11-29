@@ -50246,7 +50246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent"
+            "value": "Submitted"
           }
         },
         "zh-Hans": {
@@ -238379,7 +238379,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收藏"
+            "value": "未收藏"
           }
         }
       }
@@ -296813,7 +296813,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not saved"
+            "value": "Save"
           }
         },
         "zh-Hans": {
@@ -373868,7 +373868,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove bookmark"
+            "value": "Remove from saved"
           }
         },
         "zh-Hans": {
@@ -373885,7 +373885,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bookmark"
+            "value": "Save"
           }
         },
         "zh-Hans": {
