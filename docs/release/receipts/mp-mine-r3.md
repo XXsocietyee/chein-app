@@ -896,3 +896,15 @@ Half split at run start: rows 1 `CharacterCardReadbackView` byte pin and 2 `pass
 | checked, no change: 个人主页 成就 lists 2 勋章 (杭州城市勋章, 城市漫步者) while Me / 我的徽章 show 3 徽章 | `App/ProfileSelfMedalsFixture.swift` | — | — | Different MP data (medal list vs badge-wall identities). `ProfileSelfMedalsFlowTests` pins the medal names. |
 
 Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. A half rows 1–2 are still blocked.
+
+## Continue 62 (11-29, half-hourly run)
+
+combined-r7 already merged in continue 61 (twin run). Brief (handoff-r2 c52246261): the 00:30 sweep rows are mp-club / mp-states only; the 23:40 "My badges AX5 counts" row stays with a11y-dt; no [mp-mine] Contract cleanup row. B lane: no commit since run 11.
+
+New principles P48 / P49 (c63fb8b89). P49 names My badges and the Me trophy shelf, so both were checked against the new sweep (build beb1e5567, `mp-mine/en-e5b-badge-wall.jpg`, `sheet-en.jpg`, `sheet-zh-Hans.jpg`):
+- Locked badges are already the same silhouette, desaturated and dimmed, with the unlock condition as a caption, and earned badges show their date (P24 work, `ObjectBadgeTileArtwork(locked:)`). The "New" chip already exists (`ObjectBadgeViews.swift`, unlocked within 7 days and unopened). Grouping is 已点亮 / 未解锁, as in the MP.
+- The one difference is the summary: P49 asks for a single header line, but the wall shows the MP ring with two count rows (MP `badge-wall` content, OWNER RULE). The AX5 fix for that same header is the a11y-dt 23:40 row. **Left as is**, to avoid a collision and keep the MP content. Coordinator: say if P49 should replace the MP ring.
+
+Half split at run start: 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest (`purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
+
+Gates: no Swift touched; generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**.
