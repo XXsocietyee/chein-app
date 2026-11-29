@@ -9,6 +9,12 @@
     "App/AssetPointsAndOrderCancellationSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
+    "App/BundlePayResultView.swift": {
+      "page spinner": "P10 status, not a page loader: the bundle payment is processing on the result page (details replace it once the order resolves; reviewed run 100)"
+    },
+    "App/BundleRenewalIntentView.swift": {
+      "page spinner": "P42/P10 pair: CYSkeleton(.formSection) is the first load; the HStack spinner is the inline reload over the shown intent (reviewed run 100)"
+    },
     "App/ChannelRedeemSheet.swift": {
       "page spinner": "P10 command status, not a page loader: the redeem command after the user taps submit; the form stays on screen"
     },
@@ -266,6 +272,9 @@
     "App/ProfileBadgesView.swift": {
       "raw radius": "holo sheen on the round 96 pt medal: radius = half the medal size, so the sheen stays a circle"
     },
+    "App/ProfileEditView.swift": {
+      "page spinner": "P10 status, not a page loader: save/reload busy row under the loaded form (snapshot != nil; reviewed run 100)"
+    },
     "App/ProfileInviteHistoryIssueView.swift": {
       "section failure": "page issue view with a title + detail sentence and an optional retry per issue kind (signed out / forbidden have none); not a section rail"
     },
@@ -310,6 +319,9 @@
       "custom search": "漫游 browser map mode: Maps-style search field pinned inside the persistent results sheet over the live map; list mode uses system .searchable (RoamBrowserView searchable modifier)",
       "list style": "map mode only: results list in the panel over the full-screen map (map chrome); list mode stays the standard list"
     },
+    "App/RoamExplorationExportView.swift": {
+      "page spinner": "P10 status, not a page loader: export preparing after the Prepare tap, form stays (reviewed run 100)"
+    },
     "App/RoamLiveSessionView.swift": {
       "hidden nav": "live roam game HUD over a full-screen map"
     },
@@ -318,6 +330,9 @@
     },
     "App/RoamPassportPrivateToolsViews.swift": {
       "section failure": "private-tool issue with two actions (重试 + 知道了 dismiss) in the passport tools sheet; not a section load"
+    },
+    "App/RoamPosterScanView.swift": {
+      "page spinner": "P10 status, not a page loader: poster scan phase words in place of the status row (reviewed run 100)"
     },
     "App/RoamSubpageParityViews.swift": {
       "raw radius": "MP stamp printer art (printer slot 2 pt, paper 12.5 pt sized to the 63.5 pt printer image) and the scratch-to-reveal foil; drawn art, not cards"
@@ -357,23 +372,8 @@
     "App/ActivityBrowserView.swift": {
       "manual paging": 1
     },
-    "App/BundlePayResultView.swift": {
-      "page spinner": 1
-    },
-    "App/BundleRenewalIntentView.swift": {
-      "page spinner": 1
-    },
-    "App/ClubPayoutReceiverView.swift": {
-      "page spinner": 1
-    },
-    "App/MPReviewedPageScreen.swift": {
-      "page spinner": 2
-    },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
-    },
-    "App/ProfileEditView.swift": {
-      "page spinner": 1
     },
     "App/ProjectStoryTemplateView.swift": {
       "manual paging": 1
@@ -384,14 +384,8 @@
     "App/RoamExperienceHubView.swift": {
       "manual paging": 1
     },
-    "App/RoamExplorationExportView.swift": {
-      "page spinner": 1
-    },
     "App/RoamPassportToolsViews.swift": {
       "manual paging": 1
-    },
-    "App/RoamPosterScanView.swift": {
-      "page spinner": 1
     },
     "App/SquareGovernanceViews.swift": {
       "manual paging": 2
