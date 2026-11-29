@@ -644,6 +644,15 @@ Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows
 | 合作 · 章节承接 / 官方邀约 (`CoopListParitySections`, sections in the 合作 list, `pages/coop/*` player side) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | chapter: a hand-made red semibold label + a loose 刷新 in a `VStack`; official: a bare `Text` row + a loose 刷新 row without an id | both one `CYSectionFailure` row with the borderless 刷新 beside the message (ids `cooperation.list.chapter.failed` / `.chapter.retry` / `.official.failed` kept, new `cooperation.list.official.retry`) |
 | 自由探索 · 结局 (`FreeExplorationViews` ending block after every store is redeemed) — code read, no sweep fixture (level C) | MP `endingError` soft line · 重新加载 | a hand-made grey `HStack` (meta text + borderless button), not the kit section-failure look | `CYSectionFailure` with 重新加载 beside it (id `playFree.ending.retry` kept); still a section line, never a page error (MP) |
 
+## Run 11-29 ~13:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty; P1-9 remote push still blocked on the backend route). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 路线预览 · 已保存目的地 (`SavedWalkingDestinationRow` in `App/SearchRoutePreviewView.swift`, under a search route preview) — code read, no sweep fixture (level C) | MP cy-inline-error 保存失败 · 重试 | a failed local save/read was a bare subheadline `Text` with a loose bordered 重试本机读取 button (with icon) under it | one `CYSectionFailure` row: warning glyph + `walking.saved.failed` with the borderless 重试本机读取 beside it (same disabled rule; ids `walking.saved.failed` / `.retryRead` kept, no new keys; `test_walking_navigation_contracts` copy pins unchanged) |
+| 合作 · 邀约详情 已读回执 (`CoopInviteReadReceiptRow` in `App/CooperationInviteDetailView.swift`, received invite detail) — code read, no sweep fixture (level C) | `pages/coop/invite` cy-inline-error 加载失败 · 重试 | a failed `/api/coop/invite/read` was a grey line with a loose bordered 重试 under it | one `CYSectionFailure` row with the borderless 重试 beside it (id `cooperation.detail.read.failed` kept, no new keys; unused `dynamicTypeSize` dropped) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
