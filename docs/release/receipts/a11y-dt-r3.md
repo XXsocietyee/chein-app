@@ -1406,7 +1406,21 @@ Not done item: `ShareLink` with a generic "Share" label repeated per row (54 pla
 | `pages/mylike` topic cards (分享 + topicUnlike heart) | `AccountCollectionFavoritesView.swift` | ✓ (share, unlike heart kept) | Share and Unlike repeated on every topic card; both now carry the topic name as their value. Level C | Done |
 | other `ShareLink`s | topic hero, square detail, route / invite / club toolbars, finish summaries, place card, badge / medal share | — | One per screen with a specific label. Clean | Checked |
 
+<<<<<<< HEAD
 ## Not done (next run starts here)
+=======
+## Run 98 (2026-11-29, half-hourly)
+
+Merged `origin/ui/combined-r7`. Sweep index still build 8b103a0d8; no open coordinator finding for this lane.
+Not done item: per-row like / favourite / bookmark / rating toggles missing `.isSelected` or a named value (ternary-glyph scan over player views, 17 hits). Live player hits are clean: square card / detail, roam nearby, journey report already carry a value or trait; roam POI favourite, gap node favourite and square bookmark switch the verb label (Favourite / Unfavourite); review stars (`ContextualReviewComposer`) have per-star labels + `.isSelected`; star meters (character sheet, activity reviews) are hidden or read "n of 5". `E3PostCard` (count-only like label) is fixture-only, and `ContextualReviewStarAndPhotoComposerView` / `RoamPOIDetailGapSections` (MPGap) have no caller, so not edited.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` explore completion (stamps / awards lists) | `ExploreCompletionView.swift` | ✓ (stamps then awards, MP order kept) | Each stamp row (title · collected · time) and award row (title · amount · time) were three separate VoiceOver stops; each row is now one combined element. Level C | Done |
+
+## Not done (next run starts here)
+- Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
+>>>>>>> origin/ui/combined-r7
 - Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
 - Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
 - Run 95 finished the `.contain` + label / trait / action scan (2 fixed, the rest clean). Next: pages in the area without a row; the `GroupBox` heading scan is clean too (6 player `GroupBox(label)` uses get the heading from the system; the one hand-built heading, team pool, already has `.isHeader`). Candidate: `DisclosureGroup` labels with extra text that speak twice.
