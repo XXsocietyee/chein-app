@@ -32,6 +32,7 @@ private struct RoamRunnerConversation: Identifiable, Hashable { let id: Int }
     @State private var conversation: RoamRunnerConversation?
     /// Avatar circle scales with the initial's text style so it never clips at AX sizes (a11y-dt r3).
     @ScaledMetric(relativeTo: .headline) private var avatarSide: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         // MP roam-runner (原型 otherSheet), in MP order: head (avatar · nickname · 正在附近漫游 · since) → 地盘 / 探店 / 在走
@@ -63,7 +64,8 @@ private struct RoamRunnerConversation: Identifiable, Hashable { let id: Int }
                 }
                 .accessibilityElement(children: .combine)
                 if runner.explorePercent != nil || runner.shopCount != nil || !runner.elapsedLabel.isEmpty {
-                    HStack(alignment: .top) {
+                    let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(alignment: .top))
+                    statLayout {
                         if let explore = runner.explorePercent {
                             statCell(Text(verbatim: "\(explore)%"), label: "roamTools.runner.stat.territory")
                         }
