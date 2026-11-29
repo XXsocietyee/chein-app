@@ -494,7 +494,7 @@ struct PlayJournalListView: View {
     var body: some View {
         List {
             if rows.isEmpty && attributes.isEmpty {
-                ContentUnavailableView("playTools.journal.empty", systemImage: "book.pages")
+                ContentUnavailableView("playTools.journal.empty", systemImage: "book.pages").listRowBackground(Color.clear)
             }
             if !attributes.isEmpty {
                 Section {

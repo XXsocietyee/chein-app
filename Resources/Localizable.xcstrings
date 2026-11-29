@@ -3660,7 +3660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -144719,6 +144719,23 @@
         }
       }
     },
+    "mpr3.coop.detail.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action didn't complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个操作没完成"
+          }
+        }
+      }
+    },
     "myProject.cta.activity": {
       "localizations": {
         "en": {
@@ -163650,13 +163667,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "—"
+            "value": "Your last step is still being confirmed. Check back later for the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果待确认，请勿重复提交"
+            "value": "上一步还在确认中，稍后回来看结果"
           }
         }
       }
@@ -175504,7 +175521,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up"
+            "value": "Register"
           }
         },
         "zh-Hans": {
@@ -187150,6 +187167,193 @@
         }
       }
     },
+    "playx.circle.action.BOOK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预约"
+          }
+        }
+      }
+    },
+    "playx.circle.action.BUY": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "购买"
+          }
+        }
+      }
+    },
+    "playx.circle.action.NAVIGATE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigate"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航"
+          }
+        }
+      }
+    },
+    "playx.circle.action.copied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link copied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入口已复制"
+          }
+        }
+      }
+    },
+    "playx.circle.action.default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家"
+          }
+        }
+      }
+    },
+    "playx.circle.action.missing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The shop hasn't added a link yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家暂未填写行动入口"
+          }
+        }
+      }
+    },
+    "playx.circle.actionButton.BOOK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the booking link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制预约入口"
+          }
+        }
+      }
+    },
+    "playx.circle.actionButton.BUY": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the purchase link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制购买入口"
+          }
+        }
+      }
+    },
+    "playx.circle.actionButton.NAVIGATE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制导航地址"
+          }
+        }
+      }
+    },
+    "playx.circle.actionButton.call": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Call to book"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拨打预约电话"
+          }
+        }
+      }
+    },
+    "playx.circle.actionButton.default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy the shop link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制商家入口"
+          }
+        }
+      }
+    },
     "playx.circle.answer": {
       "localizations": {
         "en": {
@@ -187162,6 +187366,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "写下这一刻"
+          }
+        }
+      }
+    },
+    "playx.circle.booking.split": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book separately or take turns"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可分开预约/轮换"
+          }
+        }
+      }
+    },
+    "playx.circle.booking.together": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Everyone joins together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同行同时参与"
           }
         }
       }
@@ -187179,6 +187417,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "可选商家还不够，暂时无法开始。"
+          }
+        }
+      }
+    },
+    "playx.circle.combination": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local mix: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地组合："
+          }
+        }
+      }
+    },
+    "playx.circle.combination.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the shops already recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已有记录中的商家组合"
           }
         }
       }
@@ -187261,6 +187533,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "玩家自助记录"
+          }
+        }
+      }
+    },
+    "playx.circle.fact.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What you do: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩家动作："
+          }
+        }
+      }
+    },
+    "playx.circle.fact.actionTail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · each person buys or books with the shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 各自向商家购买或预约"
+          }
+        }
+      }
+    },
+    "playx.circle.fact.benefit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optional perk: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选权益："
+          }
+        }
+      }
+    },
+    "playx.circle.fact.benefitRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perk rules: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权益规则："
+          }
+        }
+      }
+    },
+    "playx.circle.fact.duration %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %lld min"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "体验约 %lld 分钟"
+          }
+        }
+      }
+    },
+    "playx.circle.fact.hours": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Available: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时间："
+          }
+        }
+      }
+    },
+    "playx.circle.fact.people %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld–%2$lld people"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld—%2$lld人"
+          }
+        }
+      }
+    },
+    "playx.circle.fact.price": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regular price "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日常价 "
+          }
+        }
+      }
+    },
+    "playx.circle.fact.review": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supply check: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "供给复核："
+          }
+        }
+      }
+    },
+    "playx.circle.fact.role": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Role in the theme: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题作用："
           }
         }
       }
@@ -187466,6 +187908,23 @@
         }
       }
     },
+    "playx.circle.price.merchant": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the shop's page for prices"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格以商家页为准"
+          }
+        }
+      }
+    },
     "playx.circle.progress %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -187500,6 +187959,23 @@
         }
       }
     },
+    "playx.circle.recordUntitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recorded shop"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已记录商家"
+          }
+        }
+      }
+    },
     "playx.circle.recordedBadge": {
       "extractionState": "manual",
       "localizations": {
@@ -187530,6 +188006,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "我的探索记录"
+          }
+        }
+      }
+    },
+    "playx.circle.review.date %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirmed by the shop on %1$@ · 30-day review due in %2$lld days"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 商家确认 · 距30天复核到期%2$lld天"
+          }
+        }
+      }
+    },
+    "playx.circle.review.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop confirmation date pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家确认时间待更新"
+          }
+        }
+      }
+    },
+    "playx.circle.role.EXPERIENCE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Main experience"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主体验"
+          }
+        }
+      }
+    },
+    "playx.circle.role.EXPRESSION": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Social / expression"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "社交/表达"
+          }
+        }
+      }
+    },
+    "playx.circle.role.REST": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh / rest"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补给/休息"
+          }
+        }
+      }
+    },
+    "playx.circle.role.default": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme experience"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题体验"
           }
         }
       }
@@ -187744,6 +188322,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "像自己的时刻"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.DATE.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A real date today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天认真约会"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.DATE.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More than dinner and a movie: get to know the person next to you again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不只是吃饭看电影，重新认识一次身边的人。"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.FITNESS.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get moving together"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起动起来"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.FITNESS.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip the annual pass: try a few kinds of exercise with friends that are easier to keep up."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不办年卡，和朋友试几种更容易坚持的运动生活。"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.FRIENDS.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Friends beyond the group chat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "朋友别只在群里"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.FRIENDS.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An unhurried meetup for a few good friends."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "三五好友的一次不赶场见面局。"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.MIDLIFE.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forty, right on time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "四十正当时"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.MIDLIFE.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the mum duties down for a while and keep some time for yourself with friends your age."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时放下妈妈的任务，和同龄朋友留一点时间给自己。"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.SHANGHAI.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slices of Shanghai life"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上海生活切片"
+          }
+        }
+      }
+    },
+    "playx.circle.theme.SHANGHAI.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip the landmarks: try a few everyday things with a Shanghai flavour, with friends."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不打卡地标，和朋友体验几种有上海味道的普通生活。"
           }
         }
       }
@@ -276394,7 +277142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -278613,7 +279361,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up now"
+            "value": "Register now"
           }
         },
         "zh-Hans": {
@@ -347286,7 +348034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You haven't signed up for this session"
+            "value": "You haven't registered for this session"
           }
         },
         "zh-Hans": {
@@ -347303,7 +348051,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign up"
+            "value": "Register"
           }
         },
         "zh-Hans": {
@@ -350790,6 +351538,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打开拨号界面"
+          }
+        }
+      }
+    },
+    "mpr3.coop.nearby.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作未完成"
           }
         }
       }
@@ -370530,6 +371295,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "例如：石碑上的图案象征什么？"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.owner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主理人"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove collaborator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除合作者"
+          }
+        }
+      }
+    },
+    "publishModes.collaborator.removeNamed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove collaborator %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除合作者 %@"
           }
         }
       }

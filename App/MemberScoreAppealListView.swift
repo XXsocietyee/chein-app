@@ -103,7 +103,7 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
                     Button { showsSignIn = true } label: { Text("mp.common.signIn") }
                         .buttonStyle(.borderedProminent).controlSize(.large)
                         .accessibilityIdentifier("score.mine.signIn")
-                }
+                }.listRowBackground(Color.clear)
             } else {
                 failedState { start() }
             }

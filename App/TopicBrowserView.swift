@@ -36,7 +36,7 @@ struct TopicBrowserView: View {
                 else if loadedKey != key { ProgressView("topic.loading").frame(maxWidth: .infinity) }
                 else {
                     if let issue { TopicIssueView(issue: issue) { Task { await load(reset: pagination.rows.isEmpty) } } }
-                    if pagination.rows.isEmpty && !loading && issue == nil { ContentUnavailableView { Label("topic.empty", systemImage: "map") }.accessibilityIdentifier("topic.empty") }
+                    if pagination.rows.isEmpty && !loading && issue == nil { ContentUnavailableView { Label("topic.empty", systemImage: "map") }.accessibilityIdentifier("topic.empty").listRowBackground(Color.clear) }
                     ForEach(pagination.rows) { item in
                         NavigationLink {
                             TopicDetailView(id: item.id, reader: reader, publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps, selfPlayDestination: selfPlayDestination)

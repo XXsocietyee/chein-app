@@ -65,7 +65,7 @@ import SwiftUI
                 Text(verbatim: "结果读取不代表仍可参与；本页不创建、投票、关闭或重试任何原操作。")
             }
             if !model.isCurrent {
-                ContentUnavailableView("poll.disabled", systemImage: "lock")
+                ContentUnavailableView("poll.disabled", systemImage: "lock").listRowBackground(Color.clear)
             } else if let poll = model.poll {
                 pollBody(poll)
             } else if model.failed {
@@ -78,7 +78,7 @@ import SwiftUI
                     .buttonStyle(.bordered)
                     .disabled(model.loading)
                     .accessibilityLabel(Text(verbatim: "重新读取原投票结果"))
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             }
             if model.loading { loadingBlock("poll.loading") }
         }
