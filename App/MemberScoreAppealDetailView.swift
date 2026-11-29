@@ -31,7 +31,7 @@ import SwiftUI
                             .textSelection(.enabled)
                     }
                     LabeledContent {
-                        Text(verbatim: String(value.totalCenti))
+                        Text(verbatim: OrientScoreFormat.centi(Int(value.totalCenti)))
                             .cyText(.numericTitle)
                     } label: {
                         memberScoreText("score.detail.centi")
