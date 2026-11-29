@@ -557,12 +557,14 @@ import SwiftUI
                 Text("member.benefits.unavailable", tableName: "MemberProfile").foregroundStyle(.secondary)
                     .accessibilityIdentifier("member.benefits.unavailable")
             case .failed:
-                VStack(alignment: .leading) {
-                    Text("member.benefits.failed", tableName: "MemberProfile").foregroundStyle(.secondary)
+                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                CYSectionFailure {
+                    Text("member.benefits.failed", tableName: "MemberProfile")
+                } actions: {
                     Button { owner.refresh() } label: { Text("member.card.retry", tableName: "MemberProfile") }
-                        .buttonStyle(.borderless)
                         .accessibilityIdentifier("member.benefits.retry")
-                }.accessibilityIdentifier("member.benefits.failed")
+                }
+                .accessibilityIdentifier("member.benefits.failed")
             case .ready(let snapshot):
                 // MP buildBenefits order. Lane G: a player in Release does not see locked merchant-only rows (ADA e4-member).
                 ForEach(snapshot.rows.filter { !$0.isMerchantCapability || $0.unlocked || PlayerLaunch.merchantCenterEnabled }) { row in

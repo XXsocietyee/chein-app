@@ -48,3 +48,13 @@ I merged `origin/ui/combined-r7` (`6c9ac7e80`) cleanly. After the merge this bra
 | test | cause | (a) bug fixed / (b) test updated | file |
 |---|---|---|---|
 | — | no failures in the newest run (19191/0) | — | — |
+
+## Run 5 (11-29)
+
+No failing tests left to work on. The newest result is the coordinator's brief note (12:40 UTC, `design/handoff-r2`): **full Core suite green on `ui/combined-r7` `e1e314682`, 19297 passed, 0 failed**. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, and every case on it was closed in runs 1–3.
+
+I merged `origin/ui/combined-r7` (`e1e314682`) cleanly, including the new K60TemplateDiscoveryContractTests and NearbyTeamJoinedFacesTests that the green run covered. Apart from this receipt, the branch tree matches `ui/combined-r7`. No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0) | — | — |

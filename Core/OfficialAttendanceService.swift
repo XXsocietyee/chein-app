@@ -27,6 +27,14 @@ public struct OfficialAttendanceSnapshot: Equatable {
     public var serverNowMs: Double? = nil
     public var qrImage: String = ""
     public var bib: String = ""
+    /// MP `config.role` / `config.backupRole` (值班岗位 / 备用岗位), `config.dutyStart` / `dutyEnd` (epoch ms, the 值班时段 line)
+    /// and the top-level `receiving` / `receivingReason` (shown when the event is not receiving check-ins). Optional; older servers omit them.
+    public var role: String = ""
+    public var backupRole: String = ""
+    public var dutyStartMs: Double? = nil
+    public var dutyEndMs: Double? = nil
+    public var receiving: Bool? = nil
+    public var receivingReason: String = ""
 
     public init(dutyState: String = "", configVersion: Int? = nil, meetingName: String = "",
                 meetingAddress: String = "", latitude: Double? = nil, longitude: Double? = nil,
@@ -64,6 +72,12 @@ public struct OfficialAttendanceSnapshot: Equatable {
         serverNowMs = dbl(raw, "serverNow")
         qrImage = str(mine, "qrImage")
         bib = (mine["bib"] as? NSNumber)?.stringValue ?? str(mine, "bib")
+        role = str(cfg, "role")
+        backupRole = str(cfg, "backupRole")
+        dutyStartMs = dbl(cfg, "dutyStart")
+        dutyEndMs = dbl(cfg, "dutyEnd")
+        receiving = raw["receiving"] as? Bool
+        receivingReason = str(raw, "receivingReason")
     }
 }
 
