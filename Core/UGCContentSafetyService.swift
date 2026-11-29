@@ -382,7 +382,12 @@ public struct UGCContentSafetyHTTPService: UGCContentSafetyServing, @unchecked S
             "evidenceAssetIds": [Int](),
             "requestId": UUID().uuidString.lowercased()
         ]
-        return try makeJSONRequest(path: "api/v1/community/reports", payload: payload, token: token)
+        // Posts and comments use the community report; every other target (member, activity, merchant, safety rating)
+        // uses the trust report, which production already serves. The v1 route looked non-post targets up as posts and
+        // returned 404 until backend ca5fa6ade, which is not deployed yet (App Review 1.2: reporting must work).
+        let postReport = targetType == UGCCommunityTargetType.content.rawValue || targetType == UGCCommunityTargetType.comment.rawValue
+        return try makeJSONRequest(path: postReport ? "api/v1/community/reports" : "api/community-trust/reports/submit",
+                                   payload: payload, token: token)
     }
 
     private func makeJSONRequest(path: String, payload: [String: Any], token: String) throws -> URLRequest {
