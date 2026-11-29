@@ -762,6 +762,18 @@ Merged `origin/ui/combined-r7` (already up to date). Took k60-states F11 `RouteU
 | rows 153 `:107,117` no-action hidden board, 154 P41 no-results, 157 `:95` no-channels 创建, 159 `copy()` strings, 180 `ClubGap*` | — | — | **Not done**, next passes |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 79: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; pass 78 Not done rows (k60-states 153, 154, 157, 159, 180)
+Branch already contains `origin/ui/combined-r7` (452279df3).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 消息搜索 no results — row 154 | `App/NativeChannelMessageSearchView.swift:96` | Unchanged | **Fixed (P41).** The empty state now quotes the keyword (没有找到包含「…」的消息 / "No messages contain “…”", `appQuoted`), gives one tip (换个词试试，或放宽日期和发送人筛选) and has one action 清除搜索条件 / "Clear filters" (clears keyword, sender and dates; id `ncm47.search.clear`). New `NativeChannelMessage` keys `search.empty.query/.tip`, `search.clear`, en + zh-Hans |
+| 频道管理 no channels — row 157 | `App/NativeChannelManagementViews.swift:95` | Unchanged | **Fixed (dead end).** When `model.canCreate`, the empty directory shows 创建 (same sheet as the toolbar +; id `ncm.empty.create`); readers without create rights see the plain empty state |
+| 俱乐部频道 page loader — row 159 | `App/ClubChannelMessagingView.swift:1324` | Unchanged | **Fixed (P42).** Full-page spinner → `CYSkeleton(.detail, label: "clubChannels.loading")` (new main-table key, en + zh-Hans); id kept. The 76 `copy(zh, en)` strings follow the in-app locale via `ChannelCopy.text(locale:)`, so they read correctly; moving them to the catalog is left (no user-visible gap) |
+| MPGap club: 合作池 + 帖子引用 picker — row 180 | `App/MPGap/Club/ClubGapManageExtensions.swift:78,83`, `ClubGapRemainingViews.swift:65` | Unchanged | **Fixed.** Coop-pool load failure now has 重试 (`messaging.retry` → the existing `onRetry`; id `club.coopPool.retry`) instead of relying on pull-to-refresh; both loaders → `CYSkeleton(.row)` on a clear row. `ClubGapReferenceSettlementView:34` empty list is informational (no next step in the MP) — kept |
+| 进度榜 hidden / empty — row 153 | `App/NativeChannelProgressBoardView.swift:107,117` | Unchanged | **Kept (no action in the MP).** Hidden is the board owner's choice and empty means no progress yet; the page has pull-to-refresh and the toolbar refresh, so neither is a dead end |
+| 通知会话 — row 158 | — | — | Still **Not done (waits on k60 F9 labelText init)** |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

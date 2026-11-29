@@ -1321,10 +1321,8 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         Group {
             switch phase {
             case .idle, .loading, .empty:
-                ProgressView {
-                    Text(copy("正在加载俱乐部频道…", "Loading club channels…"))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "clubChannels.loading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):

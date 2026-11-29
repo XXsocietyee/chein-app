@@ -374624,6 +374624,23 @@
           }
         }
       }
+    },
+    "clubChannels.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading club channels…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载俱乐部频道…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
