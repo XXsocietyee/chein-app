@@ -589,6 +589,22 @@ Merged `origin/ui/combined-r7` (5069e6a27, clean; brings K60 contract tests, clu
 |---|---|---|---|---|
 | 176 | `pages/square/components/cy/post-compose` (MP order unchanged) → `App/SquareCloudComposerView.swift` signed-out state, submit result, notices, drafts footer (level B) | Product name lowercased with an article ("goes to the square", "Refresh the square"; the feature is "Square" everywhere else), "Sign in to publish" for 发帖, engineering wording ("not part of this submit", "A submit receipt arrived … The receipt is not a new post id", "The result is still unchecked", "The delete did not stick", "The offline example does not submit a square post"), and "Only 1 drafts" | en → "Sign in to post", "Once you sign in, your post goes to Square.", "Your post was received. Refresh Square to check that it’s there.", "We haven’t confirmed the result yet. Request …", "Your post wasn’t sent", "Your last post isn’t confirmed yet, so this one wasn’t sent.", "We don’t know yet if your post went through. Check the result before sending it again.", "Still not confirmed. Request …", "Couldn’t delete. Try again.", "Posts can’t be sent to Square while you’re offline.", "The activity “…” won’t be attached to this post.", drafts footer "1 draft" / "N drafts". Inline `copy(zh, en)` pairs only; no test pins them; zh unchanged | Done |
 
+### Run 58 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (180f01696, clean; brings the B-lane merges, k60-states receipt, community feed compile fix). Sweep build 8b103a0d8 (02:51Z): looked at `mp-club` `sheet-en.jpg`; no coordinator finding for en-layout after 01:30 (03:12 items are mp-club / mp-states, confirmed fixed). No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scans: en values new in this merge (10 `templateAuthor` / `templateRules` keys, read well); catalog-wide CJK-in-English / missing-English on player keys (0); Chinese-only `Text("…")` keys without an English entry (0); Chinese-only `Text(verbatim:)` literals: only in unmounted audit panels (`EnvironmentBranchAndRewardLedgerSectionView`, `PlayRuntimeAndAuxiliaryBindingSectionView`, `SevenDayLaunchCriticalPathSectionView`, `MiniProgramPageByPage99DecisionSectionView` …), not player-visible; punctuation lint (only intentional concatenation prefixes; the odd ones are merchant / creator).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 177 | `pages/talent/list` 查找俱乐部 tag line (MP order unchanged) → `App/ClubTabParityViews.swift` `ClubTabTagLine.chipLayout` | `en-d4-directory`: the tag line wrapped after a separator, leaving a dangling dot at the line end ("☆ L2 Steady · Fixture type ·" / "Free to join") | `ViewThatFits(in: .horizontal)`: the whole line on one line when it fits; otherwise the level + labels stay on the first line and the join / topic group starts the second line (a line break replaces that one " · "), so no line ends in a separator. Same pieces, order and accessibility element | Done (verify in next sweep) |
+
+### Run 59 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (clean; brings Square author delete list, home skeletons, club tag line, city territory VoiceOver lines). Sweep index still build 8b103a0d8 (checked in run 58): no coordinator finding for en-layout after 01:30. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scanned the English of the 6 keys and the inline pairs new in this merge: read well except below (home skeleton "Placeholder …" text is redacted and VoiceOver-ignored).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 178 | `pages/square/*` my posts list (MP order unchanged) → `App/SquareDetailView.swift:821-862` (`square.authorDelete.*`); Square feed empty state (`square.xcx.emptyTitle`) | Product name lowercased again ("My square posts", "You have no square posts", "The square is quiet"; the feature is "Square", row 176) and a vague failure line ("The list did not load.") | en → "My Square posts", "You haven’t posted on Square yet", "Your posts didn’t load. Try again.", "Square is quiet" (catalog + `docs/square-localizations.json`, `docs/parity/w2-07-localizations.json`). "Template square" (模板广场, template market) keys left: a different place. zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |

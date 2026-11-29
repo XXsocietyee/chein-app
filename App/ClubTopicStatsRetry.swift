@@ -39,20 +39,12 @@ struct ClubTopicStatsRetryRow: View {
     let retry: () -> Void
 
     var body: some View {
-        HStack(spacing: 12) {
-            Label {
-                Text("club.topic.stats.failed")
-            } icon: {
-                Image(systemName: "exclamationmark.triangle")
-            }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            Spacer(minLength: 8)
+        CYSectionFailure {
+            Text("club.topic.stats.failed")
+        } actions: {
             Button("action.retry", action: retry)
-                .buttonStyle(.bordered)
                 .accessibilityIdentifier("club.topic.stats.retry")
         }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("club.topic.stats.failed")
     }
 }

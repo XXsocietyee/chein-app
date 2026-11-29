@@ -3958,5 +3958,54 @@
         }
       }
     }
+  },
+  "templateAuthor.voice": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Audio narration"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "语音讲解"
+        }
+      }
+    }
+  },
+  "templateAuthor.field.audioDuration": {
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "Duration (optional)"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "时长（选填）"
+        }
+      }
+    }
+  },
+  "templateAuthor.prompt.audioDuration": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "e.g. 45"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "例如：45"
+        }
+      }
+    }
   }
 }
