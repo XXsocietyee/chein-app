@@ -76,6 +76,14 @@ MP source: `origin/mp-source:chengyinhub-xcx`. Merchant and the story-flow theme
 
 B half of batch 6 done.
 
+## k60-states `→ publish` row 241, B half (A receipt "k60-states `→ publish` rows 240–241": A took 240, left 241; 11-29 ~10:10 UTC run)
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states 241 · 发现 模板浏览 | `DiscoveryTemplateBrowserView` (`App/DiscoveryTemplateBrowserView.swift:347` games shelf `loadingRow`) + `DiscoveryTemplateSyncingRow` (`App/DiscoveryTemplateBrowserView+Port.swift:62`, topic shelf) | **Fixed.** Both first-load loaders (`ProgressView { Text("discovery.loading") }` stretched full width) → `CYSkeleton(variant: .card, label: "discovery.loading")` on a clear row background, ids `discovery.topics.loading` / `discovery.games.loading`. The quiet 同步中 line on a refresh over loaded rows, the P41 no-results / empty + 刷新 states and the access retry are unchanged. | B | gates below |
+
+B half of batch 7 done.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
@@ -84,6 +92,7 @@ B half of batch 6 done.
 - **K50-P (behaviour, `publish/temp` 问答):** fields missing from the native qa schema (`Core/TemplateCreatorSchema.swift` `case .qa`): TYPE 逐字猜词 (`qzHangmanForm`), 其他可接受写法 (`answerPolicy.acceptedAliases`, `qzAlias*`), PICK 判断答案对错 (`qa.judge`, hides 选择方式 / 次数上限 / correct marks when off), per-option 记住这个选择 (`toggleOptionMemo`), 信任 steppers (`onOptionTrust`, needs cast members) and 指认结案 (`qzAccusation*`); also the whole 逐字猜词 family (`temp/index.wxml:368-395`, `advanced.hangman`: answer, given-letter cells, aliases ≤10, 区分大小写), which the native creator has no family for. Each needs a schema + server-contract decision, not a layout row.
 
 ## Gates (last run on the branch head)
+Run 11-29 ~10:10 UTC (merged `origin/mp/r3-publish` 2fe7d0d57, clean), after k60-states row 241: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~09:10 UTC (merged `origin/mp/r3-publish` cf89ed49d, clean), after k60-states rows 207 / 210 / 211: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0** (first run caught the `WorkshopPaidInstalledTextView` digest, re-pinned). No Swift compiler here; not run on a simulator.
 Run 11-29 ~08:10 UTC (merged `origin/mp/r3-publish` bed140a99, clean), after k60-states rows 163 / 174 / 178 / 180: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~07:10 UTC (merged `origin/mp/r3-publish` 4ba55f08e, clean), after k60 row 118 and the K50 `topic/index` signed-out state: generate_project OK · check_scaffold PASS · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**.
