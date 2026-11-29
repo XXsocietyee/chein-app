@@ -64,6 +64,7 @@ struct ClubRoleAssignmentRecoverySection: View {
 
 /// Plain owner copy for the role-change history rows (no raw role codes, request UUIDs or audit ids).
 enum ClubRoleHistoryCopy {
+    static func member(_ id: Int) -> Text { member(String(id)) }
     static func member(_ id: String) -> Text {
         Text("roleAssign.member \(id)", tableName: "ClubRoleAssignment")
     }
