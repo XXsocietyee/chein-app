@@ -108,7 +108,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                     // Source copy: 正在加载可投诉的活动.
                     ProgressView { Text("profile.complaint.loadingTopics") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("profile.complaint.loading")
+                        .accessibilityIdentifier("profile.complaint.loading").listRowBackground(Color.clear)
                 }
                 if let issue = model.issue {
                     Section {

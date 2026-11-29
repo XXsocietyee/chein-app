@@ -33,7 +33,7 @@ import SwiftUI
             if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("friendRemoval.loading")
+                    .accessibilityIdentifier("friendRemoval.loading").listRowBackground(Color.clear)
             }
             if flow.phase == .closed { notice("friendRemoval.closed") }
             if let issue = flow.issue { notice(issue, symbol: "exclamationmark.triangle", identifier: "friendRemoval.issue") }
