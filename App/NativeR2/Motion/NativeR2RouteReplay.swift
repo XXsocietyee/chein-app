@@ -47,6 +47,10 @@ struct NativeR2RouteLeg: Identifiable {
     @State private var showsResult = false
     @State private var detent: PresentationDetent = .height(200)
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Peek detent of the result sheet; grows with Dynamic Type so the distance stays visible at accessibility sizes.
+    @ScaledMetric(relativeTo: .largeTitle) private var peekScaled: CGFloat = 200
+    private var peekDetent: PresentationDetent { .height(min(peekScaled, 360)) }
 
     private var legMeters: Double { legs.reduce(0) { $0 + $1.meters } }
     private var totalMeters: Double { walkedMeters > 0 ? walkedMeters : legMeters }
@@ -159,8 +163,10 @@ struct NativeR2RouteLeg: Identifiable {
     }
 
     /// Top card: time and distance roll up as the route draws.
+    /// At accessibility sizes the two counters stack so the big numbers are not cut.
     private var counters: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 16) {
+        let counterLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 16))
+        return counterLayout {
             VStack(alignment: .leading, spacing: 2) {
                 Text("nativeR2.motion.time").font(.caption).foregroundStyle(.secondary)
                 Text(verbatim: PlayRunElapsedText.format(shownSeconds))
@@ -223,7 +229,7 @@ struct NativeR2RouteLeg: Identifiable {
                     ForEach(legs) { leg in
                         Button {
                             focus(leg.order - 1)
-                            detent = .height(200)
+                            detent = peekDetent
                         } label: {
                             Label {
                                 Text(verbatim: leg.title).foregroundStyle(.primary)
@@ -250,7 +256,8 @@ struct NativeR2RouteLeg: Identifiable {
                 }
             }
         }
-        .presentationDetents([.height(200), .medium, .large], selection: $detent)
+        .presentationDetents([peekDetent, .medium, .large], selection: $detent)
+        .onAppear { detent = peekDetent }
         .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         .presentationDragIndicator(.visible)
         .cySheetBackdropExempt()
