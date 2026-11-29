@@ -947,3 +947,15 @@ A half of K50 (rows 1–15) is done. Remaining A-half rows: `CharacterCardReadba
 Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
 
 Next run: no Not done row is open in the A half. Re-scan the `docs/sweeps/latest/mp-mine` sheets when a new mp-mine sweep lands; otherwise pick a `subpackageMember` component page with no row (B half rows 16–30 belong to `mp/r3-mine-b`).
+
+## Continue 65 (11-29, hourly run): 兑换码 guest path
+
+Merged `origin/ui/combined-r7` (clean). This run started at the same time as continue 64 and built the same two invoice fixes; continue 64 was pushed first, so this run's copy was dropped (no duplicate commit). No new mp-mine sweep or coordinator row since 13:15 / 20:40.
+
+| Row | MP | Native file | Level | Result |
+|---|---|---|---|---|
+| `market/gift?mode=code` 兑换码 guest path (open since row 145) | `subpackageMember/market/gift/index.js` `loadCodeStatus` (GET `/api/channel/redeem/status`, sent before login) → field + 兑换 → `redeemCode` `ensureLoginFor('登录后即可兑换')` | `Core/ChannelRedeemSource.swift` `status(token: String?)`, `App/PassMarketViews.swift` `PlatformCodeRedeemPage` | B | **gap → fixed.** A guest used to get only the 登录后即可兑换 line with no field: Core refused the status read without a token. A guest now reads the status without `Authorization` (a present but malformed token is still refused), so the field and 兑换 show as in the MP. Tapping 兑换 while signed out shows 登录后即可兑换 and opens sign-in (`PlayerJourneySignInBridge`), keeping the typed code. A missing runtime base URL now reads 兑换码暂不可用 (MP `fail` branch) instead of the sign-in line. Test: `WP08HostTipSurfaceTests.testRedeemStatusGuestReadOmitsAuthorization`. |
+
+A half has no open row left except the two blocked ones (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, gated by `MPCommerceGate.purchasesEnabled = false`).
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.

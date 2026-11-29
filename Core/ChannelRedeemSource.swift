@@ -90,15 +90,17 @@ public struct ChannelRedeemSource {
 
     /// GET `/api/channel/redeem/status`. The row is shown only when `platformCodeEnabled` is exactly true.
     /// A transport failure throws. A readable payload that is not exactly true returns false.
-    public func status(token: String) async throws -> Bool {
-        guard AuthRequestBuilder.isValidToken(token) else { throw ChannelRedeemRefusal.invalidRequest }
+    /// A guest (nil token) reads it without Authorization, as the MP `loadCodeStatus` does before login;
+    /// a present but invalid token is still refused.
+    public func status(token: String?) async throws -> Bool {
+        if let token, !AuthRequestBuilder.isValidToken(token) { throw ChannelRedeemRefusal.invalidRequest }
         let url = ["api", "channel", "redeem", "status"].reduce(configuration.baseURL) { $0.appendingPathComponent($1) }
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.cachePolicy = .reloadIgnoringLocalCacheData
         request.timeoutInterval = 20
         request.httpShouldHandleCookies = false
-        request.setValue(token, forHTTPHeaderField: "Authorization")
+        if let token { request.setValue(token, forHTTPHeaderField: "Authorization") }
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         guard ChinaReviewedRouteCapability.hostTipSurfaceGrant.contains("/api/channel/redeem/status") else {
             throw ChannelRedeemRefusal.notAdmitted
