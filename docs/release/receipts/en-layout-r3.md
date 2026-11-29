@@ -605,6 +605,14 @@ Merged `origin/ui/combined-r7` (clean; brings Square author delete list, home sk
 |---|---|---|---|---|
 | 178 | `pages/square/*` my posts list (MP order unchanged) → `App/SquareDetailView.swift:821-862` (`square.authorDelete.*`); Square feed empty state (`square.xcx.emptyTitle`) | Product name lowercased again ("My square posts", "You have no square posts", "The square is quiet"; the feature is "Square", row 176) and a vague failure line ("The list did not load.") | en → "My Square posts", "You haven’t posted on Square yet", "Your posts didn’t load. Try again.", "Square is quiet" (catalog + `docs/square-localizations.json`, `docs/parity/w2-07-localizations.json`). "Template square" (模板广场, template market) keys left: a different place. zh unchanged | Done |
 
+### Run 60 (2026-11-29, half-hourly)
+
+Merged `origin/ui/combined-r7` (clean; Core-test fixes, roam share link, refund stage placeholder, trust report route; no new UI strings). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; every `en-*` shot in `docs/sweeps/latest` is named in this receipt. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Scans: brand ("Chengyin" in en: only the 3 Not done keys), raw-key / TODO en values (none), fixed `HH:mm` clocks in player views (below; the others are countdowns, server payloads or already `LocaleDisplay.time`).
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 179 | Official event invite inbox, service window (MP `oi-scope`, order unchanged) → `App/OfficialPrivateFactsText.swift` `bound` | The window clock was a fixed 24-hour `String(format: "%02d:%02d")`, so US English read "9/22 14:00 (Beijing time)" | Clock now `LocaleDisplay.time` of the server's wall time (built and printed in UTC, never shifted): en-US "9/22 2:00 PM (Beijing time)", zh unchanged `14:00`. `window(_:locale:)` takes `locale` with a `.current` default, so the pinned call site `OfficialPrivateFactsText.window(facts.window)` is unchanged | Done |
+
 ## Not done
 
 | Item | Why |
