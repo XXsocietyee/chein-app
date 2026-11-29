@@ -378,7 +378,7 @@ extension EnvironmentValues {
                 fact("club.enroll.paid", value: Text(roster.paidCount, format: .number))
                     .accessibilityIdentifier("club.enroll.paidRefundSummary.\(team.id)")
                 fact("club.enroll.refundable", value: number(roster.refundableCount))
-                if let deadline = roster.deadline { fact("club.enroll.deadline", value: Text(verbatim: deadline)) }
+                if let deadline = roster.deadline { fact("club.enroll.deadline", value: Text(verbatim: LocaleDisplay.civil(deadline, locale: locale))) }
                 // CLB-enroll-05: the MP removed the 团状态 row (enroll/index.js teamStatusText is gone).
             }
             .accessibilityIdentifier("club.enroll.summary.\(team.id)")
