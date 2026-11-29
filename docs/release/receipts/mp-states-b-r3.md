@@ -121,6 +121,14 @@ en-layout's; 01:30 sweep b787844f1 = mp-activity / mp-nav; mp-states sheets unch
 `cursor-k50-*` / `cursor-k60-a*`.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~04:10 (fourteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (69abac174). A receipt open rows at start: none ("Not done" = P1-9, Cursor K50-R1); the A lane's
+03:40 run closed the square composer / guest 发帖 rows. Brief: no coordinator row for mp-states after 00:55; latest sweep still
+d70797fe2 (mp-states sheets unchanged). No `k60-states` branch or `k60-states-r3.md` yet, so no `→ mp-states` rows; no
+`lane-layout` rows for mp-states in `cursor-k50-*` / `cursor-k60-a*`.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
