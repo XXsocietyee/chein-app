@@ -680,6 +680,16 @@ Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103
 | k60-states #192: 举报成员 sheet first load (MP report reasons) | `App/CommunityMemberReportSheet.swift` `.loading` | MP order loading → 加载失败 + 重试 → reasons → 说明 → submit ✓ | P42: centred spinner section is a `.formSection` `CYSkeleton` with `.listRowBackground(Color.clear)`, VoiceOver words `im.reportPeer.loading` kept, id `im.reportPeer.loading`. Level C; unbuilt here |
 | k60-states #203: 广场治理 (my notices / enforcements) first load | `App/SquareGovernanceViews.swift` | sections unchanged ✓ | P42: first load (no snapshot) is a `.formSection` `CYSkeleton`; a reload with content on screen keeps the in-place progress row; id `square.gov.loading` kept on both. Level C; unbuilt here |
 
+## Seventy-eighth session (11-29, k60-states #212, #213, #215, #217)
+Fetched; `origin/mp/r3-activity` (2589e7c87) is current and `origin/ui/combined-r7` already merged (up to date). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. Not done rows are blocked or documented keeps. Re-read `k60-states-r3.md` (2996c619e): new `→ activity` rows #212, #213, #215, #217, #219, #220, #221, #222 are in neither receipt. Split by half: **A takes #212, #213, #215, #217; B lane: #219 (bundle review compose), #220 (review list), #221 (bundle shelf), #222 (bundle voucher) are yours.**
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #212: `pages/activity/list/index` first load | `App/ActivityBrowserView.swift` | sections unchanged ✓ | Already done in c679dbfc9 (first load = `.card` `CYSkeleton` `activity.loading`, id `activity.list.loading`). The remaining `ProgressView` (`:64`) is the load-more row under existing rows (paging progress, P10), kept. No change |
+| k60-states #213: 活动模板选择 (MP `pages/publish/activity` wxml:237 template picker) | `App/ActivityTemplateSelectionView.swift` `.loading` | MP order search → loading / 模板加载失败 + 重试 / 还没有可用模板 → list ✓ | P42: the centred spinner row is a `.row` `CYSkeleton` with `.listRowBackground(Color.clear)`; same words 正在读取当前模板… / "Reading current templates…" via new catalog key `activityR3.template.loading`; id `activityTemplate.status` kept. Level C; unbuilt here |
+| k60-states #215: 套票取消 (`subpackagePass` cancel reservation) | `App/BundleCancelView.swift` `.failed` | states idle → quoting → confirm → cancelling → cancelled / failed / awaiting server ✓ | The failure state had only 返回; it now also offers 重试 / Retry (id `bundle.cancel.retry`), which re-runs the cancel quote (`FreeExploreCancelModel.requestQuote` accepts `.failed`; nothing is cancelled until the player confirms again). The `quoting` / `cancelling` spinners are write progress after a tap with their own words (P10), kept. View is still unmounted (header note). Level C; unbuilt here |
+| k60-states #217: 套票换商家 (MP `subpackageMember/free-explore` wxml:12 refresh) | `App/BundleExitSwapView.swift` `unitsState` | MP loading → 这笔订单没有套票权益 → entitlement rows → merchant targets ✓ | P42: first load is a `.ticket` `CYSkeleton` (`.listRowBackground(Color.clear)`, id `bundle.exit.loading` kept) instead of a centred spinner; the words 正在读取权益… / "Loading your passes…" move from inline `PlayerCapabilityCopy.text` to catalog key `activityR3.bundle.exit.loading`. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -699,6 +709,7 @@ Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0
 - Seventy-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

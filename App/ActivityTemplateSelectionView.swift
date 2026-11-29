@@ -118,8 +118,8 @@ import UIKit
             // 还没有可用模板 as the one state pattern (ContentUnavailableView); other phases keep the status line.
             switch owner.status {
             case .loading:
-                ProgressView { Text(LocalizedStringKey("status.loading"), tableName: "ActivityTemplateSelection") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "activityR3.template.loading")
+                    .listRowBackground(Color.clear)
                     .accessibilityIdentifier("activityTemplate.status")
             case .failed:
                 ContentUnavailableView {

@@ -346500,6 +346500,40 @@
         }
       }
     },
+    "activityR3.bundle.exit.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading your passes…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取权益…"
+          }
+        }
+      }
+    },
+    "activityR3.template.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading current templates…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取当前模板…"
+          }
+        }
+      }
+    },
     "activityR3.official.organizer.loading": {
       "extractionState": "manual",
       "localizations": {
