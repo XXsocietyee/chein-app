@@ -200,11 +200,15 @@ struct ProfileOrdersView: View {
                             if historyMore, ProfileOrderSearch.isIdle(orderQuery) {
                                 Group {
                                     if historyLoading {
-                                        ProgressView().accessibilityLabel(Text("profile.loading"))
+                                        ProgressView { Text("profile.loading") }
                                             .frame(maxWidth: .infinity, minHeight: 44)
                                     } else if historyPageFailed {
-                                        Button("action.retry") { loadNextHistoryPage() }
-                                            .frame(maxWidth: .infinity, minHeight: 44)
+                                        CYSectionFailure {
+                                            Text("profile.orders.more.failed")
+                                        } actions: {
+                                            Button("action.retry") { loadNextHistoryPage() }
+                                                .accessibilityIdentifier("profile.orders.more.retry")
+                                        }
                                     } else {
                                         Color.clear.frame(height: 1).onAppear { loadNextHistoryPage() }
                                     }

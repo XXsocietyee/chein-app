@@ -811,3 +811,20 @@ Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check
 | 我的 · 创作收益 / 收益记录 (`App/ModCreatorIncomeViews.swift`, both list pages) — code read, no sweep fixture (level C) | MP load-more footer = visible 加载中 words | a silent `ProgressView()` row while the next page loads | `ProgressView { 正在读取真实记录… / Reading server records… }` (existing key `modSettlement.loading`, no new keys) |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+## Run 11-29 ~19:40 UTC (A lane, hourly, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`). Scan: page-state `ProgressView()` with no visible words, lone retry rows, plain-text unavailable states. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 订单 history paging (`ProfileOrdersView`, MP `subpackageMember/components/cy/scene-member-order-history/index.wxml:27-28`) — code read, fixture `t5-order-center` shows the loaded list (level C) | load-more = visible 加载中; list already shown + refresh fails = cy-error load-failure 订单刷新失败 · 重试 | a silent spinner (words for VoiceOver only); failure = a lone 重试 button with no reason | `ProgressView { 加载中… / Loading… }`; failure → one `CYSectionFailure` row 订单刷新失败 / "Couldn’t refresh orders" (new key `profile.orders.more.failed`, MP copy) with the borderless 重试 beside it (new id `profile.orders.more.retry`) |
+| 我的项目 · 编辑活动 (`MyProjectActivityEditorDestination` in `App/MyProjectActivityEditorAdapter.swift`, pushed from 我的项目) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-empty/cy-error with a title when the page can’t open | loading = a bare centred spinner; unavailable / revoked = one plain sentence at the top of an empty page | loading → `CYSkeleton(variant: .formSection)` 加载中…; unavailable → `ContentUnavailableView` 暂时无法编辑这个活动 / "Can’t edit this activity", revoked → 编辑已停止 / "Editing stopped" (lock), each with the existing pinned sentence as the description (new keys `title.unavailable`, `title.revoked` in `MyProjectActivityEditor.xcstrings`); ids kept |
+| 设置 · 进度隐私 (`NativeProgressPrivacyView`) refresh / save — code read (level C) | busy = visible status words | refresh and save both showed a silent spinner labelled 加载中 for VoiceOver | refresh → `ProgressView { 加载中… }`, save → `ProgressView { 正在保存… / Saving… }` (existing keys) |
+
+For other lanes:
+- **mp-mine / settings:** `NativeProgressPrivacyView` still shows internal text to players: the raw request id (`Text(verbatim: request)`), 版本 revision numbers, and the recovery-unknown sentences. Rewrite in player words or hide (OWNER GOAL P1).
+- **coordinator / ds-consistency:** `check_design_consistency.py` reports a baseline drop for `App/AccountCollectionFavoritesView.swift` manual paging (from the merge, not this lane); left for the owning lane to `--update`.
+- `Tests/ContractChecks/test_category_roam_registration.py` fails to import when run from inside `Tests/ContractChecks` (`No module named 'Tests'`) and runs for minutes from the repo root; pre-existing, not touched.
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_myproject_state_navigation`, `test_myproject_page_ready` and the ProfileOrdersView contract tests OK.

@@ -330342,6 +330342,23 @@
         }
       }
     },
+    "profile.orders.more.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t refresh orders"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订单刷新失败"
+          }
+        }
+      }
+    },
     "ticketWallet.appleWallet.added": {
       "extractionState": "manual",
       "localizations": {
