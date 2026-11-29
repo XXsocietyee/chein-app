@@ -136,7 +136,6 @@ import SwiftUI
             switch route {
             case .city: SearchMapExplorerView(reader: reader, mode: .city, initialFilter: filter, onSignIn: onSignIn, destination: destination)
             case .nearby: SearchMapExplorerView(reader: reader, mode: .nearby, onSignIn: onSignIn, destination: destination)
-            case .layers: if let publicLayers { MapPublicLayerCallerView(caller: publicLayers) }
             case .shops: MerchantDiscoverView(reader: reader, publicMerchant: publicMerchant)
             }
         }
@@ -347,7 +346,7 @@ import SwiftUI
             } header: { sectionTitle("searchMap.categories") }
         }
     }
-    private enum MapRoute: String, Hashable, Identifiable { case city, nearby, layers, shops
+    private enum MapRoute: String, Hashable, Identifiable { case city, nearby, shops
         var id: Self { self }
     }
     private func recordRoute(_ route: MapRoute) {
@@ -355,7 +354,7 @@ import SwiftUI
         list.insert(route.rawValue, at: 0)
         UserDefaults.standard.set(Array(list.prefix(4)), forKey: globalSearchRecentRoutesKey)
     }
-    /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby, layers and
+    /// Mini-program `search-actions__map` (在地图上找活动与主题节点) as one pill; the native nearby and
     /// shop entries are demoted into a single menu row and stay reachable.
     private var mapSection: some View {
         Section {
@@ -371,10 +370,6 @@ import SwiftUI
         Menu {
             if includesNearby {
                 Button { mapRoute = .nearby } label: { Label("searchMap.nearby", systemImage: "location") }
-            }
-            if publicLayers != nil {
-                Button { mapRoute = .layers } label: { Label("searchMap.publicLayers", systemImage: "square.3.layers.3d") }
-                    .accessibilityIdentifier("mapPublic.entry")
             }
             if !hidesMerchants {
                 Button { mapRoute = .shops } label: { Label("merchant.discover.title", systemImage: "storefront") }

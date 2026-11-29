@@ -153,7 +153,8 @@ class MapPublicLayerCallerContracts(unittest.TestCase):
         self.assertIn("reader.merchant", self.caller)
         self.assertIn("session.activityDetail", self.entry)
         self.assertIn("MapPublicLayerCaller(reader: session.searchMapReader)", self.entry)
-        self.assertIn('accessibilityIdentifier("mapPublic.entry")', self.search)
+        # mp-home r3 continue 107: the player search menu no longer opens the lat/lng caller form (debug screen in Release).
+        self.assertNotIn('accessibilityIdentifier("mapPublic.entry")', self.search)
         self.assertIn("publicLayers: MapPublicLayerCaller? = nil", self.search)
         self.assertIn('accessibilityIdentifier("mapCore.entry.\\(entry.rawValue)")', self.hub)
         self.assertIn("publicLayers: MapPublicLayerCaller? = nil", self.hub)
