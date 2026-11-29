@@ -135,8 +135,8 @@ import SwiftUI
                             .accessibilityIdentifier("searchMap.areaRequired")
                     }
                 }
-                // P10: words, not a bare spinner — the nearby read says it is looking around you.
-                else if loading { ProgressView(mode == .nearby ? "search.r3.loading.nearby" : "search.r3.loading.map").frame(maxWidth: .infinity).accessibilityIdentifier("searchMap.loading") }
+                // P10 + P42: redacted rows with the loading words as the VoiceOver label.
+                else if loading { CYSkeleton(variant: .row, label: mode == .nearby ? "search.r3.loading.nearby" : "search.r3.loading.map").accessibilityIdentifier("searchMap.loading").listRowBackground(Color.clear) }
                 else if let issue { SearchMapIssue(key: issue) { startLoad() } }
                 if let result = visibleCityResults { cityContent(result) }
                 if let result = nearbyResults { nearbyContent(result) }

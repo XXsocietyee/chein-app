@@ -741,6 +741,15 @@ Merged `origin/ui/combined-r7` into `mp/r3-home`. Gates: generate_project OK · 
 |---|---|---|
 | `pages/play/index` 我的游玩记录 (records list + per-run card) → `App/TopicThemeRecordsView.swift` `TopicThemeRecordsView` / `TopicThemeCardView` | First page and the run card were centred `ProgressView`s. P42: the page's own shape. | **Fixed** — list first load is `CYSkeleton(variant: .row, label: "topicXcx.records.loading")` (id `topic.records.loading`); run card is `CYSkeleton(variant: .card, label: "topicXcx.records.cardLoading")` (id `topic.records.cardLoading`), both `.listRowBackground(Color.clear)`, redacted, no motion, VoiceOver reads the existing loading words. Failed / empty / loaded branches unchanged. |
 
+## Round 3 continue (69) — search map loaders (P42)
+
+Rebased onto `origin/mp/r3-home` (continue 68). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `SearchMapExplorerView` hash re-pinned in `test_global_search_category_recovery` with a one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 name other lanes); sweep still build 8b103a0d8 (continue 67); k60-states `→ home` rows closed (continue 66); every K50 page in the area has a row. Re-scan of Home-reachable pages for P42 spinners: the search map's node / merchant detail pages and the explorer's area read still drew spinners. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap` node detail / merchant detail → `App/SearchMapDetailViews.swift` `SearchMapCityDetailView`, `SearchMapMerchantDetailView` | Whole page was a centred `ProgressView("searchMap.loading")`. | **Fixed** — `CYSkeleton(variant: .detail, label: "searchMap.loading")` top-aligned under the inline title, id `searchMap.loading` (the UI test id). Issue / loaded branches unchanged. |
+| `pages/searchmap` area read → `App/SearchMapExplorerView.swift` list loading row | Spinner row with the P10 words (正在查看附近… / map). | **Fixed** — `CYSkeleton(variant: .row)` with the same words as the VoiceOver label, `.listRowBackground(Color.clear)`, id `searchMap.loading` kept. Refresh / pagination inline spinners stay (k60: inline OK). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
@@ -832,6 +841,8 @@ Merged `origin/ui/combined-r7` into `mp/r3-home`. Gates: generate_project OK · 
 - Needs a simulator pass (continue 65): `d2-home-offline` 重试 / Retry at large control size (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 64): `d2-search` first frame shows the 类别 skeleton (never a missing section), then six capsules (zh + en).
 - Needs a simulator pass (continue 63): en signed-in keyword search shows unified rows as "Topic · City topic" (no Chinese labels).
+
+- Needs a simulator pass (continue 69): search map node / merchant detail and the area read show redacted shapes on first load (en + zh-Hans, AX5).
 
 ## For other lanes
 - ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).
