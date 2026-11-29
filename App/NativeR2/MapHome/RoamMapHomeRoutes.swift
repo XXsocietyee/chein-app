@@ -20,7 +20,7 @@ import QuestifyCore
             switch state {
             case .loading:
                 ProgressView { Text("nativeR2.mapHome.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             case .ready(let routes):
                 ForEach(routes) { route in
                     NavigationLink(value: RoamMapHomeRoute.officialRoute(route.id)) { row(route) }
@@ -104,7 +104,7 @@ import QuestifyCore
             switch state {
             case .loading:
                 ProgressView { Text("nativeR2.mapHome.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             case .ready(let detail):
                 // MP official-route: title = route name, subtitle = metaText (city · distance · duration), the cover,
                 // then 节点（N） and the stop rows (order, name, address, 参考停留).

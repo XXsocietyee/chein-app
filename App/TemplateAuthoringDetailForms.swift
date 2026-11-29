@@ -111,8 +111,9 @@ import SwiftUI
     @Binding var images: String
     var accessibilityPrefix: String? = nil
     var body: some View {
-        TemplateAuthoringField("beatTag", text: $tag, accessibilityID: accessibilityPrefix.map { $0 + ".tag" })
+        // MP temp/index.wxml:1172-1177: the passage textarea comes first, the 时刻标签 input under it.
         TemplateAuthoringField("beatText", text: $text, multiline: true, accessibilityID: accessibilityPrefix.map { $0 + ".text" })
+        TemplateAuthoringField("beatTag", text: $tag, accessibilityID: accessibilityPrefix.map { $0 + ".tag" })
         TemplateAuthoringField("beatImages", text: $images, multiline: true, accessibilityID: accessibilityPrefix.map { $0 + ".images" })
     }
 }
@@ -219,7 +220,7 @@ import SwiftUI
                 if let issue = editor.visibleIssueKey { Text(LocalizedStringKey(issue)).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("templateStory.issue") }
             }
             ForEach(Array(editor.visibleBeats.enumerated()), id: \.element.id) { index, beat in
-                Section {
+                Section(header: Text("templateStory.beatNumber \(index + 1)")) {
                     TemplateStoryBeatFields(tag: editor.text(beat.id, \.tag), text: editor.text(beat.id, \.text), images: editor.images(beat.id), accessibilityPrefix: "templateStory.beat.\(index)")
                     LabeledContent("templateStory.imageCount", value: "\(beat.imgs.count) / \(TemplateAuthoringStory.maximumImagesPerBeat)")
                         .accessibilityIdentifier("templateStory.beat.\(index).imageCount")

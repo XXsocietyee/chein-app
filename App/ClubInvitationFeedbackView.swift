@@ -353,7 +353,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                             }
                         } else {
                             CYLoadingState("club.loading")
-                                .accessibilityIdentifier("club.inviteFeedback.detail.loading")
+                                .accessibilityIdentifier("club.inviteFeedback.detail.loading").listRowBackground(Color.clear)
                         }
                         if current {
                             Section {

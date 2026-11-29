@@ -74,7 +74,7 @@ import SwiftUI
                 }
             }
             if model.busy {
-                ProgressView { Text("officialAction.working") }.frame(maxWidth: .infinity)
+                ProgressView { Text("officialAction.working") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 // R7-PC-C5-2 (MP official-inbox/index.wxml:32): the inbox card's polite busy line while the write runs.
                 if noticeTitleKey != nil {
                     Text("official.inbox.submitting").font(.caption).foregroundStyle(.secondary)

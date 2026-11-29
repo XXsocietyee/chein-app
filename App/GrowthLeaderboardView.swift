@@ -35,7 +35,7 @@ import SwiftUI
             else if model.isLoading || model.loadedKey != key {
                 // P10: MP cy-skeleton list ×3, with words saying what loads.
                 ProgressView { Text("growth.board.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             else if let issue = model.issue(key: key) {
                 if issue == .notConfigured { GrowthNormalLeaderboardHoldView() }

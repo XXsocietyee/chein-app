@@ -109,7 +109,7 @@ extension EnvironmentValues {
                 ProgressView { Text("club.enroll.loading").fixedSize(horizontal: false, vertical: true) }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.enroll.loading")
+                .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
             }
             if let issue = reader.failure { failureSection(issue) }
             if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {

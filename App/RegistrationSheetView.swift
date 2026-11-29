@@ -269,7 +269,7 @@ struct RegistrationSheetView: View {
             List {
                 if flow.participantsState == .loading && flow.participants.isEmpty {
                     ProgressView { Text("registration.form.loadingParticipants") }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 } else if flow.participantsState == .unavailable {
                     // MP baoming.wxml:286 cy-inline-error 参与人信息加载失败 + 重试: one state, retry inside.
                     Section {

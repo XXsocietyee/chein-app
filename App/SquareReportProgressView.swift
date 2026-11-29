@@ -102,7 +102,7 @@ struct MemberReportProgressTimeView: View {
                         .accessibilityIdentifier("report.progress.end")
                 }
                 // R7-MEM-28-1: the skeleton is for the first load only; a refresh over kept rows stays quiet.
-                if flow.busy && flow.records.isEmpty { CYLoadingState() }
+                if flow.busy && flow.records.isEmpty { CYLoadingState().listRowBackground(Color.clear) }
                 if let failure = flow.failure, flow.records.isEmpty {
                     let message = LocalizedStringKey("report.error." + String(describing: failure))
                     // mp-states r3: MP report-mine cy-state-shell kind data 举报记录加载失败 · 重试; the reason is the description.
