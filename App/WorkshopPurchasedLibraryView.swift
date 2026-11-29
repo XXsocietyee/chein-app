@@ -39,7 +39,7 @@ struct WorkshopPurchasedAccountLink: View {
         let rendered = displayed.permit
         List {
             switch browser.phase {
-            case .idle, .loading: ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity)
+            case .idle, .loading: ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
             case .notEnabled: PurchasedUnavailableView()
             case .empty: ContentUnavailableView { Label { purchasedText("empty") } icon: { Image(systemName: "bag") } }.listRowBackground(Color.clear)
             case .failed, .invalidated:
@@ -101,7 +101,7 @@ struct WorkshopPurchasedAccountLink: View {
         let displayed = navigation.detailAppearance
         let rendered = displayed.permit
         Form {
-            if browser.detailLoading { ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity) }
+            if browser.detailLoading { ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let detail = browser.detail, detail.item.id == licenseId {
                 let item = detail.item
                 Section {

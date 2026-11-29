@@ -99,7 +99,7 @@ import SwiftUI
         List {
             if model.loading || permit == nil {
                 CYSkeleton(variant: .card, label: "club.loading")
-                    .accessibilityIdentifier("club.statsOverview.loading")
+                    .accessibilityIdentifier("club.statsOverview.loading").listRowBackground(Color.clear)
             }
             if let permit, let failure = model.failure {
                 // MP club/detail wxml:431 cy-error: 数据看板加载失败, the reason, and 重新加载 inside the error state.
