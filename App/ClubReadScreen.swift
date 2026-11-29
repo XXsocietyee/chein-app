@@ -118,7 +118,10 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                         }
                     }
             } else {
-                Color.clear
+                // k60-states r3 (P42): first load showed a blank page; the shared club read host now shows the skeleton.
+                CYSkeleton(variant: .row, label: "club.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
     }

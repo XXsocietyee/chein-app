@@ -20,7 +20,7 @@ import SwiftUI
                 badgeContent(flow)
             } else if model.working {
                 ProgressView { Text("loading", tableName: "ClubBadge") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             } else {
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }

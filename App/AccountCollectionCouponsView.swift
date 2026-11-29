@@ -49,7 +49,7 @@ import SwiftUI
                     .accessibilityIdentifier("accountCollection.coupons.filter")
                 }
                 if model.isLoading || model.loadedRequest != offeredRequest {
-                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity)
+                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 else if let issue = model.issue(for: offeredRequest) {
                     AccountCollectionIssueView(issue: issue, retry: {

@@ -20,7 +20,7 @@ import SwiftUI
             if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("blacklist.loading")
+                    .accessibilityIdentifier("blacklist.loading").listRowBackground(Color.clear)
             }
             if flow.phase == .closed {
                 ContentUnavailableView {

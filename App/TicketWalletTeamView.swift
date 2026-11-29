@@ -192,7 +192,7 @@ struct TicketWalletTeamContext: Hashable {
                     .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
                 }
                 if model.loading {
-                    ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity)
+                    ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if model.loaded && model.rows.isEmpty && model.issue == nil {
                     ContentUnavailableView("ticketTeam.empty", systemImage: "person.3", description: Text("ticketTeam.emptyHint")).listRowBackground(Color.clear)

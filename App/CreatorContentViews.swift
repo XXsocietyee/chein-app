@@ -138,7 +138,7 @@ private struct CreatorContentIssueView: View {
                                 card(project).allowsHitTesting(false)
                             }
                         }
-                        else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading") } // MP 项目加载中 (P42 skeleton)
+                        else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading").listRowBackground(Color.clear) } // MP 项目加载中 (P42 skeleton)
                         else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
                         else if let page = model.state.visibleValue(scope: key.scope) {
                             if page.rows.isEmpty { MyProjectEmptyView(type: query.type) }
@@ -268,7 +268,7 @@ private struct CreatorContentIssueView: View {
             if reader.isOfflineExample { Label("creatorContent.offlineExample", systemImage: "testtube.2").foregroundStyle(CYColor.warningText) }
             if !reader.isAuthenticated { issue(.login) }
             else if !reader.isConfigured { issue(.notConfigured) }
-            else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading") } // MP 项目加载中 (P42 skeleton)
+            else if model.state.isLoading || model.state.loadedScope != key.scope { CYSkeleton(variant: .card, label: "myProject.loading").accessibilityIdentifier("myProject.loading").listRowBackground(Color.clear) } // MP 项目加载中 (P42 skeleton)
             else if let failure = model.state.visibleIssue(scope: key.scope) { issue(failure) }
             else if let center = model.state.visibleValue(scope: key.scope) {
                 Section {

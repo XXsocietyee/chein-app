@@ -123,9 +123,9 @@ import SwiftUI
                     if model.isLoading && renderedMessages.isEmpty {
                         ProgressView { Text("messaging.loading") }
                             .frame(maxWidth: .infinity)
-                            .listRowSeparator(.hidden)
+                            .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     } else if model.isLoading {
-                        ProgressView("messaging.loading").frame(maxWidth: .infinity).listRowSeparator(.hidden)
+                        ProgressView("messaging.loading").frame(maxWidth: .infinity).listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.plain)

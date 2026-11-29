@@ -23,7 +23,7 @@ typealias NativeChannelNotificationScreenOperation = @MainActor (NativeChannelNo
                     perform: { perform($0, expected: ticket) }).id(row.version)
             } else if model.isBusy {
                 ProgressView { Text("d7.channelNotify.state.loading", tableName: "NativeChannelNotification") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             Section {
                 NativeChannelNotificationPermissionRow(permission: permission)
