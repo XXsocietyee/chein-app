@@ -19,7 +19,7 @@ struct QuestLiveActivityWidget: Widget {
                 .activityBackgroundTint(Color.black.opacity(0.82))
                 .activitySystemActionForegroundColor(.white)
                 .environment(\.colorScheme, .dark)
-                .widgetURL(QuestWidgetLinks.liveActivity(context.attributes.kind))
+                .widgetURL(QuestWidgetLinks.liveActivity(context.attributes.kind, ticketID: context.attributes.ticketID))
         } dynamicIsland: { context in
             DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
@@ -48,7 +48,7 @@ struct QuestLiveActivityWidget: Widget {
                 QuestLiveActivityGlyphView(attributes: context.attributes, state: context.state)
             }
             .keylineTint(QuestLiveActivityGlyph.tint(context.attributes.kind, mode: context.state.mode))
-            .widgetURL(QuestWidgetLinks.liveActivity(context.attributes.kind))
+            .widgetURL(QuestWidgetLinks.liveActivity(context.attributes.kind, ticketID: context.attributes.ticketID))
         }
     }
 }
@@ -267,7 +267,7 @@ struct QuestLiveActivityMetrics: View {
                 Spacer()
             }
         case .event:
-            QuestLiveActivityJoinRow(state: state, isStale: isStale)
+            QuestLiveActivityJoinRow(state: state, isStale: isStale, ticketID: attributes.ticketID)
         }
     }
 }
@@ -384,6 +384,8 @@ struct QuestLiveActivityRunExtras: View {
 struct QuestLiveActivityJoinRow: View {
     let state: QuestLiveActivityContent
     let isStale: Bool
+    /// mp-nav r3 (29): 加入 opens this ticket's pass; nil keeps 票夹.
+    var ticketID: Int? = nil
     var body: some View {
         HStack(spacing: 8) {
             if !isStale, let interval = state.startInterval(now: Date()) {
@@ -399,7 +401,7 @@ struct QuestLiveActivityJoinRow: View {
                 Text("liveActivity.event.started").font(.subheadline)
             }
             Spacer()
-            Link(destination: QuestWidgetLinks.wallet) {
+            Link(destination: QuestWidgetLinks.eventTicket(ticketID)) {
                 Label("liveActivity.event.join", systemImage: "ticket.fill")
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 12)
