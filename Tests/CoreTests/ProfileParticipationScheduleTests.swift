@@ -24,4 +24,21 @@ final class ProfileParticipationScheduleTests: XCTestCase {
     func testMonthAndYearBoundariesCountDaysNotStringDifference() throws {XCTAssertEqual(try value(start:"2027-01-01 09:00:00",end:"2027-01-02",at:"2026-12-30 23:59:00").reminderDays,2)}
     func testLeapDayCountsAsCalendarDay() throws {XCTAssertEqual(try value(start:"2028-03-01 09:00:00",end:"2028-03-02",at:"2028-02-28 01:00:00").reminderDays,2)}
     func testInvalidClockDoesNotCreateReminder() {let v=ProfileParticipationSchedule(start:"2026-10-13",end:"2026-10-14").presentation(now:Date(timeIntervalSince1970:.infinity));XCTAssertNil(v.reminderDays);XCTAssertNotNil(v.range)}
+    /// K50 mycanyuinfo: MP calculateTimeStatus counts hours (ceil, at least 1) when fewer than 24 hours are left.
+    func testUnderTwentyFourHoursCountsHours() throws {
+        let v = try value(at: "2026-10-12 23:59:59")
+        XCTAssertEqual(v.reminderDays, 1)
+        XCTAssertEqual(v.reminderHours, 10)
+        XCTAssertEqual(try value(at: "2026-10-12 09:00:01").reminderHours, 24)
+    }
+    func testTwentyFourHoursOrMoreKeepsDays() throws {
+        let v = try value(at: "2026-10-12 09:00:00")
+        XCTAssertEqual(v.reminderDays, 1)
+        XCTAssertNil(v.reminderHours)
+        XCTAssertNil(try value(at: "2026-10-11 00:01:00").reminderHours)
+    }
+    func testHoursNeverShowWithoutADayReminder() throws {
+        XCTAssertNil(try value(at: "2026-10-13 00:01:00").reminderHours)
+        XCTAssertNil(try value(at: "2026-10-09 23:59:59").reminderHours)
+    }
 }

@@ -37,7 +37,7 @@ import SwiftUI
                 Label {
                     Text("social.invites.partial")
                 } icon: {
-                    Image(systemName: "hourglass").foregroundStyle(.orange)
+                    Image(systemName: "hourglass").foregroundStyle(CYColor.warningText)
                 }
                 .font(.footnote)
                 .foregroundStyle(.secondary)

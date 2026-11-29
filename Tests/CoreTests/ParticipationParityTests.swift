@@ -93,6 +93,20 @@ final class ParticipationParityTests: XCTestCase {
         XCTAssertEqual(ParticipationLoadIssue(APIError.notConfigured, detail: false).titleKey, "playerJourney.notConfigured")
     }
 
+    /// K50 mycanyuinfo: MP participation-detail `readFailure` sends 403 / 404 and the gone-record messages to 链接已失效.
+    func testDetailGoneRecordReadsAsInvalidLinkNotFailure() {
+        for error: Error in [APIError.httpStatus(403), APIError.httpStatus(404), APIError.businessCode(404),
+                             PlayerJourneyFailure(code: 403, message: nil),
+                             PlayerJourneyFailure(code: 500, message: "无权查看该报名信息"),
+                             PlayerJourneyFailure(code: 500, message: "报名记录不存在")] {
+            let issue = ParticipationLoadIssue(error, detail: true)
+            XCTAssertEqual(issue.kind, .gone); XCTAssertEqual(issue.titleKey, "playerJourney.parity.detail.gone")
+        }
+        XCTAssertEqual(ParticipationLoadIssue(APIError.httpStatus(404), detail: false).kind, .failed)
+        XCTAssertEqual(ParticipationLoadIssue(APIError.httpStatus(503), detail: true).kind, .failed)
+        XCTAssertEqual(ParticipationLoadIssue(PlayerJourneyFailure(code: 500, message: "服务端原文"), detail: true).kind, .failed)
+    }
+
     func testUnusedSelfPlayPassUsesReadyLabelAndKeepsZeroScan() throws {
         let now = try XCTUnwrap(OrderLifecycleTime.date("2026-10-11 12:00:00"))
         let open = #"{"id":71,"ownerType":1,"registrationStatus":2,"paymentStatus":2,"verificationStatus":0,"totalAmount":10,"payableAmount":10,"purchaseKind":2,"cmsTopic":{"id":91,"startDate":"2026-10-01","endDate":"2026-12-01"}}"#

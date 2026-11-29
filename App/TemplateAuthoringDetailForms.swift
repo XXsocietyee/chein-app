@@ -90,9 +90,17 @@ import SwiftUI
             if includesHints && [.text, .choice, .gps].contains(method) { entry(.hint1); entry(.hint2); entry(.answerReveal) }
         }.disabled(readOnly)
     }
+    /// MP temp/index.wxml:993-1007 (legacy 文字问答 / 选项问答 cards): the question placeholder follows the method,
+    /// and the text answer reads 可填多个，用、分隔.
+    private func prompt(_ key: TemplateQAField) -> String? {
+        if key == .questionName && method == .text { return "templateAuthor.prompt.questionName.text" }
+        if key == .questionName && method == .choice { return "templateAuthor.prompt.questionName.choice" }
+        if key == .questionAnswer { return "creator.mp.qa.answerText.prompt" }
+        return nil
+    }
     private func entry(_ key: TemplateQAField, multiline: Bool = false) -> some View {
         VStack(alignment: .leading) {
-            TemplateAuthoringField(key.rawValue, text: field(key), multiline: multiline)
+            TemplateAuthoringField(key.rawValue, text: field(key), multiline: multiline, prompt: prompt(key))
             if let label = annotation(key) { Text(LocalizedStringKey(label)).cyText(.meta).foregroundStyle(.secondary) }
         }
     }
