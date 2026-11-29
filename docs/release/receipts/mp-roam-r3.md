@@ -1007,6 +1007,10 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - P0/P1 re-scan of roam files: bare `CYEmptyState` / `ContentUnavailableView` left are pushed pages with the system Back (`RoamMapHomeRoutes:146`, `OfficialRouteViews:110`, map-home sheet `card.gone`) or match the MP (my-teams lobby 本场暂无招募中的队伍 has no action in `my-teams/index.wxml:72`); `RoamPosterScanView:31` is an inline busy status (P10), not a page loader; live-session fixed heights (`:1320`, `:1429`, `:1734`) are art frames; `NativeFreeExploreBundleDetailView` `————` rows are the redacted loading shape only. No placeholder copy reachable.
 - Open A-half rows unchanged and compiled-pass only (P2-7 map POI tap, citystamp write step, P21 mini bar). **A half done**, no code change this run.
 
+## Round 3 continue (88) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (1f3852dd6), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 7 (2996c619e), no new `→ roam` rows; B lane head cc570f7a7 (H1 B half). Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
