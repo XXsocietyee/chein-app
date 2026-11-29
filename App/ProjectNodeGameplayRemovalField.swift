@@ -58,10 +58,17 @@ import SwiftUI
                 Text("projectNodeGameplay.confirm", tableName: "ProjectNodeGameplayRemoval")
             }
         } message: { pending in
-            Text(verbatim: "\(pending.nodeName) · #\(pending.templateID)\n")
-                + Text("projectNodeGameplay.impact", tableName: "ProjectNodeGameplayRemoval")
+            Self.message(pending)
         }
         .onChange(of: model.editorIncarnation) { _, _ in controller.retire() }
         .onDisappear { controller.retire() }
+    }
+
+    /// mp-publish (OWNER GOAL P1): the confirm names the stop only; the raw template number is engineering detail.
+    static func message(_ pending: ProjectNodeGameplayRemovalController.Confirmation) -> Text {
+        let impact = Text("projectNodeGameplay.impact", tableName: "ProjectNodeGameplayRemoval")
+        let name = pending.nodeName.trimmingCharacters(in: .whitespacesAndNewlines)
+        if name.isEmpty { return impact }
+        return Text(verbatim: name + "\n") + impact
     }
 }
