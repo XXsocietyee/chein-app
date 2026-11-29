@@ -35,8 +35,7 @@ import SwiftUI
             MerchantLedgerSettlementOverview(reader: session.merchantBusinessReader, journal: session.merchantBusinessJournal,
                                              initialView: .settlements)
         default:
-            CYEmptyState(systemImage: "tray", "mp.route.unavailable", messageIdentifier: "mp.route.unavailable")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            RouteUnavailableState()
         }
     }
 }

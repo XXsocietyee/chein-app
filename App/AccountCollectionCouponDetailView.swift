@@ -19,7 +19,7 @@ import SwiftUI
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else if selection.ownerScope != reader.scope { Text("couponCode.stale") }
-            else if model.isLoading || model.loadedRequest != offeredRequest { ProgressView("accountCollection.loading") }
+            else if model.isLoading || model.loadedRequest != offeredRequest { CYSkeleton(variant: .detail, label: "accountCollection.loading").accessibilityIdentifier("accountCollection.coupon.detail.loading") }
             else if let issue = model.issue(for: offeredRequest) {
                 AccountCollectionIssueView(issue: issue, retry: { model.schedule(request: offeredRequest, reader: reader, presentation: presentation) })
             } else if let coupon = model.detail(for: offeredRequest), coupon.id == id {

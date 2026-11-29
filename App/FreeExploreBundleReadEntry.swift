@@ -61,7 +61,7 @@ extension EnvironmentValues {
         Group {
             if !host.current { Text("stale", tableName: "FreeExploreBundleLaunch") }
             else if let model = host.model { FreeExploreBundleLaunchView(model: model, host: host) }
-            else if host.busy { ProgressView { Text("loading", tableName: "FreeExploreBundleLaunch") } }
+            else if host.busy { FreeExploreBundleLoadingSkeleton() }
             else if host.legacy { Text("legacy", tableName: "FreeExploreBundleLaunch") }
             else if host.failed {
                 VStack {
@@ -74,5 +74,15 @@ extension EnvironmentValues {
         .onChange(of: host.current) { _, current in if !current { host.retire() } }
         .onChange(of: scenePhase) { _, phase in if phase == .background { host.retire() } }
         .onDisappear { host.retire() } // MKT-7-3b action sheets present over this page and do not trigger onDisappear
+    }
+}
+
+/// k60-states row 64 (P42): the bundle page loads on its own detail skeleton, top-aligned, never a centred spinner.
+/// VoiceOver still reads the page's loading words.
+struct FreeExploreBundleLoadingSkeleton: View {
+    var body: some View {
+        CYSkeleton(variant: .detail, label: "freeExploreBundle.loading")
+            .padding(.horizontal, CYSpacing.lg)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 }

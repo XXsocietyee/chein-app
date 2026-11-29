@@ -86,6 +86,7 @@ struct E1ActivityHero: View {
                     }
                     Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? "—")
                         .font(.system(dynamicTypeSize.isAccessibilitySize ? .title : .largeTitle, design: .default).weight(.bold))
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(ActivityPresentation.nonempty(summary.name) ?? PageTemplateVoiceOver.dash, locale: locale))
                         .foregroundStyle(palette.onCoverFg)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
