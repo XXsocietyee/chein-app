@@ -457,7 +457,7 @@ struct ClubCommunityFeedView: View {
                 if clubID == nil ? model.canLoadMoreFeed : model.canLoadMorePosts {
                     ProgressView { Text("club.community.loading") }
                         .frame(maxWidth: .infinity)
-                        .onAppear {
+                        .onAppear.listRowBackground(Color.clear) {
                             Task {
                                 if let clubID { await model.loadMorePosts(clubID: clubID) }
                                 else { await model.loadMoreFeed() }

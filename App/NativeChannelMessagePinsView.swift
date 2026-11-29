@@ -43,7 +43,7 @@ import SwiftUI
             if selecting {
                 ProgressView(copy.text("p23.selecting"))
                     .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text(verbatim: copy.text("p23.selecting")))
+                    .accessibilityLabel(Text(verbatim: copy.text("p23.selecting"))).listRowBackground(Color.clear)
             }
             if coordinator.pins.failed {
                 Section {

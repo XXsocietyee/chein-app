@@ -96,7 +96,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
             else if isLoadingNow || skeletonShown {
                 // Loading-to-content (docs/release/motion-spec-loading.md): spinner after 120 ms, held 350 ms.
                 if skeletonShown {
-                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity)
+                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
@@ -141,7 +141,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
-                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 else if model.state.pagination.hasMore {
                     Button("accountCollection.loadMore") { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.favorites.loadMore")
@@ -299,7 +299,7 @@ private struct AccountCollectionFavoriteCard: View {
             else if isLoadingNow || skeletonShown {
                 // Loading-to-content (docs/release/motion-spec-loading.md): spinner after 120 ms, held 350 ms.
                 if skeletonShown {
-                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity)
+                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
@@ -362,7 +362,7 @@ private struct AccountCollectionFavoriteCard: View {
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
-                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 else if model.state.pagination.hasMore {
                     Button("accountCollection.loadMore") { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.posts.loadMore")
