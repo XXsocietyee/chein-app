@@ -136699,7 +136699,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go to sign-up"
+            "value": "Go to registration"
           }
         },
         "zh-Hans": {
@@ -136784,7 +136784,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This product is bought through event sign-up"
+            "value": "This product is bought through event registration"
           }
         },
         "zh-Hans": {
@@ -157362,7 +157362,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event sign-up"
+            "value": "Event registration"
           }
         },
         "zh-Hans": {
@@ -222200,7 +222200,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up isn't available right now."
+            "value": "Registration isn't available right now."
           }
         },
         "zh-Hans": {
@@ -223509,7 +223509,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign-up submitted"
+            "value": "Registration submitted"
           }
         },
         "zh-Hans": {
@@ -223526,7 +223526,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Signed up"
+            "value": "Registered"
           }
         },
         "zh-Hans": {
@@ -279850,7 +279850,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The merchant is closed; sign-up is paused"
+            "value": "The merchant is closed; registration is paused"
           }
         },
         "zh-Hans": {
@@ -332380,7 +332380,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only arrivals after you sign up count."
+            "value": "Only arrivals after you register count."
           }
         },
         "zh-Hans": {
