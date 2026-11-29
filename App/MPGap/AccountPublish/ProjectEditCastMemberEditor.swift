@@ -379,7 +379,8 @@ struct ProjectEditCastMemberEditor: View {
 
     @ViewBuilder private var colorSection: some View {
         Section {
-            HStack(spacing: CYSpacing.md) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: CYSpacing.minTouchTarget), spacing: CYSpacing.xs)],
+                      alignment: .leading, spacing: CYSpacing.xs) {
                 ForEach(Array(ProjectEditCastConfig.colors.enumerated()), id: \.offset) { index, hex in
                     Button {
                         member.colorHex = hex
