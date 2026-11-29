@@ -3061,8 +3061,20 @@ result, not an acknowledge), `playx.prefab.boss.0` Understood ↔ 收到 (story 
 Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency`
 PASS (manual paging 18 baselined), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
 
+### Cancel / back scan (same run, second push)
+House pairs: **Cancel ↔ 取消** (97), **Back ↔ 返回** (35), **Skip ↔ 跳过** (11), **Later ↔ 稍后**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `projectRuntimeEndings.exit` (`ProjectRuntimeEndingsSheet:67`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+| `mpPublish.values.custom.cancel` (`ProjectEditRuntimeCustomValues:262`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+
+Kept: `Not now` ↔ 暂不… / 先不… variants (each names its own action in zh, reads well); `Go back` ↔ 返回上一页 on
+full-page dead-end states (a page action, not toolbar chrome); `publishModes.wizard.back` Back ↔ 上一步 (wizard step);
+`zeroHP.copy.031` (author copy, creator lane). Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
+
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
-- Next word scan: two-word cancel / back labels (Cancel / Back / Not now / Later ↔ 取消 / 返回 / 暂不 / 稍后).
+- Next word scan: confirm-type labels (`Confirm` ↔ 确认操作 / 确认提交 / 确认处理 / 确认启用 / 确定 variants) and
+  `Close` ↔ 退出 / 收起 / 关闭面板 / 关闭弹窗 (run 82 count list).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
