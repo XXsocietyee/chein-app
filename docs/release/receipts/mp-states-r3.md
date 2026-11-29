@@ -587,6 +587,14 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 | 我的 · 成就 · 勋章 section + 勋章墙 link (`ProfileSelfMedalsSection` / `ProfileSelfMedalsWallDestination` in `App/ProfileSelfMedalsSection.swift`, own profile 成就 tab) — code read, fixture `e4-self-medals` loaded state (level B) | MP global require-login (guest → 登录); cy-error 勋章加载失败 · 重试 | signed out: 请先登录 text + a 重试 that re-reads the same signed-out answer (dead loop); failure: bare text + an unstyled 重试; the wall opened after an account switch: a bare `Text` line | one row pattern: glyph `Label` + one system button. Signed out → `.borderedProminent` 登录 (`mp.common.signIn`, id `profile.selfMedals.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; failed → `.bordered` 重试 (id `profile.selfMedals.retry` kept). Changed-account wall → `ContentUnavailableView` 页面内容已变化，请返回后重新打开 (system back leaves) |
 | 设置 · 声音与触感 (`SettingsSoundPreferencesView` in `App/SettingsSupportSections.swift`) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | a failed first read left an empty Form with a grey text line and an unstyled 重试 | nothing loaded → `ContentUnavailableView` (message key as the title, triangle glyph) with `.bordered` `.controlSize(.large)` 重试, disabled while loading (ids `settingsNative.sound.error` / `.retry` kept); a failed write with the toggles loaded keeps the inline footnote line |
 
+## Run 11-29 ~16:40 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; contract-cleanup rows already closed; B half empty). Scan: page-level failures drawn as bare text + a loose 重试 (the earlier 我的媒体 / 声音与触感 pattern). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 探索完成 (`ExploreCompletionView` in `App/ExploreCompletionView.swift`, from an order's 查看完成情况) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试; denied = cy-error with back only | the whole page's failure was a Section with a bare text line (the server sentence, or 无权查看 / 加载失败) and an unstyled 重试; a 403 still offered 重试, which re-reads the same denial | 403 → one `CYEmptyState` (`ContentUnavailableView`) `exploreCompletion.denied`, lock glyph, `kind: .failure`, no retry (system back leaves); other failures → `CYEmptyState` `exploreCompletion.failed` with the server sentence as the description and 重试 inside it (id `exploreCompletion.retry` kept, rendered-presentation ticket captured as before). No new keys; `test_explore_completion_read` 14/14 |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
