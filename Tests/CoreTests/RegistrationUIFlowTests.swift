@@ -347,6 +347,23 @@ final class RegistrationUIFlowTests: XCTestCase {
         XCTAssertTrue(flow.prepareConfirmation())
         XCTAssertEqual(service.quotes.count, 1)
     }
+    /// MP baoming.wxml:41-43 staleError: a failed re-read keeps the rows already shown and reads 参与人信息暂未更新.
+    func testParticipantRereadFailureKeepsShownRowsAsStale() async throws {
+        let service = UIRegistrationService(), reader = UIRegistrationParticipants()
+        reader.rows = try makeParticipants()
+        let flow = try makeFlow(service, reader: reader)
+        await ready(flow); await flow.loadParticipants()
+        XCTAssertEqual(flow.participants.count, 2)
+        XCTAssertFalse(flow.participantsStale)
+        reader.fail = true
+        await flow.loadParticipants()
+        XCTAssertEqual(flow.participantsState, .received)
+        XCTAssertTrue(flow.participantsStale)
+        XCTAssertEqual(flow.participants.count, 2)
+        reader.fail = false
+        await flow.loadParticipants()
+        XCTAssertFalse(flow.participantsStale)
+    }
     func testDismissedParticipantReadCannotRefillClearedPII() async throws {
         let service = UIRegistrationService(), reader = UIRegistrationParticipants()
         reader.suspend = true
