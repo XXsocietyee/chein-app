@@ -298050,6 +298050,23 @@
         }
       }
     },
+    "mp.report.photos.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo couldn’t load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张照片没能打开"
+          }
+        }
+      }
+    },
     "mp.report.photos.title": {
       "extractionState": "manual",
       "localizations": {
