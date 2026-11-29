@@ -1232,6 +1232,22 @@
           }
         }
       }
+    },
+    "cityArrival.loading": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取到场凭证…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading arrival evidence…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

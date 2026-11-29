@@ -794,9 +794,6 @@
     "App/RoamCreatedStampView.swift": {
       "manual paging": 1
     },
-    "App/RoamEnrolledChaptersView.swift": {
-      "page spinner": 1
-    },
     "App/RoamExperienceHubView.swift": {
       "manual paging": 1
     },

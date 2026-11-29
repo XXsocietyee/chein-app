@@ -314,7 +314,6 @@ import UIKit
     let peerReader: (any CoopFlowReading)?
     let inviteID: Int
     let direction: CooperationDirection
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phase = Phase.loading
     private enum Phase { case loading, done, failed }
     var body: some View {
@@ -334,11 +333,10 @@ import UIKit
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("cooperation.detail.read.done")
                 case .failed:
-                    VStack(alignment: .leading, spacing: dynamicTypeSize.isAccessibilitySize ? CYSpacing.sm : CYSpacing.xs) {
+                    CYSectionFailure {
                         Text("coop.readReceipt.failed")
-                            .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    } actions: {
                         Button { Task { await mark() } } label: { Text("action.retry") }
-                            .buttonStyle(.bordered)
                     }.accessibilityIdentifier("cooperation.detail.read.failed")
                 }
             }

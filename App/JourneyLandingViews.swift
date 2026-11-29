@@ -113,6 +113,9 @@ struct JourneyModeTilesView: View {
                                 }
                             }
                             .accessibilityElement(children: .combine)
+                            // a11y-dt r3: on / off was only the circle glyph; VoiceOver now says it before the scope.
+                            .accessibilityValue(Text(rule.on ? "a11y.value.on" : "a11y.value.off") + Text(verbatim: ", ")
+                                + (rule.scope.map { Text($0.label) } ?? Text(verbatim: MPText.orDash(rule.teamText))))
                         }
                     }
                 }
