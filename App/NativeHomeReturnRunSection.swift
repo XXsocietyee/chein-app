@@ -7,9 +7,20 @@ import SwiftUI
         if model.isAuthorized {
             Section {
                 Text("homeReturn.runBoundary", tableName: "NativeHomeReturn").cyText(.bodyCompact)
-                if model.phase == .loading { ProgressView() }
-                if model.phase == .unavailable { Text("homeReturn.unavailable", tableName: "NativeHomeReturn") }
-                if model.phase == .blocked { Text("homeReturn.failure.storageUnavailable", tableName: "NativeHomeReturn") }
+                if model.phase == .loading {
+                    CYSkeleton(variant: .row, labelText: Text("homeReturn.phase.loading", tableName: "NativeHomeReturn"))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("homeReturn.loading")
+                }
+                if model.phase == .unavailable || model.phase == .blocked {
+                    CYSectionFailure {
+                        Text(LocalizedStringKey(model.phase == .blocked ? "homeReturn.failure.storageUnavailable" : "homeReturn.unavailable"), tableName: "NativeHomeReturn")
+                    } actions: {
+                        Button("action.retry") { Task { await model.load() } }
+                            .disabled(model.selected?.isBusy == true)
+                            .accessibilityIdentifier("homeReturn.retry")
+                    }
+                }
                 if model.phase == .ready, model.runs.isEmpty, !model.truncated, model.selected == nil {
                     Text("homeReturn.noRuns", tableName: "NativeHomeReturn")
                 }
@@ -18,7 +29,10 @@ import SwiftUI
                     Button { Task { await model.loadMore() } } label: { Text("homeReturn.loadMoreRuns", tableName: "NativeHomeReturn") }
                         .disabled(!model.canSelect).accessibilityIdentifier("homeReturn.loadMoreRuns")
                 }
-                if model.loadingMore { ProgressView() }
+                if model.loadingMore {
+                    CYSkeleton(variant: .row, labelText: Text("homeReturn.phase.loading", tableName: "NativeHomeReturn"))
+                        .listRowBackground(Color.clear)
+                }
                 if model.paginationUnavailable { Text("homeReturn.moreUnavailable", tableName: "NativeHomeReturn").cyText(.bodyCompact) }
                 ForEach(model.runs) { run in
                     Button { Task { await model.select(run) } } label: {
@@ -29,9 +43,11 @@ import SwiftUI
                         }
                     }.disabled(!model.canSelect).accessibilityIdentifier("homeReturn.run.\(run.runId)")
                 }
-                Button { Task { await model.load() } } label: { Text("homeReturn.refreshRuns", tableName: "NativeHomeReturn") }
-                    .disabled(model.phase == .loading || model.selected?.isBusy == true)
-                    .accessibilityIdentifier("homeReturn.refreshRuns")
+                if model.phase != .unavailable && model.phase != .blocked {
+                    Button { Task { await model.load() } } label: { Text("homeReturn.refreshRuns", tableName: "NativeHomeReturn") }
+                        .disabled(model.phase == .loading || model.selected?.isBusy == true)
+                        .accessibilityIdentifier("homeReturn.refreshRuns")
+                }
             } header: { Text("homeReturn.selectRun", tableName: "NativeHomeReturn") }
             if let selected = model.selected, model.phase == .ready {
                 NativeHomeReturnSection(model: selected, home: home).id(ObjectIdentifier(selected))
