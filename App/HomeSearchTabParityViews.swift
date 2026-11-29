@@ -1674,7 +1674,7 @@ struct UnifiedSearchModeBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("", selection: $mode) {
+            Picker("unifiedSearch.a11y.mode", selection: $mode) {
                 ForEach(UnifiedSearchExperience.PresentationMode.allCases, id: \.self) { item in
                     Label {
                         Text(verbatim: item.title(locale: locale))
@@ -1690,7 +1690,7 @@ struct UnifiedSearchModeBar: View {
             .accessibilityIdentifier("unifiedSearch.modePicker")
 
             if mode == .map {
-                Picker("", selection: $mapScope) {
+                Picker("unifiedSearch.a11y.mapScope", selection: $mapScope) {
                     ForEach(UnifiedSearchExperience.MapScope.allCases, id: \.self) { scope in
                         Text(verbatim: scope.title(locale: locale))
                             .tag(scope)

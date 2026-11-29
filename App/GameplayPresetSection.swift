@@ -148,6 +148,7 @@ import SwiftUI
                 }
             default:
                 TextField("", text: textBinding(field.key))
+                    .accessibilityLabel(Text(verbatim: field.label))
             }
         }
         .accessibilityIdentifier("preset.gameplay.field.\(field.key)")

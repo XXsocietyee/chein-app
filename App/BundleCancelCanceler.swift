@@ -94,7 +94,7 @@ import Foundation
         switch quote.outcome {
         case "CANCELLED":
             if let hours = policy()?.freeCancelHours {
-                return W8Text.t("可免费取消（服务器规则：开始前 \(hours) 小时）", "Free cancellation (server rule: \(hours) hours before start).")
+                return W8Text.t("可免费取消（开始 \(hours) 小时前均可免费取消）", "Free cancellation up to \(hours) hours before the start.")
             }
             return W8Text.t("可免费取消", "Free cancellation.")
         case "LATE_CANCELLED":
@@ -102,7 +102,7 @@ import Foundation
         case "WAIVED":
             return W8Text.t("将使用本月的豁免次数取消", "This will use this month's waiver.")
         default:
-            return W8Text.t("服务器结果：\(quote.outcome)", "Server result: \(quote.outcome)")
+            return W8Text.t("暂时无法确认取消方式，请稍后再试", "We couldn't confirm how this cancellation is handled. Try again later.")
         }
     }
 }

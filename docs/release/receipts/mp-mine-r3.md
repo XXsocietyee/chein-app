@@ -1026,3 +1026,147 @@ Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), no [m
 A half: still only the two blocked rows (`CharacterCardReadbackView` byte pin; `pass-unlock` rest, `MPCommerceGate.purchasesEnabled = false`).
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+## Continue 71 (11-29, half-hourly run): k60-states batch 2 hand-off rows (P42 loading), A half
+
+Rebased on `origin/mp/r3-mine` (tip `d3d6cdfc3`). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep is still build 8b103a0d8 (checked in continue 70). New input: `k60-states-r3.md` batch 2 hands 7 more rows `→ mine` (#41, #42, #44, #62, #63, #65, #66), all P42 page loaders. Split at run start (15:45 rule): **A half = #41, #42, #44, #62; B half = #63 membership, #65 report/appeal, #66 invite history** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #41 成长中心 | `subpackageP3/pages/growthcenter` | `App/GrowthCenterView.swift` | B | **Fixed.** `ProgressView { growth.loading }` → `CYSkeleton(variant: .merchantMetric, label: "growth.loading")` (metric grid, as k60 asks); id `growth.loading` and clear row kept. |
+| #42 排行榜 | `…/growthcenter/leaderboard` (MP cy-skeleton list ×3) | `App/GrowthLeaderboardView.swift` | B | **Fixed.** → `CYSkeleton(variant: .row, label: "growth.board.loading")`, new id `growth.board.loading`, clear row. The `:242` name `.lineLimit(1)` ⚠ stays (a11y-dt checks AX5). |
+| #44 物件卡 | `subpackageP3/pages/object-cards` | `App/ObjectCardViews.swift` list loader | B | **Fixed.** → `CYSkeleton(variant: .card, label: "objectCards.loading")`, id `objectCards.loading`, clear row. The detail media busy `ProgressView` (`:322`) stays (inline busy, P10). |
+| #62 通行证商城 | `subpackageMember/market/passes` | `App/PassMarketViews.swift` `case .loading` | B | **Fixed.** → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `passMarket.loading` unchanged, clear row. Other `ProgressView`s in the file are inline busy states (quote, claim, steps) and stay. |
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these four done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 72 (11-29, hourly run): k60-states batch 3 hand-off rows (P42 loading), A half
+
+Merged `origin/ui/combined-r7` (clean). Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row; latest sweep is still build 8b103a0d8 (checked in continue 70). B lane `34d7a1dd4` finished #63 / #65 and marked #66 (B half of batch 2); nothing to mark here. New input: `k60-states-r3.md` batch 3 hands 11 more rows `→ mine` (#84, #88, #89, #91, #95, #96, #97, #98, #99, #100, #101), all P42 page loaders. Split at run start (15:45 rule): **A half = #84, #88, #89, #91, #95, #96; B half = #97 marketing/compliance, #98 about, #99 profile edit, #100 sound settings, #101 legal document** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #84 券码 | `subpackageMember/coupon-qr` | `App/CouponCodeView.swift` `.review` + `.loading` | B | **Fixed.** Both `ProgressView { couponCode.loading }` → `CYSkeleton(variant: .ticket, label: "couponCode.loading")`, id `couponCode.loading` kept, clear row (inside the List section). |
+| #88 通行证详情 | `subpackageMember/market/pass` | `App/PassMarketViews.swift` detail `case .loading` | B | **Fixed.** Full-page spinner → `ScrollView { CYSkeleton(variant: .detail) }`, id `passDetail.loading` kept. Quote busy (`passDetail.quoteLoading`) stays (inline busy, k60 OK). |
+| #89 通行证订单 | `subpackageMember/market/pass-order` | `App/PassMarketViews.swift` order `case .loading` | C | **Fixed.** → `CYSkeleton(variant: .detail)` in its Section, id `passOrder.loading` kept. |
+| #91 卡库 | `subpackageMember/market/library` | `App/PassMembershipViews.swift` library `case .loading` | B | **Fixed.** `CYLoadingState(passLibrary.loading)` → `CYSkeleton(variant: .card, label: "passLibrary.loading")`, new id `passLibrary.loading`, clear row. |
+| #95 参与人信息 | `pages/address/address` | `App/ProfileParticipantsView.swift` list + detail | C | **Fixed.** List first read → `List { CYSkeleton(variant: .row, label: "participant.form.loadingFirst") }` (id `profile.participants.loading` kept); detail first read (`:379`) → `Form { CYSkeleton(variant: .formSection) }`. The refreshing-above-kept-list spinner stays (inline busy). |
+| #96 参与人表单 | `pages/addressinfo/addressinfo` | `App/ParticipantFormView.swift` first read | C | **Fixed.** → `Form { CYSkeleton(variant: .formSection, label: "participant.form.loadingFirst") }`, id `participant.form.loading` kept. Saving / read-back busy rows stay (k60 OK). |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these six done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 73 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `0ed2ae786`); `origin/ui/combined-r7` has nothing new. Brief: no mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row, latest sweep still build 8b103a0d8 (checked in continue 70). `k60-states-r3.md` (tip `a2c07809f`) has no `→ mine` row beyond batch 3; batch 4 is not posted yet. Batch 3 A half (#84, #88, #89, #91, #95, #96) closed in continue 72; B half (#97–#101) belongs to `mp/r3-mine-b` (not done there yet, so not marked here). Other rows that name mine screens (#87 bundle redeem → activity, #92 / #93 roam tools → roam) belong to other lanes.
+
+Compile check on continue 72 (no Swift compiler in the cloud): every new call uses `CYSkeleton(variant:label:)` with a variant that exists (`App/DesignSystem/CYSkeleton.swift:5-13`, `:25`); the new `List { … }` / `Form { … }` wrappers are whole switch-branch bodies, so the `return List` rule doesn't apply.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run (15:45 rule).
+
+## Continue 74 (11-29, hourly run): k60-states batch 4 hand-off rows, A half
+
+Merged `origin/ui/combined-r7` (already up to date). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 4 (`da287f72f`) hands 6 rows `→ mine`: #107, #108, #128, #129, #130, #131. Split at run start (15:45 rule): **A half = #107, #108, #128; B half = #129 orient score, #130 report detail, #131 coupons (player scope)** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #107 隐私保护 | `pages/privacy` | `App/SettingsLegalDocumentView.swift` | C | **Done (B lane)** — closed by the #101 fix in `bb9e0320e` (same loader). |
+| #108 注销账号 | `pages/deregister` | `App/AccountComplianceViews.swift` | C | **Done (B lane)** — closed by the #97 first-status-read fix in `bb9e0320e`; `:942` confirm busy row stays (P10). |
+| #128 投诉 | `subpackageMember/complaint` | `App/ProfileComplaintPreparationView.swift:109` | C | **Fixed.** First read (`isLoading && topics == nil`) → `CYSkeleton(variant: .formSection, label: "profile.complaint.loadingTopics")`, id `profile.complaint.loading` kept, clear row. A re-read above kept topics stays the inline busy `ProgressView` (P10). |
+
+Note for the coordinator: the batch 4 "Still open" list (#41, #42, #44, #62, #63, #65, #84 `:120`, #88, #89, #91, #95, #101) was checked against `ui/combined-r7`, which does not contain `0ed2ae786` / `bb9e0320e` yet; on `mp/r3-mine` + `mp/r3-mine-b` all of them are skeletons. Merging both branches closes them.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 4 done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 75 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `2d1841c71`); `origin/ui/combined-r7` has nothing new (already merged). Brief tip is still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row, latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `da287f72f`) has no `→ mine` row after batch 4; batch 4 B half (#129 orient score, #130 report detail, #131 coupons) belongs to `mp/r3-mine-b` (tip `bb9e0320e`, not done there yet, so not marked here).
+
+Pages without a row: every `pages/member*`, `subpackageMember/*`, `pages/shezhi*`, `gerenziliao`, `address*`, `agreement`, `privacy`, `deregister` spec in `docs/mp-pages/` has a row under its short path (K50 continue 63/64, k60 rows, structure rows 27–75); K50 rows 16–30 belong to the B half.
+
+OWNER GOAL P0/P1 scan of the Me files (`App/Account*`, `Profile*`, `Member*`, `PassM*`, `Settings*`, `Coupon*`, `Invoice*`): no `Text("—" / "?" / TODO / Synthetic)` reaches Release. The two English notices (`ProfileEditFixtureSupport.swift:39`, `ProfileParticipationScheduleFixture.swift:24`) are inside `#if DEBUG` UI-test hosts, pinned by `Tests/AppUITests/Profile*FlowTests.swift`, and not in the mp-mine sweep fixtures, so they stay. The empty `Button(role: .cancel) {}` at `MemberAreaPopupSurfaces.swift:30` and `SettingsPrivacyLocationView.swift:322` are dialog cancel actions (the system dismisses them), so they aren't dead controls.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
+
+## Continue 76 (11-29, hourly run): k60-states batch 5 hand-off rows (friends), A half
+
+Merged `origin/ui/combined-r7` (already up to date). Brief: no new mp-mine coordinator row after 02:15, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. B lane `1c06b2a9e` closed batch 4 B half (#129 orient score, #130 report detail, #131 coupons): **done (B lane)**. New input: `k60-states-r3.md` batch 5 (`29b08899b`) hands 8 rows `→ mine`: #141–#146, #164, #165. Split at run start (15:45 rule): **A half = #141 friends home, #142 friend directory, #143 friend picker, #144 pending removal; B half = #145 friend metadata, #146 progress card, #164 follow list (F11 + catalog keys), #165 ticket pass sheet** (→ `mp/r3-mine-b`).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #141 好友 home | Me → 好友 | `App/NativeFriendHomeView.swift` | B | **Fixed.** First read (no friend / incoming / outgoing rows) → `CYSkeleton(variant: .row, label: "cloud31.loading.friends")`, id `friend.loading` kept, clear row; a re-read above kept rows stays the inline busy spinner (P10). The issue `ContentUnavailableView` gets the one action 重试 / Retry (`action.retry` via the kit `CYStateActionButton(style: .primary)`, large prominent, disabled while busy, id `friend.retry`) → `flow.load()`. (k60 named `cy.state.retry`, which isn't in the catalog; `action.retry` has en + zh-Hans.) |
+| #142 好友目录 | Me → 好友 → 目录 | `App/NativeFriendDirectoryView.swift:56` | B | **Fixed.** First read (`items.isEmpty`) → `CYSkeleton(.row)`, id kept, clear row; re-read and the detail busy (`:309`) stay inline. |
+| #143 选择好友 | picker sheet | `App/NativeFriendPickerView.swift:28` | B | **Fixed.** `busy && visible.isEmpty` → `CYSkeleton(.row, label: "cy.state.loading")`, clear row. |
+| #144 待处理删除 | Me → 好友 → 待处理删除 | `App/NativeFriendRemovalView.swift:33` | C | **Fixed.** First read (no relationship and no target row) → `CYSkeleton(.formSection)`, id `friendRemoval.loading` kept; busy while the target is shown (remove / recover) stays the inline spinner (P10). `:51` 没有待处理 stays (k60 ⚠ accepted: back is the nav back). |
+
+No test or contract check pins these spinners or ids (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `ContentUnavailableView { } actions: { }` is the system init; the new branches are plain `if / else` inside existing `Section` / `Form` bodies; no untyped closures added.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try flagged `state action size` on the new Retry; switched to the kit `CYStateActionButton`), contract ratchet 46 failing / baseline 46 / **new 0**. A half of batch 5 done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 77 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `1f44e6c2a`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip is still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `29b08899b`) has no `→ mine` row after batch 5; batch 5 B half (#145, #146, #164, #165) belongs to `mp/r3-mine-b` (tip `1c06b2a9e`, not done there yet, so not marked here). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
+
+## Continue 78 (11-29, hourly run): k60-states #180 (MPGap member mounts), A half
+
+Merged `origin/ui/combined-r7` (already up to date). Brief tip still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. B lane `a6b5a4dd7` closed batch 5 B half (#145 friend metadata, #146 progress card, #164 follow list, #165 ticket pass sheet): **done (B lane)**. Open input: k60 #180 `App/MPGap/**` → by folder; the `Member/` items are mine: `MemberRound4Views:42`, `OrientScoreGapViews:35` (no-action empties). Split at run start (15:45 rule): **A half = `MemberRound4Views:42`; B half = `OrientScoreGapViews:35`** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #180 (member) 免费探索套票 catalog-only `free-explore?topicId=` | `subpackageMember/free-explore` | `App/MPGap/Member/MemberRound4Views.swift` `FreeExploreCatalogBundleView` | B | **Fixed.** The empty `ContentUnavailableView("bundle.catalog.empty")` now carries its one action 查看主题 (`bundle.catalog.openTopic` via `CYStateActionButton(style: .primary)` → `onOpenTopic`), and the separate bottom "open topic" section shows only when the merchant list has rows, so the empty page has one action, not a stray button under the empty state (P41). No test pins the view or the key. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Compile check: `ContentUnavailableView { label } actions: { }` is the system init; `CYStateActionButton(style:action:label:)` matches `App/DesignSystem/CYStateKit.swift:249`; the added `if !items.isEmpty` wraps an existing `Section` in the `List` body; no untyped closures. A half of #180 (member) done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 79 (11-29, half-hourly run): k60-states batch 6 hand-off rows, A half
+
+Rebased on `origin/mp/r3-mine` (tip `e075852bf`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 6 (`e35082d6f`) hands 7 rows `→ mine` (#188, #196–#199, #208, #209) plus 8 H1 "changed" dead ends. Split at run start (15:45 rule): **A half = #188 friend channel source, #196 3D badge, #197 order center, #198 self growth; B half = #199 weekly points, #208 ticket wallet team, #209 earnings overview** (→ `mp/r3-mine-b`). **H1 (all mine sites) waits:** the fix needs F11 `RouteUnavailableState(identifier:title:)`, which is on `origin/mp/r3-k60-states` but not yet in `origin/ui/combined-r7` (this branch's `App/MemberMissingLinkState.swift` has no `title`); take it after the coordinator merges k60-states. H1 split then: A = `ProfileFollowListView:124`, `SessionObjectCardsView:54`, `ProfileWeeklyPointsSection:126`; B = `SessionWalletCommerceView:149,170`, `TicketWalletTeamView:70,178`.
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #188 好友频道来源 | club channel → members → add friend | `App/NativeFriendChannelSourceEntry.swift` | B | **Fixed.** First read (busy, no member rows) → `CYSkeleton(.row, label: "cy.state.loading")`, clear row; busy above kept rows stays the inline `CYLoadingState` (P10). The plain `Text` rows became states with one action: load failure `d7.channelMembers.loadFailure` → `CYStateLayout(.failure)` + 重试 / Retry (`action.retry` → `source.refresh()`, id `friend.channelSource.retry`); invite expired `d7.friendInvite.expired` → `CYStateLayout(.generic)` + 返回 / Back (`action.back` → `dismiss()`, id `friend.channelSource.back`). The failure state shows only while the source is current, so an expired page shows one state, not two. |
+| #196 3D 徽章 | `subpackageP3/pages/badge-3d` | `App/ObjectBadgeWallParityViews.swift:395` | B | **Fixed.** Full-page `ProgressView("badge3d.loading")` → `CYSkeleton(.detail, label: "badge3d.loading")` top-aligned on the same page background; id `objects.badge3d.loading` kept (pinned by `test_object_badge_3d_preview.py`, passes, and `ObjectBadge3DPreviewTests`, which reads the state model, not the view). |
+| #197 订单中心 | Me → 订单中心 | `App/OrderCenterEntryView.swift:91` | C | **Fixed.** MP `cy-empty kind="loading"` section → `CYSkeleton(.row, label: "cy.state.loading")`, clear row kept. |
+| #198 成长 (Me section) | Me → 成长 | `App/ProfileSelfGrowthSection.swift:40` | B | **Fixed.** `ProgressView("growth.loading")` `minHeight: 88` → `CYSkeleton(.row, label: "growth.loading")` + clear row; id `profile.selfGrowth.loading` kept. |
+
+Compile check: `CYSkeleton(variant:label:)` with existing variants (`App/DesignSystem/CYSkeleton.swift:25`); `CYStateLayout(kind:title:primary:primaryIdentifier:)` matches its memberwise fields (`CYStateKit.swift:126–133`, same call shape as `RouteUnavailableState`); `@Environment(\.dismiss)` added to the private list view; the closures are `() -> Void` with `Task { }` inside. No `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 6 done except H1 (waits for F11 in combined); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 80 (11-29, hourly run): k60 batch 7 #214 + H1 A sites
+
+Merged `origin/mp/r3-mine-b` (`61a733e22`, brings F11 `RouteUnavailableState(title:)`, same text as `origin/mp/r3-k60-states`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip still the 04:50 merge notes: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 7 (`2996c619e`) hands one row `→ mine` (#214). Split at run start (15:45 rule): open rows = H1 A sites (`ProfileFollowListView`, `ProfileWeeklyPointsSection:126`, `SessionObjectCardsView:54`; the B lane closed its H1 sites) and #214 → all in the A half.
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| H1 关注/粉丝 → member | follow list → member profile (pushed) | `App/ProfileFollowListView.swift:135` | B | **Fixed.** `ContentUnavailableView("social.changed")` (no action) → F11 `RouteUnavailableState(identifier: "profile.followList.member.changed", title: Text("social.changed"))`: same words, 返回 / Back on the pushed page. |
+| H1 物件卡 | Me → 物件卡 (pushed) | `App/SessionObjectCardsView.swift:54` | B | **Fixed.** `CYEmptyState("social.changed")` → F11 `RouteUnavailableState(identifier: "profile.objectCards.changed", title: Text("social.changed"))`. |
+| H1 每周积分 `:126` | Me tab section | `App/ProfileWeeklyPointsSection.swift:124` | B | **Accepted, no change.** It is a `Section` inside the Me tab root, not a page: F11 shows no Back on a tab root, and a full-height state inside a List section would break the list. Same reasoning as the B lane's `:111`. |
+| #214 提现到银行卡 | wallet → 提现 review sheet | `App/BankWithdrawalView.swift` | C | **Fixed.** The separate busy `Section { ProgressView("wallet.loading") }` after 准备提现 is gone; the busy state is now `CYBusyLabel(busy:)` inside the 准备提现 and 确认提交 buttons (the button that was tapped shows the spinner, P10). The issue line gets 重试 / Retry (`action.retry` → `prepare()`, id `bankWithdrawal.retry` (not `bank.withdrawal.*`, which the catalog test reads as copy keys)) only while a retry can work (`proof == nil && review != nil && available`, no unresolved outcome); after a submit/reject failure the review is cleared, so the player starts over from the form as before. |
+
+No test pins the removed busy section or these empties (`grep` over `Tests`, `tools`: `bank.withdrawal.issue` / `prepare` ids kept). Compile check: `CYBusyLabel(busy:title:)` matches `App/DesignSystem/CYStates.swift:125`; `RouteUnavailableState(identifier:title:)` memberwise with defaults; the new `canRetryPrepare` is a plain computed `Bool` in the same struct as `prepare()`; the Retry closure is `() -> Void` with `Task { }`. No `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0** (first try flagged `test_catalog_covers_bank_text_in_both_languages`: it reads every `"bank.withdrawal.*"` literal as a catalog key, so the Retry id became `bankWithdrawal.retry`), design consistency PASS. A half of batch 7 + H1 done; #209 still waits for `CYSkeleton(labelText:)` in combined (B half); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 81 (11-29, half-hourly run): no new input, area rows complete
+
+Rebased on `origin/mp/r3-mine` (tip `8db33764a`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `2996c619e`, batch 7) has no new `→ mine` row; every `→ mine` row (#5 … #214) has a result in this receipt or `mp-mine-b-r3.md`. Every `docs/mp-pages/subpackageMember/**` and `pages/member/**` spec has a K50 row in one of the two receipts (the six that matched no path key — `mycanyu`, `mycanyuinfo`, `myinvite`, `order`, `orderinfo`, `tixianjilu` — are redirect shells and have rows under their short names). P0/P1 scan of Me-area files: no empty-action buttons other than alert `.cancel` buttons, no Release-visible placeholder copy. Still waiting: #209 `CYSkeleton(labelText:)` (B half, needs k60-states merged into combined); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
+
+## Continue 82 (11-29, hourly run): k60-states batch 8 hand-off rows, A half
+
+Merged `origin/ui/combined-r7` (`452279df3`, already up to date). Brief tip still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 8 (`04d24f0fd`) hands 7 rows `→ mine`: #247, #248, #249, #250, #252, #264, #267. Split at run start (15:45 rule): **A half = #247 coop invite sheet, #248 six attributes, #249 identity card, #250 score appeal detail; B half = #252 blacklist, #264 guide templates, #267 withdrawal support** (→ `mp/r3-mine-b`).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #247 合作邀请 topic pick | Me popup → coop invite sheet | `App/MemberAreaPopupSurfaces.swift:701` | C | **Fixed.** Spinner section → `CYSkeleton(.row, label: "cy.state.loading")`, clear row. The empty `ContentUnavailableView` stays (k60 ✓: choosing nothing closes the sheet). |
+| #248 城瘾六维 | Me section | `App/MemberAttributesSection.swift:37` | B | **Fixed.** First read (no attributes) → `CYSkeleton(.row)`, clear row; when the read finished with no attributes and no issue, one secondary line 六维暂未生成 / No attributes yet (same inline `copy(zh, en)` pattern as the section). The issue line + 刷新六维 stay (k60 ⚠ accepted: the refresh button is the retry). |
+| #249 我的 identity card | Me header | `App/MemberHomeHeader.swift:248` | B | **Fixed.** Identity spinner → `CYSkeleton(.row, labelText: Text("member.card.loading", tableName: "MemberProfile"))`; id `member.card.loading` kept (`MemberHomePageReadyTests` reads the copy key from the model, not the view). |
+| #250 积分申诉详情 | 积分申诉 → detail (pushed) | `App/MemberScoreAppealDetailView.swift:47` | C | **Fixed.** The failure `Label` → kit `CYInlineError(text:retryTitle:retryIdentifier:)` with 重试 / Retry (`action.retry`, id `score.detail.retry`) → `load(readIntent())`, the same read as pull-to-refresh. |
+
+Compile check: `CYSkeleton(variant:label:)` / `(variant:labelText:)` match `App/DesignSystem/CYSkeleton.swift:25,33`; `CYInlineError(text:retryTitle:retryText:retryIdentifier:onRetry:)` matches `CYSharedStates.swift:146` (trailing `() -> Void`); the new `else if` is inside the existing `Section` body. No untyped closures, no `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 8 done; still waiting: #209 (B half); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 83 (11-29, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `e4a4f5766`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8 (its mp-mine findings, incl. the 02:15 ticket date, are fixed above). `k60-states-r3.md` tip still `04d24f0fd` (batch 8): the A half (#247–#250) is done; #252, #264, #267 are the B half (`mp-mine-b`, tip `1ef1b9752`). Still waiting: #209 (B half); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change, gates not re-run. **Half done.**

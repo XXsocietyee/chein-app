@@ -164,6 +164,7 @@ import Combine
                 if integer { Text("creator.integer").font(.footnote).foregroundStyle(.secondary) }
                 if family == .hiddenObject && ["x", "y"].contains(field.id) {
                     Slider(value: Binding(get: { current.number ?? 0.5 }, set: { write(.number($0)) }), in: 0...1)
+                        .accessibilityLabel(Text(LocalizedStringKey(field.labelKey)))
                 }
             }
         case .choice(let choices):

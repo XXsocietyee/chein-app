@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original answer recovery"
+            "value": "Your last answer"
           }
         },
         "zh-Hans": {
@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request completed"
+            "value": "Answer accepted"
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request was declined"
+            "value": "Answer not accepted"
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original receipt"
+            "value": "Checking your last answer…"
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is preserved. Receipt access for its original run is required."
+            "value": "Your answer is saved. We can’t check it for this round yet."
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original outcome is still unknown. Check its receipt without resubmitting."
+            "value": "We couldn’t confirm your answer yet. Check again; it won’t be sent twice."
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Secure storage is unavailable. The original request will not be replaced."
+            "value": "Your answer can’t be checked on this device right now. It won’t be sent again."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original receipt acknowledged"
+            "value": "Answer checked"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request recovery is unavailable"
+            "value": "Answer check isn’t available right now"
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original receipt"
+            "value": "Check answer"
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acknowledge receipt"
+            "value": "Done"
           }
         },
         "zh-Hans": {

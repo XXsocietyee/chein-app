@@ -38,13 +38,8 @@ struct QuickPublishSimplePageStatus: View {
     var body: some View {
         switch owner.phase {
         case .loading:
-            HStack(spacing: CYSpacing.sm) {
-                ProgressView()
-                    .accessibilityIdentifier("publishModes.quick.loading")
-                Text("wp06.publish.loading", tableName: table)
-                    .cyText(.meta)
-                    .foregroundStyle(palette.textSecondary)
-            }
+            CYSkeleton(variant: .formSection, labelText: Text("wp06.publish.loading", tableName: table))
+                .accessibilityIdentifier("publishModes.quick.loading")
         case .error:
             Label {
                 Text("wp06.publish.error", tableName: table)

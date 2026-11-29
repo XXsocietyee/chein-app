@@ -401,7 +401,7 @@ public struct ClubChannelMessagingView: View {
                             .foregroundStyle(.secondary)
                         Text(channel.name)
                             .font(.headline)
-                            .cyWrapText(alignment: .center)
+                            .lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)
                     }
                     if channel.isReadOnlyAnnouncement {
                         Text(copy("公告 · 只读", "Announcement · read only"))
@@ -416,6 +416,10 @@ public struct ClubChannelMessagingView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
+                // a11y-dt r3 run 77: the navigation bar has a fixed height, so a wrapping AX5 headline spilled over the
+                // transcript. Cap it like the system inline title; long-press shows the Large Content Viewer.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .accessibilityShowsLargeContentViewer()
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
             }
@@ -909,6 +913,9 @@ private struct ChannelBurstGroupCard: View {
                         .foregroundStyle(.secondary)
                     VStack { Divider() }
                 }
+                // a11y-dt r3 run 77: the date divider is a heading, so the VoiceOver headings rotor jumps by day.
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.vertical, 4)
             }
 
@@ -1213,7 +1220,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                     _ = await coordinator.banMember(
                                                         target: member,
                                                         reasonCode: "HARASSMENT",
-                                                        reasonText: "Banned by club administrator for violating channel safety rules",
+                                                        reasonText: ChannelBanReasonCopy.defaultSentence(locale: locale),
                                                         activeChannelID: activeChannelID,
                                                         locale: locale
                                                     )
@@ -1237,7 +1244,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 .font(.caption)
                                                 .foregroundStyle(CYColor.dangerText)
                                         }
-                                        Text(verbatim: "\(ban.reasonCode): \(ban.reasonText)")
+                                        Text(verbatim: ChannelBanReasonCopy.line(code: ban.reasonCode, text: ban.reasonText, locale: locale))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -1321,10 +1328,8 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         Group {
             switch phase {
             case .idle, .loading, .empty:
-                ProgressView {
-                    Text(copy("正在加载俱乐部频道…", "Loading club channels…"))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "clubChannels.loading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):
