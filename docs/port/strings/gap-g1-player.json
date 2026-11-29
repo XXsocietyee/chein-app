@@ -369,11 +369,11 @@
   },
   "orientScore.board.mineSection": {
     "zh-Hans": "本人名次",
-    "en": "My Rank"
+    "en": "My rank"
   },
   "orientScore.board.allSection": {
     "zh-Hans": "全部成绩",
-    "en": "All Ranks"
+    "en": "All scores"
   },
   "orientScore.appeal.singleEntry": {
     "zh-Hans": "申诉这一条计分",

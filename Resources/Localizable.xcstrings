@@ -162987,7 +162987,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All Ranks"
+            "value": "All scores"
           }
         },
         "zh-Hans": {
@@ -163021,7 +163021,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "My Rank"
+            "value": "My rank"
           }
         },
         "zh-Hans": {

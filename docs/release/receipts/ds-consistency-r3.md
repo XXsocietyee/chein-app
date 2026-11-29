@@ -2931,3 +2931,28 @@ re-port does not revert them. No test or gate pins these values (only Swift `// 
 - Next word scan: section header case (`*.section*` / `*.header*` keys) with the same scanner.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 78 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 77 Not done word scan (section header case).
+
+### Section headers → sentence case (2 catalogs + 1 fragment)
+
+Scan of every en `*section*` / `*header*` key with 2–5 words (merchant keys skipped): 124 keys, 118 already sentence
+case. The rest, plus the Title Case siblings on the same screen, move to sentence case. zh copy unchanged.
+
+| Where · level | Before | Now |
+|---|---|---|
+| `mapPublicLayers.storyNode.narrativeSection` / `parentSection` / `templateSection` (`MapPublicStoryNodeDetailView`) · B | Node Narrative / Parent Theme & Chapter / Node Template | Node narrative / Parent theme & chapter / Node template |
+| same screen: `merchantsSection`, `openParentTheme`, `unavailable` · B | Associated Shops / Open Parent Theme Detail / Story Node Unavailable | Associated shops / Open parent theme / Story node unavailable |
+| `orientScore.board.allSection` / `mineSection` (`OrientScoreGapViews`; Localizable + `docs/port/strings/gap-g1-player.json`) · B | All Ranks / My Rank | All scores (zh 全部成绩) / My rank |
+
+No test, gate or tool pins these values (grep of `Tests/`, `tools/`, `docs/port`).
+
+### Checked, left as is
+- `aiCreation.section` "Start with AI": already sentence case (AI is an acronym).
+
+### Not done (next run)
+- Next word scan: `ContentUnavailableView` / error titles (`*unavailable*`, `*errorTitle*`, `*emptyTitle*`) case.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
