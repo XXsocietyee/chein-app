@@ -50,9 +50,10 @@ import UIKit
                             .accessibilityIdentifier("club.postImages.open.\(post.id).\(index)")
                             .accessibilityFocused($focusedImage, equals: index)
                         case .failure:
-                            VStack {
-                                Label("media.destination.failed", systemImage: "photo.badge.exclamationmark")
-                                Button { retries[index, default: 0] += 1 } label: { Text("action.retry").frame(minHeight: 44).contentShape(Rectangle()) }
+                            CYSectionFailure {
+                                Text("media.destination.failed")
+                            } actions: {
+                                Button("action.retry") { retries[index, default: 0] += 1 }
                                     .accessibilityIdentifier("club.postImages.retry.\(post.id).\(index)")
                             }
                         case .empty:
@@ -109,9 +110,10 @@ import UIKit
                 .accessibilityIdentifier("club.postImages.open.\(postID).\(index)")
                 .accessibilityFocused(focused, equals: index)
             } else if failed {
-                VStack {
-                    Label("media.destination.failed", systemImage: "photo.badge.exclamationmark")
-                    Button(action: retryLoad) { Text("action.retry").frame(minHeight: 44).contentShape(Rectangle()) }
+                CYSectionFailure {
+                    Text("media.destination.failed")
+                } actions: {
+                    Button("action.retry", action: retryLoad)
                         .accessibilityIdentifier("club.postImages.retry.\(postID).\(index)")
                 }
             } else {
@@ -164,11 +166,13 @@ import UIKit
                                             switch phase {
                                             case .success(let image): ClubPostZoomableImage(image: image)
                                             case .failure:
-                                                VStack {
+                                                ContentUnavailableView {
                                                     Label("media.destination.failed", systemImage: "photo.badge.exclamationmark")
-                                                    Button { retries[position, default: 0] += 1 } label: { Text("action.retry").frame(minHeight: 44).contentShape(Rectangle()) }
+                                                } actions: { CYStateActions {
+                                                    Button("action.retry") { retries[position, default: 0] += 1 }
+                                                        .buttonStyle(.bordered)
                                                         .accessibilityIdentifier("club.postImages.previewRetry.\(position)")
-                                                }
+                                                } }
                                             case .empty:
                                                 if URL(string: raw) == nil { Label("media.destination.failed", systemImage: "photo.badge.exclamationmark") }
                                                 else { ProgressView("square.imageLoading") }

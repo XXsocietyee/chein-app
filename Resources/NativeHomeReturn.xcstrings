@@ -508,7 +508,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取…"
+            "value": "加载中…"
           }
         }
       }
