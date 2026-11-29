@@ -2045,6 +2045,7 @@ struct PlayReviewRefusalRow: View {
 }
 struct PlayExperienceIssueView: View {
     let issue: PlayExperienceError
+    @Environment(\.rootSignIn) private var rootSignIn
     static func showsReference(_ issue: PlayExperienceError) -> Bool {
         switch issue {
         case .unknownResult, .malformed, .rejected: return true
@@ -2056,6 +2057,14 @@ struct PlayExperienceIssueView: View {
             if case .rejected(let code, let message) = issue {
                 Label("playx.rejected", systemImage: "exclamationmark.circle").cyText(.cardTitle)
                 Text(verbatim: message ?? String(code)).fixedSize(horizontal: false, vertical: true)
+            } else if issue == .unauthorized {
+                // k60-states F19: an expired session is not a refresh problem; it needs the 登录 action, not a dead end.
+                Text("playx.signInRequired").fixedSize(horizontal: false, vertical: true)
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { rootSignIn() }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("playx.issue.signIn")
+                }
             } else { Text(LocalizedStringKey(issue == .disabled ? "playx.disabled" : issue == .staleSession ? "playx.session.changed" : issue == .unsupported ? "playx.unsupported" : "playx.error")) }
             // OWN-OPT-072: unknown result or server error carries the server request reference for support.
             if Self.showsReference(issue), let row = RequestReferenceRow(pathFragment: "/api/play/") { row }
