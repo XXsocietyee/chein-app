@@ -104,8 +104,10 @@ struct PassMembershipView: View {
         Group {
             switch phase {
             case .loading:
-                CYLoadingState(messageIdentifier: "membership.loading")
-                    .frame(maxHeight: .infinity)
+                CYSkeleton(variant: .card, label: "cy.state.loading")
+                    .accessibilityIdentifier("membership.loading")
+                    .padding(.horizontal, CYSpacing.lg)
+                    .frame(maxHeight: .infinity, alignment: .top)
             case .failed:
                 ContentUnavailableView {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")

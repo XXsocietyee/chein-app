@@ -127,8 +127,9 @@ private struct MemberScorePlayLayer: Hashable, Identifiable {
     }
 
     private var listSkeleton: some View {
-        ProgressView { Text("score.mine.loading", tableName: "MemberScoreAppealList") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .accessibilityIdentifier("score.mine.loading")
+            .listRowBackground(Color.clear)
     }
 
     private func emptyState(_ key: String) -> some View {
