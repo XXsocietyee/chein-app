@@ -14,7 +14,7 @@ import QuestifyCore
     let weather: AIShowcaseWeather?
     let suggestion: AIShowcaseSuggestionText
     let nearbyNPC: AIShowcaseNPC?
-    let onStartGuide: () -> Void
+    let onStartGuide: (() -> Void)?
     let onChatWithNPC: ((AIShowcaseNPC) -> Void)?
     let creationDestination: () -> AnyView
 
@@ -85,10 +85,17 @@ enum AIShowcaseSuggestionText: Equatable {
 @MainActor private struct HomeAIShowcaseExample: View {
     let weather: AIShowcaseWeather?
     let suggestion: AIShowcaseSuggestionText
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var factsLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            HStack(spacing: CYSpacing.sm) {
+            factsLayout {
                 Label {
                     Text("aiShowcase.today")
                 } icon: {
@@ -149,17 +156,19 @@ enum AIShowcaseSuggestionText: Equatable {
                 Text(verbatim: npc.line)
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
+                if let onChat {
+                    Button {
+                        onChat(npc)
+                    } label: {
+                        Text("aiShowcase.chatWith \(npc.name)")
+                            .multilineTextAlignment(.leading)
+                    }
+                    .buttonStyle(.bordered)
+                    .padding(.top, CYSpacing.xs)
+                    .accessibilityIdentifier("homeAIShowcase.chatNPC")
+                }
             }
             Spacer(minLength: 0)
-            if let onChat {
-                Button {
-                    onChat(npc)
-                } label: {
-                    Text("aiShowcase.chatWith \(npc.name)")
-                }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("homeAIShowcase.chatNPC")
-            }
         }
         .accessibilityElement(children: .contain)
     }
@@ -167,7 +176,7 @@ enum AIShowcaseSuggestionText: Equatable {
 
 /// One prominent action (start the guide) and one secondary entry to AI creation.
 @MainActor private struct HomeAIShowcaseActions: View {
-    let onStartGuide: () -> Void
+    let onStartGuide: (() -> Void)?
     let creationDestination: () -> AnyView
 
     var body: some View {
@@ -178,14 +187,16 @@ enum AIShowcaseSuggestionText: Equatable {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button(action: onStartGuide) {
-            Label("aiShowcase.startGuide", systemImage: "figure.walk.motion")
-                .frame(maxWidth: .infinity)
+        if let onStartGuide {
+            Button(action: onStartGuide) {
+                Label("aiShowcase.startGuide", systemImage: "figure.walk.motion")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityHint(Text("aiShowcase.startGuide.hint"))
+            .accessibilityIdentifier("homeAIShowcase.startGuide")
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-        .accessibilityHint(Text("aiShowcase.startGuide.hint"))
-        .accessibilityIdentifier("homeAIShowcase.startGuide")
         NavigationLink {
             creationDestination()
         } label: {
@@ -215,7 +226,7 @@ enum AIShowcaseSuggestionText: Equatable {
             weather: weather,
             suggestion: Self.suggestion(link: link, weather: weather, dayOfYear: dayOfYear),
             nearbyNPC: link?.nearbyNPC,
-            onStartGuide: startGuide,
+            onStartGuide: Self.guideAvailable(link: link, canSwitchTab: rootTabSwitch.isAvailable) ? startGuide : nil,
             onChatWithNPC: Self.chatAction(link),
             creationDestination: creationDestination
         )
@@ -235,6 +246,13 @@ enum AIShowcaseSuggestionText: Equatable {
             // ai-npc-guide branch installs its own launcher.
             rootTabSwitch(.roam)
         }
+    }
+
+    /// 开始 guide has a target only when the guide branch can start it or the 漫游 tab can be selected; with neither
+    /// (a host without the root tab bar) the button would do nothing, so it is not drawn.
+    static func guideAvailable(link: (any AIExperienceLinking)?, canSwitchTab: Bool) -> Bool {
+        if let link, link.canStartGuide { return true }
+        return canSwitchTab
     }
 
     private func creationDestination() -> AnyView {

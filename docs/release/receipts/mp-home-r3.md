@@ -775,7 +775,18 @@ On `origin/mp/r3-home` (continue 71; already contains `origin/ui/combined-r7`). 
 |---|---|---|
 | `pages/index/index` `onPullDownRefresh` (rails keep their cards, `正在更新…`) → `App/HomeFeedModel.swift` `reload` | Pull to refresh called `invalidate()`: every rail and the stream emptied, the page flashed back to skeletons and the scroll position jumped; the per-rail 正在更新… line (which needs loaded items) could never show. | **Fixed** — `reload` keeps the loaded rails and first page on screen, re-reads the three rails and page 1 under a new generation, and replaces each in place when it lands (`refreshFirstPage` builds a fresh `HomeFeedPagination`). A changed query still starts from an empty stream; a stale viewer still returns without a request (`testNewViewerReloadClearsLoadedRowsBeforeNewResponse`). Scroll pagination waits for the refresh of the same page generation. New test `HomeFeedReturnModelTests.testPullToRefreshKeepsLoadedContentUntilFreshPageLands`. |
 
+## Round 3 continue (73) — 首页 AI card: dead button and AX clipping (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 72). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8. The `fix/1128c-ai-showcase` branch has not moved since 11-28 13:24, so the Home card is edited here. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` 编辑精选 head (AI card, owner 11-28 12:25) → `App/HomeAIShowcaseCard.swift` `SessionHomeAIShowcase` | 开始 guide did nothing when the guide branch could not start and no root tab bar was installed (dead button). | **Fixed** — the button is drawn only when `guideAvailable(link:canSwitchTab:)` is true; 用 AI 创作 stays. |
+| same, today row (今日 · weather · °C) | One `HStack` of three labels; at AX sizes it clipped. | **Fixed** — `AnyLayout` stacks it vertically at accessibility sizes (same pattern as `ParticipationParityViews`). |
+| same, nearby NPC row | 和 {name} 聊聊 sat trailing beside the text and squeezed the name/line in en and at AX sizes. | **Fixed** — the bordered button sits under the NPC line, leading aligned. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
 - Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
 - Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
