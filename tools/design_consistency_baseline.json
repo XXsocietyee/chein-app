@@ -9,6 +9,9 @@
     "App/AssetPointsAndOrderCancellationSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
+    "App/ChannelRedeemSheet.swift": {
+      "page spinner": "P10 command status, not a page loader: the redeem command after the user taps submit; the form stays on screen"
+    },
     "App/CityKit/CityDeedCard.swift": {
       "shrink words": "City board game art (level A): the deed card's photo-slot title is drawn inside a fixed-size game card cover"
     },
@@ -215,6 +218,9 @@
     "App/NearbyTeamMapViews.swift": {
       "raw segmented": "Toolbar control (地图 / 列表, two short titles) sized with .fixedSize() in the navigation bar; the adaptive ViewThatFits/menu swap is for in-content pickers."
     },
+    "App/OwnMediaApprovedLinkCopyButton.swift": {
+      "page spinner": "P10 action status, not a page loader: the approved-link fetch after the user taps Copy, shown under the button"
+    },
     "App/ParticipantManagementDetailView.swift": {
       "refresh no pull": "常用参与人 detail: refresh is disabled while a delete awaits confirmation / runs; a pull gesture cannot carry that guard; MP page has no onPullDownRefresh"
     },
@@ -236,6 +242,9 @@
     "App/PlayNativeDeviceProvider.swift": {
       "raw colour": "camera filter rendering (night vision scanlines / pet POV frame) drawn into a photo"
     },
+    "App/PlayerGapViews.swift": {
+      "page spinner": "P10 command status, not a page loader: the 报名 SIGNUP command is running in place of the button (MP official-detail keeps 报名 busy)"
+    },
     "App/ProductionCanaryRolloutAndPhasedReleaseSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
@@ -253,6 +262,9 @@
     },
     "App/ProjectEditOverviewKit.swift": {
       "hidden nav": "full-bleed 地图 page: transparent bar over the map, system back and inline title kept"
+    },
+    "App/PublishingModesViews.swift": {
+      "page spinner": "P10 search status, not a page loader: the place-search query runs over the map and kept results in the picker sheet"
     },
     "App/PushNotificationAndLiveActivitySectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
@@ -327,9 +339,6 @@
     }
   },
   "baseline": {
-    "App/AccountCollectionFavoritesView.swift": {
-      "manual paging": 2
-    },
     "App/ActivityBrowserView.swift": {
       "manual paging": 1
     },
@@ -337,9 +346,6 @@
       "page spinner": 1
     },
     "App/BundleRenewalIntentView.swift": {
-      "page spinner": 1
-    },
-    "App/ChannelRedeemSheet.swift": {
       "page spinner": 1
     },
     "App/CloseW5dPageState.swift": {
@@ -360,22 +366,10 @@
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
     },
-    "App/NativeChannelAttachmentPreviewEntry.swift": {
-      "page spinner": 1
-    },
     "App/NativeChannelManagementPermissionsView.swift": {
       "page spinner": 1
     },
-    "App/OwnMediaApprovedLinkCopyButton.swift": {
-      "page spinner": 1
-    },
     "App/ParticipantFormView.swift": {
-      "page spinner": 1
-    },
-    "App/PlayerGapViews.swift": {
-      "page spinner": 1
-    },
-    "App/PlayerParityBViews.swift": {
       "page spinner": 1
     },
     "App/ProfileEditView.swift": {
@@ -383,9 +377,6 @@
     },
     "App/ProjectStoryTemplateView.swift": {
       "manual paging": 1
-    },
-    "App/PublishingModesViews.swift": {
-      "page spinner": 1
     },
     "App/RoamCreatedStampView.swift": {
       "manual paging": 1
