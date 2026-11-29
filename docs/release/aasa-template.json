@@ -23,6 +23,20 @@
             "comment": "NativeNavigationContract. code, or the retired teamId form."
           },
           {
+            "/": "/pages/index/index",
+            "?": {
+              "inviter": "?*"
+            },
+            "comment": "mp-nav r3 (15). MP invite card (cy/profile index.js:2413, myinvite.js:25) and the app's own MemberInviteShareLink. NativeNavigationContract.homeReferral keeps the inviter and lands on the Home tab. The bare tab root stays unclaimed (site home)."
+          },
+          {
+            "/": "/pages/index/index",
+            "?": {
+              "scene": "?*"
+            },
+            "comment": "mp-nav r3 (15). MP home QR scene (tp./ac./sh./tm./th. forms, InboundLinkCatalogPages). Same reader as /door."
+          },
+          {
             "/": "/badge",
             "comment": "NativeNavigationContract. Optional name, sub, img, style, rarity."
           },
