@@ -1013,6 +1013,14 @@ On `origin/mp/r3-home` (continue 101) with `origin/ui/combined-r7` merged (confl
 |---|---|---|
 | `pages/searchmap/index` → 路线预览 (`App/SearchRoutePreviewView.swift`; reached from searchmap node / city node / public-layer store) | The footnote "Live route planning, location tracking and external navigation aren't available right now" showed on every route preview, also under the 步行导航 button and the open-in-Maps button it contradicts (OWNER GOAL P1: copy that says a working feature is missing). Header 已提供的道路路线预览 / "Provided road-route preview" read as engineering copy. | **Fixed** — the note shows only when the page offers neither live walking nor a map-app hand-off (`SearchRoutePreviewView.offersNavigation`, id `searchMap.route.previewOnly`), reworded 仅预览路线，不含实时导航 / "Route preview only, without live navigation."; header 路线详情 / "Route details" (catalog + `docs/search-map-localizations.json`). `walking.previewUnavailable` kept (pinned by `SearchMapFlowTests`). Test `SearchRoutePreviewNoteTests`. Level B. |
 
+## Round 3 continue (103) — 首页 hero carousel: top-aligned slides, swipe restarts autoplay
+
+On `origin/mp/r3-home` (continue 102) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00, k60 Core tests); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed (#452, #566 latest). Not done rows are all simulator / device passes.
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/index/index` `sec-hero` swiper (`autoplay interval="5500"`) → `App/HomeSearchTabParityViews.swift` `heroBanner` | (1) At large Dynamic Type a slide whose title wraps into the stacked layout is taller than the others; the `LazyHStack` centred the shorter slides vertically, so their tops jumped while paging. (2) The autoplay task was keyed only on the banner count, so after a manual swipe the timer could advance the page a moment later (the MP swiper restarts its interval after a touch). | **Fixed** — `LazyHStack(alignment: .top)`; autoplay `.task` keyed on count + current slide, so every page change (manual or auto) restarts the 5.5 s wait. Reduce Motion / VoiceOver pause unchanged; ids unchanged. Level B. Needs a simulator pass at AX5 (en). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 102): searchmap node → 路线预览 with walking available shows no preview-only note; the offline fixture shows 仅预览路线，不含实时导航 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 100): information detail unknown state shows 返回 and pops (en + zh-Hans).
