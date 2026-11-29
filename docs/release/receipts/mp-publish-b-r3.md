@@ -132,6 +132,14 @@ B half of batch 11 done.
 
 B half of batch 13 done (419, 417, 410).
 
+## k60-states batch 14 `→ publish`, B half (11-29 ~19:40 UTC, same run; merged `origin/mp/r3-publish` ac2b5c394, clean; A receipt has no batch 14 row yet; 9 rows #436 #437 #453 #454 #455 #456 #466 #467 #468 split by the floor rule of batches 5 / 8 / 13: **A = 436, 437, 453, 454; B = 455, 456, 466, 467, 468**; taken bottom-up)
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states batch 14 row 468 · 属性作者项目 host + condition editor | `NativeAttributeAuthorProjectHost` (`App/NativeAttributeAuthorProjectHost.swift:300`), `NativeAttributeAuthorConditionEditor` (`App/NativeAttributeAuthorConditionEditor.swift:54`) | **Fixed (P42 + P10).** Both first reads were a bare `ProgressView()` with no words; now `CYSkeleton(variant: .formSection, label: "cy.state.loading")` (ids `nativeAttribute.host.loading` / `nativeAttribute.condition.loading`). Not inside a List, so no row background needed. Load / retry unchanged. | C | No MP page (app-side story editor). Gates below. |
+| k60-states batch 14 row 467 · 主题参与剧情 host | `TopicStoryParticipationScreen` (`App/TopicStoryParticipationHost.swift:58`) | **Fixed (P42).** The page loader was `CYLoadingState().frame(minHeight: 120)` (a spinner); now `CYSkeleton(variant: .detail, label: "cy.state.loading")` with the page gutters the loaded content uses (id `story.participation.loading`). | B | MP `pages/topic` 参与剧情 entry; loaded content unchanged. Gates below. |
+| k60-states batch 14 row 466 · 地点待办 place line | `TopicLocationTodoRow` (`App/TopicLocationTodosSection.swift:156`) | **Fixed (AX truncation).** The mapped place / address was `lineLimit(1)`, so long addresses cut off at large Dynamic Type; it now wraps (`fixedSize(horizontal: false, vertical: true)`). The `W8Text.t` inline copy is left for the catalog pass (not this row). | C | MP b4-u02-03 row = name + current address + status, unchanged. Gates below. |
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
