@@ -149624,7 +149624,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询范围"
+            "value": "搜索半径"
           }
         }
       }
@@ -151829,13 +151829,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search loaded questions and replies"
+            "value": "Search questions and replies"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "检索已读取的问题和回复"
+            "value": "搜索问题和回复"
           }
         }
       }
@@ -320949,7 +320949,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在搜索地图中查找"
+            "value": "在地图上搜索"
           }
         }
       }
@@ -329041,7 +329041,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索失败,请重试"
+            "value": "搜索失败，请重试"
           }
         }
       }
