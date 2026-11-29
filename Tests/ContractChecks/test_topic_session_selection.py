@@ -85,7 +85,7 @@ class TopicSessionSelectionChecks(unittest.TestCase):
             self.assertEqual(set(entry['localizations']), {'en', 'zh-Hans'}, key)
         self.assertIn('Register now', strings['topic.sessionSelection.enroll']['localizations']['en']['stringUnit']['value'])
         self.assertIn('立即报名', strings['topic.sessionSelection.enroll']['localizations']['zh-Hans']['stringUnit']['value'])
-        self.assertIn('ticket-to-activity', strings['topic.sessionSelection.ticketDependency']['localizations']['en']['stringUnit']['value'])
+        self.assertIn('for reference', strings['topic.sessionSelection.ticketDependency']['localizations']['en']['stringUnit']['value'])
 
     def test_authored_core_tests_cover_required_guards(self):
         unit = (ROOT / 'Tests/CoreTests/TopicSessionSelectionTests.swift').read_text()
