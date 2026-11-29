@@ -112,6 +112,41 @@ Slice notes:
 - Invoice is not a money write (no amount, tax or payment is sent; amounts are server-owned). Writes still run only behind `mutationsEnabled` / `originalReceiptsEnabled` / `commandReceiptsEnabled`, which the tests open explicitly. One test checks that nothing is sent while they are closed.
 - `api/onboarding/submit` was left for a later slice: it needs an `OperationEndpointApproval` plus a `RuntimeDependencyContext` harness.
 
+## Slice 4 (11-29, run 4): game session, orient scoring/task/team/safety
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/game/session/view` | GET `activityId, perspective` (CLUB and PLAYER) | `K60GameSessionContractTests.testDirectorViewIsGetWithActivityAndClubPerspectiveAndDecodesProjection`, `testTeamBackpackViewIsGetWithActivityAndPlayerPerspectiveAndDecodesSnapshot` | pinned |
+| `/api/game/session/command` | POST JSON `activityId, nodeId, expectedRevision, requestId, action, payload` (+ `authorityEpoch` for team items) | `K60GameSessionContractTests.testDirectorCommandIsPostJSONWithExactBodyAndDecodesReceipt`, `testTeamItemCommandIsPostJSONWithAuthorityEpochAndDecodesReceipt` | pinned (`.directorCommands` / `.playerCommands`) |
+| `/api/game/session/receipt` | GET `activityId, requestId` | `K60GameSessionContractTests.testDirectorReceiptIsGetWithActivityAndRequestIDAndDecodesOutcome` | pinned |
+| `/api/game/session/recap/export` | GET `activityId` | `K60GameSessionContractTests.testRecapExportIsGetWithActivityAndDecodesNormalizedRecap` | pinned |
+| `/api/game/session/shared/preview` | POST JSON `activityId, action, payload` | `K60GameSessionContractTests.testSharedPreviewIsPostJSONWithActivityActionPayloadAndDecodesPreview` | pinned (never a write) |
+| `/api/game/session/shared/control` | GET `activityId` | `K60GameSessionContractTests.testSharedControlIsGetWithActivityAndDecodesControlSummary`, `testPlanFallbackStatusReadsSharedControlWithActivityAndDecodesEligibility` | pinned |
+| `/api/game/session/shared/export` | GET `activityId` | `K60GameSessionContractTests.testSharedExportIsGetWithActivityAndDecodesExportSummary` | pinned |
+| `/api/game/session/shared/export/anchor` | POST JSON `activityId` | `K60GameSessionContractTests.testSharedExportAnchorIsPostJSONWithActivityOnlyAndDecodesAnchor` | pinned |
+| `/api/game/session/` | prefix (`PlayExperienceService` "view" read) | `K60GameSessionContractTests.testSharedPlanRequestBuildsGameSessionPrefixViewWithActivityAndPlayerPerspective` | pinned (prefix) |
+| `/api/orient/safety/check` | POST JSON `topicId` (int); session variant `topicId, activityId` (strings) | `K60OrientTaskContractTests.testSafetyCheckGapIsPostJSONTopicIDAndDecodesAllowed`, `testSafetyCheckSessionIsPostJSONTopicActivityAndDecodesBlockers` | pinned |
+| `/api/orient/scoring/appeal` | POST form `sessionId, entryId, nodeId, reason, idempotencyKey`; gap variant POST JSON `sessionId, nodeId, entryId, reason` | `K60OrientScoringContractTests.testAppealIsPostFormWithSessionEntryNodeReasonKeyAndDecodesRecord`, `testMemberGapAppealIsPostJSONWithSessionNodeEntryReason` | pinned (two shapes, see notes) |
+| `/api/orient/scoring/dispute` | POST form `sessionId, reason, idempotencyKey` | `K60OrientScoringContractTests.testDisputeIsPostFormWithSessionReasonKeyAndDecodesRecord` | pinned |
+| `/api/orient/scoring/receipt` | GET `kind, sessionId, idempotencyKey` | `K60OrientScoringContractTests.testReviewReceiptIsGetWithKindSessionKeyAndDecodesWrappedRecord`, `testSettlementWriterRecoverReadsSettleReceiptAfterSessionView` | pinned |
+| `/api/orient/scoring/session/{}/sync` | POST form `sessionId, idempotencyKey` | `K60OrientScoringContractTests.testSyncIsPostFormWithSessionKeyAndDecodesSyncReceipt`, `testSettlementWriterSyncSendsItsLockedKeyAndConfirms` | pinned (`contract: .currentC6`) |
+| `/api/orient/scoring/session/{}/settle` | POST form `sessionId, idempotencyKey` | `K60OrientScoringContractTests.testSettleIsPostFormWithSessionKeyAndDecodesSettlement`, `testSettlementWriterSettleConfirmsOnMatchingSession` | pinned (points/XP only, no money) |
+| `/api/orient/scoring/session/{}/recovery` | POST form `kind` only | `K60OrientScoringContractTests.testRecoveryIsPostFormWithKindOnlyAndDecodesReviewRow`, `testSettlementWriterManualReviewSendsKindForUnkeyedRow` | pinned |
+| `/api/orient/scoring/session/{}/leaderboard` | GET (no query) | `K60OrientScoringContractTests.testLeaderboardIsGetBySessionAndDecodesRowsAndMe` | pinned |
+| `/api/orient/task/alternative` | POST JSON `topicId, taskId, alternativeTaskType, promptText, enabled, answer` | `K60OrientTaskContractTests.testAlternativeEditorSaveIsPostJSONWithTopicTaskTypePromptEnabledAnswer` | pinned |
+| `/api/orient/task/alternative/receipt` | GET `topicId, activityId, taskId, playInstanceId, idempotencyKey` | `K60OrientTaskContractTests.testAlternativeReceiptIsGetWithScopeTaskInstanceKeyAfterSessionView` | pinned |
+| `/api/orient/task/alternative/submit` | POST JSON `idempotencyKey, topicId, activityId, taskId, playInstanceId, alternativeTaskType, answer` (no `sessionId`) | `K60OrientTaskContractTests.testAlternativeSubmitIsPostJSONWithScopeTaskEvidenceKeyAndDecodesAttempt` | pinned |
+| `/api/orient/task/state` | GET `topicId, activityId, taskId, playInstanceId` | `K60OrientTaskContractTests.testTaskStateIsGetWithScopeTaskInstanceAndDecodesAlternatives` | pinned |
+| `/api/orient/team/detail` | GET `teamId` | `K60OrientTeamContractTests.testTeamDetailIsGetWithTeamIDAndDecodesBoard`, `testSessionTeamDetailIsGetWithTeamIDAndKeepsServerTeam` | pinned |
+| `/api/orient/team/ranking` | GET `ownerType, ownerId` | `K60OrientTeamContractTests.testTeamRankingIsGetWithOwnerTypeOwnerIDAndDecodesRows`, `testSessionRankingMapsActivityScopeToOwnerTypeTwoAndDecodesRanks` | pinned |
+| `/api/orient/team/lobby` | GET `ownerType, ownerId` | `K60OrientTeamContractTests.testTeamLobbyIsGetWithOwnerTypeOwnerIDAndDecodesTeams`, `testTeamLobbyByTopicScopeSendsOwnerTypeOne` | pinned |
+
+Slice notes:
+- Game session: `docs/port/` has no spec for these paths and `docs/mp-pages/` only lists `/api/game/session/merchant/entries` (merchant, deferred); no Core model change for game session.
+- **Core model fix (additive):** `TeamOrientRankingRow` dropped `teamDoneCount`, which the MP `pages/team/detail` ranking list shows (`rank`, `title`, `teamDoneCount`; `docs/mp-pages/pages/team/detail/index.md`). It is now an optional trailing field filled by `TeamOrientBoardRules.decodeRanking` (`Core/TeamOrientBoard.swift`); validation unchanged, no screen touched.
+- **For the journey/member lanes:** the scoring appeal is sent in two shapes today. `OrientSessionService` posts a form with `idempotencyKey`; `MemberGapService` posts JSON without a key and with `entryId` as a string. Both are pinned as-is; whoever owns the appeal sheet should decide whether the second one is intended.
+- Orient writes run through `OrientSessionService` with its own `contract: .currentC6` switch; no money switch is touched. `PWaveReader` / `JourneyLoopSource` also send `team/detail` and `team/ranking` (already covered by `JourneyLoopSourceTests`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/game/session/*` (8), `api/host-tip/*` (money: request shape only), `api/location-share/personal*`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, the rest of `api/orient/*` (safety, scoring appeal/dispute/receipt/sync/settle/leaderboard, task, team), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/host-tip/*` (money: request shape only), `api/location-share/personal*`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
