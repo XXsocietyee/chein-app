@@ -289,12 +289,12 @@ struct RoamPlaceExtrasSection: View {
                 if extras.reviewsFailed {
                     ContentUnavailableView {
                         Label { Text(verbatim: c.t("评价暂时无法读取", "Couldn’t load reviews")) } icon: { Image(systemName: "text.bubble") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         if let onRetryReviews {
                             Button { onRetryReviews() } label: { Text(verbatim: c.t("重试", "Retry")) }
                                 .buttonStyle(.bordered)
                         }
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("roam.place.reviewsFailed")
                 } else if extras.reviewsLoaded {
                     Text(verbatim: c.t("还没有评价。完成挑战后来写第一条。", "No reviews yet. Finish the challenge and write the first one."))

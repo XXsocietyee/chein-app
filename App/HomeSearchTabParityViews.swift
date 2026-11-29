@@ -551,7 +551,7 @@ struct HomeIndexEmptyStateView: View {
                 }
             } description: {
                 EmptyView()
-            } actions: {
+            } actions: { CYStateActions {
                 if let onRetry {
                     Button(action: onRetry) {
                         Text(verbatim: HomeIndexParityPresentation.retryButtonTitle(locale: locale))
@@ -559,7 +559,7 @@ struct HomeIndexEmptyStateView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("homeIndex.state.retry")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 }

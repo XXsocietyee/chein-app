@@ -123,7 +123,7 @@ public struct MerchantApplySuccessSummaryView: View {
                     Text(verbatim: line).foregroundStyle(.secondary)
                 }
             }
-        } actions: {
+        } actions: { CYStateActions {
             if let onViewProgress {
                 Button("merchantApply.success.viewProgress", action: onViewProgress)
                     .buttonStyle(.borderedProminent)
@@ -134,7 +134,7 @@ public struct MerchantApplySuccessSummaryView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("merchantApply.success.backHome")
             }
-        }.controlSize(.large)
+        } }
     }
 }
 
@@ -202,7 +202,7 @@ public struct ActivityCancelledStateView: View {
             Label("activity.cancelled.title", systemImage: "calendar.badge.exclamationmark")
         } description: {
             Text("activity.cancelled.subtitle")
-        } actions: {
+        } actions: { CYStateActions {
             // R9-PC-C1-1: one CTA, as the MP cy-empty (scene-play-activity-detail/index.wxml:5-6):
             // 查看我的订单 with an own order, otherwise 返回活动列表.
             if canViewOwnOrders {
@@ -212,7 +212,7 @@ public struct ActivityCancelledStateView: View {
                 Button("activity.cancelled.backToList", action: onBack)
                     .buttonStyle(.borderedProminent)
             }
-        }.controlSize(.large)
+        } }
     }
 }
 

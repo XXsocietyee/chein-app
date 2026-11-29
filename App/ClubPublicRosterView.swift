@@ -92,14 +92,14 @@ import SwiftUI
         let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
         return ContentUnavailableView {
             Label("club.signInRequired", systemImage: "person.crop.circle.badge.exclamationmark")
-        } actions: {
+        } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
                     .accessibilityIdentifier("club.publicRoster.signIn")
             }
-        }.controlSize(.large)
+        } }
     }
     private func rosterGate(systemImage: String, _ message: LocalizedStringKey, table: String?) -> some View {
         ContentUnavailableView {

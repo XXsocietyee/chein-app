@@ -82,10 +82,10 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label(copy.text("p31.channel.unavailable"), systemImage: "lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(copy.text("p31.channel.refresh")) { Task { await open() } }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }
         .task { await open() }

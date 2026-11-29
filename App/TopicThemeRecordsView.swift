@@ -19,10 +19,10 @@ import SwiftUI
             else if failed && rows.isEmpty {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.failed").accessibilityIdentifier("topic.records.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load(reset: true) } } label: { Text("topicXcx.records.reload") }
                         .buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if rows.isEmpty && loadedScope == reader.scope {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.empty").accessibilityIdentifier("topic.records.empty") } icon: { Image(systemName: "clock") }
@@ -124,10 +124,10 @@ import SwiftUI
             } else if failed {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.cardFailed").accessibilityIdentifier("topic.records.cardFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("topicXcx.records.cardReload") }
                         .buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else {
                 ProgressView { Text("topicXcx.records.cardLoading") }.frame(maxWidth: .infinity)
             }

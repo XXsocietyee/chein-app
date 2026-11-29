@@ -170,9 +170,9 @@ struct ProfileSettingsFavoritesRoute: Identifiable, Hashable {
             } else {
                 ContentUnavailableView {
                     Label { Text("settingsNative.favorites.changed", tableName: "ProfileSettingsFavorites") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.favorites.closeChanged")
-                }.controlSize(.large)
+                } }
             }
         }
         .background {

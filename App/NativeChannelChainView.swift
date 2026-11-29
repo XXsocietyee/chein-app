@@ -55,10 +55,10 @@ import SwiftUI
                 else if flow.reference != nil, !flow.busy, flow.phase != .appliedRedacted {
                     ContentUnavailableView {
                         Label("d7.chain.loadFailed", systemImage: "list.number")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                     .disabled(!flow.service.canRead || flow.review != nil).listRowBackground(Color.clear)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {
                     createSection

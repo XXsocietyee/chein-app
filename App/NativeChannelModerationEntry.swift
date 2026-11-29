@@ -122,9 +122,9 @@ import SwiftUI
             } else if unavailable {
                 ContentUnavailableView {
                     Label("d7.channelModeration.unavailable",systemImage:"lock.shield")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelModeration.tryAgain") { Task { await open() } }
-                }.controlSize(.large)
+                } }
             } else {
                 ProgressView { Text("cy.state.loading") }.frame(maxWidth:.infinity,maxHeight:.infinity)
             }

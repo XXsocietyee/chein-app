@@ -90,21 +90,21 @@ extension EnvironmentValues {
                 case .network:
                     ContentUnavailableView {
                         Label("club.topic.director.network", systemImage: "wifi.exclamationmark")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("club.topic.director.reconnect") { Task { await model.load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.topic.director.retry")
-                    }.controlSize(.large)
+                    } }
                 case .failed(let message):
                     ContentUnavailableView {
                         Label("club.topic.director.failed", systemImage: "exclamationmark.triangle")
                     } description: {
                         if let message { Text(verbatim: message) } else { Text("club.topic.director.failedSub") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.reload") { Task { await model.load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.topic.director.retry")
-                    }.controlSize(.large)
+                    } }
                 }
             }
         }

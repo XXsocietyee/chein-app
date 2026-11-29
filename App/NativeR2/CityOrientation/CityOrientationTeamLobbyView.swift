@@ -73,18 +73,18 @@ import SwiftUI
             case .failed:
                 ContentUnavailableView {
                     Label("orientLobby.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("orientLobby.failed").listRowBackground(Color.clear)
             case .loaded(let teams):
                 let open = filtered(teams)
                 if open.isEmpty {
                     ContentUnavailableView {
                         Label("orientLobby.empty", systemImage: "person.3")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("nativeR2.city.lobby.mine") { role = .mine }
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("orientLobby.empty").listRowBackground(Color.clear)
                 } else {
                     Section {
@@ -222,9 +222,9 @@ import SwiftUI
                     Label("nativeR2.city.lobby.noTeam", systemImage: "person.3")
                 } description: {
                     Text("nativeR2.city.lobby.noTeamDetail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("nativeR2.city.lobby.join", action: onBrowse)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("nativeR2.city.lobby.noTeam").listRowBackground(Color.clear)
             }
         }
@@ -334,12 +334,12 @@ private struct OrientLobbySignedOutState: View {
     var body: some View {
         ContentUnavailableView {
             Label("orientLobby.signIn", systemImage: "person.crop.circle")
-        } actions: {
+        } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier(actionID)
             }
-        }.controlSize(.large)
+        } }
     }
 }

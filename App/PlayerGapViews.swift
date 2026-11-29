@@ -512,11 +512,11 @@ struct PlayerCodeAndJoinSection: View {
                         Label("playerGap.playerCode.imageFailed", systemImage: "qrcode")
                     } description: {
                         Text("playerGap.playerCode.failedHint")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button(action: regenerate) { Text("playerGap.playerCode.retry") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("gap.playerCode.regenerate")
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("gap.playerCode.imageFailed")
                 } else {
                     ProgressView { Text("playerGap.playerCode.loading") }
@@ -528,11 +528,11 @@ struct PlayerCodeAndJoinSection: View {
                 Label("playerGap.playerCode.failed", systemImage: "qrcode")
             } description: {
                 Text("playerGap.playerCode.failedHint")
-            } actions: {
+            } actions: { CYStateActions {
                 Button(action: retry) { Text("playerGap.playerCode.retry") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("gap.playerCode.load")
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("gap.playerCode.failed")
         } else {
             VStack(spacing: 4) {
@@ -849,29 +849,29 @@ struct ActivityPublishPrecheckGate<Content: View>: View {
                     // MP `pages/publish/activity/index.wxml:16` cy-empty 暂时不能发布活动 · deniedReason · cta 返回.
                     ContentUnavailableView { Label("playerGap.publish.denied", systemImage: "lock") } description: {
                         if let reason, !reason.isEmpty { Text(verbatim: reason) }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.back") { dismiss() }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("playerGap.publish.back")
-                    }.controlSize(.large)
+                    } }
                 case .signInRequired?:
                     // C-A5: MP 登录后发布活动 + 去登录.
                     ContentUnavailableView {
                         Label("playerGap.publish.signIn", systemImage: "person.crop.circle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.goSignIn") { showsSignIn = true }.buttonStyle(.cyPrimary)
                             .accessibilityIdentifier("playerGap.publish.goSignIn")
-                    }.controlSize(.large)
+                    } }
                     .cySheet(isPresented: $showsSignIn) { Group { LoginView(intent: .player) }.cySheet(detents: [.large]) }
                 case .failed(let message)?:
                     ContentUnavailableView { Label("playerGap.publish.failed", systemImage: "exclamationmark.triangle") } description: {
                         if let message, !message.isEmpty { Text(verbatim: message) }
-                    } actions: {
+                    } actions: { CYStateActions {
                         // MP `:13` cy-error load-failure 暂时无法确认身份 · accessError · 重试.
                         Button("playerGap.retry") { Task { await check() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("playerGap.publish.retry")
-                    }.controlSize(.large)
+                    } }
                 case nil:
                     ProgressView { Text("cy.state.loading") }
                 }

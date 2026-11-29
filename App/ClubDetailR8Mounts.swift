@@ -439,11 +439,11 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
         case .failed:
             ContentUnavailableView {
                 Label("clubR8.lb.failed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("club.detail.leaderboard.retry")
-            }.controlSize(.large)
+            } }
         case .ready(let rows) where rows.isEmpty:
             ContentUnavailableView {
                 Label { Text(model.sort.emptyKey).accessibilityIdentifier("club.detail.leaderboard.empty") } icon: {

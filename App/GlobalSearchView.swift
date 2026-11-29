@@ -506,12 +506,12 @@ import SwiftUI
                     }
                 } description: {
                     GlobalSearchEmptyDescription(keyword: filter.keyword)
-                } actions: {
+                } actions: { CYStateActions {
                     // mp-states r3: the MP footer 刷新 sits inside the empty state (one action), not as a separate row.
                     Button("searchMap.refreshResults") { Task { await search() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("searchMap.refreshResults")
-                }.controlSize(.large)
+                } }
             }
             ForEach(visible) { row in
                 NavigationLink { destination(row.destination) } label: { SearchMapCard(row: row, offline: reader.isOfflineExample) }

@@ -134,13 +134,13 @@ enum SocialGuideTemplateRows {
                         Label { Text("social.guideTemplates.empty").accessibilityIdentifier("social.guideTemplates.empty") } icon: {
                             Image(systemName: "tray")
                         }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("social.guideTemplates.toSquare") {
                             guard scenePhase == .active else { return }
                             openSquare(catalogPermit)
                         }
                         .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                 }
                 ForEach(Array(snapshot.rows.enumerated()), id: \.offset) { index, item in
                     Button {
@@ -179,14 +179,14 @@ enum SocialGuideTemplateRows {
                     Label { Text("social.guideTemplates.failed").accessibilityIdentifier("social.guideTemplates.failed") } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") {
                         guard scenePhase == .active else { return }
                         Task { await model.reload(reader: reader, permit: retryPermit) }
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("social.guideTemplates.retry")
-                }.controlSize(.large)
+                } }
             } else {
                 ProgressView("guideXcx.templatesLoading").frame(maxWidth: .infinity)  // P10: says what loads
             }

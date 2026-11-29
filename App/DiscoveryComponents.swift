@@ -53,11 +53,11 @@ struct DiscoveryErrorView: View {
             else if reason == .underReview { Text("discovery.templateReviewHint") }
             else if reason == .offline { Text("discovery.templateOfflineHint") }
             else if reason == .notFound || reason == .deleted { Text("discovery.templateMissingHint") }
-        } actions: {
+        } actions: { CYStateActions {
             if !isUnauthorized && (reason?.retryable ?? true) {
                 Button("action.retry", action: retry).accessibilityIdentifier("discovery.retry")
             }
-        }.controlSize(.large)
+        } }
     }
 }
 

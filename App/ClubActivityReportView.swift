@@ -158,20 +158,20 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }.controlSize(.large)
+                    } }
                 }
             }
             if !flow.loading && flow.failure == nil && flow.choices.isEmpty {
                 Section {
                     ContentUnavailableView {
                         Label("club.activityReport.empty", systemImage: "flag")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }.controlSize(.large)
+                    } }
                 }
             }
             if !flow.choices.isEmpty {

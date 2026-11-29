@@ -68,9 +68,9 @@ import SwiftUI
             } else if attempted {
                 ContentUnavailableView {
                     Label("d7.channelPersonal.unavailableTitle", systemImage: "pin.slash")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelPersonal.reload") { Task { await open() } }
-                }.controlSize(.large)
+                } }
             } else { ProgressView { Text("d7.channelActivity.loading") }.frame(maxWidth: .infinity) }
         }
         .nativeChannelFlowPage()

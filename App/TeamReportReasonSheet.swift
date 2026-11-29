@@ -115,7 +115,7 @@ import SwiftUI
             }
         } description: {
             Text(LocalizedStringKey(detail), tableName: "MpFresh")
-        } actions: {
+        } actions: { CYStateActions {
             Button(action: action) {
                 Text(LocalizedStringKey(primary), tableName: "MpFresh")
             }
@@ -124,7 +124,7 @@ import SwiftUI
                 Button { dismiss() } label: { Text("mpfresh.teamReport.cancel", tableName: "MpFresh") }
                     .buttonStyle(.bordered)
             }
-        }.controlSize(.large)
+        } }
     }
 
     private func failureKey(_ failure: TeamReportFailure) -> String {

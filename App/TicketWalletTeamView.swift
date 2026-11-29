@@ -183,12 +183,12 @@ struct TicketWalletTeamContext: Hashable {
                         Label("ticketTeam.failedTitle", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text(LocalizedStringKey(issueKey(issue)))
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("ticketTeam.retry") { model.scheduleList(offeredPresentation) }
                             .buttonStyle(.bordered)
                             .disabled(offeredPresentation == nil)
                             .accessibilityIdentifier("ticketTeam.retry")
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
                 }
                 if model.loading {

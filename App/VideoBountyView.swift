@@ -138,13 +138,13 @@ struct VideoBountyView: View {
                 ContentUnavailableView {
                     Label("mp.vb.signedOut", systemImage: "person.crop.circle")
                         .accessibilityIdentifier("videoBounty.signedOut")
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("videoBounty.signIn")
                     }
-                }.controlSize(.large)
+                } }
                 .listRowBackground(Color.clear)
             } else {
                 if let campaign { form(campaign) }

@@ -104,11 +104,11 @@ private func ncmLoading() -> some View {
                         Section {
                             ContentUnavailableView {
                                 Label { ncmText("d7.channelManage.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            } actions: {
+                            } actions: { CYStateActions {
                                 Button { Task { await model.loadDirectory() } } label: { ncmText("refresh") }
                                     .buttonStyle(.bordered)
                                     .accessibilityLabel(ncmText("refresh"))
-                            }.controlSize(.large)
+                            } }
                         }
                     }
                     if destinations.onboarding != nil || destinations.welcome != nil {
@@ -426,11 +426,11 @@ private func ncmLoading() -> some View {
                         Section {
                             ContentUnavailableView {
                                 Label { ncmText("d7.channelManage.channelLoadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            } actions: {
+                            } actions: { CYStateActions {
                                 Button { Task { await model.loadDetail(channelID) } } label: { ncmText("refresh") }
                                     .buttonStyle(.bordered)
                                     .accessibilityLabel(ncmText("refresh"))
-                            }.controlSize(.large)
+                            } }
                         }
                     }
                 }

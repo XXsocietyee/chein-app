@@ -232,6 +232,18 @@ struct CYContentState: View {
     }
 }
 
+/// The `actions:` area of a page-level `ContentUnavailableView`. The system view gives its actions its own small
+/// control size (a List row shows them as mini pills), so `.controlSize(.large)` on the state view itself never
+/// reaches the buttons; this sets the kit size inside the actions, where it wins. Prominence stays per button.
+struct CYStateActions<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        content()
+            .controlSize(.large)
+    }
+}
+
 /// System button for state actions: `.borderedProminent` for the screen's one primary, `.bordered` for a retry or
 /// secondary, borderless for a quiet link. 44 pt minimum target.
 struct CYStateActionButton<ButtonLabel: View>: View {

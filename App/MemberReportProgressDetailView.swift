@@ -230,10 +230,10 @@ import SwiftUI
                 }
             } description: {
                 Text(LocalizedStringKey(failureKey(failure)), tableName: "MemberReportProgress")
-            } actions: {
+            } actions: { CYStateActions {
                 Button { load(rendered) } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("report.detail.error")
         }
     }
@@ -329,10 +329,10 @@ import SwiftUI
                 }
             } description: {
                 EmptyView()
-            } actions: {
+            } actions: { CYStateActions {
                 Button { Task { await resolve() } } label: { Text("report.retry", tableName: "MemberReportProgress") }
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
         }
     }
 

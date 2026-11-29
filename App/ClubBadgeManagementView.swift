@@ -24,10 +24,10 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { model.perform { await $0.refresh() } }
                         .buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
         }
         .disabled(model.working)
@@ -88,10 +88,10 @@ import SwiftUI
             case .error:
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { model.perform { await $0.refresh() } } label: { Text("retry", tableName: "ClubBadge") }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             case .loading:
                 EmptyView()
             case .empty, .ready:

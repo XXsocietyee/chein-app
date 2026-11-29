@@ -108,9 +108,9 @@ extension EnvironmentValues {
             } else {
                 ContentUnavailableView {
                     Label("d7.teamInvite.unavailable", systemImage: "person.3")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { open() } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }
         .cyText(.body)

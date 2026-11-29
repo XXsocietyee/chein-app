@@ -746,9 +746,9 @@ private struct PlayerJourneyLogin: View {
     let signIn: () -> Void
     /// mp-states r3 (MP cy-empty no-permission · 登录): the sign-in is the next step, so `.borderedProminent`.
     var body: some View {
-        ContentUnavailableView { Label(key, systemImage: "lock") } actions: {
+        ContentUnavailableView { Label(key, systemImage: "lock") } actions: { CYStateActions {
             Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent)
-        }.controlSize(.large)
+        } }
     }
 }
 /// mp-states r3: one `ContentUnavailableView` (was a bare sentence over a plain 重试 row). An expired session offers
@@ -759,13 +759,13 @@ private struct PlayerJourneyIssue: View {
     var signIn: (() -> Void)? = nil
     var body: some View {
         if key == "playerJourney.login" {
-            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "lock") } actions: { CYStateActions {
                 if let signIn { Button("auth.signIn", action: signIn).buttonStyle(.borderedProminent) }
-            }.controlSize(.large)
+            } }
         } else {
-            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: {
+            ContentUnavailableView { Label(LocalizedStringKey(key), systemImage: "exclamationmark.triangle") } actions: { CYStateActions {
                 if key != "playerJourney.notConfigured" { Button("action.retry", action: retry).buttonStyle(.bordered) }
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("playerJourney.issue")
         }
     }

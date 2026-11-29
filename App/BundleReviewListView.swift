@@ -24,10 +24,10 @@ import SwiftUI
             case .failed:
                 ContentUnavailableView {
                     Label(W8Text.t("评价加载失败", "Couldn't load reviews"), systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }.controlSize(.large)
+                } }
                 .listRowBackground(Color.clear)
             case .empty:
                 ContentUnavailableView {
