@@ -554,6 +554,14 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 | 参与详情, deep-linked (`SessionParticipationDetailHost` → `ParticipationDetailView`, MP `subpackageMember/mycanyuinfo?id=` → `scene-member-participation-detail`) — code read, no sweep fixture (level B) | `scene-member-participation-detail/index.wxml:10-14` behind the global login gate: a guest is sent to 登录 | a guest (or expired session) opening the link got 需要登录 (`playerJourney.login`) with no button: `ParticipationIssueView` only shows 登录 when a sign-in is passed, and the detail never passed one (dead end) | `ParticipationDetailView(signIn:)`; the deep-link host passes `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (root sign-in sheet, else the 我的 tab), so the state shows `.borderedProminent` 登录. The in-sheet detail from 我的参与 is unchanged (signed-in list; it has 关闭) |
 | 通行证订单详情 (`PassOrderDetailView` in `App/PassMarketViews.swift`, from 通行证 · 订单 row / `market/pass-order?orderNo=`) — code read, no sweep fixture (level C) | `subpackageMember/market/pass-order/index.wxml:9-11` cy-skeleton / cy-empty missing-param 返回 / cy-error 加载失败 · 重试 | a failed read put the raw server sentence in the `ContentUnavailableView` title slot (no MP title) | title 加载失败 (Couldn't load, `mp.common.loadFailed`), the server sentence as the description when present, `.bordered` 重试 unchanged (id `passOrder.retry`); loading and missing-link states were already MP |
 
+## Run 11-29 ~08:10 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty at 07:51). Scan: `ContentUnavailableView`s and failure rows with no action or developer copy. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已购玩法包 (`WorkshopPurchasedLibraryView`, from 我的 · 创作 section `account.workshopPurchased`) — code read, fixtures `cur2-ws-purchased-*` (level C; no MP page, MP global cy-error / cy-empty pattern) | global cy-error 加载失败 · 重试; cy-empty with a short player reason | failed = a bare text row plus a plain button; session-changed = a bare text row with no way on; the unavailable / empty / payments-closed copy was developer text (需要独立的已购记录读取批准和已审查服务…, 暂无可读取的已购许可记录, 本次不请求已购接口) | failed → `ContentUnavailableView` 暂时无法读取已购记录 with `.bordered` 重试 (id `workshopPurchased.retry`); session changed → `ContentUnavailableView` 账号已切换，请返回后重新打开 (system back leaves); catalog copy in player words: 已购玩法包暂未开放 · 这项功能还在准备中，稍后再来看看 / 还没有已购的玩法包 / 已购记录暂时无法刷新，请稍后再来看看 (en alongside) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
