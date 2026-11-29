@@ -29735,7 +29735,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joining policy"
+            "value": "Join policy"
           }
         },
         "zh-Hans": {
@@ -43812,9 +43812,21 @@
     "cooperation.invite.members %lld": {
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld members"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld member"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld members"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -64844,7 +64856,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join"
+            "value": "Request to join"
           }
         },
         "zh-Hans": {
@@ -64861,7 +64873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join first"
+            "value": "Request to join first"
           }
         },
         "zh-Hans": {
@@ -79361,7 +79373,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join Applications"
+            "value": "Join requests"
           }
         },
         "zh-Hans": {
@@ -139331,9 +139343,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld runs without a valid ticket aren't ranked"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld run without a valid ticket isn't ranked"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld runs without a valid ticket aren't ranked"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -148039,7 +148063,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send steps"
+            "value": "Submit steps"
           }
         },
         "zh-Hans": {
@@ -163594,7 +163618,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this?"
+            "value": "Submit this?"
           }
         },
         "zh-Hans": {
@@ -186930,9 +186954,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld slots each"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld slot each"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld slots each"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -187083,9 +187119,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Takes %lld slots"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Takes %lld slot"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Takes %lld slots"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -193313,7 +193361,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit Challenge"
+            "value": "Submit challenge"
           }
         },
         "zh-Hans": {
@@ -211907,13 +211955,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save draft"
+            "value": "Save on this device"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "存到本机"
+            "value": "保存到本机"
           }
         }
       }
@@ -229780,7 +229828,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到手机"
+            "value": "保存到“文件”"
           }
         }
       }
@@ -247942,7 +247990,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关注人数"
+            "value": "关注"
           }
         }
       }
@@ -255054,7 +255102,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存在本机"
+            "value": "保存到本机"
           }
         }
       }
@@ -264188,7 +264236,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到此设备"
+            "value": "保存到本机"
           }
         }
       }
@@ -329458,7 +329506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send Invitation"
+            "value": "Send invitation"
           }
         },
         "zh-Hans": {
@@ -361051,7 +361099,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join mode updated"
+            "value": "Join method updated"
           }
         },
         "zh-Hans": {

@@ -50,7 +50,10 @@ import SwiftUI
                     .foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("playx.backpack.failed")
                 Button("playx.backpack.retry") { Task { await model.refresh() } }.accessibilityIdentifier("playx.backpack.retry")
-            case .loading where model.backpack == nil: ProgressView("playx.loading")
+            case .loading where model.backpack == nil:
+                CYSkeleton(variant: .row, label: "playx.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.backpack.loading")
             default: EmptyView()
             }
             if !teamActive, let actions = model.actions { actionStatus(actions) }
@@ -345,7 +348,10 @@ import SwiftUI
             } else {
             switch actions.phase {
             case .idle, .ready, .reviewing: EmptyView()
-            case .loading: ProgressView(copy("背包加载中", "Loading backpack"))
+            case .loading:
+                CYSkeleton(variant: .row, labelText: Text(verbatim: copy("背包加载中", "Loading backpack")))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.backpack.action.loading")
             case .sending: ProgressView(copy("正在确认操作结果", "Confirming the result"))
             case .active:
                 Text(copy("上一条操作仍在处理中，请刷新确认结果。", "The previous action is still in progress. Refresh to check its result."))

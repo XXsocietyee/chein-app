@@ -224,7 +224,7 @@ STRINGS = {
     'cooperation.invite.feeUnit.merchant': ('/ person', '/ 人'),
     'cooperation.invite.defaultMessage.club': ('We invite your club to join this activity', '邀请贵俱乐部来参加活动'),
     'cooperation.invite.defaultMessage.merchant': ('We invite your shop to host this topic', '邀请贵店承接本主题合作'),
-    'cooperation.invite.members %lld': ('%lld members', '%lld 位成员'),
+    'cooperation.invite.members %lld': ('%lld members', '%lld 位成员', '%lld member'),
     'cooperation.invite.membersUnknown': ('Member count awaiting confirmation', '成员数待确认'),
     'cooperation.invite.openToHost': ('Open to hosting', '开放承接'),
     # pages/coop/nearby
@@ -237,9 +237,16 @@ STRINGS = {
 }
 
 
-def entry(en, zh):
+def entry(en, zh, en_one=None):
+    # en-layout r3: a third value is the English `one` form; English then varies by plural ("1 member").
+    english = {'stringUnit': {'state': 'translated', 'value': en}}
+    if en_one:
+        english = {'variations': {'plural': {
+            'one': {'stringUnit': {'state': 'translated', 'value': en_one}},
+            'other': {'stringUnit': {'state': 'translated', 'value': en}},
+        }}}
     return {'localizations': {
-        'en': {'stringUnit': {'state': 'translated', 'value': en}},
+        'en': english,
         'zh-Hans': {'stringUnit': {'state': 'translated', 'value': zh}},
     }}
 
