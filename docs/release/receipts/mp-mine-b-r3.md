@@ -170,3 +170,11 @@ Merged `origin/mp/r3-mine` (A continue 64, 30f7b423c; clean). A half of K50 (row
 Gates: generate_project (new test registered), check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0** (the `social.*` key-count pin in `test_social_account_contracts.py` moved 126 → 127 with a one-line reason). No Swift compiler in the cloud: the change only removes a row and swaps one `LocalizedStringKey`.
 
 **Half done** (B half of K50: rows 16–30 all have a row; the only fix this run is myinvite). Run stops here per the 15:45 split rule.
+
+## Run 14 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 67, 992d9bfa5; fast-forward). Brief (handoff-r2): the only mp-mine row after run 13 is the 02:15 ticket-wallet fixture date, already fixed by A continue 67. Sweep is still build d70797fe2 (A continue 66 re-checked it). No `mp/r3-k60-states` branch / `k60-states-r3.md` exists yet, so there are no `→ mp-mine` rows; `cursor-k50-r*` / `p01–p03` receipts carry no mp-mine `lane-layout` row. K50 B half (rows 16–30) all have rows (runs 12–13).
+
+Half split (fixed at run start; A receipt open rows in file order): 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`) | 3 P2-5c participants +1 / US legal copy (backend + legal owner). **B half = row 3**, still blocked with nothing app-side to change (see run 5). Skipped.
+
+Gates: no Swift touched. **Half done** (B half: row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
