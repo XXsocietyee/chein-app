@@ -14,7 +14,8 @@ import SwiftUI
                              messageIdentifier: "cooperation.withdraw.notice")
                     .listRowBackground(Color.clear)
             } else {
-                CYEmptyState(systemImage: "lock", "cooperation.login", messageIdentifier: "cooperation.withdraw.login", kind: .generic)
+                // k60-states #567 / F21: the shared signed-out state with one 登录 action (was text only).
+                CYSignInRequiredState(identifier: "cooperation.withdraw.login", title: Text("cooperation.login"))
                     .listRowBackground(Color.clear)
             }
         }

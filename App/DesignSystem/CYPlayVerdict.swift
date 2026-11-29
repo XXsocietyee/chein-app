@@ -33,6 +33,9 @@ struct CYPlayVerdictOverlay: View {
         case .neutral: return CYNight.indigo
         }
     }
+    private var spokenText: String {
+        verdict.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+    }
     private var wordKey: LocalizedStringKey {
         switch verdict.kind {
         case .win, .neutral: return "playVerdict.passed"
@@ -82,11 +85,15 @@ struct CYPlayVerdictOverlay: View {
         // MP: no Continue button (owner 11-24); one tap anywhere on the screen continues.
         .contentShape(Rectangle())
         .onTapGesture { if closable { onClose() } }
-        .accessibilityElement(children: .contain)
+        // a11y-dt r3 run 94: one element, so VoiceOver lands on the verdict word + its text and the
+        // continue action is reachable (a `.contain` container is never focused itself).
+        .accessibilityElement(children: .ignore)
         .accessibilityAddTraits(closable ? [.isModal, .isButton] : [.isModal])
         .accessibilityLabel(Text(wordKey))
+        .accessibilityValue(Text(verbatim: spokenText))
         .accessibilityHint(closable ? Text("playVerdict.tapToContinue") : Text(verbatim: ""))
         .accessibilityAction { if closable { onClose() } }
+        .accessibilityAction(.escape) { if closable { onClose() } }
         .accessibilityIdentifier("playVerdict." + verdict.kind.rawValue)
         .cyHapticEvent(verdict.kind == .fail ? .wrongAnswer : .rewardOrMedal, trigger: landed) { _, new in new }
         .onAppear {
