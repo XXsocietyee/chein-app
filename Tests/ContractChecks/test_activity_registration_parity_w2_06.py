@@ -52,7 +52,8 @@ class ActivityDetailParityTests(unittest.TestCase):
             'accessibilityIdentifier("activity.detail.cancelled")',
             # continue 36: the 集合点 fact carries the shared static map snippet (level B), still inside the facts.
             "ActivityDetailMetaSection(facts: ActivityDetailHeaderFacts(detail: detail), onOpenLocation: directionsAction(detail),",
-            'accessibilityIdentifier("activity.openTopic")',
+            # continue 91: MP 主题路线 is the last activity-meta row, so the link is passed into the fact section.
+            "topicRoute: topicRouteDestination(detail))",
             'Section("activity.about")',
             "ActivityPeopleSection(people:",
             "ActivityAssociatedPlaysSection(plays:",

@@ -16,8 +16,10 @@ class ActivityTopicNavigationChecks(unittest.TestCase):
         self.assertIn(ALLOWED, view)
         # The city event list gets the same exact linked topic identity, only from the allowed detail.
         self.assertIn('topicDestination: detail.summary.linkedTopicID.flatMap { topicID in topicDestination.map { AnyView($0(topicID)) } }', view)
-        self.assertIn('if let topicID = detail.summary.linkedTopicID, let topicDestination', view)
-        self.assertIn('NavigationLink { topicDestination(topicID) }', view)
+        # mp-home r3 continue 91: the 主题路线 row moved into the fact section; same allowed-detail topic identity.
+        self.assertIn('guard let topicID = detail.summary.linkedTopicID, let topicDestination else { return nil }', view)
+        self.assertIn('return { topicDestination(topicID) }', view)
+        self.assertIn('NavigationLink { topicRoute() }', view)
         gate = view.split('case .clubRequired', 1)[1].split('case .allowed', 1)[0]
         self.assertNotIn('topicDestination', gate)
         self.assertNotIn('ShareLink', view)
