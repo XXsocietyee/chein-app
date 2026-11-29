@@ -55,3 +55,6 @@ Merged `origin/mp/r3-activity` (c8a4b04d9, clean). The A receipt's Not done list
 
 B half of the K50 page rows done (5 of 10). The A half (coop finance, invite-detail, invite, list, nearby) is left to the A lane.
 - K50 run 11-29: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly re-check, after A's 60th–61st sessions)
+Merged `origin/mp/r3-activity` (9671440df, clean). The A lane finished its K50 half (coop finance, nearby, invite-detail, invite, list) and took the 01:30 sweep finding (baoming 费用明细 stranded "Price details" header) in its 61st session, so B does not duplicate it. Latest sweep is still b787844f1 (01:17) with no other mp-activity finding. The A receipt's Not done list is unchanged (blocked on a simulator sweep / backend field / deposit payment client / owner call, or documented keeps). The B half (Owner check 05:35 → Coop) and the B half of the K50 page rows stay done, so this run stops.
