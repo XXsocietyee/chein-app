@@ -53,7 +53,7 @@ import SwiftUI
     @Environment(\.locale) private var locale
     var body: some View {
         if status == .notApplied || status == .rejected {
-            NavigationLink(locale.language.languageCode?.identifier == "zh" ? "创作者申请" : "Creator application") {
+            NavigationLink(appLocalized("publisherLifecycle.creatorApplication", locale: locale)) {
                 CreatorApplicationView(coordinator: context.application, reader: context.creatorReader, onCenterRefresh: refreshCenter)
                     .id(context.creatorReader.scope)
             }
