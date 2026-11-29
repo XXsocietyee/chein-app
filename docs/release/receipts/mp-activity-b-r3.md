@@ -157,3 +157,9 @@ Merged `origin/mp/r3-activity` (c24a998ae, fast-forward; it already contains `or
 
 B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged. Every row is a documented keep or is blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
 - B run 11-29 (after A 91st–92nd): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly, after A's 93rd–94th sessions)
+Merged `origin/mp/r3-activity` (fb2d90a8d) and `origin/ui/combined-r7` (8496c3abb), both clean. The 04:50 merge note stays resolved (`App/SquareCloudComposerView.swift` uses A's `appLocalized("square.compose.*")` keys). `k60-states-r3.md` batch 14 (6525f9095, #433–#475) hands #444 to activity and lists #413 as an F21 swap; A's 93rd session already took both, so B does not duplicate them. A's 94th session (Square feed liked-heart colour) is A's own re-scan and left the Not done list unchanged. The latest sweep is still 8b103a0d8 (02:51), with no new mp-activity finding.
+
+B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged. Every row is a documented keep or is blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
+- B run 11-29 (after A 93rd–94th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

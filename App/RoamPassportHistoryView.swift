@@ -218,8 +218,8 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
                 } else if let error = model.error { RoamExperienceIssue(error: error) { Task { await model.read(retry) } } }
                 if let fact = model.fact {
                     Section {
-                        Text(verbatim: "#" + fact.sessionID).cyText(.cardTitle)
-                        if let date = passportDate(fact.timestamp) { Text(date, format: .dateTime.year().month().day().hour().minute()) }
+                        Text("roam.experience.cityWalk").cyText(.cardTitle).cyWrapText()
+                        if let date = passportDate(fact.timestamp) { Text(date, format: .dateTime.year().month().day().weekday(.abbreviated).hour().minute()) }
                         else { passportText("dateUnknown") }
                         LabeledContent { Text(verbatim: fact.distanceKM.map { LocaleDisplay.walkedKilometers($0, locale: locale) } ?? "—") } label: { passportText("distance") }
                         LabeledContent { Text(verbatim: fact.shops.map(String.init) ?? "—") } label: { passportText("shops") }
@@ -236,7 +236,7 @@ private func passportDuration(_ seconds: Int, locale: Locale) -> String {
                     }
                 }
                 if model.busy { ProgressView { Text("roamSub.w208.history.loading") } }
-                else { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
+                else if model.fact == nil && model.error == nil { Button("action.retry") { Task { await model.read(retry) } }.accessibilityIdentifier("roam.serverHistory.detail.retry") }
             }
         }.cyGroupedSurface()
         .navigationTitle(passportText("recordTitle")).navigationBarTitleDisplayMode(.inline)

@@ -334,3 +334,15 @@ Merged `origin/mp/r3-mine` (A continue 92, `3b385ed94`) and `origin/ui/combined-
 ## Run 27 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 94, `b53e99591`, fast-forward; includes combined `80f23f52d`); `origin/ui/combined-r7` already contained. Brief tip `fceaa6afd` (15:00 raw-string note, k60 lanes only): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `48cd820d1` (batch 13; its only `→ mine` row #420 was taken and closed by A in continue 93), no batch 14. Earlier `→ mine` rows #306 / #319 are closed (A, continue 86). The A receipt has no open B-half row: open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`); P2-5c stays blocked (backend + legal). No code change, so gates were not re-run. **Half done.**
+
+## Run 28 (11-29, hourly): k60 batch 14 #420 F21 swap (B half)
+
+Merged `origin/mp/r3-mine` (A continue 96, `290255809`; includes combined). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. A continue 95 split k60-states batch 14 at run start: #460 → A (closed, continue 95), **#420 F21 swap → B**. `CYSignInRequiredState` is now in combined (`App/DesignSystem/CYSignInRequiredState.swift:8`), so B takes it.
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #420 打赏设置 / 我的打赏 (F21 swap) | Me → host tips (config + player) | `App/HostTipViews.swift:32,200` | C | **Fixed.** Both signed-out branches used a private `CYStateLayout` + per-screen `signInPrimary` copy of the sign-in action; now the shared F21 `CYSignInRequiredState(identifier: "hostTip.{config,player}.signIn", title: Text("hostTip.signedOut"))` (system `ContentUnavailableView`, one prominent 登录 / Sign in via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, no button when neither host is wired). The two private `signInPrimary` helpers and their now-unused `rootSignIn` / `rootTabSwitch` environment reads are removed. Same copy key; MP sections and order unchanged. |
+
+Compile check: `CYSignInRequiredState(identifier:title:)` matches the struct's memberwise init (`identifier: String`, `title: Text`, defaults for the rest), same call as `App/BundleAppealView.swift:112`; no other use of the removed members in the file. No `//` before a closing brace. No ContractChecks test pins `hostTip.*`; `tools/current_ci_manifest.json` hashes the file and is not re-pinned (03:45 rule).
+
+Gates: generate_project no change, check_scaffold ran clean, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. **Half done** (B half of k60 batch 14: #420). A receipt row P2-5c stays blocked (backend + legal).

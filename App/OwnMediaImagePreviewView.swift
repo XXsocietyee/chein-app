@@ -172,13 +172,24 @@ private struct OwnMediaImagePreviewViewIdentity: Hashable {
                             switch model.phase {
                             case .loading: CYSkeleton()
                             case .failed, .expired:
-                                Text(LocalizedStringKey(model.phase == .expired ? "expired" : "failed"), tableName: "OwnMediaImagePreview")
-                                CYPillButton("retry", style: .secondary, tableName: "OwnMediaImagePreview") { model.retry(offered) }
-                                    .accessibilityIdentifier("member.media.imagePreview.retry")
-                            case .idle, .ready: Text("unavailable", tableName: "OwnMediaImagePreview")
+                                ContentUnavailableView {
+                                    Label { Text(LocalizedStringKey(model.phase == .expired ? "expired" : "failed"), tableName: "OwnMediaImagePreview") } icon: { Image(systemName: "photo.badge.exclamationmark") }
+                                } actions: { CYStateActions {
+                                    Button { model.retry(offered) } label: { Text("retry", tableName: "OwnMediaImagePreview") }
+                                        .buttonStyle(.bordered)
+                                        .accessibilityIdentifier("member.media.imagePreview.retry")
+                                } }
+                            case .idle, .ready:
+                                ContentUnavailableView {
+                                    Label { Text("unavailable", tableName: "OwnMediaImagePreview") } icon: { Image(systemName: "photo") }
+                                }
                             }
                         }
-                    } else { Text("changed", tableName: "OwnMediaImagePreview") }
+                    } else {
+                        ContentUnavailableView {
+                            Label { Text("changed", tableName: "OwnMediaImagePreview") } icon: { Image(systemName: "arrow.triangle.2.circlepath") }
+                        }
+                    }
                     Text("limitations", tableName: "OwnMediaImagePreview").cyText(.bodyCompact).foregroundStyle(.secondary)
                 }.padding().frame(maxWidth: .infinity, alignment: .leading)
             }

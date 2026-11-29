@@ -130,7 +130,11 @@ struct RoamFogMapView: View {
                     fillsHeight: fillsHeight, fog: active, reveal: reveal, onSelect: onSelect)
             .overlay(alignment: .topTrailing) {
                 if let active {
-                    CYFogCoverageBadge(reading: CYFogCoverageReading(active.coverage)).padding(CYSpacing.md)
+                    CYFogCoverageBadge(reading: CYFogCoverageReading(active.coverage))
+                        // a11y-dt: one-line capsule over the map; capped so it never runs past the screen edge at AX sizes.
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                        .accessibilityShowsLargeContentViewer()
+                        .padding(CYSpacing.md)
                 }
             }
             .onAppear { visible = true }
