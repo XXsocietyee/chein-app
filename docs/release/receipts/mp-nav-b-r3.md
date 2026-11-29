@@ -95,3 +95,8 @@ Merged `origin/mp/r3-nav` (a4c36e34e, clean). Brief re-read through the 03:12 sw
 Merged `origin/mp/r3-nav` (f1b469322, clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8; mp-nav fixtures welcome / login-player / onboarding-1 / ia-tabs / d2-inbox read clean earlier). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
 
 **Half done.** Run stopped.
+
+## Run 11-29 ~09:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (937acac21, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are done; no new ones. No `cursor-k50`/`k60` lane-layout row for mp-nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+**Half done.** Run stopped.
