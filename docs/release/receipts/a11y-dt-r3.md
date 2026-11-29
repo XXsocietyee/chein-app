@@ -1392,9 +1392,6 @@ Merged `origin/ui/combined-r7` (clean). Sweep index still build 8b103a0d8 (02:51
 | `pages/play` 已完成章节 (history cards) | `PlayCompletedHistorySection.swift` | ✓ (read-only chapter cards after the live chapters) | Every card read "Completed chapter" with nothing to tell them apart; each now adds its position ("1 of 3", `a11y.value.ofTotal`). Level B | Done |
 | Roam place note › 资料来源 (copy link per source) | `RoamNearbyParityExtras.swift`, `NativeR2/MapHome/RoamMapHomePlaceNote.swift` | ✓ (来源 N link + copy, MP `copyEntrySource`) | The copy button read "Copy source link" on every row; its value is now "Source N". Level C | Done |
 
-<<<<<<< HEAD
-## Not done (next run starts here)
-=======
 
 ## Run 97 (2026-11-29, hourly)
 
@@ -1409,9 +1406,18 @@ Not done item: `ShareLink` with a generic "Share" label repeated per row (54 pla
 | `pages/mylike` topic cards (分享 + topicUnlike heart) | `AccountCollectionFavoritesView.swift` | ✓ (share, unlike heart kept) | Share and Unlike repeated on every topic card; both now carry the topic name as their value. Level C | Done |
 | other `ShareLink`s | topic hero, square detail, route / invite / club toolbars, finish summaries, place card, badge / medal share | — | One per screen with a specific label. Clean | Checked |
 
+## Run 98 (2026-11-29, half-hourly)
+
+Merged `origin/ui/combined-r7`. Sweep index still build 8b103a0d8; no open coordinator finding for this lane.
+Not done item: per-row like / favourite / bookmark / rating toggles missing `.isSelected` or a named value (ternary-glyph scan over player views, 17 hits). Live player hits are clean: square card / detail, roam nearby, journey report already carry a value or trait; roam POI favourite, gap node favourite and square bookmark switch the verb label (Favourite / Unfavourite); review stars (`ContextualReviewComposer`) have per-star labels + `.isSelected`; star meters (character sheet, activity reviews) are hidden or read "n of 5". `E3PostCard` (count-only like label) is fixture-only, and `ContextualReviewStarAndPhotoComposerView` / `RoamPOIDetailGapSections` (MPGap) have no caller, so not edited.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` explore completion (stamps / awards lists) | `ExploreCompletionView.swift` | ✓ (stamps then awards, MP order kept) | Each stamp row (title · collected · time) and award row (title · amount · time) were three separate VoiceOver stops; each row is now one combined element. Level C | Done |
+
 ## Not done (next run starts here)
+- Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
 - Run 97 finished the per-row `ShareLink` scan (3 fixed). Next: pages in the area without a row; candidate: per-row like / favourite toggle buttons (`heart` / `bookmark`) in feed cards missing `.isSelected` or a named value.
->>>>>>> origin/ui/combined-r7
 - Run 96 finished the `DisclosureGroup` label scan (3 fixed) and the `Link` label scan (17 player hits: stop addresses carry an open-in-Maps hint, article links read their title, phone links read the number; clean). Next: pages in the area without a row; candidate: `ShareLink` buttons with a generic "Share" label repeated per row.
 - Run 95 finished the `.contain` + label / trait / action scan (2 fixed, the rest clean). Next: pages in the area without a row; the `GroupBox` heading scan is clean too (6 player `GroupBox(label)` uses get the heading from the system; the one hand-built heading, team pool, already has `.isHeader`). Candidate: `DisclosureGroup` labels with extra text that speak twice.
 - Run 94 finished the swipe-action icon scan (clean), the tap-gesture trait scan (medal deck fixed) and the drag-only control scan (9 files without an accessibility action: both scratch cards have a Reveal directly button, the roam stamp note has Send and its tear / scratch switch to plain controls under VoiceOver, object pile has Gather + per-card buttons, mini bar has Collapse, ticket tilt / press wave / pile scatter are decorative, `EditorDragReorderStack` is creator-side with ⋯ menu + rotor; clean). `.contain` + label / trait / action scan started: play verdict fixed. Next: finish that scan (`SearchMapOfflineBanner`, `SessionOfflineRetrySupport`, `RequestReferenceRow`, `CityPropertySheet`, `TeamPoolHintSection`, `E1TicketCard`, `PersonalLocationShareView` hits: check whether the value / hint sits on the container or on a child), then pages in the area without a row.
