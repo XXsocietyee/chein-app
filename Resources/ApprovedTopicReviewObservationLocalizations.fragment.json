@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current task could not be verified. Your saved request is unchanged. Close and reopen if its context has changed."
+            "value": "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法核验当前任务。已保存的请求未改变；如上下文已变更，请关闭后重新打开。"
+            "value": "暂时无法查看审核状态，你的申请没有变化。请稍后重试，或关闭后重新打开。"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task version when checked"
+            "value": "Current review version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务版本"
+            "value": "当前审核版本"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Task state when checked"
+            "value": "Current status"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取的任务状态"
+            "value": "当前状态"
           }
         }
       }
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task still references your submitted capture."
+            "value": "The content under review matches what you submitted."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务仍对应你提交时捕获的内容。"
+            "value": "审核中的内容与你提交时一致。"
           }
         }
       }
@@ -134,13 +134,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task now references a different capture. The original submitted request has not been changed."
+            "value": "This request now refers to a different version. Your original request hasn't changed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该任务现已对应另一份内容。原提交请求没有被改写。"
+            "value": "该申请现在对应另一版内容，你的原申请没有被修改。"
           }
         }
       }
