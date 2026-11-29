@@ -851,6 +851,10 @@ On `origin/mp/r3-home` (continue 80; `ui/combined-r7` merged, up to date). Gates
 |---|---|---|
 | `pages/topic/index` stat row 营业时间 → `App/TopicXcxSections.swift` `TopicXcxStatBar` `open` tile | The open-hours tile joined start and end with a hyphen-minus ("09:00-18:00"), which reads as a minus sign and is not a range mark in either language. | **Fixed** — en dash ("09:00–18:00"), the range mark used in zh-Hans and en; label, id `topic.statBar` and layout unchanged. |
 
+## Round 3 continue (82) — area re-scan, nothing new
+
+On `origin/mp/r3-home` (continue 81) with `origin/ui/combined-r7` merged (clean; release notes only). Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8 (`en-d2-search.jpg`, `zh-Hans-rep3-activity-detail.jpg` re-checked). k60-states `→ home` rows #1, #9, #168, #169, #262 and H1 all closed; no new `→ home` rows. OWNER GOAL order re-scan of Home-reachable files (`Home*`, `SessionHome*`, `GlobalSearch*`, `SearchMap*`, `SearchRoute*`, `Topic*`, `E1Activity*`, `ActivityDetailView`): no `.font(.system(size:))` / `.tracking` / `Color(red:)` (the only `UIColor(red:)` is the map overlay stroke in `SearchMapCanvas.swift:112`), no visible debug/fixture text outside fixtures, no empty-action buttons except the two MP-pinned disabled ones (host 取消活动并退款 in Release, sign-up blocked pill with its reason) and an alert cancel. `HomeAIShowcaseCard` is the ai-showcase worker's and is mounted by the host above 编辑精选 (left as is). The activity-detail map snippet in the sweep is MapKit's loading grid caught before first render (sweep timing; the snippet draws one `Marker`). Level B (Crafted). Open rows stay the simulator/device and coordinator-check items below.
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
