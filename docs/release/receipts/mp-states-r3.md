@@ -536,6 +536,14 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 
 - **mp-journey (共同方案 · 题组, `App/PlaySharedPlanR5HostView.swift`):** the loaded 题组 page still shows internal wording as player copy (原服务器骰点, 原身份或回执合同尚未确认，不能提交检定, 只重放已保存的原请求与原编号…, 重试同一原请求). mp-states only rewrote the unavailable state; the play copy and whether the 共同方案 link should hide when `playSharedPlanLifecycle` returns nil (Release) belong to the journey lane.
 
+## Run 11-29 ~12:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 订单中心 failure states (`OrderCenterEntryView`, from 设置 · 发票 / 订单中心 and the `order-center-entry` deep link) — code read, fixture `DesignFixtureRegistry` order-center shows the loaded summary (level B) | `subpackageMember/components/cy/order-center-entry/index.js` `onEntryAction`: 登录后查看订单 · 登录; 当前身份不能查看此订单 · 返回; 链接已失效 · 返回; 未找到订单 / 订单暂未加载成功 / 订单信息暂不可用 · 重试 | every failure showed 重试, so a guest retried into the same 登录后查看订单 and a forbidden / bad link retried forever; forbidden read 当前账号无权查看此订单, bad link 订单链接无效 | `failureAction(_:)` in the state: signed out → `.borderedProminent` 登录 (`mp.common.signIn`, root sign-in or the 我的 tab, id `orderCenter.signIn`); forbidden / bad link → `.bordered` 返回 (`common.back`, dismiss, id `orderCenter.back`); others keep 重试. Titles now MP copy: 当前身份不能查看此订单 / Your current identity can’t view this order., 链接已失效 / This link is no longer valid. |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`

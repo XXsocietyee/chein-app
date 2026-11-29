@@ -47,6 +47,9 @@ import QuestifyCore
     var initialOutTradeNo: String = ""
     @Environment(\.mpParity) private var parity
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var number = ""
 
     /// MP `order-center-entry` is a deep-link page: it has no number field. The field only shows
@@ -67,6 +70,26 @@ import QuestifyCore
             guard !initialOutTradeNo.isEmpty, number.isEmpty else { return }
             number = initialOutTradeNo
             await model.load(initialOutTradeNo)
+        }
+    }
+
+    /// mp-states r3: MP order-center-entry `onEntryAction` — 登录后查看订单 offers 登录, 链接已失效 / 当前身份不能查看此订单
+    /// offer 返回, every other failure offers 重试.
+    @ViewBuilder private func failureAction(_ key: String) -> some View {
+        if key == "orderCenter.issue.signIn" {
+            if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn)
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("orderCenter.signIn")
+            }
+        } else if key == "orderCenter.issue.forbidden" || key == "orderCenter.issue.link" {
+            Button("common.back") { dismiss() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("orderCenter.back")
+        } else {
+            Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
+                .buttonStyle(.bordered)
         }
     }
 
@@ -97,10 +120,7 @@ import QuestifyCore
                         Label { Text(LocalizedStringKey(key), tableName: "CreatorEditorUI") } icon: {
                             Image(systemName: "doc.text.magnifyingglass").accessibilityHidden(true)
                         }
-                    } actions: { CYStateActions {
-                        Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
-                            .buttonStyle(.bordered)
-                    } }
+                    } actions: { CYStateActions { failureAction(key) } }
                 }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orderCenter.issue")
