@@ -581,6 +581,14 @@ Second parallel run 54 (merged after the other run's row 171). Merged `origin/ui
 |---|---|---|---|---|
 | 175 | `pages/publishkit` result feedback (MP order unchanged) → `App/MPGap/AccountPublish/TemplateAuthoringOutcomeFeedbackSection.swift`; `subpackageA/pages/infomation` guide → `guideXcx.detailDisclaimer`; friend metadata settle → `friendMeta.settleExplanation`; topic stop picker → `App/ProjectNodePlacePicker.swift` | British spelling in the US UI: "colour", "labelled", "cancelled", "search centre" (×3) | en → "color", "labeled", "canceled", "search center" / "Search-center latitude/longitude" (catalogs only; no source or test pins). Merchant / ops keys ("organiser", "Cancelled") left. zh unchanged | Done |
 
+### Run 57 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (5069e6a27, clean; brings K60 contract tests, club leaderboard zero-fill, ticket-date fixture fix). Sweep index still build d70797fe2: no coordinator finding for en-layout after 01:30. No `→ en-layout` rows in `k60-states-r3.md`; no new `cursor-k50-*` / `cursor-k60-a*` lane-layout rows. Not done rows unchanged (owner / coordinator decisions). Catalog en values new in this merge: only the run-56 spelling fixes. Then the Swift inline pairs new in this merge.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 176 | `pages/square/components/cy/post-compose` (MP order unchanged) → `App/SquareCloudComposerView.swift` signed-out state, submit result, notices, drafts footer (level B) | Product name lowercased with an article ("goes to the square", "Refresh the square"; the feature is "Square" everywhere else), "Sign in to publish" for 发帖, engineering wording ("not part of this submit", "A submit receipt arrived … The receipt is not a new post id", "The result is still unchecked", "The delete did not stick", "The offline example does not submit a square post"), and "Only 1 drafts" | en → "Sign in to post", "Once you sign in, your post goes to Square.", "Your post was received. Refresh Square to check that it’s there.", "We haven’t confirmed the result yet. Request …", "Your post wasn’t sent", "Your last post isn’t confirmed yet, so this one wasn’t sent.", "We don’t know yet if your post went through. Check the result before sending it again.", "Still not confirmed. Request …", "Couldn’t delete. Try again.", "Posts can’t be sent to Square while you’re offline.", "The activity “…” won’t be attached to this post.", drafts footer "1 draft" / "N drafts". Inline `copy(zh, en)` pairs only; no test pins them; zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |

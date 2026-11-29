@@ -848,99 +848,70 @@
         }
       }
     },
-    "square.compose.clear %@": {
+    "square.compose.shareSomethingNew": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear: %@"
+            "value": "Share something new?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除：%@"
+            "value": "有什么新鲜好玩的分享吗？"
           }
         }
       }
     },
-    "square.compose.draftCount %lld": {
+    "square.compose.postText": {
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Only %lld draft"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Only %lld drafts"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post text"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只有 %lld 条草稿"
+            "value": "帖文内容"
           }
         }
       }
     },
-    "square.compose.activityNotSubmitted %@": {
+    "square.compose.postAsAnAnnouncement": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity “%@” is not part of this submit"
+            "value": "Post as an announcement"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活动「%@」不会写入这次提交"
+            "value": "作为公告发布"
           }
         }
       }
     },
-    "square.compose.unchecked %@": {
+    "square.compose.checkResult": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is still unchecked. Request %@"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结果还没核对。请求号 %@"
-          }
-        }
-      }
-    },
-    "square.compose.stillUnknown %@": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Still unknown after the check. Request %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "核对后仍未知。请求号 %@"
+            "value": "确认结果"
           }
         }
       }
@@ -957,7 +928,194 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "草稿"
+            "value": "草稿箱"
+          }
+        }
+      }
+    },
+    "square.compose.loadingDrafts": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading drafts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取草稿"
+          }
+        }
+      }
+    },
+    "square.compose.noDraftsYet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No drafts yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有草稿"
+          }
+        }
+      }
+    },
+    "square.compose.leavingMidWriteKeepsA": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leaving mid-write keeps a draft. Come back and continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写到一半退出时会自动存成草稿，回到这里就能接着写。"
+          }
+        }
+      }
+    },
+    "square.compose.continueThisDraft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue this draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续编辑这条草稿"
+          }
+        }
+      }
+    },
+    "square.compose.deleteThisDraft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this draft"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除这条草稿"
+          }
+        }
+      }
+    },
+    "square.compose.undo": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销"
+          }
+        }
+      }
+    },
+    "square.compose.aSubmitReceiptArrivedRefresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your post was received. Refresh Square to check that it’s there."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收到提交回执。刷新广场核对。这张回执不是新帖子的编号。"
+          }
+        }
+      }
+    },
+    "square.compose.itWasNotSent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your post wasn’t sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有发出去"
+          }
+        }
+      }
+    },
+    "square.compose.submitting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submitting"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在提交"
+          }
+        }
+      }
+    },
+    "square.compose.signInToPublish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to post"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后才能发帖"
+          }
+        }
+      }
+    },
+    "square.compose.onceYouSignInYour": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once you sign in, your post goes to Square."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后，你的帖文会发布到广场。"
           }
         }
       }
@@ -1013,13 +1171,13 @@
         }
       }
     },
-    "square.compose.offlineDetail": {
+    "square.compose.theOfflineExampleDoesNot": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The offline example does not submit a square post"
+            "value": "Posts can’t be sent to Square while you’re offline."
           }
         },
         "zh-Hans": {
@@ -1030,7 +1188,7 @@
         }
       }
     },
-    "square.compose.notOpen": {
+    "square.compose.squarePublishingIsNotOpen": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1047,7 +1205,7 @@
         }
       }
     },
-    "square.compose.noChannel": {
+    "square.compose.noPublishChannelIsAvailable": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1060,40 +1218,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有可用的发布通道"
-          }
-        }
-      }
-    },
-    "square.compose.placeholder": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Share something new?"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "有什么新鲜好玩的分享吗？"
-          }
-        }
-      }
-    },
-    "square.compose.textLabel": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post text"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "帖文内容"
           }
         }
       }
@@ -1115,7 +1239,7 @@
         }
       }
     },
-    "square.compose.photoNotice": {
+    "square.compose.photosAreNotSentWith": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1149,7 +1273,7 @@
         }
       }
     },
-    "square.compose.placeNotice": {
+    "square.compose.aPlaceCannotBeSubmitted": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1183,7 +1307,7 @@
         }
       }
     },
-    "square.compose.attachPlay": {
+    "square.compose.attachAPlayRecord": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1200,7 +1324,7 @@
         }
       }
     },
-    "square.compose.playNotice": {
+    "square.compose.theClubPagePicksThe": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1213,40 +1337,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "游玩记录由俱乐部页选择"
-          }
-        }
-      }
-    },
-    "square.compose.announce": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Post as an announcement"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "作为公告发布"
-          }
-        }
-      }
-    },
-    "square.compose.checkResult": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Check result"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认结果"
           }
         }
       }
@@ -1302,24 +1392,7 @@
         }
       }
     },
-    "square.compose.draftBox": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Drafts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "草稿箱"
-          }
-        }
-      }
-    },
-    "square.compose.completedNotice": {
+    "square.compose.noRoutePreviewWasMade": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1336,228 +1409,7 @@
         }
       }
     },
-    "square.compose.loadingDrafts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Loading drafts"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在读取草稿"
-          }
-        }
-      }
-    },
-    "square.compose.noDrafts": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No drafts yet"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "还没有草稿"
-          }
-        }
-      }
-    },
-    "square.compose.noDraftsDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Leaving mid-write keeps a draft. Come back and continue."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写到一半退出时会自动存成草稿，回到这里就能接着写。"
-          }
-        }
-      }
-    },
-    "square.compose.continueDraft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Continue this draft"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "继续编辑这条草稿"
-          }
-        }
-      }
-    },
-    "square.compose.deleteDraft": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete this draft"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除这条草稿"
-          }
-        }
-      }
-    },
-    "square.compose.draftDeleted": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Draft deleted"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "草稿已删除"
-          }
-        }
-      }
-    },
-    "square.compose.undo": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Undo"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "撤销"
-          }
-        }
-      }
-    },
-    "square.compose.receipt": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A submit receipt arrived. Refresh the square to check it. The receipt is not a new post id."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已收到提交回执。刷新广场核对。这张回执不是新帖子的编号。"
-          }
-        }
-      }
-    },
-    "square.compose.notSent": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It was not sent"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没有发出去"
-          }
-        }
-      }
-    },
-    "square.compose.submitting": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Submitting"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在提交"
-          }
-        }
-      }
-    },
-    "square.compose.defaultName": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Chein player"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "城瘾玩家"
-          }
-        }
-      }
-    },
-    "square.compose.signInTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Sign in to publish"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录后才能发帖"
-          }
-        }
-      }
-    },
-    "square.compose.signInDetail": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Once you sign in, your post goes to the square."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录后，你的帖文会发布到广场。"
-          }
-        }
-      }
-    },
-    "square.compose.identityChanged": {
+    "square.compose.theSignedInAccountChanged": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1574,7 +1426,7 @@
         }
       }
     },
-    "square.compose.writeFirst": {
+    "square.compose.writeSomethingFirst": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1591,7 +1443,7 @@
         }
       }
     },
-    "square.compose.writeOrPhoto": {
+    "square.compose.writeSomethingOrAddA": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1608,7 +1460,7 @@
         }
       }
     },
-    "square.compose.clubConfirm": {
+    "square.compose.clubPostsUseTheClub": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1625,7 +1477,7 @@
         }
       }
     },
-    "square.compose.activityBlocked": {
+    "square.compose.thisVersionCannotAttachAn": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1642,13 +1494,13 @@
         }
       }
     },
-    "square.compose.lastUnchecked": {
+    "square.compose.theLastResultIsStill": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The last result is still unchecked, so nothing new is sent."
+            "value": "Your last post isn’t confirmed yet, so this one wasn’t sent."
           }
         },
         "zh-Hans": {
@@ -1659,13 +1511,13 @@
         }
       }
     },
-    "square.compose.notYet": {
+    "square.compose.itCannotBeSubmittedYet": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It cannot be submitted yet"
+            "value": "This post can’t be sent yet"
           }
         },
         "zh-Hans": {
@@ -1676,13 +1528,13 @@
         }
       }
     },
-    "square.compose.unknown": {
+    "square.compose.theResultIsUnknownCheck": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. Check this one. Do not send it again."
+            "value": "We don’t know yet if your post went through. Check the result before sending it again."
           }
         },
         "zh-Hans": {
@@ -1693,7 +1545,7 @@
         }
       }
     },
-    "square.compose.draftUnavailable": {
+    "square.compose.thisDraftCannotBeOpened": {
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1710,19 +1562,133 @@
         }
       }
     },
-    "square.compose.deleteFailed": {
+    "square.compose.theDeleteDidNotStick": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The delete did not stick. Try again"
+            "value": "Couldn’t delete. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "删除失败，请重试"
+          }
+        }
+      }
+    },
+    "square.compose.draftsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drafts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿"
+          }
+        }
+      }
+    },
+    "square.compose.clear %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除：%@"
+          }
+        }
+      }
+    },
+    "square.compose.onlyDrafts %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld draft"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld drafts"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有 %lld 条草稿"
+          }
+        }
+      }
+    },
+    "square.compose.activityNotSubmitted %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The activity “%@” won’t be attached to this post."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动「%@」不会写入这次提交"
+          }
+        }
+      }
+    },
+    "square.compose.resultUnchecked %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We haven’t confirmed the result yet. Request %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果还没核对。请求号 %@"
+          }
+        }
+      }
+    },
+    "square.compose.stillUnknown %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still not confirmed. Request %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对后仍未知。请求号 %@"
           }
         }
       }

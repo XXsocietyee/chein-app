@@ -644,13 +644,9 @@ struct CityFavoriteNodesSection: View {
                             .accessibilityIdentifier("playerGap.cityFavorites.end")
                     }
                 } else if failed {
-                    // Missing state: say what failed, then 重试 (44 pt), not a bare button.
-                    Label { Text("playerGap.cityFavorites.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle").accessibilityHidden(true) }
-                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                    // Missing state: say what failed, then 重试 (44 pt). ds-consistency r3 run 68: the kit section error.
+                    CYInlineError(text: Text("playerGap.cityFavorites.loadFailed"), retryTitle: "playerGap.retry", retryIdentifier: "playerGap.cityFavorites.retry") { Task { await load() } }
                         .accessibilityIdentifier("playerGap.cityFavorites.failed")
-                    Button("playerGap.retry") { Task { await load() } }
-                        .frame(minHeight: CYSpacing.minTouchTarget)
-                        .accessibilityIdentifier("playerGap.cityFavorites.retry")
                 } else {
                     ProgressView { Text("playerGap.cityFavorites.loading") }
                         .frame(maxWidth: .infinity)

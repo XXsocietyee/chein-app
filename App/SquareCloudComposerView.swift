@@ -37,11 +37,11 @@ import SwiftUI
     }
     private var screenTitle: String {
         switch path.last {
-        case .drafts: return t("square.compose.drafts")
-        case .activities: return t("square.cloud.chooseAnActivity")
-        case .completed: return t("square.cloud.chooseAClearedActivity")
-        case .review: return t("square.compose.confirmPublish")
-        case nil: return editing ? t("square.compose.editPost") : t("square.compose.newPost")
+        case .drafts: return appLocalized("square.compose.draftsTitle", locale: locale)
+        case .activities: return appLocalized("square.cloud.chooseAnActivity", locale: locale)
+        case .completed: return appLocalized("square.cloud.chooseAClearedActivity", locale: locale)
+        case .review: return appLocalized("square.compose.confirmPublish", locale: locale)
+        case nil: return editing ? appLocalized("square.compose.editPost", locale: locale) : appLocalized("square.compose.newPost", locale: locale)
         }
     }
 
@@ -87,9 +87,9 @@ import SwiftUI
         if memberID == nil {
             signedOut.accessibilityIdentifier("square.cloud.permission")
         } else if offline || coordinator.availability == .syntheticOnly {
-            status(t("square.cloud.offline"), t("square.compose.offlineDetail"), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
+            status(appLocalized("square.cloud.offline", locale: locale), appLocalized("square.compose.theOfflineExampleDoesNot", locale: locale), symbol: "wifi.slash").accessibilityIdentifier("square.cloud.offline")
         } else if coordinator.availability != .approved {
-            status(t("square.compose.notOpen"), t("square.compose.noChannel"), symbol: "lock").accessibilityIdentifier("square.cloud.permission")
+            status(appLocalized("square.compose.squarePublishingIsNotOpen", locale: locale), appLocalized("square.compose.noPublishChannelIsAvailable", locale: locale), symbol: "lock").accessibilityIdentifier("square.cloud.permission")
         } else {
             editor
         }
@@ -98,8 +98,8 @@ import SwiftUI
     private var editor: some View {
         Form {
             Section {
-                TextField(text: $contents, prompt: Text(verbatim: t("square.compose.placeholder")), axis: .vertical) {
-                    Text(verbatim: t("square.compose.textLabel"))
+                TextField(text: $contents, prompt: Text("square.compose.shareSomethingNew"), axis: .vertical) {
+                    Text("square.compose.postText")
                 }
                 .lineLimit(6, reservesSpace: true)
                 .disabled(lock.locksComposer)
@@ -146,36 +146,36 @@ import SwiftUI
             Spacer(minLength: 0)
             Button(action: clear) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget).contentShape(Rectangle()) }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: t("square.compose.clear \(title)")))
+                .accessibilityLabel(Text("square.compose.clear \(title)"))
         }
     }
 
     private var tools: some View {
         Section {
             if !editing && allowsImages {
-                tool("photo", t("square.compose.addPhoto")) {
-                    notice = t("square.compose.photoNotice")
+                tool("photo", appLocalized("square.compose.addPhoto", locale: locale)) {
+                    notice = appLocalized("square.compose.photosAreNotSentWith", locale: locale)
                 }
                 .accessibilityIdentifier("square.cloud.tool.photo")
             }
             if !editing && allowsLocation && clubID == nil {
-                tool("mappin", t("square.compose.addPlace")) {
-                    notice = t("square.compose.placeNotice")
+                tool("mappin", appLocalized("square.compose.addPlace", locale: locale)) {
+                    notice = appLocalized("square.compose.aPlaceCannotBeSubmitted", locale: locale)
                 }
                 .accessibilityIdentifier("square.cloud.tool.place")
             }
             if !editing && clubID == nil {
-                tool("flag", t("square.compose.chooseActivity")) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
+                tool("flag", appLocalized("square.compose.chooseActivity", locale: locale)) { path.append(.activities) }.accessibilityIdentifier("square.cloud.tool.activity")
             }
             if !editing && clubID != nil {
-                tool("point.topleft.down.to.point.bottomright.curvepath", t("square.compose.attachPlay")) {
-                    notice = t("square.compose.playNotice")
+                tool("point.topleft.down.to.point.bottomright.curvepath", appLocalized("square.compose.attachAPlayRecord", locale: locale)) {
+                    notice = appLocalized("square.compose.theClubPagePicksThe", locale: locale)
                 }
                 .accessibilityIdentifier("square.cloud.tool.play")
             }
             if canAnnounce && clubID != nil && !editing {
                 Toggle(isOn: $asAnnouncement) {
-                    Text(verbatim: t("square.compose.announce"))
+                    Text("square.compose.postAsAnAnnouncement")
                 }
                 .accessibilityIdentifier("square.cloud.announce")
             }
@@ -191,14 +191,14 @@ import SwiftUI
     /// Mail-style send: the primary action sits in the navigation bar, the counter in the text section footer.
     @ViewBuilder private var submitAction: some View {
         if lock.phase == .unknown {
-            Button(action: confirmResult) { Text(verbatim: t("square.compose.checkResult")) }
+            Button(action: confirmResult) { Text("square.compose.checkResult") }
                 .accessibilityIdentifier("square.cloud.confirmResult")
         } else if lock.phase == .receipt {
-            Button(action: onClose) { Text(verbatim: t("action.close")) }
+            Button(action: onClose) { Text("action.close") }
                 .accessibilityIdentifier("square.cloud.receiptClose")
         } else {
             Button(action: beginPublish) {
-                Text(verbatim: editing ? t("square.compose.save") : t("square.compose.publish"))
+                Text(verbatim: editing ? appLocalized("square.compose.save", locale: locale) : appLocalized("square.compose.publish", locale: locale))
             }
             .disabled(!canSubmit || lock.phase == .sending || preparing)
             .accessibilityIdentifier("square.cloud.publish")
@@ -208,15 +208,15 @@ import SwiftUI
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
             Button(action: cancel) {
-                Text(verbatim: path.isEmpty ? t("action.cancel") : t("action.close"))
+                Text(verbatim: path.isEmpty ? appLocalized("action.cancel", locale: locale) : appLocalized("action.close", locale: locale))
             }
-            .accessibilityLabel(Text(verbatim: path.isEmpty ? t("square.compose.cancelAndClose") : t("action.close")))
+            .accessibilityLabel(Text(verbatim: path.isEmpty ? appLocalized("square.compose.cancelAndClose", locale: locale) : appLocalized("action.close", locale: locale)))
             .accessibilityIdentifier("square.cloud.cancel")
         }
         if !editing && path.isEmpty && memberID != nil {
             ToolbarItem(placement: .topBarTrailing) {
                 Button { openDrafts() } label: { Image(systemName: "doc.text") }
-                    .accessibilityLabel(Text(verbatim: t("square.compose.draftBox")))
+                    .accessibilityLabel(Text("square.compose.drafts"))
                     .accessibilityIdentifier("square.cloud.drafts")
             }
         }
@@ -235,8 +235,8 @@ import SwiftUI
             }, onCompleted: { path.append(.completed) }, onClose: { if !path.isEmpty { path.removeLast() } })
         case .completed:
             SquareCloudCompletedActivityPicker(load: completed, onSelect: { item, _ in
-                selectedActivity = SquareComposeActivityOption(activityID: item.activityID, name: item.name, sourceLabel: t("square.xcx.play.completed"))
-                notice = t("square.compose.completedNotice")
+                selectedActivity = SquareComposeActivityOption(activityID: item.activityID, name: item.name, sourceLabel: appLocalized("square.xcx.play.completed", locale: locale))
+                notice = appLocalized("square.compose.noRoutePreviewWasMade", locale: locale)
                 path.removeAll()
             }, onClose: { if !path.isEmpty { path.removeLast() } })
         case .review: reviewPage
@@ -246,17 +246,18 @@ import SwiftUI
     private var draftsPage: some View {
         List {
             if draftsLoading {
-                CYSkeleton(variant: .row, label: "square.compose.loadingDrafts")
+                ProgressView { Text("square.compose.loadingDrafts") }
+                    .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("square.cloud.drafts.loading").listRowBackground(Color.clear)
             } else if drafts.isEmpty {
                 ContentUnavailableView {
                     Label {
-                        Text(verbatim: t("square.compose.noDrafts")).accessibilityIdentifier("square.cloud.drafts.empty")
+                        Text("square.compose.noDraftsYet").accessibilityIdentifier("square.cloud.drafts.empty")
                     } icon: {
                         Image(systemName: "doc.text")
                     }
                 } description: {
-                    Text(verbatim: t("square.compose.noDraftsDetail"))
+                    Text("square.compose.leavingMidWriteKeepsA")
                 }.listRowBackground(Color.clear)
             } else {
                 Section {
@@ -277,31 +278,31 @@ import SwiftUI
                                 Text(verbatim: row.summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
                             }
                         }
-                        .accessibilityHint(Text(verbatim: t("square.compose.continueDraft")))
+                        .accessibilityHint(Text("square.compose.continueThisDraft"))
                         .accessibilityIdentifier("square.cloud.draft.row")
                         .swipeActions(edge: .trailing) {
                             Button(role: .destructive) { delete(row) } label: {
-                                Label { Text(verbatim: t("square.compose.deleteDraft")) } icon: { Image(systemName: "trash") }
+                                Label { Text("square.compose.deleteThisDraft") } icon: { Image(systemName: "trash") }
                             }
                             .accessibilityIdentifier("square.cloud.draft.delete")
                         }
                         .contextMenu {
                             Button(role: .destructive) { delete(row) } label: {
-                                Label { Text(verbatim: t("square.compose.deleteDraft")) } icon: { Image(systemName: "trash") }
+                                Label { Text("square.compose.deleteThisDraft") } icon: { Image(systemName: "trash") }
                             }
                         }
                     }
                 } footer: {
-                    Text(verbatim: t("square.compose.draftCount \(drafts.count)"))
+                    Text("square.compose.onlyDrafts \(drafts.count)")
                         .accessibilityIdentifier("square.cloud.drafts.count")
                 }
             }
             if let pending = undo {
                 Section {
                     HStack {
-                        Text(verbatim: t("square.compose.draftDeleted"))
+                        Text("square.workspace.draftDeleted.toast")
                         Spacer(minLength: 0)
-                        Button { restore(pending) } label: { Text(verbatim: t("square.compose.undo")) }
+                        Button { restore(pending) } label: { Text("square.compose.undo") }
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("square.cloud.draft.undo")
                     }
@@ -319,29 +320,29 @@ import SwiftUI
                 Text(verbatim: contents).textSelection(.enabled)
             } footer: {
                 if let activity = selectedActivity {
-                    Text(verbatim: t("square.compose.activityNotSubmitted \(activity.name)"))
+                    Text("square.compose.activityNotSubmitted \(activity.name)")
                 }
             }
             Section {
                 if lock.phase == .unknown {
-                    Text(verbatim: t("square.compose.unchecked \(lock.requestID ?? SquareCountDisplay.unknownMark)"))
+                    Text("square.compose.resultUnchecked \(lock.requestID ?? SquareCountDisplay.unknownMark)")
                         .accessibilityIdentifier("square.cloud.unknown")
-                    Button(action: confirmResult) { Text(verbatim: t("square.compose.checkResult")) }
+                    Button(action: confirmResult) { Text("square.compose.checkResult") }
                         .accessibilityIdentifier("square.cloud.confirmResult")
                 } else if lock.phase == .receipt {
-                    Text(verbatim: t("square.compose.receipt"))
+                    Text("square.compose.aSubmitReceiptArrivedRefresh")
                         .accessibilityIdentifier("square.cloud.receipt")
-                    Button(action: onClose) { Text(verbatim: t("action.close")) }
+                    Button(action: onClose) { Text("action.close") }
                         .accessibilityIdentifier("square.cloud.receiptClose")
                 } else if lock.phase == .rejected {
-                    Label { Text(verbatim: t("square.compose.notSent")) } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text("square.compose.itWasNotSent") } icon: { Image(systemName: "exclamationmark.triangle") }
                         .accessibilityIdentifier("square.cloud.rejected")
                 } else if preparing || lock.phase == .sending {
-                    ProgressView { Text(verbatim: t("square.compose.submitting")) }
+                    ProgressView { Text("square.compose.submitting") }
                         .accessibilityIdentifier("square.cloud.submitting")
                 } else {
                     Button { Task { await submit() } } label: {
-                        Text(verbatim: editing ? t("square.compose.save") : t("square.compose.publish"))
+                        Text(verbatim: editing ? appLocalized("square.compose.save", locale: locale) : appLocalized("square.compose.publish", locale: locale))
                     }
                     .disabled(review == nil)
                     .accessibilityIdentifier("square.cloud.reviewPublish")
@@ -356,7 +357,7 @@ import SwiftUI
 
     private var displayName: String {
         let trimmed = nickname?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return trimmed.isEmpty ? t("square.compose.defaultName") : trimmed
+        return trimmed.isEmpty ? appLocalized("square.xcx.defaultName", locale: locale) : trimmed
     }
 
     private var canSubmit: Bool {
@@ -366,9 +367,9 @@ import SwiftUI
     /// mp-states r3: MP `post-compose` publish runs `ensureLoginFor('post')`, so signed out offers 登录, never a dead end.
     private var signedOut: some View {
         ContentUnavailableView {
-            Label { Text(verbatim: t("square.compose.signInTitle")) } icon: { Image(systemName: "lock") }
+            Label { Text("square.compose.signInToPublish") } icon: { Image(systemName: "lock") }
         } description: {
-            Text(verbatim: t("square.compose.signInDetail"))
+            Text("square.compose.onceYouSignInYour")
         } actions: {
             if rootSignIn.isAvailable {
                 Button { signInFromSheet() } label: { Text("mp.common.signIn") }
@@ -418,7 +419,7 @@ import SwiftUI
         guard openedMember != memberID else { return }
         if lock.phase != .sending && lock.phase != .unknown { releaseReview() }
         persist()
-        notice = t("square.compose.identityChanged")
+        notice = appLocalized("square.compose.theSignedInAccountChanged", locale: locale)
         onClose()
     }
 
@@ -434,20 +435,20 @@ import SwiftUI
         notice = nil
         let text = contents.trimmingCharacters(in: .whitespacesAndNewlines)
         guard SquareComposeRules.submittable(text: text, pictureCount: 0, club: clubID != nil, editing: editing) else {
-            notice = clubID == nil ? t("square.compose.writeFirst") : t("square.compose.writeOrPhoto")
+            notice = clubID == nil ? appLocalized("square.compose.writeSomethingFirst", locale: locale) : appLocalized("square.compose.writeSomethingOrAddA", locale: locale)
             return
         }
         if clubID != nil {
-            notice = t("square.compose.clubConfirm")
+            notice = appLocalized("square.compose.clubPostsUseTheClub", locale: locale)
             return
         }
         if selectedActivity != nil {
-            notice = t("square.compose.activityBlocked")
+            notice = appLocalized("square.compose.thisVersionCannotAttachAn", locale: locale)
             return
         }
         if lock.phase == .unknown || coordinator.state(target: editingTarget).locksForm {
             lock.phase = .unknown
-            notice = t("square.compose.lastUnchecked")
+            notice = appLocalized("square.compose.theLastResultIsStill", locale: locale)
             return
         }
         path.append(.review)
@@ -474,7 +475,7 @@ import SwiftUI
             guard coordinator.identity == identity else { coordinator.cancel(value); return }
             review = value
         } catch {
-            notice = t("square.compose.notYet")
+            notice = appLocalized("square.compose.itCannotBeSubmittedYet", locale: locale)
             review = nil
         }
     }
@@ -500,11 +501,11 @@ import SwiftUI
             lock = SquareComposeLock(requestID: UUID().uuidString, phase: .rejected)
             self.review = nil
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
-            notice = t("square.compose.notSent")
+            notice = appLocalized("square.compose.itWasNotSent", locale: locale)
         default:
             lock.phase = .unknown
             storePending()
-            notice = t("square.compose.unknown")
+            notice = appLocalized("square.compose.theResultIsUnknownCheck", locale: locale)
         }
     }
 
@@ -522,7 +523,7 @@ import SwiftUI
             if let memberID { SquareCloudDraftDisk.clearPending(memberID: memberID) }
             clearDraft()
         } else if lock.phase == .unknown {
-            notice = t("square.compose.stillUnknown \(saved ?? SquareCountDisplay.unknownMark)")
+            notice = appLocalized("square.compose.stillUnknown \(saved ?? SquareCountDisplay.unknownMark)", locale: locale)
         }
     }
 
@@ -547,7 +548,7 @@ import SwiftUI
 
     private func pick(_ row: SquareCloudDraftRow) {
         guard let memberID, case .ready(let text) = SquareComposeDraftRules.load(SquareCloudDraftDisk.load(topicID: row.key), memberID: memberID) else {
-            notice = t("square.compose.draftUnavailable")
+            notice = appLocalized("square.compose.thisDraftCannotBeOpened", locale: locale)
             drafts = readDrafts()
             return
         }
@@ -578,7 +579,7 @@ import SwiftUI
         let left = readDrafts()
         if !removed || left.contains(where: { $0.key == row.key }) {
             drafts = left
-            notice = t("square.compose.deleteFailed")
+            notice = appLocalized("square.compose.theDeleteDidNotStick", locale: locale)
         } else {
             drafts = left
         }
@@ -597,7 +598,6 @@ import SwiftUI
         _ = SquareCloudDraftDisk.remove(topicID: topic, memberID: memberID)
     }
 
-    private func t(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
 }
 
 enum SquareCloudComposerRoute: Hashable { case drafts, activities, completed, review }
