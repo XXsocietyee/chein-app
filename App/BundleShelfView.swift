@@ -32,10 +32,10 @@ import SwiftUI
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await model.refresh() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }.controlSize(.large)
+                } }
                 .listRowBackground(Color.clear)
             default:
                 if model.items.isEmpty {

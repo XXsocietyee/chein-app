@@ -126,11 +126,11 @@ import UIKit
                     Label { Text("state.failed", tableName: "ActivityTemplateSelection") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
                     Text(LocalizedStringKey("status.failed"), tableName: "ActivityTemplateSelection")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { owner.requestRead(expected: stamp) } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("activityTemplate.retry")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("activityTemplate.status")
             case .empty:
                 ContentUnavailableView {

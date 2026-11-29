@@ -27,7 +27,7 @@ struct ClubCheckinRailView: View {
                     }
                 } description: {
                     if let detail { Text(verbatim: detail) }
-                } actions: {
+                } actions: { CYStateActions {
                     Button {
                         if stateKind == .error, let onReload { onReload() } else { dismiss() }
                     } label: {
@@ -35,7 +35,7 @@ struct ClubCheckinRailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("club.checkin.state.action")
-                }.controlSize(.large)
+                } }
             }
         } else {
             railSection

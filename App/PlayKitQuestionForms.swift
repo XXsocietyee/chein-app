@@ -144,9 +144,9 @@ extension PlayKitScreen {
                 }                 else if phase.error != nil {
                     ContentUnavailableView {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("playkit.imageRetry") { childReset = UUID() }
-                    }.controlSize(.large)
+                    } }
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.hidden.scenePending", loading: true) }
             }

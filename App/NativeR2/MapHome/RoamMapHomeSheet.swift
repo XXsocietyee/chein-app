@@ -192,7 +192,7 @@ import QuestifyCore
                 Label("nativeR2.mapHome.area.required", systemImage: "mappin.and.ellipse")
             } description: {
                 Text("nativeR2.mapHome.area.required.detail")
-            } actions: {
+            } actions: { CYStateActions {
                 if dependencies.locateArea != nil {
                     Button { Task { await locate(automatic: false) } } label: {
                         CYBusyLabel(busy: locating) { Text("nativeR2.city.enableLocation") }
@@ -206,7 +206,7 @@ import QuestifyCore
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.area")
                 }
-            }.controlSize(.large)
+            } }
             if locateFailed {
                 Text("nearby.locationFailed")
                     .font(.footnote)
@@ -255,7 +255,7 @@ import QuestifyCore
         Section {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.location.denied", systemImage: "location.slash")
-            } actions: {
+            } actions: { CYStateActions {
                 if let settings = dependencies.locationSettings {
                     Button("nativeR2.mapHome.location.openSettings") { Task { _ = await settings.openAppSettings() } }
                         .buttonStyle(.bordered)
@@ -264,7 +264,7 @@ import QuestifyCore
                     Button("roam.area.title", action: onChooseArea)
                         .accessibilityIdentifier("roam.mapHome.area")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 
@@ -409,32 +409,32 @@ import QuestifyCore
         } else if entryState == .login, model.places.isEmpty {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.signIn.title", systemImage: "person.crop.circle")
-            } actions: {
+            } actions: { CYStateActions {
                 if let onOpenAccount = dependencies.onOpenAccount {
                     Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.bordered)
                 }
-            }.controlSize(.large)
+            } }
         } else if entryState == .denied, model.places.isEmpty {
             ContentUnavailableView("nativeR2.mapHome.denied", systemImage: "lock")
         } else if readFailed {
             ContentUnavailableView {
                 Label("nativeR2.mapHome.nearby.failed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { model.reloadGeneration += 1 }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("roam.home.peek.refresh")
-            }.controlSize(.large)
+            } }
         } else if area != nil {
             // MP entry-peek__state: 附近暂无活动 · 打开地图寻找附近活动, the tap opens subpackageRoam/nearby.
             ContentUnavailableView {
                 Label("roam.w208.entry.empty", systemImage: "mappin.slash")
-            } actions: {
+            } actions: { CYStateActions {
                 if dependencies.nearbyTeamsDestination != nil {
                     Button("roam.w208.entry.emptyHint") { model.push(.nearbyTeams) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.nearby.openMap")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 
@@ -515,11 +515,11 @@ import QuestifyCore
             } else if pins.isEmpty, model.hasSubmittedSearch, model.searchPhase == .failed {
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.search.failed", systemImage: "wifi.slash")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { submitSearch() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.search.retry")
-                }.controlSize(.large)
+                } }
             } else if pins.isEmpty {
                 ContentUnavailableView.search(text: model.query)
             } else {

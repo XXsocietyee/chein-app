@@ -53,7 +53,7 @@ struct OfficialIssueView: View {
                 Text(copy.detail)
                 Text(label ?? issue.key).font(.footnote).accessibilityIdentifier("official.issue")
             }
-        } actions: {
+        } actions: { CYStateActions {
             if case .unauthorized = issue, let onLogin {
                 Button("official.signIn", action: onLogin)
                     .buttonStyle(.borderedProminent)
@@ -68,7 +68,7 @@ struct OfficialIssueView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(copy.backIdentifier)
             }
-        }.controlSize(.large)
+        } }
     }
     private var symbol: String {
         switch issue {

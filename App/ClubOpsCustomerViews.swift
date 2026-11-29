@@ -27,7 +27,7 @@ struct ClubOpsFailureSection: View {
                     reason
                         .accessibilityIdentifier("club.gov.error")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if let back = copy.backTitle {
                     Button { dismiss() } label: { Text(verbatim: locale.pick(back, "Back")) }
                         .buttonStyle(.bordered)
@@ -39,7 +39,7 @@ struct ClubOpsFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.failure.retry")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 }

@@ -29,19 +29,19 @@ import QuestifyCore
             case .empty:
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.routes.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("officialRoute.list.empty").listRowBackground(Color.clear)
             case .failed, .offline:
                 ContentUnavailableView {
                     Label(state == .offline ? LocalizedStringKey("nativeR2.mapHome.offline") : LocalizedStringKey("nativeR2.mapHome.routes.failed"),
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("officialRoute.list.error").listRowBackground(Color.clear)
             }
         }
@@ -145,9 +145,9 @@ import QuestifyCore
             case .failed:
                 ContentUnavailableView {
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("officialRoute.detail.error").listRowBackground(Color.clear)
             }
         }

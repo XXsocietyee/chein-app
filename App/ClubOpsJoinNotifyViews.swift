@@ -113,7 +113,7 @@ struct ClubOpsPageFailureSection: View {
                     reason
                         .accessibilityIdentifier("club.gov.error")
                 }
-            } actions: {
+            } actions: { CYStateActions {
                 if copy.prefersBack {
                     Button { dismiss() } label: { Text(verbatim: locale.pick("返回", "Back")) }
                         .buttonStyle(.bordered)
@@ -129,7 +129,7 @@ struct ClubOpsPageFailureSection: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOps.pageFailure.retry")
                 }
-            }.controlSize(.large)
+            } }
         }
     }
 }

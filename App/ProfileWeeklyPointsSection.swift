@@ -114,13 +114,13 @@ import Observation
                     // mp-states r3: MP global 登录 (cy-empty no-permission · cta 登录): the sign-in sheet over the profile.
                     ContentUnavailableView {
                         Label("profile.signInRequired", systemImage: "person.crop.circle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         if let signIn = signInAction {
                             Button("mp.common.signIn", action: signIn)
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("profile.weekly.signIn.action")
                         }
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("profile.weekly.signIn")
                 case .changed:
                     ContentUnavailableView("social.changed", systemImage: "arrow.triangle.2.circlepath")
@@ -131,11 +131,11 @@ import Observation
                             .accessibilityIdentifier("profile.weekly.error")
                     } description: {
                         EmptyView()
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("action.retry") { model.refresh() }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("profile.weekly.retry")
-                    }.controlSize(.large)
+                    } }
                 case .content(let value):
                     LabeledContent("profile.weekly.points", value: String(value.weekPoints))
                         .accessibilityIdentifier("profile.weekly.points")

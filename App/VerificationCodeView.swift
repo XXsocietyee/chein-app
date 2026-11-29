@@ -114,22 +114,22 @@ extension EnvironmentValues {
             ContentUnavailableView {
                 Label(LocalizedStringKey(phaseKey), systemImage: "qrcode")
                     .accessibilityIdentifier("verificationCode.phase")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("roamSub.w208.voucher.retry") { run { await model.present() } }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("verificationCode.show")
-            }.controlSize(.large)
+            } }
         } else if model.phase == .failed, model.target.kind == .ticket {
             // mp-states r3 (MP pages/play/components/scene-qr-ticket/index.wxml:3): cy-error 入场码没生成出来 · sub · 重试.
             ContentUnavailableView {
                 Label("verificationCode.ticket.failedTitle", systemImage: "qrcode")
             } description: {
                 Text(LocalizedStringKey(phaseKey)).accessibilityIdentifier("verificationCode.phase")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { run { await model.present() } }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("verificationCode.show")
-            }.controlSize(.large)
+            } }
         } else {
             Text(LocalizedStringKey(phaseKey))
                 .multilineTextAlignment(.center).accessibilityIdentifier("verificationCode.phase")

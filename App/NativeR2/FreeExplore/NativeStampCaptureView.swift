@@ -38,14 +38,14 @@ import UIKit
                     Label("media.stamp.cameraDenied.title", systemImage: "camera")
                 } description: {
                     Text("media.stamp.cameraDenied.message")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("roam.poi.location.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("media.stamp.cameraDenied")
             } else {
                 form

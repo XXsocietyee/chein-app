@@ -265,11 +265,11 @@ extension ProfileLocalCoverOwner {
                     Label("pages.crop.openFailed", systemImage: "photo.badge.exclamationmark")
                 } description: {
                     Text("pages.crop.openFailed.reason")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.cancel", action: cancel)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("profile.localCover.cropCancel")
-                }.controlSize(.large)
+                } }
             }
         }
         .listRowInsets(EdgeInsets())

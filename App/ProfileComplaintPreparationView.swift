@@ -123,7 +123,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                 Text(LocalizedStringKey(model.isNetworkFailure ? "profile.complaint.read.network" : issue.titleKey))
                                     .accessibilityIdentifier("profile.complaint.issue")
                             }
-                        } actions: {
+                        } actions: { CYStateActions {
                             if issue == .failed || issue == .denied {
                                 Button("action.retry") { Task { await model.load() } }
                                     .buttonStyle(.bordered)
@@ -133,7 +133,7 @@ private struct ProfileComplaintPresentationKey: Hashable {
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("profile.complaint.signIn")
                             }
-                        }.controlSize(.large)
+                        } }
                     }
                 }
                 if let topics = model.topics {

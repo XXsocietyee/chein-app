@@ -27,13 +27,13 @@ import SwiftUI
                     Label { Text("social.postsSignIn").accessibilityIdentifier("social.profile.postsSignIn") } icon: {
                         Image(systemName: "person.crop.circle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
                         Button("mp.common.signIn", action: signIn)
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("profile.posts.signIn")
                     }
-                }.controlSize(.large)
+                } }
                 .listRowBackground(Color.clear)
             }
             else if !context.isConfigured { SocialIssueView(error: APIError.notConfigured) }

@@ -305120,6 +305120,40 @@
         }
       }
     },
+    "merchantCoop.settlement.lineType.guarantee": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer guarantee"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办保底"
+          }
+        }
+      }
+    },
+    "merchantCoop.settlement.lineType.margin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer share"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办分成"
+          }
+        }
+      }
+    },
     "merchantCoop.settlement.missing": {
       "extractionState": "manual",
       "localizations": {
@@ -305184,6 +305218,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "原始应结"
+          }
+        }
+      }
+    },
+    "merchantCoop.settlement.pendingNet": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To be calculated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待核算"
           }
         }
       }

@@ -176,20 +176,20 @@ struct OfficialOrganizerConsoleView: View {
                     Label { Text("activityR3.official.organizer.deniedTitle") } icon: { Image(systemName: "lock") }
                 } description: {
                     if let reason { Text(verbatim: c.tr(reason)) } else { Text("activityR3.official.organizer.deniedDefault") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismissConsole() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                     .accessibilityIdentifier("official.organizer.denied")
             case .error:
                 ContentUnavailableView {
                     Label { Text("activityR3.official.organizer.errorTitle") } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
                     Text("activityR3.official.organizer.errorDetail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await model.load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                     .accessibilityIdentifier("official.organizer.error")
             case .ready: content
             }

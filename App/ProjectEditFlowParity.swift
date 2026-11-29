@@ -151,9 +151,9 @@ extension EnvironmentValues {
                 Section {
                     ContentUnavailableView {
                         Label("projectNodeNPC.loadFailed", systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("projectEdit.reload") { Task { await load() } }
-                    }.controlSize(.large)
+                    } }
                 }
             case .ready, .saving:
                 Section("projectNodeNPC.name") {

@@ -198,10 +198,10 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
         case .failed:
             ContentUnavailableView {
                 Label(errorTitle, systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("rewardCoupon.retry") { Task { await load() } }
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("rewardCoupon.error")
         case .loaded(let options):

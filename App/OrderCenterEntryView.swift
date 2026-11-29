@@ -97,10 +97,10 @@ import QuestifyCore
                         Label { Text(LocalizedStringKey(key), tableName: "CreatorEditorUI") } icon: {
                             Image(systemName: "doc.text.magnifyingglass").accessibilityHidden(true)
                         }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { Task { await model.load(number) } } label: { Text("orderCenter.retry", tableName: "CreatorEditorUI") }
                             .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                 }
                 .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orderCenter.issue")

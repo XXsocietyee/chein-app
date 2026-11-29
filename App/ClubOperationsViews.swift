@@ -227,24 +227,24 @@ struct ClubOperationsWorkspaceView: View {
                 // Round 4 copy (MP create wxml:20): the create page says 登录后创建俱乐部.
                 ContentUnavailableView {
                     Label(LocalizedStringKey(target == .create ? "club.ops.create.signedOut" : "club.ops.signedOut"), systemImage: "person.crop.circle")
-                } actions: {
+                } actions: { CYStateActions {
                     if rootTabSwitch.isAvailable {
                         Button { dismiss(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
             else if !access.isConfigured { Text("club.ops.unavailable") }
             if target != .create, errorKey == "club.ops.error.forbidden" {
                 // CLB-edit-07 (MP scene-club-edit wxml:5): a dedicated 暂无编辑权限 state with 返回俱乐部.
                 ContentUnavailableView {
                     Label { Text("club.ops.edit.noPermission").accessibilityIdentifier("club.ops.error") } icon: { Image(systemName: "lock") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("club.ops.edit.backToClub") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.ops.edit.backToClub")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if let errorKey, target == .create, snapshot == nil {
                 // Round 4 copy (MP create wxml:16-18): a failed create check is 创建资格未确认 + the reason + 重新检查.
                 // CLB-r10-nat-create-04: shown as a `ContentUnavailableView`.
@@ -252,7 +252,7 @@ struct ClubOperationsWorkspaceView: View {
                     Label("club.ops.create.checkFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error")
-                } actions: {
+                } actions: { CYStateActions {
                     // MP create wxml:18: primary 重新检查, secondary 返回上一页.
                     if !loading, identity != nil {
                         Button("club.ops.recheck") { Task { await load() } }
@@ -262,7 +262,7 @@ struct ClubOperationsWorkspaceView: View {
                     Button("team.page.goBack") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubCreate.checkFailed.back")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if let errorKey, target != .create, snapshot == nil, errorKey == "club.ops.readFailed" {
                 // mp-states r3 (MP scene-club-edit wxml:6): a failed edit read is one 编辑资料没能打开 state,
                 // the server sentence (or the local fallback) as its description and 重新加载 inside.
@@ -271,13 +271,13 @@ struct ClubOperationsWorkspaceView: View {
                 } description: {
                     if let serverMessage { Text(verbatim: serverMessage).accessibilityIdentifier("club.ops.error") }
                     else { Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error") }
-                } actions: {
+                } actions: { CYStateActions {
                     if !loading, identity != nil {
                         Button("club.ops.edit.reload") { Task { await load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.ops.recheck")
                     }
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             } else if let errorKey {
                 Text(LocalizedStringKey(errorKey)).accessibilityIdentifier("club.ops.error")
                 if !loading, identity != nil {

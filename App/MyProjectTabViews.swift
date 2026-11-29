@@ -98,13 +98,13 @@ enum MyProjectAddressLink {
             // MP TYPE_EMPTY (myproject/index.js:50-54) has `sub: ''` on every tab, so no description.
             ContentUnavailableView {
                 Label { Text(LocalizedStringKey(keys.title)) } icon: { CYStateArt(kind: .generic) }
-            } actions: {
+            } actions: { CYStateActions {
                 if !merchantScopeAccess.isBrowseOnly, let entry, let cta = MyProjectListPresentation.emptyCTAKey(for: tab, canPublishActivity: canPublishActivity) {
                     NavigationLink { entry.make() } label: { Text(LocalizedStringKey(cta)) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("myProject.emptyCTA." + type)
                 }
-            }.controlSize(.large)
+            } }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("myProject.empty." + type)
         } else {
