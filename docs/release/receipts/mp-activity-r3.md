@@ -606,6 +606,7 @@ Merged `origin/ui/combined-r7` (086823036). Conflict: the en-layout lane (run 57
 | MP page → native | Files | Sections | Optimizations |
 |---|---|---|---|
 | k60-states #36: `pages/team/detail/index` (+ team home list) loading | `App/TeamHomeView.swift` (`TeamHomeView` list first load; `TeamDetailView` page load) | sections unchanged ✓ | P42: first load is `CYSkeleton` (home `.row`, detail `.detail`) with the same words (`team.loading` / `TeamPagePresentation.loadingKey`) and identifier `team.loading`; a refresh with the detail already shown keeps the inline `ProgressView` (k60 recipe). Team contract suites OK. Unbuilt here, recheck `t5-team-detail` in a sweep |
+| `pages/team/*` reform (`team/invite` dormant re-invite, meeting-point reform) loading | `App/TeamReformFlowViews.swift` (both `.loading` phases) | sections unchanged ✓ | P42: the whole-page `.loading` phase is `CYSkeleton(.row, "teamReform.loading")` instead of a centred spinner (same words for VoiceOver). Unbuilt here |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
