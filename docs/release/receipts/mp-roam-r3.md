@@ -1178,6 +1178,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - | en-layout run 93 rewrote three roam en strings in plain words; zh kept the engineering wording | `roam.tools.recap.detail.shanghai` 时间按上海时区显示。本条记录来自服务端。→ 时间按北京时间显示。 · `roam.serverHistory.changed` 账号或读取权限已变化，请返回重新打开。→ 账号已变化，请返回后重新打开此页。 · `roam.receivedMetadata.retired` 这次读取已结束。重新读取会建立新的只读页面。→ 此页已过期，重新打开可查看最新内容。 Catalog only; keys unchanged; no test pins the old words. **done** |
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**.
 
+## Round 3 continue (115) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (61ca883ce) + merged `ui/combined-r7` (92a6b3daf; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 20 (8d6e1a18e, no open `→ roam` row). B lane head 6ec11f161 (B half done).
+- Re-scan: the merge touched no roam view. Chinese `Text` literals left in roam files (`附近活动 · %@`, `%lld 支队伍在线`, `队长 %@` in `App/MPGap/PlayRoam/*`) are catalog keys with en + zh-Hans; no change needed.
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
