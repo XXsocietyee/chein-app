@@ -42,6 +42,41 @@ Slice notes:
 - `ClubGapClient` reads only the envelope (`code`, `msg`, `errorCode`). It decodes no `data` fields, so there is nothing a decoder could drop. If a club screen later shows a `data` field from these calls, it needs a typed model first (not a gap today).
 - No Core model change in this slice.
 
+## Slice 2 (11-29, run 2): `api/im/*` family, 24 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/read-receipt` | GET `conversation_id, read_to, request_id` | `K60IMContractTests.testReadReceiptIsGetWithConversationReadToRequestIDAndDecodesOutcome` | pinned |
+| `/api/im/read-state` | GET `conversation_id` | `K60IMContractTests.testReadStateIsGetWithConversationAndDecodesCursorAndUnread` | pinned |
+| `/api/im/mute-receipt` | GET `conversation_id, muted, request_id` | `K60IMContractTests.testMuteReceiptIsGetWithConversationMutedRequestIDAndDecodesOutcome` | pinned |
+| `/api/im/mute-state` | GET `conversation_id` | `K60IMContractTests.testMuteStateIsGetWithConversationAndDecodesMuted` | pinned |
+| `/api/im/route-share-source` | POST form `topic_id` | `K60IMContractTests.testRouteShareSourceIsPostFormWithTopicIDAndDecodesShareableName` | pinned |
+| `/api/im/message/recall` | POST JSON `conversation_id, request_id, message_id, expected_version, reason` | `K60IMContractTests.testMessageRecallIsPostWithExactBodyAndDecodesResult` | pinned |
+| `/api/im/message/request` | GET `request_id` | `K60IMContractTests.testMessageRequestReceiptIsGetWithRequestIDAndDecodesAppliedResult` | pinned |
+| `/api/im/message/mutations` | GET `conversation_id, mutation_cursor, limit` | `K60IMContractTests.testMessageMutationsIsGetWithConversationCursorLimitAndDecodesInvalidation` | pinned |
+| `/api/im/pins` | GET `conversation_id` | `K60IMContractTests.testPinsIsGetWithConversationAndDecodesSummaryAndSort` | pinned |
+| `/api/im/search` | GET `keyword, author_id, conversation_id, limit` (+`from, to, cursor` when set) | `K60IMContractTests.testSearchIsGetWithKeywordAuthorConversationLimitAndDecodesPage` | pinned |
+| `/api/im/message/context` | GET `conversation_id, message_id, limit` | `K60IMContractTests.testMessageContextIsGetWithConversationMessageLimitAndDecodesBothSides` | pinned |
+| `/api/im/unread-summary` | GET (no query) | `K60IMContractTests.testUnreadSummaryIsGetWithoutQueryAndDecodesTabsBadgeAndChannelIndex` | pinned |
+| `/api/im/notify-log` | GET `limit, event, cursor` | `K60IMContractTests.testNotifyLogIsGetWithLimitEventCursorAndDecodesApnsRow` | pinned |
+| `/api/im/video/policy` | GET `conversation_id` | `K60IMContractTests.testVideoPolicyIsGetWithConversationAndDecodesLimits` | pinned |
+| `/api/im/video/upload` | POST multipart `conversation_id, upload_request_id, source_sha256, file` | `K60IMContractTests.testVideoUploadIsPostMultipartAndDecodesApprovedReference` | pinned |
+| `/api/im/file/receipt` | GET `conversation_id, upload_request_id, source_sha256` | `K60IMContractTests.testFileReceiptIsGetWithConversationRequestHashAndDecodesCleanReference` | pinned |
+| `/api/im/voice/receipt` | GET `conversation_id, upload_request_id, source_sha256` | `K60IMContractTests.testVoiceReceiptIsGetWithConversationRequestHashAndDecodesAsset` | pinned |
+| `/api/im/device/attempts` | GET `installation_id, before` | `K60IMContractTests.testDeviceAttemptsIsGetWithInstallationAndBeforeAndDecodesAttempt` | pinned |
+| `/api/im/chain/create` | POST JSON `requestId, conversationId, operation, title, maxSlots` (+`deadlineAt`) | `K60IMContractTests.testChainWriteRoutesArePostWithExactJSONBodyKeys` | pinned (request shape; receipt decode is driven by `NativeChannelChainLaunchTests`) |
+| `/api/im/chain/join` | POST JSON `requestId, conversationId, operation, chainId, content` | `K60IMContractTests.testChainWriteRoutesArePostWithExactJSONBodyKeys` | pinned (request shape; receipt decode in `NativeChannelChainLaunchTests`) |
+| `/api/im/chain/withdraw` | POST JSON `requestId, conversationId, operation, chainId` | `K60IMContractTests.testChainWriteRoutesArePostWithExactJSONBodyKeys` | pinned (request shape; receipt decode in `NativeChannelChainLaunchTests`) |
+| `/api/im/chain/close` | POST JSON `requestId, conversationId, operation, chainId` | `K60IMContractTests.testChainWriteRoutesArePostWithExactJSONBodyKeys` | pinned (request shape; receipt decode in `NativeChannelChainLaunchTests`) |
+| `/api/im/channel/checkin-status` | GET `channel_id` | `K60IMContractTests.testCheckinStatusIsGetWithChannelAndDecodesFactStreakHistoryPolicy` | pinned |
+| `/api/im/channel/checkin-rank` | GET `channel_id, days, limit` | `K60IMContractTests.testCheckinRankIsGetWithChannelDaysLimitAndDecodesRowsAndMe` | pinned |
+
+Slice notes:
+- All 24 paths are native-only channel/IM features. There is no MP page for them in `docs/mp-pages/` or `docs/port/`, so field names come from the Core models and their validators. Each fixture is built to pass the model's own `validate`/`verify`, so a renamed or dropped field fails the test.
+- No Core model change in this slice: no decoder drops a field that a screen shows.
+- `api/im/chain/*` writes are `fileprivate` behind `NativeChannelChainFlow` (journal + receipt recovery). This slice pins each literal route to its route-permission method (`POST`) and the exact JSON keys `perform` encodes. The private receipt decoder is already driven end to end by `NativeChannelChainLaunchTests`.
+- Still open in `api/im/*`: `channel/checkin-request` (fileprivate receipt, flow-only), `moderation/ban|kick` (`NativeChannelModerationFlow`), and the `file|video|voice/delete` and `notification-requests` literals. Those are route-catalog strings in `ChinaReviewedRouteCapability`/`BusinessRuntimeConfiguration`, not concrete senders; next slice checks them.
+
 ## Next slices (not done yet)
 
-Remaining concrete non-merchant paths with no literal test: the `api/im/*` family (~27), `api/native/home/return/*` and `api/native/device|blacklist/*` (~11), `api/club/calendar/sessions`, `api/club/chat`, `api/club/lead/start|settle`, `api/workshop/*purchased*` and `creator/*`, `api/rewards/noncash/*`, `api/official/*`, `api/v1/community/*`, `api/topic/cover/*`, `api/team/pool*`, `api/support/tickets*`, `api/play/*` (check, egg, companionLine, journey/call, orient/session, achievements), `api/member/*`, `api/cart*`, `api/invite/revoke`, `api/user/follow`, and the rest of the 132. After those come templated (`{}`) paths: channels, channel board/progress, creator maintenance, and fund preflight. Merchant paths are last (`deferred-merchant`).
+Remaining concrete non-merchant paths with no literal test (220 literals left after slice 2, including prefixes and catalog strings): the `api/im/*` leftovers above, `api/native/home/return/*` and `api/native/device|blacklist/*` (~11), `api/club/calendar/sessions`, `api/club/chat`, `api/club/lead/start|settle`, `api/workshop/*purchased*` and `creator/*`, `api/rewards/noncash/*`, `api/official/*`, `api/v1/community/*`, `api/topic/cover/*`, `api/team/pool*`, `api/support/tickets*`, `api/play/*` (check, egg, companionLine, journey/call, orient/session, achievements), `api/member/*`, `api/cart*`, `api/invite/revoke`, `api/user/follow`, and the rest of the 132. After those come templated (`{}`) paths: channels, channel board/progress, creator maintenance, and fund preflight. Merchant paths are last (`deferred-merchant`).

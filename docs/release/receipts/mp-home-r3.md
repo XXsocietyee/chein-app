@@ -716,7 +716,17 @@ Rebased onto `origin/mp/r3-home`, merged `origin/ui/combined-r7` (one `Localizab
 |---|---|---|
 | `pages/index/index` cy-empty kind `offline` → `App/HomeFeedView.swift` `feedDownState` (`en-d2-home-offline.jpg`, `zh-Hans-d2-home-offline.jpg`) | 重试 / Retry still draws as a small pill although the state carries `.controlSize(.large)` (ds-consistency run 61): the size set on the `ContentUnavailableView` does not reach its action inside the List row. | **Fixed** — the button carries `.controlSize(.large)` itself (the outer modifier stays for the ds gate). Same id, style, action. |
 
+## Round 3 continue (66) — k60-states `→ home` rows (P42 loading)
+
+Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `SearchMapFilterSheet.swift` hash re-pinned in `test_global_search_category_recovery` with a one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 name other lanes). `mp/r3-k60-states` now has `k60-states-r3.md` with two `→ home` rows (matrix rows 1 and 9); both taken. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| k60-states row 1: `pages/index/index` loading → `App/HomeFeedView.swift` first read (`:73`) and rail loading (`:182`) | Whole page was a centred `ProgressView("homeFeed.loading")` before the first read matched; each rail's first load was a spinner row. P42: redacted real shapes. | **Fixed** — `HomeFeedPageSkeleton` (banner 4:3 → greeting line → rail title → two shelf cards → two stream cards, MP order, under the live 首页 title) and `HomeFeedRailSkeleton` (two shelf-width cards) replace both spinners. Redacted, no shimmer, hit-testing off, one VoiceOver element 正在加载… / Loading… (`homeFeed.loading`). Needs a simulator pass (en + zh-Hans, AX5, dark). |
+| k60-states row 9: `pages/searchmap` filter → `App/SearchMapFilterSheet.swift:50` category directory loading | Spinner row under the 品类 picker. | **Fixed** — a redacted option row (tag glyph + name shape), same id `searchMap.category.loading`, VoiceOver reads the loading words. The results refresh/pagination spinners stay (k60 marks them inline OK). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 66): `d2-home` first read shows the page skeleton (banner, rail cards, stream cards) then content; rails load with two shelf skeletons; searchmap filter 品类 loading row (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
 - Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
