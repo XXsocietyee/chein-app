@@ -117,8 +117,8 @@ struct BundleExitSwapView: View {
     /// MP `subpackageMember/free-explore` wxml:12 刷新 (loading) and :37 cy-empty 这笔订单没有套票权益.
     @ViewBuilder private var unitsState: some View {
         if !loaded && error == nil {
-            ProgressView { Text(verbatim: PlayerCapabilityCopy.text("正在读取权益…", "Loading your passes…", locale)) }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .ticket, label: "activityR3.bundle.exit.loading")
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("bundle.exit.loading")
         } else if loaded && units.isEmpty && error == nil {
             ContentUnavailableView {

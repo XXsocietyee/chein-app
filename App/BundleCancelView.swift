@@ -81,6 +81,12 @@ import SwiftUI
                 Cloud03Note(text: Text(verbatim: Cloud03Copy.shown(message)), symbol: "exclamationmark.triangle", tone: .danger)
             }
             Section {
+                Button {
+                    Task { await model.requestQuote(reservationID: reservationID, useWaiver: useWaiver) }
+                } label: {
+                    Label(phrase("重试", "Retry"), systemImage: "arrow.clockwise")
+                }
+                .accessibilityIdentifier("bundle.cancel.retry")
                 Button { model.dismiss() } label: {
                     Text(verbatim: phrase("返回", "Back"))
                 }
