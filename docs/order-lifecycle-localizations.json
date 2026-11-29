@@ -166,7 +166,7 @@
   },
   {
     "key": "orderLifecycle.refund.caution",
-    "en": "Cancelling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision.",
+    "en": "Canceling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision.",
     "zh-Hans": "取消订单不代表现金或积分已退回。金额、资格及到账时间以最新退款结果为准。"
   },
   {

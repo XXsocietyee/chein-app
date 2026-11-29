@@ -28,7 +28,7 @@ PAIRS={
  'truncated':('Only the first page is shown. Narrow the filters to find other projects.','仅显示第一页，请缩小筛选范围以查找其他项目。'),
  'unknownTypes':('Some items aren\'t supported yet, so no actions are available for them.','部分记录的类型暂不支持，无法操作。'),
  'signups':('sign-ups','人报名'), 'takeOffline':('Take offline','下架'), 'putOnline':('Put online','上架'),
- 'refundHandoff':('People have paid to join, so refunds come first before it can be cancelled.','已有人付费报名，需要先办理退款才能取消。'),
+ 'refundHandoff':('People have paid to join, so refund them before you cancel it.','已有人付费报名，需要先办理退款才能取消。'),
  'deleteReview':('Delete this project? This action requires the current state and no sign-ups.','是否删除此项目？需符合当前状态且无人报名。'),
  'statusReview':('Change this project’s listing status?','是否更改此项目的上架状态？'), 'conflict':('This project has changed. Refresh and try again.','项目已有变化，请刷新后再试。'),
  'identityUSUnsupported':('Publisher registration isn\'t available in the US right now.','暂不支持美国发布者登记。'),
