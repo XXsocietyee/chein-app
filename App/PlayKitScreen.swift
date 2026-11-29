@@ -211,7 +211,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             .foregroundStyle(Color.primary)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("playkit.sessionRemaining"))
-            .accessibilityValue(Text(verbatim: "—"))
+            .accessibilityValue(Text("growth.unknownValue"))
         }
     }
     @ViewBuilder private var content: some View {

@@ -72,6 +72,7 @@ import SwiftUI
                         .padding(.vertical, Theme.Space.s2)
                         .contentShape(Rectangle())
                         .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(controller.offer?.offerId == item.offerId ? .isSelected : [])
                     }
                     .accessibilityAddTraits(controller.offer?.offerId == item.offerId ? .isSelected : [])
                     .disabled(controller.busy)
@@ -290,7 +291,7 @@ import SwiftUI
                         ForEach(status.reversals, id: \.reversalKey) { item in
                             VStack(alignment: .leading) {
                                 Text(verbatim: item.reversalKey).font(.footnote).monospaced().textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                                Text(verbatim: item.kind + " / " + item.state).font(.headline)
+                                Text(verbatim: item.kind + " · " + item.state).font(.headline)
                                 Text("workshopCommerce.r2.reversal.query \(item.queryObservation ?? "NOT_CAPTURED")")
                                 if item.queryAttempted == true, let at = item.queryAttemptedAt {
                                     Text("workshopCommerce.r2.reversal.queryAt \(at)")
