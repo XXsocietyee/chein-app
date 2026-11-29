@@ -95,7 +95,9 @@ struct SquareXcxPostCard: View {
     }
     private var counters: some View {
         HStack(spacing: 24) {
-            Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart").foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(CYColor.brand) : AnyShapeStyle(.secondary)) }
+            // MP post-card `.post-card__action--like.is-on`: status-danger on the heart and its count, as on the detail page and comments.
+            Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart") }
+                .foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
                 .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
             Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
                 .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))

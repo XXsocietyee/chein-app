@@ -3431,3 +3431,39 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Next word scan: failure words "Couldn't load" ↔ 加载失败 (+ retry hint punctuation: 加载失败，请重试。 vs 加载失败，请刷新).
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 94 (2026-11-29): Failure words scan (P10 house pair "Couldn't load" ↔ 加载失败)
+Merged combined-r7 (one conflict, `App/CityNeutralTaskResultRecoveryView.swift:15`: took combined's `CYSkeleton(variant: .detail, label: "cy.state.loading")`,
+which already reads 加载中…). No new sweep (still build 8b103a0d8). Run 93 Not done row 1 closed: stale fragments synced to the catalog
+(`docs/profile-localizations.json` `profile.loading`, `docs/account-collection-localizations.json` `accountCollection.loading`,
+`docs/release/ui-strings-pages-agreement-index.json` `settingsNative.loading` + `settingsNative.legal.loading` → 加载中…).
+
+Scan of every non-merchant catalog label whose en starts Couldn't load / Could not load / Failed to load / Unable to load / didn't load or whose zh
+starts 加载失败 / 读取失败 / 无法加载 / 暂时没读到 / 没加载出来 (255 labels). House pair: **Couldn't load ↔ 加载失败**, with the hint
+**Try again ↔ 请重试。** (most common), "Couldn't" with the straight apostrophe (278 vs 114). Odd ones out fixed (copy only, MP sections/order unchanged):
+| Key (table) | Before → now |
+|---|---|
+| `loadFailed` (InvoiceLaunchUI) | en Unable to load → **Couldn't load** |
+| `club.community.loadError` | Could not load. Please refresh. / 加载失败，请刷新 → **Couldn't load. Refresh to try again. / 加载失败，请刷新重试。** (pair of `coopflow.read.failed`) |
+| `roam.experience.readFailed` | en This didn't load. Try again. → **Couldn't load. Try again.** (+ `docs/roam-experience-localizations.json`, stamp-album strings) |
+| `projectInitialState.picker.loadFailed` (ProjectInitialState), `mpPublish.keys.loadFailed` | Couldn’t load. Please try again. / 没有读取成功，请再试一次。 → **Couldn't load. Try again. / 加载失败，请重试。** (+ `docs/port/strings/mp-r3-publish.json`) |
+| `roam.private.readFailed` | Couldn't read this yet. Try again. / 暂时没读到，请重试 → **Couldn't load. Try again. / 加载失败，请重试。** (+ builder `tools/build_roam_private_tools_localizations.py`) |
+| `roam.tools.recap.failed` | Couldn’t read this month. Try again. / 暂时没读到，请重试 → **Couldn't load this month. Try again. / 本月记录加载失败，请重试。** |
+| `wallet.failed` | zh 没加载出来，记录未被更改 → **加载失败，记录未被更改** (+ income-detail / earnings strings) |
+| `searchMap.w208.capsule.failed` | Couldn't load. Tap here to retry / 没能加载出来，点这里重试 → **Couldn't load. Tap to retry / 加载失败，点按重试** (pair of the team rows' 点按重试) |
+| `notification.error.read`, `d7.channelNotify.error.read` (NativeChannelNotification) | Could not load the settings. / 读取失败 · 加载失败 (same screen, two wordings) → both **Couldn't load settings. Try again. / 设置加载失败，请重试。** |
+| `activity.loadFailed`, `objects.failed` | en Could not … → **Couldn't …** (+ ObjectCard fragment + builder) |
+| `Couldn't load this. Check your connection.`, `carousel.error` | zh 无法加载这个内容。请检查网络连接。 / 加载失败，请检查网络 → both **加载失败，请检查网络连接。** (+ `docs/release/ui-strings-carousel.json`) |
+
+Kept: labels that name the thing ("Couldn't load members" ↔ 无法加载成员 / "X 加载失败" — both MP patterns), "read" wording for record/status
+reads (`mp.common.readFailed`, usage evidence, report progress), `cityValue.issue.READ_FAILED` (explains why zero isn't shown), merchant keys,
+`PlayStoreDay` "Tap here to retry" (merchant-side day store). Level: all pages B/C (shared state words).
+Pushed in commits of ≤ 10 files (+ `docs/community-media-templates/catalogs/ClubCommunity.xcstrings` fragment and the zh pin in `NativeChannelNotificationBindingTests.swift:212`, one-line reason).
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- Remaining "无法加载X" vs "X加载失败" mix for named things (both MP wording; prefer X加载失败 on player pages in a later pass, ≤ 10 files per push).
+- Specific "Loading X…" labels mix 正在加载X / 正在读取X (run 93 row).
+- Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
+  → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
