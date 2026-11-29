@@ -252,7 +252,7 @@
     "zh-Hans": "未提供位置"
   },
   "searchMap.routeNodeDomain": {
-    "en": "This is a route stop. Its node ID is not a city POI ID.",
+    "en": "This is a route stop, not a city place.",
     "zh-Hans": "这是路线站点，其节点编号不等于城市地点编号"
   },
   "searchMap.nodeDetail": {

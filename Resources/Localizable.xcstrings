@@ -40595,7 +40595,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "AI helps draft your route. What you type is sent to the Chengyin AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
+            "value": "AI helps draft your route. What you type is sent to the Chein AI service to make the draft, so leave out personal details. Review all content and confirm every place before continuing."
           }
         },
         "zh-Hans": {
@@ -228613,7 +228613,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City-node ID"
+            "value": "City spot ID"
           }
         },
         "zh-Hans": {
@@ -229214,7 +229214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City-node voucher"
+            "value": "City spot voucher"
           }
         },
         "zh-Hans": {
@@ -229246,7 +229246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A city-node ID is required"
+            "value": "A city spot ID is required"
           }
         },
         "zh-Hans": {
@@ -229262,7 +229262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open this from a known city node. Retrying cannot supply a missing ID."
+            "value": "Open this from a city spot. Retrying can't fill in a missing ID."
           }
         },
         "zh-Hans": {
@@ -242814,7 +242814,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a route stop. Its node ID is not a city POI ID."
+            "value": "This is a route stop, not a city place."
           }
         },
         "zh-Hans": {
@@ -345911,7 +345911,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event node arrival"
+            "value": "Event point arrival"
           }
         },
         "zh-Hans": {
@@ -345928,7 +345928,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Walk to the event's designated node and your arrival is confirmed automatically"
+            "value": "Walk to the designated event point and your arrival is confirmed automatically"
           }
         },
         "zh-Hans": {
@@ -345945,7 +345945,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam node arrival"
+            "value": "Roam spot arrival"
           }
         },
         "zh-Hans": {
@@ -362421,7 +362421,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wet streets glow at night. Some story nodes only open in the rain."
+            "value": "Wet streets glow at night. Some story spots only open in the rain."
           }
         },
         "zh-Hans": {
@@ -374592,7 +374592,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your idea is sent to the Chengyin AI service to make the plan, so leave out personal details. AI text is a suggestion."
+            "value": "Your idea is sent to the Chein AI service to make the plan, so leave out personal details. AI text is a suggestion."
           }
         },
         "zh-Hans": {
@@ -375296,7 +375296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team completed %1$lld / %2$lld nodes"
+            "value": "Stops done by the team: %1$lld/%2$lld"
           }
         },
         "zh-Hans": {
@@ -375313,7 +375313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No nodes yet"
+            "value": "No stops yet"
           }
         },
         "zh-Hans": {
