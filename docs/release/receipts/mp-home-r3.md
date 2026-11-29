@@ -767,7 +767,16 @@ Rebased onto `origin/mp/r3-home` (continue 70; already contains `origin/ui/combi
 | `pages/index/index` rail cards (`_buildRecoHero` `metaParts`: only known parts pushed) → `App/HomeFeedView.swift` `HomeFeedShelfCard` | A card with no price read "date · place · —". | **Fixed** — the price part is left out when unknown (never 0, never "—"); a card with nothing known hides the meta line (`HomeFeedShelfLockup` already skips an empty line). `test_native_design_motion` pin updated with a one-line reason. |
 | 首页 Today card (native P2 wave) → `HomeFeedView.swift` Today `meta(_:)` / `facts(_:)` | Unknown start time rendered "— · place" and a clock row with "—". | **Fixed** — time row/part only when known; place row alone otherwise; no line at all when neither is known. |
 
+## Round 3 continue (72) — 首页 pull to refresh keeps content in place (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 71; already contains `origin/ui/combined-r7`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8; k60-states `→ home` rows closed; every K50 page in the area has a row. Re-scan of Home: localization keys (en + zh-Hans) clean, no Chinese-only literals on player paths, no empty-action buttons, activity detail's two host-cancel sheets sit on exclusive layouts. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` `onPullDownRefresh` (rails keep their cards, `正在更新…`) → `App/HomeFeedModel.swift` `reload` | Pull to refresh called `invalidate()`: every rail and the stream emptied, the page flashed back to skeletons and the scroll position jumped; the per-rail 正在更新… line (which needs loaded items) could never show. | **Fixed** — `reload` keeps the loaded rails and first page on screen, re-reads the three rails and page 1 under a new generation, and replaces each in place when it lands (`refreshFirstPage` builds a fresh `HomeFeedPagination`). A changed query still starts from an empty stream; a stale viewer still returns without a request (`testNewViewerReloadClearsLoadedRowsBeforeNewResponse`). Scroll pagination waits for the refresh of the same page generation. New test `HomeFeedReturnModelTests.testPullToRefreshKeepsLoadedContentUntilFreshPageLands`. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
 - Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
