@@ -392,8 +392,8 @@ enum ObjectBadgeShowroomMode: Equatable {
                 .themeDomain(.player)
                 .accessibilityIdentifier("objects.badge3d.ready")
             } else {
-                ProgressView("badge3d.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "badge3d.loading")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .cyDomainPageBackground()
                     .themeDomain(.player)
                     .accessibilityIdentifier("objects.badge3d.loading")

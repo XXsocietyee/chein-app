@@ -70,7 +70,10 @@ struct ClubOperationsReviewView: View {
         case .memberRole(let id, let admin, _):
             Section("club.ops.memberRoles") {
                 let name = review.snapshot.members.first { $0.id == id }?.trimmedNickname ?? "—"
-                LabeledContent("club.ops.member") { Text(verbatim: name.isEmpty ? "—" : name) }
+                LabeledContent("club.ops.member") {
+                    Text(verbatim: name.isEmpty ? "—" : name)
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: name.isEmpty ? nil : name))
+                }
                 Text(admin ? "club.ops.makeAdmin" : "club.ops.removeAdmin")
                 Text("club.ops.roleConsequences")
                     .font(.footnote)

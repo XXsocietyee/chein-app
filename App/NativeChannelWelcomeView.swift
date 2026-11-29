@@ -13,9 +13,7 @@ import SwiftUI
             if let flow {
                 NativeChannelWelcomeView(flow: flow, selectChannel: { if parentRouteIsActive() { selection.selected = $0 } })
             } else {
-                List {
-                    ContentUnavailableView("d7.channelWelcome.unavailable", systemImage: "signpost.right").listRowBackground(Color.clear)
-                }
+                RouteUnavailableState(identifier: "channel.welcome.unavailable", title: Text("d7.channelWelcome.unavailable"))
                 .navigationTitle(Text("d7.channelWelcome.title"))
                 .navigationBarTitleDisplayMode(.inline)
             }
@@ -138,7 +136,7 @@ import SwiftUI
 
 private struct NativeChannelWelcomeLoading: View {
     var body: some View {
-        ProgressView { Text("cy.state.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
 }

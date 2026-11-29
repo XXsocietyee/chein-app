@@ -74,11 +74,34 @@ struct RoamSessionToolsSheetView: View {
         .accessibilityIdentifier("roamTools.sheet")
     }
 
+    /// MP `openNearestRunner` with presence off opens 设置 (`openRoamSettings`), where the 附近的人位置分享 switch lives.
+    /// Native: the same reason line plus one action into the settings form; no action when the switch is hidden.
+    private var presenceOffState: some View {
+        ContentUnavailableView {
+            Label("roamTools.runners.section", systemImage: "location.slash")
+        } description: {
+            Text("roamTools.runners.needPresence")
+        } actions: {
+            if onSetPresence != nil {
+                NavigationLink {
+                    settingsForm
+                } label: {
+                    Text("roamTools.more.settings")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .accessibilityIdentifier("roamTools.runners.openSettings")
+            }
+        }
+        .accessibilityIdentifier("roamTools.runners.needPresence")
+        .listRowBackground(Color.clear)
+    }
+
     /// MP 附近正在走的人 (`openNearestRunner`): the runners read while the walker shares presence.
     private var runnersList: some View {
         List {
             if !presenceEnabled {
-                Text("roamTools.runners.needPresence").foregroundStyle(.secondary)
+                presenceOffState
             } else if runners.isEmpty {
                 ContentUnavailableView("roamTools.runners.empty", systemImage: "figure.walk")
                     .accessibilityIdentifier("roamTools.runners.empty").listRowBackground(Color.clear)

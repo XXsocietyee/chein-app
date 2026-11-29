@@ -71,7 +71,11 @@ import SwiftUI
                 } actions: { CYStateActions {
                     Button("d7.channelPersonal.reload") { Task { await open() } }
                 } }
-            } else { ProgressView { Text("d7.channelActivity.loading") }.frame(maxWidth: .infinity) }
+            } else {
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .nativeChannelFlowPage()
         .navigationTitle(Text("d7.channelPersonal.title")).navigationBarTitleDisplayMode(.inline)

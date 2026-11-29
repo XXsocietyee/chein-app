@@ -142,8 +142,9 @@ import QuestifyCore
     @ViewBuilder private var content: some View {
         switch model.page.phase {
         case .loading?, nil:
-            ProgressView { Text("orientScore.loading") }
-                .frame(maxWidth: .infinity, minHeight: 240)
+            // k60 #129 (P42): the score list's own row skeleton, not a spinner.
+            CYSkeleton(variant: .row, label: "orientScore.loading")
+                .listRowBackground(Color.clear)
                 .accessibilityIdentifier("orientScore.loading")
         case .empty?:
             if let rounds = model.choices, !rounds.isEmpty {

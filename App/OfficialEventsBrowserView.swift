@@ -126,6 +126,7 @@ import SwiftUI
                     emptyState(LocalizedStringKey(query.emptyTitleKey),
                                systemImage: bucket == .upcoming && !query.isSearching ? "clock" : "sparkles",
                                detail: query.isSearching ? LocalizedStringKey(query.emptyDetailKey) : nil)
+                        .modifier(OfficialEmptyClearSearch(enabled: query.isSearching, keyword: $keyword))
                 }
             }
             ForEach(visible) { event in
@@ -141,6 +142,7 @@ import SwiftUI
         .listStyle(.insetGrouped)
         .cyDomainScreen(.player)
     }
+    /// P41: a search with no results offers one next step, 清除搜索, which returns to the tab's full list.
     private func emptyState(_ title: LocalizedStringKey, systemImage: String, detail: LocalizedStringKey?) -> some View {
         ContentUnavailableView {
             Label(title, systemImage: systemImage)
@@ -157,6 +159,22 @@ import SwiftUI
             guard !Task.isCancelled, reader.scope == captured else { return }
             canPublish = allowed; publisherScope = captured
         } catch { /* A failed capability check does not break public discovery or expose publishing. */ }
+    }
+}
+
+/// P41: a search with no results offers one next step, 清除搜索, which returns to the tab's full list.
+private struct OfficialEmptyClearSearch: ViewModifier {
+    let enabled: Bool
+    @Binding var keyword: String
+    func body(content: Content) -> some View {
+        VStack(spacing: CYSpacing.md) {
+            content
+            if enabled {
+                CYStateActionButton(style: .secondary, action: { keyword = "" }) { Text("official.list.clearSearch") }
+                    .accessibilityIdentifier("official.list.clearSearch")
+            }
+        }
+        .frame(maxWidth: .infinity)
     }
 }
 

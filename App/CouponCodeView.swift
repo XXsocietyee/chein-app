@@ -19,6 +19,8 @@ extension EnvironmentValues {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var viewPresentation = CouponCodeViewPresentation()
     private struct TaskKey: Hashable { let active: Bool; let presentationID: UUID? }
     var body: some View {
@@ -117,9 +119,8 @@ extension EnvironmentValues {
         switch model.phase {
         case .review:
             // MKT-9-2: no 出示 step; the code is requested on appear (`issue`).
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .ready:
             if model.canDisplay {
                 // mp-mine r3: MP scene-qr-coupon voucher head (index.wxml:6): coupon name, then 出示给商家扫码核销.
@@ -157,9 +158,8 @@ extension EnvironmentValues {
                 retryButton("couponCode.refresh", identifier: "couponCode.refresh", presentation: presentation, appearance: appearance)
             }
         case .loading:
-            ProgressView { Text("couponCode.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityIdentifier("couponCode.loading")
+            CYSkeleton(variant: .ticket, label: "couponCode.loading") // k60 #84, P42
+                .accessibilityIdentifier("couponCode.loading").listRowBackground(Color.clear)
         case .waiting:
             Label("couponCode.waiting", systemImage: "clock")
             if let start = AccountCollectionCoupon.calendarDay(model.receipt?.startTime) {
@@ -215,7 +215,18 @@ extension EnvironmentValues {
             ContentUnavailableView("couponCode.serviceDisabled", systemImage: "qrcode", description: Text("couponCode.serviceDisabled.detail"))
                 .accessibilityIdentifier("couponCode.serviceDisabled")
             retryButton("action.retry", identifier: "couponCode.serviceDisabled.retry", presentation: presentation, appearance: appearance)
-        case .login: Text("couponCode.login")
+        case .login:
+            // mp-states r3: MP scene-qr-coupon/index.js:108 登录已过期，请重新进入, plus the app's 登录 (no dead end).
+            ContentUnavailableView {
+                Label("couponCode.login", systemImage: "person.crop.circle")
+            } actions: { CYStateActions {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("mp.common.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("couponCode.signIn")
+                }
+            } }
+            .accessibilityIdentifier("couponCode.login")
         case .stale: Text("couponCode.stale")
         }
     }

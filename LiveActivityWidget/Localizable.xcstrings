@@ -177,7 +177,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Free explore"
+            "value": "Free exploration"
           }
         },
         "zh-Hans": {
@@ -1163,7 +1163,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start roam"
+            "value": "Start Roaming"
           }
         },
         "zh-Hans": {

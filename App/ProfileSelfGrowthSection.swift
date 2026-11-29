@@ -37,7 +37,8 @@ import SwiftUI
             if scopedReader.isAuthenticated && scopedReader.isConfigured {
                 Section("profile.selfGrowth.title") {
                     if model.isLoading || model.loadedKey != key {
-                        ProgressView("growth.loading").frame(maxWidth: .infinity, minHeight: 88)
+                        CYSkeleton(variant: .row, label: "growth.loading")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("profile.selfGrowth.loading")
                     }
                     else if let issue = model.issue(key: key) {

@@ -19,8 +19,7 @@ import SwiftUI
             if let flow = model.flow, flow.isCurrent {
                 badgeContent(flow)
             } else if model.working {
-                ProgressView { Text("loading", tableName: "ClubBadge") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "club.badges.loading").listRowBackground(Color.clear)
             } else {
                 ContentUnavailableView {
                     Label { Text("listError", tableName: "ClubBadge") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -76,7 +75,9 @@ import SwiftUI
 
     @ViewBuilder private func badgeContent(_ flow: ClubBadgeManagementFlow) -> some View {
         Section {
-            if model.working || flow.screenState == .loading {
+            if flow.screenState == .loading {
+                CYSkeleton(variant: .row, label: "club.badges.loading")
+            } else if model.working {
                 ProgressView { Text("loading", tableName: "ClubBadge") }
                     .frame(maxWidth: .infinity)
             }
@@ -190,8 +191,7 @@ import SwiftUI
                 Section {
                     switch flow.memberPickerState {
                     case .loading:
-                        ProgressView { Text("membersLoading", tableName: "ClubBadge") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "club.badges.membersLoading")
                     case .error:
                         Text("membersError", tableName: "ClubBadge")
                             .foregroundStyle(.secondary)

@@ -3,6 +3,7 @@ import SwiftUI
 @MainActor struct JourneyNarrativeView: View {
     /// a11y-dt r3: the found-count ring grows with Dynamic Type (capped so the n / total column keeps room beside it).
     @ScaledMetric(relativeTo: .title) private var progressRing: CGFloat = 88
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Bindable var model: JourneyNarrativeCoordinator
     var imageReader: (any RetainedPublicImageReading)? = nil
     var makeAudio: (@MainActor () -> PlatformAudioPlayback)? = nil
@@ -103,7 +104,11 @@ import SwiftUI
         }
     }
     private func progress(found: Int, total: Int) -> some View {
-        HStack(spacing: CYSpacing.lg) {
+        // At accessibility sizes the count goes under the ring, so "12 / 20" keeps its size instead of shrinking.
+        let layout: AnyLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(spacing: CYSpacing.lg))
+        return layout {
             CYProgressRing(progress: total > 0 ? Double(found) / Double(total) : nil, lineWidth: 9) {
                 Text(verbatim: "\(found)").cyText(.dataXL).foregroundStyle(CYColor.textPrimary)
                     .minimumScaleFactor(0.5).lineLimit(1).padding(.horizontal, CYSpacing.xs)

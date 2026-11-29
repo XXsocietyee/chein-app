@@ -92,10 +92,10 @@ enum Cloud21Copy {
                         .foregroundStyle(CYColor.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("mapPublic.detailText")
-                    CYPillButton(verbatim: phrase("cloud21.mapPublic.return", "Return", "返回"), style: .secondary) { Task { await caller.returned() } }
+                    CYPillButton(verbatim: phrase("cloud21.mapPublic.return", "Back", "返回"), style: .secondary) { Task { await caller.returned() } }
                         .e1ActionRow()
                         .accessibilityIdentifier("mapPublic.return")
-                        .accessibilityLabel(Text(verbatim: phrase("cloud21.mapPublic.return", "Return", "返回")))
+                        .accessibilityLabel(Text(verbatim: phrase("cloud21.mapPublic.return", "Back", "返回")))
                 }
             }
         }

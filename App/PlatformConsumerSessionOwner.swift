@@ -48,8 +48,7 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
     var body: some View {
         Group {
             if let message = session.contentDetailReadAvailability.messageKey {
-                ContentUnavailableView("topic.detail", systemImage: "network.slash", description: Text(LocalizedStringKey(message)))
-                    .accessibilityIdentifier("topic.detail.configurationUnavailable")
+                SessionTopicDetailUnavailableView(messageKey: message)
             } else {
                 TopicDetailView(id: id, reader: topicReaderOverride ?? session.topicReader, preferSession: preferSession,
                     activityDestination: { AnyView(ActivityDetailView(id: $0, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true)) },
@@ -122,6 +121,31 @@ struct CommunityDormantHTTPTransport: HTTPTransport {
     /// 收藏, buy, and review. The public info-to-user read stays open.
     private func promptGuestSignIn() {
         if rootTabSwitch.isAvailable { rootTabSwitch(.mine) } else { showsGuestLogin = true }
+    }
+}
+
+/// k60-states row 117: the content-unconfigured state keeps one way forward. MP `pages/topic/catalog`
+/// sends a topic link it cannot open to the home tab, so the action is 返回首页 (only when the root tab switch is live).
+@MainActor struct SessionTopicDetailUnavailableView: View {
+    let messageKey: String
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        ContentUnavailableView {
+            Label("topic.detail", systemImage: "network.slash")
+        } description: {
+            Text(LocalizedStringKey(messageKey))
+        } actions: {
+            if rootTabSwitch.isAvailable {
+                CYStateActionButton(style: .primary, action: goHome) { Text("topic.detail.backHome") }
+                    .accessibilityIdentifier("topic.detail.configurationUnavailable.home")
+            }
+        }
+        .accessibilityIdentifier("topic.detail.configurationUnavailable")
+    }
+    private func goHome() {
+        dismiss()
+        rootTabSwitch(.home)
     }
 }
 

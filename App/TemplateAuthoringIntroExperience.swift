@@ -143,9 +143,9 @@ import Combine
             } else {
                 switch controller.visiblePhase {
                 case .idle,.loading:
-                    // P10: say what is loading (MP shows its skeleton cards here).
-                    ProgressView { Text("creatorIntro.loading",tableName:"CreatorIntroExamples") }
-                        .frame(maxWidth:.infinity,minHeight:150)
+                    // P10 + k60-states row 74: MP shows skeleton cards here; the kit skeleton says what is loading.
+                    CYSkeleton(variant:.card,labelText:Text("creatorIntro.loading",tableName:"CreatorIntroExamples"))
+                        .accessibilityIdentifier("creatorIntro.loading")
                 case .failed:
                     CYSectionFailure {
                         Text("creatorIntro.failed",tableName:"CreatorIntroExamples")

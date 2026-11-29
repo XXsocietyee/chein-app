@@ -190,6 +190,11 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   error text hue  styled text (a `.font(...)` on the same line or within 3 lines above) drawn in a raw `.red`
                   foreground, outside App/DesignSystem and the effect surfaces: inline error / failure / validation
                   copy uses `CYColor.dangerText` (destructive buttons keep `role: .destructive` / system red)
+  retry word      one word for the one retry action (ds-consistency run 71): the kit `action.retry` reads 重试 /
+                  "Retry" and 64 catalog keys follow it, but 54 keys and a few verbatim `("重试", "Try again")`
+                  pairs said "Try again" for the same 重试 button. A catalog entry (`Resources/**/*.xcstrings`,
+                  merchant catalogs / keys skipped) whose zh-Hans value is exactly 重试 must read "Retry" in en, and
+                  a player Swift line must not pair "重试" with "Try again" -> "Retry" (再试一次 stays "Try again")
   header font     a List/Form `header: { … }` closure outside App/DesignSystem that sets a heading style
                   (`.cyText(.sectionTitle / .cardTitle / .headline / .title…)`, `.font(.headline / .title… /
                   .largeTitle)`, `.bold()`, `.fontWeight(.bold / .semibold …)`): one section shouts next to its
@@ -375,6 +380,9 @@ STATE_CARD_NESTED = frozenset((
 STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
 LOADING_CARD = 'loading card'
 SECTION_FAILURE = 'section failure'
+RETRY_WORD = 'retry word'
+# Run 71: zh 重试 is one action, so one English word ("Retry", the kit `action.retry`).
+RETRY_PAIR = re.compile(r'"重试"\s*,\s*"Try again"|"Try again"\s*,\s*"重试"')
 # Run 68: one section-level load failure look (`CYSectionFailure`).
 FAILURE_GLYPH = re.compile(r'(?:Image\(systemName:|systemImage:)\s*"(?:exclamationmark\.(?:triangle|circle)(?:\.fill)?|'
                            r'wifi\.slash|wifi\.exclamationmark)"')
@@ -716,7 +724,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
          MONOGRAM_AVATAR, BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD,
-         LOADING_CARD, SECTION_FAILURE)
+         LOADING_CARD, SECTION_FAILURE, RETRY_WORD)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -990,6 +998,8 @@ def scan_file(rel, text):
             hits.append((number, CUSTOM_SHEET, code.strip()))
         if not font_scale and not design_system and FONT_DESIGN_PATTERN.search(code):
             hits.append((number, FONT_DESIGN, code.strip()))
+        if RETRY_PAIR.search(code):
+            hits.append((number, RETRY_WORD, code.strip()))
         if not design_system and RAW_SEGMENTED_PATTERN.search(code):
             hits.append((number, RAW_SEGMENTED, code.strip()))
         if not colour_exempt and RAW_RADIUS_PATTERN.search(code):
@@ -1369,6 +1379,34 @@ def module_hits():
     return out
 
 
+def catalog_retry_hits():
+    """`Resources/**/*.xcstrings` entries whose zh-Hans value is exactly 重试 but whose en value is not "Retry"."""
+    out = {}
+    for path in sorted((ROOT / 'Resources').rglob('*.xcstrings')):
+        rel = path.relative_to(ROOT).as_posix()
+        if 'merchant' in rel.lower():
+            continue
+        text = path.read_text(encoding='utf-8')
+        try:
+            strings = json.loads(text).get('strings', {})
+        except ValueError:
+            continue
+        for key, entry in strings.items():
+            if 'merchant' in key.lower():
+                continue
+            loc = entry.get('localizations', {})
+            zh = loc.get('zh-Hans', {}).get('stringUnit', {}).get('value')
+            en = loc.get('en', {}).get('stringUnit', {}).get('value')
+            if zh == '重试' and en is not None and en != 'Retry':
+                quoted = json.dumps(key, ensure_ascii=False)
+                at = text.find(quoted + ' :')
+                if at < 0:
+                    at = text.find(quoted + ':')
+                number = text.count('\n', 0, at) + 1 if at >= 0 else 0
+                out.setdefault(rel, []).append((number, RETRY_WORD, f'{key}: en "{en}" for zh 重试'))
+    return out
+
+
 def scan():
     result = {}
     for rel, path in player_files():
@@ -1376,6 +1414,8 @@ def scan():
         if hits:
             result[rel] = hits
     for rel, hits in module_hits().items():
+        result.setdefault(rel, []).extend(hits)
+    for rel, hits in catalog_retry_hits().items():
         result.setdefault(rel, []).extend(hits)
     missing = [r for r in TAB_ROOTS if not (ROOT / r).exists()]
     for rel in missing:

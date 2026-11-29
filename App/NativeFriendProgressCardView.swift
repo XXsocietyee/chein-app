@@ -12,7 +12,9 @@ import SwiftUI
             switch model.state {
             case .awaitingIndex: channelChip("friendIndexPending", tint: CYColor.brand, systemImage: "clock")
             case .loading:
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                // k60 #146 (P42): the progress rows' own skeleton, not a spinner in the chip slot.
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .accessibilityIdentifier("friendProgress.loading")
             case .hidden: channelChip("hidden", tint: .secondary, systemImage: "eye.slash")
             case .unconfirmed: channelChip("unconfirmed", tint: .orange, systemImage: "questionmark")
             case .closed: channelChip("closed", tint: .secondary, systemImage: "xmark")

@@ -157,7 +157,7 @@ class SquarePostLocalMediaAppSourceTests(unittest.TestCase):
         s = self.host()
         for identifier in ['saveServer', 'review']:
             self.assertRegex(s, r'\.disabled\(!coordinator\.grants\.live \|\| coordinator\.busy \|\| localMedia\.hasSelection\)\.accessibilityIdentifier\("squareWorkspace\.' + identifier + r'"\)')
-        self.assertIn('Local media is not saved with drafts', self.model())
+        self.assertIn("Photos that aren't uploaded aren't saved with drafts", self.model())  # copy: player wording, no 'server' (mp-activity 81st session)
     def test_authored_app_tests_cover_real_decode_and_late_callback_boundaries(self):
         s = self.read('Tests/AppUnitTests/SquarePostLocalMediaPresentationTests.swift')
         for value in ['testImageDecodeOwnsBytesAndPreviewWithoutUpgradingCoreAuthority',

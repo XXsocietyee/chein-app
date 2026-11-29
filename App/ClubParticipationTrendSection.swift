@@ -88,7 +88,7 @@ struct ClubParticipationTrendSection: View {
         Section {
             if context.isCurrent(access), model.context == context {
                 if model.loading {
-                    ProgressView { Text("club.trend.loading", tableName: "ClubParticipationTrend") }.accessibilityIdentifier("club.trend.loading")
+                    CYSkeleton(variant: .row, labelText: Text("club.trend.loading", tableName: "ClubParticipationTrend")).accessibilityIdentifier("club.trend.loading")
                 } else if let failure = model.failure {
                     VStack(alignment: .leading, spacing: 8) {
                         if failure == .forbidden { Text("club.trend.denied", tableName: "ClubParticipationTrend") }

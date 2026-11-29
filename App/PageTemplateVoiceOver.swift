@@ -15,6 +15,14 @@ enum PageTemplateVoiceOver {
         }
         return Text(verbatim: value)
     }
+
+    /// Spoken form of an optional value whose visible fallback is "—": nil reads "Unknown" / "未知".
+    static func spoken(optional value: String?) -> Text {
+        guard let value, value != dash else {
+            return Text("curA11y.unknown", tableName: "CurA11y")
+        }
+        return Text(verbatim: value)
+    }
 }
 
 private struct PageTemplateHint: ViewModifier {

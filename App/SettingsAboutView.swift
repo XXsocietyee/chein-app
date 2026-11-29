@@ -130,7 +130,8 @@ import UIKit
             case .ready:
                 EmptyView()
             case .loading:
-                ProgressView { Text("settingsNative.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "settingsNative.loading")
+                    .accessibilityIdentifier("settingsNative.about.playerCodeLoading")
             case .error:
                 Text("settingsNative.about.playerCodeUnavailable").font(.body.weight(.medium)).foregroundStyle(.primary)
                     .accessibilityIdentifier("settingsNative.about.playerCodeUnavailable")
