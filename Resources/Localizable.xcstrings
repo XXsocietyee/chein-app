@@ -1329,7 +1329,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry."
+            "value": "Only how people join changes. Members and registrations stay as they are. If the result isn't confirmed, the team stays locked and nothing is sent again on its own."
           }
         },
         "zh-Hans": {
@@ -256662,7 +256662,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server acknowledged the request. Refresh for current team details."
+            "value": "Done. Refresh to see the latest team details."
           }
         },
         "zh-Hans": {
@@ -258011,7 +258011,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back and reopen the team to see its current state."
+            "value": "Go back and reopen the team to see the latest details."
           }
         },
         "zh-Hans": {
@@ -258776,7 +258776,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not verify the latest team state. Nothing new was submitted."
+            "value": "Couldn't check the latest team details. Nothing was sent."
           }
         },
         "zh-Hans": {
@@ -259422,7 +259422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The operation safety record is unavailable. Changes are blocked."
+            "value": "Changes are paused because this device couldn't save a safety record. Try again later."
           }
         },
         "zh-Hans": {
@@ -379619,6 +379619,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "这一带的地点没有加载出来，请稍后再试。"
+          }
+        }
+      }
+    },
+    "coopflow.station.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each invitation names one station. It is frozen once the merchant accepts and cannot be reused across orders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条邀约明确选择一个据点；商家接受后冻结，订单间不能重复使用。"
+          }
+        }
+      }
+    },
+    "coopflow.station.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "据点读取失败"
+          }
+        }
+      }
+    },
+    "coopflow.station.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmed station yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已确定据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择一个据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.pickerLabel %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为%@选择核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAccept %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAcceptUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.named %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点：%@"
           }
         }
       }

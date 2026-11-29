@@ -343,6 +343,7 @@ struct UGCReportSheet: View {
                         HStack(spacing: CYSpacing.sm) {
                             Image(systemName: "headphones")
                                 .foregroundStyle(CYColor.brand)
+                                .accessibilityHidden(true)
                             Text("ugc.safety.action.contactSupport", tableName: "UGCSafety")
                                 .cyText(.label)
                                 .foregroundStyle(CYColor.textPrimary)
@@ -350,6 +351,7 @@ struct UGCReportSheet: View {
                             Image(systemName: "chevron.right")
                                 .cyText(.caption)
                                 .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(CYSpacing.md)
                         .background(.background.secondary, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))

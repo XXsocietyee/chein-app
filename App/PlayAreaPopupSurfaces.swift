@@ -117,7 +117,9 @@ struct PlayAreaHostCancelModal: View {
         CYModal(
             title: PlayAreaPopupCopy.text("取消这场活动并退款?", "Cancel this event and refund?", locale: locale),
             message: PlayAreaPopupCopy.text(
-                "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
+                count == "—"
+                    ? "已付款人数暂未读到，退款尚未确认。"
+                    : "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
                 count == "—"
                     ? "The paid attendee count is unknown. A refund is not confirmed."
                     : "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.",
@@ -244,7 +246,7 @@ struct PlayAreaTeamReviewModal: View {
             if approved {
                 modal(
                     title: PlayAreaPopupCopy.text("通过这条申请？", "Accept this application?", locale: locale),
-                    message: name.isEmpty ? "—" : name,
+                    message: name.isEmpty ? PlayAreaPopupCopy.text("通过后这位玩家会加入队伍。", "This player joins the team once you accept.", locale: locale) : name,
                     confirm: PlayAreaPopupCopy.text("通过", "Accept", locale: locale),
                     cancel: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale),
                     destructive: false,

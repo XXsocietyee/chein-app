@@ -249,9 +249,7 @@ struct TeamMemberRow: View {
                             Text(LocalizedStringKey(mode.key))
                         } label: { Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "确认后的方式" : "Requested mode") }
                     } footer: {
-                        Text(verbatim: locale.language.languageCode?.identifier == "zh"
-                            ? "仅更改加入队伍的方式，不变更成员或报名。结果不明时会保留锁定，不自动重试。"
-                            : "Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry.")
+                        Text("Only the joining mode changes; membership and registration stay unchanged. An unknown outcome remains locked without automatic retry.")
                     }
                 } else if consequenceKeys.isEmpty {
                     Section {
