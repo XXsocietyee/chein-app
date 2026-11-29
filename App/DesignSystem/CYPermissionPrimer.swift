@@ -29,8 +29,8 @@ struct CYPermissionPrimerContent: Equatable {
         return CYPermissionPrimerContent(
             glyph: "location.fill",
             title: c("Light up where you walk", "点亮你走过的地方"),
-            body: c("Your location is used only when you choose to roam, play a location-based activity or find nearby places. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is never shared with other players.",
-                    "仅在你主动选择漫游、参与基于位置的玩法或查找附近地点时使用你的位置。点「我已到达」时只读取一次位置，用来确认你在起点或要到访的地点附近。你开启的漫游进行中，锁屏后仍会记录轨迹，系统会显示定位指示；暂停或结束漫游、退出登录或在隐私页撤回漫游定位后即停止。你开始的城市定向赛进行中，锁屏后仍会累计步行距离，系统会显示定位指示；比赛结束即停止。不会把你的位置分享给其他玩家。"),
+            body: c("Your location is used only when you choose to roam, play a location-based activity or find nearby places. When you tap I'm Here, your location is read once to confirm you're near the start or the place you're visiting. During a roam walk you started, your route keeps recording in the background, even with the screen locked, and iOS shows the location indicator; it stops when you pause or finish the walk, sign out, or turn off roam location in Privacy. During a city orienteering run you started, your walking distance keeps counting in the background with the same indicator until the run ends. Your location is shared with other players only if you turn on nearby sharing during a roam: nearby players then see your rough location until you pause or leave.",
+                    "仅在你主动选择漫游、参与基于位置的玩法或查找附近地点时使用你的位置。点「我已到达」时只读取一次位置，用来确认你在起点或要到访的地点附近。你开启的漫游进行中，锁屏后仍会记录轨迹，系统会显示定位指示；暂停或结束漫游、退出登录或在隐私页撤回漫游定位后即停止。你开始的城市定向赛进行中，锁屏后仍会累计步行距离，系统会显示定位指示；比赛结束即停止。只有在漫游中你开启附近可见后，附近玩家才会看到你的大致位置；暂停或离开即停止分享。"),
             points: [
                 c("Only when you start something", "仅在你主动开始时使用"),
                 c("A roam keeps recording in the background until you pause or finish", "漫游进行中会在后台记录，暂停或结束即停止"),
@@ -221,11 +221,15 @@ struct CYPermissionPrimer: View {
                     .accessibilityLabel(Text(verbatim: content.primaryTitle))
                     .accessibilityValue(Text(verbatim: content.title))
                     .accessibilityHint(Text(verbatim: content.body))
-                CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
-                    .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
-                    .accessibilityLabel(Text(verbatim: content.secondaryTitle))
-                    .accessibilityValue(Text(verbatim: content.title))
-                    .accessibilityHint(Text(verbatim: content.body))
+                // 5.1.1(iv): before the system prompt the only action is Continue (no "Not now" that skips the OS
+                // request); the person declines in the system alert. The denied card keeps Not now beside Open Settings.
+                if step == .denied {
+                    CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
+                        .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
+                        .accessibilityLabel(Text(verbatim: content.secondaryTitle))
+                        .accessibilityValue(Text(verbatim: content.title))
+                        .accessibilityHint(Text(verbatim: content.body))
+                }
             }
             .padding(.top, CYSpacing.sm)
         }
@@ -237,7 +241,7 @@ struct CYPermissionPrimer: View {
     }
 }
 
-/// Full-screen primer. Dark player ground, one card, Continue or Not now.
+/// Full-screen primer. Dark player ground, one card, Continue (then the system prompt).
 struct CYPermissionPrimerScreen: View {
     let kind: CYPermissionPromptKind
     var onPrimary: () -> Void

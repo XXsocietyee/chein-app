@@ -39,7 +39,7 @@ struct WorkshopPurchasedAccountLink: View {
         let rendered = displayed.permit
         List {
             switch browser.phase {
-            case .idle, .loading: ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+            case .idle, .loading: CYSkeleton(variant: .row, labelText: purchasedText("loading")).accessibilityIdentifier("workshopPurchased.loading").listRowBackground(Color.clear)
             case .notEnabled: PurchasedUnavailableView()
             case .empty: ContentUnavailableView { Label { purchasedText("empty") } icon: { Image(systemName: "bag") } }.listRowBackground(Color.clear)
             case .failed:
@@ -111,7 +111,7 @@ struct WorkshopPurchasedAccountLink: View {
         let displayed = navigation.detailAppearance
         let rendered = displayed.permit
         Form {
-            if browser.detailLoading { ProgressView { purchasedText("loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if browser.detailLoading { CYSkeleton(variant: .detail, labelText: purchasedText("loading")).accessibilityIdentifier("workshopPurchased.detailLoading").listRowBackground(Color.clear) }
             else if let detail = browser.detail, detail.item.id == licenseId {
                 let item = detail.item
                 Section {
@@ -216,7 +216,14 @@ private struct PurchasedLimit: View {
     }
 }
 private struct PurchasedUnavailableView: View {
-    var body: some View { ContentUnavailableView { Label { purchasedText("unavailable") } icon: { Image(systemName: "icloud.slash") } } description: { purchasedText("unavailableDetail") } }
+    var body: some View {
+        ContentUnavailableView {
+            Label { purchasedText("unavailable") } icon: { Image(systemName: "icloud.slash") }
+        } description: { purchasedText("unavailableDetail") } actions: {
+            WorkshopUnavailableBackAction(identifier: "workshopPurchased.unavailable.back")
+        }
+        .accessibilityIdentifier("workshopPurchased.unavailable")
+    }
 }
 private struct PurchasedTitle: ViewModifier {
     let key: String

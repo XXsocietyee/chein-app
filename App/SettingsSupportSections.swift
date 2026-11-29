@@ -108,7 +108,10 @@ import UIKit
                     }
                 }
             } else if model.state.isBusy {
-                ProgressView("settingsNative.loading").accessibilityIdentifier("settingsNative.sound.loading")
+                Section {
+                    CYSkeleton(variant: .row, label: "settingsNative.loading")
+                        .accessibilityIdentifier("settingsNative.sound.loading")
+                }
             }
             if let key = model.state.messageKey {
                 if model.state.preferences == nil {

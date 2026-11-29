@@ -236,9 +236,10 @@ struct PassMarketView: View {
             switch state.content {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("passMarket.loading")
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
+                        .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -680,8 +681,11 @@ struct PassDetailView: View {
         Group {
             switch state.product {
             case .loading:
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .accessibilityIdentifier("passDetail.loading")
+                ScrollView {
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #88, P42
+                        .padding(.horizontal)
+                }
+                .accessibilityIdentifier("passDetail.loading")
             case .failed(let reason):
                 ContentUnavailableView {
                     Label { reason.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -1094,9 +1098,10 @@ struct PassOrderDetailView: View {
             switch phase {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
                         .accessibilityIdentifier("passOrder.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
                 ContentUnavailableView {

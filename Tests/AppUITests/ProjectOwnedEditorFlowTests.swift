@@ -35,7 +35,7 @@ import XCTest
     }
     // UNMEASURED complete method estimate: 480 seconds.
     func testCityOwnedDetailReadsStoryAndPreparedNodeWithoutInferringPublication() throws {
-        let app = launch(["--project-owned-city"]); openEditor(app); assertMode("City orientation", in: app)
+        let app = launch(["--project-owned-city"]); openEditor(app); assertMode("City orienteering", in: app)
         tap("projectEdit.chapter.chapter-11", in: app)
         XCTAssertTrue(app.textFields["projectEdit.chapterName"].waitForExistence(timeout: 5))
         back(app); tap("projectEdit.review", in: app, fixed: true)

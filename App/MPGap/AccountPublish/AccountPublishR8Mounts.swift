@@ -853,7 +853,7 @@ enum ProjectEditLook {
                 } }.listRowBackground(Color.clear)
             case .denied:
                 ContentUnavailableView {
-                    Label { Text(verbatim: SettingsAccountProfileClient.deniedCopy) } icon: { Image(systemName: "lock") }
+                    Label { Text("settings.home.denied") } icon: { Image(systemName: "lock") }
                 }.listRowBackground(Color.clear)
             case .failed:
                 ContentUnavailableView {

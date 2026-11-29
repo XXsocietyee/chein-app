@@ -46,8 +46,8 @@ struct GroupCheckoutPanel: View {
     private func ready(_ display: GroupCheckoutDisplay) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             labeled(Text("wp07.group.kind", tableName: "WP07Commerce"), value: kind(display.productKind), identifier: "wp07.group.kind")
-            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—"), identifier: "wp07.group.tier")
-            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—"), identifier: "wp07.group.total")
+            labeled(Text("wp07.group.tier", tableName: "WP07Commerce"), value: Text(verbatim: display.tierLabel ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.tierLabel)), identifier: "wp07.group.tier")
+            labeled(Text("wp07.group.total", tableName: "WP07Commerce"), value: Text(verbatim: display.totalText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: display.totalText)), identifier: "wp07.group.total")
             if display.totalText != nil {
                 Text("registration.form.currencyUnknown")
                     .cyText(.meta)
@@ -163,7 +163,7 @@ struct CouponUsabilitySection: View {
                             reason(row)
                                 .foregroundStyle(CYColor.textPrimary)
                         } label: {
-                            Text(verbatim: row.name ?? "—")
+                            Text(verbatim: row.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.name))
                         }
                         .accessibilityIdentifier("wp07.coupon.row." + row.id)
                     }

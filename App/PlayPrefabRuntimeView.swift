@@ -103,7 +103,7 @@ import SwiftUI
             if scene.bootDone { CYPillButton("playx.prefab.continue") { act { try scene.next() } }.listRowBackground(Color.clear) }
         case .walk:
             Text("playx.prefab.walk.local")
-            ProgressView(value: Double(scene.story.walkProgress), total: 100)
+            ProgressView(value: Double(scene.story.walkProgress), total: 100).accessibilityLabel(Text("playx.prefab.walk.progress"))
             if scene.waitingForRoute {
                 choice("playx.prefab.route.direct") { try scene.chooseRoute(0, now: now) }
                 choice("playx.prefab.route.detour") { try scene.chooseRoute(1, now: now) }

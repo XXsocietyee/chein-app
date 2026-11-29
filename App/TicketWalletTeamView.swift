@@ -67,7 +67,7 @@ struct TicketWalletTeamContext: Hashable {
         .navigationDestination(item: $entry.target) { target in
             if entry.matches(target, context: context, reader: reader) {
                 TicketWalletTeamView(target: target, reader: reader, coordinator: makeCoordinator(), openTeam: makeCoordinator).id(target.id)
-            } else { ContentUnavailableView("ticketTeam.changed", systemImage: "lock") }
+            } else { RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")) }
         }
     }
 }
@@ -175,7 +175,9 @@ struct TicketWalletTeamContext: Hashable {
     var body: some View {
         let offeredPresentation = model.presentation
         List {
-            if !model.ownerIsCurrent { ContentUnavailableView("ticketTeam.changed", systemImage: "lock").listRowBackground(Color.clear) }
+            if !model.ownerIsCurrent {
+                RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")).listRowBackground(Color.clear)
+            }
             else {
                 if let issue = model.issue {
                     // MP pages/team/detail cy-state-shell: title 队伍暂时不可用 · sub reason · 重新加载 (one system state).
@@ -191,7 +193,11 @@ struct TicketWalletTeamContext: Hashable {
                     } }
                     .accessibilityIdentifier("ticketTeam.issue").listRowBackground(Color.clear)
                 }
-                if model.loading {
+                if model.loading && model.rows.isEmpty && model.detail == nil {
+                    CYSkeleton(variant: .row, label: "ticketTeam.loading")
+                        .accessibilityIdentifier("ticketTeam.loading")
+                        .listRowBackground(Color.clear)
+                } else if model.loading {
                     ProgressView { Text("ticketTeam.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if model.loaded && model.rows.isEmpty && model.issue == nil {

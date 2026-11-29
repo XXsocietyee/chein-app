@@ -35,8 +35,12 @@ struct DiscoveryErrorView: View {
     let error: Error
     /// Round 4 copy: the page's own MP failure title (玩法没能打开 / 主题模板没能打开); nil keeps 加载失败.
     var failureTitle: LocalizedStringKey? = nil
+    /// MP detail pages (`templatedetail.wxml:21`, `topic-preview/index.wxml:9`): a refused template is `cy-empty` with cta 返回.
+    var showsBackOnRefusal = false
     let retry: () -> Void
+    @Environment(\.dismiss) private var dismiss
     private var reason: DiscoveryTemplateUnavailable? { error as? DiscoveryTemplateUnavailable }
+    private var isRefusal: Bool { !isUnauthorized && reason.map { !$0.retryable } == true }
     private var isUnauthorized: Bool { (error as? APIError) == .unauthorized }
     private var title: LocalizedStringKey {
         if isUnauthorized { return "discovery.signInRequired" }
@@ -66,6 +70,9 @@ struct DiscoveryErrorView: View {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("discovery.retry")
+            }
+            if showsBackOnRefusal && isRefusal {
+                Button("action.back") { dismiss() }.accessibilityIdentifier("discovery.back")
             }
         } }
     }

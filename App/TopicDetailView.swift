@@ -911,8 +911,27 @@ struct TopicChapterView: View {
     var wallet: AnyView? = nil
     var retry: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     var body: some View {
         switch issue {
+        case .unauthorized:
+            // MP PR10 F-W1-12: no session / 401 is not a load failure; 登录 leads, 重试 stays secondary.
+            ContentUnavailableView {
+                Label("topic.unauthorized", systemImage: "lock")
+            } actions: {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button(action: signIn) { Text("mp.common.signIn") }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("topic.signIn")
+                }
+                if let retry {
+                    Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+                }
+            }
+            // Same container id as TopicIssueView: UI tests find the one 重试 by `topic.error`; 登录 keeps its own id.
+            .accessibilityIdentifier("topic.error")
         case .unavailable:
             // R10-PC-B-N2: the refused state is a plain ContentUnavailableView; 返回 is its `.bordered` action.
             ContentUnavailableView {
@@ -939,7 +958,7 @@ struct TopicChapterView: View {
             }
             .padding(CYSpacing.pageHorizontal)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        case .notConfigured, .unauthorized:
+        case .notConfigured:
             TopicIssueView(issue: issue, retry: retry)
         }
     }

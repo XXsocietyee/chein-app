@@ -363,8 +363,11 @@ func invoiceTitleLine(_ title: InvoiceLaunchTitle) -> String {
                     .disabled(model.busy)
             }
         } else if model.busy && model.overview == nil {
+            // k60-states r3 (P42): first read is the rows' skeleton, not a spinner; same words for VoiceOver.
             Section {
-                ProgressView { invoiceText("loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, labelText: invoiceText("loading"))
+                    .accessibilityIdentifier("invoice.loading")
+                    .listRowBackground(Color.clear)
             }
         }
     }

@@ -104,8 +104,7 @@ import Observation
             VStack(alignment: .leading, spacing: 10) {
                 switch model.state {
                 case .loading:
-                    ProgressView { Text("profile.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "profile.loading")
                         .accessibilityIdentifier("profile.weekly.loading")
                 case .unavailable:
                     ContentUnavailableView("profile.weekly.unavailable", systemImage: "exclamationmark.circle")

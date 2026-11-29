@@ -193,8 +193,9 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            CYLoadingState("rewardCoupon.loading", messageIdentifier: "rewardCoupon.loading")
+            CYSkeleton(variant: .ticket, label: "rewardCoupon.loading")
                 .listRowBackground(Color.clear)
+                .accessibilityIdentifier("rewardCoupon.loading")
         case .failed:
             ContentUnavailableView {
                 Label(errorTitle, systemImage: "exclamationmark.triangle")

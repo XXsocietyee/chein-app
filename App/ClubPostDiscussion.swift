@@ -102,7 +102,7 @@ import SwiftUI
                     }
                     switch reader.phase {
                     case .idle, .loading:
-                        ProgressView("club.discussion.loading")
+                        CYSkeleton(variant: .conversation, label: "club.discussion.loading")
                     case .failed:
                         CYSectionFailure {
                             Text("club.community.loadError")

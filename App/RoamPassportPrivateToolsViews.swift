@@ -270,6 +270,7 @@ struct RoamPrivatePageScope: Hashable {
     let allowsWrites: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.locale) private var locale
     @StateObject private var page: RoamPrivatePageOwner
     @State private var model: RoamCapsuleCoordinator
     @State private var composing = false
@@ -283,6 +284,10 @@ struct RoamPrivatePageScope: Hashable {
         self.allowsWrites = allowsWrites
         _page = StateObject(wrappedValue: RoamPrivatePageOwner(tools: tools))
         _model = State(initialValue: RoamCapsuleCoordinator(tools: tools))
+    }
+    /// Spoken form of a capsule date; a missing date (shown "—") reads "Unknown" / "未知".
+    private func spokenDate(_ value: String?) -> String {
+        value ?? String(localized: LocalizedStringResource("curA11y.unknown", table: "CurA11y", locale: locale))
     }
     private var options: [RoamCapsuleUnlockOption] { RoamCapsuleUnlockOption.options(now: tools.now) }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
@@ -330,6 +335,7 @@ struct RoamPrivatePageScope: Hashable {
             if let opened = model.opened {
                 Section {
                     Text("roam.capsule.openedMeta \(opened.unlockDateText ?? "—") \(opened.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                        .accessibilityLabel(Text("roam.capsule.openedMeta \(spokenDate(opened.unlockDateText)) \(spokenDate(opened.createdDateText))"))
                     Text(verbatim: capsuleText(opened.body)).cyText(.body).textSelection(.enabled).accessibilityIdentifier("roam.capsule.body")
                     if let photo = opened.photoURL, let url = URL(string: photo), url.scheme == "https" {
                         AsyncImage(url: url) { image in image.resizable().scaledToFit() } placeholder: { CYSkeleton() }
@@ -534,6 +540,7 @@ struct RoamPrivatePageScope: Hashable {
                     Button { page.read { await model.open(item) } } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("roam.capsule.openReady \(item.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.tint)
+                                .accessibilityLabel(Text("roam.capsule.openReady \(spokenDate(item.createdDateText))"))
                             Text("roam.capsule.openIt").cyText(.cardTitle)
                         }
                     }.accessibilityIdentifier("roam.capsule.row.open")
@@ -541,8 +548,10 @@ struct RoamPrivatePageScope: Hashable {
                     Button { lockedTip = true } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("roam.capsule.writtenOn \(item.createdDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("roam.capsule.writtenOn \(spokenDate(item.createdDateText))"))
                             Text("roam.capsule.daysLeft \(item.daysLeft(now: tools.now))").cyText(.sheetTitle).monospacedDigit()
                             Text("roam.capsule.unlocksOn \(item.unlockDateText ?? "—")").cyText(.meta).foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("roam.capsule.unlocksOn \(spokenDate(item.unlockDateText))"))
                         }.accessibilityElement(children: .combine)
                     }.buttonStyle(.plain).accessibilityIdentifier("roam.capsule.row.locked")
                 }
@@ -679,7 +688,12 @@ extension RoamGoalState {
             if let detail = model.detail { detailSection(detail) }
             if creating { form }
             Section {
-                if model.isBusy && model.rows.isEmpty { ProgressView { Text("roam.private.loading") }.frame(maxWidth: .infinity) }  // N-TOOLS (r10)
+                if model.isBusy && model.rows.isEmpty {
+                    // N-TOOLS (r10); mp-roam-b r3 (k60-states #52): MP `tu-loading` 正在读取… → P42 row skeleton, same words for VoiceOver.
+                    CYSkeleton(variant: .row, label: "roam.private.loading")
+                        .accessibilityIdentifier("roam.goals.loading")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(model.rows) { row in
                     Button { page.read { await model.open(row.id) } } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {

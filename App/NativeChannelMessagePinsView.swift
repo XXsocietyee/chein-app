@@ -113,8 +113,8 @@ import SwiftUI
         .privacySensitive()
     }
     private var loading: some View {
-        ProgressView { Text("cy.state.loading") }
-            .frame(maxWidth: .infinity)
+        CYSkeleton(variant: .row, label: "cy.state.loading")
+            .listRowBackground(Color.clear)
     }
     private func unavailable(_ key: String, systemImage: String) -> some View {
         ContentUnavailableView {

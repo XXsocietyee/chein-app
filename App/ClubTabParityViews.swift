@@ -179,8 +179,7 @@ struct ClubEditFactsSection: View {
                 switch page?.state {
                 case nil, .loading?:
                     // mp-states-b r3 (MP scene-club-edit wxml:3): the facts read says 正在读取俱乐部资料 in words.
-                    ProgressView { Text("club.ops.edit.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .formSection, label: "club.ops.edit.loading")
                         .accessibilityIdentifier("club.ops.facts.loading")
                 case .error?:
                     // mp-states-b r3 (MP scene-club-edit wxml:6): 编辑资料没能打开 with 重新加载, never a bare line.

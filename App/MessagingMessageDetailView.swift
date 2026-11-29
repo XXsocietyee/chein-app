@@ -121,7 +121,7 @@ struct MessagingMessageDetailView: View {
                         }
                         .accessibilityElement(children: .combine)
                         LabeledContent {
-                            Text(verbatim: playerFactOrDash(message.createdAt))
+                            Text(verbatim: playerFactOrDash(message.createdAt)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(message.createdAt)))
                         } label: {
                             Label("messaging.message.created", systemImage: "clock")
                         }
@@ -222,7 +222,7 @@ struct MessagingMessageDetailView: View {
 
     private func messageFact(_ title: LocalizedStringKey, _ value: String?, symbol: String) -> some View {
         LabeledContent {
-            Text(verbatim: playerFactOrDash(value))
+            Text(verbatim: playerFactOrDash(value)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(value)))
         } label: {
             Label(title, systemImage: symbol)
         }

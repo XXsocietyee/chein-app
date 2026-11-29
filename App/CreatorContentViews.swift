@@ -295,7 +295,7 @@ private struct CreatorContentIssueView: View {
                         if center.recentIncome.isEmpty { Text("creatorContent.noIncome") }
                         ForEach(Array(center.recentIncome.enumerated()), id: \.offset) { _, row in
                             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                                Text(verbatim: row.amount ?? "—").monospacedDigit()
+                                Text(verbatim: row.amount ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.amount)).monospacedDigit()
                                 if let source = row.source { Text(verbatim: source).font(.subheadline).foregroundStyle(.secondary) }
                                 if let date = row.date { Text(verbatim: date).font(.subheadline).foregroundStyle(.secondary) }
                             }
@@ -311,7 +311,7 @@ private struct CreatorContentIssueView: View {
         .appNavigationTitle("creatorContent.center").navigationBarTitleDisplayMode(.inline)
         .modifier(CreatorContentReadLifecycle(key: key, refresh: refresh, cancel: model.cancel))
     }
-    private func metric(_ title: LocalizedStringKey, _ count: Int?) -> some View { LabeledContent { Text(verbatim: count.map(String.init) ?? "—").monospacedDigit() } label: { Text(title) } }
+    private func metric(_ title: LocalizedStringKey, _ count: Int?) -> some View { LabeledContent { Text(verbatim: count.map(String.init) ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: count.map(String.init))).monospacedDigit() } label: { Text(title) } }
     private func issue(_ value: CreatorContentIssue) -> some View { CreatorContentIssueView(issue: value) { Task { await refresh() } } }
     private func refresh() async {
         guard reader.isAuthenticated, reader.isConfigured else { model.clear(); return }

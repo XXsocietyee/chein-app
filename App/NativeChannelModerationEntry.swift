@@ -126,7 +126,9 @@ import SwiftUI
                     Button("d7.channelModeration.tryAgain") { Task { await open() } }
                 } }
             } else {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth:.infinity,maxHeight:.infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }
         .nativeChannelFlowPage()
