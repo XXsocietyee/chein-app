@@ -940,7 +940,10 @@ Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combin
 | 263 | Empty / expired states on player screens (MP order unchanged): club calendar (`ClubCalendarSessions`), received stamp (`RoamReceivedStamp`), play branch history (`PlayBranchHistory`), roam monthly recap (`RoamMonthlyRecap`), profile media (`ProfileCurrentMediaUI`), chat history, explore-completion stamps, free-play stores, Me › Feedback, sign-in session, roam passport history, channel notification permission | "No currently visible sessions were returned for this month.", "This read has ended. Reopen to start a fresh read-only page.", "Branch history is unavailable for this read.", "Time shown in Asia/Shanghai. This record was returned by the service.", "No messages were returned for this conversation.", "No stores are available in this read.", "This read service isn't enabled in the current configuration", "The current session cannot be used for this read.", "Read permission again" | 15 en values in plain words ("No sessions this month.", "This page has expired. Open it again to see the latest.", "Times are shown in China Standard Time.", "No messages yet.", "No stores available right now.", "Feedback isn't available right now.", "Your sign-in has expired. Please sign in again.", "Check permission again" …). Mirrors updated: `docs/messaging-localizations.json`, `Resources/ExploreCompletionLocalizations.fragment.json`. Left: `roam.createdStamp.missing` (pinned by `tools/run138_editor_readiness_contract.json` / `docs/roam-created-stamp-registration.json`), `wallet.analysis.noPayout` (MP string mirror). zh unchanged | Done |
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -951,8 +954,11 @@ Merged `origin/ui/combined-r7` (44 files: reservation cancellation terms; mp-sta
 |---|---|---|---|---|
 | 264 | Friend location sharing (public profile / Settings row; no MP page, app-only, follows row 169) → `App/PersonalLocationShareView.swift` (`Resources/PersonalLocationShare.xcstrings`) | Picker, received-location rows and status lines still in engineering words: "Original sample (meter-level accuracy is not guaranteed)", "Representative coarse-area point, not the original location", "This observation is stale…", "Last-read snapshot, not live state.", "Refresh received snapshots", "Last read status: %@", "This foreground location was published. Updates continue only at the approved interval…" | 22 en values in plain words ("Exact location" / "Approximate area", "This location is out of date", "As of the last check; may not be live.", "Refresh", "Status: %@", "Seen: %@", "Your location was shared. It updates only while the app is open…"); `%@` unchanged. Consent texts still left for the owner / privacy lane (row 169). Only key-level pins (`tools/test_personal_location_share_checker_parser.py`; its one failure, missing `loadingEligibility` in an expected set, fails the same without this change → For other lanes). zh unchanged | Done |
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ### Run 95 (2026-11-29, hourly)
 Merged `origin/ui/combined-r7` (a0ed12c5c; mp-roam / mp-states receipt conflicts taken from combined). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("snapshot", "read", all-caps "CITY" in running text, coordinator 19:15 rule) on the player City page.
@@ -960,6 +966,17 @@ Merged `origin/ui/combined-r7` (a0ed12c5c; mp-roam / mp-states receipt conflicts
 | # | MP page → native | Problem | Fix | Status |
 |---|---|---|---|---|
 | 265 | Roam › City (`d2-city` / `e2-city`; MP order unchanged) → `App/CityPlayerView.swift:9-26` entries, `App/CityCurrentSnapshotView.swift`, `App/CityOrderedMapView.swift`; City sub-pages (`CityValue`, `CityTaskHistory`, `CityArrivalEvidence`, `CityNeutralTask`, `CityOnsiteTask` catalogs); in-game channel name | Entry rows "City map snapshot", "City map update", "City team participation", "City action budget"; map pages "Current read result; no navigation or game actions are provided.", "Re-reads the current area; no game action is submitted.", "Read again", "Points" (city spots, reads as score), "Snapshot expired"; all-caps CITY in running text: "CITY store visits", "My CITY task history", "CITY store check-in", "CITY quiz", "Join a CITY team first", "CITY team channel" | 22 en values: "City map", "Map updates", "Join a city team", "Actions left", "For viewing only. Navigation and game actions aren't available here.", "Reloads this area. Nothing is submitted.", "Reload", "Spots" / "No spots in this area" / "Spot details", "This map is out of date", "City store visits", "My city task history", "City store check-in", "City quiz", "Join a city team first", "City team channel" … zh unchanged (zh keeps CITY as written); no en pins | Done |
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+### Run 96 (2026-11-29, half-hourly)
+Merged `origin/ui/combined-r7` (54 files: club session / series / member number labels, chapter-gone state, pass quote pending, K60 coupon / external game / free-explore bundle Core tests; mp-roam / mp-states receipt conflicts taken from combined). The English of the new keys reads fine. Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("snapshot", "readback", "UUID", "unknown outcome", "server acknowledged") on player catalogs with a mounted call site; the remaining "synthetic / fixture" hits are design-fixture or merchant / creator screens.
+
+| # | MP page → native | Problem | Fix | Status |
+|---|---|---|---|---|
+| 266 | Team page review sheet and notices (`pages/team/*`; MP order unchanged) → `App/TeamComponents.swift:254` (join-mode footer, now resolved through its catalog entry instead of an inline en / zh literal), `Resources/Localizable.xcstrings` `team.acknowledged`, `team.page.changed.detail`, `team.preflightFailed`, `team.storageFailed` | "An unknown outcome remains locked without automatic retry.", "The server acknowledged the request.", "its current state", "Could not verify the latest team state. Nothing new was submitted.", "The operation safety record is unavailable. Changes are blocked." | Plain English: "Only how people join changes. Members and registrations stay as they are. If the result isn't confirmed, the team stays locked and nothing is sent again on its own.", "Done. Refresh to see the latest team details.", "…to see the latest details.", "Couldn't check the latest team details. Nothing was sent.", "Changes are paused because this device couldn't save a safety record. Try again later." No pins. zh unchanged | Done |
+| 267 | Club detail › leaderboard › public member list (`pages/club/*` public roster; MP order unchanged) → `App/ClubPublicRosterView.swift:60,133,175` (`Resources/ClubPublicRoster.xcstrings`) | "Public roster reading is unavailable.", "The roster could not be verified. Refresh to check current access.", "Public read-only view. This does not grant club membership or member actions." | "The public member list isn't available right now.", "Couldn't check who can see this list. Refresh to try again.", "Anyone can see this list. Viewing it doesn't make you a club member." No pins. zh unchanged | Done |
 >>>>>>> origin/ui/combined-r7
 
 ## Not done

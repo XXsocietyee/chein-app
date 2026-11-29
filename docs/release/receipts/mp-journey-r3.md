@@ -482,7 +482,10 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 - 11-29 ~21:xx (QA picture tags): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `playkit.qa.tag.chosen|answer`). **A half done**, run stopped.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -492,8 +495,11 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | k60-states #378 原题组 (shared plan R5 host) first read | `App/PlaySharedPlanR5HostView.swift` `PlaySharedPlanR5HostView` | first read showed a bare `ProgressView()` above the default 开始当前方案的原高级题组 text and a disabled start button → `CYSkeleton(variant: .row, label: "sharedPlan.loading")` with `.listRowBackground(Color.clear)` while `busy && phase == "idle"`, the phase text and button only after the read; later reloads keep the inline `ProgressView`. `:14` 原题组暂不可用 already uses `RouteUnavailableState` (返回 on a pushed page, F11) | done (closes #378) |
 - 11-29 ~22:xx (#378 R5 skeleton): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `sharedPlan.loading`). k60-states journey hand-offs: all closed.
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~23:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`a0ed12c5c`; mp-roam / mp-states receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` (`df75d2cad`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 20 (`8d6e1a18e`) hands nothing to journey. No Not done row left; OWNER GOAL P0/P1 re-scan of placeholder "—" shown as data in the play / journey / city / free-explore files:
 | MP page | Native view | Change | Status |
@@ -502,4 +508,14 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/play` 角色视角 (role view) items — level B | `App/JourneyRoleViewSection.swift` item rows | an item with an empty text showed "—" as its meta line → `meta: Self.itemMeta(item.text)` (nil = label only). `Tests/ContractChecks/test_journey_role_view.py` pin updated (reason: the "—" fallback is the bug fixed here) | done |
 | `subpackageJourney` free-explore 章节目录 (`free-explore/index.wxml:23` `merchantName`) — level B | `App/FreeExploreTopicCatalogScreen.swift` store rows | unnamed store read "—" → MP fallback 合作商家 / Partner store (existing key `nativeR2.freeExplore.bundle.store.unnamed`, same as the bundle detail) | done |
 - 11-29 ~23:xx (three "—" placeholders): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_journey_role_view` OK (12) · no new strings (existing `nativeR2.freeExplore.bundle.store.unnamed`). **A half done**, run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+**A lane, 11-29 ~23:3x UTC run (half-hourly):** merged `origin/ui/combined-r7` (`92a6b3daf`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued into the play-area popups (`PlayGapMiscSurfaces` "—" lines are `#if DEBUG` only, left):
+| MP page | Native view | Change | Status |
+|---|---|---|---|
+| play-area host cancel-and-refund confirm — level B | `App/PlayAreaPopupSurfaces.swift` `PlayAreaHostCancelModal` | with no paid count the zh message read 将给 — 位已付款玩家全额退款 (en already had an unknown-count sentence) → zh 已付款人数暂未读到，退款尚未确认。 | done |
+| play-area nearby team accept-application confirm — level B | `App/PlayAreaPopupSurfaces.swift` `PlayAreaTeamReviewModal` `.handle(approved)` | an applicant with no name showed a lone "—" as the dialog message → 通过后这位玩家会加入队伍。/ This player joins the team once you accept.; a named applicant is unchanged | done |
+- 11-29 ~23:3x (play-area popup "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · copy is inline `PlayAreaPopupCopy.text(zh, en)` (no catalog keys). **A half done**, run stopped.
 >>>>>>> origin/ui/combined-r7

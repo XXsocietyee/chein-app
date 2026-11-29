@@ -258,6 +258,7 @@ extension EnvironmentValues {
     let coordinator: ClubGovernanceCoordinator
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var shownSettlement: ClubTerminalSessionFlow.Settlement?
     var body: some View {
         List {
@@ -351,7 +352,8 @@ extension EnvironmentValues {
         return name.isEmpty ? "#\(activity.id)" : name
     }
     private func activityDate(_ activity: ClubTerminalActivity) -> String {
-        activity.startDate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let raw = activity.startDate?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return raw.isEmpty ? raw : LocaleDisplay.civil(raw, locale: locale)
     }
     private func activityRow(_ activity: ClubTerminalActivity) -> some View {
         let date = activityDate(activity)
