@@ -220139,7 +220139,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share"
+            "value": "Share rate"
           }
         },
         "zh-Hans": {
@@ -328534,7 +328534,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拷贝"
+            "value": "复制"
           }
         }
       }

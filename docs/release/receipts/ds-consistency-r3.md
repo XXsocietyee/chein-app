@@ -3163,6 +3163,16 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
 - → mp-journey: `play.nr2.reader.viewRole` sentence case.
-- Next word scan: Share / Copy (分享 / 复制) and Join / Leave (加入 / 退出) labels.
+- Next word scan: Join / Leave (加入 / 退出) and Follow / Unfollow (关注 / 取消关注) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+### Share / Copy scan (same run, second push)
+House pairs: **Share ↔ 分享** (10), **Copy ↔ 复制**, **Copy link ↔ 复制链接**, **Copied ↔ 已复制**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `channel.message.copy` (`NativeChannelHistoryView:228`, message context menu) | zh 拷贝 → **复制** |
+| `publisherPricing.share` (`PublisherLifecycleViews:519`, LabeledContent with a % value) | en Share → **Share rate** (zh 分成比例; "Share" read as a verb) |
+
+Kept: `share.send` Share ↔ 转发 (`CYSquareShareSheet:61`; MP `pages/square/detail/index.wxml:112` owner note uses 转发).
+Merchant keys out of scope. Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
