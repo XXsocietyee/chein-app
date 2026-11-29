@@ -93,7 +93,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Branch history is unavailable for this read. Return to the summary and refresh to check again."
+            "value": "Branch history isn't available right now. Go back to the summary and refresh."
           }
         },
         "zh-Hans": {
@@ -110,7 +110,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read has changed. Return to the summary to view the current run."
+            "value": "This run has changed. Go back to the summary to see the latest."
           }
         },
         "zh-Hans": {
