@@ -2176,6 +2176,10 @@ struct PlayExperienceIssueView: View {
                     // leadArrive (one approved GCJ-02 fix) and the member broadcast; leader tools stay hidden.
                     LeadMemberActionsSection(activityID: activityID, meArrived: lead.meArrived,
                                              reload: { Task { await model.loadLead(context: context) } })
+                } else if gapService != nil, case .activity(let activityID) = model.scope, lead.exists, !lead.meArrived {
+                    // k60-contracts hand-off: the leader's check-in also sends one GCJ-02 fix (MP pages/play/index.js:5722).
+                    LeadMemberActionsSection(activityID: activityID, meArrived: false, showsBroadcast: false,
+                                             reload: { Task { await model.loadLead(context: context) } })
                 } else if lead.exists && !lead.meArrived { actionButton(context: context, .arrive) }
                 if lead.isLeader {
                     if lead.exists, case .activity(let activityID) = model.scope {
