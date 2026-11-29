@@ -93,7 +93,7 @@ enum CityNotifications {
         case .authorized, .provisional, .ephemeral: return true
         case .notDetermined:
             guard asking else { return false }
-            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
+            return (try? await center.requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings])) ?? false
         default: return false
         }
     }

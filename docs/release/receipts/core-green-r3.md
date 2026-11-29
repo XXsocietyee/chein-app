@@ -208,3 +208,28 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 3 Core changes, 1 extended test file and 4 new K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 12 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` cleanly and pushed. Since run 11 it changes Core in two places, each checked by hand:
+- **`PushTapRouter.pageNotFoundIntent(page:)` (mp-nav r3 26, MP `onPageNotFound`):** a push page that no rule routes opens topic N for the retired `pages/topic/catalog/detail?id=N`, and home for anything else. It goes through `AppUniversalLinkRouter.retiredCatalogTopicID`, which is internal and in the same module, so the call is allowed. An empty page, `//host`, a scheme (`https:`, `weixin:`) or a backslash routes nothing. `testPushPageNotFoundFollowsTheMiniProgramFallback` traces correctly.
+- **`BackendErrorCatalog` `520` / `参数错误` English copy:** the Python catalog test was updated to match, and no Swift test pins the old sentences.
+
+It also adds 7 new Core test files that no Mac run has covered yet: K60 ClubBadge, ClubEventOps, ClubMembership, ClubOperations, PlayAdvancedTheme, PlayGrowthCast and PlayRuntimeCheck. I read them against Core without a compiler:
+- **Compile:** every call matches its Core declaration in labels, `try`/`await`, optionality and access. None of the 03:10, 12:40 or 15:00 UTC traps is present. The helper types are private or nested, so no names clash.
+- **Runtime:** I traced the expected values against the production code and found them right. That covers:
+  - the waitlist offer deadline in Asia/Shanghai
+  - the series occurrence epochs 1796556600000 / 1797161400000
+  - the check receipt `过线 1 点`
+  - the role assign/revoke receipt versions
+  - the club create/update body key sets (10 / 15)
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 2 Core changes, 1 extended test file and 7 new K60 test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.

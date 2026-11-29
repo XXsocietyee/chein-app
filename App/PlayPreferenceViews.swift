@@ -274,7 +274,7 @@ import SwiftUI
                 Section("playx.os.anchors") {
                     if !summary.anchors.isEmpty { PlayPreferenceOriginalAnchorMap(anchors: summary.anchors) }
                     ForEach(Array(summary.anchors.enumerated()), id: \.offset) { _, anchor in
-                        Text(verbatim: anchor.name).accessibilityLabel(Text(verbatim: anchor.name))
+                        if anchor.name.isEmpty { Text("playRoute.unnamedStop") } else { Text(verbatim: anchor.name) }
                     }
                 }
                 Section("playx.os.week") { ForEach(Array(summary.actions7Days.enumerated()), id: \.offset) { _, action in Text(verbatim: action) } }
