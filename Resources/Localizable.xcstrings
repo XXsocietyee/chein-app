@@ -260529,13 +260529,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio duration"
+            "value": "Duration (optional)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频时长"
+            "value": "时长（选填）"
           }
         }
       }
@@ -265053,13 +265053,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio"
+            "value": "Audio narration"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "语音"
+            "value": "语音讲解"
           }
         }
       }
@@ -367814,6 +367814,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "备用答案，卡住时直接给出"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.audioDuration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. 45"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：45"
           }
         }
       }
