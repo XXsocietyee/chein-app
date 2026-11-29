@@ -86,6 +86,8 @@ struct ParticipationScheduleBadge: View {
 struct ParticipationIssueView: View {
     let issue: ParticipationLoadIssue
     let retry: () -> Void
+    /// mp-states r3: an expired session offers 登录 (MP cy-access-gate login), never a 重试 that cannot succeed.
+    var signIn: (() -> Void)? = nil
     var body: some View {
         let kind: CYStateKind = {
             switch issue.kind {
@@ -101,8 +103,19 @@ struct ParticipationIssueView: View {
             kind: kind,
             title: Text(LocalizedStringKey(issue.titleKey)),
             detail: detail,
-            primary: ("action.retry", retry)
+            primary: primaryAction,
+            primaryStyle: issue.kind == .signIn ? .primary : .secondary
         )
         .accessibilityIdentifier("playerJourney.issue")
+    }
+    /// 重试 for a failed read; 登录 for an expired session (when a sign-in exists); nothing when the reader is not set up.
+    private var primaryAction: (title: LocalizedStringKey, action: () -> Void)? {
+        switch issue.kind {
+        case .failed: return (title: "action.retry", action: retry)
+        case .signIn:
+            guard let signIn else { return nil }
+            return (title: "auth.signIn", action: signIn)
+        case .notConfigured: return nil
+        }
     }
 }
