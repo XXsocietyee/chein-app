@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You don’t have permission to send notifications"
+            "value": "Your role can’t send notices"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你没有发通知的权限"
+            "value": "当前身份不能发通知"
           }
         }
       }
@@ -550,13 +550,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No members in this group can be notified right now. Try another group."
+            "value": "No members in this group"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个分群暂时没有可发送的成员，换一个分群看看。"
+            "value": "该分群暂无成员"
           }
         }
       }
