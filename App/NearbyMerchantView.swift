@@ -72,7 +72,15 @@ extension EnvironmentValues {
                     }
                 }
                 if model.phase == .locationFailed { Text("nearbyMerchant.locationFailed").cyText(.meta).foregroundStyle(CYColor.warningText) }
-                if model.phase == .failed {
+                if model.phase == .failed && !model.rows.isEmpty {
+                    // MP coop/nearby wxml:22-24 refreshErrorText: results already on screen keep their cards under one inline line + 重试.
+                    CYInlineError("cooperation.nearby.failed", retryTitle: "nearbyMerchant.retry") {
+                        operation = Task { await model.search(purposeAccepted: purposeAccepted) }
+                    }
+                    .disabled(!purposeAccepted || !model.available || model.isBusy)
+                    .accessibilityIdentifier("nearbyMerchant.refreshFailed")
+                }
+                if model.phase == .failed && model.rows.isEmpty {
                     // MP coop/nearby cy-error 附近商家加载失败 · sub · 重试: one state, the retry inside it.
                     CYEmptyState(systemImage: "wifi.exclamationmark", "cooperation.nearby.failed",
                                  detail: "cooperation.nearby.failed.detail", actionTitle: "nearbyMerchant.retry",
@@ -112,8 +120,15 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("nearbyMerchant.callOpened")
                     }
                     if callOpened == false {
-                        CYInlineError("mpr3.coop.nearby.callFailed", retryTitle: nil)
-                            .accessibilityIdentifier("nearbyMerchant.callFailed")
+                        // MP wxml:17-18 cy-inline-error title 操作未完成 over the action error.
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Label("mpr3.coop.nearby.actionFailed", systemImage: "exclamationmark.circle")
+                                .cyText(.bodyMedium).foregroundStyle(CYColor.dangerText)
+                            Text("mpr3.coop.nearby.callFailed").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("nearbyMerchant.callFailed")
                     }
                     if invitableFailed {
                         Text("merchantCoop.nearby.topic.failed").cyText(.meta).foregroundStyle(CYColor.warningText)

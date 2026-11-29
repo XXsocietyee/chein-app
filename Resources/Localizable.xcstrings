@@ -144719,6 +144719,23 @@
         }
       }
     },
+    "mpr3.coop.detail.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This action didn't complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个操作没完成"
+          }
+        }
+      }
+    },
     "myProject.cta.activity": {
       "localizations": {
         "en": {
@@ -350790,6 +350807,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已打开拨号界面"
+          }
+        }
+      }
+    },
+    "mpr3.coop.nearby.actionFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作未完成"
           }
         }
       }
