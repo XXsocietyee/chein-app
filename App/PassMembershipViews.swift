@@ -446,7 +446,8 @@ struct PassLibraryView: View {
             }
             switch phase {
             case .loading:
-                CYLoadingState(messageIdentifier: "passLibrary.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
+                    .accessibilityIdentifier("passLibrary.loading").listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
