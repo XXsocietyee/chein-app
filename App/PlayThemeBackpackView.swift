@@ -13,6 +13,7 @@ import SwiftUI
     @State private var defaultExternalGameStore = ExternalGameStore()
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var selection: ActionSelection?
     @State private var discardQuantities: [String: Int] = [:]
     @State private var actionError: String?
@@ -161,10 +162,14 @@ import SwiftUI
             if !bag.items.isEmpty {
                 Section("playx.backpack.carried") {
                     ForEach(bag.items) { item in
-                        HStack {
+                        // a11y-dt: quantity / slots go under the name at accessibility sizes.
+                        let itemLayout = typeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                            : AnyLayout(HStackLayout())
+                        itemLayout {
                             VStack(alignment: .leading) { name(item.name); effect(item.effect).cyText(.meta).foregroundStyle(.secondary) }
-                            Spacer()
-                            VStack(alignment: .trailing) {
+                            if !typeSize.isAccessibilitySize { Spacer() }
+                            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing) {
                                 if let q = item.quantity { Text(verbatim: "×\(q)").cyText(.numericBody) }
                                 if let cost = item.slotCost { Text("playx.backpack.perItemSlots \(cost)").cyText(.meta) }
                             }
