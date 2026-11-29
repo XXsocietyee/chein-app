@@ -27,9 +27,9 @@ class UniversalLinkAssociatedDomains(unittest.TestCase):
         self.assertIn('"CODE_SIGN_ENTITLEMENTS" = "$(QUESTIFY_APP_ENTITLEMENTS_$(QUESTIFY_ASSOCIATED_DOMAINS))";',
                       self.read("Questify.xcodeproj/project.pbxproj"))
         info = plistlib.loads((ROOT / "Config/Info.plist").read_bytes())
-        self.assertEqual([t["CFBundleURLSchemes"] for t in info["CFBundleURLTypes"]], [["$(QUESTIFY_WECHAT_APP_ID)"], ["chein"]])
+        self.assertEqual([t["CFBundleURLSchemes"] for t in info["CFBundleURLTypes"]], [["$(QUESTIFY_WECHAT_APP_ID)"], ["chein"], ["$(QUESTIFY_ALIPAY_RETURN_URL_SCHEME)"]])
         # P1-21 (mp-roam): iosamap / baidumap let 导航 offer AMap and Baidu Maps when installed.
-        self.assertEqual(info["LSApplicationQueriesSchemes"], ["weixin", "weixinULAPI", "weixinURLParamsAPI", "alipay", "iosamap", "baidumap"])
+        self.assertEqual(info["LSApplicationQueriesSchemes"], ["weixin", "weixinULAPI", "weixinURLParamsAPI", "alipay", "alipays", "iosamap", "baidumap"])
         self.assertNotIn("applinks:", self.read("Config/Info.plist"))
         self.assertNotIn("applinks:", self.read("Config/Base.xcconfig"))
 
