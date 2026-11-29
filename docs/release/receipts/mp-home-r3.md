@@ -1070,6 +1070,7 @@ On `origin/mp/r3-home` (continue 94) with `origin/ui/combined-r7` merged (receip
 - Needs a simulator pass (continue 94): `cur2-unified-search` shows redacted rows then results; a zero-result keyword shows the system search empty state; a failing page shows 重试 (en + zh-Hans, AX5).
 
 ## For other lanes
+- release-readiness: item 14 app side is done on `mp/r3-home` (continue 95): with no self-play flow the topic page shows no price, no 立即解锁 / 自玩通行证 entry and the bar reads 暂未开售. Selling the pass later stays the owner's IAP decision.
 - mp-publish: `App/DiscoveryTemplateBrowserView.swift:196` stale topic push shows a bare `Text("social.changed")` (unstyled sentence, k60 H1 pattern); use `MemberMissingLinkState(title: "social.changed", identifier: ...)` like `SearchMapExplorerView` (continue 77).
 - ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
