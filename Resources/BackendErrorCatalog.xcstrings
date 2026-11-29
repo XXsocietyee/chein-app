@@ -1334,7 +1334,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is still unknown. Check the original request before trying again."
+            "value": "We're still checking the result. Refresh to see its status before trying again."
           }
         },
         "zh-Hans": {
@@ -1622,7 +1622,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is still unknown. Check the original request before trying again."
+            "value": "We're still checking the result. Refresh to see its status before trying again."
           }
         },
         "zh-Hans": {

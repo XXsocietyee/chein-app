@@ -169,7 +169,8 @@ import SwiftUI
                 .cloud02GutterRow()
             }
         case .unauthorized:
-            stateCopy(art: .generic, key: "topicReview.unauthorized", identifier: "topicReview.unauthorized")
+            CYSignInRequiredState(identifier: "topicReview.unauthorized", title: Text("topicReview.unauthorized"))
+                .cloud02GutterRow()
         case .idle, .loading, .sending:
             CYSkeleton()
                 .accessibilityIdentifier("topicReview.loading")

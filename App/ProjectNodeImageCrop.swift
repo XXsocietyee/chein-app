@@ -58,7 +58,7 @@ import UIKit
                 Image(uiImage:preview).resizable().aspectRatio(4.0/3.0,contentMode:.fit).frame(maxHeight:240).accessibilityLabel("image.crop.preview")
                 Slider(value:$horizontal,in:0...1).accessibilityLabel("image.crop.horizontal").accessibilityIdentifier("projectNodeImage.crop.horizontal")
                 Slider(value:$vertical,in:0...1).accessibilityLabel("image.crop.vertical").accessibilityIdentifier("projectNodeImage.crop.vertical")
-                Slider(value:$zoom,in:1...4).accessibilityLabel("image.crop.zoom").accessibilityIdentifier("projectNodeImage.crop.zoom")
+                Slider(value:$zoom,in:1...4).accessibilityLabel("image.crop.zoom").accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0))))).accessibilityIdentifier("projectNodeImage.crop.zoom")
                 Button{confirm(draft.id,horizontal,vertical,zoom)}label:{Text("projectNodeImage.confirmCrop",tableName:"ProjectNodeImageAuthor")}
                     .accessibilityIdentifier("projectNodeImage.crop.confirm")
             }else{Text("image.retained.failed")}
