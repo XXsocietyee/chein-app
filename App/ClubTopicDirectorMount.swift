@@ -94,7 +94,7 @@ extension EnvironmentValues {
                         Button("club.topic.director.reconnect") { Task { await model.load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.topic.director.retry")
-                    }
+                    }.controlSize(.large)
                 case .failed(let message):
                     ContentUnavailableView {
                         Label("club.topic.director.failed", systemImage: "exclamationmark.triangle")
@@ -104,7 +104,7 @@ extension EnvironmentValues {
                         Button("action.reload") { Task { await model.load() } }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("club.topic.director.retry")
-                    }
+                    }.controlSize(.large)
                 }
             }
         }

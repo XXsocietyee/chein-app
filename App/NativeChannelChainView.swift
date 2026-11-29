@@ -58,7 +58,7 @@ import SwiftUI
                     } actions: {
                         Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                     .disabled(!flow.service.canRead || flow.review != nil)
                 } else if flow.reference == nil, flow.pending == nil, flow.review == nil {
                     createSection

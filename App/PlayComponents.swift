@@ -79,7 +79,7 @@ struct PlayIssueView: View {
                     .frame(minHeight: CYSpacing.minTouchTarget)
                     .accessibilityIdentifier("play.retry")
             }
-        }
+        }.controlSize(.large)
         .frame(maxWidth: .infinity)
         .tint(Theme.Color.accent(in: domain))
     }

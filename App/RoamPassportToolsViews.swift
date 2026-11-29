@@ -927,6 +927,8 @@ private struct RoamRecapWeekChart: View {
             BarMark(x: .value(Self.xSeries, Self.key(week.index)), y: .value(Self.ySeries, week.count), width: .fixed(28))
                 // a11y-dt r3: plain .secondary (≈ 3.5:1 on the page, WCAG 1.4.11 non-text 3:1); .secondary at 0.4 was ≈ 1.6:1.
                 .foregroundStyle(week.isMax ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                // K50 monthly-recap: MP `.mr-bar` is a thin bar with rounded top corners only (8rpx 8rpx 0 0).
+                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4, style: .continuous))
                 .annotation(position: .top) {
                     Text(week.count, format: .number).cyText(.meta, weight: .bold)
                         .opacity(week.isMax || picked == week.index ? 1 : 0)

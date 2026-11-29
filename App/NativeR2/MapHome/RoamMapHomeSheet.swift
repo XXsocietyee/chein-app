@@ -206,7 +206,7 @@ import QuestifyCore
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.area")
                 }
-            }
+            }.controlSize(.large)
             if locateFailed {
                 Text("nearby.locationFailed")
                     .font(.footnote)
@@ -264,7 +264,7 @@ import QuestifyCore
                     Button("roam.area.title", action: onChooseArea)
                         .accessibilityIdentifier("roam.mapHome.area")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 
@@ -413,7 +413,7 @@ import QuestifyCore
                 if let onOpenAccount = dependencies.onOpenAccount {
                     Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.bordered)
                 }
-            }
+            }.controlSize(.large)
         } else if entryState == .denied, model.places.isEmpty {
             ContentUnavailableView("nativeR2.mapHome.denied", systemImage: "lock")
         } else if readFailed {
@@ -423,7 +423,7 @@ import QuestifyCore
                 Button("action.retry") { model.reloadGeneration += 1 }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("roam.home.peek.refresh")
-            }
+            }.controlSize(.large)
         } else if area != nil {
             // MP entry-peek__state: 附近暂无活动 · 打开地图寻找附近活动, the tap opens subpackageRoam/nearby.
             ContentUnavailableView {
@@ -434,7 +434,7 @@ import QuestifyCore
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.nearby.openMap")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 
@@ -519,7 +519,7 @@ import QuestifyCore
                     Button("action.retry") { submitSearch() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.mapHome.search.retry")
-                }
+                }.controlSize(.large)
             } else if pins.isEmpty {
                 ContentUnavailableView.search(text: model.query)
             } else {

@@ -381,7 +381,7 @@ struct ParticipantFormView: View {
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("participantForm.signIn")
                     }
-                }
+                }.controlSize(.large)
             } else if model.showsOwnedUnknown {
                 Form {
                     ParticipantOriginalCreateRetrySection(model: model) {
@@ -493,7 +493,7 @@ struct ParticipantLoadFailureView: View {
             Button("action.retry", action: retry)
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("participant.form.reload")
-        }
+        }.controlSize(.large)
     }
 }
 
@@ -525,7 +525,7 @@ struct ParticipantOperationSections: View {
                     Button("participant.form.retrySave") { saveRetry?() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("participant.form.retrySave")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("participant.form.saveRejected")
                 if let row = RequestReferenceRow(pathFragment: "/api/user/") { row }
             }

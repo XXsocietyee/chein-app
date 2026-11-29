@@ -70,7 +70,7 @@ struct ClubGapPlayRecordPickerRow: View {
                 if let message, !message.isEmpty { Text(verbatim: message) } else { Text("club.postRef.readFailed") }
             } actions: {
                 Button("action.reload") { Task { await reload() } }
-            }
+            }.controlSize(.large)
         case let .ready(options):
             if options.isEmpty {
                 ContentUnavailableView { Label("club.postRef.empty", systemImage: "tray") }
@@ -211,7 +211,7 @@ public struct ClubGapEventOpsExtrasSection: View {
                     } actions: {
                         Button(LocalizedStringKey(ClubEventOpsGapCopy.publishTopicCTA), action: onTapPublishTopic)
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 }
             }
         }

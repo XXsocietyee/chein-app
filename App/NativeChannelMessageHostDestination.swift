@@ -45,7 +45,7 @@ import SwiftUI
                     Label("d7.channelChat.openFailed", systemImage: "bubble.left")
                 } actions: {
                     Button("messaging.retry") { resume() }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
         }
         .nativeChannelScreen()

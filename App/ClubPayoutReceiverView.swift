@@ -87,7 +87,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 } actions: {
                     Button { dismiss() } label: { Text("clubR3b.checkin.back") }
                         .buttonStyle(.borderedProminent)
-                }
+                }.controlSize(.large)
             }
         case .failed(let issue):
             // CLB-r9-native-03: the read failure is a system ContentUnavailableView (title, the reason, 重新加载).
@@ -100,7 +100,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("payoutReceiver.reload")
-                }
+                }.controlSize(.large)
             }
         case .ready(let status):
             Section {
@@ -232,7 +232,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         } actions: {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     }
                 case .ready(let clubs):
                     Section {
@@ -300,7 +300,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         } actions: {
                             Button { Task { await load() } } label: { Text("payoutReceiver.reload", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     }
                 case .ready(let summary): ready(summary)
                 }

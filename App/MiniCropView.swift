@@ -79,7 +79,7 @@ import UIKit
                         Button("common.retry", action: retrySource)
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("miniCrop.retry")
-                    }
+                    }.controlSize(.large)
                 }
             }
             .overlay {

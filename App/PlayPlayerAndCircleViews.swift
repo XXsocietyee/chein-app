@@ -208,13 +208,13 @@ import SwiftUI
         if (model.phase == "loading" || model.phase == "submitting"), model.card == nil {
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text("playx.circle.loading").cyText(.label).foregroundStyle(CYColor.textTertiary)
+                Text("playx.circle.loading").cyText(.label).foregroundStyle(CYColor.textSecondary)
             }
             .accessibilityIdentifier("playx.circle.loading")
         } else if model.phase == "loading" || model.phase == "submitting" {
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text("playx.circle.confirming").cyText(.label).foregroundStyle(CYColor.textTertiary)
+                Text("playx.circle.confirming").cyText(.label).foregroundStyle(CYColor.textSecondary)
             }
             .accessibilityIdentifier("playx.circle.confirming")
         }
@@ -445,6 +445,10 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text(verbatim: record["candidateName"].text ?? record["supplyName"].text ?? "—")
                             .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                            // a11y-dt r3: a nameless record was read "dash"; spoken "Unknown" / "未知".
+                            .accessibilityLabel((record["candidateName"].text ?? record["supplyName"].text) == nil
+                                ? Text("growth.unknownValue")
+                                : Text(verbatim: record["candidateName"].text ?? record["supplyName"].text ?? ""))
                         if record["candidateName"].text != nil, let supply = record["supplyName"].text, !supply.isEmpty {
                             Text(verbatim: supply).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                         }
@@ -452,6 +456,7 @@ import SwiftUI
                             Text(verbatim: note).cyText(.caption).foregroundStyle(CYColor.textSecondary)
                         }
                     }
+                    .accessibilityElement(children: .combine)
                 }
             }
             .accessibilityIdentifier("playx.circle.records")

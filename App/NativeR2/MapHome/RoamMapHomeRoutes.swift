@@ -33,7 +33,7 @@ import QuestifyCore
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.list.empty")
             case .failed, .offline:
                 ContentUnavailableView {
@@ -41,7 +41,7 @@ import QuestifyCore
                           systemImage: state == .offline ? "wifi.slash" : "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.list.error")
             }
         }
@@ -147,7 +147,7 @@ import QuestifyCore
                     Label("nativeR2.mapHome.routes.failed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("officialRoute.detail.error")
             }
         }

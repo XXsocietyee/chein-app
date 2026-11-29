@@ -135,7 +135,7 @@ struct EditorStateView: View {
                         Button(action: action) { actionTitle ?? defaultAction }
                             .buttonStyle(.bordered)
                     }
-                }
+                }.controlSize(.large)
                 .frame(maxWidth: .infinity)
             }
         }

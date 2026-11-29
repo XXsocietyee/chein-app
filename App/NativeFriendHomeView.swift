@@ -174,7 +174,7 @@ import SwiftUI
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!flow.canWrite)
-                    }
+                    }.controlSize(.large)
                 }
             } else if flow.groups.isEmpty {
                 Section { friendRows(flow.friends) } header: { Text(verbatim: localized("friend.friends")) }

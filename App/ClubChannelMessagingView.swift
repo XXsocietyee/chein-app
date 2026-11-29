@@ -1338,7 +1338,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                 } actions: {
                     Button(retryText) { reloadRevision &+= 1 }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("club.channels.error")
 

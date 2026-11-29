@@ -361,6 +361,16 @@ Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No co
 
 **Half done (run 11-29 ~00:10):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS; stale pin `test_object_badge_wall_layout` byte hash updated with a one-line reason). Run stopped per the collision-fix rule.
 
+## Run 11-29 ~01:10 (A lane, sweep beb1e5567)
+
+Merged `origin/ui/combined-r7`. Open rows at start: the two 00:30 coordinator items for mp-states. Half split (collision rule): A takes row 1 (Home hero), B takes row 2 (Messages signed out: hide Inbox/Outbox picker + search). B receipt checked: neither row there yet.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 首页 hero banner for a signed-in player (`HomeSearchTabParityViews.heroBanner` → `Core/HomeSearchTabParity.swift` `ActionBanner.actionTitle`), sweep `d2-home` en (Mia signed in) (level B) | `utils/index/home-action-banner.js`: 和朋友报名活动 is a fixed banner shown to **every** viewer (no login condition in `pages/index/index.js` `heroBannerList`), route `/pages/activity/list/index` (event registration, not account sign-up) | en card read "Join events with friends · **Sign up**", which looks like an account sign-up prompt to a signed-in user | MP-first: the banner stays for everyone (hiding it would remove an MP section); the en action names its destination: **Find events** (zh 去报名 unchanged). Unit pin in `HomeSearchTabParityTests` (en + zh). |
+
+**Half done (run 11-29 ~01:10):** row 1 closed; row 2 is the B half. Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

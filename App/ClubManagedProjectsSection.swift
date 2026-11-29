@@ -146,7 +146,7 @@ struct ClubManagedProjectPermissions: Equatable {
             } actions: {
                 Button("action.reload", action: onRetry)
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("club.projects.failed")
         case .ready:
             if model.projects.isEmpty {
@@ -173,7 +173,7 @@ struct ClubManagedProjectPermissions: Equatable {
             } actions: {
                 Button("club.detail.events.publish", action: onPublish)
                     .buttonStyle(.borderedProminent)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("club.projects.empty")
         } else {
             ContentUnavailableView("club.projects.emptyAssigned", systemImage: "folder")

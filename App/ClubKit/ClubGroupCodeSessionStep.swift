@@ -54,7 +54,7 @@ struct ClubGroupCodeSessionStep: View {
             } actions: {
                 Button("clubR3b.groupCode.retry") { attempt += 1 }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
                 .accessibilityIdentifier("club.groupCode.sessions.failed")
         case .sessions(let sessions) where sessions.count == 1:
             issueForm(sessions[0])
@@ -125,7 +125,7 @@ struct ClubGroupCodeMissingLinkView: View {
             }
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("club.groupCode.enterManage")
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("club.groupCode.invalid")
         .navigationTitle(Text("club.groupCode.pageTitle"))
         .navigationBarTitleDisplayMode(.inline)

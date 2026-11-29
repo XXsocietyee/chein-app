@@ -64,7 +64,7 @@ struct SearchMapAllResultsSheet: View {
                             Text("searchMap.w208.sheet.failed.detail")
                         } actions: {
                             Button("searchMap.retry", action: retry).buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                         .accessibilityIdentifier("searchMap.w208.sheet.failed")
                     } else if rows.isEmpty {
                         ContentUnavailableView {

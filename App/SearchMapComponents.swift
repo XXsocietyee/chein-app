@@ -80,7 +80,7 @@ struct SearchMapIssue: View {
                 Button(action: retry) { Text("searchMap.retry") }
                     .buttonStyle(.bordered)
             }
-        }
+        }.controlSize(.large)
             .accessibilityElement(children: .contain).accessibilityIdentifier("searchMap.issue")
     }
     static func key(_ error: Error) -> String {

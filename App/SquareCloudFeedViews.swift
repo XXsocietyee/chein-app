@@ -410,7 +410,7 @@ struct SquareCloudJoinedActivityList: View {
             Button { Task { await reload() } } label: { Text(verbatim: copy("重试", "Retry")) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("square.cloud.activity.retry")
-        }
+        }.controlSize(.large)
     }
 
     private func reload() async {
@@ -535,7 +535,7 @@ struct SquareCloudCompletedActivityPicker: View {
             Button { Task { phase = await load() } } label: { Text(verbatim: copy("重试", "Retry")) }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("square.cloud.completed.retry")
-        }
+        }.controlSize(.large)
     }
 
     private func choose(_ item: SquareCompletedActivity) {

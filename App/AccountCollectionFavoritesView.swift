@@ -83,6 +83,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
     @Environment(\.locale) private var locale
     @State private var unliked: Set<Int> = []
     @State private var showRecommendNote = false
+    /// a11y-dt r3: the mylike share glyph grows with Dynamic Type inside its 44 pt circle.
+    @ScaledMetric(relativeTo: .body) private var shareGlyph: CGFloat = 16
     private var key: AccountCollectionLoadKey { AccountCollectionLoadKey(reader: reader) }
     @State private var skeletonShown = false
     private var isLoadingNow: Bool { model.state.isLoading || model.state.loadedScope != key.scope }
@@ -119,8 +121,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                                 if let url = PublicContentShareLink.topic(id: topic.id) {
                                     ShareLink(item: url, subject: Text(verbatim: topic.name)) {
                                         // MP: pages/mylike/mylike.wxml:90 (icon_up.png, 32rpx glyph in the glass circle)
-                                        MPAsset.FeatureIcon.iconUp.resizable().scaledToFit().frame(width: 16, height: 16)
-                                            .frame(width: 44, height: 44)
+                                        MPAsset.FeatureIcon.iconUp.resizable().scaledToFit().frame(width: shareGlyph, height: shareGlyph)
+                                            .frame(minWidth: 44, minHeight: 44)
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(Text("accountCollection.favorite.share"))
@@ -178,8 +180,16 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
 /// Native list row (thumbnail + title + metadata); artwork and topic routes remain server-backed.
 private struct AccountCollectionFavoriteCard: View {
     let topic: TopicSummary
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// a11y-dt r3: at accessibility sizes the 64 pt thumbnail and the 88 pt control reserve left the title about
+    /// a third of the row; the thumbnail goes above the text (share / unlike sit beside it), same order.
+    private var cardLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+    }
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
+        cardLayout {
             Group {
                 if let url = QuestifyCardArtwork.safeURL(topic.imageURL) {
                     AsyncImage(url: url) { phase in
@@ -208,6 +218,7 @@ private struct AccountCollectionFavoriteCard: View {
                     }
                     // Unknown stop count is an em dash (pages/mylike page model), never 未知 or 0.
                     TopicTotalStops(count: topic.locationCount, identifier: "accountCollection.totalStops.\(topic.id)", unknownMark: AccountCollectionFavoritesDisplay.unknownMark)
+                        .labeledContentStyle(CYTrailingCountStyle())
                     if let place = topic.addressName, !place.isEmpty {
                         Label { Text(verbatim: place) } icon: { Image(systemName: "mappin.and.ellipse").accessibilityHidden(true) }
                             .accessibilityElement(children: .ignore)
@@ -218,8 +229,8 @@ private struct AccountCollectionFavoriteCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            // Room for the share / unlike controls overlaid at the top trailing corner.
-            .padding(.trailing, 88)
+            // Room for the share / unlike controls overlaid at the top trailing corner (beside the thumbnail at AX sizes).
+            .padding(.trailing, typeSize.isAccessibilitySize ? 0 : 88)
         }
         .foregroundStyle(.primary)
         .accessibilityElement(children: .combine)
@@ -300,7 +311,7 @@ private struct AccountCollectionFavoriteCard: View {
                     Button("accountCollection.retry") { Task { await refresh() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("accountCollection.retry")
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("accountCollection.posts.unknown")
             } else {
                 if model.state.visibleRows(scope: key.scope).isEmpty {

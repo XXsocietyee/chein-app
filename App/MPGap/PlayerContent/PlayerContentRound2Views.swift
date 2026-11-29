@@ -134,7 +134,7 @@ public struct MerchantApplySuccessSummaryView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("merchantApply.success.backHome")
             }
-        }
+        }.controlSize(.large)
     }
 }
 
@@ -212,7 +212,7 @@ public struct ActivityCancelledStateView: View {
                 Button("activity.cancelled.backToList", action: onBack)
                     .buttonStyle(.borderedProminent)
             }
-        }
+        }.controlSize(.large)
     }
 }
 

@@ -86,7 +86,7 @@ import SwiftUI
                             Button(reloadTitle(model)) { reload(model) }
                                 .buttonStyle(.bordered)
                                 .disabled(reloadDisabled(model))
-                        }
+                        }.controlSize(.large)
                     } else {
                         Text(verbatim: status(model.state))
                         Button {

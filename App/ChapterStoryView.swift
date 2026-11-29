@@ -447,7 +447,7 @@ import UIKit
             } actions: {
                 Button("homeFeed.retry") { Task { await model.load() } }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("chapterStory.error")
         } else if model.phase == .loading && model.snapshot == nil {
             // Loading is not "locked": the lock state only shows once the read has settled.

@@ -26,7 +26,7 @@ import SwiftUI
                     Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             case .offline:
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "wifi.slash")
@@ -34,7 +34,7 @@ import SwiftUI
                     Text("cy.kit.offline.body")
                 } actions: {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             case .empty:
                 // MP cy-empty kind="empty". The next step is the same return the map-home list already offers.
                 ContentUnavailableView {
@@ -43,7 +43,7 @@ import SwiftUI
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                }
+                }.controlSize(.large)
             case .ready(let routes):
                 ScrollView {
                     // OfficialRouteCard draws its own surface; the links stay plain.
@@ -99,7 +99,7 @@ import SwiftUI
                     Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             case .notFound:
                 ContentUnavailableView("officialRoute.detail.notFound", systemImage: "questionmark.circle")
             case .ready(let detail):

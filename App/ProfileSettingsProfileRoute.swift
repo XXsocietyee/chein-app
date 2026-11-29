@@ -158,7 +158,7 @@ struct ProfileSettingsProfileRoute: Hashable {
                     Label("profile.selfEdit.changed", systemImage: "person.crop.circle.badge.exclamationmark")
                 } actions: {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("settingsNative.profile.closeChanged")
-                }
+                }.controlSize(.large)
             }
         }.accessibilityIdentifier("settingsNative.profile.destination")
     }

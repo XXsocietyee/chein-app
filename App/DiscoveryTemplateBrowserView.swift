@@ -516,7 +516,7 @@ struct DiscoveryTemplateBrowserView: View {
                 Button("action.retry", action: retry)
                     .accessibilityIdentifier("discovery.retry")
             }
-        }
+        }.controlSize(.large)
     }
 
     private func topicCardLabel(_ item: DiscoveryTopicTemplate) -> Text {

@@ -63,7 +63,7 @@ struct NativeChannelContextSelection: Identifiable {let id:NativeChannelMessageI
                         Button("messaging.retry") { open() }
                             .buttonStyle(.bordered)
                             .disabled(model.loading || phase != .active)
-                    }
+                    }.controlSize(.large)
                 }
             }
             if model.loading { stateRow { loading } }

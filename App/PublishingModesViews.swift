@@ -1167,7 +1167,7 @@ struct ActivityPublishingTimeRangeDraft {
                 if failed {
                     ContentUnavailableView {
                         Label(LocalizedStringKey(isCollaborator ? "publishModes.collaborator.failed" : "publishModes.readFailed"), systemImage: "exclamationmark.triangle")
-                    } actions: { Button("publishModes.retry") { Task { await load() } } }
+                    } actions: { Button("publishModes.retry") { Task { await load() } } }.controlSize(.large)
                 }
                 if !busy && !failed && rows.isEmpty {
                     if isCollaborator {

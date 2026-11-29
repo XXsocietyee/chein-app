@@ -124,7 +124,7 @@ import SwiftUI
                 Button { dismiss() } label: { Text("mpfresh.teamReport.cancel", tableName: "MpFresh") }
                     .buttonStyle(.bordered)
             }
-        }
+        }.controlSize(.large)
     }
 
     private func failureKey(_ failure: TeamReportFailure) -> String {

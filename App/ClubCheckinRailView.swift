@@ -35,7 +35,7 @@ struct ClubCheckinRailView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("club.checkin.state.action")
-                }
+                }.controlSize(.large)
             }
         } else {
             railSection

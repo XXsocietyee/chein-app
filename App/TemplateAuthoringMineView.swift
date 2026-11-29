@@ -403,7 +403,7 @@ private struct TemplateOwnShelfEmptyState: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("templateOwnShelf.read.create")
             }
-        }
+        }.controlSize(.large)
         .frame(maxWidth: .infinity)
         .listRowBackground(Color.clear)
         .accessibilityIdentifier("templateOwnShelf.read.empty")

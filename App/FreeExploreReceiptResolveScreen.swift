@@ -52,7 +52,7 @@ import SwiftUI
                 Button(reloadAction.title, action: reloadAction.action)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("freeBundle.receipt.reload")
-            }
+            }.controlSize(.large)
             .cyPageTitle("bundle.receipt.title")
             .accessibilityIdentifier("freeBundle.receipt.pending")
         case .failed(let message):
@@ -67,7 +67,7 @@ import SwiftUI
                 Button(reloadAction.title, action: reloadAction.action)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("freeBundle.receipt.reload")
-            }
+            }.controlSize(.large)
             .cyPageTitle("bundle.receipt.title")
             .accessibilityIdentifier("freeBundle.receipt.failed")
         }

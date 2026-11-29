@@ -178,7 +178,7 @@ extension EnvironmentValues {
                 Button("couponCode.notMine.back") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("couponCode.notMine.back")
-            }
+            }.controlSize(.large)
                 .accessibilityIdentifier("couponCode.notMine")
         case .failed:
             // Source: 二维码暂时没能生成，请稍后重试 with one 重试 pill.
@@ -192,7 +192,7 @@ extension EnvironmentValues {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("couponCode.retry")
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("couponCode.failed")
         case .used:
             // Source used state: a large success disc, 已核销, then the redemption time.
