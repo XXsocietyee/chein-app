@@ -121,4 +121,16 @@ Merged `origin/mp/r3-nav` (b8603ff04, clean). Brief re-read through the 04:50 me
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, `check_missing_string_keys` missing 0 / incomplete 0, `check_en_strings` blocking 0; `test_im_coop_invite_strip_wiring` 4 OK. Not compiled here. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). **Half done.** Run stopped.
 
 ## Run 11-29 ~18:xx UTC (hourly)
-Merged `origin/mp/r3-nav` (6dd9ba656, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (2996c619e) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. A lane's new rows (9) ticket deep link and (10)–(11) are done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty. Docs only. **Half done.** Run stopped.
+Merged `origin/mp/r3-nav` (6dd9ba656, clean). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (2996c619e) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. A lane's new rows (9) ticket deep link and (10)–(11) are done in the A receipt. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.
+
+## Run 11-29 ~19:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (ef1150a68, clean) and `origin/ui/combined-r7` 0b449b080 (clean; iPhone-only release + App Review notes + privacy usage-record test, none in the nav area). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (04d24f0fd) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. No cursor-k50 lane-layout row for mp-nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.
+
+## Run 11-29 ~20:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (757d6649e, clean; A row (12) play-circle invite share link + its gate lines). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (9e474445b) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.

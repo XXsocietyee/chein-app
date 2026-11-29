@@ -60,8 +60,7 @@ enum WalletFundsStagePhase: Equatable {
         VStack(alignment: .leading, spacing: 8) {
             switch phase {
             case .loading:
-                ProgressView { Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .merchantMetric, labelText: Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))
                     .accessibilityIdentifier("wallet.earnings.stages.loading")
             case .signedOut:
                 Text("wallet.earnings.stages.signedOut", tableName: "WalletEarningsOverview")

@@ -53,8 +53,12 @@ struct SquareCloudRouteMap: View {
         VStack(alignment: .leading) {
             switch phase {
             case .loading:
-                ProgressView { Text("square.cloud.loadingTheRoute") }
-                    .frame(maxWidth: .infinity)
+                RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+                    .fill(.fill.tertiary)
+                    .frame(maxWidth: .infinity, minHeight: 160)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("square.cloud.loadingTheRoute"))
+                    .accessibilityAddTraits(.updatesFrequently)
                     .accessibilityIdentifier("square.cloud.route.loading")
             case .permission:
                 state("square.cloud.noPermissionToReadThis", symbol: "lock").accessibilityIdentifier("square.cloud.route.permission")

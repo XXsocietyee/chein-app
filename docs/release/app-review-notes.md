@@ -14,10 +14,10 @@ Chein is a real-world city exploration and events app. Players join in-person wa
 
 ## Background modes (2.5.4)
 - **Location (background):** only while the player has started a roam walk or a city orienteering round and the blue location indicator is visible. It records the walked route and on-site check-ins. It stops when the walk ends. Demo: Roam tab → Start roaming → lock the screen and walk; the route keeps recording.
-- **Audio (background):** spoken narration of route stories and stop guidance plays during a started walk or round, including with the screen locked, so players can keep their eyes on the street. Demo: Journey → open the sample route → Start → lock the screen; narration continues.
+- **Audio (background):** OWNER, before submitting: in this build no audio keeps playing after the screen locks. The story-narration driver that would (`NativePlatformAudioDriver.storyNarration()`) has no caller, and the session builds `PlatformConsumerSessionOwner` without an audio driver. App Review tests this mode, so either wire narration first and then use this line: "Spoken narration of route stories and stop guidance keeps playing during a started walk or round with the screen locked. Demo: <exact path in the demo account> → play the narration → lock the screen.", or remove `audio` from `UIBackgroundModes` and delete this bullet. See release-readiness receipt, owner blocker 6.
 
 ## Account and safety
-- Sign in with Apple, phone number (China +86, US +1) or WeChat (China). Account deletion: Me → Settings → Account deletion (账号注销).
+- Sign in with Apple, phone number (China +86, US +1) or WeChat (China). Account deletion: Me → Settings → Delete account (账号注销), next to the user agreement and About.
 - User-generated content: every post, comment, profile, club post and chat has Report and Block. Reports are reviewed by our trust team; blocked users disappear from feeds and chats. The content safety contact is in Settings → Complaints & feedback.
 - Age rating: 18+ (matches the privacy policy).
 

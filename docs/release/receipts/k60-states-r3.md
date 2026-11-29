@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–8)
+## Shared fixes (batches 1–10)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -42,6 +42,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F14 (batch 7) | Shared bundle-commerce status host `BundleCommerceStatus` (`App/BundleCommerceMount.swift`) drew a centred `ProgressView { cy.state.loading }` on first read | every `BundleCommerce*` screen that routes its phase through it: hub, order status, voucher, quote, cancel, review, appeal (7 screens, `subpackagePass/*`) | `CYSkeleton(variant: .row, label: "cy.state.loading")`, padded and top-aligned, identifier `bundle.commerce.loading` kept. Baseline ratcheted 221 → 220 |
 | F15 (batch 8) | `page spinner` gate (F10) flagged busy actions and in-place loaders as page loaders, so 7 hand-off rows were false: AI draft `generating`, group code `generating`, order-map `.opening`, two map `pagination` footers, invite-history load-more, and the Square post image placeholder inside `AsyncImage` | `PublishingAIDraftSheet`, `ClubGovernanceCommandForm`, `ProfileOrderMeetingPointView`, `MapPublicLayerSectionView`, `SearchMapExplorerView`, `SocialInviteHistoryView`, `SquareComponents` | `tools/check_design_consistency.py` `PAGE_SPINNER_EXEMPT` adds `generating`, key form `.opening` (not prose "Opening", so `TicketPassSheet:93` first load stays flagged), `paginat…`, `AsyncImage`, `imageLoading`. Each dropped hit was read in context first. Baseline 220 → 213 |
 | F16 (batch 8) | Shared public-profile host `ProfilePublicInfoHost` loaded with `ProgressView { social.loading }` | public profile from Account, friend session entry, follow list, public merchant home (4 hosts) | `CYSkeleton(variant: .detail, label: "social.loading")`, padded, top-aligned, identifier `profile.publicInfo.loading` kept. Baseline 213 → 212 |
+| F17 (batch 10) | `page spinner` gate only read the line **before** a loader, so first-load guards on the same line (`if model.isLoading … { ProgressView(…) }`, `case .idle, .loading: ProgressView(…)`) were missed | 10 sites (rows #274, #331, #332 and the list under batch 10) | `tools/check_design_consistency.py` `PAGE_SPINNER_SAME_LINE` tests the code before the loader on the same line; 10 current hits baselined (+1 each in `tools/design_consistency_baseline.json`), so new ones fail the gate |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -392,6 +393,101 @@ image/banner heights or a numeric ring (`.lineLimit(1)` + `minimumScaleFactor` o
 | 268 | 邀请记录 (re-check) | `SocialInviteHistoryView` | ✓ | ✓ first page skeleton `:74`; `:75` is load-more (F15 exempt) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | 269 | 搜索地图 (re-check #9) | `SearchMapExplorerView` | ✓ | ✓ `:528` pagination footer (F15 exempt); `SearchMapFilterSheet:50` still open (#9) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | #9 stays **→ home** |
 
+## Matrix — batch 9 (state-only audit: screens with no `page spinner` hit and no earlier row; 30)
+
+Offline = root `.sessionOfflineBanner`, signed-out = issue views → root sign-in, unless noted. Files found unreferenced
+(`HomeIndexEmptyStateView` in `HomeSearchTabParityViews`, `ExternalGameImportView`) are not reachable and get no row.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 270 | 城市大富翁 City board home (Me → 城市) | `CityKit/CityRoamRootView` | ✓ | ✓ `:487,489` `CYSkeleton()` on idle / first load | ⚠ `:492` `CityEmptyLine` "no places in 3 km" has no action (MP: 换个街区 is advice only) | ✓ `:485` 重试 | ✓ offline write session | ✓ | ✓ (`:400` spacer height) | ✓ | ⚠ 22 inline `copy(zh, en)` | **→ journey** optional 刷新 on the no-places line |
+| 271 | 城市 棋盘 / 收益 boards | `CityKit/CityBoardScreens` | ✓ | ✓ `:120` `.detail` | ✓ | ✓ `.refreshable` | ✓ | ✓ | ✓ (`:73` 220 pt map frame) | ⚠ `:67` `Color.white.opacity(0.4)` stroke on the board map (art over map tiles — OK) | ⚠ 37 inline | — |
+| 272 | 漫游体验 hub | `RoamExperienceHubView` | ✓ | ✓ `:251,260` | ✓ `:235` `CYEmptyState` + hint | ✓ `RoamExperienceIssue` + retry | ✓ `:48,233` notice | ✓ `:258` unauthorized issue | ✓ | ✓ | ✓ | — |
+| 273 | 回家打卡 Home return (section) | `HomeReturnSection` | ✓ | P10 ✓ `:31` busy spinner (action in flight) | ✓ `needHome` / `noReceiptYet` lines + 刷新 | ✓ `:43` 重试 exact + 读回 | ✓ | ✓ | ✓ | ✓ | ✓ `CityGame` table | — |
+| 274 | 我的订单 (profile section) | `ProfileSelfOrdersSection` | ✓ | ✗ `:55` `if model.isLoading … { ProgressView("profile.loading") }` first load (same-line guard, the gate misses it — see F17 proposal) | ✓ `:88` | ✓ `:59` 重试 | ✓ | ✓ `:67` sign-in state | ✓ | ✓ | ✓ | **→ mine** `CYSkeleton(variant: .ticket, label: "profile.loading").listRowBackground(Color.clear)` |
+| 275 | 俱乐部详情 活动 (section) | `ClubDetailEventsSection` | ✓ | ✓ `:40` | ✓ section hides | via host | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 276 | 平台报名 Native enrollment | `NativeEnrollmentView` | ✓ | P10 ✓ `:74` `working` busy | n/a | ✓ `:58` 重新报名 | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 277 | 核销码 / 城市券 QR | `VerificationCodeView` | ✓ | ✓ `:110` one code being issued, labelled (single object, not a list) | n/a | ✓ `:118`, `:142` 重试 | ✓ | ✓ `:142` 登录 → Me | ✓ | ✓ (`:187,193` white/black QR cut-out — QR needs fixed contrast, OK) | ✓ | — |
+| 278 | 创作者申请 Creator application | `CreatorApplicationView` | ✓ | ✗ `:39` loading is a plain `Text("正在读取状态")` row, and once loaded an unknown status prints **`center?.status.rawValue`** (raw enum to the user — P0 wrong text) | n/a | ⚠ failures only in `message` text, no retry button (刷新状态 always on acts as one) | ✓ | ✓ host | ✓ | ✓ | ⚠ 10 inline `zh ? :` | **→ publish** skeleton row; map every status to a catalog string, never `rawValue` |
+| 279 | 主题 记录 Theme records | `TopicThemeRecordsView` | ✓ | ✓ `:18`, `:132` | ✓ `:20,27` | ✓ `:23` 重新加载, `:48` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 280 | 已完成章节 history (section) | `PlayCompletedHistorySection` | ✓ | n/a (rows from the loaded run) | ✓ hidden when empty | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 281 | 漫游记录 分享 Roam share | `RoamHistoryShareView` | ✓ | ⚠ `:321` saving-photos busy state drawn as a page `CYSkeleton` | n/a | ✓ `:399` retry save / settings | ✓ | ✓ | ✓ | ✓ | ✓ | **→ roam** `CYBusyLabel("roam.share.savingPhotos")` on the save button (P10) |
+| 282 | 角色卡 Character sheet | `CharacterSheetDetailView` | ✓ | n/a (`:100,169` are value bars) | ✓ | via host `.refreshable` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 283 | 旅程叙事 Journey narrative | `JourneyNarrativeView` | ✓ | ✓ `:14` | ✓ | ✓ `.refreshable` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 284 | 投屏 Cast / chapter video | `CastViews` | ✓ | ✓ | n/a | ✓ | ✓ | n/a | ✓ | ✓ (`:238,308` black backdrop is the video stage — level A, OK) | ✓ | — |
+| 285 | 非现金奖励 Rewards | `NonCashRewardViews` | ✓ | ✓ `:57,131`; `:73` load-more | ✓ `:63` | ✓ `:59` 重试 | ✓ `:26` own offline page | ✓ `:31,51` `AccountCollectionIssueView(.login)` | ✓ | ✓ | ✓ | — |
+| 286 | 报名支付 Registration pay (section) | `RegistrationPaySection` | ✓ | P10 ✓ `:395,402` busy in the pay button | n/a | ✓ single-run pay, rebuild by re-confirming (MP) | ✓ | ✓ `:22` `.blocked(.signedOut)` | ✓ | ✓ | ⚠ inline `c.t` | — |
+| 287 | 附近队伍 Nearby teams lists | `NearbyTeamViews` | ✓ | ✓ `CYLoadingStateView` rows (F2) | ✓ `:217,237,465` | ✓ `:517` + retry | ✓ | ✓ `:506` sign-in state | ✓ | ✓ | ✓ | — |
+| 288 | 俱乐部详情 快捷入口 | `ClubDetailQuickActions` | ✓ | n/a (static links) | n/a | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 289 | 城市 占领任务 City acquisition | `CityAcquisitionView` | ✓ | ✓ `:143` hidden skeleton under the status banner (banner words are the label) | ⚠ `:177` "no tasks" `CYEmptyState` with no action (刷新 sits in `refreshControl` just above — OK) | ✓ banner + recover | ✓ | ✓ | ✓ | ✓ | ✓ table | — |
+| 290 | 城市队伍参与 City participation | `CityParticipationFormView` | ✓ | ⚠ `:86` bare `ProgressView().frame(maxWidth: .infinity)` while reading **or** confirming (one flag) | ✓ `:96` "尚未加入" line | ✓ `:139` 重新读取 | ✓ | ✓ | ✓ | ✓ | ⚠ zh-key literals (all in `Localizable` with en ✓) + `ChannelCopy.text` | **→ journey** skeleton for the read, `CYBusyLabel` on 确认提交 |
+| 291 | 城市参与 恢复 | `CityParticipationRecoveryView` | ✓ | ✓ `:30` | n/a | ✓ 查询原结果 | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 292 | 门店邀请 Door referral (deep link) | `DoorReferralViews` | ✓ | P10 ✓ `:79` `door.resolving` (deep-link resolve, exempt) | n/a | ✓ destination handler | ✓ `:113` offline fixture line | ✓ | ✓ | ✓ | ✓ | — |
+| 293 | 主题详情 路线 sections | `TopicXcxSections` | ✓ | via host | ✓ `:628` 路线配置中 + 浏览其他主题 (MP cta) | via host | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 294 | 广场 帖子卡 | `SquareXcxPostCard` | ✓ | n/a (row) | n/a | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 295 | 收藏 / 券包 shared issue view | `AccountCollectionComponents` (`AccountCollectionIssueView`) | ✓ | n/a | n/a | ✓ `CYStateLayout` + 重试 | ✓ `.network` → `.offline` kind | ✓ 登录 via `profileReadSignIn` | ✓ | ✓ | ✓ | — |
+| 296 | 项目编辑 host (owned project) | `ProjectOwnedContentViews` | ✓ | via `ProjectEditView` | n/a | ✗ `:146` `ContentUnavailableView("projectRemote.stale")` dead end (no action), F11 case | ✓ | ⚠ signed-out lands on the same stale view, no 登录 | ✓ | ✓ | ✓ | **→ publish** `RouteUnavailableState(identifier: "projectRemote.stale", title: Text("projectRemote.stale"))` |
+| 297 | 通行证 explore card / checkout rows | `MPPassEntries` | ✓ | n/a (card; Release money switch keeps buy gated) | ✓ card hides | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 298 | 城市 中立任务 | `CityNeutralTaskView` | ✓ | ⚠ busy only changes the banner symbol to an hourglass; no skeleton on first read | ✓ `:95` + 重新读取 `:138` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ table | **→ journey** `CYSkeleton(.row)` while `busy && snapshot == nil` |
+| 299 | 城市玩家价值 panel | `CityPlayerValuePanel` | ✓ | ✓ `:26` | ✓ | ✓ `:66` retry exact | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 300 | 漫游 地点评价 extras | `RoamNearbyParityExtras` | ✓ | via host | ✓ `:290` | ✓ `:140` 重试 reviews | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+
+## Matrix — batch 10 (uncovered `.task` / `.refreshable` files: play/journey runtime, roam tools, Me sections, hosts; 32)
+
+Selection: files under `App/` with `.task` / `.refreshable` and no earlier row (merchant / fixture / diagnostics excluded),
+reachable screens first. Sections and hosts that only feed a parent read the parent's state (`via host`).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 301 | 账户 section on Me | `AccountView` | ✓ | via host | ✓ known-empty vs unread kept apart (`:518`) | ✓ `:95` | ✓ `:250` | n/a (signed-in only) | ✓ | ✓ | ✓ | — |
+| 302 | 游戏中 Play session | `PlaySessionView` | ✓ | ✓ `:28` skeleton; `:108` is a determinate progress bar | ✓ | ✓ retry `:30,:172` | ✓ root banner | ✓ `:26` | ✓ | ✓ | ✓ | — |
+| 303 | 城市玩家 City player | `CityPlayerView` | ✓ | ✓ `:83,:89` | ✓ `:86,:91` | ✓ `:85,:156` | ✓ | ✓ | ✓ | ✓ | ⚠ inline `copy(zh,en)` `:241,:268` | — |
+| 304 | 城市定向 run (level A) | `CityOrientationRunView` | ✓ | n/a (snapshot handed in) | n/a | via host | ✓ | n/a | ✓ | ✓ map style | ⚠ inline copy | — |
+| 305 | 漫游结束 Roam finish report | `RoamFinishReportView` | ✓ | n/a (reveal only) | n/a | n/a | ✓ | n/a | ⚠ `:133` share + `:143` Done side by side with `.lineLimit(1)`: at AX5 "分享"/"Share route" truncates | ✓ | ⚠ inline copy | **→ roam**: stack the two buttons with `ViewThatFits` (HStack → VStack) and drop `lineLimit(1)` on the labels |
+| 306 | 私域主页 Private home | `PrivateHomeView` | ✓ | ✗ first read shows only a phase text `privateHome.phase.loading` (`:13`) | ✓ `:9` | ✓ `:93` retryExact | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `CYSkeleton(variant: .row, label: "privateHome.phase.loading")` while `phase == .loading && home == nil` |
+| 307 | 消息详情 Message detail | `MessagingMessageDetailView` | ✓ | via host | ✓ `:105` (section, no action needed) | ✓ | ✓ | ✓ `:187` MessagingIssueView → 登录 (`rootSignIn`) | ✓ | ✓ | ✓ | — |
+| 308 | 步行导航 Walking navigation | `WalkingNavigationView` | ✓ | ✓ map pending `:127` | n/a | ✓ `:48` retryRead; ✗ `:53` `walking.error.unavailable` has no action | ✓ `:119` own | n/a | ✓ | ✓ | ✓ | **→ journey**: `:53` → `RouteUnavailableState(identifier: "walking.unavailable", title: Text("walking.error.unavailable"))` (F11) |
+| 309 | 旅程报告 Journey report + rank board | `JourneyReportViews` | ✓ | ✓ (`:713` is the `AsyncImage` placeholder) | ✓ `:482–490` | ✓ `:252,:493` | ✓ | ✓ `:387,:486` | ✓ numbers `.minimumScaleFactor` (`:1119–1139`); fixed frames are art (laurel `:284`, thumbs `:666`, timeline dot `:766`) | ✓ | ⚠ inline copy | — |
+| 310 | 节点详情 Play node detail | `PlayNodeDetailView` | ✓ | ✓ `:27`; `:206` is the submit busy row (P10) | ✓ `:31` | ✓ `:38` | ✓ | ✓ `:25` | ✓ (`:44` is a 0×0 host) | ✓ | ✓ | — |
+| 311 | 漫游领地 Roam territory | `RoamTerritoryView` | ✓ | ✓ `:143` | ✓ `:269,:283` | ✓ `:148,:464` | ✓ | ✗ `:125` signed-out / no region = `CYStateLayout(.empty, primaryVerbatim: nil)` whose detail says "Sign in…" but has no Sign in button (dead end) | ✓ | ✓ | ⚠ inline copy | **→ roam**: give `:125` a primary action: Sign in (`rootSignIn`) when signed out, otherwise Back |
+| 312 | 漫游恢复 Roam recovery | `RoamRecoveryView` | ✓ | ✓ `:29` | n/a | ✓ | ✓ `:16` | ✓ `:25` | ✓ | ✓ | ✓ | — |
+| 313 | 游戏恢复 Play recovery (pack / submit) | `PlayRecoveryViews` | ✓ | ✗ `:360` page loader `ProgressView { Text("cy.state.loading") }`; `:89` checking + `:331` download are in-row status (OK) | ✓ `:174,:356` | ✓ `:225,:338` | ✓ `:202–:269` | n/a | ✓ | ✓ | ⚠ inline copy | **→ journey**: `:360` → `CYSkeleton(variant: .row, label: "cy.state.loading")` |
+| 314 | 路线地图 Play route map | `PlayRouteMapView` | ✓ | ✓ `:96` `CYLoadingStateView(rows:)` | ✓ `:81` | ⚠ `:95,:106,:137` plain `Text("playRoute.unavailable")` (retry only via `:211`) | ✓ | n/a | ✓ | ✓ | ✓ | **→ journey**: `:95` read failure → `CYStateLayout(kind: .failure, …)` with the retry button |
+| 315 | 广场工作台 Square workspace | `SquareWorkspaceView` | ✓ | ✗ `:193` revisions section `ProgressView { cy.state.loading }.frame(maxWidth:)` (the gate exempts it only because the load-more row sits on the line above) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ⚠ inline copy `:150,:197` | **→ activity**: `:193` → `CYSkeleton(variant: .row, label: "cy.state.loading")` |
+| 316 | 视频悬赏 Video bounty | `VideoBountyView` | ✓ | ✓ (`:224` submit busy) | ✓ `:138,:240,:299` | ✓ `:137,:238,:297` | ✓ | ✓ `:75–:140` | ✓ (`:258` URL `.truncationMode(.middle)` OK) | ✓ | ⚠ inline copy | — |
+| 317 | 核销 Verification | `NativeVerificationView` | — | — | — | — | — | — | — | — | — | deferred-merchant (merchant staff verification) |
+| 318 | 位置共享 Personal location share | `PersonalLocationShareView` | ✓ | ✓ `:37`; `:192,:211` are in-section status lines | ✓ `:79,:119,:143` | ✓ `:94` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 319 | 指南 Guides host (Me) | `ProfileGuideHost` | ✓ | ✗ `:22,:42` full-page `ProgressView("social.loading")` (no frame, so the gate misses it) | ✓ via `SocialInformationView` | ✓ `:43` | ✓ | ✓ `:23` SocialIssueView(unauthorized) | ✓ | ✓ | ✓ | **→ mine**: both → `CYSkeleton(variant: .row, label: "social.loading")` (same as F4) |
+| 320 | 主题记录 Theme records | `PlayThemeRecordsView` | ✓ | ✗ `:21` first load `if model.busy, model.cardSessionID == nil { ProgressView("playx.themeRecords.loading") }`; `:117` card refresh (OK) | ✓ `:17` | ✓ `:25,:120` | ✓ | n/a | ✓ | ✓ | ⚠ inline copy | **→ journey**: `:21` → `CYSkeleton(variant: .row, label: "playx.themeRecords.loading")` |
+| 321 | 队伍背包 Team backpack + hint sheet | `PlayTeamBackpackView` | ✓ | ✗ `:274` hint sheet first load `ProgressView("playTeam.help.loading")` | ✓ `:579` | ✓ `:23,:42` | ✓ `:207–:269` | n/a | ✓ | ✓ | ⚠ inline copy | **→ journey**: `:274` → `CYSkeleton(variant: .row, label: "playTeam.help.loading")` |
+| 322 | 主题背包 Theme backpack | `PlayThemeBackpackView` | ✓ | ✗ `:53` `case .loading where model.backpack == nil: ProgressView("playx.loading")`, `:348` `ProgressView(copy("背包加载中", …))`; `:349` sending + `:462` progress are busy/determinate (OK) | ✓ `:45,:186` | ✓ `:52,:354` | ✓ | n/a | ✓ | ✓ | ⚠ inline copy `:348` | **→ journey**: `:53,:348` → `CYSkeleton(variant: .row, …)` |
+| 323 | 我的队伍 Roam nearby teams | `RoamNearbyTeamsView` | ✓ | ✓ `:61` `CYLoadingStateView(rows: 1)` | ✓ via host | ✓ `:60` retryJoinedTeams | ✓ | ✓ `:44–:58` | ✓ | ✓ | ✓ | — |
+| 324 | 俱乐部公开活动 Club public activities | `SessionClubPublicActivityListView` | ✓ | via `ClubReadScreen` (F5) | ✓ | ✓ | ✓ | ✓ `:7,:18` | ✓ | ✓ | ✓ | — |
+| 325 | 城市漫游 City roam root (level A) | `CityRoamRootView` | ✓ | ✓ `:488` | ✓ `:533–:556` | ✓ `:100,:486` | ✓ `:78,:190` | ✓ | ✓ (`:401` 52 pt hold-button placeholder, `:443` grabber) | ✓ | ⚠ inline copy | — |
+| 326 | Quest plan activity center | `QuestPlanActivityCenter` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | — (modifier, no UI) |
+| 327 | 重组队伍 Team reform | `TeamReformFlowViews` | ✓ | ✓ `:93,:205`; `:140` send busy (P10) | ✓ `:90,:202,:207` | ✓ `:98,:150` | ✓ | ✓ | ✓ | ✓ | ⚠ inline copy | — |
+| 328 | 主题队伍卡 Topic teams card | `TopicTeamsCard` | ✓ | hidden until loaded (by design, `:5`) | hidden (by design) | hidden (by design) | ✓ | hidden | ✓ | ✓ | ⚠ inline copy | — |
+| 329 | AI 创作 AI creation hub | `AICreationHubView` | ✓ | ✓ (`:306` working busy row) | ✓ `:17` | ✓ `:317` | ✓ | ✓ `:12–:25` | ✓ | ✓ | ✓ | — |
+| 330 | 我的记录 Me records section | `MemberRecordsSection` | ✓ | unknown = row hidden (never a 0) | ✓ P44 `:176` with action `:183` | via host | ✓ | n/a | ✓ | ✓ | ⚠ inline copy `:143` | — |
+| 331 | 我的勋章 Me medals section | `ProfileSelfMedalsSection` | ✓ | ✗ `:20,:22` `ProgressView("social.loading")` (F17 now flags `:22`) | ✓ `:37,:112` | ✓ `:67,:85` | ✓ | ✓ `:23,:69` | ✓ (`:46` 28 pt medal art) | ✓ | ✓ | **→ mine**: `CYSkeleton(variant: .row, label: "social.loading")` with `.listRowBackground(Color.clear)` |
+| 332 | 我的项目 Me projects section | `ProfileSelfProjectsSection` | ✓ | ✗ `:66` (F17 flags it) | ✓ | ✓ `:71` | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `:66` → `CYSkeleton(variant: .row, label: "creatorContent.loading")` |
+
+F17 applied this run (see Shared fixes). New `page spinner` hits it found, all baselined (count +1 each) so the
+gate passes and each area fix ratchets down: `ProfileSelfOrdersSection:55` (#274 → mine), `ProfileSelfMedalsSection:22`,
+`ProfileSelfProjectsSection:66` (→ mine), `RewardPledgeViews:1366` (merchant), `FreeExplorationVisitConfigView:21`,
+`ProjectCategoryPicker:158`, `TemplateAuthoringMetadataSelectors:171` (→ publish), `RoamLocationSettingsDestination:110` (→ roam),
+`ProjectNodePlacePicker:196` (→ publish, search-in-progress row; keep if the results list stays visible) and
+`OwnMediaApprovedLinkCopyButton:93` (false positive: the copy action's busy line, P10 — may stay baselined).
+
+### F17 (applied in batch 10; was a proposal in batch 9)
+
+The `page spinner` gate (F10) only looks at the line **before** a loader, so a first-load guard on the **same** line is
+missed: `ProfileSelfOrdersSection.swift:55` `if model.isLoading || model.loadedScope == nil { ProgressView("profile.loading") }`
+(and merchant-only `RewardPledgeViews.swift:1366` `if !model.awardsLoaded { ProgressView(…) }`). Proposed rule: also test
+the code before the loader on the same line against `\bif\b[^{]*(isLoading|firstLoad|initialLoad|![\w.]*[Ll]oaded\b|loadedScope\s*==\s*nil)[^{]*\{\s*$`,
+then baseline the new hits. Applied in batch 10 as `PAGE_SPINNER_SAME_LINE` (also `case .loading:` / `case .idle, .loading:`
+with the loader on the same line), 10 hits baselined.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -414,9 +510,10 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- Batch 8 done (#242–#269, F15 gate exemptions, F16 public-profile host skeleton). `page spinner` 212.
-- Batch 9: the `page spinner` list (`python3 tools/check_design_consistency.py --list | grep 'page spinner'`) now has a row for every
-  file; next is the state-only audit of screens with no spinner and no row (route table: `App/PlayerRoute*`, `MPParityRoute`,
-  Settings subpages), plus re-checking open hand-offs against the list each run.
-- Shared candidate: the 589 inline `copy(zh, en)` / `c.t(zh, en)` / `PlayerCapabilityCopy.text` strings are bilingual (en/zh ✓)
-  but outside the catalog; i18n lane, not this lane.
+- Batch 10 done (#301–#332). Open hand-offs this batch: #305 + #311 → roam, #306 + #319 + #331 + #332 → mine,
+  #308 + #313 + #314 + #320 + #321 + #322 → journey, #315 → activity. F17 applied.
+- Batch 11: the remaining ~205 uncovered `.task` files (scratchpad list: `City*` panels, `Club*` ops sections, `Coop*`,
+  `Mod*` installation (check whether merchant-only), `NativeChannel*Entry`, `OwnMedia*`, `Project*` editor rows,
+  `Template*`, `Roam*` extras), plus a re-check of open hand-offs against `--list | grep 'page spinner'`.
+- Shared candidate (unchanged): the inline `copy(zh, en)` / `c.t(zh, en)` strings are bilingual (en/zh ✓) but outside the
+  catalog; i18n lane, not this lane.

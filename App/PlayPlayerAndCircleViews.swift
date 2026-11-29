@@ -272,9 +272,18 @@ import SwiftUI
                 LabeledContent("playx.circle.inviteLabel") { Text(verbatim: code) }
                     .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                 if card.raw["completed"].bool != true, !isReadOnly(card) {
-                    ShareLink(item: code) { Label("playx.circle.shareInvite", systemImage: "square.and.arrow.up") }
-                        .buttonStyle(.cySecondary(fullWidth: true))
-                        .accessibilityIdentifier("playx.circle.shareInvite")
+                    // mp-nav r3: MP circle share path → play link with the code (receiver lands in the walk); code text only as fallback.
+                    Group {
+                        if let url = PublicContentShareLink.playInvite(topicID: model.topicID, inviteCode: code) {
+                            ShareLink(item: url, message: Text("playx.circle.shareMessage \(code)")) {
+                                Label("playx.circle.shareInvite", systemImage: "square.and.arrow.up")
+                            }
+                        } else {
+                            ShareLink(item: code) { Label("playx.circle.shareInvite", systemImage: "square.and.arrow.up") }
+                        }
+                    }
+                    .buttonStyle(.cySecondary(fullWidth: true))
+                    .accessibilityIdentifier("playx.circle.shareInvite")
                 }
             }
             if isReadOnly(card), let text = card.raw["readOnlyText"].text, !text.isEmpty {

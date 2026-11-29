@@ -278,3 +278,34 @@ Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design 
 ## Run 21 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 81, `611b8747a`). Brief tip still the 04:50 merge notes (`8f1f0021b`): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `origin/ui/combined-r7` still `452279df3` (already merged) and still lacks `CYSkeleton(labelText:)`; `k60-states-r3.md` still batch 7 (`2996c619e`), with no new `→ mine` row. A continue 81 marks every area row done in one of the two receipts. B half: only **#209 收益概览** is left, and it still waits for k60-states to merge into combined. A receipt row P2-5c stays blocked (backend + legal). **Half done**: no code change this run.
+
+## Run 22 (11-29, hourly): k60 batch 8 B half + #209 + compile fix
+
+Merged `origin/mp/r3-mine` (A continue 83, `80fbe7dd7`) and `origin/ui/combined-r7` (`0b449b080`). A continue 82 split k60-states batch 8 (`04d24f0fd`) and left **#252 blacklist, #264 guide templates, #267 withdrawal support** to the B half. Taken bottom-up, plus #209.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| P0 compile (A's #249) | `pages/member/index` | `App/MemberHomeHeader.swift:248` | B | **Fixed.** `CYSkeleton(variant:labelText:)` does not exist in this tree or in `ui/combined-r7` (`App/DesignSystem/CYSkeleton.swift` has only `init(variant:label: LocalizedStringKey)`), so A's #249 would break the build. → `CYSkeleton(variant: .row)` + outer `.accessibilityLabel(Text("member.card.loading", tableName: "MemberProfile"))` (overrides the kit's label on the combined element; same words, same id). |
+| #267 提现 客服联系 | `utils/withdraw-cs` | `App/WithdrawalSupportContactView.swift:38` | C | **Fixed.** First read (`busy`, no configuration) → `CYSkeleton(.row, label: "wallet.loading")`, clear row; busy over a loaded configuration (re-read / copy) stays the labelled inline spinner (P10). |
+| #264 攻略 模板 | `pages/infomation` (templates) | `App/SocialGuideTemplateSection.swift:191` | B | **Fixed.** Loading spinner → `CYSkeleton(.card, label: "guideXcx.templatesLoading")`, clear row. |
+| #252 黑名单 | `subpackageMember/blacklist` | `App/NativeBlacklistView.swift:21` | C | **Fixed.** First read (`busy`, no items) → `CYSkeleton(.row, label: "cy.state.loading")`; busy over listed rows (unblock / next page) stays the inline spinner; id `blacklist.loading` kept on both. |
+| #209 收益概览 | (wallet earnings) | `App/WalletEarningsOverview.swift:63` | C | **Fixed** without waiting for `labelText:`: `CYSkeleton(.merchantMetric)` + outer `.accessibilityLabel(Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))`, id kept. |
+
+No test pins these spinners (`grep` over `Tests`, `tools`). Compile check: only `CYSkeleton(variant:label:)` / `(variant:)` (existing variants `.row`, `.card`, `.merchantMetric`); new branches are plain `if / else if` in existing `Form` / `List` / `Section` bodies; no `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 8: #252, #264, #267; #209 closed; A's #249 compile break fixed). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 23 (11-29, hourly): kit label init for #209 / #249
+
+Merged `origin/mp/r3-mine` (A continue 85, `f5379328f`, fast-forward) and `origin/ui/combined-r7` (`8ec130e67`, Core suite green; clean merge). Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` still batch 9 (`9e474445b`); no new `→ mine` row. Combined now carries `CYSkeleton(variant:labelText:)` (`App/DesignSystem/CYSkeleton.swift:33`), which run 22 had worked around.
+
+| Row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #209 收益概览 (follow-up) | (wallet earnings) | `App/WalletEarningsOverview.swift:63` | C | **Fixed.** `CYSkeleton(.merchantMetric)` + outer `.accessibilityLabel(…)` → the kit form k60 asked for, `CYSkeleton(variant: .merchantMetric, labelText: Text("wallet.earnings.stages.loading", tableName: "WalletEarningsOverview"))`; id kept. |
+| #249 我的 identity card (follow-up) | `pages/member/index` | `App/MemberHomeHeader.swift:248` | B | **Fixed.** Same change: `CYSkeleton(variant: .row, labelText: Text("member.card.loading", tableName: "MemberProfile"))`; id kept. |
+
+Same words and ids, so VoiceOver reads the same; no test pins either line. `check_wallet_earnings_overview.py` has 2 failures that are pre-existing and unrelated (`WalletProductsView` `model.loading = true` token; `CoopFinanceSummarySection` digest), identical with this change stashed.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. **Half done** (B half has no open row). A receipt row P2-5c stays blocked (backend + legal).
