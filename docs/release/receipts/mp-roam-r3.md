@@ -1026,6 +1026,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (628c72233), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 8 (04d24f0fd): every `→ roam` row is done (#261 in continue 89). B lane head 5075a061e reports its half done. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
 - Gates: design consistency PASS · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0.
 
+## Round 3 continue (91) — k60 #281 roam share save busy label
+
+- Base `origin/mp/r3-roam` (9687c7b05) + merged `ui/combined-r7` (0b449b080). Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. New input: `mp/r3-k60-states` batch 9 (9e474445b) row **#281 → roam**.
+- k60 #281 (MP `pages/roam/index` 分享 → 保存到相册 → `App/RoamHistoryShareView.swift` `photoSaveControls`, level B): the saving-photos busy state was a page `CYSkeleton` under the button. Now the save button itself shows `CYBusyLabel(busy:)` (small `ProgressView` + 正在保存 / Saving…, existing `roam.share.savingPhotos` key, en + zh) while saving, keeps the system `.borderedProminent` chrome (`CYNativeButtonChrome`) and stays disabled; the status line / Settings row show only when not saving. Gates: design consistency PASS · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0. Identifier `roam.share.savePhotos` unchanged when idle (UI test `RoamShareChannelFlowTests`), `roam.share.savingPhotos` while saving. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass).
+
+## Round 3 continue (92) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (bd211b7c7), `ui/combined-r7` (0b449b080) already merged. Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 9 (9e474445b): every `→ roam` row is done (#281 in continue 91). B lane head ae0ab5611 reports its half done. Re-scan: no `.font(.system(size:))` / `.tracking` / `.kerning` in roam views. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
