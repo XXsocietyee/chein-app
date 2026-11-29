@@ -3087,3 +3087,23 @@ Kept: `Confirm` ↔ 确认处理 / 确认提交 / 确认启用 (zh names the act
 - Next word scan: Save / Submit / Send labels (Save ↔ 保存 / 提交; Submit ↔ 提交 / 确认提交; Send ↔ 发送 / 发布).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Run 83 (2026-11-29): Save / Submit / Send word scan
+House pairs: **Save ↔ 保存** (28), **Submit ↔ 提交** (16, 确认提交 on confirm sheets), **Send ↔ 发送** (7), **Publish ↔ 发布**,
+**Saved ↔ 已收藏** for favourites. Odd ones out (1 catalog, `Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `parityB.circle.save` (`PlayerParityBViews:532`, sheet `.confirmationAction` beside Cancel) | zh 保存供给角色 → **保存** (toolbar Save; the nav title already names the pick) |
+| `mp.feedback.submit` (`JourneyFeedbackSheet:128`, form button) | en Send → **Submit** (zh 提交) |
+| `orientScore.review.send` (`MemberAreaPopupSurfaces:359`, confirm sheet) | en Send → **Submit** (zh 确认提交, same as the other confirm sheets) |
+
+Kept: `i18nR3.favorite` Save ↔ 收藏 (pairs with Saved ↔ 已收藏); `square.cloud.bookmark` Bookmark ↔ 收藏 (feed bookmark);
+`myProject.cta.topic` Publish ↔ 去发布 (CTA); `mp.vb.form.submit` / `memberPopup.reportAppealConfirmSheet.3` (zh names the
+action); merchant Send keys (out of scope). Reverse scan (zh 保存/提交/发送/发布 with another en): only nav title
+`publishModes.title` and `topicXcx.publisher.posted`, both correct.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Next word scan: Delete / Remove (删除 / 移除) and Edit (编辑 / 修改) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

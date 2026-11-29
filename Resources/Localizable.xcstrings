@@ -134942,7 +134942,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -163701,7 +163701,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send"
+            "value": "Submit"
           }
         },
         "zh-Hans": {
@@ -166103,7 +166103,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存供给角色"
+            "value": "保存"
           }
         }
       }
