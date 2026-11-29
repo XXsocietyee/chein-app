@@ -181,6 +181,7 @@ Split by half over the area's 15 spec pages in `find` order: **A half** = `publi
 - `Tests/CoreTests/EditorKitModelTests.swift`: `EditorOutlineSection.allCases` now expects the MP page order.
 
 ## Gates (last run on the branch head)
+- **Next round item 3 (template shelf + detail state fixtures, 11-29 run):** merged `ui/combined-r7` (clean); generate_project OK, check_scaffold ran, a11y lint 0 new, design consistency PASS, contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; fixtures not rendered. Nothing deployed.
 - **K50 `publish/activity` 审核中 template (11-29 run):** generate_project OK, check_scaffold PASS, a11y lint 0 new, design consistency PASS, missing string keys 0, contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here (new XCTest not run). Nothing deployed.
 - **K50 `publish/activity` submit failure 活动尚未发布 + 重试 (11-29 run):** generate_project OK, check_scaffold ran, a11y lint 0 new, design consistency PASS, contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator (no mp-publish sweep sheet yet).
 - **K50 `publish/activity` 合作者 list (11-29 run):** merged `ui/combined-r7` (clean); generate_project OK, check_scaffold PASS, a11y lint 0 new, design consistency PASS, missing string keys 0, `test_activity_publishing_wizard` OK (5 tests, `SUFFIX_SHA` re-pinned), contract ratchet 46 failing / baseline 46 / **new 0**. No Swift compiler here. Nothing deployed.
