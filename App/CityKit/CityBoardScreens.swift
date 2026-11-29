@@ -217,6 +217,7 @@ struct CityRentLedgerView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
+    @Environment(\.dynamicTypeSize) private var typeSize
     private var copy: CityCopy { CityCopy(locale: locale) }
 
     var body: some View {
@@ -234,7 +235,8 @@ struct CityRentLedgerView: View {
                 }
             }
             Section {
-                HStack(spacing: 0) {
+                let totalsLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(spacing: 0))
+                totalsLayout {
                     total(store.revenue?.todayPending, copy("今天待入账", "Pending today"))
                     total(store.revenue?.todayAvailable, copy("今天已入账", "Settled today"))
                     total(store.revenue?.threshold, copy("每日上限", "Daily threshold"))
@@ -249,16 +251,18 @@ struct CityRentLedgerView: View {
                 }
                 ForEach(events) { event in
                     let place = store.place(id: event.propertyId)
-                    HStack(spacing: CYSpacing.md) {
+                    let rowLayout = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+                    rowLayout {
                         CityDeedPhoto(url: place?.photoURL, corner: 10).frame(width: 44, height: 44)
                             .overlay(alignment: .leading) { Rectangle().fill(CityTokens.district(place?.districtIndex ?? 0)).frame(width: 3) }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: place.map { copy.title($0) } ?? copy("我的地盘", "My place")).cyText(.cardTitle).foregroundStyle(palette.textPrimary)
                             Text(verbatim: [event.visitorMasked, event.createdAt.map { copy.clock($0.date) }].compactMap { $0 }.joined(separator: " · "))
                                 .cyText(.caption).foregroundStyle(palette.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 2) {
+                        if !typeSize.isAccessibilitySize { Spacer() }
+                        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
                             Text(verbatim: "+\(event.granted)").cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textPrimary)
                             CityStatusTag(text: stateLabel(event.yieldState), tone: event.yieldState == .void ? .error : .neutral)
                         }
@@ -283,12 +287,14 @@ struct CityRentLedgerView: View {
     }
 
     private func total(_ value: Int64?, _ label: String) -> some View {
-        VStack(spacing: 2) {
-            Text(verbatim: value.map { "\($0)" } ?? "—").cyText(.dataXL).foregroundStyle(palette.textPrimary)
+        VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {
+            Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(palette.textPrimary)
                 .contentTransition(.numericText(value: Double(value ?? 0)))
+                .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: typeSize.isAccessibilitySize ? .leading : .center)
         .accessibilityElement(children: .combine)
     }
 

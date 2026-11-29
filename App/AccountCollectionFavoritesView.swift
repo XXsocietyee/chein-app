@@ -94,9 +94,10 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, favorites: true) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else if isLoadingNow || skeletonShown {
-                // Loading-to-content (docs/release/motion-spec-loading.md): spinner after 120 ms, held 350 ms.
+                // Loading-to-content (docs/release/motion-spec-loading.md): skeleton after 120 ms, held 350 ms.
                 if skeletonShown {
-                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .card, label: "accountCollection.loading")
+                        .accessibilityIdentifier("accountCollection.favorites.loading").listRowBackground(Color.clear)
                 }
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)
@@ -297,9 +298,10 @@ private struct AccountCollectionFavoriteCard: View {
             if !reader.isAuthenticated { AccountCollectionIssueView(issue: .login, favorites: true) }
             else if !reader.isConfigured { AccountCollectionIssueView(issue: .notConfigured) }
             else if isLoadingNow || skeletonShown {
-                // Loading-to-content (docs/release/motion-spec-loading.md): spinner after 120 ms, held 350 ms.
+                // Loading-to-content (docs/release/motion-spec-loading.md): skeleton after 120 ms, held 350 ms.
                 if skeletonShown {
-                    ProgressView { Text("accountCollection.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .card, label: "accountCollection.loading")
+                        .accessibilityIdentifier("accountCollection.favorites.loading").listRowBackground(Color.clear)
                 }
             } else if let issue = model.state.issue {
                 AccountCollectionIssueView(issue: issue, retry: { Task { await refresh() } }, favorites: true)

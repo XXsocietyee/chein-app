@@ -85,7 +85,8 @@ class WP11SessionLocationContracts(unittest.TestCase):
         self.assertIn('Text(verbatim: "—")', screen)
         self.assertNotIn('TimelineView(.periodic(from: .now, by: 1))', screen)
         advanced = self.read('App/PlayAdvancedView.swift')
-        self.assertIn('LabeledContent("playx.advanced.remaining") { Text(verbatim: "—") }', advanced)
+        # a11y-dt r3 run 63: the static "—" now also carries a spoken "Unknown" label; still no device-clock tick.
+        self.assertIn('LabeledContent("playx.advanced.remaining") { Text(verbatim: "—").accessibilityLabel(', advanced)
         self.assertNotIn('timeIntervalSince1970 * 1000', advanced)
         window = self.read('Core/NativeTimeWindowContract.swift')
         self.assertIn('nextOpenAt.timeIntervalSince1970 - serverNow.timeIntervalSince1970', window)

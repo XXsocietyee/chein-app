@@ -178,3 +178,18 @@ Merged `origin/mp/r3-mine` (A continue 67, 992d9bfa5; fast-forward). Brief (hand
 Half split (fixed at run start; A receipt open rows in file order): 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`) | 3 P2-5c participants +1 / US legal copy (backend + legal owner). **B half = row 3**, still blocked with nothing app-side to change (see run 5). Skipped.
 
 Gates: no Swift touched. **Half done** (B half: row 3 blocked on backend + legal). Run stops here per the 15:45 split rule.
+
+## Run 15 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 69, ae4710f2a; fast-forward). Brief: no new mp-mine coordinator row after 02:15 (closed in A continue 67); the 03:10 / 03:12 notes carry no mp-mine item. New input since run 14: `k60-states-r3.md` batch 1 hands 9 P42 rows `→ mine`; A continue 68 split them and left **#27 favorites, #28 coupons, #29 wallet ledgers, #30 order lifecycle** to the B half. The k60 shared fix F1 has merged (`CYSkeleton` draws each variant's redacted geometry), so the screens move to `CYSkeleton` now. Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #30 订单 lifecycle | `subpackageMember` `scene-member-order-detail` | `App/OrderLifecycleView.swift` | C | **Fixed.** Page loader `ProgressView` → `CYSkeleton(variant: .detail, label: "orderLifecycle.loading")`, new id `orderLifecycle.loading`. History load-more (`ProfileOrdersView`) stays inline (k60: OK). |
+| #29 钱包 / points / earnings | `subpackageMember` points-history, earnings-overview, assets, withdraw history, `myinvite` | `App/WalletCommerceViews.swift`, `App/WalletIncomeAnalysisView.swift`, `App/SocialInviteHistoryView.swift` | C (earnings B) | **Fixed.** Earnings + income analysis → `.merchantMetric`; month income, fund stages, every ledger's first page (was points only), cart, withdrawals, points tasks, invites → `.row`; gifts → `.card`; product → `.detail`; checkout preview and the withdrawal-support gate → `.formSection`. Ids kept (`wallet.earnings.loading`, `wallet.assets.loading`, `wallet.tasks.loading`, `wallet.analysis.loading` on its Section). The ledger and invite next-page spinners stay (P10 inline busy). Analysis now reads the shared `wallet.loading` (CYSkeleton reads the default table); pin `test_wallet_income_analysis_closure` keeps `loading` in its table with a one-line reason. |
+| #28 优惠券 + detail | `subpackageMember` coupons | `App/AccountCollectionCouponsView.swift`, `App/AccountCollectionCouponDetailView.swift` | C | **Fixed.** → `.card` (ids `accountCollection.coupons.loading`) and `.detail` (`accountCollection.coupon.detail.loading`). |
+| #27 我的收藏 | `subpackageMember` favorites | `App/AccountCollectionFavoritesView.swift` (both lists) | B | **Fixed.** Delayed page loader (120 ms / 350 ms hold unchanged) → `.card`, id `accountCollection.favorites.loading`; load-more inline unchanged. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. No Swift compiler in the cloud: every change swaps one view expression for the existing `CYSkeleton(variant:label:)` initializer already used in the A half.
+
+**Half done** (B half of the k60 hand-off: #27–#30). A receipt row P2-5c stays blocked (backend + legal).

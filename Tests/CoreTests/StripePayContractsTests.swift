@@ -117,11 +117,11 @@ final class StripePayContractsTests: XCTestCase {
 
     func testUSDQuoteChannelsCountAsAppChannels() throws {
         let usd = try JSONDecoder().decode(RegistrationQuote.self, from: Data(
-            #"{"payAmount":"25.00","quoteSign":"s","currency":"USD","paymentChannels":["APP_STRIPE","APPLE_PAY"]}"#.utf8))
+            #"{"payAmount":25.00,"quoteSign":"s","currency":"USD","paymentChannels":["APP_STRIPE","APPLE_PAY"]}"#.utf8))
         XCTAssertEqual(usd.currency, "USD")
         XCTAssertFalse(usd.paymentChannelUnavailable)
         let china = try JSONDecoder().decode(RegistrationQuote.self, from: Data(
-            #"{"payAmount":"25.00","quoteSign":"s","paymentChannels":["MINI_PROGRAM"]}"#.utf8))
+            #"{"payAmount":25.00,"quoteSign":"s","paymentChannels":["MINI_PROGRAM"]}"#.utf8))
         XCTAssertNil(china.currency)
         XCTAssertTrue(china.paymentChannelUnavailable)
     }

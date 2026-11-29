@@ -196,9 +196,9 @@ struct G6RevenueAllocationsEntry: View {
                 // A drawn zero-size view, so the read below still starts while the entry is hidden.
                 Color.clear.frame(width: 0, height: 0).accessibilityHidden(true)
             case .error:
-                HStack(spacing: CYSpacing.sm) {
-                    Label("g6.revenue.unavailable", systemImage: "exclamationmark.circle").foregroundStyle(CYColor.textSecondary)
-                    Spacer(minLength: CYSpacing.sm)
+                CYSectionFailure {
+                    Text("g6.revenue.unavailable")
+                } actions: {
                     Button("action.retry") { Task { await model.load(g6) } }.disabled(model.loading)
                 }
                 .padding(.horizontal)

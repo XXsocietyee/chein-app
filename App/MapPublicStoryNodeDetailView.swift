@@ -221,6 +221,7 @@ struct MapPublicStoryNodeDetailView: View {
                 Text(verbatim: "—")
                     .cyText(.sectionTitle)
                     .foregroundStyle(CYColor.textPrimary)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(PageTemplateVoiceOver.dash, locale: locale))
                     .accessibilityIdentifier("mapPublicLayers.storyNode.parentThemeName")
             } else {
                 CYImageCard(verbatim: theme, fallback: "mapPublicLayers.storyNode.parentSection", imageURL: httpsURL(detail.imageURL))
@@ -229,6 +230,7 @@ struct MapPublicStoryNodeDetailView: View {
             Text(verbatim: chapterTitle)
                 .cyText(.body)
                 .foregroundStyle(CYColor.textSecondary)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(chapterTitle, locale: locale))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("mapPublicLayers.storyNode.parentChapterTitle")
             if let chapterDesc = chapter.description?.trimmingCharacters(in: .whitespacesAndNewlines), !chapterDesc.isEmpty {
@@ -244,6 +246,7 @@ struct MapPublicStoryNodeDetailView: View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             Text(verbatim: display(template.title))
                 .cyText(.cardTitle)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(display(template.title), locale: locale))
                 .foregroundStyle(CYColor.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             if let duration = template.duration {
