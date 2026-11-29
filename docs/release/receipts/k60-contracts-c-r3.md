@@ -249,6 +249,71 @@ Slice notes:
 - Money: none in this slice. The settlement reader has GET routes only. The upgrade fixture uses the `merchant` role, as the workshop upgrade flow does.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed, and locals no longer shadow helper methods (`makeReader`, `makeContext`).
 
+## Slice 8 (11-29): IM file / voice / video message media, unread total: 26 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/file/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` part | `K60IMMediaContractTests.testFileUploadIsPostMultipartWithConversationRequestHashAndFileAndDecodesPendingScan, testFileUploadAndScanSendNothingWhileTheirSwitchesAreClosed` | pinned (`uploadEnabled` switch) |
+| `/api/im/file/scan` | POST multipart `conversation_id, upload_request_id, source_sha256` (no file part) | `K60IMMediaContractTests.testFileScanIsPostFormWithoutFilePartAndDecodesCleanApproved` | pinned (`scanEnabled` switch) |
+| `/api/im/file/message` | prefix of the file message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/file/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (prefix) |
+| `/api/im/file/message/{}/authorization` | GET, no query, no body; decodes `source, message` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (read before and after the media read) |
+| `/api/im/file/message/{id}/authorization` | template `.imFilePreviewStatus`, GET, one positive numeric id | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/message/{}/preview` | GET, no query; decodes `source, message_id, conversation_id, reference, state, url, expires_in_seconds` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead, testFilePreviewFromAnUnapprovedOriginNeverReadsMedia` | pinned (media read has no `Authorization`; unapproved origin is never fetched) |
+| `/api/im/file/message/{id}/preview` | template `.imFilePreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/delete` | catalogue only (`channelsSocialOwnerGrant`) | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/voice/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` (`voice.m4a`, `audio/mp4`) | `K60IMMediaContractTests.testVoiceUploadIsPostMultipartWithM4AFilePartAndDecodesHeldAsset` | pinned (`uploadEnabled` switch) |
+| `/api/im/voice/message` | prefix of the voice message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/voice/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes` | pinned (prefix) |
+| `/api/im/voice/message/{}` | GET, `Accept: audio/mp4`, no query; returns raw bytes | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes, testVoicePlaybackSendsNothingWhileTheSwitchIsClosed` | pinned (`playbackEnabled` switch) |
+| `/api/im/voice/message/{id}` | template `.imVoicePlayback` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/message/{}/authorization` | GET, no query; decodes `source, message` (same `IMVoiceReference`) | `K60IMMediaContractTests.testVoicePlaybackAuthorizationIsGetByMessageIDAndChecksTheSameReference` | pinned |
+| `/api/im/voice/message/{id}/authorization` | template `.imVoicePlaybackStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/video/receipt` | GET `conversation_id, upload_request_id, source_sha256`; decodes `video_review_state, cover_review_state, reference{durationMS,width,height}` | `K60IMMediaContractTests.testVideoReceiptIsGetWithConversationRequestHashAndDecodesCoverlessReference` | pinned |
+| `/api/im/video/message` | prefix of the video message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/video/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (prefix) |
+| `/api/im/video/message/{}/authorization` | GET, no query; decodes `source, message` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned |
+| `/api/im/video/message/{id}/authorization` | template `.imVideoPreviewStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/message/{}/preview` | GET, no query; decodes `videoURL, coverURL (null), reference, expires_in_seconds` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (null cover is not fetched) |
+| `/api/im/video/message/{id}/preview` | template `.imVideoPreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/unread-total` | POST, empty form; decodes `data` total (null → 0, negative refused) | `K60IMMediaContractTests.testUnreadTotalIsPostWithEmptyFormAndDecodesTheServerTotal, testUnreadTotalNullDataIsZeroAndNegativeIsRefused` | pinned (MP `pages/talent/list` loadImUnread) |
+
+Slice notes:
+- No Core model change: `IMFileReference`, `IMVoiceUploadReceipt`, `IMVideoReference` and the preview envelopes already keep every field the native chat bubbles show. These are native-only chat surfaces (the MP has no file/voice/video message page); the unread total is MP `pages/talent/list`.
+- The three `*/delete` routes are only in `channelsSocialOwnerGrant`; no Core client sends them, so they are pinned as catalogued, not as requests.
+- Money: none. Uploads and playback stay behind their switches; one test per service checks nothing is sent while closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality.
+
+## Slice 9 (11-29): IM channel chain read/recovery, in-game channel, channel message edit/unpin/sort/revisions, notification preferences and receipts, IM safety writes: 17 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/chain/info` | GET `conversation_id, chain_id, cursor, limit` (cursor `0`, limit `50`); decodes chain `title, status, maxSlots, activeCount, deadlineAt, accepting, canParticipate, canClose`, rows `memberId, position, status, content` (withdrawn → nil), `mine, hasMore, nextCursor` | `K60IMChannelContractTests.testChainInfoIsGetWithConversationChainCursorLimitAndDecodesCardRowsAndCursor` | pinned (driven through `NativeChannelChainFlow.activate`) |
+| `/api/im/interaction/request` | GET `conversation_id, request_id`, no body; decodes APPLIED JOIN receipt `requestHash, result.chainVersion, activeCount, entry` | `K60IMChannelContractTests.testInteractionRequestIsGetWithConversationAndRequestIDAndRecoversAppliedJoin` | pinned (timed-out POST → `recover()` reads the same request id, journal cleared) |
+| `/api/im/ingame/resolve` | POST multipart `scope, activity_id` (scope fields per target); decodes `conversationId, type, scope, bizKey, title, unread, muted, memberCount, lastMsgText, teamId, cityTeamId` | `K60IMChannelContractTests.testInGameResolveIsPostFormWithScopeAndActivityIDAndDecodesChannel` | pinned |
+| `/api/im/ingame/summary` | GET `scope, city_team_id, board_id`; decodes `exists, conversationId, scope, bizKey, title, unread, muted, lastMsgText` | `K60IMChannelContractTests.testInGameSummaryIsGetWithScopeCityTeamAndBoardAndDecodesBadge, testInGameSendsNothingWhileItsPathsAreNotEnabled` | pinned (nothing sent while path not enabled) |
+| `/api/im/message/edit` | POST JSON `conversation_id, request_id, message_id, expected_version, content, mention_member_ids, mention_role_ids, mention_everyone`; decodes `message_id, version, revision, changed` | `K60IMChannelContractTests.testMessageEditIsPostWithExactBodyAndDecodesNextVersion` | pinned |
+| `/api/im/unpin` | POST JSON `conversation_id, request_id, message_id`; decodes `pinned=false, unpinned=true` | `K60IMChannelContractTests.testUnpinIsPostWithConversationRequestMessageAndDecodesUnpinned` | pinned |
+| `/api/im/pins/sort` | POST JSON `conversation_id, request_id, ordered_pin_ids`; decodes `updated, sort_nos` | `K60IMChannelContractTests.testPinSortIsPostWithOrderedPinIDsAndDecodesSortNumbers` | pinned |
+| `/api/im/message/{}/revisions` | GET `limit` (+ `cursor` on later pages); decodes `revision_no, check_status, content` (unapproved → nil), `has_more, next_cursor` | `K60IMChannelContractTests.testRevisionsIsGetByMessageIDWithLimitAndHidesUnapprovedContent, testRevisionsNextPageSendsCursor` | pinned |
+| `/api/im/message/\(messageID.rawValue)/revisions` | same route as above (service interpolation) | `K60IMChannelContractTests.testRevisionsIsGetByMessageIDWithLimitAndHidesUnapprovedContent` | pinned (path `/api/im/message/8/revisions`) |
+| `/api/im/notify-pref` | GET, no query (directory) or `scope_type, scope_id`; POST JSON `request_id, scope_type, scope_id, level, version, muted_until, quiet_start, quiet_end, quiet_tz, suppress_broadcast, suppress_team_status, show_preview`; decodes rows `level, effective, permanent_muted, muted_until, quiet_*, suppress_*, show_preview (nil = inherit), version`, defaults, `server_time`, APPLIED receipt | `K60IMChannelContractTests.testNotifyPrefDirectoryIsGetWithoutQueryAndDecodesRowsAndDefaults, testNotifyPrefScopedReadIsGetWithScopeTypeAndScopeID, testNotifyPrefSaveIsPostWithExactBodyAndDecodesAppliedReceipt` | pinned |
+| `/api/im/notification-requests/{}` | GET, no query, no body; decodes `status, operation, scope_*, result.muted_until/permanent_muted`; NOT_FOUND → `outcome UNKNOWN`, no result | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute, testNotificationRequestNotFoundIsUnknownWithoutResult` | pinned |
+| `/api/im/notification-requests/` | prefix of the receipt route (`lookupPath`) | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute` | pinned (prefix) |
+| `/api/im/notification-requests` | catalogue prefix of the same route | `K60IMChannelContractTests.testNotificationRequestReceiptIsGetByRequestIDWithoutQueryAndDecodesAppliedMute` | pinned (prefix) |
+| `/api/im/delete` | POST multipart `conversation_id` (MP im/list `onRowDelete`) | `K60IMChannelContractTests.testIMDeleteIsPostFormWithConversationIDOnly` | pinned |
+| `/api/im/report` | POST multipart `message_id, reason` (fixed `用户举报` or the chosen reason) | `K60IMChannelContractTests.testIMReportIsPostFormWithMessageIDAndReason` | pinned (MP im/chat 举报) |
+| `/api/im/block` | POST multipart `target_member_id`; server `code 403` envelope throws | `K60IMChannelContractTests.testIMBlockAndUnblockArePostFormWithTargetMemberID, testIMSafetyRefusesServerErrorAndSendsNothingWhenPathIsClosed` | pinned (MP im/chat 拉黑) |
+| `/api/im/unblock` | POST multipart `target_member_id` | `K60IMChannelContractTests.testIMBlockAndUnblockArePostFormWithTargetMemberID` | pinned (MP im/chat 解除拉黑) |
+
+Slice notes:
+- No Core model change: `NativeChannelChainPage`, `InGameChannelRef`/`InGameChannelSummary`, `NativeChannelMessageResult`/`RevisionPage`, `NativeChannelNotificationPreference` and the receipts already keep every field the native channel screens show. In-game channel and IM safety follow MP `subpackageB/pages/im/list` and `im/chat`; chain, pins, revisions and notification preferences are native-only channel surfaces.
+- The chain receipt decoder is `fileprivate`, so `interaction/request` is driven through `NativeChannelChainFlow`: a join POST that times out leaves the journal pending, and `recover()` reads the same request id and settles it. The POST is checked for shape only.
+- Money: none. Writes stay behind their route grants (`enabledPaths`, notification authority, message authority); the in-game and IM safety tests also check that nothing is sent while a path is closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality (the pin-sort body is cast to `[String]`).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/mod-commerce/*`, `api/mod-installation/*`, `api/mod-owned-report/licenses/*`, `api/mod-upgrade/requests*` (stage), `api/native/home`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, file/voice/video message). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*`, `api/media/asset/list`, the remaining templated `api/official/*` (arrivals, complete, attendance, merchant-invites, v2 parties / organizer-invites), and the remaining `api/im/*` governance paths (appeals, moderation, roles, members roles, webhook, audit-log, send, send-receipt, start, conversations, messages, message attachment, channel/checkin-request). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.

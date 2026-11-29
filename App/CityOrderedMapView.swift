@@ -61,6 +61,7 @@ struct CityOrderedMapContent: View {
     let select: (String?) -> Void
     let refresh: () -> Void
     let canRefresh: Bool
+    @Environment(\.locale) private var locale
     /// a11y-dt r3: the stop number grows with Dynamic Type instead of clipping in a fixed 28 pt circle.
     @ScaledMetric(relativeTo: .footnote) private var stopBadge: CGFloat = 28
     var body: some View {
@@ -124,15 +125,15 @@ struct CityOrderedMapContent: View {
         .accessibilityIdentifier("city.orderedMap.point.\(point.pointId)")
     }
     private func availability(_ value: String) -> String {
-        switch value { case "AVAILABLE": "可用"; case "PAUSED": "已暂停"; default: "不可用" }
+        switch value { case "AVAILABLE": appLocalized("可用", locale: locale); case "PAUSED": appLocalized("已暂停", locale: locale); default: appLocalized("不可用", locale: locale) }
     }
     private func ownership(_ value: String) -> String {
         switch value {
-        case "UNOWNED": "尚无归属"
-        case "OUR_TEAM": "本队"
-        case "OTHER_TEAM": "其他队伍"
-        case "RETAINED_REVIEW": "保留审核"
-        default: "尚未核定"
+        case "UNOWNED": appLocalized("尚无归属", locale: locale)
+        case "OUR_TEAM": appLocalized("本队", locale: locale)
+        case "OTHER_TEAM": appLocalized("其他队伍", locale: locale)
+        case "RETAINED_REVIEW": appLocalized("保留审核", locale: locale)
+        default: appLocalized("尚未核定", locale: locale)
         }
     }
 }

@@ -38,3 +38,13 @@ Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, bas
 Open for the owner/backend: `Tests/ContractChecks/fixtures/backend_route_status.csv` still lists usage-records as NO-BACKEND. If the deployed backend really doesn't serve it, the history read fails and shows the unknown state ('—'), not a false 0.
 
 This branch's other run-1 fixes still hold and don't overlap the coordinator's: PlayModeLifecycle (free GPS arrival needs a story lock), PublicPlayTemplateReadRoute (multipart `\r\n` Character drop), SignedInContentDetail (2, stale), MerchantOfferWithdrawal (fixture realpath). `ui/combined-r7` doesn't have them yet.
+
+## Run 4 (11-29)
+
+No failing tests left to work on. The coordinator's Mac run on `ui/combined-r7` at `6c9ac7e80` (11:44 UTC) reports the **full Core suite green: 19191 passed, 0 failed** (commit message). That run already includes this branch's run 1–3 fixes (merged at `bbc8fe5cb` / `8c22d3c9d`). The coordinator also tightened the PlayModeLifecycle free-GPS case on top of my story-lock fix. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list and every case on it is closed.
+
+I merged `origin/ui/combined-r7` (`6c9ac7e80`) cleanly. After the merge this branch has the same tree as `ui/combined-r7`, apart from this receipt. No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19191/0) | — | — |

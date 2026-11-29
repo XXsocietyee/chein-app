@@ -3061,8 +3061,81 @@ result, not an acknowledge), `playx.prefab.boss.0` Understood ↔ 收到 (story 
 Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency`
 PASS (manual paging 18 baselined), `contract_ratchet --check` 46 failing, baseline 46, **new 0**.
 
+### Cancel / back scan (same run, second push)
+House pairs: **Cancel ↔ 取消** (97), **Back ↔ 返回** (35), **Skip ↔ 跳过** (11), **Later ↔ 稍后**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `projectRuntimeEndings.exit` (`ProjectRuntimeEndingsSheet:67`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+| `mpPublish.values.custom.cancel` (`ProjectEditRuntimeCustomValues:262`, sheet `.cancellationAction`) | zh 退出 → **取消** (en Cancel) |
+
+Kept: `Not now` ↔ 暂不… / 先不… variants (each names its own action in zh, reads well); `Go back` ↔ 返回上一页 on
+full-page dead-end states (a page action, not toolbar chrome); `publishModes.wizard.back` Back ↔ 上一步 (wizard step);
+`zeroHP.copy.031` (author copy, creator lane). Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
+
+### Close / Confirm scan (same run, third push)
+| Key (used at) | Before → now |
+|---|---|
+| `projectInitialState.exit` (`ProjectInitialStateEditor:148`, sheet `.cancellationAction` beside Done) | Close / 退出 → **Cancel / 取消** (same sheet pattern as the two above) |
+
+Kept: `Confirm` ↔ 确认处理 / 确认提交 / 确认启用 (zh names the action; en Confirm reads fine), `im.safety.title` /
+`sharedPlan.review.title` (nav titles), `playkit.accusation.collapse` Close ↔ 收起 (closes a clue card),
+`playStoreDay.mask.close` (merchant, out), `roam.w208.entry.close` (no Swift use). Gates re-run: all PASS, ratchet
+46 / 46, **new 0**.
+
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
-- Next word scan: two-word cancel / back labels (Cancel / Back / Not now / Later ↔ 取消 / 返回 / 暂不 / 稍后).
+- Next word scan: Save / Submit / Send labels (Save ↔ 保存 / 提交; Submit ↔ 提交 / 确认提交; Send ↔ 发送 / 发布).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Run 83 (2026-11-29): Save / Submit / Send word scan
+House pairs: **Save ↔ 保存** (28), **Submit ↔ 提交** (16, 确认提交 on confirm sheets), **Send ↔ 发送** (7), **Publish ↔ 发布**,
+**Saved ↔ 已收藏** for favourites. Odd ones out (1 catalog, `Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `parityB.circle.save` (`PlayerParityBViews:532`, sheet `.confirmationAction` beside Cancel) | zh 保存供给角色 → **保存** (toolbar Save; the nav title already names the pick) |
+| `mp.feedback.submit` (`JourneyFeedbackSheet:128`, form button) | en Send → **Submit** (zh 提交) |
+| `orientScore.review.send` (`MemberAreaPopupSurfaces:359`, confirm sheet) | en Send → **Submit** (zh 确认提交, same as the other confirm sheets) |
+
+Kept: `i18nR3.favorite` Save ↔ 收藏 (pairs with Saved ↔ 已收藏); `square.cloud.bookmark` Bookmark ↔ 收藏 (feed bookmark);
+`myProject.cta.topic` Publish ↔ 去发布 (CTA); `mp.vb.form.submit` / `memberPopup.reportAppealConfirmSheet.3` (zh names the
+action); merchant Send keys (out of scope). Reverse scan (zh 保存/提交/发送/发布 with another en): only nav title
+`publishModes.title` and `topicXcx.publisher.posted`, both correct.
+
+### Delete / Remove / Edit scan (same run): no change
+Delete ↔ 删除 (17), Remove ↔ 移除 (12), Edit ↔ 编辑 (11), Clear ↔ 清空 / 清除 (both read well). Kept: Remove ↔ 删除 for
+friends and search history (`friendRemoval.confirm`, `search.r3.history.remove`, the WeChat idiom); Edit ↔ 去修改 / 返回修改
+(CTAs); `workshopUpgrade.added/removed` 新增 / 移除 (diff pair); `playerGap.card.rename` 改名 vs `creatorEditor.keys.rename`
+重命名 (one use each, no house form).
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- Next word scan: Open / View / Go (打开 / 查看 / 前往) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
+
+## Run 84 (2026-11-29): Open / View / Go word scan
+Merged combined-r7 (already up to date). No new sweep since **8b103a0d8** (02:51Z). House pairs: **Open ↔ 打开**,
+**View … ↔ 查看…** (sentence case), **Open Settings ↔ 打开设置** (5 of 10 uses), **Go back ↔ 返回上一页** on dead-end pages.
+Odd ones out (`Resources/Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `widget.control.open` (Control Center widget, app catalog copy) | zh 打开**城因**页面 → **打开城瘾页面** (brand typo; widget catalog and CFBundleDisplayName are 城瘾) |
+| `nativeR2.mapHome.location.openSettings` (`RoamMapHomeSheet:260`) | zh 去设置 → **打开设置** |
+| `playkit.media.openSettings` (`PlayKitSensorChallengeView:45`, `PlayKitPersonalForms:295/361`) | zh 去设置 → **打开设置** |
+| `searchMap.openSettings` (`SearchMapExplorerGapView:106`) | zh 去设置 → **打开设置** |
+| `d7.notifyPermission.settings` (`IMDriftEntries:105`) | zh 前往设置 → **打开设置** |
+| `u10.roam.permission.settings` (`RoamHomeLocationNotice:26`) | Go to Settings / 去设置 → **Open Settings / 打开设置** (generator `tools/add_u10_screens_localizations.py` too) |
+| `bundle.catalog.openTopic` (`MemberRound4Views:64`) | en View Topic → **View topic** (same as `nativeR2.mapHome.card.viewTopic`) |
+
+Kept: status words where en "Open" is a state (营业中 / 进行中 / 处理中 / 开放中 — each reads right in its own row);
+`Go` ↔ 走起 (roam start, brand voice); 去… CTAs (去探索 / 去报名 / 去分享, MP idiom for "go do"); `View` ↔ 视图 (a view-mode
+picker label). Gates: all PASS; `contract_ratchet --check` 46 failing, baseline 46, **new 0**. → mp-journey (story on hold): `play.nr2.reader.viewRole` View Character → View character. Unused keys
+`gap.club.coopPool.viewApplication`, `gap.square.viewTemplate` (Title Case, no Swift use) left alone.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- Next word scan: Done / OK / Got it (完成 / 好 / 知道了) acknowledgements.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).

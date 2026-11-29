@@ -128,8 +128,10 @@ import SwiftUI
             if snapshot.enforcements.isEmpty { ContentUnavailableView("square.gov.emptyEnforcements", systemImage: "checkmark.shield") }
             ForEach(snapshot.enforcements) { record in
                 VStack(alignment: .leading) {
-                    Text(record.type); Text(record.rule); Text(record.status)
-                    if let status = record.appealStatus { Text(status) }
+                    LabeledContent { Text(verbatim: record.type) } label: { Text("square.gov.enforcement.type") }
+                    if !record.rule.isEmpty { LabeledContent { Text(verbatim: record.rule) } label: { Text("square.gov.enforcement.rule") } }
+                    LabeledContent { Text(verbatim: record.status) } label: { Text("square.gov.enforcement.status") }
+                    if let status = record.appealStatus { LabeledContent { Text(verbatim: status) } label: { Text("square.gov.enforcement.appeal") } }
                     else if record.canRequestReview, context.coordinator.service.allows(.appeal(enforcementID: record.id, reason: "review")) {
                         Button("square.gov.appeal") { reason = ""; appeal = record }.disabled(loading).accessibilityIdentifier("square.gov.appeal.\(record.id)")
                     }

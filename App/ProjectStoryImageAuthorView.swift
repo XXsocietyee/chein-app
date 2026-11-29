@@ -124,7 +124,7 @@ struct ProjectStoryImagePreparedReferences: View {
                     if flow.target.isAlbumAppend {
                         Text("projectAlbumImage.uploadScope", tableName: "ProjectAlbumImageAuthor")
                     } else {
-                        Text(text("projectStoryImage.scope", "Choose and crop a local story image, then explicitly upload it. Apply the returned reference to this captured chapter and save the local draft. This does not publish or approve the story."))
+                        Text(text("projectStoryImage.scope", "Choose an image, crop it, then upload it and add it to this chapter. This doesn't publish the story."))
                     }
                     Text(verbatim: original.opening.chapterName).accessibilityIdentifier("projectStoryImage.chapter")
                     if let saved = original.opening.savedReference {
@@ -133,7 +133,7 @@ struct ProjectStoryImagePreparedReferences: View {
                         } label: { Text("projectEdit.imageReference") }
                     }
                     if !flow.matchesCapturedDraft && !flow.alreadyApplied {
-                        Text(text("projectStoryImage.changed", "The draft has changed. Save any received receipt, then close and reopen this field before choosing another image."))
+                        Text(text("projectStoryImage.changed", "The story changed while this was open. Finish adding any uploaded image, then close and reopen this field to choose another image."))
                             .accessibilityIdentifier("projectStoryImage.changed")
                     }
                     Button { Task { await model.choose() } } label: { Text(verbatim: text("projectStoryImage.choose", "Choose an image")) }
@@ -144,23 +144,23 @@ struct ProjectStoryImagePreparedReferences: View {
                     }
                     if let preview = model.preview {
                         Image(uiImage: preview).resizable().scaledToFit().accessibilityLabel(Text("image.retained.preview")).accessibilityIdentifier("projectStoryImage.localPreview")
-                        Text(text("projectStoryImage.previewScope", "Preview of the selected, sanitized image on this device. The uploaded bytes are not fetched through this preview."))
+                        Text(text("projectStoryImage.previewScope", "Preview of the image you chose. Location and other photo details are removed."))
                     }
                     if let review {
-                        Text(text("projectStoryImage.notUploaded", "This selection has not been uploaded."))
+                        Text(text("projectStoryImage.notUploaded", "Not uploaded yet."))
                             .accessibilityIdentifier("projectStoryImage.notUploaded")
-                        Button { model.upload(review) } label: { Text(verbatim: text("projectStoryImage.upload", "Upload this story image")) }
+                        Button { model.upload(review) } label: { Text(verbatim: text("projectStoryImage.upload", "Upload")) }
                             .buttonStyle(.borderedProminent).controlSize(.large)
                             .disabled(!flow.canUpload(review) || model.crop.draft != nil).accessibilityIdentifier("projectStoryImage.upload")
-                        Button { model.cancel(review) } label: { Text(verbatim: text("projectStoryImage.cancelLocal", "Cancel this local selection")) }
+                        Button { model.cancel(review) } label: { Text(verbatim: text("projectStoryImage.cancelLocal", "Cancel")) }
                             .buttonStyle(.borderless).controlSize(.large)
                             .disabled(flow.busy).accessibilityIdentifier("projectStoryImage.cancelLocal")
                     }
                 }
                 if flow.hasUnstoredReceipt {
                     Section {
-                        Text(text("projectStoryImage.unstored", "The server returned this reference, but this device could not save its receipt. Save the receipt locally before applying it. This recovery is held only while this app session remains open."))
-                        Button { model.persistReceipt() } label: { Text(verbatim: text("projectStoryImage.saveReceipt", "Save the received reference receipt")) }
+                        Text(text("projectStoryImage.unstored", "Your image was uploaded but isn't added yet. Finish adding it before leaving."))
+                        Button { model.persistReceipt() } label: { Text(verbatim: text("projectStoryImage.saveReceipt", "Finish adding image")) }
                             .buttonStyle(.bordered).controlSize(.large)
                             .disabled(!flow.canPersistReceipt).accessibilityIdentifier("projectStoryImage.saveReceipt")
                     }
@@ -169,23 +169,23 @@ struct ProjectStoryImagePreparedReferences: View {
                     Section {
                         Text(verbatim: receipt.reference).textSelection(.enabled).accessibilityIdentifier("projectStoryImage.reference")
                         Text(text("projectStoryImage.referenceScope", "This is the existing upload API's reference. It does not prove media ownership, a frozen asset version, or eligibility for an approved release."))
-                        if !flow.referenceFitsStory { Text(text("projectStoryImage.referenceTooLong", "The returned reference exceeds the story's existing 500-character limit. Its receipt is retained, but it cannot be applied.")) }
+                        if !flow.referenceFitsStory { Text(text("projectStoryImage.referenceTooLong", "This image link is too long to add to the story. Choose another image.")) }
                         Button { model.apply() } label: {
                             if flow.target.isAlbumAppend { Text("projectAlbumImage.append", tableName: "ProjectAlbumImageAuthor") }
-                            else { Text(text("projectStoryImage.apply", "Apply to this chapter and save locally")) }
+                            else { Text(text("projectStoryImage.apply", "Add to chapter")) }
                         }.buttonStyle(.borderedProminent).controlSize(.large).disabled(!flow.canApply).accessibilityIdentifier("projectStoryImage.apply")
                     }
                 }
                 if flow.unresolvedUploadCount > 0 && !flow.hasUnstoredReceipt {
-                    Text(text("projectStoryImage.unknown", "An upload has no saved response. It may have reached the server. This API has no upload-status check; a new explicit upload creates another attempt."))
+                    Text(text("projectStoryImage.unknown", "We couldn't confirm whether your upload went through. Uploading again starts a new upload."))
                         .accessibilityIdentifier("projectStoryImage.unknown")
                 }
                 if flow.state == .localSaveFailed {
-                    Text(text("projectStoryImage.localFailed", "Local draft or application receipt saving did not complete. The original upload receipt is retained. Retry the local save; no upload will be sent."))
+                    Text(text("projectStoryImage.localFailed", "Couldn't add the image. Try again; it won't upload twice."))
                         .accessibilityIdentifier("projectStoryImage.localFailed")
                 }
-                if flow.state == .failed { Text(text("projectStoryImage.failed", "The local record could not be verified. Existing story references remain available.")) }
-                if flow.state == .unauthorized { Text(text("projectStoryImage.unauthorized", "Sign in again before uploading another story image. The unresolved attempt is retained.")) }
+                if flow.state == .failed { Text(text("projectStoryImage.failed", "Couldn't add the image. Your existing images are kept.")) }
+                if flow.state == .unauthorized { Text(text("projectStoryImage.unauthorized", "Sign in again to upload images.")) }
                 if flow.state == .uploading { CYLoadingState(messageIdentifier: "projectStoryImage.busy").listRowBackground(Color.clear) }
             }
             .navigationTitle(flow.target.isAlbumAppend ? Text("projectAlbumImage.title", tableName: "ProjectAlbumImageAuthor") : Text(text("projectStoryImage.title", "Story image"))).navigationBarTitleDisplayMode(.inline)

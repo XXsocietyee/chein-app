@@ -604,6 +604,35 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 漫游 · 定位设置 (`RoamLocationSettingsDestination` in `App/RoamLocationSettingsDestination.swift`, from 漫游 settings) — code read, no sweep fixture (level C) | native-only system location read (no MP page; MP global cy-inline-error · 重试 pattern) | a failed status read left a grey text row and a separate full-width 重试读取状态 button row in the 状态 section | one `CYSectionFailure` row: warning glyph + 无法读取定位状态，请重试。 with the borderless 重试读取状态 beside it (stacks at large type); ids `roam.locationSettings.readFailed` / `.retry` kept for `RoamLocationSettingsFlowTests`; no new keys |
 
+## Run 11-29 ~11:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed). Scan: section failures drawn as bare text + a loose button. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 通行证 · 团体/学校报价 (`GroupCheckoutPanel` in `App/WP07CommerceViews.swift`, inside the 通行证 checkout `Section` in `App/PassMarketViews.swift`) — code read, fixture `CurFixtures5` group `.failed` (level C) | MP global cy-inline-error 加载失败 · 重试 | a failed quote was a grey text line with a separate pill 重试 under it | one `CYSectionFailure` row: warning glyph + `wp07.group.error` with the borderless 重试 beside it (stacks at large type); ids `wp07.group.error` / `.retry` kept, no new keys. `CouponUsabilitySection` has the same shape but is only mounted in a fixture, so it was left |
+| 俱乐部 · 帖子评论 (`ClubPostDiscussionView` in `App/ClubPostDiscussion.swift`, opened inline from a club post's 评论) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 under the post | a failed comment read was a bare `Text` line followed by a loose 重试 button | one `CYSectionFailure` row: warning glyph + `club.community.loadError` with the borderless 重试 beside it; id `club.discussion.retry` kept, no new keys; `test_ugc_surfaces_report_entries` / `test_ugc_1_2_completeness` OK |
+
+## Run 11-29 ~12:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 模板编辑 · 分类/场地选择 (`TemplateAuthoringMetadataSelector` in `App/TemplateAuthoringMetadataSelectors.swift`, from the template editor's metadata fields) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed option read was a bare `Text` row with a loose 重试 row under it in the List | one `CYSectionFailure` row: warning glyph + `templateMetadata.failed` with the borderless 重试 beside it (id `templateMetadata.retry` kept) |
+| 游玩 · 出发 (`PlayOpeningCompletionSection` in `App/PlayOpeningCompletionSection.swift`, the opening-chapter section in play) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | a failed read was a bare `Text` line followed by a loose 刷新 button with no identifier | one `CYSectionFailure` row: warning glyph + `playx.opening.loadFailed` with the borderless 刷新 beside it (new id `playx.opening.refresh`) |
+| 我的 · 取消收藏 (`ProfileFavoriteRemovalView` in `App/ProfileFavoriteRemovalView.swift`, sheet from a favorited post) — code read, no sweep fixture (level C) | MP cy-inline-error 操作失败 · 重试 | a failed preparation was a bare `Text` row with a loose 重试 row under it | one `CYSectionFailure` row: warning glyph + `profile.favoriteRemoval.failed` with the borderless 重试 beside it (id `profile.favoriteRemoval.retry` kept); the 无法确认 · 核对 row stays its own reconcile action |
+
+## Run 11-29 ~12:40 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 聊天信息 · 成员 (`IMExpandedViews` chat-info members section, from a group chat's 聊天信息) — code read, no sweep fixture (level C) | `subpackageB/pages/im/chat` cy-inline-error 加载失败 · 重试 | a failed member-directory read was a bare `Text` row with a loose 重试 row under it | one `CYSectionFailure` row: warning glyph + `d7.chatInfo.membersFailed` with the borderless 重试 beside it (id `admission.unavailable` kept) |
+| 合作 · 章节承接 / 官方邀约 (`CoopListParitySections`, sections in the 合作 list, `pages/coop/*` player side) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | chapter: a hand-made red semibold label + a loose 刷新 in a `VStack`; official: a bare `Text` row + a loose 刷新 row without an id | both one `CYSectionFailure` row with the borderless 刷新 beside the message (ids `cooperation.list.chapter.failed` / `.chapter.retry` / `.official.failed` kept, new `cooperation.list.official.retry`) |
+| 自由探索 · 结局 (`FreeExplorationViews` ending block after every store is redeemed) — code read, no sweep fixture (level C) | MP `endingError` soft line · 重新加载 | a hand-made grey `HStack` (meta text + borderless button), not the kit section-failure look | `CYSectionFailure` with 重新加载 beside it (id `playFree.ending.retry` kept); still a section line, never a page error (MP) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`

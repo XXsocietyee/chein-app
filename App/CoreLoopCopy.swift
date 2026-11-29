@@ -31,7 +31,7 @@ struct CoreLoopCopy {
             return "\(Self.count(count, "paid attendee", "paid attendees")) will receive a full refund. This cannot be undone and the event will be unlisted."
         }
         if zh.hasPrefix("全队已完成 "), zh.hasSuffix(" 个节点") {
-            return "Team completed \(Self.count(zh.dropFirst("全队已完成 ".count).dropLast(" 个节点".count), "node", "nodes"))"
+            return "Team completed \(Self.count(zh.dropFirst("全队已完成 ".count).dropLast(" 个节点".count), "stop", "stops"))"
         }
         return zh
     }

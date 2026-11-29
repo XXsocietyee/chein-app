@@ -35,7 +35,11 @@ extension EnvironmentValues {
             // explanation are the Section header and footer, copy is a Button, the missing config an orange Label.
             Form {
                 Section {
-                    if busy { ProgressView("wallet.loading") }
+                    if busy && configuration == nil {
+                        CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear)
+                    } else if busy {
+                        ProgressView("wallet.loading")
+                    }
                     if let configuration, loadedScope == reader?.scope {
                         LabeledContent("withdrawal.support.weChat") { Text(verbatim: configuration.contact.weChatID) }
                         Button { Task { await copy(configuration, offered: offered) } } label: {

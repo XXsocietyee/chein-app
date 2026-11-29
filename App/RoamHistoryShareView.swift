@@ -304,7 +304,7 @@ import UIKit
     }
     @ViewBuilder private func photoSaveControls(_ image: UIImage) -> some View {
         let phase = photoSave.state.phase
-        CYPillButton(LocalizedStringKey(saveButtonKey), systemImage: "square.and.arrow.down") {
+        Button {
             beginShare(raw: "保存", code: "album")
             let selection = RoamSharePhotoSaveState.Selection(record: record, includeRoute: includeRoute)
             machine.send(.export(.photos))
@@ -315,11 +315,12 @@ import UIKit
                       selection.includeRoute == includeRoute, renderedOwner == presentationOwner else { return false }
                 return sourceIsCurrent
             }
-        }.disabled(photoSave.inFlight || phase == .saved || phase == .sourceChanged)
-            .accessibilityIdentifier("roam.share.savePhotos")
-        if photoSave.inFlight {
-            CYSkeleton(label: "roam.share.savingPhotos").accessibilityIdentifier("roam.share.savingPhotos")
-        } else if let key = saveStatusKey {
+        } label: {
+            savePhotosLabel.frame(maxWidth: .infinity)
+        }.modifier(CYNativeButtonChrome(style: .primary, size: .regular))
+            .disabled(photoSave.inFlight || phase == .saved || phase == .sourceChanged)
+            .accessibilityIdentifier(photoSave.inFlight ? "roam.share.savingPhotos" : "roam.share.savePhotos")
+        if !photoSave.inFlight, let key = saveStatusKey {
             Text(LocalizedStringKey(key)).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("roam.share.photoSaveStatus")
         }
@@ -393,6 +394,14 @@ import UIKit
         if !ok { properties["reason"] = .string("failed") }
         MiniProgramAnalytics.track(analytics, name, bizType: "roam",
             bizID: MiniProgramAnalytics.bizID(record.serverSessionID), pagePath: "/pages/roam/index", properties: properties)
+    }
+    /// P10 / k60 #281: while saving, the button itself shows a small progress view before 正在保存 (no page skeleton).
+    @ViewBuilder private var savePhotosLabel: some View {
+        if photoSave.inFlight {
+            CYBusyLabel(busy: true) { Text("roam.share.savingPhotos") }
+        } else {
+            Label(LocalizedStringKey(saveButtonKey), systemImage: "square.and.arrow.down")
+        }
     }
     private var saveButtonKey: String {
         switch photoSave.state.phase {

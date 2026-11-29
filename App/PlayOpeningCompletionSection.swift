@@ -42,8 +42,12 @@ import SwiftUI
             Button("playx.opening.readBack") { Task { await model.readBack() } }
                 .accessibilityIdentifier("playx.opening.readBack")
         case .failed:
-            Text("playx.opening.loadFailed")
-            Button("playx.refresh") { Task { await model.load() } }
+            CYSectionFailure {
+                Text("playx.opening.loadFailed")
+            } actions: {
+                Button("playx.refresh") { Task { await model.load() } }
+                    .accessibilityIdentifier("playx.opening.refresh")
+            }
         case .idle:
             departButton
         }
