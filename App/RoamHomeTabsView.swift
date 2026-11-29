@@ -328,8 +328,7 @@ struct RoamEntryCover: View {
         NavigationStack {
             Group {
                 if !isCurrent() {
-                    CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed")
-                        .accessibilityIdentifier("roam.home.sheet.stale")
+                    RouteUnavailableState(identifier: "roam.home.sheet.stale", title: Text("roamEvent.changed"))
                 } else {
                     List {
                         Section {
@@ -370,7 +369,7 @@ struct RoamEntryCover: View {
         if let destination = card.destination, let eventDestination {
             NavigationLink {
                 if isCurrent() { eventDestination(destination) }
-                else { CYEmptyState(systemImage: "arrow.clockwise", "roamEvent.changed") }
+                else { RouteUnavailableState(identifier: "roamEvent.changed", title: Text("roamEvent.changed")) }
             } label: { Text(title).bold() }.disabled(!isCurrent()).accessibilityIdentifier(identifier)
         } else {
             Text(title).foregroundStyle(.secondary).accessibilityIdentifier(identifier)

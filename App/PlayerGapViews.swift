@@ -231,7 +231,7 @@ struct OfficialRoamActiveCardView: View {
             if ObjectIdentifier(roamReader) == ObjectIdentifier(session.roamExperienceReader), roamReader.identity != nil {
                 OfficialEventDetailView(id: eventID, reader: session.officialEventReader, actions: session.officialActionCoordinator)
                     .id(session.sessionRevision)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
         } else {
             RoamOfficialTasksDestination(roamReader: roamReader)
         }

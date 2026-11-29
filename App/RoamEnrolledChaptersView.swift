@@ -13,7 +13,7 @@ import SwiftUI
             #endif
         } else { SessionRoamEnrolledChaptersDestination(roamReader: roamReader) }
     }
-    private var changed: some View { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.chapters.changed") }
+    private var changed: some View { RouteUnavailableState(identifier: "roam.chapters.changed", title: Text("roam.chapters.changed")) }
 }
 @MainActor private struct SessionRoamEnrolledChaptersDestination: View {
     @EnvironmentObject private var session: AppSession
@@ -23,7 +23,7 @@ import SwiftUI
             RoamEnrolledChaptersView(roam: roamReader, tickets: session.ticketWalletReader)
                 .environment(\.ticketWalletPlayProvider, playProvider)
                 .id(session.sessionRevision)
-        } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.chapters.changed") }
+        } else { RouteUnavailableState(identifier: "roam.chapters.changed", title: Text("roam.chapters.changed")) }
     }
     private var playProvider: TicketWalletPlayProvider {
         TicketWalletPlayProvider(reader: session.ticketWalletReader, revision: session.sessionRevision,
@@ -138,7 +138,7 @@ import SwiftUI
             .navigationDestination(item: $target) { selection in
                 if model.mayRemainOpen(selection) {
                     TicketWalletDetailView(id: selection.registrationID, reader: tickets)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.chapters.changed") }
+                } else { RouteUnavailableState(identifier: "roam.chapters.changed", title: Text("roam.chapters.changed")) }
             }
             .accessibilityIdentifier("roam.chapters.list")
             .privacySensitive()
@@ -175,8 +175,10 @@ import SwiftUI
                     }
                 }
             }
-            if model.isLoading || (model.snapshot == nil && model.issue == nil) { ProgressView("ticketWallet.loading") }
-            } else { ProgressView("ticketWallet.loading") }
+            if model.snapshot == nil && model.issue == nil {
+                CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear)
+            } else if model.isLoading { ProgressView("ticketWallet.loading") }
+            } else { CYSkeleton(variant: .ticket, label: "ticketWallet.loading").listRowBackground(Color.clear) }
         }.cyGroupedSurface().navigationTitle("roam.chapters.title").navigationBarTitleDisplayMode(.inline)
             .onAppear { viewModel.appear(foreground: isForeground) }
             .onDisappear { viewModel.disappear(preservingSnapshot: target != nil) }

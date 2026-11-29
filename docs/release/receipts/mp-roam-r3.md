@@ -984,6 +984,23 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 - Inline progress kept on purpose: search-in-progress in `RoamMapHomeSheet.swift:530`, favourite / check-in working state in `RoamPOIActions.swift` (button state, not a page load).
 
+## Round 3 continue (86) — k60 batch 6 `→ roam` (#194, #201) + H1 "changed" dead ends (A half)
+
+- Base `origin/mp/r3-roam` (11074c404), `ui/combined-r7` already merged. Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. New `→ roam` rows in `mp/r3-k60-states:k60-states-r3.md` (e35082d6f, 08:15): #194, #201 and the H1 roam site list. Split per the 15:45 rule: A = #194, #201 and the first six H1 files (tasks, gap tasks, item detail, home tabs, coupon wallet; `RoamBrowserView:229` skipped: legacy browser, coordinator froze that file at 02:05); B = `RoamBadgeWallDestination`, `RoamCreatedStampView`, `RoamStampCameraView`, `NativeStampCaptureView`.
+- `RouteUnavailableState` gains the F11 `title:` parameter, copied byte-for-byte from `mp/r3-k60-states:App/MemberMissingLinkState.swift` so both merges are identical (combined does not have it yet).
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| #194 城市定向 提示 sheet → `App/NativeR2/CityOrientation/CityOrientationHintSheet.swift` | hint ladder loads in place | full-sheet `ProgressView("playx.loading")` (P42) | `CYSkeleton(variant: .detail, label: "playx.loading")`, top-aligned, same words | A · map sheet |
+| #201 已报名章节 → `App/RoamEnrolledChaptersView.swift` | `cy-skeleton` ticket rows; changed → back | `ProgressView` page loader (`:179`, `:181`); `roam.chapters.changed` ×3 bare `CYEmptyState` (no action) | first read `CYSkeleton(.ticket, label: "ticketWallet.loading")` + clear row background; refresh keeps the inline progress; changed ×3 → `RouteUnavailableState(identifier: "roam.chapters.changed", title:)` with 返回 / Back | B · Crafted |
+| H1 官方任务 → `App/RoamOfficialTasksView.swift:13,15,28,157`, `App/PlayerGapViews.swift:234` | 页面内容已变化 → back | `CYEmptyState("roam.tasks.changed")`, no action (dead end) | `RouteUnavailableState(identifier: "roam.tasks.changed", title:)` (返回 when pushed/presented) | C |
+| H1 点位详情 → `App/RoamItemDetailView.swift:117–150` (5 destinations) | same | `CYEmptyState("roamEvent.changed")` ×5 | `RouteUnavailableState`, existing ids kept (`roamEvent.stale`, `roamRouteTopic.stale`, `roamPlayerProfile.stale`, `roamFeaturedActivity.stale`, `roamFeaturedCouponWallet.stale`) | A · map home |
+| H1 漫游首页 sheet → `App/RoamHomeTabsView.swift:331,373` | same | `CYEmptyState` ×2 | `RouteUnavailableState` (`roam.home.sheet.stale`, `roamEvent.changed`) | A · map home |
+| H1 精选券包 → `App/SessionRoamCouponWalletView.swift:38` | same | `ContentUnavailableView("roamEvent.changed")`, no action | `RouteUnavailableState` (`roamFeaturedCouponWallet.stale`) | C |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- Existing keys only (`*.changed`, `action.back`). No test pins the replaced lines (`test_roam_featured_coupon_wallet` checks the key in the catalog, still present).
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
