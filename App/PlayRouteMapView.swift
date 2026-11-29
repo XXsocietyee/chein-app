@@ -92,8 +92,16 @@ struct RouteActionPageReadRequest {
                 }
             } else {
                 Section {
-                    Text("playRoute.unavailable").accessibilityIdentifier("playRoute.unavailable")
-                    if model.phase == .loading { CYLoadingStateView(rows: 2, label: "playx.loading") }
+                    // k60-states 314: while the first read runs only the loading rows show; a finished read with no
+                    // route is the failure state with its own retry (same read as the 刷新 pill below).
+                    if model.phase == .loading {
+                        CYLoadingStateView(rows: 2, label: "playx.loading")
+                    } else {
+                        CYStateLayout(kind: .failure, title: Text("playRoute.unavailable"),
+                                      primary: model.available ? (title: "playx.refresh", action: { retryRouteRead() }) : nil,
+                                      primaryIdentifier: "playRoute.unavailable.retry")
+                            .accessibilityIdentifier("playRoute.unavailable")
+                    }
                 }
             }
             if actionRead != nil {
@@ -110,14 +118,7 @@ struct RouteActionPageReadRequest {
                 }
             }
             Section {
-                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") {
-                    selected = nil
-                    Task {
-                        await model.load()
-                        appearActionRead()
-                        await readThisAction()
-                    }
-                }
+                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { retryRouteRead() }
                     .disabled(!model.available || model.phase == .loading || model.phase == .submitting)
                     .accessibilityIdentifier("playRoute.refresh").e1ActionRow()
                 CYPillButton("playRoute.back", style: .tertiary) { selected = nil; dismiss() }
@@ -161,6 +162,15 @@ struct RouteActionPageReadRequest {
         let transport = actionRead?.transport == nil ? "0" : "1"
         let approved = actionRead?.approval?.paths.contains("api/play/route-action") == true ? "1" : "0"
         return "\(actionRead?.sessionID ?? -1)|\(actionRead?.memberID ?? -1)|\(actionRead?.actionID ?? "")|\(base)|\(account)|\(tokenMark)|\(transport)|\(approved)"
+    }
+    /// The 刷新 pill and the failure state's retry: one route read, then this page's action read.
+    private func retryRouteRead() {
+        selected = nil
+        Task {
+            await model.load()
+            appearActionRead()
+            await readThisAction()
+        }
     }
     /// Appearance records the route page only. It does not read and does not write.
     private func appearActionRead() {
