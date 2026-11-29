@@ -1443,6 +1443,70 @@
           }
         }
       }
+    },
+    "clubOpsEvent.roster.waitlist.WAITING": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On the waitlist"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候补排队中"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.OFFERED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spot offered, awaiting payment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名额已发放，待支付"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.CLAIMED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Registration order created"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已生成报名订单"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.roster.waitlist.other": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waitlisted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "候补中"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -828,3 +828,14 @@ For other lanes:
 - `Tests/ContractChecks/test_category_roam_registration.py` fails to import when run from inside `Tests/ContractChecks` (`No module named 'Tests'`) and runs for minutes from the repo root; pre-existing, not touched.
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_myproject_state_navigation`, `test_myproject_page_ready` and the ProfileOrdersView contract tests OK.
+
+## Run 11-29 ~20:40 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (98 commits, clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`; contract-cleanup rows closed). Scan: player page-state `ProgressView()` with no words / failure drawn as a lone button (merchant location picker in `PlayerContentRound4Views` skipped, merchant out of scope). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 游玩 · 集合签到 · 我的签到码 sheet (`myCodeSheet` in `App/PlayAreaPopupCloseSurfaces.swift`, from the attendance popup) — code read, no sweep fixture (level C) | MP cy-sheet 我的签到码: 正在加载… / cy-error 加载失败 · 重试 | (P0) the QR `AsyncImage` placeholder was a silent spinner that also stayed forever when the image failed to load; a failed claim was a lone bordered 加载失败 · 轻点重试 button with no title | QR phases: loading = `ProgressView { 加载中… / Loading… }`, image failure and claim failure = one `ContentUnavailableView` 签到码加载失败 / "Couldn't load your check-in code" · 请检查网络后重试, with `CYStateActionButton(.secondary)` 重试 / Retry (disabled while busy; id `attendance.code.retry` kept) |
+| 漫游 · 印章交换结果 (`exchangeSection` in `App/NativeR2/FreeExplore/NativeStampCaptureView.swift`) stamp picture — code read (level C) | MP image load = 加载中 / failed image keeps the slip readable | (P0) the received-stamp `AsyncImage` showed a silent spinner while loading and forever if the image failed | loading = `ProgressView { 加载中… }` (`cy.state.loading`); failure = a secondary `seal` glyph in place, so the slip below still reads; a11y label kept |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_mp_nav_attendance_directions`, `test_mp_nav_phone_dial_link` OK.

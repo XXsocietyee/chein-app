@@ -848,6 +848,13 @@ Fetched; checked out `origin/mp/r3-activity` (6a918f667) and merged `origin/ui/c
 ### Session (11-29 run after a105ec939)
 Fetched; checked out `origin/mp/r3-activity` (a105ec939) and merged `origin/ui/combined-r7` (47f86a147, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` (f11786d0d, batch 17) has no `→ activity` row after #567 (done last run). B lane half done, nothing new to mark. Not done rows are blocked or documented keeps. Area re-scan, no code change: inline Chinese in `Text`/`Label`/`Button` only in `TeamMeetingHandshakeSectionView` (not mounted anywhere) and the child-age picker `"\(age) 岁"` (catalog key `%lld 岁` → "Age %lld", already translated); no-op buttons are all `.disabled` with a reason or a dialog cancel; the 报名 venue "—" is the MP's own `|| '—'` (`baoming.wxml:100`), kept; `TeamPoolHintSection.scoreText` "—" sits in `PlayHelpLadderPanel` (mp-journey area, noted below). A half done for this run.
 
+### Session (11-29 run after ddb79d3d0, k60-states #588)
+Fetched; checked out `origin/mp/r3-activity` (ddb79d3d0) and merged `origin/ui/combined-r7` (acc8cbab0). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (74131556b, batch 18): new hand-off **#588 → activity**, taken here.
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #588: team report sheet (MP `components/cy/team-report-sheet`) | `App/TeamReportReasonSheet.swift` | sections unchanged ✓ | `.unauthorized` used to show 登录已失效 with only 重试 (a retry that fails the same way). Now, when the root sign-in (or the 我的 tab fallback) exists, the state's primary is 登录 (`mp.common.signIn`, id `teamReport.signIn`): it closes the sheet and opens the root sign-in; 取消 stays secondary; same copy and `teamReport.fail` id. Without any sign-in host it keeps the old 重试 state. Unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -869,6 +876,7 @@ Fetched; checked out `origin/mp/r3-activity` (a105ec939) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Ninety-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** (receipt only)
 - Ninety-eighth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · review presentation + baoming + registration parity suites OK
 - Ninety-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

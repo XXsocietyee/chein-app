@@ -183,36 +183,36 @@ import XCTest
         "status.unknown",
     ]
     private let newCopy: [(String, String, String)] = [
-        ("recovery.journalUnavailable", "原请求记录暂不可用。请刷新重读；不会创建新的申诉或自动重发。", "The original request record is temporarily unavailable. Refresh to read it again; this will not create another appeal or resend automatically."),
-        ("recovery.explanation", "结果尚待原回执确认，不创建另一条申诉。", "The outcome still needs confirmation from the original receipt. No new appeal will be created."),
-        ("recovery.readOriginal", "回读原结果", "Check original result"),
-        ("recovery.reviewRetry", "核对后重试原请求", "Review before retrying original request"),
-        ("recovery.title", "原请求恢复", "Recover original request"),
+        ("recovery.journalUnavailable", "原请求记录暂不可用。请刷新重读；不会创建新的申诉或自动重发。", "Your appeal record isn't available right now. Refresh to try again; this won't create another appeal or send anything again."),
+        ("recovery.explanation", "结果尚待原回执确认，不创建另一条申诉。", "We're still confirming whether your request was received. No new appeal will be created."),
+        ("recovery.readOriginal", "回读原结果", "Check status"),
+        ("recovery.reviewRetry", "核对后重试原请求", "Review and try again"),
+        ("recovery.title", "原请求恢复", "Check your request"),
         ("review.confirm", "确认提交", "Confirm submission"),
         ("action.cancel", "取消", "Cancel"),
-        ("review.title", "确认原操作", "Confirm original action"),
+        ("review.title", "确认原操作", "Review before sending"),
         ("input.placeholder", "误判原因、补充说明或撤回原因", "Reason for appeal, additional statement, or reason for withdrawal"),
         ("input.explanation", "最多 500 个字符；补充说明不会另行上传媒体。", "Maximum 500 characters. Additional statements do not upload media."),
         ("action.submit", "我认为这是误判，申诉", "Appeal this moderation decision"),
         ("action.evidence", "追加一次说明", "Add one additional statement"),
         ("action.withdraw", "撤回申诉", "Withdraw appeal"),
         ("input.title", "说明", "Statement"),
-        ("refresh.action", "刷新原处置和申诉进度", "Refresh original action and appeal progress"),
-        ("session.unavailable", "当前会话或权限已失效，原待定请求仍保留。", "The current session or access is no longer valid. The original pending request is still saved."),
+        ("refresh.action", "刷新原处置和申诉进度", "Refresh decision and appeal progress"),
+        ("session.unavailable", "当前会话或权限已失效，原待定请求仍保留。", "Your session has expired or your access changed. Your unsent request is still saved."),
         ("entry.title", "频道处置申诉", "Channel moderation appeal"),
-        ("retry.confirmation", "请先查看原结果；仅在原请求未被收到时，才以相同内容重试。", "Check the original result first. Only retry with the same content if the original request wasn't received."),
-        ("retry.confirm", "核对并重试原请求", "Check and retry original request"),
-        ("progress.serverStatus", "服务端原状态", "Original status"),
+        ("retry.confirmation", "请先查看原结果；仅在原请求未被收到时，才以相同内容重试。", "Check the status first. Only try again, with the same content, if your request wasn't received."),
+        ("retry.confirm", "核对并重试原请求", "Check and try again"),
+        ("progress.serverStatus", "服务端原状态", "Status"),
         ("progress.actionID", "处置编号", "Action ID"),
-        ("progress.deadline", "原申诉截止", "Original appeal deadline"),
-        ("result.currentSeparate", "原请求执行结果已确认；当前申诉状态另行读取，不以历史回执开放新的追加或撤回。", "The original request outcome is confirmed. Current appeal status is read separately; a past receipt does not enable a new statement or withdrawal."),
+        ("progress.deadline", "原申诉截止", "Appeal deadline"),
+        ("result.currentSeparate", "原请求执行结果已确认；当前申诉状态另行读取，不以历史回执开放新的追加或撤回。", "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing."),
         ("progress.currentReadFailed", "暂未获取当前申诉进度，请刷新重试；不会重复提交申诉。", "We couldn't load your current appeal progress. Refresh to try again; your appeal won't be submitted twice."),
-        ("result.acceptedNotReversed", "提交回执只表示申诉已受理，不代表撤销原处置。", "A submission receipt only confirms that the appeal was accepted for processing. It does not mean the original action was reversed."),
-        ("progress.title", "原处置与申诉进度", "Original action and appeal progress"),
+        ("result.acceptedNotReversed", "提交回执只表示申诉已受理，不代表撤销原处置。", "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed."),
+        ("progress.title", "原处置与申诉进度", "Decision and appeal progress"),
         ("operation.submit", "提交误判申诉", "Submit an appeal"),
         ("operation.evidence", "追加说明", "Add a statement"),
-        ("operation.withdraw", "撤回原申诉", "Withdraw original appeal"),
-        ("operation.original", "原操作", "Original action"),
+        ("operation.withdraw", "撤回原申诉", "Withdraw appeal"),
+        ("operation.original", "原操作", "Your request"),
         ("status.unknown", "申诉状态暂不可确认", "Appeal status cannot currently be confirmed"),
     ]
     func testEveryAppealKeyIsPackagedForChineseAndEnglish() throws {
@@ -235,8 +235,8 @@ import XCTest
         let rows: [(NativeChannelAppealFlow.Operation?, String, String, String)] = [
             (.submit, "operation.submit", "提交误判申诉", "Submit an appeal"),
             (.evidence, "operation.evidence", "追加说明", "Add a statement"),
-            (.withdraw, "operation.withdraw", "撤回原申诉", "Withdraw original appeal"),
-            (nil, "operation.original", "原操作", "Original action")
+            (.withdraw, "operation.withdraw", "撤回原申诉", "Withdraw appeal"),
+            (nil, "operation.original", "原操作", "Your request")
         ]
         for (operation, key, chinese, english) in rows {
             XCTAssertEqual(NativeChannelAppealPresentation.operationTitleKey(operation), key)
@@ -251,8 +251,8 @@ import XCTest
         let rows = [
             ("PENDING", "申诉待处理", "Appeal pending"),
             ("REVIEWING", "申诉处理中", "Appeal under review"),
-            ("UPHELD", "维持原处置", "Original action upheld"),
-            ("REVERSED", "原处置已撤销", "Original action reversed"),
+            ("UPHELD", "维持原处置", "Decision upheld"),
+            ("REVERSED", "原处置已撤销", "Decision reversed"),
             ("WITHDRAWN", "申诉已撤回", "Appeal withdrawn")
         ]
         for (status, chinese, english) in rows {
@@ -271,7 +271,7 @@ import XCTest
         }
     }
     func testLanguageSwitchResolvesTheOriginalRequestLabelWithoutCaching() throws {
-        for (language, expected) in [("en", "Original request ID"), ("zh-Hans", "原请求编号"), ("en", "Original request ID")] {
+        for (language, expected) in [("en", "Request ID"), ("zh-Hans", "原请求编号"), ("en", "Request ID")] {
             XCTAssertEqual(try text("recovery.requestID", language), expected)
         }
     }
