@@ -848,11 +848,6 @@ Fetched; checked out `origin/mp/r3-activity` (6a918f667) and merged `origin/ui/c
 ### Session (11-29 run after a105ec939)
 Fetched; checked out `origin/mp/r3-activity` (a105ec939) and merged `origin/ui/combined-r7` (47f86a147, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` (f11786d0d, batch 17) has no `→ activity` row after #567 (done last run). B lane half done, nothing new to mark. Not done rows are blocked or documented keeps. Area re-scan, no code change: inline Chinese in `Text`/`Label`/`Button` only in `TeamMeetingHandshakeSectionView` (not mounted anywhere) and the child-age picker `"\(age) 岁"` (catalog key `%lld 岁` → "Age %lld", already translated); no-op buttons are all `.disabled` with a reason or a dialog cancel; the 报名 venue "—" is the MP's own `|| '—'` (`baoming.wxml:100`), kept; `TeamPoolHintSection.scoreText` "—" sits in `PlayHelpLadderPanel` (mp-journey area, noted below). A half done for this run.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 ### Session (11-29 run after ddb79d3d0, k60-states #588)
 Fetched; checked out `origin/mp/r3-activity` (ddb79d3d0) and merged `origin/ui/combined-r7` (acc8cbab0). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (74131556b, batch 18): new hand-off **#588 → activity**, taken here.
 
@@ -860,9 +855,6 @@ Fetched; checked out `origin/mp/r3-activity` (ddb79d3d0) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #588: team report sheet (MP `components/cy/team-report-sheet`) | `App/TeamReportReasonSheet.swift` | sections unchanged ✓ | `.unauthorized` used to show 登录已失效 with only 重试 (a retry that fails the same way). Now, when the root sign-in (or the 我的 tab fallback) exists, the state's primary is 登录 (`mp.common.signIn`, id `teamReport.signIn`): it closes the sheet and opens the root sign-in; 取消 stays secondary; same copy and `teamReport.fail` id. Without any sign-in host it keeps the old 重试 state. Unbuilt here |
 
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 ### Session (11-29 run after 22c31587b)
 Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/combined-r7` (5ff89a510, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (74131556b) has no `→ activity` row after #588 (done last run). Not done rows are blocked or documented keeps. So this run takes the model-side copy left from the 11-29 inline-copy re-scan (`BundleCancelCanceler`).
 
@@ -870,7 +862,13 @@ Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/c
 |---|---|---|---|
 | `subpackagePass` 套票取消 (cancel reservation) quote / refusal copy | `App/BundleCancelCanceler.swift`, `App/BundleCancelView.swift`, `Resources/BundleCommerce.xcstrings` | states idle → quoting → confirm → cancelling → cancelled / failed / awaiting server ✓ (unchanged) | The last 9 inline `W8Text.t(zh, en)` pairs behind the mounted cancel sheet (quote outcome lines 可免费取消 / 迟到取消 / 豁免, refusals 条件已变化 / 豁免已用完 / 请先登录 / 登录已过期, unknown outcome) are now `bundle.cancel.*` keys in the `BundleCommerce` catalog (en + zh-Hans, same meaning). en now matches the sheet's US spelling and voice ("Sign in to cancel this reservation." instead of "Please sign in before cancelling."), and "Free cancellation up to %lld hour(s)" has an en plural. Both the canceler and the view look up with `LocalizedStringResource(…, locale:)`: the canceler follows the in-app language (`AppLanguageRuntime.active`, as `W8Text` did), the view its environment locale, so the sheet never mixes languages when the in-app language differs from the system. `BNDCancelTransportTests` late-cancel assertion (迟到 / "late") still holds. Level C; unbuilt here |
 
->>>>>>> origin/ui/combined-r7
+### Session (11-29 run after 71016e9ba, bundle transfer dashes)
+Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/combined-r7` (15b76d486, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (d17064009, batch 19) has no `→ activity` row after #588 (done). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P0, bare dashes / raw codes a player reads) on the mounted 套票转赠 screen (`BundleCommerceMount.swift:804`).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `subpackagePass` 套票转赠 (send a bundle) | `App/BundleTransferSendView.swift` | preview → phone → channel → confirm → code / recovered / revoked / unknown / failed ✓ (unchanged) | Three bare dashes gone: (1) 转赠影响 printed a lone "—" when the server listed no impact lines (and "—" for each dotted-key line); the section is now left out when nothing readable remains. (2) The 口令 slot showed a big "—" when the code isn't in memory; it now shows the catalog line `transfer.code.unavailable` (本机未看到口令…/"The code isn't available on this device…"), same id `bundleTransfer.code`. (3) The failed state's footer printed the raw server code (or "—"); it now shows server text only when it's readable (blank, dotted keys and SCREAMING_CASE codes dropped), so 操作未完成 stands alone. Unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -892,14 +890,8 @@ Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
+- 11-29 run after 71016e9ba (bundle transfer): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
->>>>>>> origin/ui/combined-r7
-=======
-- Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
->>>>>>> origin/ui/combined-r7
 - Ninety-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** (receipt only)
 - Ninety-eighth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · review presentation + baoming + registration parity suites OK
 - Ninety-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

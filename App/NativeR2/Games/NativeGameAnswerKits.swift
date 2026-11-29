@@ -57,7 +57,7 @@ extension PlayKitScreen {
                     ForEach(Array(projection.options.enumerated()), id: \.element.id) { index, option in
                         let marker = PlayKitImageOption.letter(at: index)
                         nativeChoiceRow(id: option.id, label: PlayKitImageOption.stripDuplicateKey(option.label, key: marker),
-                                        marker: marker, multi: multi, tag: nativeQATag(option.id))
+                                        marker: marker, multi: multi, tags: nativeQATags(option.id))
                     }
                 } footer: {
                     if multi { Text("playkit.qa.multiHint") }
@@ -104,16 +104,18 @@ extension PlayKitScreen {
         kind == .qa && (raw["mode"].text ?? "").uppercased() == "SHOT" && nativeQAShotLead == projection.title
     }
 
-    /// MP option tags after the question is finished: 正确答案 (server-revealed `answerId(s)`) and 你的选择
-    /// (`lastOptionId(s)`); none while judging is off or nothing was revealed.
-    func nativeQATag(_ id: String) -> LocalizedStringKey? {
-        guard projection.complete else { return nil }
+    /// MP option tags after the question is finished (`playkit-qa/index.js:182-193`, wxml `:72-73`, `:91-92`):
+    /// 你的选择 (`lastOptionId(s)`) and 正确答案 (server-revealed `answerId(s)`, none while judging is off), each on
+    /// its own, so a right pick carries both. Empty before the question is finished.
+    func nativeQATags(_ id: String) -> [LocalizedStringKey] {
+        guard projection.complete, !id.isEmpty else { return [] }
+        var tags: [LocalizedStringKey] = []
+        let chosen = (raw["lastOptionIds"].array ?? []).compactMap(\.text) + [raw["lastOptionId"].text ?? ""]
+        if chosen.contains(id) { tags.append("playkit.qa.tag.chosen") }
         let revealed = raw["judge"].bool != false
         let answers = (raw["answerIds"].array ?? []).compactMap(\.text) + [raw["answerId"].text ?? ""]
-        if revealed, answers.contains(id) { return "playkit.qa.tag.answer" }
-        let chosen = (raw["lastOptionIds"].array ?? []).compactMap(\.text) + [raw["lastOptionId"].text ?? ""]
-        if chosen.contains(id) { return "playkit.qa.tag.chosen" }
-        return nil
+        if revealed, answers.contains(id) { tags.append("playkit.qa.tag.answer") }
+        return tags
     }
 
     var nativeQASubmit: NativeGameSubmit? {
@@ -138,14 +140,16 @@ extension PlayKitScreen {
 
     /// A Settings-style selectable row: label on the left, checkmark on the right.
     func nativeChoiceRow(id: String, label: String, marker: String? = nil, multi: Bool = false,
-                         tag: LocalizedStringKey? = nil) -> some View {
+                         tags: [LocalizedStringKey] = []) -> some View {
         let on = selected.contains(id)
         return Button { nativeToggle(id, multi: multi) } label: {
             HStack(spacing: 12) {
                 if let marker { Text(verbatim: marker).foregroundStyle(.secondary).monospaced() }
                 Text(verbatim: label).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
-                if let tag { Text(tag).font(.footnote).foregroundStyle(.secondary) }
+                ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
+                    Text(tag).font(.footnote).foregroundStyle(.secondary)
+                }
                 if on { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) }
             }
             .contentShape(Rectangle())
@@ -158,6 +162,7 @@ extension PlayKitScreen {
     /// UG-02 picture option as a system button; the selected one is prominent.
     @ViewBuilder func nativePictureOption(_ option: PlayKitImageOption, multi: Bool) -> some View {
         let on = selected.contains(option.id)
+        let tags = nativeQATags(option.id)
         let button = Button { nativeToggle(option.id, multi: multi) } label: {
             VStack(spacing: 6) {
                 PlayKitArtwork(source: option.image, approvedHosts: approvedArtworkHosts, alt: option.spokenDescription)
@@ -168,15 +173,38 @@ extension PlayKitScreen {
                     Image(systemName: on ? "checkmark.circle.fill" : "circle")
                 }
                 .font(.subheadline)
+                nativePictureTags(tags)
             }
             .frame(maxWidth: .infinity)
         }
         .disabled(!enabled)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("playkit.qa.pictureOption \(option.key) \(option.spokenDescription)"))
+        .accessibilityValue(nativeTagsSpoken(tags))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.qa.picture." + option.id)
         if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+    }
+
+    /// MP `qa__pic-tag` under a finished picture card: 你的选择 / 正确答案 as small footnote words.
+    @ViewBuilder func nativePictureTags(_ tags: [LocalizedStringKey]) -> some View {
+        if !tags.isEmpty {
+            HStack(spacing: 6) {
+                ForEach(Array(tags.enumerated()), id: \.offset) { _, tag in
+                    Text(tag).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("playkit.qa.picture.tags")
+        }
+    }
+
+    /// The tags spoken as the card's value (the card hides its children from VoiceOver).
+    func nativeTagsSpoken(_ tags: [LocalizedStringKey]) -> Text {
+        var spoken = Text(verbatim: "")
+        for (index, tag) in tags.enumerated() {
+            spoken = index == 0 ? Text(tag) : spoken + Text(verbatim: ", ") + Text(tag)
+        }
+        return spoken
     }
 
     // MARK: predict

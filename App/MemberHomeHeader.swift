@@ -79,10 +79,13 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("member.card.level")
-                    Label { city } icon: { Image(systemName: "location").accessibilityHidden(true) }
-                        .accessibilityIdentifier("member.card.city")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    // MP profile index.wxml:74: the city row shows only when cityName is set (never "—").
+                    if let cityName {
+                        Label { Text(verbatim: cityName) } icon: { Image(systemName: "location").accessibilityHidden(true) }
+                            .accessibilityIdentifier("member.card.city")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 Spacer(minLength: 0)
                 // 23:20 sweep: the ··· menu sits on the identity row (card top-trailing), so [开始探索][票夹]
@@ -281,9 +284,9 @@ import SwiftUI
         let nickname = contractHome?.nickname ?? (AccountPublishContractLane.isInstalled ? "" : (snapshot?.nickname ?? account.nickname))
         if nickname.isEmpty { Text("member.card.defaultName", tableName: "MemberProfile") } else { Text(verbatim: nickname) }
     }
-    @ViewBuilder private var city: some View {
-        if let value = snapshot?.city, !value.isEmpty { Text(verbatim: value) }
-        else { Text(verbatim: "—").accessibilityLabel(Text("curA11y.unknown", tableName: "CurA11y")) }
+    private var cityName: String? {
+        let value = (snapshot?.city ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return value.isEmpty || value == "—" ? nil : value
     }
     /// Remote avatar comes only from the already-loaded user-info `avatar` URL (https only);
     /// anything else, or a load failure, keeps the lettermark.
