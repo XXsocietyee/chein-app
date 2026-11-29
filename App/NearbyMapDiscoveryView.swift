@@ -232,10 +232,6 @@ struct NearbyMapDiscoveryStatusView: View {
             }
         }.accessibilityIdentifier("nearby.discovery.readStatus")
     }
-    @ViewBuilder private func loadingLabel(events: Bool) -> some View {
-        if events { Text("nearby.map.eventsLoading", tableName: "NearbyMapDiscovery") }
-        else { Text("nearby.map.poisLoading", tableName: "NearbyMapDiscovery") }
-    }
     @ViewBuilder private func failedLine(events: Bool) -> some View {
         if events { Text("nearby.map.eventsFailed", tableName: "NearbyMapDiscovery") }
         else { Text("nearby.map.poisFailed", tableName: "NearbyMapDiscovery") }
@@ -243,9 +239,13 @@ struct NearbyMapDiscoveryStatusView: View {
     @ViewBuilder private func status(_ phase: NearbyMapDiscoveryModel.Phase, issue: RoamScreenIssue?, events: Bool) -> some View {
         switch phase {
         case .loading:
-            // mp-states r3: one labelled system ProgressView (no grey placeholder bar); words shown and spoken once.
-            ProgressView { loadingLabel(events: events) }
-                .frame(maxWidth: .infinity)
+            // k60-states #14 (P42): the layer's rows load as the shared row skeleton; its MP words are the spoken label.
+            // When places and events both load, only the places skeleton draws so one placeholder stands for the list.
+            if !events {
+                CYSkeleton(variant: .row, label: "nearby.map.poisLoading")
+            } else if model.placesPhase != .loading {
+                CYSkeleton(variant: .row, label: "nearby.map.eventsLoading")
+            }
         case .failed:
             // mp-states r3 (MP subpackageRoam/nearby/index.wxml:62 cy-error 附近信息获取失败 · 重试): one titled state with
             // 重试 inside when the read can be retried; the per-layer sentence only when there is no issue to show.
