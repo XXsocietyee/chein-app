@@ -1322,8 +1322,8 @@ enum WalletCurrencySymbol {
         }
     }
 
-    /// ds-consistency r3: one money label app-wide, the shared `LocaleDisplay.money` rule — `¥` in Chinese,
-    /// `CN¥` in other languages (Me balance, orders, coop and topic prices already read `CN¥12.00` in English).
+    /// ds-consistency r3: one money label app-wide, the shared `LocaleDisplay.money` rule — the narrow `¥`
+    /// in every language (US r2), the same glyph as Me balance, orders, passes and registration.
     static func symbol(_ currency: String?, locale: Locale) -> String? {
         guard let base = symbol(currency) else { return nil }
         guard base == symbol("CNY"), !LocaleDisplay.isChinese(locale) else { return base }
