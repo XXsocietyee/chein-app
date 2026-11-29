@@ -13167,7 +13167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acknowledge receipt"
+            "value": "Done"
           }
         },
         "zh-Hans": {
@@ -13183,7 +13183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request completed"
+            "value": "Answer accepted"
           }
         },
         "zh-Hans": {
@@ -13199,7 +13199,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is preserved. Receipt access for its original run is required."
+            "value": "Your answer is saved. We can’t check it for this round yet."
           }
         },
         "zh-Hans": {
@@ -13215,7 +13215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request was declined"
+            "value": "Answer not accepted"
           }
         },
         "zh-Hans": {
@@ -13231,7 +13231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original receipt"
+            "value": "Checking your last answer…"
           }
         },
         "zh-Hans": {
@@ -13247,7 +13247,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original receipt"
+            "value": "Check answer"
           }
         },
         "zh-Hans": {
@@ -13263,7 +13263,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original receipt acknowledged"
+            "value": "Answer checked"
           }
         },
         "zh-Hans": {
@@ -13279,7 +13279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Secure storage is unavailable. The original request will not be replaced."
+            "value": "Your answer can’t be checked on this device right now. It won’t be sent again."
           }
         },
         "zh-Hans": {
@@ -13295,7 +13295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original answer recovery"
+            "value": "Your last answer"
           }
         },
         "zh-Hans": {
@@ -13311,7 +13311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request recovery is unavailable"
+            "value": "Answer check isn’t available right now"
           }
         },
         "zh-Hans": {
@@ -13327,7 +13327,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original outcome is still unknown. Check its receipt without resubmitting."
+            "value": "We couldn’t confirm your answer yet. Check again; it won’t be sent twice."
           }
         },
         "zh-Hans": {
@@ -15648,7 +15648,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check application status"
           }
         },
         "zh-Hans": {
@@ -16894,7 +16894,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action unavailable or evidence changed. Refresh and review again."
+            "value": "This isn’t available, or the post changed. Refresh and try again."
           }
         },
         "zh-Hans": {
@@ -17115,7 +17115,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create comment"
+            "value": "Post comment"
           }
         },
         "zh-Hans": {
@@ -17301,7 +17301,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the exact target before deleting."
+            "value": "Make sure this is the one you want to delete."
           }
         },
         "zh-Hans": {
@@ -17384,7 +17384,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joined club feed"
+            "value": "Your clubs’ posts"
           }
         },
         "zh-Hans": {
@@ -17605,7 +17605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous submission is still unconfirmed"
+            "value": "We’re still confirming your last post"
           }
         },
         "zh-Hans": {
@@ -17774,7 +17774,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check submission result"
+            "value": "Check if it posted"
           }
         },
         "zh-Hans": {
@@ -17978,7 +17978,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This switches the current like state. Do not retry if the result is unknown."
+            "value": "This likes or unlikes the post. If we can’t confirm it, refresh before tapping again."
           }
         },
         "zh-Hans": {
@@ -17995,7 +17995,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unknown. This target is locked; do not retry."
+            "value": "We couldn’t confirm this. It won’t be sent again; refresh to check."
           }
         },
         "zh-Hans": {
@@ -31873,7 +31873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Receipt confirms payout"
+            "value": "Refund paid out"
           }
         },
         "zh-Hans": {
@@ -32529,7 +32529,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation, cash payout and points return are separate outcomes. Eligibility and refunds follow the policy frozen at purchase."
+            "value": "Cancelling, the cash refund and points returned are tracked separately. Refunds follow the policy shown when you bought."
           }
         },
         "zh-Hans": {
@@ -36227,7 +36227,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm clear"
+            "value": "Clear message"
           }
         },
         "zh-Hans": {
@@ -36275,7 +36275,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm save"
+            "value": "Save"
           }
         },
         "zh-Hans": {
@@ -36291,7 +36291,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The text will be checked and saved by the service; the server read-back is authoritative."
+            "value": "New members will see this message when they join. It’s checked before it’s saved."
           }
         },
         "zh-Hans": {
@@ -37201,7 +37201,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupon marketing"
+            "value": "Coupons"
           }
         },
         "zh-Hans": {
@@ -37218,7 +37218,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coupons and vouchers this merchant sends you."
+            "value": "Coupons and vouchers this shop sends you."
           }
         },
         "zh-Hans": {
@@ -37234,7 +37234,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "In-app marketing"
+            "value": "In-app messages"
           }
         },
         "zh-Hans": {
@@ -37560,7 +37560,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Changes apply once each merchant and channel is confirmed."
+            "value": "Changes take effect once we confirm the shop and channel."
           }
         },
         "zh-Hans": {
@@ -37576,7 +37576,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Merchant"
+            "value": "Shop"
           }
         },
         "zh-Hans": {
@@ -76420,7 +76420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind this inviter"
+            "value": "Add this inviter"
           }
         },
         "zh-Hans": {
@@ -76452,7 +76452,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An inviter can only be bound once. Check the code before confirming."
+            "value": "You can add an inviter only once. Check the code before confirming."
           }
         },
         "zh-Hans": {
@@ -76484,7 +76484,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not bind. The code may not exist, or you may already have an inviter. Binding is one-time; retrying will not change this."
+            "value": "Couldn’t add the inviter. The code may not exist, or you may already have one. An inviter can be added only once, so retrying won’t help."
           }
         },
         "zh-Hans": {
@@ -76500,7 +76500,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review binding"
+            "value": "Review inviter"
           }
         },
         "zh-Hans": {
@@ -76516,7 +76516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind inviter"
+            "value": "Add inviter"
           }
         },
         "zh-Hans": {
@@ -76532,7 +76532,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is uncertain. Do not submit again; this attempt is locked to your account."
+            "value": "The result isn’t confirmed yet. Don’t submit again; this request is tied to your account."
           }
         },
         "zh-Hans": {
@@ -173590,7 +173590,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result isn’t confirmed. Tap again to check the original request."
+            "value": "We couldn’t confirm this went through. Tap again to check."
           }
         },
         "zh-Hans": {
@@ -230870,7 +230870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -279272,7 +279272,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unconfirmed. The original request is saved. Check its status or retry exactly that request; a new request will not be invented."
+            "value": "We couldn’t confirm your review was sent. It’s saved here: check its status or send the same review again."
           }
         },
         "zh-Hans": {
@@ -298808,7 +298808,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only the owner and co-owner can govern members"
+            "value": "Only the owner and co-owners can manage members"
           }
         },
         "zh-Hans": {
@@ -298961,7 +298961,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This identity can't view account information"
+            "value": "Your account details can’t be shown right now"
           }
         },
         "zh-Hans": {
@@ -298978,7 +298978,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to refresh and confirm this account's permission"
+            "value": "Tap to refresh"
           }
         },
         "zh-Hans": {
@@ -299012,7 +299012,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind a phone number before requesting a verification code"
+            "value": "Add a phone number before requesting a verification code"
           }
         },
         "zh-Hans": {
@@ -299029,7 +299029,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Look up the original request"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -299046,7 +299046,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry with the original input"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -299063,7 +299063,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the request that hasn't run"
+            "value": "Cancel this action"
           }
         },
         "zh-Hans": {
@@ -299080,7 +299080,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping applies only to the original request that hasn't run. Work already submitted is not undone."
+            "value": "Canceling only stops an action that hasn’t gone through. Anything already done stays done."
           }
         },
         "zh-Hans": {
@@ -300301,7 +300301,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to manage marketing messages"
+            "value": "Sign in to manage shop messages"
           }
         },
         "zh-Hans": {
@@ -335660,7 +335660,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID %@ is kept. Check the original receipt first, or retry safely."
+            "value": "Request ID %@. Check the result first, or try again safely."
           }
         },
         "zh-Hans": {
@@ -335728,7 +335728,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original receipt"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
@@ -365151,7 +365151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result of the original request isn't confirmed yet. Your input is kept; check the result or retry the original request."
+            "value": "We couldn’t confirm this action went through. Your input is saved: check the result or try again."
           }
         },
         "zh-Hans": {
@@ -373483,7 +373483,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read this route"
+            "value": "You can’t view this route"
           }
         },
         "zh-Hans": {
@@ -373500,7 +373500,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The route did not open"
+            "value": "Couldn’t open the route"
           }
         },
         "zh-Hans": {
@@ -373551,7 +373551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read activities"
+            "value": "You can’t view these activities"
           }
         },
         "zh-Hans": {
@@ -373585,7 +373585,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No permission to read cleared activities"
+            "value": "You can’t view your cleared activities"
           }
         },
         "zh-Hans": {
@@ -373755,7 +373755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Done %@ · cleared"
+            "value": "%@ stops · Cleared"
           }
         },
         "zh-Hans": {
@@ -373840,7 +373840,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You're offline"
+            "value": "You’re offline"
           }
         },
         "zh-Hans": {
@@ -374078,7 +374078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting"
+            "value": "Posting…"
           }
         },
         "zh-Hans": {
@@ -374129,7 +374129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm publish"
+            "value": "Confirm post"
           }
         },
         "zh-Hans": {
@@ -374197,7 +374197,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Square publishing is not open for this account"
+            "value": "Posting to Square isn’t available for this account"
           }
         },
         "zh-Hans": {
@@ -374214,7 +374214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No publish channel is available"
+            "value": "Posting isn’t available right now."
           }
         },
         "zh-Hans": {
@@ -374248,7 +374248,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos are not sent with the post in this version"
+            "value": "Photos can’t be added to posts yet."
           }
         },
         "zh-Hans": {
@@ -374282,7 +374282,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A place cannot be submitted in this version"
+            "value": "Places can’t be added to posts yet."
           }
         },
         "zh-Hans": {
@@ -374333,7 +374333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The club page picks the play record"
+            "value": "Choose the play record on the club page."
           }
         },
         "zh-Hans": {
@@ -374401,7 +374401,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No route preview was made. Only the name is kept, and this version still cannot save the activity on the post."
+            "value": "Couldn’t make a route preview. Only the activity name is kept, and activities can’t be attached to posts yet."
           }
         },
         "zh-Hans": {
@@ -374469,7 +374469,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club posts use the club confirm screen"
+            "value": "Club posts are confirmed on the club page."
           }
         },
         "zh-Hans": {
@@ -374486,7 +374486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This version cannot attach an activity. Clear it, then publish the text."
+            "value": "Activities can’t be attached to posts yet. Remove it to post your text."
           }
         },
         "zh-Hans": {
@@ -374554,7 +374554,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This draft cannot be opened"
+            "value": "This draft can’t be opened"
           }
         },
         "zh-Hans": {
@@ -374692,6 +374692,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "核对后仍未知。请求号 %@"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.hostTip.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Host tips"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主持小费"
+          }
+        }
+      }
+    },
+    "clubOpsEvent.hostTip.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不可开通"
           }
         }
       }

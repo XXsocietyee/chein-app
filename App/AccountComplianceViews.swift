@@ -588,7 +588,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
                     .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.sendSMS")
                 if model.state.error == DeregistrationBoundPhone.missingMessage {
-                    Text(verbatim: DeregistrationBoundPhone.missingMessage).font(.subheadline).foregroundStyle(CYColor.dangerText)
+                    Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")
                 } else if let notice = model.state.smsNotice, model.state.smsSent {
                     Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
