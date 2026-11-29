@@ -7,7 +7,7 @@ import SwiftUI
         List {
             if model.coordinator == nil {
                 ContentUnavailableView(nativeWebhookLocalized("d7.webhook.unavailable"), systemImage: "point.3.connected.trianglepath.dotted")
-                    .accessibilityIdentifier("webhook.source.unavailable")
+                    .accessibilityIdentifier("webhook.source.unavailable").listRowBackground(Color.clear)
             } else {
                 Section {
                     Picker(nativeWebhookLocalized("d7.webhook.family"), selection: Binding(get: { model.coordinator?.family ?? .subscription }, set: { family in
@@ -61,7 +61,7 @@ import SwiftUI
                         Label(nativeWebhookLocalized("d7.webhook.list.loadFailed"), systemImage: "exclamationmark.circle")
                     } description: {
                         Text(nativeWebhookLocalized("d7.webhook.list.loadFailed.message"))
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 Section {
                     Button(nativeWebhookLocalized("d7.webhook.reload")) { Task { await model.coordinator?.load() } }
@@ -151,7 +151,7 @@ import SwiftUI
                     Label(nativeWebhookLocalized("d7.webhook.detail.loadFailed"), systemImage: "exclamationmark.circle")
                 } description: {
                     Text(nativeWebhookLocalized("d7.webhook.goBack"))
-                }
+                }.listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()

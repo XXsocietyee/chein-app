@@ -78,7 +78,7 @@ import SwiftUI
                 if directory.state == .ready {
                     if directory.visibleEntries.isEmpty && !directory.hasUnreadableRecords {
                         ContentUnavailableView { Label { Text("directory.empty", tableName: "NativeChannelReport") } icon: { Image(systemName: "flag") } }
-                            .accessibilityIdentifier("channel.reportRecovery.empty")
+                            .accessibilityIdentifier("channel.reportRecovery.empty").listRowBackground(Color.clear)
                     }
                     if !directory.visibleEntries.isEmpty {
                         Section {
@@ -159,7 +159,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }
+                ContentUnavailableView { Label { Text("directory.unavailable", tableName: "NativeChannelReport") } icon: { Image(systemName: "lock.shield") } }.listRowBackground(Color.clear)
             }
         }
         .formStyle(.grouped)

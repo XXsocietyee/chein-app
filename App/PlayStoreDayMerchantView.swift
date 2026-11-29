@@ -376,7 +376,10 @@ import SwiftUI
         let action = PlayStoreDayPrimaryAction.resolve(node, receipt: model.receipt, arriveRetry: model.arriveRetry)
         // pages/play/merchant: after 我已到店, redeemBlockedText is aria-role=status
         // (.mp-cta__main.is-dead). It replaces 出示核销码 and is not a control.
-        if let notice = node.redeemBlockedNotice, action == .photo || action == .scan || action == .verify {
+        if action != .confirmPending, node.supplyAdjusting, !node.done {
+            // P1-9: supply left / being replaced → a dead status, no arrive or verify control (MP 门店调整中).
+            perkBlockedStatus(L("playStoreDay.cta.supplyAdjusting"))
+        } else if let notice = node.redeemBlockedNotice, action == .photo || action == .scan || action == .verify {
             perkBlockedStatus(notice)
         } else {
             switch action {

@@ -461,16 +461,16 @@ struct PassLibraryView: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("passLibrary.retry")
                 }.controlSize(.large)
-                .accessibilityIdentifier("passLibrary.error")
+                .accessibilityIdentifier("passLibrary.error").listRowBackground(Color.clear)
             case .merchant:
                 ContentUnavailableView("mp.member.merchant", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.merchant")
+                    .accessibilityIdentifier("passLibrary.merchant").listRowBackground(Color.clear)
             case .off:
                 ContentUnavailableView("mp.member.off", systemImage: "key")
-                    .accessibilityIdentifier("passLibrary.off")
+                    .accessibilityIdentifier("passLibrary.off").listRowBackground(Color.clear)
             case .ready(let cards) where cards.isEmpty:
                 ContentUnavailableView("mp.library.empty", systemImage: "tray")
-                    .accessibilityIdentifier("passLibrary.empty")
+                    .accessibilityIdentifier("passLibrary.empty").listRowBackground(Color.clear)
             case .ready(let cards):
                 Section {
                     ForEach(cards) { card in

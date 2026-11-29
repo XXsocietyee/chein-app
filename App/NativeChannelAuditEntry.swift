@@ -50,7 +50,7 @@ import SwiftUI
                     }
                     if flow.state == .ready,
                        (flow.source == .lifecycle ? flow.operations.isEmpty : flow.rows.isEmpty) {
-                        ContentUnavailableView { Label("d7.channelAudit.empty", systemImage: "doc.text.magnifyingglass") }
+                        ContentUnavailableView { Label("d7.channelAudit.empty", systemImage: "doc.text.magnifyingglass") }.listRowBackground(Color.clear)
                     }
                     if flow.state == .loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
                     if flow.state == .unavailable {
@@ -58,7 +58,7 @@ import SwiftUI
                             Label("d7.channelAudit.loadFailed", systemImage: "exclamationmark.triangle")
                         } actions: {
                             Button("d7.channelAudit.tryAgain") { Task { await flow.refresh() } }
-                        }.controlSize(.large)
+                        }.controlSize(.large).listRowBackground(Color.clear)
                     }
                     if flow.canLoadMore, flow.state != .unavailable { CYLoadMoreRow("d7.channelAudit.loadMore") { Task { await flow.more() } } }
                 }

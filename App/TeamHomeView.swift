@@ -36,7 +36,7 @@ extension EnvironmentValues {
             else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
                 ContentUnavailableView {
                     Label { Text("team.empty").accessibilityIdentifier("team.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.empty.detail") }
+                } description: { Text("team.empty.detail") }.listRowBackground(Color.clear)
             }
             if !model.coordinator.currentTeams.isEmpty {
                 Section {
@@ -146,7 +146,7 @@ private struct TeamHomeRow: View {
                                                       legacyTeamID: legacyTeamID) == .empty {
                 ContentUnavailableView {
                     Label { Text("team.join.empty").accessibilityIdentifier("team.join.empty") } icon: { Image(systemName: "person.3") }
-                } description: { Text("team.join.emptyDetail") }
+                } description: { Text("team.join.emptyDetail") }.listRowBackground(Color.clear)
             }
             if let banner = TeamPagePresentation.staleBanner(kind: pageKind, messageKey: model.coordinator.messageKey, hasDetail: model.coordinator.detail != nil) {
                 TeamStaleBanner(title: banner.title, detail: banner.detail)
