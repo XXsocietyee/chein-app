@@ -63,7 +63,7 @@ struct MessagingHomeView: View {
                         coopInviteStrip().environment(\.imCoopInviteDirection, .sent)
                     } else {
                         ContentUnavailableView("im.list.box.outboxEmpty", systemImage: "tray")
-                            .accessibilityIdentifier("messaging.list.outboxEmpty")
+                            .accessibilityIdentifier("messaging.list.outboxEmpty").listRowBackground(Color.clear)
                     }
                 }
                 .listStyle(.insetGrouped)

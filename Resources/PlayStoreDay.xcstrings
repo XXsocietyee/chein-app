@@ -369,6 +369,23 @@
         }
       }
     },
+    "playStoreDay.cta.supplyAdjusting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Store being updated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "门店调整中"
+          }
+        }
+      }
+    },
     "playStoreDay.cta.verify": {
       "localizations": {
         "en": {

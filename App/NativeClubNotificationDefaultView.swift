@@ -104,7 +104,7 @@ import SwiftUI
                     Label(copy("共同默认当前不可用", "Shared default unavailable"), systemImage: "bell.slash")
                 } description: {
                     Text(verbatim: copy("需要原俱乐部管理权限及独立通知操作授权；本页不会授予权限。", "Requires club management permission and notification operation grant; this page does not grant permissions."))
-                }
+                }.listRowBackground(Color.clear)
             } else {
                 HStack {
                     Spacer()

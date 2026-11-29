@@ -100,6 +100,8 @@ struct ParticipationIssueView: View {
     let retry: () -> Void
     /// K50 mycanyuinfo: MP `missing-param` 链接已失效 · 返回. Nil keeps 重试 (a root with nothing to go back to).
     var back: (() -> Void)? = nil
+    /// mp-states r3: an expired session offers 登录 (MP cy-access-gate login), never a 重试 that cannot succeed.
+    var signIn: (() -> Void)? = nil
     var body: some View {
         let kind: CYStateKind = {
             switch issue.kind {
@@ -108,8 +110,6 @@ struct ParticipationIssueView: View {
             case .failed: return .failure
             }
         }()
-        var primary: (title: LocalizedStringKey, action: () -> Void) = (title: "action.retry", action: retry)
-        if issue.kind == .gone, let back { primary = (title: "playerJourney.parity.detail.goneBack", action: back) }
         let detail: Text? = issue.kind == .failed
             ? (issue.serverMessage.map { Text(verbatim: $0) } ?? Text(LocalizedStringKey(issue.fallbackKey)))
             : (issue.kind == .notConfigured ? Text(LocalizedStringKey(issue.fallbackKey)) : nil)
@@ -117,8 +117,22 @@ struct ParticipationIssueView: View {
             kind: kind,
             title: Text(LocalizedStringKey(issue.titleKey)),
             detail: detail,
-            primary: primary
+            primary: primaryAction,
+            primaryStyle: issue.kind == .signIn ? .primary : .secondary
         )
         .accessibilityIdentifier("playerJourney.issue")
+    }
+    /// 重试 for a failed read; 登录 for an expired session (when a sign-in exists); nothing when the reader is not set up.
+    private var primaryAction: (title: LocalizedStringKey, action: () -> Void)? {
+        switch issue.kind {
+        case .failed: return (title: "action.retry", action: retry)
+        case .signIn:
+            guard let signIn else { return nil }
+            return (title: "auth.signIn", action: signIn)
+        case .gone:
+            guard let back else { return (title: "action.retry", action: retry) }
+            return (title: "playerJourney.parity.detail.goneBack", action: back)
+        case .notConfigured: return nil
+        }
     }
 }

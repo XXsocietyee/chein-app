@@ -56,7 +56,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label("publisherPricing.missingTopic", systemImage: "link")
                 } description: { Text("publisherPricing.missingTopicDetail") }
-                    .accessibilityIdentifier("publisher.pricing.empty")
+                    .accessibilityIdentifier("publisher.pricing.empty").listRowBackground(Color.clear)
             case .error(let failure):
                 ContentUnavailableView {
                     Label(LocalizedStringKey(failure == .incomplete ? "publisherPricing.incomplete" : "publisherPricing.loadFailed"), systemImage: "exclamationmark.triangle")
@@ -66,7 +66,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .controlSize(.large)
                         .accessibilityIdentifier("publisher.pricing.retry")
-                }
+                }.listRowBackground(Color.clear)
             case .ready(let ready) where ready.refreshFailed:
                 // MP cy-inline-error 最新定价暂未取回 with its 重试 action (pages/topic/pricing/index.wxml:13).
                 HStack {

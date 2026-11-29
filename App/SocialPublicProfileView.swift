@@ -90,7 +90,7 @@ import SwiftUI
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("social.incompleteLink.backHome")
                 }.controlSize(.large)
-                .accessibilityIdentifier("social.incompleteLink")
+                .accessibilityIdentifier("social.incompleteLink").listRowBackground(Color.clear)
             }
             else {
                 SocialReadScreen(reader: reader, requestKey: profileReadRequestKey, failureTitle: "profile.public.loadFailed", load: {

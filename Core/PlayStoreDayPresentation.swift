@@ -35,6 +35,16 @@ public struct PlayStoreDayNode: Equatable, Identifiable {
     /// `node.perk` on pages/play/merchant. Nil when the object is missing or every field is empty.
     public let perk: PlayStoreDayPerk?
 
+    /// P1-9 (`pages/play/merchant` `node.supplyState`): the store's supply has left or is being replaced. The page
+    /// then offers neither 我已到店 nor 出示核销码 and only says 门店调整中. MP reads it as truthy.
+    public var supplyAdjusting: Bool {
+        guard let value = raw["supplyState"] else { return false }
+        if let text = value.text { return !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        if let flag = value.bool { return flag }
+        if let number = value.double { return number != 0 }
+        return value.object != nil
+    }
+
     public init?(row: PlayWireValue) {
         guard let object = row.object else { return nil }
         self.init(raw: object)

@@ -26,7 +26,7 @@ import SwiftUI
                 ContentUnavailableView {
                     Label { text("blacklist.closed") } icon: { Image(systemName: "lock") }
                 }
-                .accessibilityIdentifier("blacklist.closed")
+                .accessibilityIdentifier("blacklist.closed").listRowBackground(Color.clear)
             }
             if flow.phase == .failed {
                 ContentUnavailableView {
@@ -37,7 +37,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .disabled(flow.busy)
                         .accessibilityIdentifier("blacklist.retry")
-                }.controlSize(.large)
+                }.controlSize(.large).listRowBackground(Color.clear)
             } else if let issue = flow.issue, !(flow.pendingCommand != nil && issue == "blacklist.unknown") {
                 Section {
                     Label(localized(issue), systemImage: "exclamationmark.triangle")
@@ -50,7 +50,7 @@ import SwiftUI
                     ContentUnavailableView {
                         Label { text("blacklist.empty") } icon: { Image(systemName: "person.crop.circle.badge.checkmark") }
                     }
-                    .accessibilityIdentifier("blacklist.empty")
+                    .accessibilityIdentifier("blacklist.empty").listRowBackground(Color.clear)
                 } else if !flow.items.isEmpty {
                     Section {
                         ForEach(flow.items) { item in
