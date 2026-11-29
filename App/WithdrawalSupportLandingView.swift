@@ -60,11 +60,20 @@ struct WithdrawalOrderLookupRequest {
                 .accessibilityElement(children: .contain).accessibilityIdentifier("withdrawal.support.balanceCard")
             }
             Section("withdrawal.support.notReceived") {
-                if let stages, loadedScope == reader.scope {
+                if loading && stages == nil {
+                    // mp-mine r3 continue 101: first read is the row skeleton (P42), not the "unavailable" line.
+                    CYSkeleton(variant: .row, label: "wallet.loading")
+                        .listRowBackground(Color.clear)
+                } else if let stages, loadedScope == reader.scope {
                     if !stages.amountsKnown { Text("wallet.amountsUnknown") }
+                    else if stages.pendingSettlement.value <= 0, stages.complaintPeriod.isEmpty, stages.disputed.value <= 0 {
+                        Text("wallet.earnings.stages.empty", tableName: "WalletEarningsOverview")
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("withdrawal.support.notReceived.empty")
+                    }
                     if stages.pendingSettlement.value > 0 { LabeledContent("wallet.pendingSettlement", value: amount(stages.pendingSettlement, currency: stages.currency)) }
                     ForEach(Array(stages.complaintPeriod.enumerated()), id: \.offset) { _, item in
-                        LabeledContent { Text(verbatim: amount(item.amount, currency: stages.currency)) } label: { Text("wallet.complaintPeriod"); Text(verbatim: item.availableDate) }
+                        LabeledContent { Text(verbatim: amount(item.amount, currency: stages.currency)) } label: { Text("wallet.complaintPeriod"); Text(verbatim: WalletCivilDateLocalization.text(item.availableDate, locale: locale)) }
                     }
                     if stages.disputed.value > 0 { LabeledContent("wallet.disputed", value: amount(stages.disputed, currency: stages.currency)) }
                 } else { Text(LocalizedStringKey(stagesFailed ? "wallet.failed" : "wallet.unavailable")) }
@@ -102,8 +111,12 @@ struct WithdrawalOrderLookupRequest {
             .cySheet(isPresented: $showContact) { WithdrawalSupportContactView() }
             .accessibilityIdentifier("withdrawal.support.landing")
     }
+    /// mp-mine r3 continue 101: the shared money label (¥12.50, padded, locale grouping) like the wallet asset rows,
+    /// not the raw "12.5 CNY"; a currency without a drawn symbol keeps the code suffix.
     private func amount(_ value: WalletAmount, currency: String?) -> String {
-        value.text + " " + (currency ?? appLocalized("wallet.currencyUnknown", locale: locale))
+        let format = WalletFormatting(locale: locale)
+        let money = WalletNumberLocalization.money(value.text, locale: locale)
+        return format.symbolMoney(money, currency: currency) ?? format.amount(value, currency: currency)
     }
     /// Appearance records the entry only. It does not look up and does not send.
     private func appearOrderLookup() {
