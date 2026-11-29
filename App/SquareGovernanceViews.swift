@@ -119,7 +119,7 @@ import SwiftUI
                 }
             }
             if snapshot.notifications.count >= notificationPages * 50 {
-                Button("square.gov.moreNotifications") { notificationPages += 1; Task { await reload() } }.disabled(loading)
+                CYLoadMoreRow("square.gov.moreNotifications", isLoading: loading) { notificationPages += 1; Task { await reload() } }
             }
         }
     }
@@ -138,7 +138,7 @@ import SwiftUI
                 }
             }
             if snapshot.enforcements.count >= enforcementPages * 30 {
-                Button("square.gov.moreEnforcements") { enforcementPages += 1; Task { await reload() } }.disabled(loading)
+                CYLoadMoreRow("square.gov.moreEnforcements", isLoading: loading) { enforcementPages += 1; Task { await reload() } }
             }
         }
     }
