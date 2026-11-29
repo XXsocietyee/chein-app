@@ -104,3 +104,16 @@ Merged `origin/mp/r3-activity` (A's 77th session; `Localizable.xcstrings` key un
 - B run 11-29 (k60 #204/#205): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · en strings blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · square report + team contract suites OK (`check_team_native` fails identically on the base)
 
 B half done for this run: #204 and #205 were the only `→ activity` rows handed to B; the B half of the A Not done list (Owner check 05:35, Attendance, Square completion card, Official detail, Baoming, Coop) is still documented keeps or blocked (simulator sweep / backend field / deposit payment client).
+
+## Run 11-29 (hourly, after A's 78th–79th sessions; k60-states #219–#222)
+Merged `origin/mp/r3-activity` (d7b4fb1c0; `Localizable.xcstrings` three-way key union, the only conflict); `origin/ui/combined-r7` already contained, and `App/SquareCloudComposerView.swift` differs from combined only by the drafts `CYSkeleton`, so the 04:50 merge note stays resolved. A's 78th session handed **#219–#222 to B**.
+
+| A row / k60 row | MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|---|
+| k60-states #219: 套票评价 compose (`:20` spinner, `:30` failed no action, inline `W8Text`) | bundle review compose → `BundleReviewComposeView` | `App/BundleReviewComposeView.swift`; 13 new keys `bundle.review.*` in `Resources/BundleCommerce.xcstrings` (en + zh-Hans; `count %lld %lld` positional) | states unchanged ✓ (loading → unavailable / failed / blocked / already reviewed / compose / outcome unknown) | P42: first load is `CYSkeleton(.formSection)` with the words 正在加载评价… as its VoiceOver label (clear row background); 暂时无法评价 now offers 重试 (`model.load()`, which re-reads from `.failed`); unavailable icon `wifi.slash` → `star.bubble` (it is a closed feature, not offline); every inline `W8Text.t` pair is a catalog key. Level C; unmounted, unbuilt here |
+| k60-states #220: 套票评价列表 (`:12` `CYLoadingState()` without words, inline `W8Text`) | bundle review list → `BundleReviewListView` | `App/BundleReviewListView.swift`; 6 new keys `bundle.reviews.*` | states unchanged ✓ | P42: `CYSkeleton(.row)` labelled 正在加载评价…; all copy from the catalog. Level B; unmounted, unbuilt here |
+| k60-states #221: 套票货架 | → `BundleShelfView` | — | — | already done by the A lane (b674ac6ad, `CYSkeleton(.ticket)` + `shelf.loading`); nothing left for B |
+| k60-states #222: 套票券码 | → `BundleVoucherView` | — | — | already done by the A lane (b674ac6ad, `CYSkeleton(.ticket)` + `bundle.voucher.loading`); nothing left for B |
+- B run 11-29 (k60 #219–#222): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · en strings blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+B half done for this run: #219–#222 were the only `→ activity` rows handed to B; the B half of the A Not done list (Owner check 05:35, Attendance, Square completion card, Official detail, Baoming, Coop) is still documented keeps or blocked.
