@@ -55,7 +55,7 @@ Your passport keeps all of it in one place. Your first stamp is waiting.
 
 Explore activities, routes and topics from people nearby. Join a club, follow its channels, and show up. Hold a ticket for an activity and open it at the door. You're in. Have fun.
 
-Location is used only while the app is open and only when you choose it. Chein never tracks you in the background and never shares your location unless you start sharing with someone you pick.
+Location is used only when you start something: a roam, a location-based activity, or a nearby search. A roam walk or city run you started keeps recording in the background with the iOS location indicator until you pause or finish. Nearby players see your rough location only if you turn on nearby sharing during a roam.
 
 Not ready to sign in? Look around first. Sign in with Apple or your phone number when you want to keep your passport.
 
@@ -147,8 +147,8 @@ Proposed answers for the App Store Connect age-rating questionnaire, from source
 | User-generated content | Yes | Topics, stories, club channel messages (`ClubChannelMessagingView`, `NativeChannelMessageService`) |
 | Messaging or chat between users | Yes | Club channels (IM) |
 | Advertising | No | No ad SDK; tracking off in the privacy manifest |
-| In-app purchases or payment | No | Not offered in 1.0; payouts and withdrawals are disabled (section 5) |
-| Location sharing with other users | Yes, opt-in only | Personal location sharing starts only when the person picks someone (`PersonalLocationShareCoordinator`) |
+| In-app purchases or payment | Payment: yes (real-world activity registration, WeChat Pay / Alipay / Apple Pay via Stripe). IAP: none | `ReleaseMoneyWriteSwitch.paymentEnabled` on a production host; `virtualGoodsEnabled` always false, so no digital goods are sold (release-readiness-r3 receipt) |
+| Location sharing with other users | Yes, opt-in only | Roam nearby presence (`POST api/roam/presence`) after the separate toggle `roam.live.presenceConsent`; personal sharing approvals stay nil in this build |
 | Parental controls, age assurance | No | |
 
 Expected result: a rating driven by user-generated content and messaging. Report and moderation entry points exist in club views (`ClubCommunityViews`, `MemberReportProgressDetailView`); the owner confirms the Guideline 1.2 set (report, block, filtering, contact) is complete before submission.
@@ -163,7 +163,7 @@ Source of truth for the manifest: `Resources/PrivacyInfo.xcprivacy`, checked by 
 |---|---|---|---|---|---|
 | Contact Info > Phone Number | Yes | Yes | No | `AuthChannelService.sendSMSCode`, `loginWithPhone`; `RegistrationService.create` | Proven |
 | Contact Info > Name | Yes | Yes | No | `RegistrationCreateIntent` writes `realName` | Proven |
-| Location > Precise Location | Yes | Yes | No | `PersonalLocationShareCoordinator.publishOne`, `PersonalLocationShareHTTPService.publish`; when-in-use only (`NSLocationWhenInUseUsageDescription`), no `UIBackgroundModes` | Proven, only on opt-in sharing |
+| Location > Precise Location | Yes | Yes | No | Roam/city session tracks (`SessionBackgroundLocationTracker`), arrival check-ins, opt-in roam presence (`RoamLiveService.presence`); when-in-use authorization with `UIBackgroundModes` location for started sessions only | Proven |
 | Identifiers > User ID | Yes | Yes | No | `Account` decodes `id` / `userId` from the service; account-linked requests carry the session token | Declared; owner confirms the id is retained server-side |
 | Identifiers > Device ID | Yes | Yes | No | `deviceKeyId` (App Attest key id) on the step request; not the advertising id | Proven, service off by default |
 | Purchases > Purchase History | Yes | Yes | No | Ticket and registration reads (`TicketWallet*`, registration pay parameters); no StoreKit purchases in 1.0 | Declared; reads only, owner confirms |
@@ -197,13 +197,13 @@ Chein is a walking game for iPhone. Hold Go, walk, and tiles light up on the map
 
 Sign in. You can look around without an account ("Look around first" on the welcome screen). To keep a passport, sign in with Apple or with a mainland China phone number and an SMS code. Sign in with Apple is offered on the sign-in sheet. The SMS code goes to the phone number you enter. Password sign-in is not compiled into this build. If you need a signed-in account to review, use the demo account in the App Review Information fields: [OWNER-TO-PROVIDE].
 
-Location. Requested only while the app is open and only after an in-app explanation card. No background location, no always-location permission.
+Location. Requested after an in-app explanation card, when-in-use authorization only (no Always permission). Background location (UIBackgroundModes: location) is used only while a roam walk or city orienteering run the person started is active, with the blue location indicator; it stops on pause, finish or sign-out. Background audio plays spoken story narration the person started. Nearby players can see a rough location only after the separate opt-in toggle in a roam.
 
-Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods or in-app purchases are offered. Tickets are for entering activities; the app does not take payment in this version.
+Payouts and withdrawals are disabled. This version has no way to withdraw money, no bank-card entry and no payout. The wallet payout switch (WalletPayoutCapability) is off in this build, and withdrawal screens are not reachable. No virtual goods, memberships or in-app purchases are sold. The app takes payment only for registration to real-world, in-person activities at a physical venue (Guideline 3.1.3(e)), through WeChat Pay, Alipay or Apple Pay.
 
 User content. Club channels and topics contain user-generated content. Report entries are in the club views. Contact: [OWNER-TO-PROVIDE].
 
-Account deletion. [OWNER-TO-PROVIDE: describe the in-app path the owner confirms for this release.]
+Account deletion. Me > Settings > Close account (注销账号). Accounts with a phone number confirm with an SMS code; Sign in with Apple accounts re-authenticate with Apple. The request is submitted in the app.
 
 Privacy policy: [OWNER-TO-PROVIDE]. Support: [OWNER-TO-PROVIDE].
 ```
@@ -218,7 +218,7 @@ Before submission the owner must confirm: the archived build selects the reviewe
 - [ ] Fill every OWNER-TO-PROVIDE value in section 2 and the review notes.
 - [ ] Confirm age-rating answers (section 3) and Guideline 1.2 report/block coverage.
 - [ ] Enter the nutrition label per section 4; trim conservative rows only after confirming with the service.
-- [ ] Set bundle id, team and version; export compliance (`ITSAppUsesNonExemptEncryption` is unset).
+- [ ] Set bundle id, team and version; export compliance (`ITSAppUsesNonExemptEncryption = false` in `Config/Info.plist`).
 - [ ] Screenshots (6.9-inch and 6.5-inch, en-US and zh-Hans), captured from the final build.
 - [ ] No one submits from this file.
 

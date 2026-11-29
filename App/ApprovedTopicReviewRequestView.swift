@@ -124,11 +124,11 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("topicReview.submitted")
                 receiptField(String(localized: LocalizedStringResource("topicReview.submittedTask", defaultValue: "Submitted review task ID", locale: locale)), String(receipt.auditTaskID), "submittedTask")
-                receiptField(String(localized: LocalizedStringResource("topicReview.submittedVersion", defaultValue: "Task version when submitted", locale: locale)), String(receipt.submittedTaskVersion), "submittedVersion")
+                receiptField(String(localized: LocalizedStringResource("topicReview.submittedVersion", defaultValue: "Version when submitted", locale: locale)), String(receipt.submittedTaskVersion), "submittedVersion")
                 receiptField(String(localized: LocalizedStringResource("topicReview.submittedState", defaultValue: "Status when submitted", locale: locale)), receipt.submittedTaskStatus == 0
                     ? String(localized: LocalizedStringResource("topicReview.pending", defaultValue: "Pending review", locale: locale))
                     : String(localized: LocalizedStringResource("topicReview.escalated", defaultValue: "Escalated review", locale: locale)), "submittedState")
-                receiptField(String(localized: LocalizedStringResource("topicReview.requestID", defaultValue: "Saved request ID", locale: locale)), receipt.requestID, "requestID")
+                receiptField(String(localized: LocalizedStringResource("topicReview.requestID", defaultValue: "Request number", locale: locale)), receipt.requestID, "requestID")
                 Text(String(localized: LocalizedStringResource("topicReview.afterSubmission", defaultValue: "Close this sheet to check the approved snapshot separately. A saved submission status is historical and does not establish the current review outcome.", locale: locale)))
                     .cyText(.meta)
                     .foregroundStyle(palette.textSecondary)
@@ -138,7 +138,7 @@ import SwiftUI
             recoveryControls(checkIsPrimary: flow.isReceiptForThisSubmission)
             if !flow.isReceiptForThisSubmission {
                 Section {
-                    Text(String(localized: LocalizedStringResource("topicReview.previousDraft", defaultValue: "This recovered receipt belongs to an earlier submitted draft. You can now capture the current acknowledged draft.", locale: locale)))
+                    Text(String(localized: LocalizedStringResource("topicReview.previousDraft", defaultValue: "This record belongs to an earlier draft. You can now start a new request with the current draft.", locale: locale)))
                         .cyText(.body)
                         .foregroundStyle(palette.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -151,12 +151,12 @@ import SwiftUI
             }
         case .unconfirmed:
             Section {
-                Text(String(localized: LocalizedStringResource("topicReview.unconfirmed", defaultValue: "The outcome is unconfirmed. The original request is saved. Check its status or retry exactly that request; a new request will not be invented.", locale: locale)))
+                Text(String(localized: LocalizedStringResource("topicReview.unconfirmed", defaultValue: "We haven't received the result yet. Your request is saved. Check its status or retry; no duplicate request will be created.", locale: locale)))
                     .cyText(.body)
                     .foregroundStyle(palette.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("topicReview.unconfirmed")
-                if let id = flow.snapshot?.current?.command.requestID { receiptField(String(localized: LocalizedStringResource("topicReview.requestID", defaultValue: "Saved request ID", locale: locale)), id, "requestID") }
+                if let id = flow.snapshot?.current?.command.requestID { receiptField(String(localized: LocalizedStringResource("topicReview.requestID", defaultValue: "Request number", locale: locale)), id, "requestID") }
             }
             recoveryControls(checkIsPrimary: true)
         case .failed(_):

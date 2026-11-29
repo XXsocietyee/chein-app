@@ -55,9 +55,15 @@ import SwiftUI
             }
             if flow.busy {
                 Section {
-                    ProgressView { Text("cloud31.loading.friends") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("friendDirectory.loading")
+                    if flow.items.isEmpty {
+                        CYSkeleton(variant: .row, label: "cloud31.loading.friends")
+                            .accessibilityIdentifier("friendDirectory.loading")
+                            .listRowBackground(Color.clear)
+                    } else {
+                        ProgressView { Text("cloud31.loading.friends") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityIdentifier("friendDirectory.loading")
+                    }
                 }
             }
             if flow.phase == .closed {

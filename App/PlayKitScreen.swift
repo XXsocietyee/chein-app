@@ -206,14 +206,11 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         }
         if let state = model.state, state.deadlineAt != nil {
             // No server clock on the play payload, so this does not tick from the phone.
-            Label {
-                Text(verbatim: "—")
-                    .cyText(.dataXL).monospacedDigit()
-            } icon: { Image(systemName: "timer") }
-            .foregroundStyle(Color.primary)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text("playkit.sessionRemaining"))
-            .accessibilityValue(Text("growth.unknownValue"))
+            // MP play-stage shows a countdown; the phone clock is not used here, so say the round is timed instead of a bare dash.
+            Label("playkit.timedRound", systemImage: "timer")
+                .cyText(.label)
+                .foregroundStyle(CYColor.textSecondary)
+                .accessibilityIdentifier("playkit.timedRound")
         }
     }
     @ViewBuilder private var content: some View {

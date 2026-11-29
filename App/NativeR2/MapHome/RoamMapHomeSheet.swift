@@ -292,7 +292,8 @@ import QuestifyCore
     @ViewBuilder private var roamTickets: some View {
         Section {
             if dependencies.liveDestination != nil {
-                // MP ticket NO.01: 继续漫游 when a walk is unfinished, else 走起 with 走到哪，雾散到哪 under it.
+                // MP ticket NO.01: 继续漫游 when a walk is unfinished, else 开始漫游. No sub line: the MP removed
+                // 走到哪，雾散到哪 (round11-g2 F9, `introCards[0].sub: ''`).
                 let resumes = recoveryBanner == .recovered
                 LabeledContent {
                     Button("nativeR2.mapHome.start.action", action: startRoam)
@@ -300,12 +301,7 @@ import QuestifyCore
                         .accessibilityIdentifier("roam.go")
                 } label: {
                     Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(LocalizedStringKey(resumes ? "roam.w208.recovery.continue" : "nativeR2.mapHome.start"))
-                            if !resumes {
-                                Text("roam.w208.intro.start.sub").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
+                        Text(LocalizedStringKey(resumes ? "roam.w208.recovery.continue" : "nativeR2.mapHome.start"))
                     } icon: {
                         Image(systemName: "figure.walk")
                     }
@@ -333,13 +329,10 @@ import QuestifyCore
                 .accessibilityIdentifier("roam.home.intro.map")
             }
             if dependencies.myTeamsDestination != nil {
-                // MP ticket NO.03: 我的队伍 with its sub line.
+                // MP ticket NO.03: 我的队伍, no sub line (MP `introCards[2].sub: ''`; F9 dropped 已加入 · 申请中).
                 Button { model.push(.myTeams) } label: {
                     Label {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("nativeR2.mapHome.myTeams")
-                            Text("roam.w208.intro.teams.sub").font(.footnote).foregroundStyle(.secondary)
-                        }
+                        Text("nativeR2.mapHome.myTeams")
                     } icon: {
                         Image(systemName: "person.crop.circle.badge.checkmark")
                     }

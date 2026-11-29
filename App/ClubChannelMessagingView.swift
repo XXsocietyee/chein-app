@@ -1220,7 +1220,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                     _ = await coordinator.banMember(
                                                         target: member,
                                                         reasonCode: "HARASSMENT",
-                                                        reasonText: "Banned by club administrator for violating channel safety rules",
+                                                        reasonText: ChannelBanReasonCopy.defaultSentence(locale: locale),
                                                         activeChannelID: activeChannelID,
                                                         locale: locale
                                                     )
@@ -1244,7 +1244,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 .font(.caption)
                                                 .foregroundStyle(CYColor.dangerText)
                                         }
-                                        Text(verbatim: "\(ban.reasonCode): \(ban.reasonText)")
+                                        Text(verbatim: ChannelBanReasonCopy.line(code: ban.reasonCode, text: ban.reasonText, locale: locale))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
@@ -1328,10 +1328,8 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         Group {
             switch phase {
             case .idle, .loading, .empty:
-                ProgressView {
-                    Text(copy("正在加载俱乐部频道…", "Loading club channels…"))
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "clubChannels.loading")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):

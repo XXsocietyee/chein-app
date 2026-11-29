@@ -79,9 +79,7 @@ struct ClubManagementView: View {
             } else {
                 if loading && snapshot == nil {
                     // mp-club r3 (MP join-requests wxml:11, P10): say 正在加载入会申请 in words.
-                    ProgressView { Text("club.joinRequests.loading") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .combine).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .row, label: "club.joinRequests.loading").listRowBackground(Color.clear)
                 }
                 let loadIssue = ClubOpsJoinRequestCopy.loadIssue(failed: failed, denied: denied, stale: stale, hasSnapshot: contextMatches && snapshot != nil)
                 if let issue = loadIssue {

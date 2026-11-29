@@ -16,7 +16,6 @@ extension EnvironmentValues {
 @MainActor struct TeamOrientBoardSection: View {
     let detail: TeamDetail
     @Environment(\.teamOrientBoardAccess) private var access
-    @Environment(\.locale) private var locale
     @State private var board: TeamOrientBoardDetail?
     @State private var ranking: [TeamOrientRankingRow] = []
     /// Mini-program `rankingState`: loading skeleton, inline error with retry, or the card (empty reads "暂无队伍排名").
@@ -25,7 +24,6 @@ extension EnvironmentValues {
     @State private var loading = false
     @State private var loadError = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         if detail.joined == true {
@@ -37,15 +35,14 @@ extension EnvironmentValues {
                     case .loading:
                         VStack(alignment: .leading, spacing: CYSpacing.sm) {
                             rankingTitle
-                            // G-039 (design P1): the system spinner, not a drawn skeleton.
-                            ProgressView { Text(verbatim: c.t("正在加载队伍排名", "Loading team ranking")) }
-                                .frame(maxWidth: .infinity)
+                            // k60-states #205 (P42): placeholder rows in the ranking's shape, MP 正在加载队伍排名 as the label.
+                            CYSkeleton(variant: .row, label: "team.orient.rankingLoading")
                         }
                         .accessibilityIdentifier("team.orient.rankingLoading")
                     case .failed:
                         VStack(alignment: .leading, spacing: CYSpacing.sm) {
                             rankingTitle
-                            failureRow(c.t("队伍排名加载失败", "Couldn’t load the team ranking"))
+                            failureRow("team.orient.rankingFailed")
                         }
                         .accessibilityIdentifier("team.orient.rankingError")
                     case .ready:
@@ -63,37 +60,41 @@ extension EnvironmentValues {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             HStack {
                 // MP team/detail wxml:115 section title 队伍进度.
-                Text(c.t("队伍进度", "Team progress"))
+                Text("team.orient.progressTitle")
                     .cyText(.sectionTitle)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                if loading {
-                    // MP team/detail wxml:116 cy-skeleton loading-label 正在加载队伍进度 — words on screen.
-                    ProgressView { Text(verbatim: c.t("正在加载队伍进度", "Loading team progress")) }
+                if loading, board != nil {
+                    // A reload keeps the board on screen; only the header shows it is refreshing.
+                    ProgressView()
                         .controlSize(.small)
+                        .accessibilityLabel(Text("team.orient.progressLoading"))
                 }
             }
 
-            if loadError && board == nil {
-                failureRow(c.t("队伍进度加载失败", "Couldn’t load team progress"))
+            if loading && board == nil && !loadError {
+                // MP team/detail wxml:116 cy-skeleton loading-label 正在加载队伍进度 (k60-states #205, P42).
+                CYSkeleton(variant: .row, label: "team.orient.progressLoading")
+                    .accessibilityIdentifier("team.orient.loading")
+            } else if loadError && board == nil {
+                failureRow("team.orient.progressFailed")
                     .accessibilityIdentifier("team.orient.error")
             } else if let board {
                 // mp-states r3 (MP team/detail wxml:120-122): the summary line always, then cy-empty 暂无节点 when empty.
-                Text(c.t("全队已完成 \(board.completedCount) / \(board.totalTaskCount) 个节点",
-                         "Team completed \(board.completedCount) / \(board.totalTaskCount) nodes"))
+                Text("team.orient.summary \(board.completedCount) \(board.totalTaskCount)")
                 .cyText(.bodyCompact)
                 .foregroundStyle(.secondary)
                 .contentTransition(reduceMotion ? .identity : .numericText())
                 .accessibilityIdentifier("team.orient.summary")
 
                 if board.isEmpty {
-                    CYEmptyState(systemImage: "mappin.slash", verbatimTitle: c.t("暂无节点", "No nodes yet"))
+                    CYEmptyState(systemImage: "mappin.slash", "team.orient.empty")
                         .accessibilityIdentifier("team.orient.empty")
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
                             GridRow {
-                                Text(c.t("队员", "Member"))
+                                Text("team.orient.member")
                                     .cyText(.caption)
                                     .foregroundStyle(.secondary)
                                 ForEach(board.tasks) { task in
@@ -106,16 +107,16 @@ extension EnvironmentValues {
                             Divider()
                             ForEach(board.members) { member in
                                 GridRow {
-                                    Text(verbatim: member.name.isEmpty ? c.t("队员", "Member") : member.name)
+                                    Group {
+                                        if member.name.isEmpty { Text("team.orient.member") } else { Text(verbatim: member.name) }
+                                    }
                                         .cyText(.meta)
                                     ForEach(board.tasks) { task in
                                         let done = member.hasCompleted(taskID: task.id)
                                         Image(systemName: done ? "checkmark.circle.fill" : "circle")
                                             .font(.body)
                                             .foregroundStyle(done ? AnyShapeStyle(Color.green) : AnyShapeStyle(HierarchicalShapeStyle.tertiary))
-                                            .accessibilityLabel(
-                                                done ? c.t("已完成", "Completed") : c.t("未完成", "Pending")
-                                            )
+                                            .accessibilityLabel(Text(LocalizedStringKey(done ? "team.orient.completed" : "team.orient.pending")))
                                     }
                                 }
                             }
@@ -123,7 +124,7 @@ extension EnvironmentValues {
                                 Divider()
                                 // MP wxml:130 `.tm-mx-foot`: 全队, then 完成 or completedCount/threshold.required per node.
                                 GridRow {
-                                    Text(verbatim: c.t("全队", "Team"))
+                                    Text("team.orient.team")
                                         .cyText(.meta)
                                     ForEach(board.tasks) { task in
                                         footerCell(board: board, task: task)
@@ -149,7 +150,7 @@ extension EnvironmentValues {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         } else {
-            Text(verbatim: c.t("完成", "Done"))
+            Text("team.orient.done")
                 .cyText(.caption)
                 .foregroundStyle(CYColor.successText)
         }
@@ -157,16 +158,16 @@ extension EnvironmentValues {
 
     /// G-039 → ds-consistency r3 run 68: a failed board section is the kit section failure (one look with 首页,
     /// 俱乐部 and 我的 rails): the warning line, then the bordered 重试.
-    private func failureRow(_ text: String) -> some View {
+    private func failureRow(_ text: LocalizedStringKey) -> some View {
         CYSectionFailure {
-            Text(verbatim: text)
+            Text(text)
         } actions: {
-            Button { Task { await load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
+            Button { Task { await load() } } label: { Text("action.retry") }
         }
     }
 
     private var rankingTitle: some View {
-        Text(c.t("本场队伍排名", "Session team ranking"))
+        Text("team.orient.rankingTitle")
             .cyText(.sectionTitle)
             .accessibilityAddTraits(.isHeader)
     }
@@ -175,7 +176,7 @@ extension EnvironmentValues {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             rankingTitle
             if ranking.isEmpty {
-                Text(c.t("暂无队伍排名", "No team ranking yet"))
+                Text("team.orient.rankingEmpty")
                     .cyText(.bodyCompact)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("team.orient.rankingEmpty")
@@ -193,7 +194,7 @@ extension EnvironmentValues {
                             Text(verbatim: row.teamName.isEmpty ? "#\(row.teamID)" : row.teamName)
                                 .cyText(.bodyMedium)
                             if row.isMyTeam(currentTeamID: detail.team.id) {
-                                Label { Text(verbatim: c.t("我的队伍", "My team")) } icon: { Image(systemName: "person.fill") }
+                                Label { Text("team.orient.myTeam") } icon: { Image(systemName: "person.fill") }
                                     .labelStyle(.titleAndIcon)
                                     .font(.caption)
                                     .foregroundStyle(.tint)

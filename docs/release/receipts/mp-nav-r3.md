@@ -712,3 +712,94 @@ Fetched; checked out `origin/mp/r3-nav` a4c36e34e and merged `origin/ui/combined
 | (3) k60-states row 53 → nav: 聊天 chat first-page loading (P42) | MP `subpackageB/pages/im/chat` → App/MessagingHistoryView.swift `ChatHistoryLoading` (`fills: true`, call sites :166, :183) | first page showed a centred `ProgressView(messaging.loading)` | `CYSkeleton(variant: .row, label: labelKey)` with `.padding()` and top alignment (same recipe as row 21), identifier `messaging.history.loading` kept, VoiceOver still reads the loading words; load-earlier (`fills: false`, :321) keeps the inline spinner as k60 asks. Level B | done → fixed |
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~07:xx UTC (half-hourly, A lane) — merged combined-r7 052f5c7b9
+Fetched; checked out `origin/mp/r3-nav` 0aca0922a and merged `origin/ui/combined-r7` 052f5c7b9 (clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). Contract cleanup `/api/compliance/usage-records` stays repointed here; the PrivacyProtectionPageModel route-grant question in `docs/release/core-test-failures-1129.md` belongs to core-green, not this lane. `InboundLinkCatalogTests` roam share-link failure was fixed by the coordinator (04:27). Chat-info `read_to` (00:30 row) still in place (`Core/IMExpandedService.swift:64`). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. B receipt: no new rows. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~09:xx UTC (hourly, A lane) — merged combined-r7
+Fetched; checked out `origin/mp/r3-nav` f1b469322 and merged `origin/ui/combined-r7` (one docs conflict in `docs/release/core-test-failures-1129.md`, kept both sides). Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 21 and 53 are done; no new ones. The merge adds `RouteUnavailableState` (k60-states F7, Back on a bad deep link): checked, no nav change needed. B receipt: nothing new in progress. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~10:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 937acac21 already contains `origin/ui/combined-r7` 452279df3. Brief re-read through the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` (da287f72f) has a new `→ nav` row 137, in neither receipt, so the A lane took it (B half empty).
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (4) k60-states row 137 → nav: 通知送达记录 delivery log loading (P42) | notification destinations → App/NativeNotificationDeliveryLogView.swift (:53, :63, :66) | first page and the pre-reader states showed a centred `ProgressView` / `CYLoadingState` | `CYSkeleton(variant: .row, label: "cy.state.loading")` with `.listRowBackground(Color.clear)` while no page is loaded; a reread with rows on screen keeps the inline spinner (k60 recipe: in-place refresh). Level C | done → fixed |
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~06:3x UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` a80e4487a already contains `origin/ui/combined-r7` 452279df3. Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` (da287f72f) `→ nav` rows 21, 53, 137 are all done; no new ones. B receipt (3f94f3564): B half empty. Next page in the area without a row: ran the k60 F10 `page spinner` gate (from `origin/mp/r3-k60-states`, not yet merged) over the nav files.
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (5) Messages 合作邀请 strip first load (P42, F10 gate hit) | MP `subpackageB/pages/im/list` (wxml:106 coop invites) → App/IMCoopInviteStripView.swift `content` `.loading` | labelled `ProgressView` 正在加载合作邀请 | `CYSkeleton(variant: .row, label:)` with the same words for VoiceOver, identifier `im.coopStrip.loading` kept. Level B | done → fixed |
+
+Other F10 hits checked and left: `NativeNotificationDeliveryLogView.swift:58` is the in-place reread spinner (k60 recipe keeps it); `IMVoiceViews.swift:271` is voice-playback loading (busy, P10). Channel/club spinners belong to mp-club.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~12:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` a9a3cbaca already contains `origin/ui/combined-r7` 452279df3 (no new combined commit). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 21, 53, 137 all done; no new ones. B receipt: B half empty. Re-ran the k60 F10 `page spinner` gate (from `origin/mp/r3-k60-states`) filtered to nav files: no nav-owned hit left. `NativeChannelNotificationConversationView.swift:25` is channel notification *settings* (reached from channel context, not a notification tap destination) → mp-club; `RoamMapHomeRoutes` / `OfficialRouteViews` → mp-roam; `SearchRoutePreviewView` → mp-home; `IMVoiceViews.swift:271` stays (voice playback busy, P10).
+
+For other lanes: mp-club — `App/NativeChannelNotificationConversationView.swift:25` preference first load is a centred `ProgressView` inside the Form; P42 recipe `CYSkeleton(variant: .row, label:)` + `.listRowBackground(Color.clear)`.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~12:3x UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` c8df9f6f3 already contains `origin/ui/combined-r7` (no new combined commit). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean); contract cleanup `/api/compliance/usage-records` stays closed (H-16). `k60-states` `→ nav` rows 21, 53, 137 all done. B half empty. Next page in the area without a row: notification destinations, local City notifications' actions (OWNER GOAL P0, "a button that does nothing").
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (6) City 保护还剩 1 小时 notification, action 开护盾 · 60 积分 and plain tap; 保护结束了 reminder; 被拿走 notice | notification destinations → App/MPParityDeepLinkEntry.swift `MPNotificationTapRouter.didReceive`, App/CityKit/CityNotifications.swift, CityTerritoryNoticeCard.swift `CityDeepLinks`, CityRoamRootView.swift `openDeepLink` | the 开护盾 action (`.foreground`) and a plain tap both only switched to 漫游 (`page = pages/roam/index`): the action shielded nothing and the player had to find the place again; the `territoryId` in userInfo was never read, and the 保护结束了 / 被拿走 notices carried none | the router reads `territoryId` (`CityNotifications.territoryKey`) and hands it to `CityDeepLinks.openProperty(_:shield:)` before routing the page: a tap opens that place's property sheet on the City board (same path as the cityTerritory IM card), 开护盾 opens its shield step (`CitySheetRoute.shield`, where the player confirms the 60 积分 — nothing is charged from the notification). 保护结束了 and 被拿走 now carry the territory too. 稍后 still opens nothing. Level C | done → fixed |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~13:3x UTC (hourly, A lane) — combined-r7 already merged
+Fetched; `origin/mp/r3-nav` 0f67fe38e already contains `origin/ui/combined-r7` (merge: up to date). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states` `→ nav` rows 21, 53, 137 all done; B half empty. Re-scan of notification destinations: local window reminders (`AppleLocalReminderProvider.topicPage`), widget / Live Activity links (`QuestWidgetLinks`, `QuestWidgetBoard`: every `chein://mp/…` page resolves in `MiniProgramPageLink` / `MPReviewedPageScreen`), merchant page links (`PlayerLaunch.gate` in `AppSession.receiveNativeIntent`) are all fine. One gap left from row (6):
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (7) City protection notice arriving **while the app is open** (island instead of the banner) | notification destinations → App/MPParityDeepLinkEntry.swift `userNotificationCenter(_:willPresent:)`, new `MPNotificationTapRouter.openTapped(_:territoryId:)` | the island's 打开 / tap only routed `page` (= 漫游); the `territoryId` was dropped, so the player landed on the map and had to find the place again (row (6) fixed this only for the system banner tap) | `willPresent` reads `CityNotifications.territoryKey` and the island tap calls `openTapped`, which hands it to `CityDeepLinks.openProperty(_, shield: false)` before routing: the island opens that place's property sheet, same as a banner tap. Nothing is charged; the shield step still needs the banner's 开护盾 action + confirm. Level C | done → fixed |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~14:xx UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 69299fe36 already contains `origin/ui/combined-r7` 452279df3. Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean); `/api/compliance/usage-records` stays closed. `k60-states-r3.md` (e35082d6f) has two new `→ nav` rows, 190 (`IMVoiceViews`: F11 ×4 dead `*.unavailable` states) and 191 (`IMCoopInviteStripView`: spinner already fixed as row (5); its ⚠ is inline `copy(zh, en)` strings, en/i18n). Split: A = 190, B = 191.
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (8) k60-states row 190 → nav: 私信语音 compose / playback dead ends (F11, OWNER GOAL P0 "dead end") | MP `subpackageB/pages/im/chat` (voice message) → App/IMVoiceViews.swift `IMVoiceComposeView`, `IMVoicePlaybackView` | four bare `ContentUnavailableView`s with no action: compose `d7.imCompose.unavailable` (whole page, inside a Form row), mic `d7.imVoice.unavailable` and `.closed` `d7.imCompose.unavailable` (inline), playback `d7.imVoice.messageUnavailable` (whole page, inside a Form row) | whole-page cases → `RouteUnavailableState(identifier:title:)` with the page's own words and 返回 / Back, replacing the Form (ids `im.voice.compose.unavailable`, `im.voice.playback.unavailable`); inline cases → `ContentUnavailableView` with a 关闭 / Close `CYStateActionButton(style: .secondary)` (kit large size; `closedState`). Playback modifiers moved to the outer `Group` so both branches keep title / privacy / stop-on-leave. `App/MemberMissingLinkState.swift` taken verbatim from `origin/mp/r3-k60-states` (F11 `title:`), so the merge is clean. Level A | done → fixed |
+
+## Run 11-29 ~16:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` b8603ff04 already contains `origin/ui/combined-r7` (merge: up to date). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (2996c619e) `→ nav` rows 21, 53, 137, 190, 191 all done (191 by B); no new ones. B receipt: half done. Re-checked every MP `onShareAppMessage` path against `docs/release/aasa.json`: all covered (the `/pages/search2/result` and `/pages/activity/detail/detail` hits are in `scripts/shot-matrix.js` / tests, not shares). Next edge without a row: the `chein://ticket/<id>` deep link (OWNER GOAL P0 "wrong destination").
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (9) `chein://ticket/<id>` (event-countdown widget `QuestWidgetBoard.ticket(_:)`, wallet id from `HomeTodayCandidate` "ticket-<id>") | MP 票夹 `subpackageMember/signup/index` 入场码 → App/QuestifyApp.swift `replayDeepLink`, App/PassportView.swift, App/AccountView.swift, App/TicketPassSheet.swift `current(in:)` | the link's id was dropped (`case .ticket:`): the pass sheet always led with `CYPassCardPick` (first ready ticket), so a widget for the 2nd upcoming event opened the wrong 入场码 | the root keeps `deepLinkTicketID` and passes it as `ticketPassFocusID` (Passport → Account); Account sets `ticketPassFocus` when the link opens the sheet and clears it on dismiss (a manual open still leads with the default pick). `TicketPassSheet.focusTicketID` is used after the player's own swipe choice and before the default pick; an id not in the wallet falls back to the default. Gating unchanged (wallet reader, sign-in). Test `Tests/ContractChecks/test_ticket_link_focus_wiring.py` (4). Level B | done → fixed |
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; `test_ticket_link_focus_wiring` 4 OK + `test_native_repair_batch_integration` OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~17:xx UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 82f55ed27 already contains `origin/ui/combined-r7` 452279df3. Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` (2996c619e) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (565750e4c): no open row.
+
+| Row | MP → native | check | result | status |
+|---|---|---|---|---|
+| (10) k60-states row 190, remaining "✗ spin `:271`" cell (now `App/IMVoiceViews.swift:301`, plus `:92` / `:136` / `:155`) | MP `subpackageB/pages/im/chat` voice message → `IMVoicePlaybackView`, `IMVoiceComposeView` | each spinner shows only after the player taps 播放 / 上传 / 发送 (buffering, upload, check, send), next to the control; none is a first content load | P42 (skeleton) covers first content loads; action progress stays a labelled `ProgressView` (P10). No change | done (no change) |
+| (11) MP navigation-edge sweep: every `wx.navigateTo / redirectTo / reLaunch / switchTab` `url:` in `origin/mp-source:chengyinhub-xcx/**/*.js` (116 distinct non-merchant page paths) | MP → `Core/MiniProgramPageLink.swift` page rules, `App/MPParityKit.swift` routes | each path must be a page the native router knows | 111 / 116 known. The 5 unknown are not live pages: `pages/club/dissolution(-blockers)` (deleted 09-06, only in MP unit tests), `pages/publish/images/mer1` (an image path), `pages/unknown/index`, `pages/x(/index)` (test fixtures). Tab roots match `app.json` tabBar (5/5, `HomeLanding.tabRoots`). Content universal links `/app/<activity|club|topic|template|post>/<id>` and `poi` / `roamSession` all resolve to reviewed pages. Coop island route `IslandRoutes.coopInvite` is reachable only with `merchantCenterEnabled` (strip factory gate), so Release has no dead coop tap | done (no gap) |
+
+Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~18:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 6dd9ba656 already contains `origin/ui/combined-r7` 452279df3 (merge: up to date). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` (04d24f0fd) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (d14397af3): B half empty. Re-checked notification destinations: every local notification the app schedules (`CityNotifications` ×4, `AppleLocalReminderProvider.replace`) carries the `page` key that `MPNotificationTapRouter.routeKeys` reads, and City notices also carry `territoryKey` (rows 6–7); no payload routes nowhere. No change.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~18:3x UTC (half-hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` 352e69561 already contains `origin/ui/combined-r7` 452279df3. Brief unchanged since the 04:50 merge notes (no new coordinator finding for mp-nav; sweep index still build 8b103a0d8). `k60-states-r3.md` (04d24f0fd) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. `mp-nav-b` (d14397af3): B half empty. Re-scan of the remaining entry edges: every `chein://` URL the app or widget emits (`roam/go`, `ticket/<id>`, `club/<id>/join`, `referral|gift|seat/<token>`, `landing`, `mp/<page>` ×10) parses in `Core/CheinDeepLink.swift:58-76` / `MiniProgramPageLink` (`club/<id>/leave` and `nope` are negative test probes only); App Shortcuts phrases (6) all have en + zh-Hans in `Resources/AppShortcuts.xcstrings`; the only notification category (City shield, `CityNotifications.swift:29-32`) routes per rows 6–7. No change.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**

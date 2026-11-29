@@ -278,7 +278,7 @@ import SwiftUI
     private var sheetList: some View {
         List {
             if model.phase == .loading && model.snapshot == nil {
-                Section { ProgressView("playx.loading").frame(maxWidth: .infinity) }
+                Section { CYSkeleton(variant: .routeTimeline, label: "playx.loading").listRowBackground(Color.clear).accessibilityIdentifier("playFree.loading") }
             }
             if let issue = model.issue { Section { PlayExperienceIssueView(issue: issue) } }
             if !model.available {
@@ -524,7 +524,7 @@ import SwiftUI
                         Text("playx.freeEnding.failed").foregroundStyle(.secondary)
                     }
                 } else if model.ending == nil {
-                    ProgressView { Text("playx.freeEnding.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("playFree.ending.loading")
+                    CYSkeleton(variant: .detail, label: "playx.freeEnding.loading").accessibilityIdentifier("playFree.ending.loading")
                         .task { await model.loadFreeExplorationEnding() }
                 }
                 if let ending = model.ending {

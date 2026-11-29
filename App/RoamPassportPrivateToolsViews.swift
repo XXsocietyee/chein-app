@@ -108,6 +108,8 @@ struct RoamPrivateIssueView: View {
     let issue: RoamPrivateToolIssue
     var retry: (() -> Void)? = nil
     var dismiss: (() -> Void)? = nil
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     private var text: Text {
         switch issue {
         case .signInRequired: return Text("roam.signInRequired")
@@ -128,6 +130,10 @@ struct RoamPrivateIssueView: View {
             HStack {
                 if let retry, issue != .signInRequired, issue != .notConfigured {
                     Button("action.retry", action: retry).buttonStyle(.borderless).accessibilityIdentifier("roam.private.retry")
+                }
+                // mp-states r3: a signed-out private tool offers the global 登录 (MP require-login) instead of a dead end.
+                if issue == .signInRequired, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("mp.common.signIn", action: signIn).buttonStyle(.borderless).accessibilityIdentifier("roam.private.signIn")
                 }
                 if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.borderless).accessibilityIdentifier("roam.private.dismiss") }
             }
@@ -682,7 +688,12 @@ extension RoamGoalState {
             if let detail = model.detail { detailSection(detail) }
             if creating { form }
             Section {
-                if model.isBusy && model.rows.isEmpty { ProgressView { Text("roam.private.loading") }.frame(maxWidth: .infinity) }  // N-TOOLS (r10)
+                if model.isBusy && model.rows.isEmpty {
+                    // N-TOOLS (r10); mp-roam-b r3 (k60-states #52): MP `tu-loading` 正在读取… → P42 row skeleton, same words for VoiceOver.
+                    CYSkeleton(variant: .row, label: "roam.private.loading")
+                        .accessibilityIdentifier("roam.goals.loading")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(model.rows) { row in
                     Button { page.read { await model.open(row.id) } } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {

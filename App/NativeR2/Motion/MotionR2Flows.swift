@@ -93,8 +93,7 @@ private struct MotionR2PermissionSteps: View {
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
             .accessibilityIdentifier("motion2.permission.next")
-            Button(action: onSecondary) { Text(verbatim: content.secondaryTitle) }
-                .accessibilityIdentifier("motion2.permission.later")
+            // 5.1.1(iv): no "Not now" before the system prompt; the person declines in the system alert.
         }
         .padding(.horizontal, 24)
         .padding(.top, 20)

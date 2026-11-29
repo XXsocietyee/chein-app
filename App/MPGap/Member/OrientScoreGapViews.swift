@@ -32,7 +32,13 @@ public struct OrientScoreLeaderboardSheetView: View {
 
     @ViewBuilder private var boardContent: some View {
             if rows.isEmpty {
-                ContentUnavailableView("orientScore.board.empty", systemImage: "list.number")
+                // k60 #180: the empty board carries its one action, 关闭 back to the score page (P41).
+                ContentUnavailableView {
+                    Label("orientScore.board.empty", systemImage: "list.number")
+                } actions: {
+                    CYStateActionButton(style: .primary, action: onClose) { Text("action.close") }
+                        .accessibilityIdentifier("orientScore.board.empty.close")
+                }
             } else {
                 List {
                     if let myRow {

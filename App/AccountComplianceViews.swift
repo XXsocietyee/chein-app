@@ -290,12 +290,14 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     ComplianceHeader(destination: destination, step: model.state.step)
                 }
             }
-            if model.state.busy {
-                // B-DR-09-r7 / mp-states r3: one labelled system loader; the MP names what is loading
+            if model.state.busy, model.state.status == nil {
+                // k60 #97 (P42): the first status read is the form's own skeleton. The MP names what is loading
                 // (cy-empty kind loading 正在核验注销条件) on the deregister page, 加载中… elsewhere.
-                ProgressView {
-                    Text(LocalizedStringKey(destination == .cancellation && model.state.status == nil ? "fixr3.deregister.loading" : "compliance.loading"))
-                }
+                CYSkeleton(variant: .formSection, label: destination == .cancellation ? "fixr3.deregister.loading" : "compliance.loading")
+                    .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
+            } else if model.state.busy {
+                // B-DR-09-r7: later reads over a known status keep one labelled inline loader.
+                ProgressView { Text("compliance.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
             }
@@ -588,7 +590,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
                     .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.sendSMS")
                 if model.state.error == DeregistrationBoundPhone.missingMessage {
-                    Text(verbatim: DeregistrationBoundPhone.missingMessage).font(.subheadline).foregroundStyle(CYColor.dangerText)
+                    Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")
                 } else if let notice = model.state.smsNotice, model.state.smsSent {
                     Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
@@ -939,8 +941,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }.disabled(!agreed || busy).accessibilityIdentifier("compliance.scope.confirm")
             } else { Text("compliance.legalMissing") }
             if busy {
-                ProgressView { Text("compliance.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "compliance.loading").listRowBackground(Color.clear)
             }
             if let errorKey { Text(LocalizedStringKey(errorKey)) }
         }

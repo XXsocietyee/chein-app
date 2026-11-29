@@ -709,7 +709,7 @@ struct JourneyNodePhotoPages: View {
                     AsyncImage(url: photo.url) { phase in
                         switch phase {
                         case .success(let image): image.resizable().scaledToFit()
-                        case .failure: CYEmptyState(systemImage: "photo", "mp.report.photos.empty")
+                        case .failure: CYEmptyState(systemImage: "exclamationmark.triangle", "mp.report.photos.failed", kind: .failure)
                         default: ProgressView()
                         }
                     }

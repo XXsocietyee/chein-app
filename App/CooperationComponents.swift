@@ -92,9 +92,9 @@ import SwiftUI
                 if reader.isOfflineExample { Label("cooperation.offline", systemImage: "network.slash").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
                 content(value)
             } else {
-                // Mini `cy-skeleton type="list"`: a calm centred spinner until rows arrive.
+                // Mini `cy-skeleton type="list"` (P42): row shapes until rows arrive; detail uses the detail shape.
                 // MP invite-detail wxml:26 loading-label 正在加载协作详情.
-                ProgressView(LocalizedStringKey(detailScreen ? "mpr3.coop.detail.loading" : "cooperation.loading")).frame(maxWidth: .infinity, minHeight: 160)
+                CYSkeleton(variant: detailScreen ? .detail : .row, label: LocalizedStringKey(detailScreen ? "mpr3.coop.detail.loading" : "cooperation.loading"))
                     .accessibilityIdentifier("cooperation.loading").listRowBackground(Color.clear)
             }
         }

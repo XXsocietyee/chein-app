@@ -49,7 +49,11 @@ import SwiftUI
             if flow.canPresentPeer { Section {
                 Label(nickname, systemImage: "person.crop.circle")
             } }
-            if flow.busy {
+            if flow.busy && flow.metadata == nil && flow.groups.isEmpty {
+                // k60 #145 (P42): the first read is the form's own skeleton; busy over loaded data stays inline (P10).
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("friendMeta.loading").listRowBackground(Color.clear)
+            } else if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("friendMeta.loading").listRowBackground(Color.clear)

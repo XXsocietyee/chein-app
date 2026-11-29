@@ -164,10 +164,14 @@ public struct InvoiceLaunchApplication: Decodable, Equatable {
     public let createTime: InvoiceLaunchTime?
     public let orders: [InvoiceLaunchOrder]
     public let replayed: Bool?
+    /// Application-level issuer (MP invoice-detail 开票单位, invoice list "issuer · N 笔订单"). Additive; absent on older servers.
+    public let issuerName: String?
+    /// Refund reconciliation (MP user-invoice.js RECONCILIATION: REQUIRED, NO_ISSUE_CONFIRMED, TAX_REVIEW_REQUIRED). Raw server value; absent means none.
+    public let reconciliationStatus: String?
     /// The frozen projection contains no file locator. ISSUED and invoiceNo are
     /// application facts, never proof that a downloadable invoice exists.
     public var documentStatus: InvoiceFileStatus { .unknown }
-    private enum CodingKeys: String, CodingKey { case id, titleId, requestId, applicationNo, status, titleType, titleName, taxNoMasked, totalAmount, orderCount, provider, invoiceNo, rejectReason, issuedAt, createTime, orders, replayed }
+    private enum CodingKeys: String, CodingKey { case id, titleId, requestId, applicationNo, status, titleType, titleName, taxNoMasked, totalAmount, orderCount, provider, invoiceNo, rejectReason, issuedAt, createTime, orders, replayed, issuerName, reconciliationStatus }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try InvoiceLaunchWire.id(c, .id)
@@ -187,6 +191,8 @@ public struct InvoiceLaunchApplication: Decodable, Equatable {
         createTime = try c.decodeIfPresent(InvoiceLaunchTime.self, forKey: .createTime)
         orders = try c.decode([InvoiceLaunchOrder].self, forKey: .orders)
         replayed = try c.decodeIfPresent(Bool.self, forKey: .replayed)
+        issuerName = try c.decodeIfPresent(String.self, forKey: .issuerName)
+        reconciliationStatus = try c.decodeIfPresent(String.self, forKey: .reconciliationStatus)
     }
     func validate(summary: Bool = false) throws {
         guard id > 0, requestId.map(InvoiceLaunchWire.requestID) != false, !applicationNo.isEmpty, ["PERSONAL", "COMPANY"].contains(titleType),

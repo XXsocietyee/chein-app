@@ -14,6 +14,7 @@ import SwiftUI
     @EnvironmentObject private var session: AppSession
     @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// Signed out 登录: the sign-in sheet over the lobby (nil = no dead button).
     private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     @State private var role: Role = .join
@@ -64,8 +65,8 @@ import SwiftUI
             switch phase {
             case .loading:
                 Section {
-                    ProgressView { Text("orientLobby.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "orientLobby.loading")
+                        .listRowBackground(Color.clear)
                 }
             case .signedOut:
                 // mp-states r3: MP pages/team/join guests hit ensureLoginFor (登录 before any team read or write).
@@ -138,24 +139,49 @@ import SwiftUI
     }
 
     /// MP lobby row: badge 已加入 / 可申请, go 进入队伍 / 申请加入.
+    /// P52: name (2 lines) · one metadata line · compact trailing action that never squeezes the text;
+    /// at accessibility sizes the action moves under the text.
     private func row(_ team: OrientSessionTeam, joined: Bool) -> some View {
-        LabeledContent {
-            if joined {
-                Text("nearby.enter").foregroundStyle(.tint)
-            } else {
-                Text("orientLobby.apply").foregroundStyle(.tint)
+        (typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))) {
+            VStack(alignment: .leading, spacing: 2) {
+                Group {
+                    if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
+                }
+                .font(.body)
+                .lineLimit(2)
+                HStack(spacing: 4) {
+                    Group {
+                        if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
+                    }
+                    .lineLimit(1)
+                    Text(verbatim: "· " + membersText(team))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                        .accessibilityLabel(CYFractionSpeech.label(membersText(team)))
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                if joined {
+                    Label("nearby.status.joined", systemImage: "checkmark.circle.fill")
+                        .font(.subheadline)
+                        .foregroundStyle(.green)
+                        .accessibilityIdentifier("orientLobby.joined.\(team.teamID)")
+                }
             }
-        } label: {
-            if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
-            HStack(spacing: 4) {
-                if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
-                Text(verbatim: "· " + membersText(team)).monospacedDigit().accessibilityLabel(CYFractionSpeech.label(membersText(team)))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Group {
+                if joined {
+                    Text("nearby.enter")
+                } else {
+                    Text("orientLobby.apply")
+                }
             }
-            if joined {
-                Label("nearby.status.joined", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-                    .accessibilityIdentifier("orientLobby.joined.\(team.teamID)")
-            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.tint)
+            .fixedSize()
         }
         .accessibilityElement(children: .combine)
     }
@@ -229,8 +255,8 @@ import SwiftUI
                 content(detail)
             } else if model.running || !readDone {
                 Section {
-                    ProgressView { Text("team.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .card, label: "team.loading")
+                        .listRowBackground(Color.clear)
                 }
             } else {
                 ContentUnavailableView {
@@ -342,7 +368,7 @@ import SwiftUI
 }
 
 /// Signed-out lobby: MP global 登录 (cy-empty no-permission · cta 登录); no button when sign-in cannot open here.
-private struct OrientLobbySignedOutState: View {
+struct OrientLobbySignedOutState: View {
     let signIn: (() -> Void)?
     let actionID: String
 

@@ -30,8 +30,9 @@ import SwiftUI
                 PlayHelpLadderPanel(model: ladder, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                                      analyticsNodeID: nodeID, close: { dismiss() })
             } else if loading {
-                ProgressView("playx.loading")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "playx.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 ContentUnavailableView {
                     Label("playHUD.hint", systemImage: "lightbulb")

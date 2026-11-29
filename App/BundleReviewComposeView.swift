@@ -1,13 +1,16 @@
 import SwiftUI
 
 /// IWP-8a. Unmounted: nothing presents this view, and the default service is `UnavailableBundleReviewClient`.
-/// Strings are inline `W8Text` pairs listed in docs/owner-plan/iwp-8a-new-strings.md (no xcstrings edits).
+/// Strings come from the `BundleCommerce` catalog (`bundle.review.*`, en + zh-Hans).
 @MainActor struct BundleReviewComposeView: View {
     @ObservedObject var model: BundleReviewComposeModel
     @State private var rating = 5
     @State private var content = ""
     @State private var submitTick = 0
     @ScaledMetric(relativeTo: .body) private var editorMin: CGFloat = 120
+
+    private let table = "BundleCommerce"
+    private func text(_ key: LocalizedStringKey) -> Text { Text(key, tableName: table) }
 
     private var inputValid: Bool { BundleReviewComposeModel.isValidInput(rating: rating, content: content) }
 
@@ -17,18 +20,30 @@ import SwiftUI
             switch model.state {
             case .idle, .loading:
                 Section {
-                    ProgressView { Text(verbatim: W8Text.t("加载中…", "Loading…")) }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .formSection)
+                        .accessibilityLabel(text("bundle.review.loading"))
+                        .accessibilityIdentifier("bundleReview.loading")
                 }
+                .listRowBackground(Color.clear)
             case .unavailable:
                 Section {
-                    ContentUnavailableView(W8Text.t("评价功能暂未开放", "Reviews aren't open yet"), systemImage: "wifi.slash")
-                        .accessibilityIdentifier("bundleReview.unavailable")
+                    ContentUnavailableView {
+                        Label { text("bundle.review.unavailable") } icon: { Image(systemName: "star.bubble") }
+                    }
+                    .accessibilityIdentifier("bundleReview.unavailable")
                 }
+                .listRowBackground(Color.clear)
             case .failed:
                 Section {
-                    ContentUnavailableView(W8Text.t("暂时无法评价，未发送任何内容", "Can't review right now. Nothing was sent."), systemImage: "exclamationmark.triangle")
+                    ContentUnavailableView {
+                        Label { text("bundle.review.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    } actions: { CYStateActions {
+                        Button { Task { await model.load() } } label: { Text("action.retry") }
+                            .buttonStyle(.borderedProminent)
+                    } }
+                    .accessibilityIdentifier("bundleReview.failed")
                 }
+                .listRowBackground(Color.clear)
             case .blocked(let reason):
                 blocked(reason)
             case .alreadyReviewed(let review):
@@ -43,7 +58,7 @@ import SwiftUI
             }
         }
         .themeDomain(.player)
-        .navigationTitle(Text(verbatim: W8Text.t("评价", "Review")))
+        .navigationTitle(text("bundle.review.title"))
         .navigationBarTitleDisplayMode(.inline)
         .cyAnimation(value: model.state)
         .cyHaptic(.success, trigger: model.state, where: Self.submitted)
@@ -56,20 +71,20 @@ import SwiftUI
                 ForEach(Array(BundleReviewCommand.ratingRange), id: \.self) { value in
                     Text(verbatim: String(value)).monospacedDigit().tag(value)
                 }
-            } label: { Text(verbatim: W8Text.t("评分", "Rating")) }
+            } label: { text("bundle.review.rating") }
             .pickerStyle(.menu)
             TextEditor(text: $content)
                 .frame(minHeight: editorMin)
-                .accessibilityLabel(Text(verbatim: W8Text.t("评价内容", "Review text")))
+                .accessibilityLabel(text("bundle.review.text"))
         } footer: {
             Text(verbatim: "\(content.count)/\(BundleReviewCommand.maxContentLength)")
                 .monospacedDigit()
-                .accessibilityLabel(Text(verbatim: W8Text.t("已输入 \(content.count) 字，最多 \(BundleReviewCommand.maxContentLength) 字", "\(content.count) of \(BundleReviewCommand.maxContentLength) characters")))
+                .accessibilityLabel(text("bundle.review.count \(content.count) \(BundleReviewCommand.maxContentLength)"))
         }
         if case .rejected(let code) = model.state {
             Section {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Cloud03Note(text: Text(verbatim: W8Text.t("评价未被接受", "Your review wasn't accepted")), symbol: "exclamationmark.triangle", tone: .danger)
+                    Cloud03Note(text: text("bundle.review.rejected"), symbol: "exclamationmark.triangle", tone: .danger)
                     if let code, !code.isEmpty {
                         Text(verbatim: code)
                             .font(.caption)
@@ -86,7 +101,7 @@ import SwiftUI
                 Task { await model.submit(rating: rating, content: content) }
             } label: {
                 HStack(spacing: CYSpacing.sm) {
-                    Label(W8Text.t("提交评价", "Submit review"), systemImage: "paperplane.fill")
+                    Label { text("bundle.review.submit") } icon: { Image(systemName: "paperplane.fill") }
                     if model.state == .submitting {
                         Spacer(minLength: 0)
                         ProgressView()
@@ -94,20 +109,18 @@ import SwiftUI
                 }
             }
             .disabled(!inputValid || model.state != .ready)
-            .accessibilityLabel(Text(verbatim: W8Text.t("提交评价", "Submit review")))
+            .accessibilityLabel(text("bundle.review.submit"))
             .cyHaptic(.impactMedium, trigger: submitTick)
         }
     }
 
     @ViewBuilder private var outcomeUnknown: some View {
         Section {
-            Text(verbatim: W8Text.t("评价是否提交成功尚未确认", "We couldn't confirm whether your review was submitted"))
+            text("bundle.review.outcomeUnknown")
                 .fixedSize(horizontal: false, vertical: true)
-            Button { Task { await model.recover() } } label: { Text(verbatim: W8Text.t("查询提交结果", "Check status")) }
-                .accessibilityLabel(Text(verbatim: W8Text.t("查询提交结果", "Check status")))
+            Button { Task { await model.recover() } } label: { text("bundle.review.checkStatus") }
             if model.canRetryOriginal {
-                Button { Task { await model.retryOriginal() } } label: { Text(verbatim: W8Text.t("重新提交", "Submit again")) }
-                    .accessibilityLabel(Text(verbatim: W8Text.t("重新提交", "Submit again")))
+                Button { Task { await model.retryOriginal() } } label: { text("bundle.review.submitAgain") }
             }
         }
     }
@@ -115,7 +128,7 @@ import SwiftUI
     @ViewBuilder private func blocked(_ reason: String?) -> some View {
         Section {
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Text(verbatim: W8Text.t("当前订单暂不可评价", "This order can't be reviewed right now"))
+                text("bundle.review.blocked")
                     .fixedSize(horizontal: false, vertical: true)
                 if let reason, !reason.isEmpty {
                     Text(verbatim: reason)
@@ -134,7 +147,7 @@ import SwiftUI
             LabeledContent {
                 Text(verbatim: String(review.rating)).monospacedDigit()
             } label: {
-                Text(verbatim: W8Text.t("评分", "Rating"))
+                text("bundle.review.rating")
             }
             Text(verbatim: review.content)
                 .fixedSize(horizontal: false, vertical: true)

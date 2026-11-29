@@ -39,7 +39,13 @@ public struct FreeExploreCatalogBundleView: View {
     public var body: some View {
         List {
             if items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "bag").listRowBackground(Color.clear)
+                // k60 #180: the empty state carries its one action (P41).
+                ContentUnavailableView {
+                    Label("bundle.catalog.empty", systemImage: "bag")
+                } actions: {
+                    CYStateActionButton(style: .primary, action: onOpenTopic) { Text("bundle.catalog.openTopic") }
+                }
+                .listRowBackground(Color.clear)
             } else {
                 Section("bundle.catalog.merchants") {
                     ForEach(items) { item in
@@ -59,12 +65,14 @@ public struct FreeExploreCatalogBundleView: View {
                     }
                 }
             }
-            Section {
-                Button(action: onOpenTopic) {
-                    Text("bundle.catalog.openTopic").frame(maxWidth: .infinity)
+            if !items.isEmpty {
+                Section {
+                    Button(action: onOpenTopic) {
+                        Text("bundle.catalog.openTopic").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
             }
         }
         .listStyle(.insetGrouped)
