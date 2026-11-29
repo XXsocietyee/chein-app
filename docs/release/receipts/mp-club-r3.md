@@ -633,6 +633,17 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 66: sweep 11-29 01:17 UTC (build b787844f1, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`, `zh-Hans-d4-directory.jpg`): Find clubs P1 confirmed fixed; K50 topic-detail copy
+Merged `origin/ui/combined-r7`. Not done rows: none new. The b787844f1 build contains pass 64: Find clubs now reads one row per club in both languages (logo, name, 3 members · City walks · Fixture city, tag line, Apply to join under the text, search field in its own inset). Only nit left: en "Free / to join" broke inside one tag.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` tag line (wxml:85) on 查找俱乐部 / 俱乐部 tab | `App/ClubTabParityViews.swift` `ClubTabTagLine` | level, tags, 免费加入, topic count: present | **Fixed (en wrap).** Each tag keeps its words together (no-break spaces inside a tag), so the line wraps only at the " · " separators; level and 免费加入 resolve through `LocalizedStringResource` with the view locale. Re-check `en-d4-directory` on the next sweep |
+| K50 `pages/club/topic-detail` 更多 · 主题设置 (wxml:476 cy-error 主题设置获取失败 + 重试) and 报名参与者 (wxml:582 cy-error 报名名单获取失败 + 重试) | `ClubGovernanceReadView(.topicSettings / .topicCustomers)` via `Core/ClubOpsJoinNotifyPresentation.swift` `ClubOpsPageFailureCopy` | Loading, denied note, list/form: present; the failure block was the generic 治理 headline | **gap → fixed.** Both reads now show the MP title ("Couldn’t load the topic settings" / "Couldn’t load the participant list") with the reason as the description and 重试 as the one action (`ClubOpsPageFailureSection`); denial and signed-out keep their own notes. 2 new keys in `ClubOpsGovernance` (en + zh-Hans); Core test pins them |
+
+Remaining K50 copy misses for the next run: `club/topic-detail` 暂时不能查看主题设置 (denied title), 报名趋势获取失败 / 还没有带参与日期的报名 (native has no trend chart yet: check `topicStats`), 这一档还没有人 · 换个筛选试试 (filtered empty), `talent/list` feed states.
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
