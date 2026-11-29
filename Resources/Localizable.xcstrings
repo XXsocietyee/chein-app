@@ -39621,13 +39621,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share your experience"
+            "value": "Write about your real experience"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分享真实体验"
+            "value": "写下你的真实体验"
           }
         }
       }
@@ -39638,13 +39638,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting reviews isn't available right now. You can still write and preview your review."
+            "value": "Posting reviews isn't available right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "评价提交暂不可用，你仍可编辑并预览评价。"
+            "value": "评价发布暂不可用。"
           }
         }
       }
@@ -376955,6 +376955,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "未完成"
+          }
+        }
+      }
+    },
+    "context.review.publish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布评价"
+          }
+        }
+      }
+    },
+    "context.review.activityTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate this session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评价场次"
+          }
+        }
+      }
+    },
+    "context.review.activityHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews from people who didn't join this event don't earn first-review points."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未参与本次活动的评价不计首评积分"
           }
         }
       }
