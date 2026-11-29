@@ -883,6 +883,29 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B). Remaining A-half rows need a compiled pass (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag) or an owner value (P1-22). **A half done.**
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0 · check_nearby_team_module OK. No Swift build here.
 
+## Round 3 continue (77) — merge `ui/combined-r7` (39 commits, clean); core-test failure + mp-states finish-error row
+
+- Brief re-read: OWNER GOAL 11-29 03:45 order (P0 → P1 → P2 → P3); no new coordinator finding for mp-roam (sweep index still 8b103a0d8, read last run). New `docs/release/core-test-failures-1129.md` lists two roam-area tests.
+
+| Item → native | Gap | Fix | Level |
+|---|---|---|---|
+| `Tests/CoreTests/RoamOfficialTasksTests.swift:63-64` `testUnavailableOrUnsignedSceneNeverReads` (coordinator Mac run 04:03) | stale pin: ROAM-r11-2 / owner decision **D-73** opened the roam task list 全部 to guests (`Core/RoamOfficialTasks.swift` `load()`, MP `scene-roam-task-list/index.js:40-75` `mineDone = !signedIn`), so a signed-out load reads `all` once; line 64 then failed only because `calls` was never reset | test now pins the D-73 behaviour: signed out → `calls == ["all"]` and an empty 我的; `calls` reset before the no-identity case (still no read, no snapshot). Code unchanged. | Core test |
+| mp-states note (receipt :473) MP `pages/roam/index.wxml:926-930` `settleErr` cy-error → `App/RoamLiveSessionView.swift` `.recoveryRequired` section | the native recovery card had only the hint line and 核对本次漫游; the MP error title was missing | title row `roam.live.recoveryTitle` 漫游结果需要确认 / Your roam result needs confirming (warning glyph, `.bodyMedium`) above the existing hint (`.bodyCompact`, secondary), combined for VoiceOver (`roam.live.recoveryCard`); button and its identifier unchanged. The `eventErr` (活动进度) branch has no native counterpart: the native finish sends no activity-progress report, so there is nothing to show. | B · Crafted |
+
+- For mp-nav / core-green: `InboundLinkCatalogTests.swift:79` and `Core/InboundLinkCatalogPages.swift:260` use `shareToken=tok`, but `MiniProgramPageLink` accepts only an opaque 32-hex token (RSESS-1, `:320`), so the decision is "no navigation". Use a 32-hex sample token in both places. Not edited here (route table is mp-nav's).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (78) — merge `ui/combined-r7` (9 commits; one test conflict); P52 lobby join rows
+
+- Merged `origin/ui/combined-r7`: conflict in `Tests/CoreTests/RoamOfficialTasksTests.swift` (both sides fixed the D-73 pin the same way; kept this lane's version, which also asserts the empty 我的). Brief unchanged for mp-roam since 00:55; OWNER GOAL order applied. Sweep 8b103a0d8 `mp-roam/sheet-en.jpg` re-read: map home + Start roaming peek, stamp album, City sticker dates, official routes all correct; no P0/P1 seen. Both roam entries in `core-test-failures-1129.md` are closed (official-tasks pin: continue 77; share-link route: coordinator 04:27).
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby rows (`本场招募`: name · 队长 · n/max · 已加入 → 进入队伍 / 申请加入) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` `row` | P52 (join rows): the row was a `LabeledContent` whose trailing value 申请加入 / "Apply to join" competed for width with the name and the leader · members line, so long English names and leader names wrapped word by word at 375 pt and AX sizes | row = text column (name `.body` 2 lines · leader `·` n/max `.subheadline` secondary on one line, the count keeps priority · 已加入 label) taking all remaining width + a compact `.fixedSize()` trailing action (`.subheadline` semibold tint); at accessibility sizes the action moves under the text (`AnyLayout` V/H, same pattern as `ParticipationDetailHeader`). MP fields, order, destinations, identifiers and VoiceOver combine unchanged; no new strings. | B · Crafted / no fixture shot |
+
+- Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag (compiled pass); P1-22 (owner value). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

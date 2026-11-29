@@ -39,6 +39,7 @@ enum OfficialDetailID {
         return lit + " / " + goal
     }
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let id: Int
     let reader: any OfficialEventReading
     var actions: OfficialActionCoordinator? = nil
@@ -284,7 +285,11 @@ enum OfficialDetailID {
                         if let eligible = event.eligible { Text(eligible ? "official.eligible" : "official.notEligible") }
                     } else {
                         Text("official.signInForProgress")
-                        if let onLogin { Button("official.signIn", action: onLogin).buttonStyle(.bordered) }
+                        // mp-states r3: entries without `onLogin` (广场 upcoming, player gap) fall back to the root sign-in sheet.
+                        if let signIn = onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                            Button("official.signIn", action: signIn).buttonStyle(.bordered)
+                                .accessibilityIdentifier(OfficialDetailID.leaf("signIn"))
+                        }
                     }
                 }
                 if reader.isAuthenticated, let actions {

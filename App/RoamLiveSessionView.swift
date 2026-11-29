@@ -521,7 +521,17 @@ import QuestifyCore
                 pauseAndBrowse
                 if owner.phase == .recoveryRequired {
                     Section {
-                        Text("roam.live.recoveryHint")
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                            Label {
+                                Text("roam.live.recoveryTitle").cyText(.bodyMedium)
+                            } icon: {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
+                            }
+                            Text("roam.live.recoveryHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("roam.live.recoveryCard")
                         Button("roam.live.recover", systemImage: "arrow.clockwise") {
                             Task {
                                 await SessionOfflineSyncModel.shared.performWriteOptIn(

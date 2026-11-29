@@ -24,7 +24,16 @@ public enum PlayToolsSessionStats: Equatable {
             return date > now
         }()
         let rank = me.flatMap { $0.rank > 0 ? $0.rank : nil }
-        return .ready(elapsed: me?.elapsedMs.map(clock(milliseconds:)), score: points(centi: score.totalCenti),
+        // MP `scoreScreen` fallback without the board's `me.elapsedMs`: startedAt → now while running,
+        // startedAt → endedAt once ended; an ended round without endedAt hides 本局用时.
+        let fallbackMs: Int? = {
+            guard let start = score.startedAt else { return nil }
+            let end: Date? = ended ? score.endedAt : now
+            guard let end else { return nil }
+            return Int((end.timeIntervalSince(start) * 1000).rounded())
+        }()
+        let elapsedMs = me?.elapsedMs ?? fallbackMs
+        return .ready(elapsed: elapsedMs.map(clock(milliseconds:)), score: points(centi: score.totalCenti),
                       rank: rank, provisional: !(ended && !windowOpen))
     }
 
