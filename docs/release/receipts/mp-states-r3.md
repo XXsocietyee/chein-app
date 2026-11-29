@@ -604,6 +604,14 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 漫游 · 定位设置 (`RoamLocationSettingsDestination` in `App/RoamLocationSettingsDestination.swift`, from 漫游 settings) — code read, no sweep fixture (level C) | native-only system location read (no MP page; MP global cy-inline-error · 重试 pattern) | a failed status read left a grey text row and a separate full-width 重试读取状态 button row in the 状态 section | one `CYSectionFailure` row: warning glyph + 无法读取定位状态，请重试。 with the borderless 重试读取状态 beside it (stacks at large type); ids `roam.locationSettings.readFailed` / `.retry` kept for `RoamLocationSettingsFlowTests`; no new keys |
 
+## Run 11-29 ~11:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed). Scan: section failures drawn as bare text + a loose button. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 通行证 · 团体/学校报价 (`GroupCheckoutPanel` in `App/WP07CommerceViews.swift`, inside the 通行证 checkout `Section` in `App/PassMarketViews.swift`) — code read, fixture `CurFixtures5` group `.failed` (level C) | MP global cy-inline-error 加载失败 · 重试 | a failed quote was a grey text line with a separate pill 重试 under it | one `CYSectionFailure` row: warning glyph + `wp07.group.error` with the borderless 重试 beside it (stacks at large type); ids `wp07.group.error` / `.retry` kept, no new keys. `CouponUsabilitySection` has the same shape but is only mounted in a fixture, so it was left |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
