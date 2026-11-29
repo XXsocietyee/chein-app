@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取分配记录…"
+            "value": "正在加载分配记录…"
           }
         }
       }

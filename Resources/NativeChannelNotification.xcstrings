@@ -70,7 +70,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取通知设置"
+            "value": "正在加载通知设置"
           }
         },
         "en": {
@@ -188,7 +188,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request completed, but current settings could not be loaded. Refresh to try again."
+            "value": "Your change went through, but we couldn't load the latest settings. Refresh to try again."
           }
         }
       }

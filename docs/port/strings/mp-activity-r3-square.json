@@ -13,7 +13,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取动态…"
+            "value": "正在加载动态…"
           }
         }
       }
@@ -231,7 +231,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线"
+            "value": "正在加载路线"
           }
         }
       }
@@ -418,7 +418,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取已完成的活动…"
+            "value": "正在加载已完成的活动…"
           }
         }
       }

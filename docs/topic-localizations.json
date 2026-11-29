@@ -12,7 +12,7 @@
   {
     "key": "topic.loading",
     "en": "Loading routes…",
-    "zh-Hans": "正在读取路线…"
+    "zh-Hans": "正在加载路线…"
   },
   {
     "key": "topic.empty",
