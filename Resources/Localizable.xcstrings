@@ -149216,7 +149216,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load teams. Retry when ready."
+            "value": "Couldn't load teams. Try again."
           }
         },
         "zh-Hans": {
@@ -167664,7 +167664,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved records could not be loaded. You can check again; the change will not be sent again."
+            "value": "Couldn't load your saved details. Check again; your change won't be sent twice."
           }
         },
         "zh-Hans": {
