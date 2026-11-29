@@ -332433,6 +332433,23 @@
         }
       }
     },
+    "marketingConsent.sessionExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session expired. Sign in again to turn this on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录状态已过期，请重新登录后再开启"
+          }
+        }
+      }
+    },
     "marketingConsent.networkFailed": {
       "extractionState": "manual",
       "localizations": {
