@@ -802,7 +802,17 @@ On `origin/mp/r3-home` (continue 74; `ui/combined-r7` already merged). No coordi
 |---|---|---|
 | `pages/activity/list/index` (首页 banner 和朋友报名活动) → `App/OfficialEventsBrowserView.swift` | A search with no results showed the title and hint but no way out except clearing the field by hand (P41: no-results needs a next step). | **Fixed** — the search empty state adds one secondary `CYStateActionButton` 清除搜索 / Clear search (`official.list.clearSearch`, en + zh-Hans) that clears the keyword and shows the tab's full list again. Tab empty states (no search) stay title-only as in MP `EMPTY_COPY`. |
 
+## Round 3 continue (76) — activity detail review rows: placeholder as data (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 75; `ui/combined-r7` already merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS · `test_activity_reviews` + `test_activity_detail_page_ready` OK. No coordinator item for mp-home after the 00:55 section (01:30 → 04:50 name other lanes); sweep still build 8b103a0d8 (`mp-home/sheet-en.jpg` re-checked: nothing new); k60-states `→ home` rows #1, #9, #168, #169 closed; `cursor-k50-p03.md` lane-layout rows are `pages/activity/*` (mp-activity) and the activity-list title is already 活动列表没能打开. Re-scan of Home-reachable detail pages for "—" shown as data. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:113` `activity-comment__stars` (`wx:for="{{item.rating}}"`) → `App/ActivityReviewsSection.swift` `ActivityReviewCard` | A review with no rating printed a bare "—" where the stars go; the MP draws no stars. | **Fixed** — the stars row (id `activity.reviews.rating.N`) is drawn only when the review has a rating; no row otherwise. |
+| same, `activity-comment__head` (name · time) | Name and date shared one `HStack`; at AX sizes the name squeezed word by word. | **Fixed** — `AnyLayout` stacks name over date at accessibility sizes (spacer only in the row layout), same pattern as continue 73. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试; 路线 sheet first read shows feed-card skeletons (en + zh-Hans).
 - Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
