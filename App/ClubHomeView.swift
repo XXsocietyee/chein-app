@@ -282,9 +282,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
                 .cyHeroSource(club.id, in: hero)
                 clubRowTrailing(club, action: action, morph: morph, section: section, identifier: identifier + ".\(club.id)")
                     .padding(.leading, typeSize.isAccessibilitySize ? 0 : 48 + CYSpacing.md)
-                if inline == .working {
-                    ProgressView("club.action.working").font(.footnote).accessibilityIdentifier("club.home.join.working.\(club.id)")
-                } else if case .notice(let key)? = inline {
+                if case .notice(let key)? = inline {
                     Text(LocalizedStringKey(key)).font(.footnote).foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.home.join.notice.\(club.id)")
                 }
@@ -300,7 +298,7 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         // Plain HStack, not `Label`: a List row squeezes a Label icon into its fixed icon column (Find clubs, sweep
         // 0446d1c4f), and the action under the row needs the text to start at thumbnail + `CYSpacing.md`.
         return HStack(spacing: CYSpacing.md) {
-            ClubRowThumbnail(url: imageURL, clubID: club.id, name: club.name)
+            ClubRowThumbnail(url: imageURL, name: club.name, clubID: club.id)
             VStack(alignment: .leading, spacing: 2) {
                 ClubName(value: club.name)
                     .font(.headline)
@@ -326,7 +324,10 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
         switch action {
         case .join, .apply:
             if morph == .working {
-                ProgressView()
+                // One labelled spinner in the pill's place (it used to show a bare one here plus a second, labelled
+                // one under the row while the same join ran).
+                ProgressView("club.action.working").font(.footnote)
+                    .accessibilityIdentifier("club.home.join.working.\(club.id)")
             } else {
                 Button {
                     if section == .nearby { joinInline(club, action: action) } else { openedClubID = club.id }

@@ -888,11 +888,18 @@ Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` memberwise order:
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 56).
 
 ## Pass 91: no new sweep (latest still 8b103a0d8); no Not done rows; no new coordinator finding; `→ mp-club` pointers from other receipts re-checked (mp-nav `NativeChannelNotificationConversationView:25` already fixed in pass 87; mp-roam #177 `SharedRunControlSection` / `Entry`)
-Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` again: kept this branch's version, which keeps the pass 90 `.xxxLarge` monogram cap that combined's side dropped; both calls use `clubID:` then `name:`).
+Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` again: kept this branch's version, which keeps the pass 90 `.xxxLarge` monogram cap that combined's side dropped; then, to stop the conflict recurring, switched to combined's memberwise order `name:` then `clubID:` in the struct and both calls; the only remaining difference from combined is the cap and the club tab row passing `name:`).
 | MP page | Native view | MP sections | Fix |
 |---|---|---|---|
 | `pages/club/topic-detail` director 组队进度 / 共享对局 (organiser panel; level C) | `App/PlayerParityBViews.swift:160` `SharedRunControlSection` (mounted in `PlayDirectorView.swift:134`), `:268` `SharedRunControlEntry` | Unchanged | **Fixed (P42, mp-roam #177 pointer).** First read of the panel was a bare `ProgressView` row → `CYSkeleton(.formSection, label: "cy.state.loading")`; the organiser probe row → `CYSkeleton(.row)`; both on a clear row, same words. `:378` (orient alternatives) is outside club, untouched |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 53).
+
+## Pass 92: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; no new k60-states `→ club` rows (latest list ends at #360, all fixed); contract cleanup rows still closed; OWNER GOAL P0 scan of the club tab inline join
+Merged `origin/ui/combined-r7` (155 commits, clean; the pass 90 `.xxxLarge` monogram cap survives).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` 附近俱乐部 加入 / 申请 (inline join; level B) | `App/ClubHomeView.swift:283,328` `clubRowTrailing` | Unchanged | **Fixed (P0, duplicate state).** While an inline join ran, the row showed two spinners: a bare, unlabelled `ProgressView` in the pill's place and a second `ProgressView("club.action.working")` under the row (both keyed off the same `inlineJoin[club.id] == .working`). Now one labelled spinner (正在确认成员状态… / "Checking membership…") sits in the pill's place with the old identifier `club.home.join.working.<id>`; VoiceOver reads the words instead of a bare "in progress". Other club / channel `ProgressView` hits re-read (`ClubEnrollmentView:103` refresh over a loaded roster, `ClubReadScreen:113` refresh capsule, `NativeChannelAppealEntry:121` read/submit row, `ClubChannelMessagingView:1012` per-message send state): all labelled inline busy states, kept |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 50).
 
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
