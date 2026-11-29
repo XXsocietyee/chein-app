@@ -137,6 +137,52 @@ Brief: no coordinator row for mp-states after the 03:12 sweep (8b103a0d8 confirm
 8b103a0d8. `k60-states-r3.md` has no `→ states` rows; no `lane-layout` rows for mp-states in `cursor-k50-*` / `cursor-k60-a*`.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~09:10 (sixteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (cd42940b0). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+07:40 / 08:40 runs closed their own new rows (coupons / profile edit / club join requests / creator studio signed out, identity
+picker, discovery expired session). Brief: no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8.
+`k60-states-r3.md` has only `→ home/roam/publish/club/mine/activity/nav` rows, none `→ states`.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~11:10 (seventeenth B run, split by half)
+
+Merged `origin/mp/r3-states` (d957f635c). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+09:10 / 10:10 runs closed their own new rows (coupon code expired session, project launch list, topic play records signed out).
+Brief: no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~12:10 (eighteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (8ff5dbc9c). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+06:10 / 11:10 runs closed their own new rows (edit profile first-read failure, shared plan unavailable / empty copy). Brief: no
+coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~14:10 (nineteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (cb7ece7b4). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+12:10 / 13:10 runs closed their own new rows (order center failure actions, roam private tools signed out, deep-linked
+participation detail signed out). Brief: no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8.
+`k60-states-r3.md` has no `→ states` rows; no `lane-layout` states rows in `cursor-k50/k60` receipts.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~15:10 (twentieth B run, split by half)
+
+Merged `origin/mp/r3-states` (090adbdb5). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+08:10 / 09:10 UTC runs closed their own new rows (purchased packages failure / session states, pass order detail failure, journey
+report photo pager load failure). Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchanged since 04:51);
+latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
+## Run 11-29 ~16:10 (twenty-first B run, split by half)
+
+Merged `origin/mp/r3-states` (740ae2445). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+09:10 / 09:40 UTC runs closed their own new rows (own media signed out / failure, self medals section signed out / failure).
+Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchanged since 04:51); latest sweep still 8b103a0d8.
+`k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
