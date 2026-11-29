@@ -255,7 +255,7 @@ final class ClubFixtureReader: ObservableObject, ClubReading {
         let joined = id == 81 && !alternateAccount && (owned || [.member, .customerAdministrator].contains(scenario))
         return [
             "id": id, "name": alternateAccount ? "Second account fixture club \(id)" : dc("Fixture club \(id)", "示例俱乐部 \(id)"),
-            "description": dc("Offline sample club description.", "离线示例俱乐部简介。"), "style": dc("An in-memory read-only example", "本地只读示例"),
+            "description": dc("Offline sample club description.", "离线示例俱乐部简介。"), "style": dc("City walks", "城市漫步"),
             "city": dc("Fixture city", "示例城市"), "leaderName": dc("Fixture creator", "示例主理人"), "clubType": dc("Fixture type", "示例类型"),
             "memberCount": 3, "isOwner": owned, "isJoined": joined,
             "viewerIsAdmin": id == 81 && [.administrator, .customerAdministrator].contains(scenario) && !alternateAccount,
