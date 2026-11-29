@@ -33,6 +33,7 @@ import Accessibility
             else if model.loading {
                 Section {
                     CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                        .listRowBackground(Color.clear)
                 }.accessibilityIdentifier("wallet.analysis.loading")
             }
             else if model.unavailable { text("unavailable") }
@@ -47,7 +48,14 @@ import Accessibility
                 .listRowBackground(Color.clear)
             } else if let slice = model.displayedResult(for: reader) {
                 content(slice)
-            } else { CYLoadingState().listRowBackground(Color.clear) }
+            } else {
+                // mp-mine r3 (P42): the frame before the first read starts is the same skeleton as the read itself,
+                // so the page never swaps a spinner for a skeleton.
+                Section {
+                    CYSkeleton(variant: .merchantMetric, label: "wallet.loading")
+                        .listRowBackground(Color.clear)
+                }.accessibilityIdentifier("wallet.analysis.loading")
+            }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("wallet.analysis.title", tableName: "WalletIncomeAnalysis"))

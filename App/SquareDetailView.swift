@@ -559,7 +559,7 @@ import SwiftUI
                 if let contents = comment.contents { Text(verbatim: contents).textSelection(.enabled) }
                 NativeMediaGalleryEntry(sources: comment.images, scope: reader.scope, titleKey: "media.destination.squareImages")
                 commentActionLayout {
-                    let likeLabel = Label { Text(verbatim: SquareCountDisplay.text(comment.likeCount)) } icon: { Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill") }
+                    let likeLabel = Label { Text(verbatim: SquareCountDisplay.text(comment.likeCount)).monospacedDigit().contentTransition(reduceMotion ? .opacity : .numericText()) } icon: { Image(systemName: comment.isLiked == 0 ? "heart" : "heart.fill") }
                         .font(.caption).foregroundStyle(comment.isLiked == 0 ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
                     if let actions, actions.identity.accountID != nil {
                         // C-S4 (MP comment row): like and 回复 act inline; the ⋯ menu keeps block / delete.

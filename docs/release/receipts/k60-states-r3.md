@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–14)
+## Shared fixes (batches 1–15)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -47,6 +47,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F19 (batch 12) | Shared play issue view `PlayExperienceIssueView` (`App/PlayExperienceView.swift`) showed `.unauthorized` (session expired mid-journey, `PlayActionReceipt` 401, `PlayExperienceCoordinator.fail`) as the generic 暂时无法确认，请刷新查看 / "Refresh to check" text, so a signed-out player was told to refresh a page that can never load: a signed-out dead end | 34 call sites: 玩家视图, 导演台, 偏好, 预制件, 高级玩法 kits, 小游戏 host, 地点挑战 … (every `PlayExperienceIssueView(issue:)`) | `.unauthorized` now reads `playx.signInRequired` (en "Sign in again to continue this journey." / zh 请重新登录后继续旅程。, new catalog key) and shows the root 登录 / Sign in button (`rootSignIn`, P-004, `.borderedProminent`, identifier `playx.issue.signIn`); with no root sheet the text alone stays (no dead button). Other cases unchanged |
 | F20 (batch 13) | The first-load loader spelled as a row, `HStack { ProgressView(); Text("k.loading") }`, escaped the `page spinner` gate (batch-12 gate candidate, #364): it came back in the club story host answer and the pass renewal / IM review record pages | 3 current sites (`ClubStoryHostAnswer:62`, `BundleRenewalIntentView:53`, `IMDriftEntries:205`), plus future ones | `tools/check_design_consistency.py`: `PAGE_SPINNER_HSTACK` — an `HStack` whose first child is `ProgressView()` with a `"…loading…"` key in the next 3 lines, right after a `case .loading:` / `Section {` / `isLoading` line, counts as `page spinner` (load-more / busy words stay exempt). The 3 sites are baselined (+1 each, no other baseline counts touched), so a new one fails the gate. A loader hidden behind a local helper (`BundleTransferSendView.progressRow`, #425) is still out of reach and is a hand-off row |
 | F21 (batch 14) | Signed-out / session-expired states that say 请重新登录 / "sign in" with **no action** (a signed-out dead end): 4 open hand-offs in batch 13 (#398, #413, #417, #420) plus #437 this batch, and 3 private per-screen copies of the same view (`ProfileParticipantsSignInState`, `PlayRewardBadgeSignInState`, `CreatorStudioIssueView` `.unauthorized`) | 5 open sites + future ones | new `CYSignInRequiredState(identifier:title:detail:systemImage:)` (`App/DesignSystem/CYSignInRequiredState.swift`): system `ContentUnavailableView`, the page's own words (default `profile.signInRequired`), one `.borderedProminent` 登录 / Sign in (`mp.common.signIn`, identifier `<id>.action`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` — sheet over the page (P-004), else the 我的 tab, else no button (no dead control). Dynamic Type / dark / en+zh via the system view and existing catalog keys. Area lanes swap each site in one line: `CYSignInRequiredState(identifier: "hostTip.signedOut", title: Text("hostTip.signedOut"))` |
+| F22 (batch 15) | The #415 gate gap (batch-13 candidate, "apply if a third site appears"): a labelled loader as the **first row of a `List {`** (`List { if busy { ProgressView("topic.loading") }`) has no frame / before-line marker, so the `page spinner` gate missed it. Third + fourth sites found this batch | `ContextualPickers:17,87`, `PlayerJourneyViews:496` (+ #415, since fixed by club) | `tools/check_design_consistency.py` `PAGE_SPINNER_BEFORE` adds `^\s*List\s*\{\s*$`; 3 current hits baselined (`ContextualPickers` 2, `PlayerJourneyViews` 1), so new ones fail the gate. In-place loaders (IM media preview, object card image) are not first `List` rows and stay unflagged |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -673,6 +674,57 @@ Gate candidate checked and **not applied**: `if <x>loading/busy { ProgressView()
 or load-more rows (`loadingMore`, `busy` on a submit), so it can't be told apart from a page loader by pattern; the real
 first-load ones (#460, #468, #469, #470) are hand-offs above.
 
+## Matrix — batch 15 (uncovered `.task` files: publish editor sections, AccountPublish R8 mounts, media previews, IM cards, pickers, mod installation, consent rows; 34)
+
+Columns: loaded · loading · empty · error + retry · offline · signed-out · Dynamic Type · dark · en/zh. Offline = root
+`.sessionOfflineBanner`; signed-out = host / issue view → root sign-in, unless noted. Fixture hosts (`*Fixture*`,
+`DesignFixtures/`), models, modifiers and artwork files from the uncovered list are not screens and have no row.
+
+| # | Screen | View | Loaded | Loading | Empty | Error | Offline | Signed-out | DT | Dark | Strings | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 476 | 话题 / 路线选择器 Contextual topic + route pickers (IM chat 插入话题 / 路线) | `ContextualPickers` | ✓ | ✗ `:17`, `:87` `List { if busy { ProgressView("topic.loading") }` first-load row (now caught by F22) | ✓ `:20` `ContentUnavailableView` 没有找到路线 · 换个关键词试试 | ✓ `:20` 路线没有加载 · 重试; `:88` topic picker retry is a bare `Button("action.retry")` row | via root | via host | ✓ | ✓ | ✓ | **→ activity**: `CYSkeleton(variant: .row, label: "topic.loading")` at both sites; topic-picker failure → the same `ContentUnavailableView` + 重试 as the route picker |
+| 477 | 参与详情 Participation detail (re-check #126) | `PlayerJourneyViews` `ParticipationDetail…` | ✓ | ✗ `:496` `List { if loading { ProgressView("playerJourney.parity.detailLoading") }` (F22) | ✓ via issue | ✓ `ParticipationIssueView` retry + back `:497` | via root | ✓ `signIn` `:497` | ✓ | ✓ | ✓ | **→ mine** `CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")` (MP `subpackageMember/mycanyuinfo`) |
+| 478 | 玩法预设 Gameplay preset section (publish) | `GameplayPresetSection` | ✓ | ✗ `:34` labelled `ProgressView { 正在读取预设 }` section loader (`phase == .loading` guard on the line before: no gate marker) | ✓ `:36` + retry | ✓ `:39` + retry | via root | ⚠ `client == nil` → 预设列表还不能读取 `:32`, no action | ✓ | ✓ | ⚠ inline `W8Text.t` | **→ publish**: `CYSkeleton(variant: .row, labelText: …)`; `client == nil` while signed out → `CYSignInRequiredState` |
+| 479 | 剧情规则 Chapter story rules editor | `ProjectEditChapterRulesSection` | ✓ | n/a `:45` bare spinner while a local model is built in `.task` (no read, one frame) | n/a | n/a | n/a (local) | via host | ⚠ `:46` `minHeight: 120` on the placeholder only | ✓ | ⚠ inline `W8Text.t` title | — |
+| 480 | 玩法规则 进行方式 Theme rules mode card | `ProjectEditThemeRulesSection` | ✓ | ✓ `:218` footer label + small spinner beside the live rows (in-place) | n/a | ✓ `:224` matrixFailed + 重试 | via root | via host | ✓ | ✓ semantic `dangerText` | ✓ | — |
+| 481 | 玩法设置 Play setup rows | `ProjectEditPlaySetupRows` | ✓ | n/a (draft rows) | ✓ `:4` empty-value rows | n/a | n/a | via host | ✓ | ✓ | ✓ | — |
+| 482 | 申请人 Team detail applicants (R8 mount) | `AccountPublishR8Mounts` `TeamDetailApplicantsHost` | ✓ | ✓ `.loading` state handed to `TeamDetailGapApplicantsSection` | ✓ section | ✓ `onRetry` `:72` | via root | via host | ✓ | ✓ | ✓ | — |
+| 483 | 角色 / 外观 Project edit cast + look (R8 mounts) | `AccountPublishR8Mounts` `ProjectEditCastHost`, `ProjectEditLookHost` | ✓ | n/a (draft data) | ✓ | n/a | n/a | via host | ✓ | ✓ | ✓ | — |
+| 484 | 地点详情 Roam POI detail (R8 mount) | `AccountPublishR8Mounts` `RoamPOIDetailHost` | ✓ | n/a (seeded from the POI) | n/a | `:60` no seed → nil route | via root | via host | ✓ | ✓ | ✓ | — |
+| 485 | 发布活动 主办方 Activity organizer read | `AccountPublishR8Mounts` `ActivityPublishOrganizerHost` | ✓ | n/a (section hidden until read) | n/a | ✓ `:747` `ContentUnavailableView` + 重试 | via root | via host | ✓ | ✓ | ✓ (`重试` key in `Localizable` with en) | — |
+| 486 | 邀请卡 保存图片 Team invite image save | `AccountPublishR8Mounts` `TeamInviteImageSaveRow` | ✓ | ✓ `:777` busy (small) | n/a | ✓ `:862` 重试 | via root | via host | ✓ | ✓ | ✓ | — |
+| 487 | 我的资料编辑 Own profile composer (R8 mount) | `AccountPublishR8Mounts` `OwnProfileComposerHost` | ✓ | `:838` row spinner beside its label (in-place) | ✓ | ✓ | via root | via host | ✓ | ✓ | ✓ | — |
+| 488 | 路线卡预览 IM route card preview | `IMCardPreviewViews` `IMRouteCardPreview` | ✓ | ✓ `:75` row spinner inside the card (in-place) | n/a | ✓ `:59` `ContentUnavailableView` + `messaging.retry` | via root | via host | ✓ | ✓ | ✓ | — |
+| 489 | 位置卡地图 IM location card map | `IMCardPreviewViews` `IMLocationCardMap` | ✓ | n/a (static map) | n/a | n/a | n/a | n/a | ✓ | ✓ system map | ✓ | — |
+| 490 | 主题封面 Owned topic cover author | `OwnedTopicCoverAuthorView` | ✓ | ✓ `CYSkeleton` | n/a | ✓ retry (6) | via root | ✓ `signIn` | ✓ | ✓ | ✓ | — |
+| 491 | 主题封面图 Owned topic cover image | `OwnedTopicCoverImageView` | ✓ | ✓ `CYSkeleton` | n/a | ✓ retry | via root | via host | ✓ | ✓ | ✓ | — |
+| 492 | 节点图片 Project node image author | `ProjectNodeImageAuthorView` | ✓ | ✓ `:82` busy (upload / review) | n/a | ✓ unknown text `:83` | via root | via host | ✓ | ✓ | ✓ tabled | — |
+| 493 | 节点总览 Project draft node overview | `ProjectDraftNodeOverview` | ✓ | n/a (local draft) | ✓ `:124` empty draft | n/a | n/a | via host | ✓ | ✓ | ✓ tabled | — |
+| 494 | 主题媒体 Topic media picker / upload | `ProjectTopicMediaPresentation` | ✓ | n/a (picker) | n/a | ✓ `.failed` / `.unknown` states | via root | via host | ✓ | ✓ | ✓ | — |
+| 495 | 我的媒体 图片 / 音频 / 模型预览 Own media previews | `OwnMediaImagePreviewView`, `OwnMediaAudioPreviewView`, `OwnMediaModelPreviewView` | ✓ | ✓ `CYSkeleton` | n/a | ✓ retry (2–3 each) | via root | via host | ⚠ `OwnMediaModelPreviewView:235` 3D viewport `height: 300` (art, text unfixed) | ✓ | ✓ | — |
+| 496 | 当前媒体预览 Profile current media preview | `ProfileCurrentMediaPreview` | ✓ | ✓ `:369` image placeholder (in-place) | ✓ `:157` `ContentUnavailableView` | ✓ retry (11) | via root | via host | ✓ | ✓ | ✓ | — |
+| 497 | 审核提示 Profile current review notice | `ProfileCurrentReviewNotice` | ✓ | n/a (local) | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 498 | 本地封面 Profile local cover | `ProfileLocalCoverSection` | ✓ | ✓ `:193` selecting (busy) | ✓ `:264` `ContentUnavailableView` | ✓ `:194` invalid + retry | via root | via host | ✓ (`:259` `minHeight: 360` on the cover art only) | ✓ | ✓ | — |
+| 499 | 昵称建议 Nickname suggestions | `ProfileNicknameSuggestionsSection` | ✓ | ✓ `:48` suggesting (busy, in a form) | n/a | ✓ retry | via root | via host | ✓ | ✓ | ✓ tabled | — |
+| 500 | 裁剪 Mini crop | `MiniCropView` | ✓ | ✓ `:88` MP 正在准备图片 wait (in-place until measured) | ✓ `ContentUnavailableView` | ✓ retry (7) | n/a (local) | n/a | ✓ | ✓ | ✓ | — |
+| 501 | 模组安装 模板 / 问答 / 已存排练 Mod installation editors | `ModInstallationTemplateEditorView`, `ModInstallationQaEditorView`, `ModInstallationSavedRehearsalView` | ✓ | ✓ `CYSkeleton` `:140`, `:142` | ✓ `ContentUnavailableView` | ✓ `retryOriginal` | via root | via host | ✓ | ✓ | ✓ | — |
+| 502 | qmod 导入 Qmod author import | `QmodAuthorImportView` | ✓ | n/a (local file read, cancel / replace) | ✓ | ✓ inspection issues + recheck | n/a (local) | n/a | ✓ | ✓ | ✓ | — |
+| 503 | 预制件预览 Prefab preview | `PrefabPreviewView` | ✓ | n/a (local) | n/a | n/a | n/a | ✗ `:61` no session → `message = "templateAuthor.signIn"` text and a disabled form, no action | ✓ | ✓ | ✓ | **→ publish**: no session → `CYSignInRequiredState(identifier: "templateAuthor.prefab.signIn", …)` (F21) |
+| 504 | 玩家预览 Template player preview pager | `TemplatePlayerPreviewPager` | ✓ | n/a (preview) | ✓ empty-step copy | ✓ `PlayerPreviewFailurePage` + retry `:68` | n/a | n/a | ✓ (`:37` `minHeight: 340`, grows) | ✓ | ✓ `ConfigR4Text` | — |
+| 505 | 漫游 历史 远端状态 Roam history remote banner | `RoamHistoryRemoteStatusBanner` | ✓ | n/a (probe, silent) | n/a | ✓ `:16` tap-to-retry row, 44 pt | via root | ✓ `:39` unauthorized → hidden (host owns sign-in) | ✓ | ✓ | ✓ | — |
+| 506 | 漫游 印章照片 / 保存 / 分享链接 Roam stamp photo strip, slip saver, share link | `RoamStampPhotoStrip`, `RoamStampSlipPhotoSaver`, `RoamShareLinkRow` | ✓ | ✓ busy rows `:86`, `:32` (saving / publishing, P10) | ✓ | ✓ retry | via root | via host | ✓ (`minHeight: 44` targets) | ✓ | ✓ | — |
+| 507 | 营销授权 Marketing consent offer row | `MarketingConsentOfferRow` | ✓ | ✓ `:31` saving | n/a | ✓ `:38` 重试 | via root | ⚠ `:72` `.unauthorized` shows the network-failed text with 重试 (retry can't succeed signed out) | ✓ | ✓ | ✓ | **→ activity**: `.unauthorized` → `rootSignIn` action (or `CYSignInRequiredState` row) |
+| 508 | 支付返回确认 Payment provider return sheet | `PaymentProviderReturnSheet` | ✓ | ✓ `:17` checking (busy, P10) | n/a | ✓ `.failed` + 完成 | via root | ✓ `.accessDenied` finishes the sheet `:37` (host routes) | ✓ | ✓ | ✓ | — |
+| 509 | 报名 App 支付行 Registration app-pay rows | `RegistrationAppPayRows` | ✓ | ✓ `:86`, `:119` opening / checking rows (busy) | ✓ | ✓ | via root | via host | ✓ | ✓ | ⚠ inline `c.t(zh, en)` | — |
+| 510 | 社团 成员操作卡 Club ops member action card | `ClubOpsMemberActionCard` | ✓ | n/a (hidden until read, MP `wx:if members.length`) | ✓ hidden when empty (MP) | ✓ `failed` → fallback section | via root | via host (`access.authorizationGeneration` re-reads) | ✓ | ✓ | ✓ | — |
+| 511 | 奖励详情 Non-cash reward facts | `NonCashRewardDetailReadSupport` `NonCashRewardReadFactsView` | ✓ | via host | ✓ | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 512 | H5 启动 / 父壳 H5 launch producer + parent shell | `H5LaunchProducerView`, `H5ShellParentFlowView` | ✓ | ✓ `CYSkeleton` (shell) | n/a (shell presented only when the launch exists) | via shell | via root | via host | ✓ | ✓ | ✓ | — |
+| 513 | 银行提现 Session bank withdrawal | `SessionBankWithdrawalView` | ✓ | via context (wallet kit) | via kit | via kit | via root | via host | ✓ | ✓ | ✓ | — |
+
+Not screens (support / infra in the uncovered list, no row): `ChapterVideoCover` (`AsyncImage` placeholder), `PlayerFeedImage`,
+`RetainedPublicReviewImages`, `CloudB3Production`, `CitySessionWiring`, `EditorKitFeedback`, `PlayThemePresentation`,
+`USAppleSignInButton`, `PlayNavBubbleOverlay`, `WelcomeSampleRouteMap`, `ExternalGameSession` (modifier), `AICharacterPresence`.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -695,6 +747,9 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 15 done (#476–#513). F22 applied (gate: labelled loader as the first `List {` row). Open hand-offs this batch:
+  #476 #507 → activity; #477 → mine; #478 #503 → publish. Uncovered `.task` list is now exhausted for screens (the rest
+  are fixtures / models / modifiers).
 - Batch 14 done (#433–#475). F21 applied (`CYSignInRequiredState`). Open hand-offs this batch: #436 #437 #453 #454
   #455 #456 #466 #467 #468 → publish; #444 → activity; #438 → journey; #452 → home; #458 #469 → nav; #460 → mine;
   #470 → club. F21 sites to swap (one line each): #398 → club, #413 → activity, #417 #437 → publish, #420 → mine.
@@ -705,10 +760,7 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
   #385 #386 #388 #392 #393 → roam.
 - Batch 11 hand-offs still open: #333 #334 #335 #336 #342 → roam, #352–#357 #360 → club, #358 → nav,
   `ShopNPCSessionHost:51` → journey, `NativeConditionAuthorProjectCatalogHost:130` → publish.
-- Gate candidate (not applied): a `List { if model.loading { ProgressView("k") } … }` loader with no frame / before-line
-  marker (#415) still slips the `page spinner` gate; widen `PAGE_SPINNER_SAME_LINE` to `if model.loading {` heads if a
-  third site appears.
-- Batch 15: remaining ~60 uncovered `.task` files (`Project*` editor rows, `Profile*` extras, `Club*` ops sections,
-  `NativeR2/Motion`, `MPGap/AccountPublish` mounts, `Topic*` sections), plus a re-check of open hand-offs.
+- Batch 16: re-check of open hand-offs from batches 11–15 against `combined-r7` (close rows the area lanes fixed), then
+  views with no `.task` that read through a parent (`*Section`, `*Card` under club / journey) not yet in the matrix.
 - Shared candidate (unchanged): inline `copy(zh, en)` / `locale.pick` strings are bilingual but outside the catalog;
   i18n lane.

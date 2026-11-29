@@ -21,7 +21,7 @@ struct ClubRoleRevocationRecoverySection: View {
     var body: some View {
         Section {
             if configured {
-                if busy { ProgressView().accessibilityLabel(Text("roleRevoke.loading", tableName: "ClubRoleRevocation")) }
+                if busy { CYSkeleton(variant: .row, labelText: Text("roleRevoke.loading", tableName: "ClubRoleRevocation")).listRowBackground(Color.clear) }
                 if issue { Text("roleRevoke.unavailable", tableName: "ClubRoleRevocation") }
                 if displayedContext == context {
                     ForEach(history) { item in
