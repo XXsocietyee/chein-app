@@ -552,6 +552,7 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 | Screen | MP state | Before | After (level) |
 |---|---|---|---|
 | 参与详情, deep-linked (`SessionParticipationDetailHost` → `ParticipationDetailView`, MP `subpackageMember/mycanyuinfo?id=` → `scene-member-participation-detail`) — code read, no sweep fixture (level B) | `scene-member-participation-detail/index.wxml:10-14` behind the global login gate: a guest is sent to 登录 | a guest (or expired session) opening the link got 需要登录 (`playerJourney.login`) with no button: `ParticipationIssueView` only shows 登录 when a sign-in is passed, and the detail never passed one (dead end) | `ParticipationDetailView(signIn:)`; the deep-link host passes `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (root sign-in sheet, else the 我的 tab), so the state shows `.borderedProminent` 登录. The in-sheet detail from 我的参与 is unchanged (signed-in list; it has 关闭) |
+| 通行证订单详情 (`PassOrderDetailView` in `App/PassMarketViews.swift`, from 通行证 · 订单 row / `market/pass-order?orderNo=`) — code read, no sweep fixture (level C) | `subpackageMember/market/pass-order/index.wxml:9-11` cy-skeleton / cy-empty missing-param 返回 / cy-error 加载失败 · 重试 | a failed read put the raw server sentence in the `ContentUnavailableView` title slot (no MP title) | title 加载失败 (Couldn't load, `mp.common.loadFailed`), the server sentence as the description when present, `.bordered` 重试 unchanged (id `passOrder.retry`); loading and missing-link states were already MP |
 
 ## Gates
 
