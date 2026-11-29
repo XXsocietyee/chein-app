@@ -742,3 +742,10 @@ Fetched; `origin/mp/r3-nav` a80e4487a already contains `origin/ui/combined-r7` 4
 Other F10 hits checked and left: `NativeNotificationDeliveryLogView.swift:58` is the in-place reread spinner (k60 recipe keeps it); `IMVoiceViews.swift:271` is voice-playback loading (busy, P10). Channel/club spinners belong to mp-club.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~12:xx UTC (hourly, A lane) — combined-r7 452279df3 already merged
+Fetched; `origin/mp/r3-nav` a9a3cbaca already contains `origin/ui/combined-r7` 452279df3 (no new combined commit). Brief unchanged since the 04:50 merge notes: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 21, 53, 137 all done; no new ones. B receipt: B half empty. Re-ran the k60 F10 `page spinner` gate (from `origin/mp/r3-k60-states`) filtered to nav files: no nav-owned hit left. `NativeChannelNotificationConversationView.swift:25` is channel notification *settings* (reached from channel context, not a notification tap destination) → mp-club; `RoamMapHomeRoutes` / `OfficialRouteViews` → mp-roam; `SearchRoutePreviewView` → mp-home; `IMVoiceViews.swift:271` stays (voice playback busy, P10).
+
+For other lanes: mp-club — `App/NativeChannelNotificationConversationView.swift:25` preference first load is a centred `ProgressView` inside the Form; P42 recipe `CYSkeleton(variant: .row, label:)` + `.listRowBackground(Color.clear)`.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
