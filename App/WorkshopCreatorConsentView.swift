@@ -42,8 +42,19 @@ import SwiftUI
             Section {
                 Text(creatorString("workshopCreator.boundary")).foregroundStyle(.secondary)
             }
-            if controller.phase == .loading || controller.phase == .submitting { ProgressView { Text(verbatim: creatorString("workshopCreator.loading")) }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-            if let issue = controller.issue { Text(creatorString(issueKey(issue))).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("workshopCreator.issue") }
+            if controller.phase == .loading {
+                // k60-states #616: the first read is a form-shaped skeleton; the spinner stays for 提交中 only.
+                CYSkeleton(variant: .formSection, labelText: Text(verbatim: creatorString("workshopCreator.loading")))
+                    .listRowBackground(Color.clear)
+            }
+            if controller.phase == .submitting { ProgressView { Text(verbatim: creatorString("workshopCreator.loading")) }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if controller.issue == .unauthorized {
+                // k60-states #616/#635 (F21): signed out gets a working 登录, not only 请返回后重新进入.
+                CYSignInRequiredState(identifier: "workshopCreator.signIn")
+                    .listRowBackground(Color.clear)
+            } else if let issue = controller.issue {
+                Text(creatorString(issueKey(issue))).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("workshopCreator.issue")
+            }
             if let pending = controller.pending {
                 Section(creatorString("workshopCreator.request")) { Text(verbatim: pending.requestId).font(.footnote).textSelection(.enabled) }
             }

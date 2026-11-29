@@ -1038,7 +1038,10 @@ On `origin/mp/r3-home` (continue 104) with `origin/ui/combined-r7` merged (recei
 | `subpackageMember/components/cy/scene-play-activity-detail/index.js:62` `_priceText` (`price === null ? '价格待定'`) → `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | P0 placeholder as data: a ticket the server sent without a price showed a bare "—" in the 票种 card header, while the MP and the registration sheet read 价格待定. | **Fixed**: `E1Money.yuan(...) ?? appLocalized("registration.sheet.priceTBC")` (价格待定 / "Price to be confirmed", the key the registration sheet already uses). 0 stays 免费 / Free; id `activity.ticket.price.<id>` unchanged; pins in `test_activity_design_structure.py` still hold. Level B. Needs a simulator pass (en + zh-Hans, fixture `tickets` ticket 501). |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ## Round 3 continue (106) — search map 公共图层 panel: raw keys, engineering copy, dead signed-out line
 
 On `origin/mp/r3-home` (continue 105) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows. Took the open mp-states note (`mp-states-r3.md:541`) on `MapPublicLayerSectionView`.
@@ -1046,7 +1049,11 @@ On `origin/mp/r3-home` (continue 105) with `origin/ui/combined-r7` merged (recei
 | MP page → native | Difference | Status |
 |---|---|---|
 | `pages/searchmap/index` (no MP base: native-only section reading `POST /api/map/public-layers`, mounted under the results in `App/SearchMapExplorerView.swift:145` whenever the route is shown) → `App/MapPublicLayerSectionView.swift` | OWNER GOAL P0/P1: (1) **raw keys on screen** — the layer chips, per-layer status, item kind and marker chip used `LocalizedStringKey` against the default table, but `mapPublicLayers.source.*` / `.status.*` / `.markerState.*` exist only in `MapPublicLayers.xcstrings`, so players saw `mapPublicLayers.source.store`; `invalidViewport` / `payloadRejected` (shown through `SearchMapIssue`) had the same gap. (2) **engineering copy** — 「GCJ-02 范围 · 仅使用手动选定区域或已确认视口」, 「已保留当前游标与已成功条目」, a 「因缺少权威版本/状态而保留未渲染的条目数」 count row, "Public map layers". (3) **dead line** — signed out (or route off) the panel still drew the header, five toggles and 请先登录后再读取公共地图图层 with no action. | **Fixed** — every panel string reads the `MapPublicLayers` table (`Self.label(_:)`, `CYStatusChip(tableName:)`); `invalidViewport` / `payloadRejected` added to `Localizable` for `SearchMapIssue`. Player copy (en + zh-Hans, both catalogs): 地图上的更多地点 / "More places on the map", 这一带的店铺、主题和故事地点, 显示这一带的地点, 正在加载地点…, 加载更多地点, 这一带的地点都已显示, 部分地点没有加载出来，已显示的会保留。, status 这一带暂无 / 还未加载 / 暂不可用, "Shops", "Roam spots", 可前往, 未发现. Withheld-count diagnostic row removed. Guests / unconfigured: the panel renders nothing (P27, no dead control); the coordinator's gating is unchanged. Ids kept except the removed `mapPublicLayers.notConfigured` / `.signInRequired` / `.withheldCount` (no test pins them). Level B. Needs a simulator pass (signed-in search map en + zh-Hans, AX5). |
+| same panel → 故事地点 detail (`App/MapPublicStoryNodeDetailView.swift`, opened from a 剧情节点 row) | OWNER GOAL P1 debug text: under the title every player saw 「node #12 · topic #3 · chapter #4」 (domain ids); a theme or chapter without a name printed "—"; copy read as engineering (剧情节点详情, 节点剧情说明, 关联点位模板, 「该剧情节点或所属章节/主题当前处于锁定、隐藏或撤回状态，无法公开查看。」). | **Fixed** — id line removed (`mapPublicLayers.storyNode.domainIDs` gone, no test pins it); missing theme / chapter names are left out. Copy (MapPublicLayers table, en + zh-Hans): 故事地点 (title, chip, loading), 故事, 关联店铺, 玩法信息 / "How to play", 这个故事地点暂时看不到 · 它可能还没解锁，或已经下线。, 仅供浏览，不会开始游戏或解锁任务。 Level B. Needs a simulator pass. |
 
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
 >>>>>>> origin/ui/combined-r7
 ## Not done / follow-ups
 - Needs a simulator pass (continue 105): fixture `tickets` ticket 501 header reads 价格待定 / "Price to be confirmed". `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` asserts the label "Price unavailable" on the combined card; it did not match the old "—" either, so re-pin it on the Mac (contains "Price to be confirmed").

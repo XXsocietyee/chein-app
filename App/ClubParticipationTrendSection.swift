@@ -77,6 +77,7 @@ struct ClubParticipationTrendSection: View {
     let viewerRevision: UInt64
     let access: any ClubGovernanceAccess
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.locale) private var locale
     @State private var visible = false
     @StateObject private var model = ClubParticipationTrendModel()
     private var context: ClubParticipationTrendContext {
@@ -108,7 +109,7 @@ struct ClubParticipationTrendSection: View {
                     } else {
                         ForEach(Array(result.rows.enumerated()), id: \.offset) { index, row in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(verbatim: row.date)
+                                Text(verbatim: LocaleDisplay.civil(row.date, locale: locale))
                                 HStack { Text("club.trend.count", tableName: "ClubParticipationTrend"); Text(row.count, format: .number) }
                                     .cyText(.body)
                             }.fixedSize(horizontal: false, vertical: true)
