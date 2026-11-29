@@ -2677,10 +2677,19 @@ difference: **one action, two English words.** zh 重试 is "Retry" in the kit (
 
 Keys, zh copy, identifiers and actions unchanged; English wording only.
 
+### Batch 2a — `Localizable.xcstrings` 21 keys + their manifests
+
+| Where · level | Before | Now |
+|---|---|---|
+| `Localizable` 21 keys: creatorContent / creatorStudio, closew5d.state, d7.channelActivity / Audit / Moderation (×2) / Personal (×2) / Roles (×2) / chatInfo / deliveryLog / friendInvite / rowActions, im.safety.retrySame, playkit / playx.retryExact, roam.capsule / roam.goals.retryOriginal, ticketWallet.focus.retry · B/C | Try again | Retry |
+| manifests pinning them: `docs/creator-content-localizations.json`, `docs/release/ui-strings-subpackageA-pages-myproject-index.json`, `tools/build_roam_private_tools_localizations.py` (`--check` PASS) | Try again | Retry |
+
+`retry word` baseline 45 → 24.
+
 ### Not done (next run)
-- **retry word** batch 2: `Localizable.xcstrings` (26 keys) with the manifests that pin them (9 `docs/**` string
-  manifests, `tools/build_roam_private_tools_localizations.py`, `Tests/AppUITests/WalletCommerceFlowTests.swift`
-  `buttons["Try again"]` → `"Retry"`), split so each push stays ≤ 10 files.
+- **retry word** batch 2b: `Localizable` `wallet.retry`, `club.ops.retryRead`, `badgeWall.state.retry`, `play.retry`,
+  `rewardCoupon.retry` with their manifests (income-detail, earnings, club-create, club-edit, badge-wall, play, mp-r3-publish)
+  and `Tests/AppUITests/WalletCommerceFlowTests.swift` `buttons["Try again"]` → `"Retry"`.
 - **retry word** batch 3: 13 single-key catalogs (ClubParticipationTrend, CreatorIntroExamples, FreeExploreBundleLaunch,
   InvoiceLaunchUI, NativeBlacklist, NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory,
   NativeFriendMetadata, PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation, WalletEarningsOverview) and the 6
