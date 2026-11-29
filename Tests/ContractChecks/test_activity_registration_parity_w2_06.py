@@ -73,8 +73,9 @@ class ActivityDetailParityTests(unittest.TestCase):
         for token in ('"activityParity.header.category"', 'facts.categoryText ?? "—"',
                       '"activityParity.header.meetingPoint"', 'case .mapOnly', 'case .unconfirmed',
                       'case .unconfirmed: Text(verbatim: "—")',
+                      # mp-home r3 continue 98: MP UI-04 `countText` shows an unread 已报名 count as 0 人, not a dash.
+                      'let count = facts.registrationCount ?? 0',
                       'Text("activityParity.header.registeredCount \\(count)")',
-                      'else { Text(verbatim: "—") }',
                       'accessibilityIdentifier("activity.detail.category")',
                       'accessibilityIdentifier("activity.detail.meetingPoint")',
                       'accessibilityIdentifier("activity.detail.registeredCount")',
@@ -84,7 +85,8 @@ class ActivityDetailParityTests(unittest.TestCase):
         self.assertEqual(meta.count("Button("), 1)
         self.assertIn("Button(action: onOpenLocation)", meta)
         self.assertIn('accessibilityHint(Text("activity.meetingPoint.openMaps"))', meta)
-        for forbidden in ("Task", "URLSession", "?? 0", "lineLimit", "payment", "StoreKit", "WXApi",
+        self.assertEqual(meta.count("?? 0"), 1)  # only the MP UI-04 已报名 count; no other fact is defaulted to 0
+        for forbidden in ("Task", "URLSession", "lineLimit", "payment", "StoreKit", "WXApi",
                           ".system(size:", ".caption2", "Theme.Font"):
             self.assertNotIn(forbidden, meta)
 
@@ -216,7 +218,10 @@ class ParityLocalizationTests(unittest.TestCase):
             self.assertTrue(key.isascii(), key)
             if key in catalog:
                 localizations = catalog[key]["localizations"]
-                values = {lang: localizations[lang]["stringUnit"]["value"] for lang in ("en", "zh-Hans")}
+                # A plural entry (en "1 person" / "N people") keeps its text under variations.plural.other.
+                values = {lang: (localizations[lang].get("stringUnit")
+                                 or localizations[lang]["variations"]["plural"]["other"]["stringUnit"])["value"]
+                          for lang in ("en", "zh-Hans")}
             else:
                 self.assertIn(key, pending, key)
                 values = pending[key]

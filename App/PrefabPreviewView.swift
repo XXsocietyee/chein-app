@@ -13,7 +13,19 @@ import SwiftUI
     @State private var observation = ""
     @State private var message: String?
     @State private var loaded = false
+    @State private var signedOut = false
     var body: some View {
+        Group {
+            if signedOut {
+                CYSignInRequiredState(identifier: "prefabPreview.signIn", title: Text("templateAuthor.signIn"))
+            } else {
+                editor
+            }
+        }
+        .task(id: sessionRevision) { load() }
+        .onDisappear { save() }
+    }
+    private var editor: some View {
         Form {
             CYHeroHeader("templateAuthor.prefab.title")
                 .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
@@ -52,13 +64,12 @@ import SwiftUI
                 if let message { Text(LocalizedStringKey(message)) }
             }
         }.disabled(!canEdit).cyHeroScreen()
-            .task(id: sessionRevision) { load() }
-            .onDisappear { save() }
     }
     private var canEdit: Bool { loaded && captured != nil && captured == currentSession() }
     private func load() {
-        state = .init(); profile = .init(); observation = ""; loaded = false; captured = currentSession()
-        guard let session = captured else { message = "templateAuthor.signIn"; return }
+        state = .init(); profile = .init(); observation = ""; loaded = false; message = nil; captured = currentSession()
+        guard let session = captured else { signedOut = true; return }
+        signedOut = false
         do { state = try store.load(identity: identity, session: session) ?? .init(); profile = state.profile; loaded = true }
         catch { message = "templateAuthor.storageFailed" }
     }
