@@ -330,3 +330,7 @@ Merged `origin/mp/r3-mine` (A continue 90, `4832778b8`, fast-forward; includes c
 ## Run 26 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 92, `3b385ed94`) and `origin/ui/combined-r7` (`b6ae01e17`, clean merge). Brief tip still `b9bd8f468`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip `10f16248c` (batch 12, #363–#395) hands rows only to journey and roam: no `→ mine` row; every earlier `→ mine` row is closed. The A receipt has no open B-half row (open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest; P2-5c stays blocked on backend + legal). No code change, so gates were not re-run. **Half done.**
+
+## Run 27 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 94, `b53e99591`, fast-forward; includes combined `80f23f52d`); `origin/ui/combined-r7` already contained. Brief tip `fceaa6afd` (15:00 raw-string note, k60 lanes only): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `48cd820d1` (batch 13; its only `→ mine` row #420 was taken and closed by A in continue 93), no batch 14. Earlier `→ mine` rows #306 / #319 are closed (A, continue 86). The A receipt has no open B-half row: open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`); P2-5c stays blocked (backend + legal). No code change, so gates were not re-run. **Half done.**
