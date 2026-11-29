@@ -145,6 +145,13 @@ picker, discovery expired session). Brief: no coordinator row for mp-states afte
 `k60-states-r3.md` has only `→ home/roam/publish/club/mine/activity/nav` rows, none `→ states`.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~11:10 (seventeenth B run, split by half)
+
+Merged `origin/mp/r3-states` (d957f635c). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+09:10 / 10:10 runs closed their own new rows (coupon code expired session, project launch list, topic play records signed out).
+Brief: no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
