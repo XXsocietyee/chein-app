@@ -89,4 +89,32 @@ import XCTest
         XCTAssertEqual(wire.ledger.filter { $0.route.hasPrefix("history.") }.count, 2)
         XCTAssertEqual(model.value?.map(\.id), [901])
     }
+    /// MP im/list index.js:111-112, 172-174: a pull-to-refresh keeps the loaded rows; a network failure keeps them
+    /// with refreshError, while a sign-in failure still clears the list.
+    func testPullRefreshKeepsRowsAndFailureKeepsThemWithNotice() async throws {
+        let (container, _, session) = try fixture()
+        _ = container
+        await login(session)
+        let owner = SessionMessagingHomeReaderOwner(), model = MessagingReadScreenModel<[MessagingConversation]>()
+        let reader = owner.reader(for: session)
+        let first = try XCTUnwrap(model.appear(reader: reader, refreshRevision: 0))
+        await model.perform(first) { try await reader.messagingConversations() }
+        let input = MessagingReadScreenInput(reader: reader, refreshRevision: 0)
+        let pull = try XCTUnwrap(model.preparePullRefresh(appearance: model.appearance, input: input))
+        XCTAssertFalse(model.isLoading)
+        XCTAssertEqual(model.value?.map(\.id), [901])
+        await model.perform(pull) { throw URLError(.notConnectedToInternet) }
+        XCTAssertEqual(model.value?.map(\.id), [901])
+        XCTAssertNotNil(model.refreshIssue)
+        XCTAssertNil(model.issue)
+        let retry = try XCTUnwrap(model.preparePullRefresh(appearance: model.appearance, input: input))
+        await model.perform(retry) { try await reader.messagingConversations() }
+        XCTAssertNil(model.refreshIssue)
+        XCTAssertEqual(model.value?.map(\.id), [901])
+        let denied = try XCTUnwrap(model.preparePullRefresh(appearance: model.appearance, input: input))
+        await model.perform(denied) { throw APIError.unauthorized }
+        XCTAssertNil(model.value)
+        XCTAssertNil(model.refreshIssue)
+        XCTAssertNotNil(model.issue)
+    }
 }
