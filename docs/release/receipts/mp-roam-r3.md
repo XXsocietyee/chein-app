@@ -927,6 +927,30 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (81) — history RunCard badges (MP `rc__badges`)
+
+- Rebased on `origin/mp/r3-roam`; `origin/ui/combined-r7` already merged. Brief unchanged for mp-roam since 00:55; sweep still 8b103a0d8. A-half page re-read: `subpackageRoam/history` (`scene-roam-history`) wxml + wxss against `RoamHistoryView`.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `scene-roam-history` `.rc__badges` (wxml: `rc__hex` + `star-filled` per medal, then `{{stamps}} 枚邮票`; wxss: 52 rpx `bg-elevated` tile, radius-sm, `status-warning` ink; stamps = tertiary label, no icon) → `App/RoamSubpageParityViews.swift` `RoamRunCardParityMeta` | Medals drew a bare `hexagon.fill` in the night lantern colour, and the stamp count carried an extra star icon in secondary text. | Each medal is a `star.fill` in a small elevated rounded tile (`@ScaledMetric` 26 pt, `CYRadius.sm`, `CYColor.warningText`), VoiceOver label = medal name as before; the stamp count is plain `.caption` tertiary text. Order, divider, identifiers unchanged; no new strings; no night token on the clean list page. | C · list / `r3-roam-history` |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (82) — k60-states `→ roam` A-half rows #46, #48, #49, #51
+
+- Branch at `origin/mp/r3-roam` (ebaf665e7); `origin/ui/combined-r7` already merged. Brief unchanged for mp-roam since 00:55 (latest section 04:50, no roam row); sweep index still 8b103a0d8. B receipt (05:40) split the seven new k60 `→ roam` rows: A = #46, #48, #49, #51; B closed #52, #92, #93.
+
+| k60-states row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #51 我的队伍 `subpackageRoam/my-teams` orient lobby, signed out → `App/OrientLobbyTeamsView.swift` `legacyBody` | P0 dead end in the legacy body: `CYEmptyState("orientLobby.signIn")` with no 登录 action. The shipping body (`CityOrientationTeamLobbyView`, flag `nativeR2.cityOrientation` default on) already had it. | Legacy body uses the same `OrientLobbySignedOutState` (now file-internal in `CityOrientationTeamLobbyView.swift`) with `rootSignIn.signedOutAction(fallback: rootTabSwitch)`: MP no-permission + 登录 (`.borderedProminent`, id `orientLobby.signIn.action`); no button when sign-in can't open there. No new strings. | C · Utility |
+| #48 官方路线 list + detail → `App/OfficialRouteViews.swift` `OfficialRouteListView` / `OfficialRouteDetailView` `.loading` (legacy browser path; shipping `RoamMapHomeRoutes` done in continue 80) | Centred `ProgressView` (P42). | `CYSkeleton(variant: .feedCard, label:)` in a top-aligned, scroll-disabled `ScrollView` (MP `cy-skeleton type="feed-card"` on both pages; MP type wins over the k60 hint `.routeTimeline` / `.detail`); same loading words for VoiceOver. | B · Crafted |
+| #46 足迹分享 `subpackageRoam/session?shareToken` → `App/RoamSubpageParityViews.swift` `RoamSharedFootprintView` (dark check) | k60 flagged a raw colour near the route art. | **Resolved by reading:** the shared card uses CY semantic tokens only; the route sketch is a MapKit `.standard` map (follows the appearance) with a `CYColor.brand` polyline. The only raw colour in the file is the white paper stub on the fixed printer photo (`RoamStampPrinterView`), which is paper in both appearances. No change. | B · Crafted |
+| #49 点位详情 `subpackageRoam/poi-detail` (= #13) | Same loader as #13. | Done with #13 (continue 75). | B · Crafted |
+
+- All k60-states `→ roam` rows for the A half are done. Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar (compiled pass); P1-22 (owner value). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
