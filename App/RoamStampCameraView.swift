@@ -178,7 +178,7 @@ import UIKit
             .navigationDestination(item: $createdStampTarget) { target in
                 if let album, target.isCurrent(reader: album.reader) {
                     RoamCreatedStampView(target: target, album: album)
-                } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.createdStamp.changed") }
+                } else { RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed")) }
             }
             .cySheet(isPresented: $showingPriming, onDismiss: {
                 if primingAllowed { primingAllowed = false; requestCamera(primed: true) }

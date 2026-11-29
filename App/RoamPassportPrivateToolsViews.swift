@@ -682,7 +682,12 @@ extension RoamGoalState {
             if let detail = model.detail { detailSection(detail) }
             if creating { form }
             Section {
-                if model.isBusy && model.rows.isEmpty { ProgressView { Text("roam.private.loading") }.frame(maxWidth: .infinity) }  // N-TOOLS (r10)
+                if model.isBusy && model.rows.isEmpty {
+                    // N-TOOLS (r10); mp-roam-b r3 (k60-states #52): MP `tu-loading` 正在读取… → P42 row skeleton, same words for VoiceOver.
+                    CYSkeleton(variant: .row, label: "roam.private.loading")
+                        .accessibilityIdentifier("roam.goals.loading")
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(model.rows) { row in
                     Button { page.read { await model.open(row.id) } } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
