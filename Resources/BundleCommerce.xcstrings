@@ -2447,7 +2447,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取转赠信息…"
+            "value": "正在加载转赠信息…"
           }
         }
       }
