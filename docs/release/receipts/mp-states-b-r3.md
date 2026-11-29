@@ -167,6 +167,14 @@ participation detail signed out). Brief: no coordinator row for mp-states after 
 `k60-states-r3.md` has no `→ states` rows; no `lane-layout` states rows in `cursor-k50/k60` receipts.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~15:10 (twentieth B run, split by half)
+
+Merged `origin/mp/r3-states` (090adbdb5). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+08:10 / 09:10 UTC runs closed their own new rows (purchased packages failure / session states, pass order detail failure, journey
+report photo pager load failure). Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchanged since 04:51);
+latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
