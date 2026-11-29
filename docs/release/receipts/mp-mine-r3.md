@@ -1107,3 +1107,13 @@ Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design 
 ## Continue 77 (11-29, half-hourly run): no new input, half done
 
 Rebased on `origin/mp/r3-mine` (tip `1f44e6c2a`); `origin/ui/combined-r7` (`452279df3`) already merged. Brief tip is still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` (tip `29b08899b`) has no `→ mine` row after batch 5; batch 5 B half (#145, #146, #164, #165) belongs to `mp/r3-mine-b` (tip `1c06b2a9e`, not done there yet, so not marked here). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run.
+
+## Continue 78 (11-29, hourly run): k60-states #180 (MPGap member mounts), A half
+
+Merged `origin/ui/combined-r7` (already up to date). Brief tip still the 04:50 merge notes: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. B lane `a6b5a4dd7` closed batch 5 B half (#145 friend metadata, #146 progress card, #164 follow list, #165 ticket pass sheet): **done (B lane)**. Open input: k60 #180 `App/MPGap/**` → by folder; the `Member/` items are mine: `MemberRound4Views:42`, `OrientScoreGapViews:35` (no-action empties). Split at run start (15:45 rule): **A half = `MemberRound4Views:42`; B half = `OrientScoreGapViews:35`** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #180 (member) 免费探索套票 catalog-only `free-explore?topicId=` | `subpackageMember/free-explore` | `App/MPGap/Member/MemberRound4Views.swift` `FreeExploreCatalogBundleView` | B | **Fixed.** The empty `ContentUnavailableView("bundle.catalog.empty")` now carries its one action 查看主题 (`bundle.catalog.openTopic` via `CYStateActionButton(style: .primary)` → `onOpenTopic`), and the separate bottom "open topic" section shows only when the merchant list has rows, so the empty page has one action, not a stray button under the empty state (P41). No test pins the view or the key. |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Compile check: `ContentUnavailableView { label } actions: { }` is the system init; `CYStateActionButton(style:action:label:)` matches `App/DesignSystem/CYStateKit.swift:249`; the added `if !items.isEmpty` wraps an existing `Section` in the `List` body; no untyped closures. A half of #180 (member) done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
