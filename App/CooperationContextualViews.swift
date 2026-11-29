@@ -202,8 +202,16 @@ import SwiftUI
                 Text(verbatim: locale.pick("未查到本次发送记录；仍可能已经发出，请勿重复发送", "No original send was found. It may still have been sent. Do not send again."))
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             case .failed:
-                Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
-                    .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
+                // MP wxml:24 cy-empty kind=error: title 邀请结果仍待确认 over the reason.
+                VStack(alignment: .leading, spacing: rowGap) {
+                    Label("mpr3.coop.invite.receiptPending", systemImage: "exclamationmark.triangle")
+                        .cyText(.bodyMedium).foregroundStyle(CYColor.warningText)
+                    Text(verbatim: locale.pick("原请求暂无法查询，请勿重复发送", "The original request cannot be read right now. Do not send again."))
+                        .cyText(.body).foregroundStyle(CYColor.textSecondary)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("cooperation.invite.receiptPending")
                 CYPillButton(verbatim: locale.pick("重试", "Try again"), style: .secondary, fullWidth: dynamicTypeSize.isAccessibilitySize) { Task { await loadRequests() } }
             case .ready:
                 // MP coop/invite/index.wxml:24: human copy per row; raw state / requestId stay hidden.

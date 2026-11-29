@@ -512,7 +512,9 @@ Merged `origin/ui/combined-r7` (6498c4026, clean). Latest sweep is still 6778563
 | MP page | Native view | MP sections | Change |
 |---|---|---|---|
 | `pages/coop/invite/index` (wxml:74 `targetsRefreshing` 正在刷新合作对象…; spec `docs/mp-pages/pages/coop/invite/index.md` Visible copy) | `App/CooperationContextualViews.swift` ③ 邀请对象 section (both the locked-target and the picker branch) | refresh line ✓ (**added**) | A re-read of a loaded directory (刷新合作对象 / 重试) put the `cooperation.loading` skeleton above rows that stay on screen. Now, as the MP, loaded rows read under the status line 正在刷新合作对象… / "Refreshing partners…" (`mpr3.coop.invite.targetsRefreshing`, catalog + `docs/port/strings/mp-activity-r3-coop.json`), same style as the existing 正在刷新主题… line; the skeleton stays for the first read. C · Utility; unbuilt here, recheck in a sweep |
-| same, 邀请结果仍待确认 (wxml:24 receipt error), 无法确认主题 (wxml:118 supply-topic error), send-result titles 部分对象本次未提交 / 部分邀请结果待确认 / 协作邀请已发送 (js:919-947) | `CoopInviteReceiptSections`, `CoopFlowRequestPreview` | next session | Copy still differs from the MP wording; take next |
+| same, send receipt (wxml:24 cy-empty kind=error 邀请结果仍待确认 + reason) | `CoopInviteReceiptSections.requestBody` `.failed` | error title ✓ (**added**, 00:3x run) | The failed 原请求 lookup showed only the reason line. It now leads with a warning label 邀请结果仍待确认 / "Invitation result still unconfirmed" (`mpr3.coop.invite.receiptPending`, catalog + port json; `exclamationmark.triangle`, `warningText`) over the reason, one combined VoiceOver element, then the existing 重试. C · Utility |
+| same, 核销据点 card (wxml:118 无法确认主题 + 重新读取; wxml:120 先选择合作商家，再选择该商家的已确定据点。) | `App/CoopInviteSupplyStationSection.swift` | kept | Native learns `required` from each chosen merchant's station read (`CoopInviteSupplyStations.Reply.required`), not from a separate topic read, so there is no topic-level failure to title and the card only appears once a merchant is chosen (the "choose a merchant first" hint has no moment). Per-merchant 据点读取失败 / 暂无已确定据点 + 刷新据点 match the MP. Documented keep |
+| same, send-result titles 部分对象本次未提交 / 部分邀请结果待确认 / 协作邀请已发送 (js:919-947) | `CoopFlowRequestPreview` | next session | Copy still differs from the MP wording; take next |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -533,6 +535,7 @@ Merged `origin/ui/combined-r7` (6498c4026, clean). Latest sweep is still 6778563
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Fifty-eighth session (00:3x run, receipt title): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_coop_invite_index_page_ready` OK
 - Fifty-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Fifty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
