@@ -591,12 +591,15 @@ struct PlayThemeMusicKey: Equatable {
                 Section { CityGamePanel(model: cityGameModel, read: cityGameModel.read, boardLayout: true) }
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
+            #if DEBUG
+            // Not an MP section: endpoint coverage tools (device key, raw SMS send, product list). Debug builds only.
             Section {
                 NavigationLink { PlayGapMiscSurfaces() } label: {
                     Text("playGap.entry", tableName: "PlayGapMisc")
                 }
                 .accessibilityIdentifier("playGap.entry")
             }
+            #endif
             if model.unresolved {
                 Section("playx.unknown.title") {
                     Text(LocalizedStringKey(model.hasModeRecoveryBlock ? "playMode.recoveryBlocked" : "playx.unknown.body"))
