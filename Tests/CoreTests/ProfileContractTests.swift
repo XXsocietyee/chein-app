@@ -109,10 +109,10 @@ final class ProfileContractTests: XCTestCase {
     func testOrderTeamStartedFollowsTheMiniProgramStartTime() throws {
         let json = """
         {"id":21,"ownerType":2,"registrationStatus":2,"paymentStatus":2,"orderNum":1,
-         "cmsActivity":{"name":"Session","teamMode":2,"startDate":"2026-11-28 19:00:00"}}
+         "cmsActivity":{"name":"Session","teamMode":2,"startDate":"2099-11-28 19:00:00"}}
         """
         let order = try decode(ProfileOrder.self, json)
-        let start = try XCTUnwrap(MoneyParityTime.timestamp("2026-11-28 19:00:00"))
+        let start = try XCTUnwrap(MoneyParityTime.timestamp("2099-11-28 19:00:00"))
         XCTAssertTrue(order.teamOpen)
         XCTAssertFalse(order.teamStarted(nowMilliseconds: start - 60_000))
         XCTAssertTrue(order.teamStarted(nowMilliseconds: start))

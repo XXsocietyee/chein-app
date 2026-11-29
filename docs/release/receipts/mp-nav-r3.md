@@ -703,3 +703,17 @@ Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordi
 Fetched; checked out `origin/mp/r3-nav` e40d3afe1 and merged `origin/ui/combined-r7` 180f01696 (clean). Brief re-read through the 03:10 Core-test note and the 03:12 sweep: no coordinator finding for mp-nav. Contract cleanup `/api/compliance/usage-records` stays closed. Sweep index still build 8b103a0d8 (mp-nav sheets read clean earlier). `k60-states-r3.md` still has only row 21 `→ nav` (Messages skeleton, `MessagingComponents.swift:277` still a `ProgressView`), which is the B half per the last split. B receipt: no new rows. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
 
 Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) | (2) k60 row 21 Messages skeleton (B half). A half is owner-blocked. **Half done.** Run stopped.
+
+## Run 11-29 ~06:xx UTC (hourly, A lane) — merged combined-r7
+Fetched; checked out `origin/mp/r3-nav` a4c36e34e and merged `origin/ui/combined-r7` (clean). Brief re-read through the OWNER GOAL 03:45 section: no coordinator finding for mp-nav (03:12 sweep: no regressions; index still build 8b103a0d8, mp-nav sheets clean). Row (2) k60 row 21 Messages skeleton: **done (B lane)**, `mp-nav-b` f1bd2817f. `k60-states-r3.md` has a new `→ nav` row 53 (chat first page), not yet in either receipt, so the A lane took it this run and finished it (B never saw it open).
+
+| Row | MP → native | before | after | status |
+|---|---|---|---|---|
+| (3) k60-states row 53 → nav: 聊天 chat first-page loading (P42) | MP `subpackageB/pages/im/chat` → App/MessagingHistoryView.swift `ChatHistoryLoading` (`fills: true`, call sites :166, :183) | first page showed a centred `ProgressView(messaging.loading)` | `CYSkeleton(variant: .row, label: labelKey)` with `.padding()` and top alignment (same recipe as row 21), identifier `messaging.history.loading` kept, VoiceOver still reads the loading words; load-earlier (`fills: false`, :321) keeps the inline spinner as k60 asks. Level B | done → fixed |
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~07:xx UTC (half-hourly, A lane) — merged combined-r7 052f5c7b9
+Fetched; checked out `origin/mp/r3-nav` 0aca0922a and merged `origin/ui/combined-r7` 052f5c7b9 (clean). Brief re-read through the OWNER GOAL 03:45 section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). Contract cleanup `/api/compliance/usage-records` stays repointed here; the PrivacyProtectionPageModel route-grant question in `docs/release/core-test-failures-1129.md` belongs to core-green, not this lane. `InboundLinkCatalogTests` roam share-link failure was fixed by the coordinator (04:27). Chat-info `read_to` (00:30 row) still in place (`Core/IMExpandedService.swift:64`). `k60-states-r3.md` `→ nav` rows 21 (B) and 53 (A) are both done; no new ones. B receipt: no new rows. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.

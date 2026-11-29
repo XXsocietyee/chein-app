@@ -388,10 +388,16 @@ struct ClubCommunityFeedView: View {
                 Section {
                     // P10 / MP cy-skeleton loading-label 正在加载帖文. A refresh of a feed already on screen
                     // (pages/talent/list `feedState === 'refreshing'`) says 正在更新帖文 and keeps the rows below.
-                    ProgressView { Text(model.refreshing ? "club.community.updating" : "club.community.loading") }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier(model.refreshing ? "club.community.updating" : "club.community.loading")
+                    // A refresh keeps the posts on screen, so it shows the 正在更新帖文 line, not placeholder cards.
+                    if model.refreshing {
+                        ProgressView { Text("club.community.updating") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("club.community.updating")
+                    } else {
+                        CYSkeleton(variant: .feedCard, label: "club.community.loading")
+                            .accessibilityIdentifier("club.community.loading")
+                    }
                 }
             }
             if guestSignIn != nil, model.snapshot == nil, !model.loading {
@@ -982,8 +988,7 @@ struct ClubCommunityPostDetailView: View {
             }
             Section {
                 if model.loading {
-                    ProgressView { Text("club.community.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "club.community.loading")
                 }
                 if let notice = model.notice {
                     Text(LocalizedStringKey(notice))
@@ -1362,8 +1367,7 @@ struct ClubCommunityCommentsView: View {
             if model.loading || model.notice != nil {
                 Section {
                     if model.loading {
-                        ProgressView { Text("club.community.loading") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "club.community.loading")
                     }
                     if let notice = model.notice {
                         Text(LocalizedStringKey(notice))
@@ -1463,8 +1467,7 @@ struct ClubCommunityHistoryView: View {
             if model.loading || model.notice != nil {
                 Section {
                     if model.loading {
-                        ProgressView { Text("club.community.loading") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "club.community.loading")
                     }
                     if let notice = model.notice {
                         Text(LocalizedStringKey(notice))
