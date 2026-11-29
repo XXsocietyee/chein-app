@@ -277248,6 +277248,23 @@
         }
       }
     },
+    "topic.sessionSelection.anyTime %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play any time · until %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随时可玩 · 至 %@"
+          }
+        }
+      }
+    },
     "topic.sessionSelection.close": {
       "extractionState": "manual",
       "localizations": {

@@ -819,6 +819,14 @@ On `origin/mp/r3-home` (continue 76; `ui/combined-r7` merged, up to date). Gates
 |---|---|---|
 | `pages/searchmap/index` selected-marker card → 查看活动详情 / 查看关联主题 / public layer 查看详情 → `App/SearchMapExplorerView.swift` both `.navigationDestination` else branches | When the area or reader changed before the push landed, the pushed page was a bare `ContentUnavailableView` (页面内容已变化，请返回后重新打开) with no button: the copy says go back but offers nothing (dead end). | **Fixed** — both branches use `MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")`: same words and id, the shared `CYStateLayout` with 返回 / Back (`mapLayers.staleSelection.back`) that pops the page. `RouteUnavailableState(title:)` is not on `ui/combined-r7` yet, so the existing state with a title was used. `.relatedTopic` with no topic id cannot be pushed (`openLayerActivity` guard). |
 
+## Round 3 continue (78) — topic session picker: MP session rows (P-18/P-30)
+
+On `origin/mp/r3-home` (continue 77; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8; k60-states `→ home` rows #1, #9, #168, #169 and H1 closed. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/components/cy/session-picker/index.js` `sessionRows` / `isWindow` / `singleDayText` (topic 查看场次 sheet) → `Core/TopicSessionSelection.swift` `TopicSessionSelectionResolution`, `App/TopicSessionSelectionView.swift` | Native listed every `activityList` row in server order, including the activity the publisher auto-creates for the whole topic window (starts 00:00, spans days), so players saw a fake "session" next to the real ones, and a multi-day window could make a one-session topic read as 选择场次. | **Fixed** — `sessionRows` drops activities spanning more than 24 h when real sessions exist (keeps it when it is the only row), sorts by start (undated last, ties in server order); `resolve` and the flow snapshot use those rows, so 选择票种 / 选择场次 follows the real count. A remaining window row reads 随时可玩 · 至 12月31日 / "Play any time · until Dec 31" instead of 00:00 start/end lines (key `topic.sessionSelection.anyTime %@` en + zh-Hans, id `topic.sessionSelection.anyTime.N`). Test `TopicSessionSelectionTests.testSessionRowsDropTheTopicWindowAndSortByStart`. Not ported: the MP's in-sheet per-session ticket read + 下一步 · 去结算 footer (native pushes the session's registration sheet, where the ticket is chosen; R7-PC-B1-13). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
@@ -925,3 +933,4 @@ On `origin/mp/r3-home` (continue 76; `ui/combined-r7` merged, up to date). Gates
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
 - mp-states: the 07:05 `d2-home-empty` next-step item is done on `mp/r3-home` (continue 30); `r3-roam-routes-empty` stays yours / mp-roam.
+- Needs a simulator pass (continue 78): topic with a window activity + two sessions shows only the two sessions sorted by start under 日期; window-only topic shows 选择票种 with 随时可玩 · 至 … (en + zh-Hans).
