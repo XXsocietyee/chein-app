@@ -13,7 +13,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original creation result"
+            "value": "First creation result"
           }
         }
       }
@@ -29,7 +29,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the complete original creation receipt. It is not the current schedule. This does not retry creation or release the original lock."
+            "value": "Check what happened when this series was first created. This isn't the current schedule, and checking won't create the series again."
           }
         }
       }
@@ -45,7 +45,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original creation result"
+            "value": "Check creation result"
           }
         }
       }
@@ -61,7 +61,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to verify. The original request remains locked."
+            "value": "Couldn't check the result. The series stays locked until it's confirmed."
           }
         }
       }
@@ -77,7 +77,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The complete original request was not retained. The outcome remains unknown; a replacement request cannot verify it."
+            "value": "This request wasn't fully saved, so its result can't be confirmed. Sending a new request won't confirm it either."
           }
         }
       }
@@ -93,7 +93,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No verifiable original creation receipt is available. The outcome remains unknown."
+            "value": "No creation record found yet. The result is still unconfirmed."
           }
         }
       }
@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The complete original creation receipt was found."
+            "value": "The series was created."
           }
         }
       }
@@ -125,7 +125,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original-result verification is not configured or current permission is unavailable."
+            "value": "Checking the creation result isn't available right now, or you don't have permission."
           }
         }
       }
@@ -141,7 +141,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View complete original receipt"
+            "value": "View full creation record"
           }
         }
       }
@@ -157,7 +157,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original request…"
+            "value": "Checking the creation result…"
           }
         }
       }

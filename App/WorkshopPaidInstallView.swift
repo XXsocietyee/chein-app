@@ -68,10 +68,12 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                 if controller.phase == .invalidated {
                     installText("sessionChanged")
                 } else if controller.phase == .submitting {
-                    ProgressView().accessibilityLabel(installText("submitting"))
+                    ProgressView { installText("submitting") }
                     installText("unknownNote").fixedSize(horizontal: false, vertical: true)
                 } else if controller.phase == .loading && !controller.loadingPage {
-                    ProgressView().accessibilityLabel(installText("loading"))
+                    CYSkeleton(variant: .row, labelText: installText("loading"))
+                        .listRowBackground(Color.clear)
+                        .accessibilityIdentifier("workshopPaidInstall.loading")
                 } else if controller.phase == .confirming, let command = controller.confirmation {
                     commandFacts(command)
                     Section {
@@ -85,15 +87,18 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                         Button(role: .cancel) { controller.cancelReview(appearance: displayed) } label: { installText("cancelReview") }
                     }
                 } else {
-                    if controller.loadingPage { ProgressView().accessibilityLabel(installText("loading")) }
+                    if controller.loadingPage { ProgressView { installText("loading") } }
                     if controller.pageIssue != nil {
                         installText("readOrOutcomeUnavailable").fixedSize(horizontal: false, vertical: true)
                     }
                     if let issue = controller.issue {
                         Section {
-                            installText(issue == .storageUnavailable || issue == .pendingConflict ? "storageBlocked" : issue == .disabled ? "notConfigured" : "readOrOutcomeUnavailable")
-                                .fixedSize(horizontal: false, vertical: true)
-                            Button { schedule(controller.offerLoad(displayed)) } label: { installText("refresh") }
+                            CYSectionFailure {
+                                installText(issue == .storageUnavailable || issue == .pendingConflict ? "storageBlocked" : issue == .disabled ? "notConfigured" : "readOrOutcomeUnavailable")
+                            } actions: {
+                                Button { schedule(controller.offerLoad(displayed)) } label: { installText("refresh") }
+                                    .accessibilityIdentifier("workshopPaidInstall.retry")
+                            }
                         }
                     }
                     if let pending = controller.pending {

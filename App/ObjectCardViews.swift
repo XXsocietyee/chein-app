@@ -52,6 +52,8 @@ extension EnvironmentValues {
                     }
                 }
                 .disabled(model.loading)
+                .accessibilityLabel(Text("objects.category"))
+                .accessibilityValue(Text(LocalizedStringKey(model.category.localizationKey)))
                 .accessibilityIdentifier("objects.filter")
             }
         }

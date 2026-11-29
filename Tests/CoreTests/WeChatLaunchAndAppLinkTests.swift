@@ -180,6 +180,33 @@ final class AppUniversalLinkRouterTests: XCTestCase {
         XCTAssertNil(AppUniversalLinkRouter(verifiedHTTPSOrigins: []).route(URL(string: "https://www.chengyinhub.com/app/activity/12")!))
     }
 
+    /// mp-nav r3 (25): MP `handlePageNotFound` / `retiredPageTarget` (utils/app-update.js:80-95).
+    func testUnroutableLinksFollowTheMiniProgramPageNotFoundFallback() {
+        let home = AppLinkDestination.entry(.miniProgramPage(MiniProgramPageLink(path: "pages/index/index", query: [:])!))
+        let topic7 = AppLinkDestination.entry(.content(NativeContentTarget(kind: .topic, id: 7)!))
+        let retired = ["https://www.chengyinhub.com/pages/topic/catalog/detail?id=7",
+                       "https://www.chengyinhub.com/app/pages/topic/catalog/detail?id=7",
+                       "https://www.chengyinhub.com/app/mp/pages/topic/catalog/detail?id=7"]
+        for text in retired {
+            let url = URL(string: text)!
+            XCTAssertNil(router.route(url), text)
+            XCTAssertEqual(router.fallback(url), topic7, text)
+        }
+        let homeLinks = ["https://www.chengyinhub.com/app/pages/topic/catalog/detail",
+                         "https://www.chengyinhub.com/app/pages/topic/catalog/detail?id=abc",
+                         "https://www.chengyinhub.com/app/mp/pages/gone/index?id=3",
+                         "https://www.chengyinhub.com/app/activity/012"]
+        for text in homeLinks {
+            let url = URL(string: text)!
+            XCTAssertNil(router.route(url), text)
+            XCTAssertEqual(router.fallback(url), home, text)
+        }
+        XCTAssertNil(router.fallback(URL(string: "https://evil.example.com/app/topic/7")!))
+        XCTAssertNil(router.fallback(URL(string: "http://www.chengyinhub.com/app/topic/7")!))
+        XCTAssertNil(router.fallback(URL(string: "https://www.chengyinhub.com/app/wxa1b2c3d4e5/oauth?code=c&state=s")!))
+        XCTAssertNil(AppUniversalLinkRouter(verifiedHTTPSOrigins: []).fallback(URL(string: "https://www.chengyinhub.com/app/x")!))
+    }
+
     func testCheinShortContentForms() {
         XCTAssertEqual(AppUniversalLinkRouter.cheinContent(URL(string: "chein://activity/12")!),
                        .entry(.content(NativeContentTarget(kind: .activity, id: 12)!)))

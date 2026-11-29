@@ -787,3 +787,27 @@ Merged `origin/ui/combined-r7` (80 files, clean). Open rows at start: none (no c
 | 已购模板 · 专业版草稿 (`WorkshopPaidProfessionalView` in `App/WorkshopPaidProfessionalView.swift`, sheet from the installed paid template's 专业版 entry) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-inline-error 加载失败 · 重试, submitting = visible status words | loading (and the app-inactive state) = a bare unlabelled `ProgressView()` (words only for VoiceOver) or a bare 加载中… line; submitting = a bare spinner; unavailable = the reason in one Section and a lone `.bordered` 重新读取 button with no text in the next row | loading → `CYSkeleton(variant: .row, labelText:)` 加载中… / Loading… with `.listRowBackground(Color.clear)` (new id `workshopPaidProfessional.loading`); submitting → `ProgressView { 正在确认… / Confirming… }` (visible); unavailable → one `CYSectionFailure` row carrying the same issue reason (未配置 / 本机存储 / 暂不可确认) with the borderless 重新读取 / Retry read beside it (new id `workshopPaidProfessional.retry`), and the separate issue Section is skipped while that row shows. No new keys; `test_workshop_paid_professional` OK |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+## Run 11-29 ~19:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`). Next page without a row, sibling of the paid professional sheet:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已购模板 · 安装到草稿 (`WorkshopPaidInstallView` in `App/WorkshopPaidInstallView.swift`, sheet from the purchased template's 安装 entry) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-inline-error reason · 重试, submitting = visible status words | first load = a bare unlabelled `ProgressView()` (words only for VoiceOver); submitting and the paging load = bare spinners; read failure = the reason text and a lone 刷新 button as two separate rows | first load → `CYSkeleton(variant: .row, labelText:)` 加载中… with `.listRowBackground(Color.clear)` (new id `workshopPaidInstall.loading`); submitting / paging → `ProgressView { … }` with the visible words; read failure → one `CYSectionFailure` row with the same reason (未配置 / 本机存储 / 暂不可读取) and the borderless 刷新 beside it (new id `workshopPaidInstall.retry`). No new keys (catalog count 58 unchanged) |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_workshop_paid_install`, `_lifecycle_closure`, `_installed_text`, `_professional` OK.
+
+Checked, no change: the four registration pay sections (`RegistrationStripePaySection`, `RegistrationPaySection`, `RegistrationAppPayRows`, `RegistrationAlipayPayRows`) already pair every spinner with visible words (正在准备支付… / 正在确认支付结果… …).
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 游玩 · 检定卡 / 主题奖励预览 / 开局前准备 (`PlayCheckRuntimeSection`, `PlayThemeGameplayFlowSection`, `PlayTopicPrepSection` in `App/PlayRuntimeGapViews.swift`) — code read, no sweep fixture (level C) | `pages/play` cy-skeleton while loading, cy-inline-error 加载失败 · 重试, busy = visible status words | check card and reward preview: a silent `ProgressView()` while settling / rerolling / confirming; prep: a plain grey 加载中… line, and the failure was one button reading 开局前准备加载失败 · 轻点重试 | busy → `ProgressView { 正在确认结果… / Checking the result… }`; prep loading → `CYSkeleton(variant: .row, labelText:)` with `.listRowBackground(Color.clear)` (new id `play.prep.loading`); prep failure → one `CYSectionFailure` row 开局前准备加载失败 with the borderless 重试 beside it (id `play.prep.retry` kept) |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 创作收益 / 收益记录 (`App/ModCreatorIncomeViews.swift`, both list pages) — code read, no sweep fixture (level C) | MP load-more footer = visible 加载中 words | a silent `ProgressView()` row while the next page loads | `ProgressView { 正在读取真实记录… / Reading server records… }` (existing key `modSettlement.loading`, no new keys) |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.

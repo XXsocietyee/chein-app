@@ -13,7 +13,7 @@ import SwiftUI
             case .notRequested: EmptyView()
             case .loading: ProgressView()
             case .unauthorized:
-                Text(String(localized: LocalizedStringResource("topicReview.unauthorized", defaultValue: "Sign in again to view this review request.", locale: locale))).accessibilityIdentifier("topicReview.current.unauthorized")
+                CYSignInRequiredState(identifier: "topicReview.current.unauthorized", title: Text("topicReview.unauthorized"))
             case .failed:
                 Text(String(localized: LocalizedStringResource("topicReview.currentFailed", defaultValue: "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this.", locale: locale)))
                     .accessibilityIdentifier("topicReview.current.failed")
