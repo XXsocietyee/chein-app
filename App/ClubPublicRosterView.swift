@@ -130,11 +130,13 @@ import SwiftUI
     }
     private var rosterError: some View {
         Section {
-            Label { Text(verbatim: rosterCopy("club.publicRoster.revoked")) } icon: { Image(systemName: "exclamationmark.triangle") }
-                .foregroundStyle(CYColor.dangerText)
-                .accessibilityIdentifier("club.publicRoster.error")
-            Button { Task { await load() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
-                .disabled(loading)
+            CYSectionFailure {
+                Text(verbatim: rosterCopy("club.publicRoster.revoked"))
+            } actions: {
+                Button { Task { await load() } } label: { Label("action.retry", systemImage: "arrow.clockwise") }
+                    .disabled(loading)
+            }
+            .accessibilityIdentifier("club.publicRoster.error")
         }
     }
     private func rosterCopy(_ key: String) -> String {

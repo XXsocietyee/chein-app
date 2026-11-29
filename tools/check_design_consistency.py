@@ -165,6 +165,12 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   signed-out state is drawn on the page (badges error, messages signed-out, no posts) and never in
                   a white row card (ticket wallet error / guest, official routes empty; sweep 7261f0bc4, mp-states)
                   -> `.listRowBackground(Color.clear)`; a state inside a `Section` keeps the row card
+  section failure a hand-made section-level load failure outside App/DesignSystem: a `Label` with the
+                  `exclamationmark.triangle` / `.circle` glyph followed within 7 lines by a retry `Button` (key or
+                  copy with retry / 重试), not inside a `ContentUnavailableView`. 首页 rails, club stats, 我的 card,
+                  team board, invoice, carry picker and roster drew it in six looks (triangle vs circle, secondary vs
+                  red, footnote / subheadline / headline, bordered / borderless / plain, row vs stacked; run 68)
+                  -> `CYSectionFailure { message } actions: { Button(...) }` (App/DesignSystem/CYSharedStates.swift)
   loading card    the same for a page-level loading row: `ProgressView` (not `ProgressView(value:`) /
                   `CYLoadingState` / `CYLoadingStateView` as a direct `List` / `Form` row without
                   `.listRowBackground(...)`; a `ProgressView` counts only when centred as the page's loader
@@ -351,6 +357,10 @@ STATE_CARD_NESTED = frozenset((
     'navigationDestination', 'TabView'))
 STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
 LOADING_CARD = 'loading card'
+SECTION_FAILURE = 'section failure'
+# Run 68: one section-level load failure look (`CYSectionFailure`).
+FAILURE_GLYPH = re.compile(r'Image\(systemName:\s*"exclamationmark\.(?:triangle|circle)(?:\.fill)?"\)')
+FAILURE_RETRY = re.compile(r'\bButton\b.*(?:[Rr]etry|重试)')
 # Run 67: the page-level loading row follows the run 63 state look (sweep d70797fe2 verified states on the page).
 # A determinate `ProgressView(value:` is a meter, not a page state.
 LOADING_VIEW = re.compile(r'\b(?:ProgressView|CYLoadingState|CYLoadingStateView)\b(?!\s*\.)(?!\s*\(\s*value\s*:)')
@@ -688,7 +698,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
          MONOGRAM_AVATAR, BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD,
-         LOADING_CARD)
+         LOADING_CARD, SECTION_FAILURE)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -1129,6 +1139,16 @@ def scan_file(rel, text):
     hits.extend(state_action_hits(lines))
     hits.extend(state_card_hits(lines))
     hits.extend(state_card_hits(lines, LOADING_VIEW, LOADING_CARD))
+    if not rel.startswith('App/DesignSystem/'):
+        for index, (number, code) in enumerate(lines):
+            if not FAILURE_GLYPH.search(code):
+                continue
+            if not any('Label' in c for _, c in lines[max(0, index - 3):index + 1]):
+                continue
+            if any('ContentUnavailableView' in c for _, c in lines[max(0, index - 8):index + 1]):
+                continue
+            if any(FAILURE_RETRY.search(c) for _, c in lines[index:index + 8]):
+                hits.append((number, SECTION_FAILURE, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

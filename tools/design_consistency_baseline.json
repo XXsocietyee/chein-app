@@ -303,6 +303,21 @@
     },
     "App/ProfileParticipantsView.swift": {
       "monogram avatar": "saved registration participant (a contact card, not an app account; no avatar field). MP pages/address lists name + phone only: mp-mine may drop the disc"
+    },
+    "App/AccountComplianceViews.swift": {
+      "section failure": "action failure, not a section load: the roam-consent revoke did not finish and 重试 re-sends the revoke command (warning, one row beside the privacy control)"
+    },
+    "App/ClubGovernanceCommandForm.swift": {
+      "section failure": "action failures, not a section load: 保存 / 提交 / 预览 refused by the server (MP cy-inline-error with the server sentence and 重试保存); the form keeps its inputs"
+    },
+    "App/ProfileInviteHistoryIssueView.swift": {
+      "section failure": "page issue view with a title + detail sentence and an optional retry per issue kind (signed out / forbidden have none); not a section rail"
+    },
+    "App/RoamPOIActions.swift": {
+      "section failure": "place-sheet command result: a refused check-in / location error with the server title and message, then 重试 the command"
+    },
+    "App/RoamPassportPrivateToolsViews.swift": {
+      "section failure": "private-tool issue with two actions (重试 + 知道了 dismiss) in the passport tools sheet; not a section load"
     }
   },
   "baseline": {

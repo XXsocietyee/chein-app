@@ -2529,3 +2529,60 @@ validation errors with the page's own large retry or save button, not section lo
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+### Run 68b (twin run, rebased onto run 68 batches 1–2 above; 首页 rails, 城市 favourites and the 我的 card keep their `CYInlineError`)
+
+Same Not done row "首页 `d2-home-failed` 编辑精选 inline Retry … check against the kit" (`mp-states/zh-Hans-d2-home-failed.jpg`: 编辑精选加载失败 as a grey
+triangle line, then a small blue 重试 pill). Checking it against the kit showed the kit had no section-level failure
+at all (`ContentUnavailableView` for a page, `CYInlineError` red footnote for a form error), so every page drew its own:
+22 hand-made "label + retry" sites in six looks (triangle vs circle, secondary vs red vs orange, footnote / subheadline /
+headline / body, `.bordered` / `.borderless` / plain / `.borderedProminent`, one row vs stacked, two List rows vs one).
+
+### Batch 1 — one section-level load failure (`CYSectionFailure`)
+
+New kit view `App/DesignSystem/CYSharedStates.swift` `CYSectionFailure { message } actions: { Button(...) }`: drawn
+**exactly as `CYInlineError`** (run 68 above made that the section-error look; rebased onto it, so there is one look):
+red `exclamationmark.circle` footnote, borderless footnote retry with a 44 pt row, side by side when it fits, stacked
+otherwise. It is the variant for callers that own the retry `Button` (its action, identifier, disabled state or a
+hidden retry); `CYInlineError(text:retryIdentifier:)` from run 68 covers the simple case (首页 rails keep it). UI test
+ids (`member.card.retry`, `roam.home.peek.teamsRetry`, `club.topic.stats.retry` …) unchanged; container ids kept on the
+wrapper (`.contain`).
+
+| MP page → native view · level | Before | Now |
+|---|---|---|
+| club topic stats → `ClubTopicStatsRetryRow` · B | one HStack row, bordered regular | kit |
+| club ops event series → `ClubOpsEventSeriesInlineRows` · C | body secondary, bordered regular | kit |
+| 漫游 peek teams failed → `RoamHomeTabsView` · A chrome sheet | `.meta` secondary, plain button 44 pt | kit |
+| creator intro examples → `TemplateAuthoringIntroExperience` · B | footnote **red**, bordered | kit |
+| team orient board ranking / progress → `TeamOrientBoardView.failureRow` · B | **red filled** triangle, ViewThatFits row | kit |
+| invoice stale list → `InvoiceLaunchPresentation` · C | **orange** triangle row + plain button row | kit (one row) |
+| project carry picker → `ProjectInitialStateCarryPicker` · C | **red** circle row + borderless row | kit |
+| public roster revoked → `ClubPublicRosterView` · B | **red** triangle row + plain row | kit |
+| free-explore bundle load → `FreeExploreBundleLaunchView` · C | triangle row + plain row (hidden when ledger off) | kit (retry still hidden when ledger off) |
+| wallet income analysis partial → `WalletIncomeAnalysisView` · C | circle + bordered | kit |
+| wallet income analysis failed (page) → `WalletIncomeAnalysisView` · C | headline label row + large prominent row in white cards | page state: `ContentUnavailableView` + `CYStateActions`, `.listRowBackground(Color.clear)` (run 63 look) |
+
+MP sections, copy keys, order, identifiers and actions unchanged; look only.
+
+New checker kind **section failure**: a `Label` with the `exclamationmark.triangle` / `.circle` glyph followed within 7
+lines by a retry `Button` (retry / 重试), not inside a `ContentUnavailableView`, outside App/DesignSystem. Baseline 0.
+Allowed (reasons in the baseline): action / command failures that are not a section load — privacy revoke retry
+(`AccountComplianceViews`), club governance save / submit / preview (`ClubGovernanceCommandForm` ×3), invite history
+issue view, place-sheet command refusal (`RoamPOIActions` ×2), passport private-tool issue with retry + dismiss.
+Self-test: the pre-fix `HomeFeedView.swift` fails at line 491.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (section failure 0, loading card 0, state card 0, manual paging 18, 197 allowed),
+`contract_ratchet --check` 46 failing, baseline 46, **new 0** (no re-pins needed).
+
+### Not done (next run)
+- Simulator look at the next sweep: 首页 `d2-home-failed` rails in the kit section-error look; club / 我的 / roam / wallet section failures in the same look; ticket
+  wallet loading on the page (run 67); state actions large on `mp-states` (run 66); `en-e4-wallet-balance` `¥128.50`
+  (run 65); channel chat sender face `d4-channel-chat` (run 64).
+- The run 68 batch 2 Not done "checker kind section error" is this run's `section failure` kind (triangle and circle
+  glyphs); `wifi.exclamationmark` / `wifi.slash` offline variants are next.
+- Offline variant of the 我的 card (`MemberHomeHeader` `wifi.slash` + bordered regular 重试) still hand-made; fold into
+  `CYSectionFailure` with an icon parameter once the section-failure look is seen on the sweep.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

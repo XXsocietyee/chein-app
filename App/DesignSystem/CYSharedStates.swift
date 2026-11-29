@@ -214,6 +214,51 @@ public struct CYInlineError: View {
     }
 }
 
+/// A section that failed to load (MP `cy-inline-error` on a rail, card or list section) when the caller owns the
+/// retry `Button` (its own action, identifier, disabled state or hidden retry). Draws exactly the `CYInlineError`
+/// look — one section-error look in the kit: the red `exclamationmark.circle` footnote, then a borderless footnote
+/// retry with a 44 pt row, side by side when it fits, stacked otherwise. A page-level failure is a
+/// `ContentUnavailableView` (`CYStateActions`).
+struct CYSectionFailure<Message: View, Actions: View>: View {
+    @ViewBuilder let message: () -> Message
+    @ViewBuilder let actions: () -> Actions
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: CYSpacing.md) {
+                failureLabel
+                retry
+            }
+            VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                failureLabel
+                retry
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var failureLabel: some View {
+        Label {
+            message()
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } icon: {
+            Image(systemName: "exclamationmark.circle")
+                .accessibilityHidden(true)
+        }
+        .font(.footnote)
+        .foregroundStyle(CYColor.dangerText)
+    }
+
+    private var retry: some View {
+        actions()
+            .buttonStyle(.borderless)
+            .font(.footnote)
+            .frame(minHeight: CYSpacing.minTouchTarget)
+    }
+}
+
 // MARK: 4. Toast
 
 public enum CYToastTone: Sendable, Hashable {
