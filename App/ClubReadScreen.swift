@@ -104,15 +104,15 @@ struct ClubReadScreen<Reader: ClubReading & ObservableObject, Value, Content: Vi
                     .overlay(alignment: .top) {
                         if isLoading {
                             // pages/talent/list `clubsState === 'refreshing'`: 正在更新俱乐部 while the list stays.
-                            // Other club reads keep the spinner; this label is the tab's own refresh state.
+                            // The tab keeps its own 正在更新俱乐部; other club reads say 正在更新… instead of a wordless spinner.
                             Group {
                                 if usesClubTabStates {
                                     ProgressView { Text("club.tab.updating") }
-                                        .accessibilityIdentifier(accessibilityPrefix + ".updating")
                                 } else {
-                                    ProgressView()
+                                    ProgressView { Text("club.read.updating") }
                                 }
                             }
+                            .accessibilityIdentifier(accessibilityPrefix + ".updating")
                             .padding(8)
                             .background(.regularMaterial, in: Capsule())
                         }
