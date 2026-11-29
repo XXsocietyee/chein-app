@@ -294,7 +294,11 @@ struct NearbyRecruitingSection: View {
                 CYEmptyState(systemImage: "location.slash", "nearby.w208.recruit.noAreaTitle", messageIdentifier: "nearby.w208.recruit.noArea",
                              actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", action: retry)
             case .loaded:
-                if teams.isEmpty { CYEmptyState(systemImage: "person.3", "nearby.w208.recruit.empty", messageIdentifier: "nearby.w208.recruit.empty") }
+                if teams.isEmpty {
+                    Text("nearby.w208.recruit.empty").cyText(.body).foregroundStyle(CYColor.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("nearby.w208.recruit.empty")
+                }
                 ForEach(teams) { team in row(team) }
             }
         }
