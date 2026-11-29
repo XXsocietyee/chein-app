@@ -470,7 +470,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No verifiable, valid locations are available. Locations are hidden immediately when offline, in the background, or when the lease expires."
+            "value": "No current locations to show. Locations hide right away when you’re offline, when the app is in the background, or when sharing ends."
           }
         },
         "zh-Hans": {
