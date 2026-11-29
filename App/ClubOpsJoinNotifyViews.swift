@@ -93,7 +93,6 @@ struct ClubOpsPageFailureSection: View {
     var reason: Text? = nil
     let retry: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.locale) private var locale
     var body: some View {
         Section {
             ContentUnavailableView {
@@ -115,7 +114,7 @@ struct ClubOpsPageFailureSection: View {
                 }
             } actions: { CYStateActions {
                 if copy.prefersBack {
-                    Button { dismiss() } label: { Text(verbatim: locale.pick("返回", "Back")) }
+                    Button { dismiss() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOps.pageFailure.back")
                 } else {

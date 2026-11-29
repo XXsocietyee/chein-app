@@ -23,7 +23,7 @@ import UserNotifications
         guard enabled else { throw NativePlatformIssue.disabled }
         if await permission() == .notDetermined {
             guard await CYPermissionSystemPrompt.precede(.notification) else { return await permission() }
-            _ = try await center.requestAuthorization(options: [.alert, .sound])
+            _ = try await center.requestAuthorization(options: [.alert, .sound, .providesAppNotificationSettings])
         }
         return await permission()
     }

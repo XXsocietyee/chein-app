@@ -6,13 +6,14 @@ import MapKit
 struct PlayPreferenceOriginalAnchorMap: View {
     let anchors: [PlayOperatingSummary.Anchor]
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     var body: some View {
         let region = CYMapRegion.boundingRegion(
             coordinates: anchors.map { CLLocationCoordinate2D(latitude: $0.latitude, longitude: $0.longitude) }
         )
         Map(initialPosition: .region(region), interactionModes: [.pan, .zoom]) {
             ForEach(Array(anchors.enumerated()), id: \.offset) { _, anchor in
-                Marker(anchor.name.isEmpty ? "#\(anchor.id)" : anchor.name,
+                Marker(anchor.name.isEmpty ? appLocalized("playRoute.unnamedStop", locale: locale) : anchor.name,
                     coordinate: CLLocationCoordinate2D(latitude: anchor.latitude, longitude: anchor.longitude))
             }
         }
