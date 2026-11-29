@@ -163,6 +163,16 @@ import FoundationNetworking
         XCTAssertNil(teams[1].leaderName)
     }
 
+    func testTeamLobbyDecodesLeaderAvatarAndDropsBlank() async throws {
+        let t = Recorder()
+        t.replies["lobby"] = envelope(#"[{"teamId":88,"joinedCount":3,"leaderAvatar":" https://cdn.example.com/a.png "},{"teamId":91,"leaderAvatar":"  "},{"teamId":92}]"#)
+        let teams = try await service(t).lobby(ownerType: 2, ownerID: 21, token: token)
+        XCTAssertEqual(teams.count, 3)
+        XCTAssertEqual(teams[0].leaderAvatar, "https://cdn.example.com/a.png")
+        XCTAssertNil(teams[1].leaderAvatar)
+        XCTAssertNil(teams[2].leaderAvatar)
+    }
+
     func testTeamLobbyByTopicScopeSendsOwnerTypeOne() async throws {
         let t = Recorder()
         t.replies["lobby"] = envelope("[]")
