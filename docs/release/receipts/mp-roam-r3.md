@@ -1021,6 +1021,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here. No test pins `roam.receivedStamp.loading`. **A half done.**
 
+## Round 3 continue (90) — no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (628c72233), `ui/combined-r7` (452279df3) already merged. Brief unchanged since 04:50 (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 8 (04d24f0fd): every `→ roam` row is done (#261 in continue 89). B lane head 5075a061e reports its half done. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass). **A half done**, no code change this run.
+- Gates: design consistency PASS · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
