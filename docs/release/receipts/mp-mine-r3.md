@@ -1377,3 +1377,14 @@ Scans this run (OWNER GOAL P0 order), none left a Me-area defect:
 - Empty-action buttons: `OrderPassPreviewView:60` / `OrderLifecycleView:421` are disabled hard-off labels (purchase/verification off), `MemberHomeFixture` alert is `#if DEBUG` only.
 
 Out of area, not touched: `NativeBlacklistView` `.closed` state (friends, under `NativeFriendHomeView`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
+
+## Continue 105 (11-29, hourly run): Me identity card city placeholder
+
+Merged `origin/ui/combined-r7` (`15b76d486`, clean) onto `origin/mp/r3-mine` (`5c869e2b3`). `origin/mp/r3-mine-b` has nothing new (`9995d14ac`, run 32, receipt only). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `74131556b` (batch 18, no `→ mine` row). Scan this run: `"—"` placeholders shown as data in Me-area files (18:15 sweep rule "placeholders shown as data").
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP `pages/member/index` → identity card city (`subpackageMember/components/cy/profile/index.wxml:74`) | `App/MemberHomeHeader.swift:82` | A | **Fixed.** A player with no city saw "📍 —" under the level line. MP shows the `pc-gamer-loc` row only `wx:if="{{cityName && cityName !== '—'}}"`. Native now hides the whole Label when the trimmed city is empty or "—" (`cityName: String?`), so no placeholder reads as data. |
+| Other `"—"` hits in Me files (order amounts `ProfileOrdersView:494/843`, wallet hero, report stage, appeal session, Settings About) | — | — | No change: unknown money/IDs inside a labelled row with a spoken "unknown" label (MP OR-021 keeps the row); not a placeholder for a whole field. |
+
+Compile check: `MemberIdentitySnapshot.city` is `String` (`Core/MemberHome.swift:37`); `if let cityName { … }` inside the existing `VStack`; no `//` before a closing brace. No test or contract reads `member.card.city`.
