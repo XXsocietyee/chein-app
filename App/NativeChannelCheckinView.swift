@@ -115,7 +115,10 @@ import SwiftUI
                 Label("d7.checkin.notCheckedToday", systemImage: "calendar")
                     .fixedSize(horizontal: false, vertical: true)
             }
-            LabeledContent("d7.checkin.date", value: shown(status.checkinDate))
+            LabeledContent("d7.checkin.date") {
+                Text(verbatim: shown(status.checkinDate))
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(shown(status.checkinDate), locale: locale))
+            }
             if let fact = status.fact {
                 LabeledContent("d7.checkin.checkedAt") { Text(Date(timeIntervalSince1970: Double(fact.checkedAt) / 1000), style: .time) }
             }
@@ -146,6 +149,7 @@ import SwiftUI
         } label: {
             Label {
                 Text(verbatim: shown(day.checkinDate))
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(shown(day.checkinDate), locale: locale))
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
             } icon: {
@@ -188,6 +192,7 @@ import SwiftUI
     let current: () -> Bool
     @Environment(\.scenePhase) private var scene
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.locale) private var locale
     @State private var page: NativeChannelCheckinRank?
     @State private var busy = false
     @State private var failed = false
@@ -237,7 +242,8 @@ import SwiftUI
     private func row(_ row: NativeChannelCheckinRankRow) -> some View {
         let days = Text("d7.checkinRank.days \(row.days)").foregroundStyle(.secondary).monospacedDigit().fixedSize(horizontal: false, vertical: true)
         return HStack(alignment: .center, spacing: 12) {
-            Text(verbatim: row.rank.map { String($0) } ?? "—")
+            Text(verbatim: row.rank.map { String($0) } ?? PageTemplateVoiceOver.dash)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(row.rank.map { String($0) } ?? PageTemplateVoiceOver.dash, locale: locale))
                 .foregroundStyle(.secondary)
                 .monospacedDigit()
                 .frame(minWidth: 28, alignment: .leading)
@@ -264,7 +270,7 @@ import SwiftUI
         if row.memberId == service.actorID { Text("d7.checkinRank.me") }
         else if let nickname = row.nickname?.trimmingCharacters(in: .whitespacesAndNewlines), !nickname.isEmpty { Text(verbatim: nickname) }
         else if row.nickname == nil { Text("d7.checkinRank.member") }
-        else { Text(verbatim: "—") }
+        else { Text(verbatim: PageTemplateVoiceOver.dash).accessibilityLabel(Text("curA11y.unknown", tableName: "CurA11y")) }
     }
     private func load(_ limit: Int) async {
         guard active, available, !busy else { return }; generation &+= 1; let run = generation; busy = true; page = nil; failed = false
