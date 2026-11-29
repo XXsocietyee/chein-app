@@ -835,7 +835,16 @@ On `origin/mp/r3-home` (continue 78; `ui/combined-r7` merged, up to date). Gates
 |---|---|---|
 | `pages/searchmap/index` offline bar (cached clock) → `App/SearchMapOfflineBanner.swift` `spokenCache`; 筛选 价格 最低 / 最高 → `App/SearchMapFilterSheet.swift` | With no cached clock / an empty price field, the VoiceOver value was the literal "—", read aloud as "em dash" (placeholder as data, OWNER GOAL P0 / a11y). | **Fixed** — the value is empty when unknown (VoiceOver reads the label and hint only; the field's own "text field" trait says it is empty). Visible UI unchanged. |
 
+## Round 3 continue (80) — route preview loading: skeleton, not a spinner (k60-states #262)
+
+On `origin/mp/r3-home` (continue 79; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8 (`mp-home/sheet-zh-Hans.jpg`, `sheet-en.jpg`, covered earlier). k60-states `→ home` row #262 was the one still open; #9 (filter 品类) closed in continue 66. Level B (Crafted).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` 去这里 / route preview → `App/SearchRoutePreviewView.swift` | While the walking route loaded, the page showed a lone `ProgressView` where the route map and steps go (k60-states #262, P42). | **Fixed** — `CYSkeleton(variant: .mapCard, label: "searchMap.loading")` (id `searchMap.route.loading`): the map-card shape with the loading words for VoiceOver; error (`SearchMapIssue` + retry) and loaded states unchanged. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
 - Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试; 路线 sheet first read shows feed-card skeletons (en + zh-Hans).
