@@ -13,7 +13,7 @@ import SwiftUI
         List {
             if let flow, let row = flow.detailRow {
                 Label {
-                    Text(verbatim: playerFactOrDash(row.title))
+                    Text(verbatim: playerFactOrDash(row.title)).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: playerFactOrDash(row.title)))
                 } icon: {
                     Image(systemName: row.kind == .appeal ? "text.bubble" : "flag")
                 }
@@ -43,12 +43,13 @@ import SwiftUI
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }
                 if let failure = flow.failure {
-                    Label {
-                        memberScoreText("score.error.\(failure)")
-                    } icon: {
-                        Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
+                    CYInlineError(
+                        text: memberScoreText("score.error.\(failure)"),
+                        retryTitle: "action.retry",
+                        retryIdentifier: "score.detail.retry"
+                    ) {
+                        load(readIntent())
                     }
-                    .foregroundStyle(.primary)
                 }
             } else {
                 ContentUnavailableView {

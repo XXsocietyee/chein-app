@@ -65,15 +65,16 @@ import QuestifyCore
             case .saveFirst:
                 text("saveFirst").font(.footnote).foregroundStyle(.secondary)
             case .loading:
-                ProgressView { text("notReady").font(.footnote).foregroundStyle(.secondary) }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, labelText: text("notReady"))
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("projectInitialState.binding.loading")
             case .failed(let message):
-                text("notReady").font(.footnote).foregroundStyle(.secondary)
-                Label {
+                CYSectionFailure(detail: text("notReady")) {
                     Text(LocalizedStringKey(message), tableName: "ProjectInitialState")
-                } icon: { Image(systemName: "exclamationmark.triangle.fill") }
-                .foregroundStyle(CYColor.dangerText)
-                .font(.footnote)
+                } actions: {
+                    Button("action.retry") { reload() }
+                        .accessibilityIdentifier("projectInitialState.binding.retry")
+                }
             case .ready(let registry):
                 readyRows(registry)
             }
@@ -138,6 +139,16 @@ import QuestifyCore
         }
     }
 
+    private var isFailed: Bool {
+        if case .failed = store.state { return true }
+        return false
+    }
+
+    private func reload() {
+        enabled = nil; accepted = []; issue = nil
+        Task { await store.load() }
+    }
+
     @ViewBuilder private var actions: some View {
         if case .ready(let registry) = store.state, !readOnly {
             Button {
@@ -157,10 +168,9 @@ import QuestifyCore
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("projectInitialState.binding.confirm")
         }
-        if store.state != .saveFirst {
+        if store.state != .saveFirst, !isFailed {
             Button {
-                enabled = nil; accepted = []; issue = nil
-                Task { await store.load() }
+                reload()
             } label: {
                 text("refresh").frame(maxWidth: .infinity)
             }

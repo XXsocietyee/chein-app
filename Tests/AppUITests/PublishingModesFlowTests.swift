@@ -11,7 +11,7 @@ import XCTest
         let app = launch()
         let explore = app.buttons["publishModes.pro.freeExplore"], city = app.buttons["publishModes.pro.city"], interaction = app.buttons["publishModes.interaction"]
         XCTAssertTrue(explore.waitForExistence(timeout: 5), app.debugDescription)
-        XCTAssertEqual(explore.label, "Free exploration"); XCTAssertEqual(city.label, "City orientation"); XCTAssertEqual(interaction.label, "Interactive")
+        XCTAssertEqual(explore.label, "Free exploration"); XCTAssertEqual(city.label, "City orienteering"); XCTAssertEqual(interaction.label, "Interactive")
         XCTAssertLessThan(explore.frame.minY, city.frame.minY); XCTAssertLessThan(city.frame.minY, interaction.frame.minY)
         XCTAssertFalse(app.buttons["Quick route setup"].exists)
         explore.tap()

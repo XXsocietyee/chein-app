@@ -33,6 +33,15 @@ struct ClubRosterCardModel: Equatable {
         return "\(registered.map(String.init) ?? "—") / \(capacity.map(String.init) ?? "—")"
     }
 
+    /// VoiceOver form of `countText`: "5 of 50" (not "slash"); an unknown side is spoken "Unknown".
+    func spokenCount(locale: Locale) -> Text {
+        if let registered, let capacity {
+            return Text("a11y.value.ofTotal \(registered) \(capacity)")
+        }
+        guard capacity != nil else { return PageTemplateVoiceOver.spoken(optional: registered.map(String.init)) }
+        return PageTemplateVoiceOver.spoken(countText, locale: locale)
+    }
+
     /// The card expands only when it has money or attendees to show.
     var isExpandable: Bool { showsMoney || !attendees.isEmpty }
 
@@ -135,7 +144,7 @@ struct ClubRosterCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(verbatim: model.countText))
+        .accessibilityValue(model.spokenCount(locale: locale))
     }
 
     private func statusColor(_ status: ClubR1Status) -> Color {

@@ -63,7 +63,8 @@ struct CityPlayerRulesContent: View {
             CYArtCoverHeader(title: Text("cityRules.title", tableName: table), subtitle: Text("cityRules.boundary", tableName: table),
                              symbol: "list.bullet.rectangle.portrait.fill", seed: "rules") { EmptyView() }
         } content: {
-            if phase == .loading { ProgressView { Text("cityRules.loading", tableName: table) }.frame(maxWidth: .infinity).padding(CYSpacing.lg) }
+            if phase == .loading { loadingBlock }
+            else if phase != .ready && snapshot == nil { stateBlock }
             else if phase != .ready {
                 CYNoteBanner(text: Text(LocalizedStringKey("cityRules.phase." + phase.rawValue), tableName: table), symbol: "exclamationmark.circle", tone: .warning)
                     .accessibilityIdentifier("cityRules.state")
@@ -83,9 +84,32 @@ struct CityPlayerRulesContent: View {
                 Text("cityRules.excluded", tableName: table).cyText(.meta).foregroundStyle(CYColor.textTertiary)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            CYPillButton(LocalizedStringKey("cityRules.refresh"), style: .secondary, systemImage: "arrow.clockwise", tableName: table, action: refresh)
-                .disabled(!canRefresh).accessibilityIdentifier("cityRules.refresh")
+            if !showsStateBlock || phaseRetries {
+                CYPillButton(LocalizedStringKey("cityRules.refresh"), style: .secondary, systemImage: "arrow.clockwise", tableName: table, action: refresh)
+                    .disabled(!canRefresh).accessibilityIdentifier("cityRules.refresh")
+            }
         }
+    }
+    /// A non-ready read with nothing to show replaces the content with one state (k60-states row 224, P41).
+    private var showsStateBlock: Bool { phase != .loading && phase != .ready && snapshot == nil }
+    /// `unavailable` / `changed` can be read again (重试 under the state); the other phases point back to the board (toolbar Back).
+    private var phaseRetries: Bool { phase == .unavailable || phase == .changed }
+    private var loadingBlock: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("cityRules.loading", tableName: table)
+                .cyText(.body)
+                .foregroundStyle(CYColor.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            CYSkeleton(variant: .detail).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("cityRules.loading")
+    }
+    private var stateBlock: some View {
+        CYStateLayout(kind: phaseRetries ? .failure : .generic,
+                      title: Text(LocalizedStringKey("cityRules.phase." + phase.rawValue), tableName: table))
+            .accessibilityIdentifier("cityRules.state")
     }
     private func eligibility(_ snapshot: CityPlayerRulesSnapshot) -> some View {
         let e = snapshot.eligibility

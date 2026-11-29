@@ -355,7 +355,7 @@ struct E3VideoCard: View {
         ZStack {
             CYIMCoverArt(seed: seed, systemImage: "film.fill", symbolSize: 44)
             // native-a r3: media controls on a dark system material (as Photos / TV), not a hand-tinted black disc.
-            Image(systemName: "play.fill").accessibilityLabel(Text(verbatim: "Play")).font(.title3).foregroundStyle(.white)
+            Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(.white)
                 .frame(width: 52, height: 52).background(.ultraThinMaterial, in: Circle())
                 .environment(\.colorScheme, .dark)
         }

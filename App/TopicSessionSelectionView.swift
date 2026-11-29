@@ -136,9 +136,22 @@ struct TopicSessionSelectionView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(verbatim: activity.name).font(.headline).foregroundStyle(.primary)
             if let address = activity.addressName { Text(verbatim: address) }
-            if let start = activity.startDate { LabeledContent("topic.start", value: LocaleDisplay.civil(start, locale: locale)) }
-            if let end = activity.endDate { LabeledContent("topic.end", value: LocaleDisplay.civil(end, locale: locale)) }
+            if let until = windowEndText(activity) {
+                // MP session-picker.js singleDayText: the topic-window activity reads 随时可玩 · 至 M.D, not a 00:00 start.
+                Text("topic.sessionSelection.anyTime \(until)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("topic.sessionSelection.anyTime.\(activity.id)")
+            } else {
+                if let start = activity.startDate { LabeledContent("topic.start", value: LocaleDisplay.civil(start, locale: locale)) }
+                if let end = activity.endDate { LabeledContent("topic.end", value: LocaleDisplay.civil(end, locale: locale)) }
+            }
         }
+    }
+
+    private func windowEndText(_ activity: TopicActivitySummary) -> String? {
+        guard let end = TopicSessionSelectionResolution.windowEnd(activity) else { return nil }
+        return LocaleDisplay.monthDay(month: end.month, day: end.day, year: end.year, locale: locale)
     }
 }
 

@@ -332,11 +332,12 @@ struct CityRoamRootView: View {
     /// sheet over the SAME map. A place outside the loaded window is located through its property read first.
     private func openDeepLink() async {
         guard let id = links.consume() else { return }
+        let shield = links.consumeShield()
         path = NavigationPath()
         moment = nil
         route = nil
         guard let place = await store.locate(territoryId: id) else { return }
-        open(place.id)
+        if shield { route = .shield(place.id) } else { open(place.id) }
     }
 
     private func locateAndLoad(recenter: Bool = false) async {

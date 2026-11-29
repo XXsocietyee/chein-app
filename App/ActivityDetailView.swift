@@ -876,7 +876,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     var body: some View {
         Section {
             LabeledContent {
-                Text(verbatim: facts.categoryText ?? "—")
+                Text(verbatim: facts.categoryText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: facts.categoryText))
             } label: { factLabel("activityParity.header.category", systemImage: "tag") }
             .font(.body)
             .accessibilityIdentifier("activity.detail.category")

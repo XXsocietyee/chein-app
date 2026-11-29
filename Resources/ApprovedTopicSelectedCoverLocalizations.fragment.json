@@ -22,13 +22,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected asset ID"
+            "value": "Image number"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选资产 ID"
+            "value": "图片编号"
           }
         }
       }
@@ -54,13 +54,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified asset byte SHA-256"
+            "value": "Image check code"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已验证图片字节 SHA-256"
+            "value": "图片校验码"
           }
         }
       }
@@ -70,13 +70,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selection revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的选择版本"
+            "value": "封面版本"
           }
         }
       }
@@ -86,13 +86,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -102,13 +102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image bytes are not loaded by this record view. The author-only locator is not opened as an arbitrary URL."
+            "value": "The image preview isn't shown here."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此记录页没有加载图片字节，也不会把作者专用地址当作任意图片链接打开。"
+            "value": "这里不显示图片预览。"
           }
         }
       }
@@ -118,13 +118,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "捕获的所选封面"
+            "value": "所选封面"
           }
         }
       }

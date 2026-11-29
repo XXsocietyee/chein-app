@@ -230,7 +230,7 @@ struct OfficialRoamActiveCardView: View {
             if ObjectIdentifier(roamReader) == ObjectIdentifier(session.roamExperienceReader), roamReader.identity != nil {
                 OfficialEventDetailView(id: eventID, reader: session.officialEventReader, actions: session.officialActionCoordinator)
                     .id(session.sessionRevision)
-            } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.tasks.changed") }
+            } else { RouteUnavailableState(identifier: "roam.tasks.changed", title: Text("roam.tasks.changed")) }
         } else {
             RoamOfficialTasksDestination(roamReader: roamReader)
         }
@@ -737,7 +737,10 @@ struct MerchantCityNodeFavoriteRow: View {
                     Spacer()
                     Button { toggle(node.poiID) } label: {
                         Image(systemName: favorited ? "star.fill" : "star")
+                            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                            .contentShape(Rectangle())
                     }
+                    .buttonStyle(.borderless)
                     .disabled(busy)
                     .accessibilityLabel(Text(favorited ? "playerGap.node.unfavorite" : "playerGap.node.favorite"))
                 }

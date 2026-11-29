@@ -140,7 +140,7 @@ typealias TemplateTimerCancellation = @MainActor () -> Void
                 Section {
                     if state.kind == .countdown {
                         TemplateTimerRehearsalReading(value: countdown(state.remainingSeconds), identifier: "templateTimer.countdown")
-                        ProgressView(value: state.progress)
+                        ProgressView(value: state.progress).accessibilityHidden(true)
                         if state.phase == .finished {
                             Text(verbatim: state.doneText).fixedSize(horizontal: false, vertical: true)
                                 .accessibilityIdentifier("templateTimer.doneText")

@@ -72,7 +72,7 @@ enum PayoutPageState<Value: Equatable>: Equatable {
     @ViewBuilder private var content: some View {
         switch state {
         case .loading:
-            Section { CYLoadingState() }.accessibilityIdentifier("payoutReceiver.loading")
+            Section { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }.accessibilityIdentifier("payoutReceiver.loading")
         case .empty:
             // CLB-r7-D-04 (fix-r3-club-b): MP 还没有自己的俱乐部 offers 创建俱乐部.
             Section {
