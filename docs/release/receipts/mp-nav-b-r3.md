@@ -168,3 +168,8 @@ Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consist
 Merged `origin/mp/r3-nav` (c5a3be16e, fast-forward; A rows (23) roam footprint https share link and (24) roam source / quote links) and `origin/ui/combined-r7` 9e51ea661 (conflict only in `mp-nav-r3.md`: combined lacked A's latest run, so A's version was kept unchanged; nav Swift files clean). Brief re-read through the 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (989fe06ef) `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new ones. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.
+
+## Run 11-29 ~23:xx UTC (hourly, re-arm)
+Merged `origin/mp/r3-nav` (b026e093e, fast-forward; A rows (25) unroutable universal links → MP onPageNotFound and (26) unroutable push pages → MP onPageNotFound). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: docs only (no Swift change). **Half done.** Run stopped.
