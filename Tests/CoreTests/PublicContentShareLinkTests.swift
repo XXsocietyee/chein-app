@@ -102,6 +102,19 @@ final class PublicContentShareLinkTests: XCTestCase {
         XCTAssertNil(PublicContentShareLink.activity(id: 0))
     }
 
+    func testCircleInviteShareIsThePlayLinkWithTheCodeThatParsesBack() throws {
+        // mp-nav r3: MP play/circle index.js:500-505 share, forwarded to play/index?topicId=&inviteCode= (index.js:72-78).
+        let parser = UniversalLinkParser(verifiedHTTPSOrigins: ["https://www.chengyinhub.com"])
+        let url = try XCTUnwrap(PublicContentShareLink.playInvite(topicID: 9, inviteCode: "AB12"))
+        XCTAssertEqual(url.absoluteString, "https://www.chengyinhub.com/pages/play/index?topicId=9&inviteCode=AB12")
+        guard case .miniProgramPage(let page) = parser.parse(url) else { return XCTFail("play invite must parse back to the play page") }
+        XCTAssertEqual(page.query["inviteCode"], "AB12")
+        XCTAssertEqual(page.query["topicId"], "9")
+        XCTAssertNil(PublicContentShareLink.playInvite(topicID: 0, inviteCode: "AB12"))
+        XCTAssertNil(PublicContentShareLink.playInvite(topicID: 9, inviteCode: ""))
+        XCTAssertNil(PublicContentShareLink.playInvite(topicID: 9, inviteCode: "A B"))
+    }
+
     func testOfficialEventAndRouteSharesCarryTheMiniProgramLinkThatParsesBack() throws {
         // mp-nav r3: MP official-detail index.js:651 and official-route index.js:57-60 share paths.
         let parser = UniversalLinkParser(verifiedHTTPSOrigins: ["https://www.chengyinhub.com"])
