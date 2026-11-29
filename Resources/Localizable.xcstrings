@@ -77442,6 +77442,23 @@
         }
       }
     },
+    "freeExploreBundle.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading current records…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取当前记录…"
+          }
+        }
+      }
+    },
     "g6.ai.confirmNew.armed": {
       "extractionState": "manual",
       "localizations": {
