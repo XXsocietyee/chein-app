@@ -92,6 +92,7 @@
         "ClubFixtureIdentityLifecycleTests",
         "ClubGovernanceFormLifecycleTests",
         "ClubHostApplicationMaterialsTests",
+        "ClubInlineLeaderboardZeroFillTests",
         "ClubLeadPrimaryActionFlowTests",
         "ClubLeadProgressViewTests",
         "ClubLeaderboardMemberRouteTests",

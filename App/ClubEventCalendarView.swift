@@ -97,11 +97,11 @@ import SwiftUI
             if let failure = model.failure {
                 ContentUnavailableView {
                     Label { Text(LocalizedStringKey(failure.localizationKey)) } icon: { Image(systemName: "exclamationmark.triangle") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button { refresh() } label: { Text("action.retry") }
                         .buttonStyle(.bordered)
                         .disabled(model.loading)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("club.calendar.error").listRowBackground(Color.clear)
             }
             if let snapshot = accepted {

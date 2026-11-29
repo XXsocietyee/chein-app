@@ -37,11 +37,11 @@ import SwiftUI
                     Label("playHUD.hint", systemImage: "lightbulb")
                 } description: {
                     Text("nativeR2.city.hint.onStop")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("nativeR2.city.hint.openStop") { onOpenStop(nodeID) }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("nativeR2.city.hint.openStop")
-                }.controlSize(.large)
+                } }
             }
         }
         .presentationDetents([.medium, .large])

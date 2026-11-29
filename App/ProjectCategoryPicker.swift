@@ -167,10 +167,10 @@ extension EnvironmentValues {
                             Label { Text("projectCategoryPicker.failedTitle", tableName: "ProjectCategoryPicker") } icon: { Image(systemName: "exclamationmark.triangle") }
                         } description: {
                             Text("projectCategoryPicker.failed", tableName: "ProjectCategoryPicker")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("action.retry") { Task { await controller.load(original) } }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large).listRowBackground(Color.clear)
+                        } }.listRowBackground(Color.clear)
                     case .unavailable: Text("projectCategoryPicker.unavailable", tableName: "ProjectCategoryPicker")
                     case .loaded: EmptyView()
                     }

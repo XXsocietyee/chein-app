@@ -85,11 +85,11 @@ import SwiftUI
                     Label { Text("profile.incompleteLink.title").accessibilityIdentifier("social.incompleteLink.title") } icon: { Image(systemName: "link.badge.plus") }
                 } description: {
                     Text("social.incompleteLink")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("profile.incompleteLink.backHome") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("social.incompleteLink.backHome")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("social.incompleteLink").listRowBackground(Color.clear)
             }
             else {

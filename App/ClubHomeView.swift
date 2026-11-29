@@ -211,11 +211,11 @@ struct ClubHomeView<Reader: ClubReading & ObservableObject>: View {
             Section {
                 ContentUnavailableView {
                     Label { Text("club.locality.unavailable").accessibilityIdentifier("club.home.locality.unavailable") } icon: { Image(systemName: "wifi.slash") }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await loadLocality() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.home.locality.retry")
-                }.controlSize(.large)
+                } }
             }
         case .ready:
             EmptyView()

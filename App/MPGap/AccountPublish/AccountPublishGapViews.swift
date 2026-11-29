@@ -225,11 +225,11 @@ public struct TeamDetailGapApplicantsSection: View {
                     Label("fixr8.team.applicants.loadFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     if !msg.isEmpty { Text(verbatim: msg) }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("重试", action: onRetry)
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("team.applicants.retry")
-                }.controlSize(.large)
+                } }
             case .ready(let items):
                 // Native r2: one list row per applicant (no card, no drawn dividers).
                 if items.isEmpty {

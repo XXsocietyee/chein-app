@@ -47,17 +47,17 @@ struct NativeQRScanner: View {
                 Label("scanner.permission.title", systemImage: "camera")
             } description: {
                 Text("scanner.permission.hint")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("scanner.allowCamera") { session.requestPermission() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!session.isActive)
-            }.controlSize(.large)
+            } }
         case .denied:
             ContentUnavailableView {
                 Label("scanner.denied.title", systemImage: "camera.fill")
             } description: {
                 Text("scanner.denied.hint")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("scanner.openSettings") {
                     // This fixed system URL is unrelated to any scanned content.
                     if let url = URL(string: UIApplication.openSettingsURLString) {
@@ -68,7 +68,7 @@ struct NativeQRScanner: View {
                 .accessibilityLabel(Text("scanner.openSettings"))
                 .accessibilityValue(Text("scanner.denied.title"))
                 .accessibilityHint(Text("scanner.denied.hint"))
-            }.controlSize(.large)
+            } }
         case .restricted:
             ContentUnavailableView("scanner.restricted.title", systemImage: "lock.shield",
                                    description: Text("scanner.restricted.hint"))
@@ -83,11 +83,11 @@ struct NativeQRScanner: View {
                 Label("scanner.unavailable.title", systemImage: "camera")
             } description: {
                 Text("scanner.unavailable.hint")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") { session.retry() }
                     .buttonStyle(.borderedProminent)
                     .disabled(!session.isActive)
-            }.controlSize(.large)
+            } }
         case .ready:
             if session.isActive {
                 camera

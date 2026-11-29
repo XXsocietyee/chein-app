@@ -81,14 +81,14 @@ private func ncmPermissionText(_ key: String) -> Text { Text(LocalizedStringKey(
                         } icon: {
                             Image(systemName: "lock.shield")
                         }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button {
                             Task { await model.loadPermissions(channelID); selectOriginal() }
                         } label: {
                             ncmPermissionText("refresh")
                         }
                         .buttonStyle(.bordered)
-                    }.controlSize(.large)
+                    } }
                 }
             } else {
                 ContentUnavailableView {

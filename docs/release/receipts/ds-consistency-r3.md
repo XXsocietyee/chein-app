@@ -2401,3 +2401,46 @@ baseline 46, **new 0**.
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 66 (2026-11-29, merged combined-r7)
+
+Merge clean (50 files). New sweep **d70797fe2** (01:51Z) includes runs 61–63. Read `mp-states/sheet-en.jpg`:
+
+- **Run 63 page states without the card: verified.** `en-e4-tickets-error`, `en-e4-tickets-guest`,
+  `en-r3-roam-routes-empty` and `en-d4-badges-error` sit on the plain grouped background, no white row card (row closed).
+- **Run 61 state action size: NOT fixed on screen.** "Search again" (`en-d2-search-empty`), "Back to map"
+  (`en-r3-roam-routes-empty`) and "See activities" (`en-d2-home-empty`) are still mini pills next to the kit's large
+  Retry / Sign in on the same sheet. Cause: `ContentUnavailableView` sets its own control size on its `actions:`, so the
+  run 61 `.controlSize(.large)` on the state view's chain never reaches the buttons; the kit sites that render large
+  (`CYStateActionButton`, `TicketWalletIssueView`) put the size on the button itself.
+
+### Batch 1 — the state size inside the actions (`CYStateActions`)
+
+| Where (MP → native) · level | Change |
+|---|---|
+| — design kit `App/DesignSystem/CYStateKit.swift` | New `CYStateActions { … }`: the `actions:` content with `.controlSize(.large)` applied inside, where it wins over the system view's own size. Prominence stays per button |
+| 236 page-level `ContentUnavailableView`s with a control in `actions:`, 158 player files (every run 61 site: home feed empty / failed, search empty, official routes empty / failed, club, mine, activity, journey, publish states) · B/C | `} actions: {` … `}.controlSize(.large)` → `} actions: { CYStateActions {` … `} }`; the ineffective chain modifier removed. Merchant states (19, no size set) left out of scope |
+
+MP sections / copy keys / identifiers / actions / prominence unchanged; size only.
+
+Checker: **state action size** no longer accepts `.controlSize(.large)` on the state view's chain — only inside
+`actions:` (`CYStateActions`, `CYStateActionButton`, or on an action). Self-test: the pre-fix tree (run 61 shape) fails
+at every one of the 236 wrapped sites.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS
+(state action size 0, state card 0, manual paging 18, 189 allowed), `contract_ratchet --check` 46 failing, baseline 46,
+**new 0** after the same three byte-hash re-pins run 61 needed, one-line reason each (only the `CYStateActions` wrap
+changed the span): `test_activity_publishing_wizard` SUFFIX_SHA, `test_club_leaderboard_member_navigation` customers
+span, `test_global_search_category_recovery` CURRENT_VIEW_SHA256.
+
+### Not done (next run)
+- Simulator look at the next sweep: state actions now large on `mp-states` (`d2-search-empty` "Search again",
+  `r3-roam-routes-empty` "Back to map", `d2-home-empty` "See activities"); `en-e4-wallet-balance` `¥128.50` (run 65);
+  channel chat sender face `d4-channel-chat` (run 64).
+- 首页 `d2-home-failed` 编辑精选 inline "Retry" is a section-level row button (not a `ContentUnavailableView`); still a
+  small pill — check against the kit once the page states read right.
+- Loading rows: `ProgressView` as a direct List row still draws a white card (137 candidate sites, e.g.
+  `TicketWalletView.swift:45`); run 63 page states are now verified, so this is next.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

@@ -54,10 +54,10 @@ import SwiftUI
                 if model.state == .unavailable {
                     ContentUnavailableView {
                         Label("d7.deliveryLog.failed", systemImage: "exclamationmark.triangle")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("d7.deliveryLog.retry") { performRead { await $0.rereadPage() } }
                             .disabled(!model.canRead || readTask != nil)
-                    }.controlSize(.large).listRowBackground(Color.clear)
+                    } }.listRowBackground(Color.clear)
                 }
             } else if model?.state == .idle {
                 CYLoadingState()

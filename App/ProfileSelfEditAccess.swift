@@ -33,9 +33,9 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("profile.selfEdit.changed", systemImage: "person.crop.circle.badge.exclamationmark")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("profile.selfEdit.closeChanged")
-                }.controlSize(.large)
+                } }
                 #if DEBUG
                 if let diagnosticText {
                     Text(verbatim: diagnosticText()).cyText(.meta)

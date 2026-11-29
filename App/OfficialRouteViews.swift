@@ -24,26 +24,26 @@ import SwiftUI
                 // MP cy-error: 线路加载失败 + 重试 (no second line).
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             case .offline:
                 ContentUnavailableView {
                     Label("officialRoute.list.error", systemImage: "wifi.slash")
                 } description: {
                     Text("cy.kit.offline.body")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             case .empty:
                 // MP cy-empty kind="empty". The next step is the same return the map-home list already offers.
                 ContentUnavailableView {
                     Label("officialRoute.list.empty", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("roamSub.w208.poi.backToMap") { dismiss() }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("officialRoute.list.empty.backToMap")
-                }.controlSize(.large)
+                } }
             case .ready(let routes):
                 ScrollView {
                     // OfficialRouteCard draws its own surface; the links stay plain.
@@ -97,9 +97,9 @@ import SwiftUI
             case .failed:
                 ContentUnavailableView {
                     Label("officialRoute.detail.error", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await load() } } label: { Text("officialRoute.retry") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             case .notFound:
                 ContentUnavailableView("officialRoute.detail.notFound", systemImage: "questionmark.circle")
             case .ready(let detail):

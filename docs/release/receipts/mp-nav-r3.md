@@ -682,3 +682,9 @@ Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordin
 Fetched: `origin/ui/combined-r7` is still d70797fe2 (already in this branch), sweep index still build d70797fe2 (mp-nav sheets read clean last run), brief unchanged after the 01:30 sweep (no mp-nav finding). No `cursor-k60-a*` receipt on any branch; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (5ccb03d58): run line only, no new rows. No code change, so the gates' last result stands (a11y 0 new, ratchet 46/46 new 0, design PASS).
 
 Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~03:2x UTC (half-hourly, A lane) — merged combined-r7 678996ef1
+
+Fetched; checked out `origin/mp/r3-nav` 428069ab0 and merged `origin/ui/combined-r7` 678996ef1 (clean). Brief re-read through the 02:15 sweep and the 02:15 owner note: no coordinator finding for mp-nav (02:15 rows are mp-journey / mp-mine). Contract cleanup `/api/compliance/usage-records` stays closed. No `mp/r3-k60-states` branch yet, so no `→ mp-nav` rows to pick up. Sweep index still build d70797fe2 (mp-nav sheets read clean earlier). B receipt: run line only, B half empty.
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.

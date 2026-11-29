@@ -295,14 +295,14 @@ struct RoamItemDetailView: View {
             }
             ContentUnavailableView {
                 Label("roam.merchantFailed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry", systemImage: "arrow.clockwise") {
                     retryMerchant(node: node, rendered: renderedScope, snapshot: renderedSnapshot)
                 }
                 .buttonStyle(.bordered)
                 .disabled(merchantRetry.isLoading || loading || !eventIsVisible || renderedScope == nil)
                 .accessibilityIdentifier("roam.merchant.retry")
-            }.controlSize(.large)
+            } }
         }
     }
     private func retryMerchant(node capturedNode: RoamNodeDetail, rendered: RoamEventNavigationScope?, snapshot: UUID) {

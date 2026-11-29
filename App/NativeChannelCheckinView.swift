@@ -62,11 +62,11 @@ import SwiftUI
                     Section {
                         ContentUnavailableView {
                             Label("d7.checkin.loadFailed", systemImage: "calendar.badge.exclamationmark")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("d7.channelActivity.retry") { run { _ in await flow.refresh() } }
                                 .buttonStyle(.bordered)
                                 .disabled(!flow.service.canRead || flow.review != nil)
-                        }.controlSize(.large)
+                        } }
                     }
                 }
                 if flow.service.canRank {

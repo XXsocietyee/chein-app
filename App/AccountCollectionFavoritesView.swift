@@ -307,11 +307,11 @@ private struct AccountCollectionFavoriteCard: View {
                 // A missing or UNKNOWN list is not an empty collection.
                 ContentUnavailableView {
                     Label("accountCollection.favorites.unknown", systemImage: "questionmark.circle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("accountCollection.retry") { Task { await refresh() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("accountCollection.retry")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("accountCollection.posts.unknown").listRowBackground(Color.clear)
             } else {
                 if model.state.visibleRows(scope: key.scope).isEmpty {

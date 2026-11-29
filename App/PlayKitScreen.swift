@@ -372,10 +372,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 else if phase.error != nil {
                     ContentUnavailableView {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("playkit.imageRetry") { attempt += 1 }
                             .accessibilityIdentifier("playkit.imageRetry")
-                    }.controlSize(.large)
+                    } }
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.imageLoading", loading: true) }
             }

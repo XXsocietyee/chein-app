@@ -161,14 +161,14 @@ import SwiftUI
                             } icon: { Image(systemName: "exclamationmark.triangle") }
                         } description: {
                             Text(verbatim: shown)
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button {
                                 Task { await model.loadPreview() }
                             } label: { Text(verbatim: c.t("重新检查", "Check again")) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.hostCancel.recheck")
                             .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
-                        }.controlSize(.large)
+                        } }
                         .accessibilityIdentifier("activity.hostCancel.blocked")
                     }
                 case .unknownCount, .networkError:
@@ -180,13 +180,13 @@ import SwiftUI
                             } icon: { Image(systemName: "exclamationmark.triangle") }
                         } description: {
                             Text(verbatim: c.t("请检查网络后重新检查", "Check your connection and try again."))
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button {
                                 Task { await model.loadPreview() }
                             } label: { Text(verbatim: c.t("重新检查", "Check again")) }
                             .buttonStyle(.bordered)
                             .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
-                        }.controlSize(.large)
+                        } }
                         .accessibilityIdentifier("activity.hostCancel.error")
                     }
                 case .ready(let paidCount):
@@ -301,7 +301,7 @@ import SwiftUI
                     } icon: { Image(systemName: "exclamationmark.triangle") }
                 } description: {
                     Text(verbatim: c.tr(err))
-                } actions: {
+                } actions: { CYStateActions {
                     Button {
                         guard PlayAreaPopupCopy.paymentsOpen else { return }
                         confirming = true
@@ -310,7 +310,7 @@ import SwiftUI
                     .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
                     .accessibilityIdentifier("activity.hostCancel.retry")
                     .accessibilityLabel(Text(verbatim: c.t("重试", "Try again")))
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("activity.hostCancel.submitError")
             }
         } header: {

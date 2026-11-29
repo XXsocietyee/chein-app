@@ -53,8 +53,17 @@ enum PublishDesignFixtures {
         case "template-topics": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader()) })
         case "template-topics-offline": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .unconfigured)) })
         case "template-games": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(), startOnGames: true) })
+        case "template-topics-empty": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .empty)) })
+        case "template-topics-error": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .failure)) })
+        case "template-topics-signed-out": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .unauthorized)) })
+        case "template-games-empty": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .empty), startOnGames: true) })
+        case "template-games-error": return wrap(NavigationStack { DiscoveryTemplateBrowserView(reader: DiscoveryFixtureReader(scenario: .failure), startOnGames: true) })
         case "template-detail":
             return wrap(NavigationStack { DiscoveryTemplateDetailView(id: 7, reader: TemplateDetailParityFixtureReader(scenario: "public")) })
+        case "template-detail-error":
+            return wrap(NavigationStack { DiscoveryTemplateDetailView(id: 7, reader: DiscoveryFixtureReader(scenario: .failure)) })
+        case "template-detail-removed":
+            return wrap(NavigationStack { DiscoveryTemplateDetailView(id: 7, reader: DiscoveryFixtureReader(scenario: .unavailable)) })
         case "topic-preview":
             // Synthetic public topic template (PublicTopicTemplateFixtures), debug only.
             let coordinator = PublicTopicTemplateCoordinator(id: 801) { _ in

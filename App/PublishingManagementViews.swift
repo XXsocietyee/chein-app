@@ -48,9 +48,9 @@ import SwiftUI
             if failed {
                 ContentUnavailableView {
                     Label("publishModes.readFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("publishModes.retry") { Task { await load() } }.buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
             if rows.isEmpty && !busy && !failed { ContentUnavailableView("publishModes.empty", systemImage: "square.stack").listRowBackground(Color.clear) }
             if requestAccount == account, service?.currentSession == account, !requests.isEmpty {
@@ -224,11 +224,11 @@ import SwiftUI
                         Label("publishModes.identityReadFailed", systemImage: "exclamationmark.triangle")
                     } description: {
                         Text("cy.kit.offline.body")
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button("publishModes.retry") { reloadToken += 1 }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("publishModes.identity.retry")
-                    }.controlSize(.large)
+                    } }
                     .accessibilityIdentifier("publishModes.identity.failed").listRowBackground(Color.clear)
                 case .registered:
                     Text("publishModes.registered")

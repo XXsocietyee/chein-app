@@ -80,9 +80,9 @@ import SwiftUI
             if id <= 0 {
                 ContentUnavailableView {
                     Label("mp.common.linkExpired", systemImage: "info.circle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("roamSub.w208.voucher.back") { dismiss() }.buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
             else {
                 // mp-states r3 (MP scene-how-to-play-detail wxml:10): a failed read is 玩法说明加载失败 · 重试.
@@ -117,17 +117,17 @@ import SwiftUI
                         // R7-PC-D3-4 (MP infomationdetail.wxml:21-23): the removed state leads back to the list.
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.removed), systemImage: "doc")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("guideXcx.backToList") { dismiss() }.buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .empty(.incompleteLink):
                         // mp-states r3 (MP cy-empty kind="missing-param" 链接已失效 · cta 返回).
                         ContentUnavailableView {
                             Label(LocalizedStringKey(InformationDetailPageModel.Copy.incompleteLink), systemImage: "link")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("action.back") { dismiss() }.buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
                         ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")

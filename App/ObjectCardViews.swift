@@ -84,10 +84,10 @@ extension EnvironmentValues {
                                 Text(LocalizedStringKey(model.collection == nil ? "objectCards.openFailed" : "objects.filterFailed"))
                                     .accessibilityIdentifier("objects.failed")
                             } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                     }
                 }
                 if model.loadedScope == scope, let collection = model.collection {

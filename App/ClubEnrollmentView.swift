@@ -292,12 +292,12 @@ extension EnvironmentValues {
                 Label("club.enroll.loadFailed", systemImage: "exclamationmark.triangle")
             } description: {
                 if let message = issue.message { Text(verbatim: message) } else { Text(LocalizedStringKey(issue.localizationKey)) }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("club.enroll.retry") { Task { await refreshVisible() } }
                     .buttonStyle(.bordered)
                     .disabled(reader.loading)
                     .accessibilityIdentifier("club.enroll.loadRetry")
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("club.enroll.loadFailed")
         } else {
             Section {
@@ -356,12 +356,12 @@ extension EnvironmentValues {
                 Label("club.enroll.detailFailed", systemImage: "exclamationmark.triangle")
             } description: {
                 if let message = issue.message { Text(verbatim: message) }
-            } actions: {
+            } actions: { CYStateActions {
                 Button("club.enroll.detailRetry") { Task { if canRead { await reader.loadDetail(topicID: team.id) } } }
                     .buttonStyle(.bordered)
                     .disabled(reader.detailLoading.contains(team.id))
                     .accessibilityIdentifier("club.enroll.retry.\(team.id)")
-            }.controlSize(.large)
+            } }
         } else if let issue = reader.detailFailures[team.id] {
             if reader.rosters[team.id] != nil {
                 Text("club.enroll.stale").font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

@@ -1334,10 +1334,10 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                     Label(titleText, systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(verbatim: message)
-                } actions: {
+                } actions: { CYStateActions {
                     Button(retryText) { reloadRevision &+= 1 }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("club.channels.error")
 

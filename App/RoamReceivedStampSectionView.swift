@@ -17,13 +17,13 @@ import SwiftUI
             if let subtitle {
                 Text(verbatim: subtitle)
             }
-        } actions: {
+        } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("roam.receivedStamp.signIn")
             }
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("roam.receivedStamp.signInRequired")
     }
 }
