@@ -60,6 +60,7 @@ import SwiftUI
     let close: () -> Void
     @StateObject private var model: ProjectStoryAudioAuthorModel
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
     init(original: ProjectStoryAudioPresentation.Presentation, picker: (any ProjectStoryAudioSelecting)? = nil,
          apply: @escaping (ProjectStoryAudioPresentation.Presentation) -> Void, close: @escaping () -> Void) {
         self.original = original; self.close = close
@@ -88,7 +89,7 @@ import SwiftUI
                 if let review {
                     Section {
                         Text(verbatim: review.audio.filename).accessibilityIdentifier("projectStoryAudio.filename")
-                        LabeledContent(text("projectStoryAudio.bytes", "File size"), value: String(review.audio.bytes.count))
+                        LabeledContent(text("projectStoryAudio.bytes", "File size"), value: Int64(review.audio.bytes.count).formatted(.byteCount(style: .file)))
                             .accessibilityIdentifier("projectStoryAudio.bytes")
                         Text(text("projectStoryAudio.inspection", "Only the filename extension and measured byte count have been checked. Playback and duration have not been verified. This file has not been uploaded."))
                             .accessibilityIdentifier("projectStoryAudio.notUploaded")
@@ -125,7 +126,16 @@ import SwiftUI
                 }
                 if flow.state == .localSaveFailed { Text(text("projectStoryAudio.localFailed", "Local saving did not complete. The received reference is retained. Retry applying it locally; no upload will be sent.")) }
                 if flow.state == .failed { Text(text("projectStoryAudio.failed", "The local receipt could not be verified. Existing audio references are retained.")) }
-                if flow.state == .unauthorized { Text(text("projectStoryAudio.unauthorized", "Sign in again to upload audio.")) }
+                if flow.state == .unauthorized {
+                    Section {
+                        Text(text("projectStoryAudio.unauthorized", "Sign in again to upload audio."))
+                        if rootSignIn.isAvailable {
+                            Button { signInFromSheet() } label: { Text("mp.common.signIn") }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("projectStoryAudio.signIn")
+                        }
+                    }
+                }
                 if flow.state == .uploading { CYLoadingState(messageIdentifier: "projectStoryAudio.uploading").listRowBackground(Color.clear) }
             }
             .navigationTitle(text("projectStoryAudio.title", "Story audio")).navigationBarTitleDisplayMode(.inline)
@@ -136,6 +146,18 @@ import SwiftUI
         .background(RetainedImagePresenterHost(host: model.pickerHost).frame(width: 0, height: 0))
         .onAppear { model.load() }
         .onDisappear { model.close(); close() }
+    }
+
+    /// k60-states #622 (F21 in a sheet, as #623): close this sheet first, then open the root sign-in sheet over
+    /// the story editor, so the player is never left on a text-only 请重新登录 line.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.close()
+        close()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
 }
 

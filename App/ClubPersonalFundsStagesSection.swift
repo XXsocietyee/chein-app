@@ -10,6 +10,7 @@ import SwiftUI
     @Binding var complaintWaiting: Bool
     private enum Phase: Equatable { case loading, failed, ready(WalletFundsStages) }
     @State private var phase: Phase = .loading
+    @Environment(\.locale) private var locale
     var body: some View {
         Section("club.ownerFunds.title") {
             switch phase {
@@ -36,7 +37,7 @@ import SwiftUI
                     } label: {
                         VStack(alignment: .leading, spacing: CYSpacing.xs) {
                             Text("wallet.complaintPeriod")
-                            Text(verbatim: item.availableDate).font(.subheadline).foregroundStyle(.secondary)
+                            Text(verbatim: LocaleDisplay.civil(item.availableDate, locale: locale)).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
                 }

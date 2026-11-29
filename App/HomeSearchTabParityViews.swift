@@ -485,7 +485,7 @@ struct HomeIndexShelfHeaderView: View {
                 Button(action: onAction) {
                     HStack(spacing: 4) {
                         Text(verbatim: shelf.actionHint(locale: locale))
-                        Image(systemName: "chevron.right")
+                        Image(systemName: "chevron.right").accessibilityHidden(true)
                     }
                     .font(.subheadline)
                 }

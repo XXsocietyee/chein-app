@@ -300,7 +300,7 @@ struct PlayTimedResultCard: View {
     }
     var body: some View {
         VStack(spacing: CYSpacing.sm) {
-            Image(systemName: icon).font(CYTypography.dataXL).foregroundStyle(tone)
+            Image(systemName: icon).font(CYTypography.dataXL).foregroundStyle(tone).accessibilityHidden(true)
             Text(verbatim: headline).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
             Text(verbatim: value).cyText(.data2XL)
                 .minimumScaleFactor(0.5).lineLimit(1).foregroundStyle(CYColor.textPrimary)

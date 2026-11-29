@@ -410,7 +410,7 @@ struct CityNearbyDrawer: View {
                         Spacer()
                         if detent != .large {
                             Button { set(.large) } label: {
-                                HStack(spacing: 2) { Text(verbatim: copy("全部", "All")); Image(systemName: "chevron.right").imageScale(.small) }
+                                HStack(spacing: 2) { Text(verbatim: copy("全部", "All")); Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
                                     .cyText(.meta).foregroundStyle(palette.textSecondary).frame(minHeight: 44)
                             }
                             .buttonStyle(.plain)

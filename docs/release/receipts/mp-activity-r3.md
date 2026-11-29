@@ -865,7 +865,10 @@ Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -879,8 +882,11 @@ Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/c
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/combined-r7` (80f25aa02, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (d17064009) has no `→ activity` row after #588 (done). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P0, bare dashes a player reads): the remaining bundle-screen dashes (`BundleWalletView`, `BundleVoucherView`, `BundleShelfView`, `BundleRenewalIntentView`) sit behind `Unavailable*` clients in `BundleCommerceMount`, so a player never sees them; the activity detail ticket card is reached by every player.
@@ -890,8 +896,11 @@ Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/c
 | `pages/activity/detail` 票种 card (`index.wxml:85` ticket head + ticket__meta) | `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | name · price → 场次时间 · 余票 · window ✓ (unchanged) | A ticket without a server price printed a bare "—" as the headline price. It now reads 价格待确认 / "Price unavailable" (catalog `activity.priceUnknown`, the same words as the activity list and order cards) in secondary subheadline; known prices and 免费 unchanged. Matches `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` (`label == "Price unavailable"`), which the dash could not satisfy. Identifier `activity.ticket.price.<id>` kept. Level B; unbuilt here |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ### Session (11-29 run after 9596cd904, Square governance confirm sheet)
 Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/combined-r7` (already up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last brief note 15:00 is for k60 Core tests). `k60-states-r3.md` (batch 19, #606–#635) has no `→ activity` row; hand-offs there go to publish / mine. Not done rows are blocked or documented keeps. Area re-scan: remaining "—" on the activity detail facts (分类, 集合点 unconfirmed) are the MP's own `|| '—'` (`scene-play-activity-detail/index.wxml:34,36`), kept. Next hit (OWNER GOAL 03:45 P0/P1, engineering text a player reads): the 动态 governance confirm sheet (Square / post detail → 社区治理, mounted when community writes are approved).
 
@@ -900,6 +909,16 @@ Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/c
 | `pages/square/*` governance confirm (native-only review step before an appeal / mark read / preference / comment approve / delete write) | `App/SquareGovernanceViews.swift` `reviewDetails` + catalog `square.gov.reviewWarning` | n/a (no MP page; actions and order unchanged) ✓ | The sheet printed 账号 `#<accountID>`, each target as `#<id>` / `#<post> / #<comment>`, and 预期版本 with `-1` when the comment had no version. Now each action is named as a headline; 申请复核 shows the player's own reason as a `LabeledContent` (需要复核的事实); 标为已读 shows the notice in words (`square.gov.notice.*`); preference rows are label → 已开启/已关闭 pairs; 删除我的评论 keeps its warning in secondary. The warning line no longer asks to check "the account, target" (zh 请核对下面的更改。…, en "Check the change below. …"). Writes, confirm/cancel and ids unchanged. Pin updated with the copy: `docs/square-journey-chat/packets/native-square-governance-new/Resources/SquareGovernanceLocalizations.fragment.json` (the packet fragment mirrors the catalog row). Unbuilt here |
 
 Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslated · a11y PASS (0 new) · design consistency PASS · contract_ratchet first pass 48 / baseline 46 / new 2 (both the `square.gov.reviewWarning` packet pin), pin updated, `test_square_journey_chat_integration` + `test_square_structure` OK (18 tests) → **new 0**
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+### Session (11-29 run after 477791439, k60-states #647)
+Fetched; checked out `origin/mp/r3-activity` (477791439) and merged `origin/ui/combined-r7` (92a6b3daf, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last notes 12:40 / 15:00 are for k60 Core tests). Not done rows are blocked or documented keeps. `k60-states-r3.md` batch 20 hands two new rows to activity, in neither receipt: split by half, **A takes #647; B lane: #661 (`SquarePostLocalMediaPresentation:194` inline "正在读取所选图片" → catalog key) is yours.**
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #647: 套餐订单状态 empty (`subpackagePass` bundle order, pushed page) | `App/BundleOrderStatusView.swift:105` | banner → order body → empty ✓ (unchanged) | With no order and no receipt banner the pushed page showed a bare `ContentUnavailableView` (inline `Cloud03Copy.line` words) with no way forward. Now `RouteUnavailableState(identifier: "bundle.order.empty", title: Text("cloud03.order.empty"))` (existing catalog key: 还没有可显示的订单 / "No order to show") with the shared 返回 / Back action; `.listRowBackground(Color.clear)` kept. Level C; unbuilt here |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done
@@ -923,6 +942,7 @@ Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslat
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-29 run after 477791439 (#647): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - 11-29 run after 5d31b8c66 (ticket price): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure` OK (10)
 - 11-29 run after 71016e9ba (bundle transfer): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

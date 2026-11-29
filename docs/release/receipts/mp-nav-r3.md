@@ -1013,7 +1013,10 @@ Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consist
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1033,8 +1036,11 @@ Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/Mi
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1046,8 +1052,11 @@ Re-scan for edges without a row:
 - MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
 No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~22:xx UTC (hourly, A lane) — merged combined-r7 a0ed12c5c (clean)
 Fetched; branch at `origin/mp/r3-nav` dfa7562c1, merged `origin/ui/combined-r7` a0ed12c5c (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (21:5x): half done, nothing in progress. No new `→ nav` rows.
@@ -1056,5 +1065,15 @@ Re-scan, MP result-passing edges (`navigateTo` `events:` / `getOpenerEventChanne
 - `pages/activity/baoming` 选择参与人 → `pages/address?mode=participant` `addressSelected`: in-sheet participant picker on native (no push), selection applies directly. No change.
 - `pages/topic/index` self-play checkout 去补全 → `pages/address?mode=participant` `addressSelected` (stores the selected id): native follows the MP 1122 in-sheet path (`TopicDetailView` 还差姓名和手机号 → 去填写 contact sheet, no page switch, order resumes). No change.
 - `pages/crop`, `pages/publish/*`, `pages/play/index`, `pages/club/customers|customer-detail|join-requests`: in-page tool returns of mp-publish / mp-journey / mp-club (customers = merchant); not navigation edges.
+Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Run 11-29 ~23:xx UTC (half-hourly, A lane) — merged combined-r7 92a6b3daf (clean)
+Fetched; branch at `origin/mp/r3-nav` 691e165cf, merged `origin/ui/combined-r7` 92a6b3daf (clean; K60 Core contract tests and area-lane merges, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 358 / 458 / 469 already done; no new ones. `mp-nav-b` (b9446b629): half empty.
+Re-scan, iOS system entry points without a row:
+- Home-screen quick actions (`UIApplicationShortcutItems` / `shortcutItem`), Spotlight (`CSSearchableItem`) and Handoff activity types (`NSUserActivityTypes`): none in the app, and the MP has no equivalent entry (no `wx.addShortcut` / desktop entry). OWNER RULE: no entry the MP does not have, so none added.
+- Universal-link continuation: `App/QuestifyApp.swift:922` `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` → `receiveUniversalLink` (rows (22), (25) fallback) is the only activity type; nothing else to route.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
 >>>>>>> origin/ui/combined-r7
