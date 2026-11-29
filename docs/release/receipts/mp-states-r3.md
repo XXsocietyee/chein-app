@@ -662,6 +662,14 @@ Merged `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for
 | 重组队伍 · 邀请好友 / 见面确认 (`TeamReformFlowViews` invite + meeting sheets, from 队伍 · 重组) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试 (page content replaced) | a failed first read was a red-glyph `Label` row with a plain 重试 row under it in the List | one `ContentUnavailableView` with the existing title (好友列表暂时无法加载 / 见面状态暂时无法加载) and `.bordered` 重试 inside `CYStateActions` (ids `teamReform.invite.loadFailed` / `teamReform.meeting.loadFailed` kept on the title, new `teamReform.invite.retry` / `teamReform.meeting.retry`); no new keys |
 | 已购玩法包 · 详情 (`WorkshopPurchasedDetailView` in `App/WorkshopPurchasedLibraryView.swift`, from 已购玩法包 list) — code read, fixtures `cur2-ws-purchased-*` (level C) | global cy-error 加载失败 · 重试 / cy-empty not-found | detail failure / not found / session changed = a bare text row with a plain unstyled 重试 row (the list page was already fixed, row above) | one `ContentUnavailableView` per issue (same copy as the list page; session-changed keeps its person glyph and no retry), `.bordered` 重试 (new id `workshopPurchased.detailRetry`, same payments-open rule) |
 
+## Run 11-29 ~20:40 UTC (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows done; B half empty; P1-9 remote push still blocked on the backend route). Scan: page-level failures drawn as a bare label + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已拥有玩法包 · 包详情 (`WorkshopOwnedPackageView`, from 已拥有 → 详情 → 包) — code read, no sweep fixture (level C) | global cy-error 加载失败 · 重试 / cy-empty unavailable | failed / session changed / unavailable = a bare text row in the Form with a loose `.bordered` 重试 row under it | one `ContentUnavailableView` per state (unavailable: `shippingbox`; failed: warning glyph; session changed: person glyph, no retry), `.bordered` 重试 inside actions (new id `workshopOwned.package.retry`, id `workshopOwned.package.unavailable` kept); no new keys. The k60 loading `labelText` row stays with mp-publish. |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
