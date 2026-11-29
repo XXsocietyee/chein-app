@@ -80,8 +80,8 @@ and `#Preview { ... }` blocks; comments are ignored) and counts, per file:
                   Load-more / refresh / busy / submit indicators (P10) are not page loaders and are exempt.
                   Also a host / entry view whose loading branch is only a bare spinner (`} else { ProgressView() }`,
                   F18); a spinner swapped into a button label is a busy state and is exempt. The `else` branch right after
-                  a `CYSkeleton` first-load branch (skeleton within 6 lines, an `else` between) is the inline reload over
-                  loaded rows (P10), exempt.
+                  a `CYSkeleton` first-load branch (skeleton within 6 lines above or below, an `else` between) is the inline
+                  reload over loaded rows (P10), exempt.
                   Also the row form `HStack { ProgressView(); Text("k.loading") }` right after a `case .loading:` /
                   `Section {` / `isLoading` line (F20).
   busy swap       a button label that swaps its title for a bare `ProgressView()` while the action runs
@@ -1075,6 +1075,13 @@ def scan_file(rel, text):
                     for back in range(index - 1, max(-1, index - 7), -1):
                         if 'CYSkeleton(' in lines[back][1]:
                             between = [c for _, c in lines[back + 1:index]] + [head]
+                            reload = any(PAGE_SPINNER_RELOAD_ELSE.match(c) or '} else' in c for c in between)
+                            break
+                    for ahead in range(index + 1, min(len(lines), index + 7)):
+                        if reload:
+                            break
+                        if 'CYSkeleton(' in lines[ahead][1]:
+                            between = [c for _, c in lines[index + 1:ahead + 1]]
                             reload = any(PAGE_SPINNER_RELOAD_ELSE.match(c) or '} else' in c for c in between)
                             break
                     if not PAGE_SPINNER_EXEMPT.search(window) and not reload:

@@ -38,7 +38,11 @@ import SwiftUI
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if flow.busy {
+                if flow.busy && flow.detail == nil {
+                    // P42: the first read is the detail skeleton; a reread over the shown detail keeps the inline row (P10).
+                    CYSkeleton(variant: .detail, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))
+                        .listRowBackground(Color.clear)
+                } else if flow.busy {
                     ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }

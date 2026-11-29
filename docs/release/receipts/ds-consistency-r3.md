@@ -3562,10 +3562,26 @@ ProfileSelfOrders, SquareGovernance, TeamCreate, TeamHome, TicketWalletTeam, Wal
 ProjectEdit, SquareDetail). `--update`: baseline **page spinner 231 → 25, manual paging 18 → 12** (37 hits). Tools only; no App/ file.
 Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
 
+Second push (run 98): checker also reads the pair in reverse order (`if hasRows { spinner } else { CYSkeleton }`, NativeFriendHome:72).
+Fixed 4 gate-flagged first loads (≤10 files; MP sections / copy / order unchanged; level C/B loading only):
+
+| File | Was | Now |
+|---|---|---|
+| `App/NativeFriendDirectoryView.swift:321` (friend profile detail) | labelled spinner while the detail is nil | `CYSkeleton(.detail)` same label (P42) |
+| `App/MemberScoreAppealDetailView.swift:42` (score appeal detail) | one spinner for first read and reread | skeleton while `detail == nil`, inline spinner on reread (P42/P10 pair) |
+| `App/RewardPledgeViews.swift:1366` (store awards) | `ProgressView("accountCollection.loading")` before the first list | `CYSkeleton(.row)` same label |
+| `App/SquareBrowserView.swift:237` | `loadingRow` (load-more row, flagged as a page loader) | renamed `loadMoreRow`; first page already uses `pageSkeleton` |
+
+Baseline page spinner 25 → **20**. Reviewed and left as P10 status (not page loaders): `IMVoiceViews:301` (voice clip fetch),
+`NativeChannelManagementPermissionsView:23` (busy over the shown form), `ParticipantFormView:555` (read-back after submit),
+`CloseW5dPageState:57` (merchant-only users), `CommunityTrustPlayerViews` (merchant rating sheet).
+Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
 ### Not done (next run)
-- 25 real page spinners (first-load loader is a labelled spinner, no skeleton): ds-consistency may take ≤10 gate-flagged files per push —
-  next: `MemberScoreAppealDetailView:42`, `IMVoiceViews:301`, `NativeChannelManagementPermissionsView:23`, `NativeFriendHomeView:72`,
-  `NativeFriendDirectoryView:321`, `CommunityTrustPlayerViews:241`, `RewardPledgeViews:1366`, `ParticipantFormView:555` (check each is a first load).
+- 20 page spinners left: next `MPReviewedPageScreen:1383/1427` (club workbench / enroll entry `case nil` — whole-screen loader; slow body,
+  extract a small view first), `ChannelRedeemSheet:63`, `BundlePayResultView:127` (processing = P10 status? check), `OwnMediaApprovedLinkCopyButton:93`,
+  `NativeChannelAttachmentPreviewEntry:29`, `PlayerGapViews:109`, `RoamExplorationExportView:344`, `RoamPosterScanView:31` (phase words, likely P10 → exempt in gate),
+  `PublishingModesViews:1240`, `ProfileEditView:791`, `ClubPayoutReceiverView:483`, `BundleRenewalIntentView:59`, `PlayerParityBViews:378`.
 - 12 manual paging (Swift `CYLoadMoreRow`), carried.
 - → mp-club: `App/ClubChannelMessagingView.swift:1347` 暂时无法加载频道 → 频道加载失败. → mp-publish: `projectEdit.loadFailed`, `templateOwnerConfig.failed`.
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`, `modInstalledText.text.picker`; → mp-journey

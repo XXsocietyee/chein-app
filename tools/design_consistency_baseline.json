@@ -357,9 +357,6 @@
     "App/MPReviewedPageScreen.swift": {
       "page spinner": 2
     },
-    "App/MemberScoreAppealDetailView.swift": {
-      "page spinner": 1
-    },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
     },
@@ -367,12 +364,6 @@
       "page spinner": 1
     },
     "App/NativeChannelManagementPermissionsView.swift": {
-      "page spinner": 1
-    },
-    "App/NativeFriendDirectoryView.swift": {
-      "page spinner": 1
-    },
-    "App/NativeFriendHomeView.swift": {
       "page spinner": 1
     },
     "App/OwnMediaApprovedLinkCopyButton.swift": {
@@ -396,9 +387,6 @@
     "App/PublishingModesViews.swift": {
       "page spinner": 1
     },
-    "App/RewardPledgeViews.swift": {
-      "page spinner": 1
-    },
     "App/RoamCreatedStampView.swift": {
       "manual paging": 1
     },
@@ -412,9 +400,6 @@
       "manual paging": 1
     },
     "App/RoamPosterScanView.swift": {
-      "page spinner": 1
-    },
-    "App/SquareBrowserView.swift": {
       "page spinner": 1
     },
     "App/SquareGovernanceViews.swift": {
