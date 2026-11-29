@@ -2528,6 +2528,23 @@
           }
         }
       }
+    },
+    "d7.channelProgress.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载进度…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading progress…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

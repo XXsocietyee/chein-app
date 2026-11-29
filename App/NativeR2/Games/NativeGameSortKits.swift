@@ -86,7 +86,7 @@ extension PlayKitScreen {
                 Text(feedback.key)
             } icon: {
                 Image(systemName: feedback.ok ? "checkmark.circle.fill" : "arrow.uturn.backward.circle")
-                    .foregroundStyle(feedback.ok ? Color.green : Color.orange)
+                    .foregroundStyle(feedback.ok ? CYColor.successText : CYColor.warningText)
             }
             .font(.subheadline)
             .accessibilityIdentifier("playkit.reasoning.feedback")
