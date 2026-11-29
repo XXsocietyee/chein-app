@@ -855,6 +855,21 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - `CYSkeleton` on this branch still draws the labelled spinner; once `mp/r3-k60-states` F1 lands it draws the redacted row/detail shapes at these call sites with no further change.
 - #14 (`NearbyMapDiscoveryView.swift:247`) uses `NearbyMapDiscovery`-table keys that `CYSkeleton` (default table) cannot take; next run: add the two keys to `Localizable` or leave the inline map-layer spinner with a reason.
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
+## Round 3 continue (75b) — k60-states `→ roam` loading rows (B half: #16–#18)
+
+- Twin run took #2, #10, #13 (above); this run's identical edits to those three files merged cleanly onto it. This run adds the B half:
+
+| k60 row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #16 Live roam → `App/RoamLiveTopicSheet.swift` topic half-screen | centred `ProgressView` | `CYSkeleton(variant: .detail, label: "roam.live.topic.loading")` top-aligned, id `roam.live.topic.loading` kept | A · live roam |
+| #17 Stamp album → `App/RoamStampViews.swift` + `App/NativeR2/FreeExplore/NativeStampAlbumView.swift` | `ProgressView` | first page → `CYSkeleton(variant: .card, …)`; the next-page line (`stampAlbum.loadingNext`) stays a `ProgressView` (pagination, not a page load) | A · stamp album |
+| #18 History + session → `App/RoamHistoryViews.swift` | `ProgressView` | list → `CYSkeleton(.row)`, session → `CYSkeleton(.detail)`; MP words unchanged | B |
+| #18 (dark) route thumb → `App/RoamRouteThumbView.swift` `RoamRouteThumbDot` | hollow start/end dot filled `Color.white`, bright on the dark map | fill the system `.background` shape style (white in light, unchanged look; dark in dark) | B |
+
+- MP sections / order unchanged, no new strings. #14 stays with the A half (note above).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
 ## Not done / next

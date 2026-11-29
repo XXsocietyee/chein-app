@@ -39,7 +39,7 @@ import SwiftUI
                     } else { RoamExperienceIssue(error: error, retry: load, failureTitle: "roam.history.loadFailed") }
                 }
                 // MP history-loading: 正在读取漫游记录… in words (P10), not a bare spinner.
-                else if !loaded { ProgressView { Text("roamSub.w208.history.loading") }.frame(maxWidth: .infinity) }
+                else if !loaded { CYSkeleton(variant: .row, label: "roamSub.w208.history.loading") }
                 else if records.isEmpty {
                     RoamHistoryRemoteStatusBanner()   // RHIST-2
                     if toolsReader != nil { RoamHistoryToolsRow(reader: toolsReader, privateTools: privateToolsReader, anniversaryRouteDestination: anniversaryRouteDestination, openTool: showHistoryTool) }
@@ -478,7 +478,7 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                         .accessibilityIdentifier("roam.experience.history.missing")
                 } else {
                     // MP scene-roam-session loading: 正在读取本次漫游 (not the map's loading line).
-                    ProgressView { Text("roam.session.loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "roam.session.loading")
                 }
             }.padding()
         }.background(CYColor.bgPage.ignoresSafeArea())
