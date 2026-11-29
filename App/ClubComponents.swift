@@ -25,9 +25,9 @@ extension EnvironmentValues {
 /// while the image loads or when there is none. One size and radius for every club list.
 struct ClubRowThumbnail: View {
     let url: URL?
+    var clubID: Int? = nil
     /// Club name for the monogram fallback (Contacts pattern); without it the brand mark stays.
     var name: String? = nil
-    var clubID: Int? = nil
     @Environment(\.clubRowFixtureArt) private var fixtureArt
 
     private var monogram: String? {
@@ -45,7 +45,9 @@ struct ClubRowThumbnail: View {
         ZStack {
             if let monogram {
                 tint.opacity(0.18)
+                // The tile is a fixed 48 pt object (decorative, hidden from VoiceOver): cap the letter so AX sizes do not clip it.
                 Text(verbatim: monogram).font(.title2.weight(.semibold)).foregroundStyle(tint)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             } else {
                 MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
             }

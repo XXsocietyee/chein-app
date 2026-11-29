@@ -19,7 +19,8 @@ class I03NotificationBlacklistCloseoutTests(unittest.TestCase):
         self.assertIn('.accessibilityIdentifier("notification.permission.entry")',source)
         for value in ['AppSession','makeFlow','coordinator','@EnvironmentObject','.task','onAppear','requestFromUserAction()','openSettingsFromUserAction()','refresh()']:self.assertNotIn(value,source)
     def testExistingUnavailableServiceDestinationCannotHideIndependentEntry(self):
-        self.contains('NativeChannelNotificationEntry',['if let model { NativeChannelNotificationGlobalView(model: model','else if attempted { ContentUnavailableView(NativeChannelNotificationCopy.text("entry.unavailable", locale: locale)','model = makeFlow(nil)'])
+        # mp-club pass 89 (k60-states #357 F11): unavailable state gained 返回 via RouteUnavailableState, same words.
+        self.contains('NativeChannelNotificationEntry',['if let model { NativeChannelNotificationGlobalView(model: model','else if attempted { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: NativeChannelNotificationCopy.text("entry.unavailable", locale: locale)))','model = makeFlow(nil)'])
         self.contains('SettingsView',['NativeNotificationPermissionEntry()'])
     def testNudgeReadOnlyAppearanceAndExplicitActionsRemainSeparate(self):
         # native r2: CYPillButton(...) became a system Button with the same action closure and title key.

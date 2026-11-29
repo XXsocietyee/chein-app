@@ -487,7 +487,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         .foregroundStyle(.secondary)
                 }
                 ForEach(detail.tickets) { ticket in
-                    ActivityTicketCard(ticket:ticket)
+                    ActivityTicketRow(ticket:ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
                 }
             } header: { E1IconHeader(systemImage: "ticket", title: CoreLoopCopy(locale: locale).t("票种", "Tickets")) }
             .id(E1ActivityAnchor.tickets.rawValue)
@@ -697,6 +697,13 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     static func meetingPointMapPoint(_ summary: ActivitySummary) -> HomeTodayMeetingPoint? {
         guard summary.hasValidCoordinates, let latitude = summary.latitude, let longitude = summary.longitude else { return nil }
         return HomeTodayMeetingPoint(latitude: latitude, longitude: longitude)
+    }
+    /// MP `onlyTicket` (scene-play-activity-detail/index.js:322): the one ticket still on sale and inside its window.
+    static func onlySelectableTicketID(_ tickets: [ActivityTicket]) -> Int? {
+        let selectable = tickets.filter { ticket in
+            !ticket.isSoldOut && TicketWindowRule.state(for: ticket) == .available
+        }
+        return selectable.count == 1 ? selectable[0].id : nil
     }
     private func directionsAction(_ detail: ActivityDetail) -> (() -> Void)? {
         guard detail.summary.hasValidCoordinates, let latitude = detail.summary.latitude, let longitude = detail.summary.longitude else { return nil }

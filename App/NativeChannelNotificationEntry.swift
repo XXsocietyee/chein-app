@@ -41,8 +41,8 @@ import SwiftUI
     var body: some View {
         Group {
             if let model { NativeChannelNotificationConversationView(model: model, permission: permission) }
-            else if attempted { ContentUnavailableView(NativeChannelNotificationCopy.text("entry.unavailable", locale: locale), systemImage: "bell.slash") }
-            else { ProgressView().accessibilityLabel(NativeChannelNotificationCopy.text("state.loading", locale: locale)) }
+            else if attempted { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: NativeChannelNotificationCopy.text("entry.unavailable", locale: locale))) }
+            else { CYSkeleton(variant: .row, labelText: Text(verbatim: NativeChannelNotificationCopy.text("state.loading", locale: locale))) }
         }.task { if !attempted { model = makeFlow(scope); attempted = true } }
     }
 }
@@ -56,8 +56,8 @@ import SwiftUI
     var body: some View {
         Group {
             if let model { NativeChannelNotificationGlobalView(model: model, permission: permission, makeConversation: { makeFlow($0) }) }
-            else if attempted { ContentUnavailableView(NativeChannelNotificationCopy.text("entry.unavailable", locale: locale), systemImage: "bell.slash") }
-            else { ProgressView().accessibilityLabel(NativeChannelNotificationCopy.text("state.loading", locale: locale)) }
+            else if attempted { RouteUnavailableState(identifier: "channel.notify.unavailable", title: Text(verbatim: NativeChannelNotificationCopy.text("entry.unavailable", locale: locale))) }
+            else { CYSkeleton(variant: .row, labelText: Text(verbatim: NativeChannelNotificationCopy.text("state.loading", locale: locale))) }
         }.task { if !attempted { model = makeFlow(nil); attempted = true } }
     }
 }
