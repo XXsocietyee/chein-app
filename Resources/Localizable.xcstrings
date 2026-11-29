@@ -13167,7 +13167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Acknowledge receipt"
+            "value": "Done"
           }
         },
         "zh-Hans": {
@@ -13183,7 +13183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request completed"
+            "value": "Answer accepted"
           }
         },
         "zh-Hans": {
@@ -13199,7 +13199,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is preserved. Receipt access for its original run is required."
+            "value": "Your answer is saved. We can’t check it for this round yet."
           }
         },
         "zh-Hans": {
@@ -13215,7 +13215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request was declined"
+            "value": "Answer not accepted"
           }
         },
         "zh-Hans": {
@@ -13231,7 +13231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original receipt"
+            "value": "Checking your last answer…"
           }
         },
         "zh-Hans": {
@@ -13247,7 +13247,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original receipt"
+            "value": "Check answer"
           }
         },
         "zh-Hans": {
@@ -13263,7 +13263,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original receipt acknowledged"
+            "value": "Answer checked"
           }
         },
         "zh-Hans": {
@@ -13279,7 +13279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Secure storage is unavailable. The original request will not be replaced."
+            "value": "Your answer can’t be checked on this device right now. It won’t be sent again."
           }
         },
         "zh-Hans": {
@@ -13295,7 +13295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original answer recovery"
+            "value": "Your last answer"
           }
         },
         "zh-Hans": {
@@ -13311,7 +13311,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request recovery is unavailable"
+            "value": "Answer check isn’t available right now"
           }
         },
         "zh-Hans": {
@@ -13327,7 +13327,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original outcome is still unknown. Check its receipt without resubmitting."
+            "value": "We couldn’t confirm your answer yet. Check again; it won’t be sent twice."
           }
         },
         "zh-Hans": {
@@ -15648,7 +15648,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check application status"
           }
         },
         "zh-Hans": {
@@ -16865,7 +16865,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action unavailable or evidence changed. Refresh and review again."
+            "value": "This isn’t available, or the post changed. Refresh and try again."
           }
         },
         "zh-Hans": {
@@ -17086,7 +17086,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create comment"
+            "value": "Post comment"
           }
         },
         "zh-Hans": {
@@ -17272,7 +17272,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the exact target before deleting."
+            "value": "Make sure this is the one you want to delete."
           }
         },
         "zh-Hans": {
@@ -17355,7 +17355,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joined club feed"
+            "value": "Your clubs’ posts"
           }
         },
         "zh-Hans": {
@@ -17576,7 +17576,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The previous submission is still unconfirmed"
+            "value": "We’re still confirming your last post"
           }
         },
         "zh-Hans": {
@@ -17745,7 +17745,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check submission result"
+            "value": "Check if it posted"
           }
         },
         "zh-Hans": {
@@ -17949,7 +17949,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This switches the current like state. Do not retry if the result is unknown."
+            "value": "This likes or unlikes the post. If we can’t confirm it, refresh before tapping again."
           }
         },
         "zh-Hans": {
@@ -17966,7 +17966,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unknown. This target is locked; do not retry."
+            "value": "We couldn’t confirm this. It won’t be sent again; refresh to check."
           }
         },
         "zh-Hans": {
@@ -31844,7 +31844,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Receipt confirms payout"
+            "value": "Refund paid out"
           }
         },
         "zh-Hans": {
@@ -32500,7 +32500,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation, cash payout and points return are separate outcomes. Eligibility and refunds follow the policy frozen at purchase."
+            "value": "Cancelling, the cash refund and points returned are tracked separately. Refunds follow the policy shown when you bought."
           }
         },
         "zh-Hans": {
