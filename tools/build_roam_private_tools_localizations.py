@@ -108,7 +108,7 @@ KEYS = {
     'roam.export.noRecords': ('No records in this range', '这个范围内没有记录'),
     'roam.export.rows %lld': ('%lld records', '%lld 条', '%lld record'),
     'roam.export.share': ('Share', '分享'),
-    'roam.export.save': ('Save to Files', '保存到手机'),
+    'roam.export.save': ('Save to Files', '保存到“文件”'),
     'roam.export.reading': ('Reading the next part…', '正在读取下一块…'),
     'roam.export.readNext': ('Read next part', '读取下一块'),
     'roam.export.startReading': ('Start reading', '开始读取'),
