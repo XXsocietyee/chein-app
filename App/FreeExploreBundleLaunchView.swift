@@ -64,7 +64,7 @@ import SwiftUI
             case .error(.stale):
                 CYEmptyState(systemImage: "clock.arrow.circlepath", LocalizedStringKey("stale"), tableName: table)
             case .loading:
-                CYLoadingState(messageIdentifier: "freeBundle.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
             case .empty:
                 CYEmptyState(systemImage: "tray", LocalizedStringKey("empty"), tableName: table)
                     .accessibilityIdentifier("freeBundle.empty")
@@ -91,7 +91,7 @@ import SwiftUI
                     }
                 } else {
                     // Nothing has arrived yet: not an empty shelf and not a price of 0.
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .detail, label: "freeExploreBundle.loading").listRowBackground(Color.clear).accessibilityIdentifier("freeBundle.loading")
                 }
             case .ready(let facts):
                 readyContent(facts)
