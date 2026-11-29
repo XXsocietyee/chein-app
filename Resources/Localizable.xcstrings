@@ -260040,13 +260040,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add story beat"
+            "value": "Add a moment · extend the timeline"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加剧情段落"
+            "value": "添加时间节点 · 延长时间线"
           }
         }
       }
@@ -260562,13 +260562,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Story tag"
+            "value": "Moment tag"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧情标签"
+            "value": "时刻标签"
           }
         }
       }
@@ -260578,13 +260578,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Story text"
+            "value": "Story passage"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "剧情内容"
+            "value": "剧情片段"
           }
         }
       }
@@ -271914,13 +271914,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add step"
+            "value": "Add a step"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加步骤"
+            "value": "添加一步"
           }
         }
       }
@@ -272022,7 +272022,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除第%lld步"
+            "value": "删除第 %lld 步"
           }
         }
       }
@@ -273060,13 +273060,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Images"
+            "value": "Images (up to 6)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片数量"
+            "value": "配图（最多 6 张）"
           }
         }
       }
@@ -372642,6 +372642,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 项"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.beatTag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment tag, e.g. “Right now”"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时刻标签，如「此刻」"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.beatText": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What happens at this moment? Write the passage players read here…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一刻发生了什么？写下玩家此时读到的片段…"
+          }
+        }
+      }
+    },
+    "templateStory.beatNumber %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Moment %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间节点 %lld"
+          }
+        }
+      }
+    },
+    "templateRules.stepPrompt %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What should players do in step %lld?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 步要玩家做什么"
           }
         }
       }
