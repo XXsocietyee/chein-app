@@ -891,7 +891,16 @@ On `origin/mp/r3-home` (continue 84) with `origin/ui/combined-r7` merged. Brief 
 
 On `origin/mp/r3-home` (continue 86) with `origin/ui/combined-r7` merged. Brief last updated 12:40 (Core-test note for k60 lanes; no mp-home item); sweep still build 8b103a0d8; k60-states `→ home` rows all closed.
 
+## Round 3 continue (88) — activity detail 评价 head vs MP `activity-review-head`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:105-117` 评价 (`activity-review-head` = score · N 条评价 with 写评价 trailing → comment list or 还没有评价) → `App/ActivityReviewsSection.swift`, `App/ActivityDetailView.swift` | Order: native drew the score/count rows, then the list or 还没有评价, and only then 写评价 in a separate section after the last review, so on a page with five reviews the write entry sat below them all. | **Fixed** — `ActivityReviewsSection` takes the write row (`writeEntry`) and the 首评积分 note (`footer`) from the host: score → count → 写评价 (id `activity.openReview`, same `canReview` gate) → 还没有评价 / list, and the note is the section footer (id `activity.detail.readOnly`). The city-event list keeps the no-argument init (no write row there). Section file still has no `Button` (contract). Level B (Crafted). |
+
+On `origin/mp/r3-home` (continue 87) with `origin/ui/combined-r7` merged (97 commits; other lanes' Club files and receipts resolved to combined). Brief last updated 12:40 (no new mp-home item); no new k60-states `→ home` rows.
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 88): `rep3-activity-detail` 评价 shows 写评价 under the count and above the reviews / 还没有评价, note as footer (en + zh-Hans, AX5); `ActivityFlowTests` still finds `activity.openReview` and `activity.detail.readOnly`.
 - Needs a simulator pass (continue 87): `rep3-activity-detail` 票种 with one ticket opens the lineup; with two tickets both closed, 查看阵容与截止时间 expands / 收起阵容 collapses; undated ticket shows 场次时间待定 (en + zh-Hans, AX5). (No UI test reads the deadline or lineup ids.)
 - **Owner asset (design review 11-29):** Home action-banner posters (`images_home_banner_friends/club/merchant`) are the MP Memoji art; App Store screenshots need licensed event photos. Drop three jpgs into those imagesets (same names) and nothing else changes. Memoji are Apple artwork, so replace them before screenshots either way.
 - Needs a simulator pass (continue 85): topic 评价 rows show name/date with trailing stars, the unrated review has no stars, AX5 stacks (en + zh-Hans); `TopicFlowTests.testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen`.
