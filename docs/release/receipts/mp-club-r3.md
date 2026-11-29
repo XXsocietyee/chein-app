@@ -711,6 +711,7 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 
 ## Pass 73: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; contract cleanup rows closed (passes 14/20); k60-states `→ club` rows 4, 25, 55-59 all closed (passes 69, 70, 72)
 Merged `origin/ui/combined-r7` (452279df3). Re-read `mp-club/sheet-en.jpg` and `sheet-zh-Hans.jpg`: badges, channel chat, channels, declined detail (重新申请 bottom bar; the locked 通过审核后可看成员名单 row stays, MP wxml:280-283 for every non-member of a 需审核 club, pass 19), Find clubs, enrollment roster, members, stamp album, member-side posts: no new visible issue. Level-B motion on Find clubs / owned / club tab already in place (`cyHeroSource` → `cyHeroDestination` zoom, `numericText` member count). No code change this pass.
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
