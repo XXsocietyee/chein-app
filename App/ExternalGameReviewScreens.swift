@@ -45,7 +45,7 @@ import QuestifyCore
             }
             if model.catalogFailed, model.catalog.isEmpty {
                 CYSectionFailure {
-                    Text(verbatim: W8Text.t("目录没有加载出来。", "The catalog did not load."))
+                    Text(verbatim: W8Text.t("目录没有加载出来。", "Couldn't load the games."))
                         .accessibilityIdentifier("externalGame.catalog.error")
                 } actions: {
                     Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }
@@ -242,7 +242,7 @@ import QuestifyCore
             }
             if model.submissionsFailed, model.submissions.isEmpty {
                 CYSectionFailure {
-                    Text(verbatim: W8Text.t("提交列表没有加载出来。", "Submissions did not load."))
+                    Text(verbatim: W8Text.t("提交列表没有加载出来。", "Couldn't load your submissions."))
                         .accessibilityIdentifier("externalGame.submissions.error")
                 } actions: {
                     Button { Task { await model.reload(session: session) } } label: { Text("action.retry") }

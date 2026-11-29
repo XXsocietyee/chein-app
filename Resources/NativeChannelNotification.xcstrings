@@ -246,13 +246,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取失败，请重试。"
+            "value": "设置加载失败，请重试。"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the settings. Try again."
+            "value": "Couldn't load settings. Try again."
           }
         }
       }
@@ -2092,7 +2092,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，请重试。"
+            "value": "设置加载失败，请重试。"
           }
         }
       }

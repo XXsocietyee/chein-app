@@ -75,12 +75,16 @@ import UIKit
                     } else if original.flow.state == .loading || original.flow.state == .idle {
                         CYSkeletonBlock(height: 200, cornerRadius: CYRadius.md).accessibilityLabel(Text("cy.state.loading")).accessibilityIdentifier("ownedCover.image.loading")
                     } else {
-                        Text(String(localized: LocalizedStringResource("ownedCover.imageUnavailable", defaultValue: "This image can't be shown right now. No other image will be used instead.", locale: locale)))
-                            .accessibilityIdentifier("ownedCover.image.unavailable")
-                        if original.flow.isCurrent {
-                            CYPillButton(verbatim: String(localized: LocalizedStringResource("ownedCover.retryImage", defaultValue: "Load the image again", locale: locale)), style: .secondary, systemImage: "arrow.clockwise") { Task { await model.load() } }
-                                .accessibilityIdentifier("ownedCover.image.retry")
-                        }
+                        ContentUnavailableView {
+                            Label(String(localized: LocalizedStringResource("ownedCover.imageUnavailable", defaultValue: "This image can't be shown right now.", locale: locale)), systemImage: "photo.badge.exclamationmark")
+                        } actions: { CYStateActions {
+                            if original.flow.isCurrent {
+                                Button(String(localized: LocalizedStringResource("ownedCover.retryImage", defaultValue: "Retry", locale: locale))) { Task { await model.load() } }
+                                    .buttonStyle(.bordered)
+                                    .accessibilityIdentifier("ownedCover.image.retry")
+                            }
+                        } }
+                        .accessibilityIdentifier("ownedCover.image.unavailable")
                     }
                     Text(verbatim: original.flow.asset.assetID).textSelection(.enabled).accessibilityIdentifier("ownedCover.image.asset")
                     Text(verbatim: original.flow.asset.sourceVersion).textSelection(.enabled).accessibilityIdentifier("ownedCover.image.version")
