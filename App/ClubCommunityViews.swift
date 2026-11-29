@@ -429,21 +429,7 @@ struct ClubCommunityFeedView: View {
                 // mp-club r3 (MP detail wxml:97-158): pinned notice, then the 发帖 pill, then the posts or the empty state —
                 // the pill stays above the empty state too (M-33).
                 if canCompose { composerRow }
-                if clubID == nil, snapshot.posts.isEmpty {
-                    // Cross-club feed (发现 · 帖文): mini-program cy-empty shows one title, 还没有帖文.
-                    ContentUnavailableView(LocalizedStringKey(ClubTabPresentation.feedEmptyKeys(clubCount: snapshot.clubCount).title),
-                                           systemImage: "text.bubble")
-                        .accessibilityIdentifier("clubTab.feed.emptyHint").listRowBackground(Color.clear)
-                } else if snapshot.clubCount == 0 {
-                    ContentUnavailableView("club.community.joinFirst", systemImage: "person.3").listRowBackground(Color.clear)
-                } else if snapshot.posts.isEmpty {
-                    // CLB-detail-15 (parity r2): MP 暂无帖文, with 入会后可发布 for viewers who cannot post yet.
-                    ContentUnavailableView {
-                        Label("club.community.empty", systemImage: "text.bubble")
-                    } description: {
-                        if clubID != nil && !canCompose { Text("club.community.emptyJoinHint") }
-                    }.listRowBackground(Color.clear)
-                }
+                communityEmptyState(snapshot)
                 ForEach(snapshot.feedItems) { item in
                     Section {
                         UGCBlockedFilterContainer(memberID: item.post.authorMemberID, authorName: item.post.nickname) {
@@ -457,7 +443,7 @@ struct ClubCommunityFeedView: View {
                 if clubID == nil ? model.canLoadMoreFeed : model.canLoadMorePosts {
                     ProgressView { Text("club.community.loading") }
                         .frame(maxWidth: .infinity)
-                        .onAppear.listRowBackground(Color.clear) {
+                        .listRowBackground(Color.clear).onAppear {
                             Task {
                                 if let clubID { await model.loadMorePosts(clubID: clubID) }
                                 else { await model.loadMoreFeed() }
@@ -595,6 +581,25 @@ struct ClubCommunityFeedView: View {
         .foregroundStyle(.primary)
         .accessibilityLabel(unread ? Text("club.community.noticeUnreadA11y \(summary)") : Text("club.community.noticeA11y \(summary)"))
         .accessibilityIdentifier("club.community.pinnedNotice")
+    }
+    /// Empty states for the community feed, split out of `body` so the type-checker stays fast.
+    @ViewBuilder private func communityEmptyState(_ snapshot: ClubCommunitySnapshot) -> some View {
+        if clubID == nil, snapshot.posts.isEmpty {
+            // Cross-club feed (发现 · 帖文): mini-program cy-empty shows one title, 还没有帖文.
+            let title = LocalizedStringKey(ClubTabPresentation.feedEmptyKeys(clubCount: snapshot.clubCount).title)
+            ContentUnavailableView(title, systemImage: "text.bubble")
+                .accessibilityIdentifier("clubTab.feed.emptyHint").listRowBackground(Color.clear)
+        } else if snapshot.clubCount == 0 {
+            ContentUnavailableView("club.community.joinFirst", systemImage: "person.3").listRowBackground(Color.clear)
+        } else if snapshot.posts.isEmpty {
+            // CLB-detail-15 (parity r2): MP 暂无帖文, with 入会后可发布 for viewers who cannot post yet.
+            let showsJoinHint = clubID != nil && !canCompose
+            ContentUnavailableView {
+                Label("club.community.empty", systemImage: "text.bubble")
+            } description: {
+                if showsJoinHint { Text("club.community.emptyJoinHint") }
+            }.listRowBackground(Color.clear)
+        }
     }
     /// MP detail wxml:100-113 `post-composer-collapsed`: one tappable row (prompt + photo glyph) opening the full composer
     /// sheet, in place of a toolbar button. Same gate and disabled rules as before (CLB-detail-16).
