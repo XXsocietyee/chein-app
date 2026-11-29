@@ -68,11 +68,11 @@ import SwiftUI
                             // message detail page as before.
                             HStack(alignment: .bottom, spacing: 8) {
                                 if !isOwn {
-                                    Image(systemName: "person.crop.circle.fill")
+                                    MPAsset.AvatarDefault.dProfile
                                         .resizable()
-                                        .scaledToFit()
-                                        .foregroundStyle(.secondary)
+                                        .scaledToFill()
                                         .frame(width: avatarSize, height: avatarSize)
+                                        .clipShape(Circle())
                                         .accessibilityHidden(true)
                                 }
                                 ChatMessageBubble(isOwn: isOwn) {
