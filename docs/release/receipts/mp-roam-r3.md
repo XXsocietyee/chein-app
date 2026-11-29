@@ -971,6 +971,19 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (85) — image placeholders: spinner → skeleton base
+
+- Base `origin/mp/r3-roam` (76ab594fa), `ui/combined-r7` already merged. Brief unchanged for mp-roam since 04:50; sweep still 8b103a0d8. Every `subpackageRoam` / `pages/roam` page has a row; k60 `→ roam` rows all closed (#52/#92/#93 by B, `f1b289b01`). Re-scan: no dead buttons, no fixture copy, no raw font sizes in the roam files.
+
+| MP page → native | MP | Native before | Fix | Level |
+|---|---|---|---|---|
+| 集邮册 stamp detail `scene-roam-stamp-album` → `App/RoamStampViews.swift` `RoamStampImage` | `cy-skeleton` / image fade-in (no spinner) | `ProgressView()` while the stamp picture loads | `CYColor.skeletonBase` fill in the same frame (P42: no spinners for content) | A · stamp album |
+| citystamp step note `sgnote__shot` → `App/RoamSubpageParityViews.swift` `photoSquare` | shot square | spinner in a 64 pt square | `CYColor.skeletonBase` square, same clip shape | B |
+| 点位卡 photo `roam-place-card` → `App/NativeR2/MapHome/RoamMapHomePlaceCard.swift` | cover image | spinner in the 16:9 cover row | `CYColor.skeletonBase` fill keeps the 16:9 cover shape while loading | A · map home |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- Inline progress kept on purpose: search-in-progress in `RoamMapHomeSheet.swift:530`, favourite / check-in working state in `RoamPOIActions.swift` (button state, not a page load).
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

@@ -650,7 +650,7 @@ struct RoamPOIMissingView: View {
     @ViewBuilder private var photoSquare: some View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let raw = draft?.pictureURL, let url = URL(string: raw), url.scheme == "https" {
-            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.skeletonBase }
                 .frame(width: 64, height: 64).clipShape(shape)
                 .accessibilityHidden(true)
         } else {
