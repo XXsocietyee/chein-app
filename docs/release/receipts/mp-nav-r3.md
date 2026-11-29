@@ -647,3 +647,9 @@ Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kep
 Fetched; merged `origin/ui/combined-r7` 438272234 into `origin/mp/r3-nav` 25cac0aae (clean). Brief re-read through the 11-29 00:30 sweep: no coordinator finding for mp-nav (00:30 rows are mp-club / mp-states; 23:40 rows are mp-journey / a11y-dt). Contract cleanup `/api/compliance/usage-records` and the `readCursor` field-audit row stay closed. New sweep build beb1e5567 (00:14Z) read: `mp-nav/sheet-en.jpg`, `sheet-zh-Hans.jpg`. Inbox (inline 消息 / Messages, 收件箱 / 发件箱 segmented, unread badge, 官方 chip, mute mark), `ia-tabs` large 首页 / Home with skeleton cards, login (zh phone → Apple; en Apple → phone; one mark; footnote links), onboarding (Chein / 城瘾 fog disc) and welcome (route snippet, three value rows, 创建账号 / 先逛一逛) are unchanged and clean in both languages. No `cursor-k60-a*` receipt on any branch; `cursor-k50-p01…p03` carry no mp-nav row. B receipt (9d26dcf38): B half empty, no new rows.
 
 Open rows in file order: only (1) "漫游护照与工具" hub sheet (A half, kept by owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~00:4x UTC (hourly, A lane) — merged combined-r7 7261f0bc4
+
+Rebased onto the half-hourly run above (f5cad14da) and merged the newer `origin/ui/combined-r7` 7261f0bc4 (clean). Gates passed: a11y lint 0 new, contract ratchet 46 / baseline 46 / new 0, design consistency PASS. Sweep beb1e5567 mp-nav sheets re-read: unchanged and clean. No new coordinator finding, no new `cursor-k60-a*` / `k50-p*` mp-nav row, and the B receipt is unchanged.
+
+Open rows: only (1) "漫游护照与工具" hub sheet (A half, owner Q9, coordinator). **Half done.** Run stopped.
