@@ -10,7 +10,7 @@ import SwiftUI
             if model.isCurrent, session.currentRuntimeDependencyContext == model.captured {
                 content
             } else {
-                CYEmptyState(systemImage: "person.crop.circle.badge.xmark", "当前地图不可用")
+                RouteUnavailableState(identifier: "city.orderedMap.unavailable", title: Text("当前地图不可用"))
             }
         }
         .navigationTitle("城市地图更新").navigationBarTitleDisplayMode(.inline)
@@ -35,7 +35,7 @@ import SwiftUI
             CityOrderedMapContent(snapshot: snapshot, selected: model.selectedPoint, select: { model.selectPoint($0) },
                                   refresh: { Task { await model.open() } }, canRefresh: scenePhase == .active)
         } else if model.phase == .loading {
-            ProgressView("正在读取地图")
+            CYSkeleton(variant: .detail, label: "正在读取地图")
         } else {
             CYStateLayout(
                 kind: .failure,
