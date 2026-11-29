@@ -42,6 +42,10 @@ INFOPLIST_KEY_QuestifyCityGameRegion = $(QUESTIFY_CITY_GAME_REGION)
 // to after payment (`<scheme>://safepay/...`). Empty keeps Alipay off: the Pay with row lists WeChat Pay only.
 // The Alipay SDK binary is a second, separate opt-in: define QUESTIFY_ALIPAY_SDK_APPROVED (value 1) in GCC_PREPROCESSOR_DEFINITIONS, Local only.
 QUESTIFY_ALIPAY_APP_SCHEME =
+// mp-nav r3 (27): the CFBundleURLTypes entry Alipay jumps back on. While the owner value is empty the URL type carries a
+// placeholder no Alipay return uses (an empty scheme is not a valid URL type), and QuestifyAlipayAppScheme stays empty,
+// so Alipay stays off. Must not be `chein` (that scheme is the app's own deep links, read before the Alipay return).
+QUESTIFY_ALIPAY_RETURN_URL_SCHEME = $(QUESTIFY_ALIPAY_APP_SCHEME:default=chein-alipay-unset)
 // P0-5 / P1-1 owner values (WeChat AppID, Universal Link, link domain): Config/OwnerValues.xcconfig,
 // docs/release/owner-values.md. Public identifiers only; the WeChat AppSecret stays on the backend.
 #include "OwnerValues.xcconfig"
