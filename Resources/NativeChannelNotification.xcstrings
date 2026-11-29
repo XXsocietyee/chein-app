@@ -1900,7 +1900,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载通知设置"
+            "value": "通知设置加载失败"
           }
         }
       }

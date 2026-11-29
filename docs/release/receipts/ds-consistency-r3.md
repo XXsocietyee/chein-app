@@ -3467,3 +3467,33 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 95 (2026-11-29): named-thing failure words "无法加载X" → "X加载失败"
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Took run 94 Not done row 1: short named-thing failure labels used
+无法加载X while the house pattern (run 94) and most labels read **X加载失败** ↔ **Couldn't load X**. Copy only; MP sections / order / identifiers unchanged.
+
+| Key (catalog) | Before → now |
+|---|---|
+| `d7.channelAudit.loadFailed` (Localizable) | 无法加载日志 → **日志加载失败** |
+| `d7.channelRoles.loadFailed` (Localizable) | 无法加载身份组 → **身份组加载失败** |
+| `d7.chatInfo.membersFailed` (Localizable) | 无法加载成员。 → **成员加载失败。** |
+| `objects.failed` (Localizable + `ObjectCardLocalizations.fragment.json` + `tools/build_object_cards_catalog.py`) | 无法加载物件卡 → **物件卡加载失败** |
+| `ownerDraft.error` (Localizable) | 无法加载草稿，请检查网络后重试。 → **草稿加载失败，请检查网络后重试。** |
+| `squareReport.failed` (Localizable + `SquareReportLocalizations.fragment.json`) | Unable to load reporting information. Try again. / 无法读取举报信息，请重试。 → **Couldn't load report details. Try again. / 举报信息加载失败，请重试。** |
+| `d7.channelManage.channelLoadFailed` / `.loadFailed` / `.permissionsLoadFailed` (NativeChannelManagement) | 无法加载此频道 / 频道 / 权限 → **该频道加载失败 / 频道加载失败 / 权限加载失败** |
+| `d7.channelNotify.entry.unavailable` (NativeChannelNotification) | 无法加载通知设置 → **通知设置加载失败** |
+| `p31.unavailable` (NativeChannelProgress) | 无法加载当前设置，未做任何更改。 → **当前设置加载失败，未做任何更改。** |
+| `friendMeta.loadFailure` (NativeFriendMetadata) | Could not load current settings… / 无法读取当前设置，请刷新重试。 → **Couldn't load current settings… / 当前设置加载失败，请刷新重试。** |
+
+Kept: "无法读取X" where the thing is a local file / record / permission / size being *read* (qmod import, media, storage, location
+status, system notification permission, webhook response) — a read, not a page load; long safety sentences ("…not cleared", "no purchase was started").
+Tests only reference these keys as accessibility identifiers (no value pins).
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → mp-club: inline `copy("暂时无法加载频道", "Couldn't load channels")` at `App/ClubChannelMessagingView.swift:1347` → 频道加载失败 (same as `d7.channelManage.loadFailed`; area screen, not edited here).
+- Long "could not be loaded/read" sentences in project editing (`projectEdit.loadFailed`, `templateOwnerConfig.failed`) could open with Couldn't load ↔ …加载失败 too (publish lane copy).
+- Specific "Loading X…" labels mix 正在加载X / 正在读取X (run 93 row).
+- Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
+  → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
