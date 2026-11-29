@@ -1011,9 +1011,21 @@ else the value) so each call site stays one expression; visible text unchanged, 
 | growth leaderboard podium (成长榜 前三) | `GrowthLeaderboardView.swift` (`column` value → `podiumSpokenValue`) | ✓ (order unchanged) | Combined value read "dash，dash points" for a nameless entry; now the visible fallback name ("Explorer"), "Unknown" for a missing score, and a plain ", " instead of the Chinese comma in English. Level B | Done |
 | skipped in this scan | `CityGamePanel.swift` (already `CYFractionSpeech`), `BundleExitSwapView.swift` (name + date concatenation), `CityMonopolyTerritorySection.swift`, `DesignSystem/*` (K26) | — | Left; exit-swap goes to Not done | Not done |
 
+### Run 66 (11-29)
+Merged `origin/ui/combined-r7`. Sweep index unchanged, so the `a11y-badges-ax5` re-read still waits.
+Not done item: `BundleExitSwapView` target label, then `?? "—"` values passed through local helpers.
+
+| MP page | Native file | MP sections | Optimization | Status |
+|---|---|---|---|---|
+| `subpackageMember/free-explore` swap targets | `BundleExitSwapView.swift` (target button) | ✓ (order unchanged) | Merchant name · valid-until line built once; a missing name is spoken "Unknown" instead of "dash" (`spoken(_:locale:)`). Level B | Done |
+| roam passport history (足迹护照 统计 / 记录) | `RoamPassportHistoryView.swift` (`metric`, record distance) | ✓ (mp-roam owns order) | Missing trip distance / days / shops spoken "Unknown". Level C | Done |
+| playkit walk (步数) stat tiles | `PlayKitDecisionProgressViews.swift` (`walkTile`) | ✓ (mp-journey owns order) | Missing goal / CO2 tile value spoken "Unknown". Level C | Done |
+| skipped | `MemberAreaPopupSurfaces` swap confirm message (formatted catalog string with "—"), `RoamPassportPrivateToolsViews` capsule dates (catalog interpolation), `ClubRosterCardKit` "— / —" | — | Need a spoken form in the catalog string or helper; next run | Not done |
+
 ## Not done (next run starts here)
 - Re-read `a11y-badges-ax5` (run 60b: glyph drops at AX sizes so "Unlocked" no longer hyphenates) on the first sweep that contains run 60b.
 - Next pages in the area without a row (Roam map panel is coordinator-settled, do not edit `CYMapChrome` / `RoamBrowserView`; shared `App/DesignSystem` Dynamic Type is Cursor K26): Read `cursor-k60-a*.md` `lane-layout` rows once they exist. Deferred-merchant: `CouponManagementView`, `ClubOpsCustomerViews`. Runs 61–62 finished the run 59/61 scan list (run 62: `ProjectEditRichStoryForms`, `ClubOpsGovernanceSections`; `UnifiedTicketExecutionMatrixSectionView` internal). Run 62 also did `WorkshopCommerceView`, `PlayKitScreen` header, `CityMonopolyTerritorySection` result. Run 63 did `OfficialPrivateViews`, `CityAcquisitionView`, `PlayRecoveryViews`, `ClubManagedProjectsSection`, `VideoBountyView`, `PlayAdvancedView`, `E1ActivityDetailParts`, `ClubCheckinRailView`. Run 63 also did `MapPublicStoryNodeDetailView`, `CityFairnessView`, `RegistrationAlipayPayRows`, `NativeChannelCheckinView`, `CityBoardScreens` ledger. The run 62 dash/slash list is finished; run 65 did the `Text(verbatim: x ?? "—")` scan (18 files; PublishingModes reverted). Next run: `BundleExitSwapView.swift:94` target label still concatenates "—" into spoken text; then scan `?? "—"` passed through helpers (`CYFactRow` value args are K26); `CityMonopolyTerritorySection` lines 269/393/412 still show "—" fallbacks in `CYFactRow` (shared row, K26).
+- Run 66 leftovers: `ClubRosterCardKit.swift:33` registered/capacity "— / —" (spoken "of" + Unknown), `RoamPassportPrivateToolsViews.swift:326/530-539` capsule dates in catalog interpolation, swap-confirm message, `NearbyTeamMapViews` radius/distance fallbacks.
 - `OrientScoreView` `.unknown` state shows "—" as the empty-state detail (`CYEmptyState detailVerbatim:`); VoiceOver reads "dash". Needs a spoken-label option in `CYStates` (K26 owns `App/DesignSystem`) — noted, not edited.
 
 
