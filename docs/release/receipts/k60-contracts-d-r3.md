@@ -38,8 +38,36 @@ Lane `k60-contracts-d`, branch `mp/r3-k60-contracts-d` (from `origin/ui/combined
 
 No Core model change was needed in this slice: every field the fixtures carry was already decoded.
 
+## Slice 2 (11-29): reward-pledge fulfilment + lifecycle, noncash reads, topic cover selection, 21 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/reward-pledge/fulfilment/preview` | POST JSON `awardId` | `K60RewardPledgeContractTests.testFulfilmentPreviewIsJSONPostWithAwardIDOnly` | request shape only |
+| `/api/reward-pledge/fulfilment/redeem` | POST JSON `awardId, confirm` | `K60RewardPledgeContractTests.testFulfilmentRedeemIsJSONPostWithAwardIDAndExplicitConfirm` | request shape only |
+| `/api/reward-pledge/fulfilment/awards` | GET (no query) | `K60RewardPledgeContractTests.testFulfilmentStoreAwardsIsBareGetAndDecodesAwardRows` | pinned (request shape + `RewardPledgeAwardRow.decodeList`) |
+| `/api/reward-pledge/fulfilment/resolve` | POST JSON `code` (trimmed) | `K60RewardPledgeContractTests.testFulfilmentResolveIsJSONPostWithTrimmedCodeOnly` | request shape only |
+| `/api/reward-pledge/ops/{op}/{key}` | GET, op in draft/submit/confirm/hold/withdraw/expire/return | `K60RewardPledgeContractTests.testOpsReceiptIsBareGetWithOpAndKeyInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/submit` | POST, no body | `K60RewardPledgeContractTests.testPledgeSubmitIsBarePostWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/confirm` | POST, no body | `K60RewardPledgeContractTests.testPledgeConfirmIsBarePostWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}` | GET (no query) | `K60RewardPledgeContractTests.testPledgeReadIsBareGetWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/freeze` | POST JSON `ruleVersion` | `K60RewardPledgeContractTests.testPledgeFreezeIsJSONPostWithRuleVersionOnly` | request shape only |
+| `/api/reward-pledge/{pledgeId}/stats` | GET (no query) | `K60RewardPledgeContractTests.testPledgeStatsIsBareGetWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/versions/{versionId}/hold` | POST, no body | `K60RewardPledgeContractTests.testVersionHoldIsBarePostWithVersionIDInPath` | request shape only |
+| `/api/reward-pledge/versions/{versionId}/withdraw` | POST, no body | `K60RewardPledgeContractTests.testVersionWithdrawIsBarePostWithVersionIDInPath` | request shape only |
+| `/api/reward-pledge/awards/{awardId}/return-to-pool` | POST, no body | `K60RewardPledgeContractTests.testAwardReturnToPoolIsBarePostWithAwardIDInPath` | request shape only |
+| `/api/reward-pledge/review/{versionId}` | GET (no query) | `K60RewardPledgeContractTests.testReviewVersionIsBareGetWithVersionIDInPath` | request shape only |
+| `/api/rewards/noncash/cases/{caseId}` | GET (no query) | `K60RewardPledgeContractTests.testNoncashCaseReadIsBareGetWithCaseIDInPath` | request shape only |
+| `/api/rewards/noncash` | GET (no query) | `K60RewardPledgeContractTests.testNoncashListIsBareGetAndDecodesAwardRows` | pinned (request shape + `RewardPledgeAwardRow.decodeList`) |
+| `/api/rewards/noncash/{awardId}` | GET (no query; `/` refused) | `K60RewardPledgeContractTests.testNoncashDetailIsBareGetWithAwardIDInPath` | request shape only |
+| `/api/rewards/noncash/versions/{versionId}` | GET `branch=THEME, subjectId` | `K60RewardPledgeContractTests.testNoncashOfferIsGetWithBranchAndSubjectQuery` | request shape only |
+| `/api/rewards/noncash/subjects/{subjectId}` | GET (no query) | `K60RewardPledgeContractTests.testNoncashSubjectCatalogIsBareGetWithSubjectIDInPath` | request shape only |
+| `/api/topic/cover/selection` | POST JSON `topicId, expectedConfigVersion, expectedSelectionVersion, expectedContentSlotId, requestId, assetId, sourceVersion, contentHash` | `K60TopicCoverContractTests.testSelectionIsJSONPostWithCASFieldsAndDecodesReceipt` | pinned (author-only approval seam) |
+| `/api/topic/cover/selection/status` | POST JSON, same 8 fields | `K60TopicCoverContractTests.testSelectionStatusIsJSONPostWithSameCASFieldsAndDecodesReceipt` | pinned (author-only approval seam) |
+
+No Core model change: `RewardPledgeAwardRow` already decodes every award field (including numeric `historyId`), and the cover receipt decoder is exact-key. `api/reward-pledge/drafts` is left for the next run (needs a `CouponDefinition` fixture).
+
 ## Not done yet (next runs)
 
-- **Have a Core sender, existing tests but no literal pin:** `api/topic/cover/selection`, `api/topic/cover/selection/status` (`OwnedTopicCoverClient`), `api/workshop/owned/package`, `api/workshop/v2/purchased/installed-text/detail`, `api/workshop/purchased/professional-operations/{submit,status,cancel,history}`, `api/workshop/purchased/professional-targets/{list,detail}`, `api/play/city-orientation/answer`, `api/video-bounty/accrual` (offline queue catalog), `api/reward-pledge/fulfilment/{preview,redeem,awards,resolve}`, `api/reward-pledge/ops/{op}/{key}`.
+- **Have a Core sender, existing tests but no literal pin:** `api/reward-pledge/drafts`, `api/workshop/owned/package`, `api/workshop/v2/purchased/installed-text/detail`, `api/workshop/purchased/professional-operations/{submit,status,cancel,history}`, `api/workshop/purchased/professional-targets/{list,detail}`, `api/play/city-orientation/answer`, `api/video-bounty/accrual` (offline queue catalog).
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}`, `api/workshop/owned/{list,detail}`, `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}`, `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~420 p–z literals (play, topic, roam, team, template, registration, platform-pass, video-bounty, verify, pay, wallet, withdrawal…). They are re-checked domain by domain after the untested list is empty.
