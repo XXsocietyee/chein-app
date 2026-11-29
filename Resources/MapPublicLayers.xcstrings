@@ -160,7 +160,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In Review"
+            "value" : "Under review"
           }
         },
         "zh-Hans" : {

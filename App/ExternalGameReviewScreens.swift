@@ -147,7 +147,7 @@ import QuestifyCore
 
     static func reviewStatusText(_ raw: String?) -> String {
         switch EditorReviewStatus(raw: raw) {
-        case .pending: return W8Text.t("审核中", "In review")
+        case .pending: return W8Text.t("审核中", "Under review")
         case .rejected: return W8Text.t("未通过", "Not approved")
         case .approved: return W8Text.t("已通过", "Approved")
         case .draft: return W8Text.t("草稿", "Draft")
