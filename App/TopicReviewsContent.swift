@@ -69,6 +69,8 @@ struct TopicReviewsContent: View {
 private struct TopicReviewCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.ugcSafetySubjectID) private var safetySubjectID
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .footnote) private var starSize: CGFloat = 12
     let review: TopicReview
     let index: Int
 
@@ -76,34 +78,41 @@ private struct TopicReviewCard: View {
         .topic(id: max(1, safetySubjectID ?? 1))
     }
 
+    private var headLayout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+    }
+
     var body: some View {
+        // mp-home r3 (MP topic/index.wxml `item`): item-top = name over time, stars trailing; then item-desc.
         VStack(alignment: .leading, spacing: 10) {
-            Group {
-                if let name = review.authorName { Text(verbatim: name) }
-                else { Text("topic.reviews.authorUnknown") }
-            }
-            .font(.headline)
-            .accessibilityIdentifier("topic.reviews.author.\(index)")
-            if let date = review.createTime {
-                Text(verbatim: LocaleDisplay.civil(date, locale: locale))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-            LabeledContent("topic.reviews.rating") {
-                if let rating = review.rating { Text(verbatim: "\(rating) / 5").accessibilityLabel(Text("a11y.value.ofTotal \(Int(rating)) \(Int(5))")) }
-                else {
-                    Text("topic.reviews.ratingUnknown")
-                        .accessibilityIdentifier("topic.reviews.ratingUnknown.\(index)")
+            headLayout {
+                VStack(alignment: .leading, spacing: 2) {
+                    Group {
+                        if let name = review.authorName { Text(verbatim: name) }
+                        else { Text("topic.reviews.authorUnknown") }
+                    }
+                    .font(.headline)
+                    .accessibilityIdentifier("topic.reviews.author.\(index)")
+                    if let date = review.createTime {
+                        Text(verbatim: LocaleDisplay.civil(date, locale: locale))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                // MP `cy-icon wx:for="{{ item.rating }}"`: one filled star per point; no rating draws no stars.
+                if let rating = review.rating, rating > 0 {
+                    stars(rating)
                 }
             }
-            .font(.subheadline).foregroundStyle(.secondary)
-            .accessibilityIdentifier("topic.reviews.rating.\(index)")
-            Group {
-                if let contents = review.contents { Text(verbatim: contents) }
-                else { Text("topic.reviews.textUnavailable").foregroundStyle(.secondary) }
+            // MP item-desc is empty when there is no text; no placeholder sentence as data.
+            if let contents = review.contents {
+                Text(verbatim: contents)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("topic.reviews.text.\(index)")
             }
-            .textSelection(.enabled)
-            .accessibilityIdentifier("topic.reviews.text.\(index)")
             UGCReviewSafetyFooter(
                 target: reviewReportTarget,
                 subjectTitle: review.contents,
@@ -111,5 +120,17 @@ private struct TopicReviewCard: View {
             )
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func stars(_ rating: Int) -> some View {
+        HStack(spacing: 2) {
+            ForEach(0..<min(5, rating), id: \.self) { _ in
+                MPAsset.FeatureIcon.iconStarFilled.resizable().scaledToFit().frame(width: starSize, height: starSize)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("topic.reviews.rating"))
+        .accessibilityValue(Text("a11y.value.ofTotal \(rating) \(5)"))
+        .accessibilityIdentifier("topic.reviews.rating.\(index)")
     }
 }

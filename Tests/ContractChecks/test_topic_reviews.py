@@ -63,9 +63,9 @@ class TopicReviewChecks(unittest.TestCase):
     def test_unknown_rating_uses_exact_unique_native_combined_label(self):
         ui = self.read('Tests/AppUITests/TopicFlowTests.swift')
         method = ui.split('func testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen()')[1].split('func testKnownEmptyTopicReviews')[0]
-        self.assertIn('revealReview("topic.reviews.rating.1")', method)
-        self.assertIn('matching(identifier: "topic.reviews.rating.1").count, 1', method)
-        self.assertIn('XCTAssertEqual(unavailableRating.label, "Rating, Rating unavailable"', method)
+        # mp-home r3: MP draws one star per rating point and none without a rating, so the unknown row is gone.
+        self.assertIn('revealReview("topic.reviews.rating.0").label, "Rating"', method)
+        self.assertIn('matching(identifier: "topic.reviews.rating.1").count, 0', method)
         self.assertNotIn('revealReview("topic.reviews.ratingUnknown.1")', method)
         self.assertEqual(method.count('"Total reviews, 12"'), 2)
         for value in ['"Total reviews, 3"', '"Average rating, 4.2 / 5"', '"A different route review."', 'XCTAssertFalse(app.staticTexts["A useful route review."].exists)']:

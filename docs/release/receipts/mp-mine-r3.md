@@ -1199,3 +1199,11 @@ Merged `origin/ui/combined-r7` (`be7df0d03`) and `origin/mp/r3-mine-b` (`fe280cd
 Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:27`; the new `if … { } else { }` sits inside the existing `Section` body; `Phase.loading` exists (`Core/PrivateHomeCoordinator.swift:6`). No closures added; no `//` before a closing brace.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 10 done; #331 / #332 are the B half; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 87 (11-29, hourly run): no new input, A half done
+
+Merged `origin/ui/combined-r7` (`ae47db24e`, already contains `mp/r3-mine` `b44c93f95`). Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `6cb75ec46` (batch 10): the A half (#306, #319) is done in continue 86; #331 / #332 are the B half (`mp/r3-mine-b`, tip `fe280cd5e`, not done there yet, so not marked here). Batch 11 is not posted yet. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
+
+## Continue 88 (11-29, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `33a3d52d6`); merged `origin/ui/combined-r7` (`e1e314682`: Core build fix + `docs/release/design-review-1129.md`). Brief tip now `b9bd8f468` (12:40 section is for k60-* lanes only): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. The 11-29 hero-screen design review (TestFlight 15) rates **Me "Award-level"** with no open issues. `k60-states-r3.md` tip still `6cb75ec46` (batch 10): A half (#306, #319) done in continue 86; #331 / #332 are the B half (`mp/r3-mine-b`, tip `fe280cd5e`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**

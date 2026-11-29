@@ -13,10 +13,28 @@ struct ClubName: View {
 /// while the image loads or when there is none. One size and radius for every club list.
 struct ClubRowThumbnail: View {
     let url: URL?
+    /// Club name for the monogram fallback (Contacts pattern); without it the brand mark stays.
+    var name: String? = nil
+
+    private var monogram: String? {
+        guard let first = name?.trimmingCharacters(in: .whitespacesAndNewlines).first else { return nil }
+        return String(first).uppercased()
+    }
+    /// Stable per-club tint from the name, so one club keeps its colour across screens.
+    private var tint: Color {
+        let palette: [Color] = [.blue, .teal, .green, .orange, .pink, .mint, .cyan, .brown]
+        let sum = (name ?? "").unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0x7fffffff }
+        return palette[sum % palette.count]
+    }
 
     var body: some View {
         ZStack {
-            MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            if let monogram {
+                tint.opacity(0.18)
+                Text(verbatim: monogram).font(.title2.weight(.semibold)).foregroundStyle(tint)
+            } else {
+                MPAsset.BrandLogo.dLogo.resizable().scaledToFill()
+            }
             if let url {
                 PlayerFeedRemoteImage(url: url, maxPixel: 168, placeholder: { Color.clear }, failure: { Color.clear })
             }

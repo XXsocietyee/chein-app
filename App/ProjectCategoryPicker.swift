@@ -155,7 +155,7 @@ extension EnvironmentValues {
             List {
                 if current {
                     switch controller.state {
-                    case .idle, .loading: ProgressView { Text("projectCategoryPicker.loading", tableName: "ProjectCategoryPicker") }
+                    case .idle, .loading: CYSkeleton(variant: .row, labelText: Text("projectCategoryPicker.loading", tableName: "ProjectCategoryPicker")).listRowBackground(Color.clear)
                     case .empty:
                         // MP components/cy/category-sheet/index.wxml:14 cy-empty 暂无分类 (no sub).
                         ContentUnavailableView {
