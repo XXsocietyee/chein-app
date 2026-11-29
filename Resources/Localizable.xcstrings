@@ -204863,13 +204863,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Complete payment in the mini-program"
+            "value": "Payment isn’t available in the app right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在小程序完成支付"
+            "value": "App 内暂不支持支付"
           }
         }
       }
