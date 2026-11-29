@@ -43,6 +43,41 @@ Slice notes:
 - `pages/club/join-requests` in `docs/mp-pages/` calls `/api/club/join-request/approve|reject`, not `/api/join-request/*`. `ChannelAdmissionGovernanceClient` returns the raw `data` dictionary, so no decoder can drop a field the MP page shows. The tests pin the keys the admission validator reads (`id`, `status`, `join_state`, `invite_id`, `request_id`).
 - No Core model change in this slice.
 
+## Slice 2 (11-29, run 2): map, growth, official signup, object cards, member score, recap, order center, medal wall, blacklist list, channel read-through: 24 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/map/geocode` | POST form `address, region` | `K60MapContractTests.testGeocodeIsPostFormWithAddressAndRegionAndDecodesCoordinate` | pinned |
+| `/api/map/place-search` | POST form `keyword, longitude, latitude` | `K60MapContractTests.testPlaceSearchIsPostFormWithKeywordAndCentreAndDecodesPlaces` | pinned |
+| `/api/map/weather` | GET `lat, lng` (cell centre, never the exact position) | `K60MapContractTests.testWeatherIsGetWithCellCentreLatLngAndDecodesKindAndIntensity` | pinned |
+| `/api/map/nearby` | POST multipart `longitude, latitude, radius, limit` | `K60MapContractTests.testNearbyAndReverseGeocodeArePostFormAndDecodeNodesAndCity` | pinned |
+| `/api/map/reverse-geocode` | POST multipart `longitude, latitude` | `K60MapContractTests.testNearbyAndReverseGeocodeArePostFormAndDecodeNodesAndCity`, `testReverseGeocodeRateLimitDecodesReasonAndManualInput` | pinned |
+| `/api/map/public-layers` | POST JSON (caller body passed through; `aggregatedQueryEnabled: true` not sent) | `K60MapContractTests.testPublicLayersIsPostJSONWithCallerBodyAndReturnsDataObject`, `testPublicLayersRefusesAggregatedQueryWithoutSending` | pinned |
+| `/api/growth/center` | POST JSON `{}` | `K60GrowthContractTests.testCenterIsPostWithEmptyJSONBodyAndDecodesGrowthPointsBadgesMissions` | pinned |
+| `/api/growth/leaderboard` | POST multipart `metric, period, limit` | `K60GrowthContractTests.testLeaderboardIsPostFormWithMetricPeriodLimitAndDecodesListAndMe`, `testLeaderboardWithAnotherMetricThanAskedIsRejected` | pinned |
+| `/api/growth/leaderboard/anonymous` | POST urlencoded `limit, metric, period` | `K60GrowthContractTests.testAnonymousLeaderboardIsPostURLEncodedAndDecodesAnonymousRows` | pinned (contract `.anonymous`; route stays `.missing` in the capability map) |
+| `/api/native/blacklist/list` | GET `cursor` | `K60NativeBlacklistContractTests.testListIsGetWithCursorAndDecodesItemsAndWriteFlag` | pinned |
+| `/api/native/channels/read-through` | POST multipart `conversation_id, read_to` | `K60NativeChannelReadContractTests.testReadThroughIsPostFormWithConversationAndReadToAndDecodesReceipt` (+ mismatch, switch off) | pinned (read-receipt switch) |
+| `/api/official/active-for-roam` | GET (no query) | `K60PlayerGapContractTests.testActiveForRoamIsGetWithoutQueryAndDecodesFirstTitleCountCover`, `testActiveForRoamWithOneEventCarriesItsID` | pinned |
+| `/api/official/signup-command` | POST JSON `targetId, action, requestId` | `K60PlayerGapContractTests.testSignupCommandIsPostJSONWithTargetActionRequestIDAndDecodesApplied` | pinned (free signup, no payment) |
+| `/api/official/signup-command/query` | POST JSON `requestId` | `K60PlayerGapContractTests.testSignupQueryIsPostJSONWithOnlyRequestIDAndDecodesSafetyRejection`, `testSignupReceiptForAnotherRequestIsNotAResult` | pinned |
+| `/api/official/signup-command/cancel` | POST JSON `targetId, action, requestId` | `K60PlayerGapContractTests.testSignupCancelIsPostJSONWithFrozenCommandAndDecodesCancelled` | pinned |
+| `/api/media/asset/attribution` | GET `reference` | `K60PlayerGapContractTests.testMediaAssetAttributionIsGetWithReferenceAndDecodesCreditLine` | pinned |
+| `/api/object-card/rename` | POST urlencoded `id, title` | `K60PlayerGapContractTests.testObjectCardRenameIsPostFormWithIDAndTitleAndDecodesSavedTitle`, `testObjectCardRenameRefusalKeepsServerSentence` | pinned |
+| `/api/object-card/list` | POST urlencoded `pageNum, pageSize=40, category` | `K60ObjectCardContractTests.testListIsPostFormWithPageCategoryAndDecodesCards`, `testListWithheldTotalIsNotAnEmptyAlbum` | pinned |
+| `/api/member/reputation` | GET (no query) | `K60MemberScoreContractTests.testReputationIsGetWithoutQueryAndDecodesStatus` | pinned |
+| `/api/orient/scoring/mine` | GET `pageNum, pageSize=50` (+`status`) | `K60MemberScoreContractTests.testScoringMineIsGetWithPageNumPageSizeStatusAndDecodesRows`, `testScoringMineAllFilterSendsNoStatus` | pinned |
+| `/api/orient/scoring/session/{id}` | GET (no query) | `K60MemberScoreContractTests.testScoringSessionIsGetByIDAndDecodesOwnRecordAndExactTotal` | pinned |
+| `/api/monthly-recap` | GET `month, kind, limit` (+`beforeId`) | `K60MonthlyRecapContractTests.testMonthlyRecapIsGetWithMonthKindLimitAndDecodesCountsAndItems`, `testMonthlyRecapContinuationSendsBeforeIDAndDecodesNextCursor`, `testFutureMonthIsNotSent` | pinned |
+| `/api/order-center/detail` | POST urlencoded `outTradeNo` | `K60OrderCenterContractTests.testDetailIsPostFormWithOutTradeNoAndDecodesSummary` (+ malformed amount, disabled/bad link) | pinned (read only; status is the server's `statusText`) |
+| `/api/medal/wall` | POST JSON `{}` | `K60MedalWallContractTests.testMedalWallIsPostWithEmptyJSONAndDecodesMedalRows`, `testMedalWallDenialKeepsIdentitiesAndMarksPartial` | pinned |
+| `/api/npc/chat/delete` | — | — | no Core caller (audit constant only; nothing to drive) |
+
+Slice notes:
+- The a–f lane (`k60-contracts`) pinned 24 `api/im/*` paths in its slice 2 (`K60IMContractTests`), which are in this lane's g–o range. To avoid a collision, this run took no `api/im/*` path; the remaining `api/im/*` paths stay here and are not re-pinned where `k60-contracts-r3.md` already lists them.
+- MP fields checked: growth center (`growthcenter/index`, badges `iconUrl`/`name`), leaderboard, badge wall (`获得时间` = `getTime`), monthly recap (`title`, `dateText`, weekly bars), appeal-mine (`topicId`, `sessionId`, `title`). Every field these pages show is decoded, so no Core model change in this slice.
+- `/api/npc/chat/delete` has no Core caller (only the audit constant `NPCChatAndSceneAISafetyAudit.remoteChatDeleteRoute`), so there is no request to drive (row above).
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a literal test: the rest of `api/im/*` (chain, channel check-in, file/voice/video receipt/policy/upload, message context/mutations/recall/request/search/pins, moderation ban/kick, notify-log, unread-summary, device/attempts), `api/game/session`, `api/host-tip/intent`, `api/invoice`, `api/live-activity/token`, `api/location-share/personal*`, `api/login/wechat/app`, `api/marketing/*`, `api/mod-*`, `api/official/*`, `api/onboarding/get`, `api/orient/*`. After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/game/session/*` (8), `api/host-tip/*` (money: request shape only), `api/invoice/*`, `api/join-request/submit`, `api/location-share/personal*`, `api/login*`/`api/logout`, `api/marketing/*` (money: request shape only), `api/mod-*`, the rest of `api/official/*` (broadcast, command, events, v2), `api/onboarding/submit`, the rest of `api/orient/*` (safety, scoring appeal/dispute/receipt/sync/settle/leaderboard, task, team), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, poll, file/voice/video message). After those: the templated (`{}` / interpolated) `api/guilds/*`, `api/im/*`, `api/media/asset/*`, `api/official/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
