@@ -2260,6 +2260,23 @@
           }
         }
       }
+    },
+    "loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载频道…"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading channels…"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
