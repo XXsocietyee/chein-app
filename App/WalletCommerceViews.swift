@@ -173,7 +173,7 @@ enum WalletPayoutCapability {
             if visibility.income {
                 Section {
                     if earnings.loading {
-                        ProgressView("wallet.earnings.loadingWords").frame(maxWidth: .infinity).accessibilityIdentifier("wallet.earnings.loading")
+                        CYSkeleton(variant: .merchantMetric, label: "wallet.earnings.loadingWords").accessibilityIdentifier("wallet.earnings.loading")
                     } else if let value = earnings.value, reader.isConfigured,
                               earnings.loadedScope == reader.scope, reader.scope != nil {
                         // PC-D-5-3: MP label 账户收益 (the currency symbol is drawn beside the number).
@@ -296,7 +296,7 @@ enum WalletPayoutCapability {
                     }.accessibilityIdentifier("wallet.month.rows")
                 }
             } else if monthModel.pager.isLoading {
-                ProgressView("wallet.monthIncome.loading").frame(maxWidth: .infinity)  // P10
+                CYSkeleton(variant: .row, label: "wallet.monthIncome.loading")  // P42
             } else if monthModel.pager.failed {
                 // MP earnings-overview eo-none: 没加载出来，点这里重试 (retryMonth).
                 Button("wallet.monthIncome.retry") { monthModel.reset(); Task { await loadMonth() } }
@@ -410,7 +410,7 @@ enum WalletPayoutCapability {
     var body: some View {
         List {
             Section("wallet.fundStages") {
-                if funds.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("wallet.assets.loading") }
+                if funds.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.assets.loading") }
                 else if let value = funds.value, funds.loadedScope == reader.scope {
                     if !value.amountsKnown {
                         Text("wallet.amountsUnknown").accessibilityIdentifier("wallet.assets.unknown")
@@ -591,8 +591,9 @@ extension EnvironmentValues {
                                 deniedKey: income ? "wallet.income.denied" : nil) { Task { await model.load(reader, kind: kind) } }
             }
             if model.pager.isLoading {
-                // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中).
-                if points && !model.pager.hasLoadedPage { CYSkeleton(variant: .row) }
+                // MP points-history first load: `cy-skeleton type="list"` — one labelled loader (加载中). k60 #29: every
+                // ledger's first page loads as row skeletons; the spinner stays only for the next page (P10 inline busy).
+                if !model.pager.hasLoadedPage { CYSkeleton(variant: .row, label: "wallet.loading") }
                 else { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             }
             else if hasLocalMore && model.pager.hasLoadedPage && reader.isConfigured && reader.scope != nil {
@@ -965,7 +966,7 @@ enum WalletIncomeSegment: Hashable {
             Picker("wallet.sort", selection: $sort) {
                 ForEach(0..<5) { value in Text(LocalizedStringKey("wallet.sort." + String(value))).tag(value) }
             }.onChange(of: sort) { _, _ in scheduleLoad() }
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .card, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "gift").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1039,7 +1040,7 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletProduct>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .detail, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let item = model.value, model.loadedScope == reader.scope {
                 Text(verbatim: item.productName ?? appLocalized("wallet.product", locale: locale)).font(.title3.bold())
                 LabeledContent("wallet.price", value: format.points(item.price))
@@ -1070,7 +1071,7 @@ enum WalletIncomeSegment: Hashable {
     @State private var selected = Set<Int>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.empty", systemImage: "cart").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1105,7 +1106,7 @@ enum WalletIncomeSegment: Hashable {
     @StateObject private var model = WalletScreen<WalletCheckoutPreview>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .formSection, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let preview = model.value, model.loadedScope == reader.scope {
                 LabeledContent("wallet.productAmount", value: format.points(preview.productAmount))
                 LabeledContent("wallet.deliveryFee", value: format.points(preview.deliveryFee))
@@ -1137,7 +1138,7 @@ enum WalletIncomeSegment: Hashable {
     var body: some View {
         List {
             Label("bank.withdrawal.historyNotice", systemImage: "info.circle")
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear) }
             else if let page = model.value, model.loadedScope == reader.scope {
                 if page.rows.isEmpty { ContentUnavailableView("wallet.withdrawals.emptyTitle", systemImage: "tray").accessibilityIdentifier("wallet.withdrawals.empty").listRowBackground(Color.clear) }
                 ForEach(page.rows) { item in
@@ -1205,7 +1206,7 @@ enum WalletMaskedAccountSpeech {
     @StateObject private var model = WalletScreen<[WalletPointsTask]>()
     var body: some View {
         List {
-            if model.loading { ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("wallet.tasks.loading").listRowBackground(Color.clear) }
+            if model.loading { CYSkeleton(variant: .row, label: "wallet.loading").accessibilityIdentifier("wallet.tasks.loading").listRowBackground(Color.clear) }
             else if let rows = model.value, model.loadedScope == reader.scope {
                 // OWN-D-01.a: earn rules, then eventType 14 as 「积分消耗」 (`mp:subpackageMember/components/cy/profile/index.wxml:658-686`).
                 let rules = WalletPointsRules(rows)
@@ -1400,7 +1401,7 @@ extension EnvironmentValues {
     var body: some View {
         Group {
             switch phase {
-            case .loading: ProgressView { Text("wallet.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            case .loading: CYSkeleton(variant: .formSection, label: "wallet.loading").padding(.horizontal).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             case .allowed: WithdrawalSupportContactView()
             case .denied:
                 ContentUnavailableView("wallet.withdraw.noPermission", systemImage: "lock")

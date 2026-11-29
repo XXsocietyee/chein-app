@@ -151,8 +151,7 @@ import SwiftUI
     private var choiceScreen: some View {
         List {
             if flow.loading && flow.choices.isEmpty && flow.failure == nil {
-                ProgressView { Text("club.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "club.loading").listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
                 Section {

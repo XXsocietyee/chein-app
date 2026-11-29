@@ -87,8 +87,7 @@ import SwiftUI
             ClubOperationsWorkspaceView(target: .create, identity: session.clubIdentity, access: operations.access,
                                         coordinator: operations.coordinator, hostApplication: session.clubManagementContext.governance)
         } else {
-            ContentUnavailableView("mp.route.unavailable", systemImage: "tray")
-                .accessibilityIdentifier("mp.route.unavailable")
+            RouteUnavailableState()
         }
     }
 }

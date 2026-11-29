@@ -325,6 +325,37 @@ private final class K60IMRecorder: HTTPTransport {
         XCTAssertNil(page.nextCursor)
     }
 
+    /// Slice 3: the club default notification level (club settings page) rides the same notification service.
+    func testClubNotifyLevelReadIsGetWithClubIDAndDecodesConfiguredDefault() async throws {
+        let wire = K60IMNotificationWire()
+        wire.reply = envelope(#"{"club_id":"5","level":0,"version":3,"configured":true,"updated_at":"2026-11-29T10:00:00.000Z"}"#)
+        let scope = try NativeChannelNotificationScope(type: 2, value: "5")
+        let value = try await notificationService(wire).clubDefault(scope: scope)
+        let request = try XCTUnwrap(wire.requests.first)
+        XCTAssertEqual(wire.requests.count, 1)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/club/settings/notify-level")
+        XCTAssertEqual(queryNames(request), ["clubId"])
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(value.clubID, "5")
+        XCTAssertEqual(value.level, .all)
+        XCTAssertEqual(value.version, 3)
+        XCTAssertTrue(value.configured)
+        XCTAssertEqual(value.updatedAt, "2026-11-29T10:00:00.000Z")
+    }
+
+    func testClubNotifyLevelReadRefusesNonClubScopeBeforeTransport() async throws {
+        let wire = K60IMNotificationWire()
+        let scope = try NativeChannelNotificationScope(type: 1, value: "5")
+        do {
+            _ = try await notificationService(wire).clubDefault(scope: scope)
+            XCTFail("a channel scope must not read the club default")
+        } catch {
+            XCTAssertEqual(error as? NativeChannelNotificationError, .invalidInput)
+        }
+        XCTAssertTrue(wire.requests.isEmpty)
+    }
+
     // MARK: IM media upload receipts and policy
 
     private let videoPolicy = IMVideoPolicy(source: "original-im-video-policy-v1", maximumSourceBytes: 52_428_800,
