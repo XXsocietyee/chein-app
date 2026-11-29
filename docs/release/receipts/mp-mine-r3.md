@@ -882,3 +882,17 @@ Merged `origin/ui/combined-r7` (30 files, clean). Brief unchanged for mp-mine: t
 Half split at run start: 1 `CharacterCardReadbackView` byte pin (still in `docs/issue5-hunks/C02-ios-pbx.rnhunk.md`) · 2 `pass-unlock` rest (`App/MPParityKit.swift:12` `purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched; design consistency PASS. **Half done**; run stops per the 15:45 split rule.
+
+## Continue 61 (11-29, hourly run)
+
+Merged `origin/ui/combined-r7` (75 files, clean). Brief: the 00:30 sweep rows are mp-club / mp-states only, so there are no new mp-mine coordinator rows after 20:40 and no [mp-mine] Contract cleanup row. K50 receipts p01–p03 have no mp-mine `lane-layout` rows, and no `cursor-k60-a*` receipts exist. B lane run 11: nothing new to mark. Every `pages/member/*` / `subpackageMember/*` MP page already has a row in this receipt or the B receipt.
+
+Half split at run start: rows 1 `CharacterCardReadbackView` byte pin and 2 `pass-unlock` rest are in the A half, row 3 P2-5c is in the B half. Rows 1 and 2 are still blocked, so this run re-scanned the new sweep (build beb1e5567, `docs/sweeps/latest/mp-mine/sheet-en.jpg`, `sheet-zh-Hans.jpg`):
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember/components/cy/profile` 成就 passport overview (票夹 / 账户收益 / 消息 → 印章 → 徽章) | `App/PassportView.swift` `PassportOverviewContent.actions` | ✓ (order unchanged) | C | **Fixed.** In `zh-Hans-ia-passport.jpg` / `en-ia-passport.jpg`, the hairline under the action capsules started ~75 pt in, under the first capsule's label, with nothing above it on the left. The row now uses `.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }`, so the hairline starts at the row edge like the 印章 / 徽章 one below it. |
+| checked, no change: zh 余额流水 / 订单查询 dates read `2026-11-06 18:20` while en reads `Nov 6, 2026 at 6:20 PM` | `Core/LocaleDisplay.swift` `civil` | — | — | By design: Chinese keeps the MP `yyyy-MM-dd HH:mm` shape (Core rule, not lane code). |
+| checked, no change: 个人主页 成就 lists 2 勋章 (杭州城市勋章, 城市漫步者) while Me / 我的徽章 show 3 徽章 | `App/ProfileSelfMedalsFixture.swift` | — | — | Different MP data (medal list vs badge-wall identities). `ProfileSelfMedalsFlowTests` pins the medal names. |
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. A half rows 1–2 are still blocked.
