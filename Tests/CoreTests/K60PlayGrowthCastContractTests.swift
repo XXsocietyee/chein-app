@@ -34,7 +34,7 @@ import FoundationNetworking
 
     private func cast(_ t: GrowthCastRecorder) throws -> CastService {
         CastService(configuration: try APIConfiguration(baseURL: growthCastBase), transport: t,
-                    enabled: [.castProfile, .castBranch])
+                    enabled: [.castProfile, .castBranch, .castVoice])
     }
 
     // MARK: growth center play reads
@@ -113,5 +113,31 @@ import FoundationNetworking
         XCTAssertEqual(body["blockKey"] as? String, "b-ferry")
         XCTAssertEqual(body["optionIndex"] as? Int, 2)
         XCTAssertEqual(picked, 1)
+    }
+
+    // MARK: api/topic/cast/voice
+
+    func testCastVoiceIsGetWithTopicChapterBlockAndRunAndDecodesHTTPSURL() async throws {
+        let t = GrowthCastRecorder()
+        t.reply = growthCastEnvelope(#"{"url":"https://cdn.play.test/voice/b-ferry-901.mp3","durationMs":4200}"#)
+        let url = try await cast(t).castVoice(topicID: 4012, chapterID: 3, blockKey: " b-ferry ", runID: 901, token: "test-token")
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/topic/cast/voice")
+        XCTAssertNil(request.httpBody)
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(Set(items.map(\.name)), ["topicId", "chapterId", "blockKey", "runId"])
+        XCTAssertEqual(items.first(where: { $0.name == "blockKey" })?.value, "b-ferry")
+        XCTAssertEqual(url, "https://cdn.play.test/voice/b-ferry-901.mp3")
+    }
+
+    func testCastVoiceWithoutRunSendsNoRunIDAndPlainHTTPIsNoVoice() async throws {
+        let t = GrowthCastRecorder()
+        t.reply = growthCastEnvelope(#"{"url":"http://cdn.play.test/voice/b-ferry.mp3"}"#)
+        let url = try await cast(t).castVoice(topicID: 4012, chapterID: 3, blockKey: "b-ferry", token: "test-token")
+        let request = try XCTUnwrap(t.requests.first)
+        let items = URLComponents(url: try XCTUnwrap(request.url), resolvingAgainstBaseURL: false)?.queryItems ?? []
+        XCTAssertEqual(Set(items.map(\.name)), ["topicId", "chapterId", "blockKey"])
+        XCTAssertNil(url)
     }
 }

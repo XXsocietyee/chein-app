@@ -11,9 +11,10 @@ import SwiftUI
     /// Manual toggle only (no suggestion until the backend exposes a waiver-status read).
     @State private var useWaiver = false
     @QuestifyReduceMotion private var reduceMotion
+    @Environment(\.locale) private var locale
 
     private func phrase(_ key: String) -> String {
-        String(localized: String.LocalizationValue(stringLiteral: key), table: "BundleCommerce")
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "BundleCommerce", locale: locale))
     }
 
     var body: some View {

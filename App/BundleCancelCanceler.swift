@@ -47,17 +47,17 @@ import Foundation
                 switch code {
                 case "BUNDLE_CANCEL_QUOTE_CHANGED":
                     quoteChangedPending = true
-                    return .rejected(message: W8Text.t("取消条件已变化，请重新确认", "The cancellation terms changed. Please review them again."))
+                    return .rejected(message: Self.phrase("bundle.cancel.quoteChanged"))
                 case "BUNDLE_WAIVER_USED":
-                    return .rejected(message: W8Text.t("本月豁免次数已用完", "This month's waiver has already been used."))
+                    return .rejected(message: Self.phrase("bundle.cancel.waiverUsed"))
                 case "LOGIN_REQUIRED":
-                    return .rejected(message: W8Text.t("请先登录后再取消", "Please sign in before cancelling."))
+                    return .rejected(message: Self.phrase("bundle.cancel.signInFirst"))
                 default: return .rejected(message: "")
                 }
             default: return .unconfirmed
             }
         } catch let error as APIError where error == .unauthorized {
-            return .rejected(message: W8Text.t("登录已过期，请重新登录", "Your session expired. Please sign in again."))
+            return .rejected(message: Self.phrase("bundle.cancel.sessionExpired"))
         } catch {
             return .unconfirmed
         }
@@ -89,20 +89,27 @@ import Foundation
         return id
     }
 
+    /// Player copy from the `BundleCommerce` catalog (`bundle.cancel.*`), same table as `BundleCancelView`.
+    /// Follows the in-app language choice (like `W8Text` did), not only the system language.
+    private static var locale: Locale { AppLanguageRuntime.active?.locale ?? .current }
+    private static func phrase(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "BundleCommerce", locale: locale))
+    }
+
     /// Wording only; every figure shown comes from the server (quote outcome, policy hours).
     private func message(for quote: BundleCancelQuote) -> String {
         switch quote.outcome {
         case "CANCELLED":
             if let hours = policy()?.freeCancelHours {
-                return W8Text.t("可免费取消（开始 \(hours) 小时前均可免费取消）", "Free cancellation up to \(hours) hours before the start.")
+                return String(localized: LocalizedStringResource("bundle.cancel.freeHours \(hours)", table: "BundleCommerce", locale: Self.locale))
             }
-            return W8Text.t("可免费取消", "Free cancellation.")
+            return Self.phrase("bundle.cancel.free")
         case "LATE_CANCELLED":
-            return W8Text.t("已过免费取消时间，本次将按迟到取消处理，不免费", "Past the free-cancel window. This counts as a late cancellation, not a free one.")
+            return Self.phrase("bundle.cancel.late")
         case "WAIVED":
-            return W8Text.t("将使用本月的豁免次数取消", "This will use this month's waiver.")
+            return Self.phrase("bundle.cancel.waived")
         default:
-            return W8Text.t("暂时无法确认取消方式，请稍后再试", "We couldn't confirm how this cancellation is handled. Try again later.")
+            return Self.phrase("bundle.cancel.outcomeUnknown")
         }
     }
 }

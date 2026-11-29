@@ -72,7 +72,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original reservation result is not yet known. A new reservation is locked until it is recovered."
+            "value": "We're still confirming your reservation. You can book again once it's confirmed."
           }
         },
         "zh-Hans": {
@@ -122,7 +122,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No bundle items returned."
+            "value": "No pass items yet."
           }
         },
         "zh-Hans": {
@@ -251,7 +251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This record has no bundle ledger. It remains read-only."
+            "value": "This booking has no pass items. You can view it, but not change it."
           }
         },
         "zh-Hans": {
@@ -283,7 +283,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original result verified against the current order."
+            "value": "Your reservation is confirmed."
           }
         },
         "zh-Hans": {
@@ -332,7 +332,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel review"
+            "value": "Cancel"
           }
         },
         "zh-Hans": {
@@ -364,7 +364,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sale status hasn't arrived yet. It isn't shown as off sale."
+            "value": "Sale status isn't available yet."
           }
         },
         "zh-Hans": {
