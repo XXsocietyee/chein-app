@@ -562,6 +562,14 @@ Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at st
 |---|---|---|---|
 | 已购玩法包 (`WorkshopPurchasedLibraryView`, from 我的 · 创作 section `account.workshopPurchased`) — code read, fixtures `cur2-ws-purchased-*` (level C; no MP page, MP global cy-error / cy-empty pattern) | global cy-error 加载失败 · 重试; cy-empty with a short player reason | failed = a bare text row plus a plain button; session-changed = a bare text row with no way on; the unavailable / empty / payments-closed copy was developer text (需要独立的已购记录读取批准和已审查服务…, 暂无可读取的已购许可记录, 本次不请求已购接口) | failed → `ContentUnavailableView` 暂时无法读取已购记录 with `.bordered` 重试 (id `workshopPurchased.retry`); session changed → `ContentUnavailableView` 账号已切换，请返回后重新打开 (system back leaves); catalog copy in player words: 已购玩法包暂未开放 · 这项功能还在准备中，稍后再来看看 / 还没有已购的玩法包 / 已购记录暂时无法刷新，请稍后再来看看 (en alongside) |
 
+## Run 11-29 ~09:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: `CYEmptyState` / `ContentUnavailableView` failure and sign-in states with no action or the wrong state's copy (OrientScore, NearbyTeam, self orders, object cards, NPC data, character card: already MP with the MP action). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 旅程报告 · 节点照片 pager (`JourneyNodePhotoPages` in `App/JourneyReportViews.swift`, from a node photo in the report) — code read, no sweep fixture (level B) | `subpackageJourney/pages/report/index.js:91-95` `wx.previewImage` (system viewer: a photo that cannot load shows as broken, never as "no photos") | a photo whose download failed showed the empty state 还没有照片 / "No photos yet" on a page opened from that photo (wrong state) | failure state 这张照片没能打开 / "This photo couldn’t load" (`mp.report.photos.failed`, en + zh-Hans) with the warning glyph and `kind: .failure`; swipe to the other photos or 关闭 to leave, as in the system viewer |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
