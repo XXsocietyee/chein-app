@@ -152,6 +152,19 @@ final class AppUniversalLinkRouterTests: XCTestCase {
                        .entry(.content(NativeContentTarget(kind: .topic, id: 21)!)))
     }
 
+    func testWeChatAndCampaignTrackingItemsDoNotBreakAShareLink() {
+        XCTAssertEqual(route("https://www.chengyinhub.com/app/topic/7?from=singlemessage&isappinstalled=0"),
+                       .entry(.content(NativeContentTarget(kind: .topic, id: 7)!)))
+        XCTAssertEqual(route("https://www.chengyinhub.com/pages/topic/index/index?id=21&from=timeline&isappinstalled=0"),
+                       .entry(.content(NativeContentTarget(kind: .topic, id: 21)!)))
+        XCTAssertEqual(route("https://www.chengyinhub.com/app/pages/activity/detail/index?id=4&utm_source=poster&from=groupmessage"),
+                       .entry(.content(NativeContentTarget(kind: .activity, id: 4)!)))
+        XCTAssertEqual(route("https://www.chengyinhub.com/app/club/3/join?isappinstalled=0"), .deepLink(.clubJoin(id: 3)))
+        let kept = AppUniversalLinkRouter.withoutShareTracking(URL(string: "https://www.chengyinhub.com/pages/publish/temp/index?from=fabu")!)
+        XCTAssertEqual(kept.absoluteString, "https://www.chengyinhub.com/pages/publish/temp/index?from=fabu")
+        XCTAssertNil(route("https://www.chengyinhub.com/app/topic/7?from=elsewhere"))
+    }
+
     func testRejectsForeignHostsCallbacksAndMalformedIDs() {
         XCTAssertNil(route("https://evil.example.com/app/activity/12"))
         XCTAssertNil(route("http://www.chengyinhub.com/app/activity/12"))
