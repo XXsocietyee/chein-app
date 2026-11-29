@@ -420,6 +420,15 @@ Merged `origin/ui/combined-r7` (same `App/ParticipationParityViews.swift` field-
 | 渠道兑换 sheet signed out (`ChannelRedeemSheet`, from 我的 · 账户 渠道兑换; fixture `cur5-channel`) — code read (level C) | MP `subpackageMember/market/passes` 兑换码 is only offered with a session (`loadRedeem` → `login.hasSession`), sign-in through `ensureLoginFor` | `ContentUnavailableView` 登录后继续 with a person glyph and no action: a dead end inside a sheet | lock glyph (as the other signed-out states) + `.borderedProminent` 登录 (`mp.common.signIn`, id `channelRedeem.signIn`) that closes the sheet and then opens the root sign-in sheet (`signInFromSheet`, same as `ParticipantFormView`); hidden when root sign-in is unavailable |
 | 漫游 · 瓦片记忆 + 漫游恢复 signed out (`RoamTileMemoryContent` in `App/RoamExperienceHubView.swift`, `RoamRecoveryView`, from 漫游 · 体验) — code read, no sweep fixture (level B / C) | MP global cy-access-gate login / cy-empty no-permission · 登录 (same as row 404's roam reads) | a bare 请先登录 text row under disabled 读取 / 检查 buttons: a dead end | the shared `RoamExperienceIssue(error: APIError.unauthorized)`: `ContentUnavailableView` 请先登录 with `.borderedProminent` 登录 (`RootSignIn.signedOutAction`, sign-in sheet over the page; nil host → no button), same as `RoamStampViews` |
 
+## Run 11-29 ~03:40 (A lane, sweep d70797fe2)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after 00:55; latest sweep still d70797fe2, mp-states sheets unchanged; no `k60-states` branch or receipt yet; B receipt half done, no overlap). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 广场 · 新建帖文 composer signed out (`SquareCloudComposerView`, sheet from 广场 toolbar and own profile) — code read, no sweep fixture (level B) | MP `pages/square/components/cy/post-compose/index.js:576` publish runs `app.ensureLoginFor('post', …)` → global sign-in | `ContentUnavailableView` 登录后才能发帖 with the invented line 这一页不会替你发出去 and no button: a dead end inside a sheet | lock glyph + 登录后，你的帖文会发布到广场。 (Once you sign in, your post goes to the square.) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `square.cloud.signIn`): closes the sheet, then opens the root sign-in sheet (`signInFromSheet`, as `TicketPassSheet`); hidden when root sign-in is unavailable |
+| 广场 toolbar 发帖 for a guest (`SquareBrowserView`, id `social.compose`) — code read (level B) | same `ensureLoginFor('post')`: tapping 发帖 as a guest opens sign-in | button disabled for guests (no way to learn why or sign in) | enabled when root sign-in is available; a guest's tap opens the root sign-in sheet (`compose(signedIn:)`), a member's tap opens the workspace / composer as before |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
