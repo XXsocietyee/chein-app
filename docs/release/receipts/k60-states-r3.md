@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–12)
+## Shared fixes (batches 1–13)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -45,6 +45,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F17 (batch 10) | `page spinner` gate only read the line **before** a loader, so first-load guards on the same line (`if model.isLoading … { ProgressView(…) }`, `case .idle, .loading: ProgressView(…)`) were missed | 10 sites (rows #274, #331, #332 and the list under batch 10) | `tools/check_design_consistency.py` `PAGE_SPINNER_SAME_LINE` tests the code before the loader on the same line; 10 current hits baselined (+1 each in `tools/design_consistency_baseline.json`), so new ones fail the gate |
 | F18 (batch 11) | `page spinner` gate (F10/F17) only matched **labelled** loaders, so an entry / host view whose whole loading branch is a bare `} else { ProgressView() }` (no words, no skeleton: the worst P42 + P10 case) passed. 7 channel / host entries load this way | `NativeChannelManagementEntry:49`, `NativeChannelNotificationEntry:45,60`, `NativeChannelNotificationChannelContextEntry:34`, `NativeChannelProgressEntry:102`, `ShopNPCSessionHost:51`, `NativeConditionAuthorProjectCatalogHost:130` | `tools/check_design_consistency.py` `PAGE_SPINNER_HOST`: an `else { ProgressView() }` line (optionally `.accessibilityLabel(…)`) is a `page spinner` hit unless a `Button` / `label:` sits in the 4 lines above (busy swap, P10) or an `AsyncImage` in the 12 lines above (image placeholder, e.g. `TemplatePhotoFrameEditor:142`). Read in context: `CityLiveOnMap:155` (`.tint`, pill label) does not match. 7 hits baselined (+1/+2 per file), so new ones fail and each fix ratchets down |
 | F19 (batch 12) | Shared play issue view `PlayExperienceIssueView` (`App/PlayExperienceView.swift`) showed `.unauthorized` (session expired mid-journey, `PlayActionReceipt` 401, `PlayExperienceCoordinator.fail`) as the generic 暂时无法确认，请刷新查看 / "Refresh to check" text, so a signed-out player was told to refresh a page that can never load: a signed-out dead end | 34 call sites: 玩家视图, 导演台, 偏好, 预制件, 高级玩法 kits, 小游戏 host, 地点挑战 … (every `PlayExperienceIssueView(issue:)`) | `.unauthorized` now reads `playx.signInRequired` (en "Sign in again to continue this journey." / zh 请重新登录后继续旅程。, new catalog key) and shows the root 登录 / Sign in button (`rootSignIn`, P-004, `.borderedProminent`, identifier `playx.issue.signIn`); with no root sheet the text alone stays (no dead button). Other cases unchanged |
+| F20 (batch 13) | The first-load loader spelled as a row, `HStack { ProgressView(); Text("k.loading") }`, escaped the `page spinner` gate (batch-12 gate candidate, #364): it came back in the club story host answer and the pass renewal / IM review record pages | 3 current sites (`ClubStoryHostAnswer:62`, `BundleRenewalIntentView:53`, `IMDriftEntries:205`), plus future ones | `tools/check_design_consistency.py`: `PAGE_SPINNER_HSTACK` — an `HStack` whose first child is `ProgressView()` with a `"…loading…"` key in the next 3 lines, right after a `case .loading:` / `Section {` / `isLoading` line, counts as `page spinner` (load-more / busy words stay exempt). The 3 sites are baselined (+1 each, no other baseline counts touched), so a new one fails the gate. A loader hidden behind a local helper (`BundleTransferSendView.progressRow`, #425) is still out of reach and is a hand-off row |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -572,6 +573,51 @@ Signed-out column for every `PlayExperienceIssueView` user is now ✓ through F1
 | 394 | 城市价值点 City player value node | `CityPlayerValueNodeView` | ✓ | ✓ `:118` | n/a | ✓ `:121` banner + refresh | ✓ | via host | ✓ | ✓ | ✓ | — |
 | 395 | 搜索地图（社交） Social roam mounts | `SocialRoamMounts` | ✓ | ✓ `CYLoadMoreRow` | via host | ✓ `:317` retry page | ✓ offline example `:96` | via host | ✓ | ✓ | ✓ | — |
 
+## Matrix — batch 13 (uncovered `.task` files: owner drafts, workshop / mods, club ops, passes, IM, H5, external games; 37)
+
+Columns: loaded · loading · empty · error + retry · offline · signed-out · Dynamic Type · dark · en/zh.
+
+| # | Screen | View | Loaded | Loading | Empty | Error | Offline | Signed-out | DT | Dark | Strings | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 396 | 草稿箱 Owner drafts (Me → creator) | `OwnerDraftBrowserView` | ✓ | ✓ `CYSkeleton` `:57`, `:116` | ✓ `:59` | ✓ `OwnerDraftFailureView` (`ContentUnavailableView` + 重试) `:158` | via root | ✓ `:38` sign-in pill; stale session → `ownerDraft.stale` | ✓ | ✓ | ✓ | — |
+| 397 | 全局搜索 host | `SessionGlobalSearchView` | ✓ | via `GlobalSearch*` (batch 1) | via host | via host | via root | ✓ `onSignIn` passed through | ✓ | ✓ | ✓ | — |
+| 398 | 入会欢迎语 Club welcome note editor | `ClubWelcomeNoteEditor` | ✓ | ⚠ `:80` bare `ProgressView()` for `.loading` and `.saving` alike | n/a | ⚠ `.notSent` / `.unavailable` are plain text; 刷新保存结果 `:96` is the retry | via root | ✗ `:89` `.revoked` says 请重新登录 but offers no Sign in action | ✓ (`:64` `minHeight` on the editor, OK) | ✓ | ⚠ all copy is inline `locale.pick(zh, en)` (bilingual, not catalog) | **→ club**: first load → `CYSkeleton(variant: .formSection, …)`, saving → `CYBusyLabel` on 保存; `.revoked` → add 登录 (`requestSignIn`) |
+| 399 | 安装创作 Mod installation (Me → workshop) | `ModInstallationView` (`ModInstallationEntry`) | ✓ | ✓ `CYSkeleton` `:223`, `:282`, `:372` | ✓ `:37`, `:215` | ✓ `CYErrorState` + retry `:191` | via root | `:37` lock state | ✓ | ✓ | ⚠ `phrase(zh, en)` inline | — (merchant picker is the creator's install target, not merchant center) |
+| 400 | H5 小游戏 shell | `H5PlatformShellView` | ✓ | ⚠ `:60` waiting is `CYEmptyState("h5.launchTicket")` (an empty state used as a loader) | n/a | ✗ a failed receipt read keeps the hourglass forever (no error, no retry); ✕ close `:52` is the only way out | via root | via host | ✓ | ✓ | ✓ | **→ journey**: waiting → `CYSkeleton(variant: .detail, label: "h5.launchTicket")`; failed read → `CYStateLayout(kind: .failure, …, primary: 重试)` |
+| 401 | 主题通用运营 sheet (club director) | `ClubTopicGenericOpsSheet` | ✓ | n/a (form sheet) | n/a | ✓ notice `club.topic.genericOps.failed` + server line in `dangerText` | via root | via host | ✓ | ✓ | ✓ | — |
+| 402 | 模板编辑 Template authoring | `TemplateAuthoringView` | ✓ | via `SessionOwnedTemplateConfigurationView` (#75) | n/a | ✓ | via root | ✓ `:331` `ContentUnavailableView` + 去登录 | ✓ | ✓ | ✗ `:366` `Text(verbatim: "Request: " + …)` English in zh; `:370`, `:376` zh/en picked by `languageCode` (ignores in-app language) | **→ publish**: catalog keys for the request line and the receipt note |
+| 403 | 主理人主操作 Club lead primary action | `ClubLeadPrimaryActionView` | ✓ | `:123` checking = busy (P10 OK) | n/a | via `ClubLeadProgressView` | ✓ `allowsOfflineWrites` guard `:164` | via host | ✓ | ✓ | ✓ | — (merchant entries gated `:172`) |
+| 404 | Webhook 入站日志 (channel admin) | `NativeWebhookInboundLogView` | ✓ | via entry | ✓ `:22` | ✓ `:50` | via root | via host | ✓ | ✓ | ✓ | — |
+| 405 | Webhook 管理 (channel admin) | `NativeWebhookManagementEntry` | ✓ | ✗ `:298` `Section { ProgressView("d7.webhook.loading") }` whenever the coordinator is busy, first load included | ✓ `:366` | ✓ expired `:320` | via root | via host | ✓ | ✓ | ✓ | **→ club**: first load (no subscriptions yet) → `CYSkeleton(variant: .row, labelText: Text(nativeWebhookLocalized("d7.webhook.loading")))`; keep the row for in-place actions |
+| 406 | 发布上下文 sheets (mode picker, status row, submission result) | `PublishingContextHandoffViews` | ✓ | n/a | n/a | via host | via root | via host | ✓ | ✓ | ⚠ `:84` `", required"` / `"，必填"` by `languageCode` | **→ publish**: VoiceOver "required" suffix → catalog key |
+| 407 | 附近队伍 host | `SessionNearbyTeamView` | ✓ | ✓ `CYLoadingStateView` (F2 skeleton) `:37` | via `NearbyTeamsView` | ⚠ `:47` stale → `CYEmptyState(systemImage: "arrow.clockwise", "nearby.stale")` with no reload action | via root | ✓ `onSignIn` | ✓ | ✓ | ✓ | **→ activity**: stale → `CYStateLayout` with 刷新 primary |
+| 408 | 收藏移除 / 恢复 (Me → favorites) | `ProfileFavoriteRemovalView` | ✓ | `:239` working = busy (OK) | n/a | ✓ `CYSectionFailure` + 重试 `:247`, `:160` | via root | via host | ✓ (`:230` `lineLimit(6)` preview) | ✓ | ✓ | — |
+| 409 | 举报 / 屏蔽 UGC safety | `UGCSafetyComponents` | ✓ | ✓ `CYSkeleton` `:407` | ✓ `:385` | ✓ `:415` + `ugc.safety.retry` | via root | via host | ✓ (`minHeight: 44` targets) | ✓ | ✓ | — |
+| 410 | 创作收入 Mod creator income | `ModCreatorIncomeViews` | ✓ | ✓ `CYSkeleton` `:35`, `:172`; load-more `:76` OK | ✓ `:38`, `:181` | ✓ `:207` + 重读 | via root | via host | ✓ | ✓ | ⚠ `text(zh, en)` inline throughout; `:130` "allocated minor units" is engineering copy | **→ publish**: player-readable amount line (`LocaleDisplay.yuanAmounts`), copy into the catalog |
+| 411 | 章节补位邀请 Chapter replacement invitation | `ChapterReplacementInvitationView` | — | — | — | — | — | — | — | — | — | skipped: merchant-only (entries in `NearbyMerchantTopicSections`, `MerchantContentViews`) |
+| 412 | 报名优惠 / 收入分配 G6 sections | `G6CapabilityViews` | ✓ | via host | ✓ hidden when empty | ✓ `CYSectionFailure` + 重试 `:199` | via root | ✓ signed-out draws nothing (`:293`) | ✓ | ✓ | ✓ | — |
+| 413 | 卡券申诉 Pass appeal | `BundleAppealView` | ✓ | `:85` submitting = busy (OK) | n/a | ✓ `.failed` note + original retry `:185` | via root | ✗ `:110` `.loginRequired` is a warning note with no Sign in action | ✓ | ✓ | ⚠ `phrase(key)` | **→ activity**: `.loginRequired` → `CYStateLayout(kind: .generic, …, primary: (title: "mp.common.signIn", action: requestSignIn))` |
+| 414 | 出行人详情 Participant detail | `ParticipantManagementDetailView` | ✓ | ✓ `CYLoadingStateView` (F2) `:27` | n/a | ✓ | ✓ `:25` `.offline` | ✓ `:17` `ProfileParticipantsSignInState` | ✓ | ✓ | ✓ | — |
+| 415 | 结算明细 Club settlement detail | `ClubSettlementDetail` | ✓ | ✗ `:297` `ProgressView("club.loading")` page loader (gate misses it: no frame / before-line marker) | ✓ `:321` missing | ⚠ `:298` failure is a plain `Text`; 重试 `:330` is a separate row | via root | via host (forbidden hides retry) | ✓ | ✓ | ✓ | **→ club**: `CYSkeleton(variant: .row, label: "club.loading")` + failure in `CYSectionFailure { … } actions: { 重试 }` |
+| 416 | 订单详情 source sections | `ProfileOrderSourceDetailSections` | ✓ | via `ProfileOrdersView` | hidden | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 417 | 审核通过后发布准备 Approved release preparation | `ApprovedReleasePreparationView` | ✓ | ✓ `CYSkeleton` `:59`, `:136` | n/a | ✓ `:67` + 重试 `:69`; exact retry `:162` | via root | ✗ `:65` `.unauthorized` is copy only (no Sign in action) | ✓ | ✓ | ✓ | **→ publish**: `.unauthorized` → add 登录 action |
+| 418 | 自由探索目录 Free-explore topic catalog | `FreeExploreTopicCatalogScreen` | ✓ | ✓ `CYLoadingStateView(rows: 3)` (F2) | ✓ | ✓ `CYStateLayout(.failure)` + reload `:64` | via root | ✓ `:59` `CYStateLayout` + 登录 | ✓ | ✓ | ✓ | — |
+| 419 | Mod 升级 Mod upgrade (Me → workshop licenses) | `ModUpgradeView` | ✓ | ✓ `CYSkeleton` `:73`, `:608` | ✓ `:147` | ✓ | via root | `:44` unavailable | ✓ | ✓ | ✗ recovery screen `:469`–`:473`, `:587`: `CYHeroHeader(verbatim: "原升级结果恢复")`, `LocalizedStringKey("原升级结果读取许可…")`, `CYPillButton(verbatim: "重新打开原读取范围")`, `DisclosureGroup("当前规则")` — Chinese-only, none in a catalog, so en shows Chinese | **→ publish**: move the four strings into the `ModUpgrade` table with en |
+| 420 | 打赏设置 / 我的打赏 Host tips | `HostTipViews` (`HostTipConfigScreen`, `HostTipPlayerScreen`) | ✓ | ✓ `MPLoadSwitch` → `CYLoadingStateView` (F2) | ✓ `:63`, `:204` | ✓ `MPLoadSwitch` failure + 重试 | via root | ✗ `:32`, `:200` `CYEmptyState("hostTip.signedOut")` — a signed-out dead end with no Sign in action | ✓ | ✓ | ✓ | **→ mine**: signed-out → `CYStateLayout(kind: .generic, title: Text("hostTip.signedOut"), primary: (title: "mp.common.signIn", action: …))` |
+| 421 | 主理人进度 Club lead progress | `ClubLeadProgressView` | ✓ | ✓ `CYSkeleton(.card)` `:158` | ✓ `:152` | ✓ `:162` + 重试 `:215` | via root | via host | ✓ | ✓ | ✓ | — |
+| 422 | 取消活动并退款 Host cancel | `ActivityHostCancelView` | ✓ | ✓ `CYSkeleton(.formSection)` `:144` | n/a | ✓ `:154`, `:172` + 重新检查 | via root | via host | ✓ | ✓ | ⚠ every line is inline `c.t(zh, en)` / `PlayAreaPopupCopy.text` (bilingual, not catalog) | **→ activity** (catalog when next touched) |
+| 423 | 频道会话 host Channel message conversation | `NativeChannelMessageConversationHost` | ✓ | via `NativeChannelMessageHostDestination` (F12) | n/a | ✓ image retry `:503` | via root | via host | ✓ | ✓ | ✓ | ⚠ `:261` `ContentUnavailableView("d7.channelChat.sessionUnavailable")` has no action → **→ club**: F11 `RouteUnavailableState(identifier: …, title: Text("d7.channelChat.sessionUnavailable"))` |
+| 424 | 活动报告 Club activity report | `ClubActivityReportView` | ✓ | ✓ `CYSkeleton(.row)` `:154` | ✓ | ✓ `:158`, `:168` + 重试 | via root | via host | ✓ | ✓ | ✓ | — |
+| 425 | 转赠卡券 Pass transfer | `BundleTransferSendView` | ✓ | ✗ `:48` first load is `progressRow("transfer.loading")` = `HStack { ProgressView(); Text }` behind a helper (F20 can't see through it); `:56` sending = busy OK | n/a | ✓ `:71` | via root | via host | ✓ | ✓ | ⚠ `Cloud05Copy` | **→ activity**: `:48` → `CYSkeleton(variant: .formSection, labelText: text("transfer.loading"))` |
+| 426 | 自助开玩 Topic self-play sheet | `TopicSelfPlaySheet` | ✓ | `:90` creating = busy (OK) | n/a | ✓ | via root | via host | ✓ (`:46` 160 pt cover art) | ✓ | ✓ | — |
+| 427 | HTML 小游戏目录 / 我的提交 External games | `ExternalGameReviewScreens` | ✓ | n/a (local catalog) | ⚠ `:54`, `:249` plain secondary text, no action | ✗ `:47` 目录没有加载出来 / `:242` 提交列表没有加载出来 are red text with **no retry** | via root | via host | ✓ | ✓ | ⚠ `W8Text.t(zh, en)` inline throughout | **→ journey**: errors → `CYSectionFailure { … } actions: { 重试 }`; empty → `CYEmptyState` |
+| 428 | 步数 / 时间窗 hosts | `NativeMotionReminderViews` | ✓ | `:160` working = busy (OK) | n/a | ✓ exact retry `:152` | via root | via host | ✓ | ✓ | ✓ | — |
+| 429 | 主题发布状态 Topic publication panels | `TopicPublicationViews` | ✓ | n/a | n/a | ✓ issue lines `:371` | via root | via host | ✓ | ✓ | ✓ | — |
+| 430 | 主理人答复 Club story host answer | `ClubStoryHostAnswer` | ✓ | ✗ `:62` `case .loading: HStack { ProgressView(); Text("club.story.answer.loading") }` (now caught by F20) | n/a | ✓ `ContentUnavailableView` | via root | via host | ✓ | ✓ | ✓ | **→ club**: `CYSkeleton(variant: .row, label: "club.story.answer.loading")`, identifier kept |
+| 431 | IM 审核记录 section | `IMDriftEntries` | ✓ | ⚠ `:205` section first load in the F20 row form (in-section, so low) | n/a | ✓ `CYSectionFailure` + 重试 | via root | via host | ✓ | ✓ | ✓ | **→ states**: `CYSkeleton(variant: .row, label: "mpd.review.loading")` |
+| 432 | 续期意向 Pass renewal intent | `BundleRenewalIntentView` | ✓ | ✗ `:53` `Section { HStack { ProgressView(); text("renewal.loading") } }` while `busy` (first read included; F20 hit) | ✓ | ✓ | via root | via host | ✓ | ✓ | ⚠ `phrase` | **→ activity**: first read → `CYSkeleton(variant: .formSection, labelText: text("renewal.loading"))`; keep a busy label for later reads |
+
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -594,13 +640,19 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- Batch 12 done (#363–#395). F19 applied (signed-out play issue view → 登录). Open hand-offs this batch: #363 #364 #365
-  #373 #374 #376 #378 → journey; #385 #386 #388 #392 #393 → roam.
+- Batch 13 done (#396–#432). F20 applied (gate: `HStack { ProgressView(); Text("…loading") }` first-load row). Open
+  hand-offs this batch: #398 #405 #415 #423 #430 → club; #407 #413 #422 #425 #432 → activity; #402 #406 #410 #417 #419
+  → publish; #400 #427 → journey; #420 → mine; #431 → states.
+- Batch 12 hand-offs still open: #363 #365 #373 #374 #376 #378 → journey (#364 closed: play circle now `CYSkeleton`);
+  #385 #386 #388 #392 #393 → roam.
 - Batch 11 hand-offs still open: #333 #334 #335 #336 #342 → roam, #352–#357 #360 → club, #358 → nav,
   `ShopNPCSessionHost:51` → journey, `NativeConditionAuthorProjectCatalogHost:130` → publish.
-- Gate candidate (not applied): an `HStack { ProgressView(); Text("…loading") }` first-load form (#364) is not caught
-  by the `page spinner` gate; consider it when the next such site appears.
-- Batch 13: remaining ~145 uncovered `.task` files (`Mod*` installation (check merchant-only), `OwnMedia*`, `Project*`
-  editor rows, `Template*`, `NativeWebhook*`, `Club*` ops sections, `Profile*` extras), plus a re-check of open hand-offs.
+- Gate candidate (not applied): a `List { if model.loading { ProgressView("k") } … }` loader with no frame / before-line
+  marker (#415) still slips the `page spinner` gate; widen `PAGE_SPINNER_SAME_LINE` to `if model.loading {` heads if a
+  third site appears.
+- Shared candidate: signed-out / revoked states that print "please sign in" with no action (#398, #413, #417, #420).
+  If two more appear, add a `CYSignInRequiredState` to `App/DesignSystem` (one line per site, `requestSignIn`).
+- Batch 14: remaining ~95 uncovered `.task` files (`Project*` editor rows, `Profile*` extras, `Club*` ops sections,
+  `NativeR2/Motion`, `MPGap/AccountPublish` mounts, `Topic*` sections), plus a re-check of open hand-offs.
 - Shared candidate (unchanged): inline `copy(zh, en)` / `locale.pick` strings are bilingual but outside the catalog;
   i18n lane.
