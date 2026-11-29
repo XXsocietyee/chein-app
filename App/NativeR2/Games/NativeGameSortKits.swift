@@ -310,7 +310,8 @@ extension PlayKitScreen {
             }
         }
         Section {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 3), spacing: 8) {
+            // One column at accessibility sizes so the three-line cell titles are not cut to "…".
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 8) {
                 ForEach(0..<9, id: \.self) { index in nativeBingoCell(board, index: index) }
             }
             Text("playkit.bingo.filledCount \(board.filled.count)")
