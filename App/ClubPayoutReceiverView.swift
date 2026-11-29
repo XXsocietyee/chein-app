@@ -480,7 +480,7 @@ struct ClubPayoutReceiverLink: View {
             } else {
                 Section {
                     switch state {
-                    case .loading, .empty: CYSkeleton(variant: .row, label: "wallet.loading").listRowBackground(Color.clear)
+                    case .loading, .empty: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
                     case .failed:
                         HStack {
                             Text("directLedger.failed", tableName: "PayoutReceiver").foregroundStyle(.secondary)

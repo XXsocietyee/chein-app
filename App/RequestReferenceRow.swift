@@ -25,6 +25,7 @@ struct RequestReferenceRow: View {
                 Text(verbatim: reference).cyText(.meta).monospaced().foregroundStyle(CYColor.textPrimary)
                     .textSelection(.enabled).lineLimit(3)
             }
+            .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             Button {
                 LocalPasteboard.copy(reference)
