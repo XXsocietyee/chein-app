@@ -249,6 +249,43 @@ Slice notes:
 - Money: none in this slice. The settlement reader has GET routes only. The upgrade fixture uses the `merchant` role, as the workshop upgrade flow does.
 - Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed, and locals no longer shadow helper methods (`makeReader`, `makeContext`).
 
+## Slice 8 (11-29): IM file / voice / video message media, unread total: 26 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/im/file/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` part | `K60IMMediaContractTests.testFileUploadIsPostMultipartWithConversationRequestHashAndFileAndDecodesPendingScan, testFileUploadAndScanSendNothingWhileTheirSwitchesAreClosed` | pinned (`uploadEnabled` switch) |
+| `/api/im/file/scan` | POST multipart `conversation_id, upload_request_id, source_sha256` (no file part) | `K60IMMediaContractTests.testFileScanIsPostFormWithoutFilePartAndDecodesCleanApproved` | pinned (`scanEnabled` switch) |
+| `/api/im/file/message` | prefix of the file message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/file/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (prefix) |
+| `/api/im/file/message/{}/authorization` | GET, no query, no body; decodes `source, message` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead` | pinned (read before and after the media read) |
+| `/api/im/file/message/{id}/authorization` | template `.imFilePreviewStatus`, GET, one positive numeric id | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/message/{}/preview` | GET, no query; decodes `source, message_id, conversation_id, reference, state, url, expires_in_seconds` | `K60IMMediaContractTests.testFilePreviewIsAuthorizationThenPreviewGetsByMessageIDThenOneUnauthenticatedMediaRead, testFilePreviewFromAnUnapprovedOriginNeverReadsMedia` | pinned (media read has no `Authorization`; unapproved origin is never fetched) |
+| `/api/im/file/message/{id}/preview` | template `.imFilePreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/file/delete` | catalogue only (`channelsSocialOwnerGrant`) | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/voice/upload` | POST multipart `conversation_id, upload_request_id, source_sha256` + `file` (`voice.m4a`, `audio/mp4`) | `K60IMMediaContractTests.testVoiceUploadIsPostMultipartWithM4AFilePartAndDecodesHeldAsset` | pinned (`uploadEnabled` switch) |
+| `/api/im/voice/message` | prefix of the voice message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/voice/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes` | pinned (prefix) |
+| `/api/im/voice/message/{}` | GET, `Accept: audio/mp4`, no query; returns raw bytes | `K60IMMediaContractTests.testVoicePlaybackIsGetByMessageIDWithAudioAcceptAndReturnsTheBytes, testVoicePlaybackSendsNothingWhileTheSwitchIsClosed` | pinned (`playbackEnabled` switch) |
+| `/api/im/voice/message/{id}` | template `.imVoicePlayback` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/message/{}/authorization` | GET, no query; decodes `source, message` (same `IMVoiceReference`) | `K60IMMediaContractTests.testVoicePlaybackAuthorizationIsGetByMessageIDAndChecksTheSameReference` | pinned |
+| `/api/im/voice/message/{id}/authorization` | template `.imVoicePlaybackStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/voice/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/video/receipt` | GET `conversation_id, upload_request_id, source_sha256`; decodes `video_review_state, cover_review_state, reference{durationMS,width,height}` | `K60IMMediaContractTests.testVideoReceiptIsGetWithConversationRequestHashAndDecodesCoverlessReference` | pinned |
+| `/api/im/video/message` | prefix of the video message routes (owner grant) | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned (grant prefix) |
+| `/api/im/video/message/` | prefix of the `{id}` templates (route mark) | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (prefix) |
+| `/api/im/video/message/{}/authorization` | GET, no query; decodes `source, message` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned |
+| `/api/im/video/message/{id}/authorization` | template `.imVideoPreviewStatus` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/message/{}/preview` | GET, no query; decodes `videoURL, coverURL (null), reference, expires_in_seconds` | `K60IMMediaContractTests.testVideoPreviewIsAuthorizationThenPreviewGetsAndSkipsTheCoverWhenNull` | pinned (null cover is not fetched) |
+| `/api/im/video/message/{id}/preview` | template `.imVideoPreview` | `K60IMMediaContractTests.testMessageMediaTemplatesAreGetWithOneNumericIDSegment` | pinned |
+| `/api/im/video/delete` | catalogue only | `K60IMMediaContractTests.testMediaDeleteRoutesAreCataloguedOnly` | catalogued; no Core client sends it |
+| `/api/im/unread-total` | POST, empty form; decodes `data` total (null → 0, negative refused) | `K60IMMediaContractTests.testUnreadTotalIsPostWithEmptyFormAndDecodesTheServerTotal, testUnreadTotalNullDataIsZeroAndNegativeIsRefused` | pinned (MP `pages/talent/list` loadImUnread) |
+
+Slice notes:
+- No Core model change: `IMFileReference`, `IMVoiceUploadReceipt`, `IMVideoReference` and the preview envelopes already keep every field the native chat bubbles show. These are native-only chat surfaces (the MP has no file/voice/video message page); the unread total is MP `pages/talent/list`.
+- The three `*/delete` routes are only in `channelsSocialOwnerGrant`; no Core client sends them, so they are pinned as catalogued, not as requests.
+- Money: none. Uploads and playback stay behind their switches; one test per service checks nothing is sent while closed.
+- Not compiled here (no Swift compiler in the cloud). The 03:10 traps were followed: no `await` inside `XCTAssert*`, no `hash`/`description`/`name` properties, no `[Any]` equality.
+
 ## Next slices (not done yet)
 
-Concrete non-merchant g–o paths still without a K60 row: `api/onboarding/get|submit`, `api/mod-commerce/*`, `api/mod-installation/*`, `api/mod-owned-report/licenses/*`, `api/mod-upgrade/requests*` (stage), `api/native/home`, the remaining templated `api/official/*` (arrivals, complete, share-code, parties/organizer-invites, attendance, broadcast recover), and the `api/im/*` paths not in `k60-contracts-r3.md` (appeals, moderation, roles, webhook, file/voice/video message). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
+Concrete non-merchant g–o paths still without a K60 row: `api/mod-commerce/*`, `api/media/asset/list`, the remaining templated `api/official/*` (arrivals, complete, attendance, merchant-invites, v2 parties / organizer-invites), and the `api/im/*` governance paths (appeals, moderation, roles, members roles, notification-requests, webhook, audit-log, block/unblock, report, delete, send, send-receipt, start, conversations, messages, message edit/attachment/revisions, pins/sort, unpin, notify-pref, chain/info, interaction/request, channel/checkin-request, ingame). After those: the templated `api/guilds/*` paths. Merchant (`api/merchant/*`) last, `deferred-merchant`.
