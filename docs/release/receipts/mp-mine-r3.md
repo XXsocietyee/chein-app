@@ -928,3 +928,22 @@ Merged `origin/ui/combined-r7` (202 files, clean). The 00:40 re-plan moves the K
 Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
 
 Next run: K50 rows 9–11, 13–15 (`invoice-apply`, `invoice-detail`, `invoice-title-edit`, `invoice`, `market/gift`, `market/library`).
+
+## Continue 64 (11-29, half-hourly run): K50 page parity, A half part 2
+
+Merged `origin/ui/combined-r7` (38 files, clean). Brief (handoff-r2 fdd94996a): the 00:55 and 01:30 sweeps have no mp-mine row, and there is no [mp-mine] Contract cleanup row. The earlier A-half rows (`CharacterCardReadbackView` byte pin, `pass-unlock` rest) are still blocked.
+
+| K50 page | Native file | MP sections (spec + wxml) | Level | Result |
+|---|---|---|---|---|
+| K50 `subpackageMember/invoice-apply/index` | `App/InvoiceLaunchApplyView.swift` | login / 发票功能暂未开放 / skeleton / 开票信息加载失败 → 发票抬头 row (or 还没有发票抬头 · 新增抬头) → groups 开票单位 · name / 暂不可申请 + 全选本单位 → checkbox rows (name · amount) → 暂无可开票订单 → 开票金额 (已选订单 N 笔, 总计) → bottom bar (未确认 / 50 笔上限 / 申请未提交 notice + 提交申请) → sheet 选择发票抬头 + 管理发票抬头 | C | **done** (order, copy and states match) |
+| K50 `subpackageMember/invoice-detail/index` | `App/InvoiceLaunchDetailView.swift` | states → state notice (撤回结果未确认 / 开具中 / 已开具 / 驳回 + 原因 / 暂停 / 已撤回) → 发票信息 (抬头, 类型, 税号, 开票单位, 发票号 + 开具时间 when issued) → 包含订单 + 开票金额 → 撤回申请 / 重新申请 / 刷新 / 联系客服 | C | **done** |
+| K50 `subpackageMember/invoice-title-edit/index` | `App/InvoiceLaunchTitleEditor.swift` | states → form (抬头类型* 单位/个人, 抬头名称* 100, 税号* 20 for COMPANY, 设为默认) → `address-save-state` (保存结果未确认 / 发票抬头未保存) → 保存 | C | **gap → fixed.** The MP puts the unconfirmed-save notice after the form (wxml `address-save-state`, below `.add`); native drew it above the form. Moved it under the form, before the refusal notice; id `invoice.title.pendingRequest` unchanged. 保存 stays the nav-bar confirmation action (NAT-6). |
+| K50 `subpackageMember/invoice/index` | `App/InvoiceLaunchHistoryView.swift`, `Resources/InvoiceLaunchUI.xcstrings` | states → chip tabs → recovery banners → list states → card (发票申请 · status → 单位/个人 tag + tax (only with a type) → title → 申请于 → issuer · N 笔订单 → 开票金额 + 撤回申请 / 查看详情) → footer 管理抬头 / 申请开票 | C | **gap → fixed.** The card head lacked the MP 发票申请 label (new key `historyCardKind`: 发票申请 / "Invoice application", status now trails it), and the 单位/个人 + tax line sat under the title and showed 个人抬头 even with no type. It now comes before the title and only when `titleType` is set, as `wx:if="{{item.titleType}}"`. |
+| K50 `subpackageMember/market/gift/index` | `App/PassMarketViews.swift`, `App/MPParityKit.swift` | missing → hero (gift / check, title) → 返回 / 领取 / 查看, code mode input + 兑换 | B | **done** (earlier rows 141, 145). Still open from row 145: the 兑换码 guest path (Core `ChannelRedeemSource.status(token:)`). |
+| K50 `subpackageMember/market/library/index` | `App/PassMembershipViews.swift` | kinds tabs → skeleton / error + 重试 / 这一类还没有主题 → cards (cover, ¥0 可玩, city, title, data, tags) | B | **done** (earlier rows 81, 147) |
+
+A half of K50 (rows 1–15) is done. Remaining A-half rows: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated), 兑换码 guest path (Core).
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+Next run: no Not done row is open in the A half. Re-scan the `docs/sweeps/latest/mp-mine` sheets when a new mp-mine sweep lands; otherwise pick a `subpackageMember` component page with no row (B half rows 16–30 belong to `mp/r3-mine-b`).
