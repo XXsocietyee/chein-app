@@ -47,7 +47,7 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeFriendChannelInviteView(flow: flow, conversation: conversation).id(ObjectIdentifier(flow)) }
-            else { ContentUnavailableView { Label("d7.channelInvite.unavailable", systemImage: "envelope") } }
+            else { RouteUnavailableState(identifier: "channel.invite.unavailable", title: Text("d7.channelInvite.unavailable")) }
         }.cyText(.body)
             .task { reopen() }
         .onChange(of: phase) { _, next in if next == .active { reopen() } else { close() } }
@@ -211,7 +211,7 @@ import SwiftUI
         .cySheet(item: $selectedChannel) { target in
             NavigationStack {
                 if flow.isCurrent, let destination = conversation?(target.kind, target.channel, target.space) { destination }
-                else { ContentUnavailableView { Label("d7.channelInvite.channelClosed", systemImage: "number") } }
+                else { RouteUnavailableState(identifier: "channel.invite.closed", title: Text("d7.channelInvite.channelClosed")) }
             }
             .presentationDragIndicator(.visible)
         }
