@@ -28,6 +28,7 @@ import QuestifyCore
     @Environment(\.cyPalette) private var palette
     @Environment(\.openURL) private var openURL
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xl) {
@@ -90,24 +91,31 @@ import QuestifyCore
                 meta: node.description.isEmpty || isRawKey(node.description) ? nil : node.description
             )
             if let dist = coordinator.distanceMeters {
-                HStack(spacing: CYSpacing.sm) {
-                    Image(systemName: coordinator.withinRange ? "checkmark.circle.fill" : "location")
-                        .accessibilityHidden(true)
-                    Group {
-                        if coordinator.withinRange { Text("playx.poi.inRange \(dist)") }
-                        else { Text("playx.poi.distance \(dist)") }
+                // a11y-dt r3: at accessibility sizes 导航 goes under the distance line instead of squeezing it.
+                (typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                    : AnyLayout(HStackLayout(spacing: CYSpacing.sm))) {
+                    HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                        Image(systemName: coordinator.withinRange ? "checkmark.circle.fill" : "location")
+                            .accessibilityHidden(true)
+                        Group {
+                            if coordinator.withinRange { Text("playx.poi.inRange \(dist)") }
+                            else { Text("playx.poi.distance \(dist)") }
+                        }
+                        .cyText(.caption)
+                        .foregroundStyle(coordinator.withinRange ? palette.success : palette.warning)
+                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .cyText(.caption)
-                    .foregroundStyle(coordinator.withinRange ? palette.success : palette.warning)
-                    .fixedSize(horizontal: false, vertical: true)
                     if !coordinator.withinRange, let url = Self.navigationURL(for: node) {
-                        Spacer(minLength: 0)
+                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                         Button {
                             openURL(url)
                         } label: {
                             Label("playx.poi.navigate", systemImage: "arrow.triangle.turn.up.right.diamond")
                                 .cyText(.caption, weight: .semibold)
                                 .foregroundStyle(palette.brand)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("playx.poi.navigate")
@@ -131,7 +139,8 @@ import QuestifyCore
                 ProgressView(value: ChallengePOIChecklist.progress(items))
                     .tint(palette.textPrimary)
                     .accessibilityLabel(Text("playx.poi.progress"))
-                    .accessibilityValue(Text(verbatim: ChallengePOIChecklist.progress(items) == 0 ? "0" : "\(ChallengePOIChecklist.progress(items))"))
+                    // a11y-dt r3: the raw fraction was read "0.5"; spoken "2 of 4" (done of applicable steps).
+                    .accessibilityValue(Text("a11y.value.ofTotal \(items.filter(\.isDone).count) \(items.count)"))
                 ChallengePOIChecklistView(items: items)
             }
             .cyDomainCard()
@@ -166,20 +175,25 @@ import QuestifyCore
                             coordinator.selectedOptionIndex = idx
                         }
                         .accessibilityLabel(Text(verbatim: readable(option)))
-                        .accessibilityValue(Text(verbatim: readable(option)))
-                        .accessibilityHint(Text(verbatim: node.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : readable(node.question)))
+                        // a11y-dt r3: the value repeated the option and an empty question was hinted "dash"; the hint is the question only.
+                        .accessibilityHint(questionHint(node))
                     }
                 } else {
                     TextField(LocalizedStringKey("playx.poi.answerPlaceholder"), text: $coordinator.textAnswer)
                         .cyText(.body)
                         .cyField()
                         .accessibilityLabel(Text("playx.poi.answerPlaceholder"))
-                        .accessibilityValue(Text(verbatim: coordinator.textAnswer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : coordinator.textAnswer))
-                        .accessibilityHint(Text(verbatim: node.question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "—" : readable(node.question)))
+                        .accessibilityHint(questionHint(node))
                 }
             }
             .cyDomainCard()
         }
+    }
+
+    /// The question as the answer controls' hint; no hint when the node has no question text.
+    private func questionHint(_ node: ChallengePOINode) -> Text {
+        let question = node.question.trimmingCharacters(in: .whitespacesAndNewlines)
+        return question.isEmpty ? Text(verbatim: "") : Text(verbatim: readable(node.question))
     }
 
     private var submitArea: some View {
@@ -202,16 +216,12 @@ import QuestifyCore
                     Task { await onRefresh() }
                 }
                 .accessibilityLabel(Text("playx.poi.verifyReceipt"))
-                .accessibilityValue(Text(verbatim: "—"))
-                .accessibilityHint(Text("playx.poi.verifyReceipt"))
                 CYPillButton("playx.poi.submit", style: .secondary, systemImage: "paperplane.fill") {
                     Task { await onSubmit() }
                 }
                 .disabled(true)
                 .accessibilityIdentifier("playx.poi.submit")
                 .accessibilityLabel(Text("playx.poi.submit"))
-                .accessibilityValue(Text(verbatim: "—"))
-                .accessibilityHint(Text("playx.poi.submit"))
             } else {
                 CYPillButton("playx.poi.submit", systemImage: "paperplane.fill") {
                     Task { await onSubmit() }
@@ -219,8 +229,8 @@ import QuestifyCore
                 .disabled(coordinator.submitting)
                 .accessibilityIdentifier("playx.poi.submit")
                 .accessibilityLabel(Text("playx.poi.submit"))
-                .accessibilityValue(Text(coordinator.submitting ? "playx.poi.loading" : "playx.poi.submit"))
-                .accessibilityHint(Text("playx.poi.submit"))
+                // a11y-dt r3: value only while submitting; the hint no longer repeats the label.
+                .accessibilityValue(coordinator.submitting ? Text("playx.poi.loading") : Text(verbatim: ""))
             }
         }
     }
