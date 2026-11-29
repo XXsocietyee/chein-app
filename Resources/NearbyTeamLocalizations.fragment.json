@@ -950,7 +950,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load teams. Retry when ready."
+            "value": "Couldn't load teams. Try again."
           }
         },
         "zh-Hans": {

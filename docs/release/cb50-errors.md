@@ -109,7 +109,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `OFFER_EXPIRED` | `backendError.code.OFFER_EXPIRED` | This offer has expired. | 该优惠已过期。 |
 | `ORIENT_LOGIN_REQUIRED` | `backendError.code.ORIENT_LOGIN_REQUIRED` | Sign in to your own account to view this round. | 请登录本人账号查看对局 |
 | `ORIENT_RECEIPT_NOT_FOUND` | `backendError.code.ORIENT_RECEIPT_NOT_FOUND` | That receipt was not found. | 未找到该回执。 |
-| `OUTCOME_UNKNOWN` | `backendError.code.OUTCOME_UNKNOWN` | The result is still unknown. Check the original request before trying again. | 结果尚未确定，请先核对原请求再试。 |
+| `OUTCOME_UNKNOWN` | `backendError.code.OUTCOME_UNKNOWN` | We're still checking the result. Refresh to see its status before trying again. | 结果尚未确定，请先核对原请求再试。 |
 | `OUTSIDE_VALIDITY` | `backendError.code.OUTSIDE_VALIDITY` | The chosen time is outside your validity period. | 所选时间不在有效期内。 |
 | `POLICY_CHANGED` | `backendError.code.POLICY_CHANGED` | The service refused the current sharing policy. Sharing stopped and the received location was cleared. | 服务端拒绝当前共享政策。已同步停止采集并清除接收位置。 |
 | `POLICY_UNAVAILABLE` | `backendError.code.POLICY_UNAVAILABLE` | The service refused the current sharing policy. Sharing stopped and the received location was cleared. | 服务端拒绝当前共享政策。已同步停止采集并清除接收位置。 |
@@ -127,7 +127,7 @@ The same pairs are in `Resources/BackendErrorCatalog.xcstrings` and `Core/Backen
 | `PUZZLE_STATE_UNAVAILABLE` | `backendError.code.PUZZLE_STATE_UNAVAILABLE` | The puzzle couldn't be read. Try again. | 解谜状态暂时读不到，请重试。 |
 | `RELATION_UNAVAILABLE` | `backendError.code.RELATION_UNAVAILABLE` | The service refused this relationship. Sharing stopped and the received location was cleared. | 服务端拒绝当前关系授权。已同步停止采集并清除接收位置。 |
 | `REQUEST_ID_CONFLICT` | `backendError.code.REQUEST_ID_CONFLICT` | This request conflicts with an earlier one. | 此请求与先前的请求冲突。 |
-| `REQUEST_OUTCOME_UNKNOWN` | `backendError.code.REQUEST_OUTCOME_UNKNOWN` | The result is still unknown. Check the original request before trying again. | 结果尚未确定，请先核对原请求再试。 |
+| `REQUEST_OUTCOME_UNKNOWN` | `backendError.code.REQUEST_OUTCOME_UNKNOWN` | We're still checking the result. Refresh to see its status before trying again. | 结果尚未确定，请先核对原请求再试。 |
 | `REQUEST_REJECTED` | `backendError.code.REQUEST_REJECTED` | That request was not accepted. | 请求未被接受。 |
 | `RESERVATION_OFF` | `backendError.code.RESERVATION_OFF` | Reservations are temporarily unavailable. | 预约暂时不可用。 |
 | `RESERVED_ELSEWHERE` | `backendError.code.RESERVED_ELSEWHERE` | This unit is already reserved elsewhere. | 该次数已预约其他门店。 |

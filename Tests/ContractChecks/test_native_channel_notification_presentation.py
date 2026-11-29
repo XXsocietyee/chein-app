@@ -103,7 +103,7 @@ class NativeChannelNotificationPresentationSourceContracts(unittest.TestCase):
         rows=self.catalog()
         def en(key):return rows['notification.'+key]['localizations']['en']['stringUnit']['value']
         self.assertIn('original request is retained',en('state.outcomeUnknown'))
-        self.assertIn('current settings could not be loaded',en('state.refreshFailed'))
+        self.assertIn("couldn't load the latest settings",en('state.refreshFailed'))
         self.assertIn('historical result is hidden',en('state.appliedRedacted'))
         self.assertIn('empty list does not mean all channels are enabled',en('global.overrideBoundary'))
         self.assertIn('permission is still valid',en('recovery.confirm'))
