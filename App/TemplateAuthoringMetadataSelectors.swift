@@ -171,8 +171,11 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
             case .idle, .loading: ProgressView("templateMetadata.loading")
             case .empty: Text("templateMetadata.empty").accessibilityIdentifier("templateMetadata.empty")
             case .failed:
-                Text("templateMetadata.failed")
-                Button("action.retry") { Task { await editor.load() } }.accessibilityIdentifier("templateMetadata.retry")
+                CYSectionFailure {
+                    Text("templateMetadata.failed")
+                } actions: {
+                    Button("action.retry") { Task { await editor.load() } }.accessibilityIdentifier("templateMetadata.retry")
+                }
             case .unavailable: Text("templateMetadata.unavailable").accessibilityIdentifier("templateMetadata.unavailable")
             case .loaded: EmptyView()
             }

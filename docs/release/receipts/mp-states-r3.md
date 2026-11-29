@@ -613,6 +613,15 @@ Rebased onto `origin/mp/r3-states` and merged `origin/ui/combined-r7`. Open rows
 | 通行证 · 团体/学校报价 (`GroupCheckoutPanel` in `App/WP07CommerceViews.swift`, inside the 通行证 checkout `Section` in `App/PassMarketViews.swift`) — code read, fixture `CurFixtures5` group `.failed` (level C) | MP global cy-inline-error 加载失败 · 重试 | a failed quote was a grey text line with a separate pill 重试 under it | one `CYSectionFailure` row: warning glyph + `wp07.group.error` with the borderless 重试 beside it (stacks at large type); ids `wp07.group.error` / `.retry` kept, no new keys. `CouponUsabilitySection` has the same shape but is only mounted in a fixture, so it was left |
 | 俱乐部 · 帖子评论 (`ClubPostDiscussionView` in `App/ClubPostDiscussion.swift`, opened inline from a club post's 评论) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 under the post | a failed comment read was a bare `Text` line followed by a loose 重试 button | one `CYSectionFailure` row: warning glyph + `club.community.loadError` with the borderless 重试 beside it; id `club.discussion.retry` kept, no new keys; `test_ugc_surfaces_report_entries` / `test_ugc_1_2_completeness` OK |
 
+## Run 11-29 ~12:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: section failures drawn as bare text + a loose button. Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 模板编辑 · 分类/场地选择 (`TemplateAuthoringMetadataSelector` in `App/TemplateAuthoringMetadataSelectors.swift`, from the template editor's metadata fields) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed option read was a bare `Text` row with a loose 重试 row under it in the List | one `CYSectionFailure` row: warning glyph + `templateMetadata.failed` with the borderless 重试 beside it (id `templateMetadata.retry` kept) |
+| 游玩 · 出发 (`PlayOpeningCompletionSection` in `App/PlayOpeningCompletionSection.swift`, the opening-chapter section in play) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 刷新 | a failed read was a bare `Text` line followed by a loose 刷新 button with no identifier | one `CYSectionFailure` row: warning glyph + `playx.opening.loadFailed` with the borderless 刷新 beside it (new id `playx.opening.refresh`) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
