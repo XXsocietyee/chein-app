@@ -172556,6 +172556,23 @@
         }
       }
     },
+    "playHelp.receipt.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading score detail…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取分数明细…"
+          }
+        }
+      }
+    },
     "playHelp.receipt.net": {
       "extractionState": "manual",
       "localizations": {
