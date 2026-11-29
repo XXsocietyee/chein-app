@@ -23,9 +23,12 @@ import SwiftUI
                         }
                         Text("roam.shareLink.ready").cyText(.meta).foregroundStyle(.secondary)
                     case .failed?:
-                        Label("roam.shareLink.failed", systemImage: "exclamationmark.triangle").cyText(.meta).foregroundStyle(.secondary)
-                        Button("action.retry") { Task { await publish(publisher) } }.frame(minHeight: 44)
-                            .accessibilityIdentifier("roam.shareLink.retry")
+                        CYSectionFailure {
+                            Text("roam.shareLink.failed")
+                        } actions: {
+                            Button("action.retry") { Task { await publish(publisher) } }
+                                .accessibilityIdentifier("roam.shareLink.retry")
+                        }
                     case .unavailable?:
                         RoamShareLinkDormantNotice()
                     case nil:

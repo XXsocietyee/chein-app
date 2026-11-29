@@ -940,3 +940,11 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 | `pages/club/series` 系列活动负责人 (level C) | `App/ClubSeriesLeadPicker.swift:101` | Unchanged | **Fixed (P42).** Same change; id `club.seriesLead.loading` kept |
 | `pages/club/series` 场次列表 (level C) | `App/ClubSeriesOccurrenceBrowser.swift:264` | Unchanged (场次 rows; 刷新/重试 button already present) | **Fixed (P42).** List loader → `.row` skeleton; id `club.occurrences.loading` kept |
 | `pages/club/members` 入会申请 / 成员 detail (level C) | `App/ClubManagementView.swift:210` | Unchanged | **Fixed (P42).** Form loader → `.row` skeleton on a clear row, shown only on the first read (`snapshot == nil`, same rule as the list at `:80`); a refresh no longer pushes a spinner row above the request detail (actions stay disabled while loading). Id kept |
+
+## Pass 97: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states batch 14 row #470 `→ club` (low: first read in the series / role recovery sections)
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/series` create form · 原创建结果 recovery (level C) — k60 #470 | `App/ClubSeriesOriginalResultSection.swift:39` (in `ClubGovernanceCommandForm` `Form`) | Unchanged | **Fixed (P42).** Bare, unlabelled `ProgressView()` → `CYSkeleton(.row)` on a clear row with new words `seriesOriginal.loading` 正在核对原请求… / "Checking the original request…" (en + zh-Hans) |
+| `pages/club/roles` 角色分配记录 / 撤销记录 (level C) — k60 #470 | `App/ClubRoleAssignmentRecoverySection.swift:24`, `App/ClubRoleRevocationRecoverySection.swift:24` (in `ClubGovernanceViews` `List`) | Unchanged | **Fixed (P42).** Labelled spinner → `CYSkeleton(.row)` with the same `roleAssign.loading` / `roleRevoke.loading` words on a clear row |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 50).

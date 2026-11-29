@@ -18,7 +18,9 @@ import SwiftUI
                 }
             }
             switch model.phase {
-            case .idle, .loading: ProgressView("feVisitConfig.loading")
+            case .idle, .loading:
+                CYSkeleton(variant: .formSection, label: "feVisitConfig.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("feVisitConfig.loading")
             case .failed(let error):
                 Label(LocalizedStringKey(error.localizationKey), systemImage: "exclamationmark.triangle")
                 Button("feVisitConfig.reload", systemImage: "arrow.clockwise") { Task { await model.load() } }

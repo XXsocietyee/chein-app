@@ -1311,7 +1311,19 @@ Branch up to date with `origin/design/r3-a11y` (run 87); merged `origin/ui/combi
 | `pages/searchmap/index` location-denied banner | `MPGap/PlayerContent/SearchMapExplorerGapView.swift` | ✓ (notice + 去设置 kept) | Label + `Spacer` + button in one row squeezed the notice word by word at AX sizes. Stacks at accessibility sizes, notice wraps. Level C | Done |
 
 
+### Run 89 (2026-11-29)
+Merged `origin/ui/combined-r7` (38 commits, clean). Sweep index is still build 8b103a0d8 (already read), no new coordinator a11y-dt finding. Worked the run 88 Not done item: `.overlay(alignment: .top/.bottom/…)` capsules over map screens that hold text (scripted scan of 358 map-related player files, 30 overlay hits read).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/roam/index` fog map (已探索 n% · n 待确认 chip) | `RoamFogMapView.swift` (`CYFogCoverageBadge` overlay) | ✓ (coverage chip kept, top-trailing) | Four texts in one capsule with a 36 pt min height ran past the screen edge at AX5 over the map. Capped at xxxLarge with Large Content Viewer on long-press (same as the map weather chip). Level A | Done |
+| `subpackageRoam` live roam map (same chip) | `RoamLiveFogHost.swift` (`RoamLiveFogBadge`) | ✓ | Same cap + Large Content Viewer. Level A | Done |
+| `subpackageRoam` live roam 新区域已点亮 toast | `RoamLiveSessionView.swift` (`CYRevealToast` overlay) | ✓ (toast kept, transient, VoiceOver label + `.updatesFrequently` kept) | One-line toast ran off both edges at AX5. Capped at xxxLarge. Level A | Done |
+| 城市地图 › 地点已下线 sheet | `CityKit/CityPropertySheet.swift` (`CitySheetHost` gone-place branch) | ✓ (icon + 这个地点已经不在地图上了 kept) | One fixed 200 pt detent clipped the icon and two-line text at AX sizes. Detent is now `@ScaledMetric(relativeTo: .body)` (200 at default). Fixed-height detent scan: property 420 pt (+ `.large`), shield (fits content), nearby 64 pt peek (+ medium / large), orientation run / edit overview peeks (+ medium / large) clean. Level A | Done |
+| other hits | `PlayExperienceView` night hint (wraps, announced) and coupon toast (wraps, combined button), `MapWeatherLayer` chip (capped at AX3), `CityBoardScreens` holdings capsule (run cap), `CityRoamRootView` drawer, `RoamMapHomeView` panel (coordinator-settled), pin / badge corner overlays (glyphs) | — | Clean. No change | Checked |
+
 ## Not done (next run starts here)
+- Run 89 finished the map overlay capsule scan (2 chips + 1 toast capped). Next: pages in the area without a row; candidate: `CYFogCoverageBadge` VoiceOver drops the "n unconfirmed" part (label + percent only) and reads "—" as dash (DesignSystem, see For other lanes); the fixed-height detent scan is done too (1 scaled); candidate: `.frame(width: N)` side columns beside text in sheets at AX5.
 - Run 88 finished the top-inset header scan (2 stacked). Next: pages in the area without a row; candidate: `.overlay(alignment: .top)` / `.overlay(alignment: .bottom)` capsules on map screens holding text with `lineLimit(1)` at AX sizes.
 - Run 87 finished the `.principal` title scan (2 capped). Next: pages in the area without a row; candidate: `.safeAreaInset(edge: .top)` headers that hold text (they push content down at AX5; check they scroll or cap).
 - Run 86 finished the `Spacer` + bordered button row scan (2 stacked). Next: pages in the area without a row; the `Menu` / `Picker` beside a title scan is clean too; candidate: `.toolbar` `.principal` custom title views without `cyWrapText`.
@@ -1336,6 +1348,7 @@ Branch up to date with `origin/design/r3-a11y` (run 87); merged `origin/ui/combi
 
 
 ## For other lanes
+- ds-consistency: `CYFogCoverageBadge` (`App/DesignSystem/CYFogEngine.swift:31`) sets `.accessibilityValue(percentText)` only, so VoiceOver never hears the "n unconfirmed" cells shown beside the percent, and an unknown reading is spoken "dash". Add the pending count to the value and map "—" to an Unknown string.
 - en-layout: `ClubChannelMessagingView.swift` new-message jump pill reads "1 new messages" in en (inline `copy(...)`, no plural); use a plural catalog key.
 - mp-club: `tools/check_club_event_calendar.py` fails on combined-r7 at its first check ("normal club-detail entry": `ClubDetailView.swift` no longer contains `ClubEventCalendarView(clubID: id, identity: reader.clubIdentity, governance: governance)` verbatim). Pre-existing, not caused by a11y-dt; update the entry or the check.
 - ds-consistency: `CYFactRow` (`App/DesignSystem/CYCityKit.swift:38`) combines label + `Text(verbatim: value)`, so a "—" value is read "dash" on 9 city/roam rows. Add `var spokenValue: Text? = nil` used as the value text's accessibility label (or map "—" to `PageTemplateVoiceOver.spoken`).

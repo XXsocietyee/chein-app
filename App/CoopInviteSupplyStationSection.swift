@@ -52,7 +52,7 @@ struct CoopInviteStationMerchant: Identifiable, Equatable {
         case .loading:
             CYSkeleton()
         case .failed:
-            stationNote(merchant.name, locale.pick("据点读取失败", "Stations did not load"))
+            stationNote(merchant.name, locale.pick("据点读取失败", "Couldn't load stations"))
             retryButton(merchant.id)
         case .ready:
             let options = lists[merchant.id] ?? []
