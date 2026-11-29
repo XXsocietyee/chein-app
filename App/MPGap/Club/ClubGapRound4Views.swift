@@ -189,7 +189,12 @@ public struct ClubGapGroupCodeSessionPickerView: View {
                     }
                 }
             case .empty:
-                ContentUnavailableView("gap.club.groupCode.empty", systemImage: "calendar").listRowBackground(Color.clear)
+                ContentUnavailableView {
+                    Label("gap.club.groupCode.empty", systemImage: "calendar")
+                } actions: { CYStateActions {
+                    Button("gap.club.groupCode.enterManage", action: onOpenManage)
+                        .buttonStyle(.bordered)
+                } }.listRowBackground(Color.clear)
             case .invalid:
                 ContentUnavailableView {
                     Label("gap.club.groupCode.invalid", systemImage: "exclamationmark.triangle")

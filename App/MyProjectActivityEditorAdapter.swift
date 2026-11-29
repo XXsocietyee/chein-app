@@ -27,8 +27,12 @@ import SwiftUI
     var body: some View {
         Group {
             if revoked || epochLost {
-                Text("revoked \(request.activityID)", tableName: "MyProjectActivityEditor")
-                    .accessibilityIdentifier("myProject.state.activityEditorRevoked")
+                ContentUnavailableView {
+                    Label { Text("title.revoked", tableName: "MyProjectActivityEditor") } icon: { Image(systemName: "lock") }
+                } description: {
+                    Text("revoked \(request.activityID)", tableName: "MyProjectActivityEditor")
+                }
+                .accessibilityIdentifier("myProject.state.activityEditorRevoked")
             } else if let controller {
                 ActivityEditingView(owner: controller, makeActivityCover: makeCover)
                     .id(editorIdentity)
@@ -38,10 +42,15 @@ import SwiftUI
                     }
                     .accessibilityIdentifier("myProject.state.activityEditor")
             } else if resolved {
-                Text("unavailable \(request.activityID)", tableName: "MyProjectActivityEditor")
-                    .accessibilityIdentifier("myProject.state.activityEditorUnavailable")
+                ContentUnavailableView {
+                    Label { Text("title.unavailable", tableName: "MyProjectActivityEditor") } icon: { Image(systemName: "calendar.badge.exclamationmark") }
+                } description: {
+                    Text("unavailable \(request.activityID)", tableName: "MyProjectActivityEditor")
+                }
+                .accessibilityIdentifier("myProject.state.activityEditorUnavailable")
             } else {
-                ProgressView().accessibilityIdentifier("myProject.state.activityEditorLoading")
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("myProject.state.activityEditorLoading")
             }
         }
         .onAppear(perform: resolve)
