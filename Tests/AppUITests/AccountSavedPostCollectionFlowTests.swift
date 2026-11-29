@@ -75,9 +75,11 @@ final class AccountSavedPostCollectionFlowTests: XCTestCase {
     }
     func testSavedPostPageFailureRetainsRowsAndRetryDoesNotSkip() {
         launch("postPageFailure"); open("accountCollection.openFavorites")
-        let more = app.buttons["accountCollection.posts.loadMore"]
-        reveal(more); more.tap()
-        XCTAssertTrue(app.staticTexts["Sample saved post page unavailable"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["accountCollection.post.801"].waitForExistence(timeout: 10))
+        // The 加载更多 row loads the next page as it scrolls in (`CYLoadMoreRow`): scroll until the page failure shows.
+        let failure = app.staticTexts["Sample saved post page unavailable"]
+        for _ in 0..<10 where !failure.exists { app.swipeUp() }
+        XCTAssertTrue(failure.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["accountCollection.post.801"].exists)
         let retry = app.buttons["accountCollection.retry"]
         reveal(retry); retry.tap()

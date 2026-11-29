@@ -211,6 +211,8 @@ struct HomeHeroHeaderSectionView: View {
                 .foregroundStyle(.secondary)
                 .frame(minHeight: CYSpacing.minTouchTarget)
             }
+            .accessibilityLabel(Text("official.city"))
+            .accessibilityValue(Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale))))
             .accessibilityIdentifier("homeIndex.hero.city")
         } else {
             Label {
