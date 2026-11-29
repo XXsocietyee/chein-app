@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This identity can't view account information"
+            "value": "Your account details can’t be shown right now"
           }
         },
         "zh-Hans": {
@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to refresh and confirm this account's permission"
+            "value": "Tap to refresh"
           }
         },
         "zh-Hans": {
@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind a phone number before requesting a verification code"
+            "value": "Add a phone number before requesting a verification code"
           }
         },
         "zh-Hans": {
@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Look up the original request"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry with the original input"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -109,7 +109,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the request that hasn't run"
+            "value": "Cancel this action"
           }
         },
         "zh-Hans": {
@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping applies only to the original request that hasn't run. Work already submitted is not undone."
+            "value": "Canceling only stops an action that hasn’t gone through. Anything already done stays done."
           }
         },
         "zh-Hans": {

@@ -641,6 +641,9 @@ struct ProfileEditView: View {
         self.onSaved = onSaved
         self.sessionRevision = sessionRevision; self.categoryReader = categoryReader; self.avatarDependencies = avatarDependencies; self.caseImageReader = caseImageReader
     }
+    /// The first read failed: the state above carries 重新加载, so the form-bottom reload is not repeated.
+    private var firstReadFailed: Bool { model.coordinator.snapshot == nil && !model.busy && model.coordinator.messageKey != nil }
+    private func reloadTapped() { Task { await model.requestReload() } }
     private var editorForm: some View {
         Form {
             if model.coordinator.identity == nil {
@@ -663,14 +666,19 @@ struct ProfileEditView: View {
                     // mp-settings r3: MP gerenziliao.wxml:8-13 — first read shows 正在读取个人资料; a failed first read shows
                     // 资料暂时不可用 · 请稍后重新加载 with 重新加载 (the reload button below).
                     if model.busy {
-                        Label { Text("profile.edit.loadingFirst") } icon: { ProgressView() }
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.updatesFrequently)
+                        CYSkeleton(variant: .formSection, label: "profile.edit.loadingFirst")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("profile.edit.loadingFirst")
                     } else if model.coordinator.messageKey != nil {
+                        // mp-states r3: MP gerenziliao.wxml:11-13 cy-state-shell primary 重新加载 sits inside the state.
                         ContentUnavailableView {
                             Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
-                        } description: { Text("profile.edit.loadUnavailableHint") }
+                        } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
+                            Button(action: reloadTapped) { Text("profile.edit.reload") }
+                                .buttonStyle(.borderedProminent)
+                                .controlSize(.large)
+                                .accessibilityIdentifier("profile.edit.loadRetry")
+                        } }
                         .listRowBackground(Color.clear)
                         .accessibilityIdentifier("profile.edit.loadUnavailable")
                     }
@@ -727,7 +735,10 @@ struct ProfileEditView: View {
                         ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
                     }.disabled(!model.canBeginTextEdit)
                     Section("context.preferences.title") {
-                        LabeledContent("context.preferences.selected", value: selectedPreferences.map { String($0.count) } ?? "—")
+                        LabeledContent("context.preferences.selected") {
+                            Text(verbatim: selectedPreferences.map { String($0.count) } ?? "—")
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: selectedPreferences.map { String($0.count) }))
+                        }
                         // A3-09 (gerenziliao.wxml 路线偏好): the chosen preferences as chips; ids without a loaded name are skipped.
                         let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
                         if !named.isEmpty {
@@ -768,16 +779,16 @@ struct ProfileEditView: View {
                         .disabled(model.busy || model.textEdit != nil)
                         .accessibilityIdentifier("profile.edit.retrySave")
                 }
-                Button {
-                    Task { await model.requestReload() }
-                } label: {
-                    Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
-                        .frame(maxWidth: .infinity)
+                if !firstReadFailed {
+                    Button(action: reloadTapped) {
+                        Text(LocalizedStringKey(model.coordinator.isLocked ? "profile.edit.check" : "profile.edit.reload"))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .disabled(model.busy || model.textEdit != nil).accessibilityIdentifier("profile.edit.reload")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(model.busy || model.textEdit != nil).accessibilityIdentifier("profile.edit.reload")
-                if model.busy { CYLoadingState(messageIdentifier: "profile.edit.busy").listRowBackground(Color.clear) }
+                if model.busy, model.coordinator.snapshot != nil { CYLoadingState(messageIdentifier: "profile.edit.busy").listRowBackground(Color.clear) }
             }
         }
     }

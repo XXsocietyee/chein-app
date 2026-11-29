@@ -47,6 +47,26 @@ import FoundationNetworking
         "{\"viewer_id\":2,\"peer_id\":\(command.peerID),\"expected_block_id\":\(command.expectedBlockID),\"request_id\":\"\(command.requestID.uuidString.lowercased())\",\"action\":\"UNBLOCK\",\"payload_hash\":\"\(command.fingerprint)\",\"outcome\":\"\(outcome)\",\"reason\":\"\(reason)\"}"
     }
 
+    func testListIsGetWithCursorAndDecodesItemsAndWriteFlag() async throws {
+        let c = try context(), t = Recorder()
+        t.reply = envelope(#"{"viewer_id":2,"items":[{"block_id":4410,"peer_id":9,"nickname":"夜跑小林"},{"block_id":4402,"peer_id":31,"nickname":"阿哲"}],"has_more":false,"next_cursor":null,"write_enabled":true}"#)
+        let value = try await service(c, t).page(cursor: 0)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/native/blacklist/list")
+        XCTAssertEqual(queryNames(request), ["cursor"])
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(value.viewerID, 2)
+        XCTAssertEqual(value.items.count, 2)
+        XCTAssertEqual(value.items.first?.blockID, 4410)
+        XCTAssertEqual(value.items.first?.peerID, 9)
+        XCTAssertEqual(value.items.first?.nickname, "夜跑小林")
+        XCTAssertEqual(value.items.last?.blockID, 4402)
+        XCTAssertFalse(value.hasMore)
+        XCTAssertNil(value.nextCursor)
+        XCTAssertTrue(value.writeEnabled)
+    }
+
     func testCurrentIsGetWithPeerIDAndDecodesBlockRow() async throws {
         let c = try context(), t = Recorder()
         t.reply = envelope(#"{"viewer_id":2,"peer_id":9,"blocked":true,"block_id":4401}"#)

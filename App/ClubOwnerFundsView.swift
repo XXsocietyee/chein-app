@@ -223,8 +223,8 @@ struct ClubOwnerFundsSection: View {
         Section("club.ownerFunds.title") {
             Text("club.ownerFunds.accountScope").font(.footnote).foregroundStyle(.secondary)
             if workflow.loading {
-                ProgressView { Text("wallet.loading") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "wallet.loading")
+                    .listRowBackground(Color.clear)
             }
             if current, let value = workflow.funds, workflow.loadedScope == context.reader?.scope {
                 if !value.amountsKnown { Text("wallet.amountsUnknown").font(.footnote).foregroundStyle(.secondary) }

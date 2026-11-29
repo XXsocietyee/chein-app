@@ -3133,3 +3133,42 @@ public enum ChannelCopy {
     public static func isChinese(_ locale: Locale) -> Bool { AppLanguage.interfaceIsChinese(locale) }
     public static func text(_ zh: String, _ en: String, locale: Locale) -> String { isChinese(locale) ? zh : en }
 }
+
+/// MP `pages/club/governance` shows a ban as 封禁原因：{{banReason}}: the reason sentence only, never a
+/// machine code. Older writes stored "CODE: text" in `reason`, and reads without `reasonCode` default to
+/// "VIOLATION", so the line strips a leading code and falls back to a localized label for the code.
+public enum ChannelBanReasonCopy {
+    /// Stored English sentence of earlier channel bans; shown in the reader's language.
+    public static let legacyDefaultSentence = "Banned by club administrator for violating channel safety rules"
+
+    public static func defaultSentence(locale: Locale) -> String {
+        ChannelCopy.text("违反频道安全规则，已被管理员封禁", legacyDefaultSentence, locale: locale)
+    }
+
+    public static func label(code: String, locale: Locale) -> String {
+        switch code.uppercased() {
+        case "HARASSMENT": return ChannelCopy.text("骚扰或辱骂", "Harassment or abuse", locale: locale)
+        case "SPAM", "SPAM_SCAM": return ChannelCopy.text("垃圾或诈骗信息", "Spam or scam", locale: locale)
+        case "OBJECT_CONTENT": return ChannelCopy.text("违法或不良内容", "Illegal or objectionable content", locale: locale)
+        default: return ChannelCopy.text("违反频道规则", "Broke the channel rules", locale: locale)
+        }
+    }
+
+    public static func reason(code: String, text: String, locale: Locale) -> String {
+        var body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let colon = body.firstIndex(of: ":") {
+            let prefix = body[body.startIndex..<colon]
+            let isCode = !prefix.isEmpty && prefix.allSatisfy { ch in ch == "_" || (ch.isASCII && (ch.isUppercase || ch.isNumber)) }
+            if isCode {
+                body = String(body[body.index(after: colon)...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        if body == legacyDefaultSentence { return defaultSentence(locale: locale) }
+        if body.isEmpty { return label(code: code, locale: locale) }
+        return body
+    }
+
+    public static func line(code: String, text: String, locale: Locale) -> String {
+        ChannelCopy.text("封禁原因：", "Reason: ", locale: locale) + reason(code: code, text: text, locale: locale)
+    }
+}

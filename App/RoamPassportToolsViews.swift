@@ -254,11 +254,11 @@ struct RoamAnniversaryReadIntent {
                 .accessibilityIdentifier("roam.tools.anniversary.error")
             }
             if state.isLoading {
-                // mp-states r3: MP wxml:13 cy-skeleton loading → one labelled system loader (the words are shown and spoken).
+                // mp-roam-b r3 (k60-states #92): MP wxml:13 `cy-skeleton type="feed-card" count="2"` → the P42 feed-card skeleton; the loading words stay as the VoiceOver label.
                 Section {
-                    ProgressView { Text("roam.tools.anniversary.loading") }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, CYSpacing.xs)
+                    CYSkeleton(variant: .feedCard, label: "roam.tools.anniversary.loading")
+                        .accessibilityIdentifier("roam.tools.anniversary.loading")
+                        .listRowBackground(Color.clear)
                 }
             }
             ForEach(unavailableError == nil ? state.rows : []) { item in
@@ -781,7 +781,14 @@ struct RoamAnniversaryReadIntent {
                 Section { RoamExperienceIssue(error: error, retry: { lifetime.run(reader) { await $0.retry() } }, failureTitle: "roam.tools.recap.failed") }
                     .accessibilityIdentifier("roam.tools.recap.error")
             }
-            if (loading || !lifetime.ready) && page == nil { Section { ProgressView("roam.tools.recap.loading") } }
+            if (loading || !lifetime.ready) && page == nil {
+                // mp-roam-b r3 (k60-states #93): MP `tu-loading` 正在读取当月记录… → P42 metric skeleton (routes · places · stamps), same words for VoiceOver.
+                Section {
+                    CYSkeleton(variant: .merchantMetric, label: "roam.tools.recap.loading")
+                        .accessibilityIdentifier("roam.tools.recap.loading")
+                        .listRowBackground(Color.clear)
+                }
+            }
             // TRECAP-2: an all-zero month shows no share hero (MP R11 p1 F-5).
             if let page, page.counts.routes + page.counts.places + page.counts.stamps > 0 {
                 Section {

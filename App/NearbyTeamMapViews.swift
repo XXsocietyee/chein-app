@@ -118,7 +118,7 @@ struct NearbyTeamListHeader: View {
     let radius: Int
     let count: Int
     var body: some View {
-        Text("nearby.w208.listHeader \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "—")) \(count)")
+        Text("nearby.w208.listHeader \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius))) \(count)")
             .cyText(.bodyMedium).foregroundStyle(CYColor.textSecondary).accessibilityIdentifier("nearby.w208.listHeader")
     }
 }
@@ -163,7 +163,7 @@ struct NearbyTeamCornerBar: View {
     let openMine: () -> Void
     var body: some View {
         HStack(spacing: 12) {
-            CYStatusChip("nearby.w208.range \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? "—"))", tone: .neutral, systemImage: "scope")
+            CYStatusChip("nearby.w208.range \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.rangeText(radius) : (LocaleDisplay.radius(meters: Double(radius), locale: locale) ?? NearbyTeamPresentation.rangeText(radius)))", tone: .neutral, systemImage: "scope")
                 .accessibilityIdentifier("nearby.w208.range")
             CYPillButton(mineCount > 0 ? "nearby.w208.myTeams.count \(mineCount)" : "nearby.w208.myTeams", style: .secondary, fullWidth: false, action: openMine)
                 .accessibilityIdentifier("nearby.w208.myTeams")
@@ -194,7 +194,7 @@ struct NearbyTeamSubLine: View {
         if !team.addressName.isEmpty {
             parts.append(NearbyTeamPresentation.placeIsGather(team) ? Text("nearby.w208.place.gather \(team.addressName)") : Text("nearby.w208.place.near \(team.addressName)"))
         }
-        if let distance = team.distance { parts.append(Text("nearby.w208.distance \(LocaleDisplay.isChinese(locale) ? NearbyTeamPresentation.distanceText(distance) : (LocaleDisplay.distance(meters: distance, locale: locale) ?? "—"))")) }
+        if let distance = team.distance, distance.isFinite, distance >= 0 { parts.append(Text("nearby.w208.distance \(LocaleDisplay.distanceArgument(meters: distance, zhText: NearbyTeamPresentation.distanceText(distance), locale: locale))")) }
         guard var result = parts.first else { return Text(verbatim: "") }
         for part in parts.dropFirst() { result = result + Text(verbatim: " · ") + part }
         return result

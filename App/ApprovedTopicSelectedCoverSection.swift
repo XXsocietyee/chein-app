@@ -24,20 +24,20 @@ import SwiftUI
                     Text(String(localized: LocalizedStringResource("topicReview.coverSelection.reviewBinding", defaultValue: "This captured asset will replace the legacy cover only in a newly approved release. This request still needs review. Player access requires an authorized run pinned to that release.", locale: locale)))
                         .accessibilityIdentifier(id("selectedCover.reviewBinding"))
                 }
-                field(String(localized: LocalizedStringResource("topicReview.coverSelection.asset", defaultValue: "Selected asset ID", locale: locale)), cover.assetID, "selectedCover.asset")
+                field(String(localized: LocalizedStringResource("topicReview.coverSelection.asset", defaultValue: "Image number", locale: locale)), cover.assetID, "selectedCover.asset")
                 field(String(localized: LocalizedStringResource("topicReview.coverSelection.version", defaultValue: "Asset source version", locale: locale)), cover.sourceVersion, "selectedCover.version")
-                field(String(localized: LocalizedStringResource("topicReview.coverSelection.hash", defaultValue: "Verified asset byte SHA-256", locale: locale)), cover.contentHash, "selectedCover.hash")
-                field(String(localized: LocalizedStringResource("topicReview.coverSelection.selection", defaultValue: "Captured selection revision", locale: locale)), String(cover.selectionVersion), "selectedCover.selection")
-                field(String(localized: LocalizedStringResource("topicReview.coverSelection.slot", defaultValue: "Captured CONTENT ownership record", locale: locale)), String(cover.contentSlotID), "selectedCover.slot")
+                field(String(localized: LocalizedStringResource("topicReview.coverSelection.hash", defaultValue: "Image check code", locale: locale)), cover.contentHash, "selectedCover.hash")
+                field(String(localized: LocalizedStringResource("topicReview.coverSelection.selection", defaultValue: "Cover version", locale: locale)), String(cover.selectionVersion), "selectedCover.selection")
+                field(String(localized: LocalizedStringResource("topicReview.coverSelection.slot", defaultValue: "Cover record", locale: locale)), String(cover.contentSlotID), "selectedCover.slot")
                 if let source, let session {
                     Button(String(localized: LocalizedStringResource("ownedCover.openImage", defaultValue: "Read this selected cover image", locale: locale))) {
                         imageController.open(asset: cover.ownedAsset, session: session, source: source, parentCurrent: parentCurrent)
                     }.buttonStyle(.borderless).disabled(!parentCurrent() || !source.permits(.readAsset, session: session))
                         .accessibilityIdentifier(id("selectedCover.openImage"))
                 }
-                Text(String(localized: LocalizedStringResource("topicReview.coverSelection.notLoaded", defaultValue: "Image bytes are not loaded by this record view. The author-only locator is not opened as an arbitrary URL.", locale: locale)))
+                Text(String(localized: LocalizedStringResource("topicReview.coverSelection.notLoaded", defaultValue: "The image preview isn't shown here.", locale: locale)))
                     .cyText(.bodyCompact).accessibilityIdentifier(id("selectedCover.notLoaded"))
-            } header: { Text(String(localized: LocalizedStringResource("topicReview.coverSelection.title", defaultValue: "Captured selected cover", locale: locale))) }
+            } header: { Text(String(localized: LocalizedStringResource("topicReview.coverSelection.title", defaultValue: "Selected cover", locale: locale))) }
         .cySheet(item: imageController.binding(originalImage)) { original in Group {
             OwnedTopicCoverImageView(original: original) { imageController.close(original) }
         }

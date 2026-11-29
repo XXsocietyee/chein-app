@@ -136,9 +136,7 @@ struct ClubNotificationAudienceOption: Identifiable, Equatable {
         // This group is not its own screen: the notify form already owns the one title.
         Group {
             if model.loading || permit == nil {
-                ProgressView { Text("club.loading") }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
+                CYSkeleton(variant: .row, label: "club.loading")
                     .accessibilityIdentifier("club.audience.loading")
             }
             if isCurrent(), let permit, let options = model.accepted(expected, access: access) {

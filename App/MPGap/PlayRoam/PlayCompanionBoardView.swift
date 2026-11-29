@@ -33,8 +33,8 @@ struct PlayCompanionBoardView: View {
         if loading && board == nil && orientBoard == nil {
             // MP play/index.wxml:2029 board__loading 正在加载同行者榜.
             Section {
-                ProgressView { Text("playx.board.loadingLabel") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "playx.board.loadingLabel")
+                    .listRowBackground(Color.clear)
             }
             .accessibilityIdentifier("playx.board.loading")
         } else if failed {

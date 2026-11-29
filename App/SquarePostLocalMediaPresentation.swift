@@ -209,8 +209,8 @@ enum SquarePostLocalMediaPresentationState: Equatable {
             case .empty, .choosing: EmptyView()
             }
             if model.hasSelection {
-                Text(text("上传图片或移除本地选择后，才能保存到服务器或继续发布。本地媒体不会随草稿保存。",
-                          "Upload the image or remove the local selection before saving to the server or publishing. Local media is not saved with drafts."))
+                Text(text("上传图片或移除已选图片后，才能保存草稿或继续发布。未上传的图片不会随草稿保存。",
+                          "Upload the photo or remove it before you save or publish. Photos that aren't uploaded aren't saved with drafts."))
                     .font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("squarePostLocalMedia.pendingBoundary")
             }
         }

@@ -4,6 +4,6 @@ import XCTest
 final class AcceptRoamHistoryFlowTests: XCTestCase {
     func testRoamHistoryFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "r3-roam-history", markers: ["roam.experience.history.record", "roam.experience.history"], en: "Roaming history", zh: "漫游记录")
+        XCUIAcceptSmoke.cover(self, fixture: "r3-roam-history", markers: ["roam.experience.history.record", "roam.experience.history"], en: "Roam history", zh: "漫游记录")
     }
 }

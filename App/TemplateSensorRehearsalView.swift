@@ -80,8 +80,11 @@ import Combine
                     .id(controller.formID)
                 Section {
                     sensorText("feedback." + state.feedback.rawValue).accessibilityIdentifier("templateSensor.feedback")
-                    ProgressView(value: state.heldSeconds, total: state.duration)
-                    LabeledContent { Text(verbatim: String(format: "%.1f / %.1f", state.heldSeconds, state.duration)) }
+                    ProgressView(value: state.heldSeconds, total: state.duration).accessibilityHidden(true)
+                    LabeledContent {
+                        Text(verbatim: String(format: "%.1f / %.1f", state.heldSeconds, state.duration))
+                            .accessibilityLabel(Text("a11y.value.ofTotalText \(String(format: "%.1f", state.heldSeconds)) \(String(format: "%.1f", state.duration))"))
+                    }
                         label: { sensorText("held") }
                     Button(action: controller.resetAction()) { sensorText("retry") }
                         .accessibilityIdentifier("templateSensor.retry")

@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose Gameplay"
+            "value": "Choose gameplay"
           }
         }
       }
@@ -540,7 +540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete Option"
+            "value": "Delete option"
           }
         }
       }

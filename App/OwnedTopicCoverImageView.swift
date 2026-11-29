@@ -64,21 +64,21 @@ import UIKit
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: CYSpacing.lg) {
-                    Text(String(localized: LocalizedStringResource("ownedCover.authorImageScope", defaultValue: "Only this account can read this selected asset. This image is not a player grant or a publication receipt.", locale: locale)))
+                    Text(String(localized: LocalizedStringResource("ownedCover.authorImageScope", defaultValue: "Only you can see this image for now. It isn't shown to players yet.", locale: locale)))
                         .cyText(.meta).foregroundStyle(CYColor.textTertiary)
                         .accessibilityIdentifier("ownedCover.image.scope")
                     if original.flow.isCurrent, let image = model.image {
                         Image(uiImage: image).resizable().scaledToFit()
                             .clipShape(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-                            .accessibilityLabel(String(localized: LocalizedStringResource("ownedCover.authorImage", defaultValue: "Verified selected cover", locale: locale)))
+                            .accessibilityLabel(String(localized: LocalizedStringResource("ownedCover.authorImage", defaultValue: "Selected cover", locale: locale)))
                             .accessibilityIdentifier("ownedCover.image.content")
                     } else if original.flow.state == .loading || original.flow.state == .idle {
                         CYSkeletonBlock(height: 200, cornerRadius: CYRadius.md).accessibilityLabel(Text("cy.state.loading")).accessibilityIdentifier("ownedCover.image.loading")
                     } else {
-                        Text(String(localized: LocalizedStringResource("ownedCover.imageUnavailable", defaultValue: "This exact image is unavailable. No other version or image URL will be substituted.", locale: locale)))
+                        Text(String(localized: LocalizedStringResource("ownedCover.imageUnavailable", defaultValue: "This image can't be shown right now. No other image will be used instead.", locale: locale)))
                             .accessibilityIdentifier("ownedCover.image.unavailable")
                         if original.flow.isCurrent {
-                            CYPillButton(verbatim: String(localized: LocalizedStringResource("ownedCover.retryImage", defaultValue: "Read this exact image again", locale: locale)), style: .secondary, systemImage: "arrow.clockwise") { Task { await model.load() } }
+                            CYPillButton(verbatim: String(localized: LocalizedStringResource("ownedCover.retryImage", defaultValue: "Load the image again", locale: locale)), style: .secondary, systemImage: "arrow.clockwise") { Task { await model.load() } }
                                 .accessibilityIdentifier("ownedCover.image.retry")
                         }
                     }

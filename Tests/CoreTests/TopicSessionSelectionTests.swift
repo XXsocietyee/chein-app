@@ -21,6 +21,24 @@ final class TopicSessionSelectionTests: XCTestCase {
         XCTAssertEqual(TopicSessionSelectionResolution.resolve(activities: activities, hasDestination: true), .ready(activities))
     }
 
+    /// MP session-picker.js sessionRows (P-18/P-30): drop the auto-created topic window when real sessions exist, sort by start.
+    func testSessionRowsDropTheTopicWindowAndSortByStart() throws {
+        let listed = try detail("\"activityList\":[{\"id\":40,\"name\":\"Window\",\"startDate\":\"2026-12-01 00:00:00\",\"endDate\":\"2026-12-31 23:59:00\"},{\"id\":42,\"name\":\"Evening\",\"startDate\":\"2026-12-13 19:30:00\",\"endDate\":\"2026-12-13 21:30:00\"},{\"id\":43,\"name\":\"Undated\"},{\"id\":41,\"name\":\"Morning\",\"startDate\":\"2026-12-13 09:00:00\",\"endDate\":\"2026-12-13 11:00:00\"}]")
+        let activities = try XCTUnwrap(listed.activities)
+        let rows = TopicSessionSelectionResolution.sessionRows(activities)
+        XCTAssertEqual(rows.map(\.id), [41, 42, 43])
+        let resolved = TopicSessionSelectionResolution.resolve(activities: activities, hasDestination: true)
+        XCTAssertEqual(resolved.activities.map(\.id), [41, 42, 43])
+
+        let windowOnly = try XCTUnwrap(activities.first)
+        XCTAssertTrue(TopicSessionSelectionResolution.isWindow(windowOnly))
+        XCTAssertEqual(TopicSessionSelectionResolution.sessionRows([windowOnly]).map(\.id), [40], "Only the window left: keep it")
+        let end = try XCTUnwrap(TopicSessionSelectionResolution.windowEnd(windowOnly))
+        XCTAssertEqual(end.month, 12)
+        XCTAssertEqual(end.day, 31)
+        XCTAssertNil(TopicSessionSelectionResolution.windowEnd(rows[0]), "A real session has no window end")
+    }
+
     func testSelectionUsesOnlyRealActivityIDsFromTheCapturedSnapshot() throws {
         // Ticket 99 exists on the topic but has no activity mapping; its id
         // must never be accepted as an activity id.

@@ -502,7 +502,9 @@ public struct PlayCompletionReview: Equatable {
             guard node.needGPS == true, node.needScan != true, node.arrived != true,
                   system == "GCJ02", longitude.isFinite, latitude.isFinite else { throw PlayExperienceError.invalidAction }
         case (.merchantScan, .location(let longitude, let latitude, let system, _, _)):
-            guard node.visitCheck != .scan, node.visitCheck != .online,
+            // core-green r3: GPS visit only where PlayArrivalService offers 我已到达 (`.freeVisit`, story-locked
+            // nodes). An unlocked store keeps its scan evidence and refuses a location fix.
+            guard snapshot.isStoryLocked(node), node.visitCheck != .scan, node.visitCheck != .online,
                   system == "GCJ02", longitude.isFinite, latitude.isFinite else { throw PlayExperienceError.unsupported }
         case (.sensor, .sensor(let type, let payload)):
             guard type == node.sensorType else { throw PlayExperienceError.invalidAction }

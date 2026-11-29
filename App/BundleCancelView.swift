@@ -81,6 +81,12 @@ import SwiftUI
                 Cloud03Note(text: Text(verbatim: Cloud03Copy.shown(message)), symbol: "exclamationmark.triangle", tone: .danger)
             }
             Section {
+                Button {
+                    Task { await model.requestQuote(reservationID: reservationID, useWaiver: useWaiver) }
+                } label: {
+                    Label(phrase("重试", "Retry"), systemImage: "arrow.clockwise")
+                }
+                .accessibilityIdentifier("bundle.cancel.retry")
                 Button { model.dismiss() } label: {
                     Text(verbatim: phrase("返回", "Back"))
                 }
@@ -90,8 +96,8 @@ import SwiftUI
             Section {
                 Cloud03Note(
                     text: Text(verbatim: phrase(
-                        "正在等待服务器确认，请勿重复提交",
-                        "Waiting for the server to confirm. Please don't submit again."
+                        "正在确认，请勿重复提交",
+                        "Confirming. Please don't submit again."
                     )),
                     symbol: "clock",
                     tone: .warning

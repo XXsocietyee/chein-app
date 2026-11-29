@@ -44,6 +44,8 @@ import SwiftUI
     @State private var gate = SearchMapQueryGate()
     @State private var categoryGate = SearchMapQueryGate()
     @State private var preparedScope: UUID?
+    /// P41 清除筛选: bumped after the filters are cleared; the task re-searches the area once the onChange invalidations ran.
+    @State private var clearedFiltersRequest = 0
     init(reader: any SearchMapReading, mode: Mode, initialFilter: GlobalSearchQuery = .init(),
          initialArea: RoamSearchArea? = nil, onSignIn: (() -> Void)? = nil,
          destination: @escaping (SearchMapDestination) -> Destination) {
@@ -135,8 +137,8 @@ import SwiftUI
                             .accessibilityIdentifier("searchMap.areaRequired")
                     }
                 }
-                // P10: words, not a bare spinner — the nearby read says it is looking around you.
-                else if loading { ProgressView(mode == .nearby ? "search.r3.loading.nearby" : "search.r3.loading.map").frame(maxWidth: .infinity).accessibilityIdentifier("searchMap.loading") }
+                // P10 + P42: redacted rows with the loading words as the VoiceOver label.
+                else if loading { CYSkeleton(variant: .row, label: mode == .nearby ? "search.r3.loading.nearby" : "search.r3.loading.map").accessibilityIdentifier("searchMap.loading").listRowBackground(Color.clear) }
                 else if let issue { SearchMapIssue(key: issue) { startLoad() } }
                 if let result = visibleCityResults { cityContent(result) }
                 if let result = nearbyResults { nearbyContent(result) }
@@ -195,8 +197,7 @@ import SwiftUI
                     SearchMapCityDetailView(id: row.id, reader: reader, origin: route.origin, destination: destination)
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .navigationDestination(item: $publicLayerNavigation) { route in
@@ -224,8 +225,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("mapLayers.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("mapLayers.staleSelection")
+                MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")
             }
         }
         .onChange(of: publicLayerNavigation) { _, next in
@@ -263,6 +263,7 @@ import SwiftUI
         .onChange(of: tag) { _, _ in invalidate() }
         .onChange(of: cityRole) { _, _ in invalidate() }
         .onChange(of: sortType) { _, _ in invalidate() }
+        .task(id: clearedFiltersRequest) { reloadAfterClearingFilters() }
         .onChange(of: mapLayers.revision) { _, _ in selectedPin = nil; selectionFocused = false; layerNavigation = nil }
         .onChange(of: scenePhase) { _, _ in invalidateViewport() }
         .onChange(of: reader.manualAreaRevision) { _, _ in invalidateViewport() }
@@ -459,6 +460,22 @@ import SwiftUI
             if failure == .unauthorized, let onSignIn { Button("searchMap.signIn", action: onSignIn).frame(minHeight: 44) }
         }
     }
+    /// P41: a zero-result area with narrowing filters (category, date, price, city tag/role) offers 清除筛选. Sort never narrows.
+    private var filtersActive: Bool {
+        filter != GlobalSearchQuery(keyword: filter.keyword) || !tag.isEmpty || !cityRole.isEmpty
+    }
+    /// Same reset as the filter sheet's 重置 + 搜索, keyword and sort kept.
+    private func clearFilters() {
+        let cleared = GlobalSearchQuery(keyword: filter.keyword)
+        tag = ""
+        cityRole = ""
+        if filter != cleared { filter = cleared }
+        clearedFiltersRequest += 1
+    }
+    private func reloadAfterClearingFilters() {
+        guard clearedFiltersRequest > 0, area != nil, reader.isConfigured, !loading else { return }
+        startLoad()
+    }
     @ViewBuilder private func cityContent(_ value: CityNodeSearchResults) -> some View {
         let renderedContext = pinSelectionContext
         if mapLayers.shows(.activities) { failure(value.activityFailure, layer: "searchMap.kind.activity") }
@@ -468,7 +485,18 @@ import SwiftUI
             ContentUnavailableView {
                 Label(LocalizedStringKey(mapLayers.shows(.activities) && pagination.nextPage != nil ? "mapPagination.noMatchesYet" : "searchMap.empty"), systemImage: "mappin.slash")
             } description: {
-                if mapLayers.shows(.activities) && pagination.nextPage != nil { Text("mapPagination.filteredPage") }
+                if mapLayers.shows(.activities) && pagination.nextPage != nil {
+                    Text("mapPagination.filteredPage")
+                } else if filtersActive {
+                    Text("searchMap.filteredEmpty")
+                }
+            } actions: {
+                if filtersActive {
+                    Button("searchMap.clearFilters", action: clearFilters)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("searchMap.empty.clearFilters")
+                }
             }
         }
         if mapLayers.shows(.activities) {

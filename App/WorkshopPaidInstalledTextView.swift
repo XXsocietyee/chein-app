@@ -54,7 +54,7 @@ typealias WorkshopPaidInstalledTextControllerFactory = @MainActor (WorkshopPaidI
                 } else if controller.phase == .invalidated {
                     paidText(controller.issue == .disabled ? "notConfigured" : "sessionChanged")
                 } else if controller.phase == .loading {
-                    CYLoadingState().accessibilityLabel(paidText("loading")).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .formSection, labelText: paidText("loading")).listRowBackground(Color.clear)
                 } else if let content = controller.content {
                     Section {
                         paidFact("version", content.version)

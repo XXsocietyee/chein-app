@@ -25,7 +25,12 @@ private struct ActivityListDestination: Hashable { let id: Int }
                         Text(LocalizedStringKey(reader.activityListUnavailableMessageKey ?? "auth.notConfigured"))
                     }
                 } else if model.identity != identity || (model.isLoading && model.items.isEmpty) {
-                    ProgressView("activity.loading")
+                    List {
+                        CYSkeleton(variant: .card, label: "activity.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("activity.list.loading")
+                    }
+                    .listStyle(.insetGrouped)
                 } else if model.failed && model.items.isEmpty {
                     ContentUnavailableView {
                         Label { Text("activity.loadFailed").accessibilityIdentifier("activity.list.error") } icon: { Image(systemName: "wifi.exclamationmark") }
