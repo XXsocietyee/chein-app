@@ -630,13 +630,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh server drafts"
+            "value": "Refresh cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新服务器草稿"
+            "value": "刷新云端草稿"
           }
         }
       }
