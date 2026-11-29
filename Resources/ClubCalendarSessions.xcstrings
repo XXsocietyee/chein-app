@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No sessions were returned and results are truncated. Other sessions may exist."
+            "value": "No sessions found in what loaded. There may be more."
           }
         }
       }
@@ -108,7 +108,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No currently visible sessions were returned for this month."
+            "value": "No sessions this month."
           }
         }
       }

@@ -77,10 +77,15 @@ public enum ClubScanCopy {
 public struct ClubHostNodeAnswer: Decodable, Equatable, Sendable {
     public let question: String?
     public let answerReveal: String?
+    /// K60-B: the MP answer sheet also lists `answer.hints` and shows `answer.feedbackText`.
+    public let hints: [String]?
+    public let feedbackText: String?
 
-    public init(question: String? = nil, answerReveal: String? = nil) {
+    public init(question: String? = nil, answerReveal: String? = nil, hints: [String]? = nil, feedbackText: String? = nil) {
         self.question = question
         self.answerReveal = answerReveal
+        self.hints = hints
+        self.feedbackText = feedbackText
     }
 }
 
