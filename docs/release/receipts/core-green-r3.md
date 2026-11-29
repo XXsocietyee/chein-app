@@ -233,3 +233,20 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 2 Core changes, 1 extended test file and 7 new K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 13 (11-29)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` (`15b76d486`) cleanly and pushed. Since run 12 it changes Core in one place:
+- **Event Live Activity ticket link (mp-nav r3 29):** `QuestWidgetLinks.liveActivity(_:ticketID:)` / `eventTicket(_:)`, plus `ticketID` on `QuestLiveActivityAttributes` and `QuestLiveActivityDescriptor`, and the per-ticket key `event.<id>`. The new parameters all default, so existing callers still compile. `.end(.event, key: nil, …)` matches `case end(_, key: String?, …)`. No Core test pins `eventKey`; the App test was updated in the same change.
+
+It also adds 7 new Core test files that no Mac run has covered yet: K60 CommunityAction, CommunityFeed, CommunityGovernance, CommunityReport, PlayProof, PlayRuntimeExtras and TopicDetailRead. I read them against Core without a compiler, checking labels, `try`/`await`, access, test-transport conformance, the 03:10, 12:40 and 15:00 UTC traps, and name clashes, and traced each expected value. Six pass. One assertion would fail:
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| K60TopicDetailReadContractTests.testInfoToUserIsMultipartPostWithIDOnlyAndDecodesTopicPageFields | `TopicDetail` dropped only empty category names, so `{"categoryName":" "}` became a blank category chip on the topic page (`["城市解谜", " "]`). `TopicSummary` (list rows, same file, line 88) already drops whitespace-only names | (a) `TopicDetail` uses the same trimmed-empty rule; the name itself isn't rewritten. No other test reads `TopicDetail.categoryNames` with blank input | `Core/TopicContracts.swift` |
+
+Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
