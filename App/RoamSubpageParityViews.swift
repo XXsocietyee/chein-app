@@ -89,10 +89,12 @@ struct RoamRunCardTitle: View {
 struct RoamRunCardParityMeta: View {
     let record: RoamHistoryRecord
     @ScaledMetric(relativeTo: .footnote) private var medalTile: CGFloat = 26
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let card = RoamRunCardPresentation(record)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 0) {
+            let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: 0))
+            statLayout {
                 stat(card.distanceText, "roamSub.w208.history.km")
                 stat(card.shopsText, "roamSub.w208.history.shops")
                 stat(card.timeText, "roamSub.w208.history.duration")

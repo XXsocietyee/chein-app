@@ -734,6 +734,13 @@ Fetched; `origin/mp/r3-activity` (060078867) current, merged `origin/ui/combined
 |---|---|---|---|
 | `pages/square/index` post-card like state (`components/cy/post-card/index.wxml:122-129`: `heart-filled` only when `post.isLiked == 1`) | `App/SquareFixtureSupport.swift` (design fixture only) | sections unchanged ✓ | screenshot `zh-Hans-d2-square` / `en-d2-square`: all three posts drew `heart.fill` in the brand colour because the shared synthetic JSON carries `"isLiked":1`, while `SquareFixtureReader.isSignedIn` is false. The design-localized posts now swap it to `"isLiked":0`, so a guest sees outline hearts with the counts; Core `SquareSyntheticFixtures` (test-pinned) unchanged. Fixture only, no Release effect. Level B; unbuilt here, recheck `d2-square` in a sweep |
 
+## Eighty-fifth session (11-29 hourly, k60-states #315)
+Fetched; `origin/mp/r3-activity` (f08bd4da6) current, merged `origin/ui/combined-r7` (be7df0d03, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 note is for k60 Core tests). Not done rows are blocked or documented keeps. Re-read `k60-states-r3.md` (6cb75ec46): one new `→ activity` row, **#315**, in neither receipt (B receipt has no row for it); A takes it.
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| k60-states #315: `pages/square` composer workspace, 修订记录 load | `App/SquareWorkspaceView.swift:193` | sections unchanged ✓ | P42 / OWNER GOAL 03:45 loading rule: the revisions section's centred `ProgressView { cy.state.loading }.frame(maxWidth:)` is now `CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)` (same words). The `:150` / `:197` "inline copy" cells are the player's own draft body and the server revision text, shown `verbatim` by design (not app copy), so kept. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -754,6 +761,7 @@ Fetched; `origin/mp/r3-activity` (060078867) current, merged `origin/ui/combined
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-third session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** (`check_square_governance.py` needs the Flutter audit tree, not in the cloud)

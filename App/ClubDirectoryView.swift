@@ -176,7 +176,7 @@ private struct ClubDirectoryCard: View {
                 HStack(spacing: CYSpacing.md) {
                     // Sweep 0446d1c4f en-d4-directory: a List row squeezes a Label icon into its fixed icon column, which
                     // clipped the 48 pt thumbnail and centred the wrapped meta line. Plain HStack, text leading.
-                    ClubRowThumbnail(url: QuestifyCardArtwork.safeURL(club.cover) ?? QuestifyCardArtwork.safeURL(club.logo))
+                    ClubRowThumbnail(url: QuestifyCardArtwork.safeURL(club.cover) ?? QuestifyCardArtwork.safeURL(club.logo), name: club.name, clubID: club.id)
                     VStack(alignment: .leading, spacing: 2) {
                         ClubName(value: club.name).font(.headline)
                         if let secondary {

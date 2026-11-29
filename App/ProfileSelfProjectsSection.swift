@@ -63,7 +63,14 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
         Group {
             if reader.isCurrentContext {
                 Section("profile.selfProjects.title") {
-                    if model.isLoading || model.loadedScope == nil { ProgressView("creatorContent.loading") }
+                    if model.isLoading || model.loadedScope == nil {
+                        if model.page == nil && model.issue == nil {
+                            CYSkeleton(variant: .row, label: "creatorContent.loading")
+                                .listRowBackground(Color.clear)
+                        } else {
+                            ProgressView("creatorContent.loading")
+                        }
+                    }
                     if let issue = model.issue {
                         Text(LocalizedStringKey(issue.localizationKey)).accessibilityIdentifier("profile.selfProjects.issue")
                         if model.page != nil { Text("profile.selfProjects.stale").font(.footnote).foregroundStyle(.secondary) }

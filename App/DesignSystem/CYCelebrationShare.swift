@@ -35,7 +35,7 @@ enum CYCelebrationShare {
     /// Unknown numbers are `nil` stats (an em dash on the card), never 0.
     static func walk(_ payload: CYRoamSummaryPayload, locale: Locale, includeRoute: Bool = false) -> CYShareCardContent {
         let copy = CYCelebrationCopy(locale: locale)
-        let km = payload.kilometers.map { CYUnknown.decimal($0) }.flatMap { $0 == CYUnknown.dash ? nil : $0 }
+        let km = copy.roadNumber(payload.kilometers).map { CYUnknown.decimal($0) }.flatMap { $0 == CYUnknown.dash ? nil : $0 }
         let tiles = payload.tiles.map { CYUnknown.count($0) }.flatMap { $0 == CYUnknown.dash ? nil : $0 }
         let stamps = payload.stamps.map { CYUnknown.count($0) }.flatMap { $0 == CYUnknown.dash ? nil : $0 }
         return CYShareCardContent(
