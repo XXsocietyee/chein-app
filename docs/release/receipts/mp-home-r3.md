@@ -879,7 +879,12 @@ On `origin/mp/r3-home` (continue 83) with `origin/ui/combined-r7` merged. Brief 
 
 On `origin/mp/r3-home` (continue 84) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
 
+## Round 3 continue (86) — design review 11-29 Home hero art
+
+`docs/release/design-review-1129.md` (merged from `ui/combined-r7`) names mp-home once: "Home hero art is Memoji placeholders; replace with event photography before App Store screenshots". The posters are the MP's own (`utils/index/home-action-banner.js` poster jpgs → `HomeActionBannerPoster` in `App/HomeSearchTabParityViews.swift`); the repo has no event photography, so this is an owner asset (row below). The twin run's continue 85 already covers the topic review rows (same fix this run made; dropped mine on rebase).
+
 ## Not done / follow-ups
+- **Owner asset (design review 11-29):** Home action-banner posters (`images_home_banner_friends/club/merchant`) are the MP Memoji art; App Store screenshots need licensed event photos. Drop three jpgs into those imagesets (same names) and nothing else changes. Memoji are Apple artwork, so replace them before screenshots either way.
 - Needs a simulator pass (continue 85): topic 评价 rows show name/date with trailing stars, the unrated review has no stars, AX5 stacks (en + zh-Hans); `TopicFlowTests.testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen`.
 - Needs a simulator pass (continue 84): topic 组队 card rows show up to three faces and "12/5 19:30 · 地点" (en "12/5, 7:30 PM · Place"); the lobby title carries the session time (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 83): topic contact sheet with a failing save shows the red footer and stays open (en + zh-Hans, AX5).

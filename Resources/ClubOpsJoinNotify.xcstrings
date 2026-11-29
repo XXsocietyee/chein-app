@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t load join applications"
+            "value": "Couldn’t load join requests"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join applications not updated yet"
+            "value": "Join requests not updated yet"
           }
         },
         "zh-Hans": {

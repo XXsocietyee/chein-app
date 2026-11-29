@@ -39,7 +39,7 @@ class ProfileSelfMedalsSourceChecks(unittest.TestCase):
  def test_retire_clears_every_projection(self):
   self.assertIn('suspend(); context = nil; medals = nil; issue = nil',self.core)
  def test_view_only_renders_matching_owner(self):
-  self.assertIn('if let context',self.view);self.assertIn('if model.context != context { ProgressView',self.view)
+  self.assertIn('if let context',self.view);self.assertIn('if model.context != context {\n                        CYSkeleton(variant: .row, label: "social.loading")',self.view)  # k60 #331: first read is the kit skeleton, not a spinner
  def test_count_is_loaded_rows_not_invented_total(self):
   self.assertIn('String(medals.count)',self.view);self.assertIn('profile.selfMedals.loadedCount',self.view)
  def test_failures_have_explicit_read_retry(self):
