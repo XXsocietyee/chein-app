@@ -596,6 +596,14 @@ Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at st
 | 探索完成 (`ExploreCompletionView` in `App/ExploreCompletionView.swift`, from an order's 查看完成情况) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试; denied = cy-error with back only | the whole page's failure was a Section with a bare text line (the server sentence, or 无权查看 / 加载失败) and an unstyled 重试; a 403 still offered 重试, which re-reads the same denial | 403 → one `CYEmptyState` (`ContentUnavailableView`) `exploreCompletion.denied`, lock glyph, `kind: .failure`, no retry (system back leaves); other failures → `CYEmptyState` `exploreCompletion.failed` with the server sentence as the description and 重试 inside it (id `exploreCompletion.retry` kept, rendered-presentation ticket captured as before). No new keys; `test_explore_completion_read` 14/14 |
 | 频道 · 置顶消息 (`NativeChannelMessagePinsView`, from a channel chat · 置顶) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | with no pins loaded, the failure was a `ContentUnavailableView` with no action and the 重新读取置顶 button as a loose row under it | nothing loaded → 重新读取置顶 is a `.bordered` button inside the state (`CYStateActions`, same disabled rule and label); a failed refresh over loaded pins keeps the inline warning row + reload, as the search / revision pages already do |
 
+## Run 11-29 ~17:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half done, no overlap). Scan: section-level failures drawn as a bare text line + a loose button instead of the shared `CYSectionFailure`. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 漫游 · 定位设置 (`RoamLocationSettingsDestination` in `App/RoamLocationSettingsDestination.swift`, from 漫游 settings) — code read, no sweep fixture (level C) | native-only system location read (no MP page; MP global cy-inline-error · 重试 pattern) | a failed status read left a grey text row and a separate full-width 重试读取状态 button row in the 状态 section | one `CYSectionFailure` row: warning glyph + 无法读取定位状态，请重试。 with the borderless 重试读取状态 beside it (stacks at large type); ids `roam.locationSettings.readFailed` / `.retry` kept for `RoamLocationSettingsFlowTests`; no new keys |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
