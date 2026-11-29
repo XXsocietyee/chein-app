@@ -803,6 +803,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (71) — merge `ui/combined-r7`; my-teams lobby 已加入 / 进入队伍
+
+- Merged `origin/ui/combined-r7`. Brief: 01:30 sweep (activity / nav) has no mp-roam finding; sweep b787844f1 predates continue 69 (sticker date fix), so the e5b-stamp frame still shows the old fixture date. Roam sheets zh-Hans + en reviewed: map home peek row, stamp album art, official routes read correctly.
+
+| MP page → native | Difference | Fix | Level |
+|---|---|---|---|
+| `subpackageRoam/my-teams` lobby mode (`loadLobby` + `_joinedIds()` + `openLobbyTeam`) → `App/NativeR2/CityOrientation/CityOrientationTeamLobbyView.swift` | MP marks lobby rows the player already belongs to (`/api/team/my`): badge 已加入, go 进入队伍 → `pages/team/detail?teamId=`. Native always showed 申请加入 and opened the nearby map. | **Fixed:** after the lobby read, a read-only `makeTeamCoordinator().loadTeams()` (the existing `/api/team/my` reader, no new request type) fills `joinedTeamIDs` (ended / disbanded dropped); joined rows show the 已加入 label (`nearby.status.joined`) and trailing 进入队伍 (`nearby.enter`) and push `SessionTeamDetailView(lookup: .id)`; other rows unchanged (申请加入 → nearby map). A failed or unavailable read keeps every row 申请加入. Existing keys only (en "Joined" / "Open team"). Legacy `OrientLobbyTeamsView` body (flag off) unchanged. | B · Crafted |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -810,7 +820,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
-- my-teams lobby (K50, continue 70): mark already-joined teams 已加入 / 进入队伍 like the MP (needs `/api/team/my` in the lobby) — compiled pass.
+- my-teams lobby (K50, continue 70): already-joined teams 已加入 / 进入队伍 — done (continue 71); needs a compiled check by the integrator.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an
   upload-only camera mode returning the picture URL and session wiring for the coordinator — left for a compiled pass.
