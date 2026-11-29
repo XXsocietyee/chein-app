@@ -248,7 +248,7 @@ import SwiftUI
             if draftsLoading {
                 ProgressView { Text(verbatim: copy("正在读取草稿", "Loading drafts")) }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("square.cloud.drafts.loading")
+                    .accessibilityIdentifier("square.cloud.drafts.loading").listRowBackground(Color.clear)
             } else if drafts.isEmpty {
                 ContentUnavailableView {
                     Label {

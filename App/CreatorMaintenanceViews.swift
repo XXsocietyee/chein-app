@@ -331,7 +331,7 @@ struct CreatorStudioWriteIssueText: View {
 
     var body: some View {
         List {
-            if loading && ticket == nil { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+            if loading && ticket == nil { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if let ticket { content(ticket) }
             else { CreatorStudioIssueView(failure: failure) { Task { await load() } } }
         }

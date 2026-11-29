@@ -297,7 +297,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                     Text(LocalizedStringKey(destination == .cancellation && model.state.status == nil ? "fixr3.deregister.loading" : "compliance.loading"))
                 }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("compliance.loading")
+                    .accessibilityIdentifier("compliance.loading").listRowBackground(Color.clear)
             }
             // B-DR-03: the missing-bound-phone message shows inline under 获取验证码, not twice.
             if let error = model.state.error, error != DeregistrationBoundPhone.missingMessage {
@@ -940,7 +940,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             } else { Text("compliance.legalMissing") }
             if busy {
                 ProgressView { Text("compliance.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if let errorKey { Text(LocalizedStringKey(errorKey)) }
         }

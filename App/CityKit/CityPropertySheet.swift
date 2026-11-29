@@ -144,7 +144,13 @@ struct CityFactTable: View {
         } else {
             HStack(spacing: 4) {
                 if row.coin { CityCoin() }
-                Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                if row.value == "—" {
+                    // A missing value is drawn as a dash; VoiceOver says "Unknown" / "未知", not "dash".
+                    Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                        .accessibilityLabel(Text("growth.unknownValue"))
+                } else {
+                    Text(verbatim: row.value).cyText(.numericBody).foregroundStyle(palette.textPrimary)
+                }
             }
         }
     }
@@ -188,6 +194,7 @@ struct CityPropertySheet: View {
     @Environment(\.locale) private var locale
     @Environment(\.cyPalette) private var palette
     @Environment(\.openURL) private var openURL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var copy: CityCopy { CityCopy(locale: locale) }
     private var display: CityPlace {
@@ -210,7 +217,7 @@ struct CityPropertySheet: View {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
                 HStack { Spacer(); closeButton }.padding(.bottom, -CYSpacing.md)
                 CityDeedCard(place: display, size: expanded ? .full : .sheet)
-                    .animation(CityTokens.sheetSpring, value: expanded)
+                    .animation(reduceMotion ? CYMotion.reduced : CityTokens.sheetSpring, value: expanded)
                 banner
                 table
                 if let issue = store.issueCode {
@@ -315,7 +322,8 @@ struct CityPropertySheet: View {
                     .accessibilityIdentifier("city.property.claim")
                 if let holdings = store.holdings {
                     Text(verbatim: copy("持有 \(holdings.count) / \(holdings.limit)", "Holding \(holdings.count) / \(holdings.limit)"))
-                        .cyText(.caption).foregroundStyle(palette.textTertiary).frame(maxWidth: .infinity)
+                        .cyText(.caption).monospacedDigit().foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity)
+                        .accessibilityLabel(Text(verbatim: copy("持有 \(holdings.count)，共 \(holdings.limit)", "Holding \(holdings.count) of \(holdings.limit)")))
                 }
             case .other:
                 if let until = display.protectedUntil, until > Date() {

@@ -74,7 +74,7 @@ import SwiftUI
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("couponManagement.summary")
                     }
-                    if model.working || model.core.loading { CYLoadingState() }
+                    if model.working || model.core.loading { CYLoadingState().listRowBackground(Color.clear) }
                     // A failed read is an error notice above, not an empty list.
                     else if model.core.rows.isEmpty, model.core.issue == nil {
                         ContentUnavailableView("couponManagement.empty", systemImage: "tray").listRowBackground(Color.clear)
@@ -255,7 +255,7 @@ private struct CouponManagementDetailItem: Identifiable {
                     }
                 }
                 if let review = model.core.review { CouponManagementReviewSection(model: model, review: review) }
-            } else if model.working { ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity) }
+            } else if model.working { ProgressView { Text("couponManagement.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else { Text("couponManagement.unavailable") }
         }
         .merchantM02Page()

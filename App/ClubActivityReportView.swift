@@ -152,7 +152,7 @@ import SwiftUI
         List {
             if flow.loading && flow.choices.isEmpty && flow.failure == nil {
                 ProgressView { Text("club.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
                 Section {

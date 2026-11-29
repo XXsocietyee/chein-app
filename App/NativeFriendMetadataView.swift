@@ -52,7 +52,7 @@ import SwiftUI
             if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
-                    .accessibilityIdentifier("friendMeta.loading")
+                    .accessibilityIdentifier("friendMeta.loading").listRowBackground(Color.clear)
             }
             if !flow.isCurrent { notice("friendMeta.closed") }
             if let issue = flow.issue { notice(issue, symbol: "exclamationmark.triangle", identifier: "friendMeta.issue") }
