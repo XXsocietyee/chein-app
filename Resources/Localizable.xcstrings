@@ -312039,6 +312039,57 @@
         }
       }
     },
+    "club.topic.customers.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one has registered yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有人报名"
+          }
+        }
+      }
+    },
+    "club.topic.customers.filteredEmpty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No one in this group yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一档还没有人"
+          }
+        }
+      }
+    },
+    "club.topic.customers.filteredEmptyHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try another filter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换个筛选试试"
+          }
+        }
+      }
+    },
     "club.topic.director.failed": {
       "extractionState": "manual",
       "localizations": {

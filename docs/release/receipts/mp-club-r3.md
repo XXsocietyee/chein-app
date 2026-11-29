@@ -642,7 +642,9 @@ Merged `origin/ui/combined-r7`. Not done rows: none new. The b787844f1 build con
 
 | K50 `pages/club/topic-detail` 主题设置 denied (wxml:475 cy-empty 暂时不能查看主题设置 + reason) | `App/ClubOpsGovernanceSections.swift` `ClubOpsGovernanceDeniedNote` | Denial showed the generic 当前权限不允许访问此内容 headline | **gap → fixed (pass 66b).** `.topicSettings` is now a covered denial: lock note titled 暂时不能查看主题设置 / "Topic settings aren’t available to you", the permission sentence under it, 返回. 1 new key in `ClubOpsGovernance` |
 
-Remaining K50 copy misses for the next run: `club/topic-detail` 报名趋势获取失败 / 还没有带参与日期的报名 (native has no trend chart yet: check `topicStats`), 这一档还没有人 · 换个筛选试试 (filtered empty), `talent/list` feed states.
+| K50 `pages/club/topic-detail` 报名参与者 sheet (wxml:579-641: stats → filter chips → cy-empty 还没有人报名 / 这一档还没有人 · 换个筛选试试 → rows → 定向广播 → 按参与日期 · 报名人数 trend with 报名趋势获取失败 + 重试 / 还没有带参与日期的报名) | `ClubGovernanceReadView(.topicCustomers)` (`App/ClubGovernanceViews.swift`), `App/ClubTopicDetailRows.swift` `ClubTopicCustomersEmpty`, `App/ClubParticipationTrendSection.swift` | All parts present, but the trend sat **above** the rows (out of MP order); every empty session showed a generic 暂无数据 tray; trend error read 参与人数读取失败。 | **gap → fixed (pass 66c).** ① Trend moved after the rows and 定向广播 (MP order). ② One empty state for the whole list: 还没有人报名 / "No one has registered yet", or with a filter on 这一档还没有人 · 换个筛选试试 / "No one in this group yet · Try another filter"; sessions without rows are no longer listed as bare headers (MP flattens rows). ③ Trend error 报名趋势获取失败 / "Couldn’t load the registration trend", empty without the trailing 。; the 按参与日期统计… footer the MP does not have is removed (the header already says 按参与日期). 3 new keys (Localizable, en + zh-Hans) |
+
+Remaining K50 copy misses for the next run: `talent/list` feed states.
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 

@@ -777,15 +777,17 @@ struct ClubGovernanceReadView: View {
                         .onChange(of: topicCustomerFilter) { _, _ in Task { await load() } }
                     Text("club.gov.topicCustomers.countScope").font(.footnote).foregroundStyle(.secondary)
                 }
-                if let clubID = scope.clubID, let topicID = scope.topicID {
-                    ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
-                }
             }
             if operation == .leaderboard {
                 Picker("club.gov.sort", selection: $sort) { ForEach(["composite", "mileage", "pace", "duration"], id: \.self) { Text(LocalizedStringKey("club.gov.sort." + $0)).tag($0) } }
                     .onChange(of: sort) { _, _ in Task { await load() } }
             }
             if let snapshot, snapshotContext == readContext, identity == access.identity { content(snapshot) }
+            // K50 club/topic-detail wxml:629-640 (BL-98): the 按参与日期 trend comes last in the 报名参与者 sheet, after the
+            // participant rows and 定向广播.
+            if operation == .topicCustomers, let clubID = scope.clubID, let topicID = scope.topicID {
+                ClubParticipationTrendSection(clubID: clubID, topicID: topicID, identity: identity, viewerRevision: readContext.viewerRevision, access: access)
+            }
             if operation == .posts, snapshot != nil {
                 Section {
                     HStack {
@@ -2160,11 +2162,14 @@ struct ClubGovernanceReadView: View {
             }
             if operation == .topicCustomers {
                 ClubGovernanceFactRows(value: value, fields: ["soldCount", "pendingCount", "verifiedCount"], showUnknown: true)
-                ForEach(Array((value["sessions"].array ?? []).enumerated()), id: \.offset) { _, session in
+                // K50 club/topic-detail wxml:594: one empty state when no session has a row; a filter adds 换个筛选试试.
+                if (value["sessions"].array ?? []).allSatisfy({ ($0["rows"].array ?? []).isEmpty }) {
+                    ClubTopicCustomersEmpty(filtered: topicCustomerFilter != .all)
+                }
+                ForEach(Array((value["sessions"].array ?? []).filter({ !($0["rows"].array ?? []).isEmpty }).enumerated()), id: \.offset) { _, session in
                 ClubGovernanceFactRows(value: session, fields: ["timeText", "name"])
                 // CLB-topic-detail-10: MP cli-row (avatar initial, masked phone, 拨号 when callable, status chip).
                 let rows = session["rows"].array ?? []
-                if rows.isEmpty { ContentUnavailableView("club.gov.empty", systemImage: "tray") }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                     ClubTopicCustomerRow(row: row, sessionTime: session["timeText"].string)
                 }

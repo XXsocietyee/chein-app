@@ -120,7 +120,6 @@ struct ClubParticipationTrendSection: View {
                 }
             }
         } header: { Text("club.trend.title", tableName: "ClubParticipationTrend") }
-          footer: { Text("club.trend.scope", tableName: "ClubParticipationTrend").fixedSize(horizontal: false, vertical: true) }
         .onAppear { visible = true }
         .onDisappear { visible = false; model.retire() }
         .onChange(of: scenePhase) { _, value in if value != .active { model.retire() } }

@@ -102,13 +102,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load participation counts."
+            "value": "Couldn’t load the registration trend"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "参与人数读取失败。"
+            "value": "报名趋势获取失败"
           }
         }
       }
@@ -134,13 +134,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No registrations with a participation date yet."
+            "value": "No registrations with a participation date yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有带参与日期的报名。"
+            "value": "还没有带参与日期的报名"
           }
         }
       }
