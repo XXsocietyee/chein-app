@@ -872,6 +872,29 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - MP sections / order unchanged, no new strings. #14 stays with the A half (note above).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (76) — merge `ui/combined-r7`; k60-states `→ roam` #14 (middle row)
+
+- Merged `origin/ui/combined-r7` (one conflict, `App/RoamHistoryViews.swift:42`: kept this lane's `CYSkeleton(.row)` history loader and added ds-consistency's `.listRowBackground(Color.clear)` from run 67). Brief unchanged for mp-roam since 00:55; sweep 8b103a0d8 (`mp-roam/sheet-zh-Hans.jpg`): map home + 开始漫游 peek row, stamp album art, City sticker dates (11.28 · 老街 / 留于 2026-11-26), official routes all read correctly; no new finding. B lane (`mp/r3-roam-b`, run 03:10) reports its half done and did not take #14.
+
+| k60 row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #14 附近 Nearby teams (`subpackageRoam/nearby`) → `App/NearbyMapDiscoveryView.swift` `NearbyMapDiscoveryStatusView.status(.loading)` | the places / events map-layer reads showed a centred `ProgressView` with the MP words (P42: lists load as a skeleton); `CYSkeleton` takes only default-table keys | `nearby.map.poisLoading` (正在读取地点与商家… / Loading places and merchants…) and `nearby.map.eventsLoading` (正在读取附近活动与自由探索主题… / Loading nearby activities and free-exploration themes…) copied into `Localizable` with the same zh-Hans + en; each loading layer → `CYSkeleton(variant: .row, label:)`; when both layers load at once only the places skeleton draws (one placeholder over the list, both words still in the table). MP sections, order and the failed / unavailable states unchanged. | B · Crafted |
+
+- All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B). Remaining A-half rows need a compiled pass (P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag) or an owner value (P1-22). **A half done.**
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0 · check_nearby_team_module OK. No Swift build here.
+
+## Round 3 continue (77) — merge `ui/combined-r7` (39 commits, clean); core-test failure + mp-states finish-error row
+
+- Brief re-read: OWNER GOAL 11-29 03:45 order (P0 → P1 → P2 → P3); no new coordinator finding for mp-roam (sweep index still 8b103a0d8, read last run). New `docs/release/core-test-failures-1129.md` lists two roam-area tests.
+
+| Item → native | Gap | Fix | Level |
+|---|---|---|---|
+| `Tests/CoreTests/RoamOfficialTasksTests.swift:63-64` `testUnavailableOrUnsignedSceneNeverReads` (coordinator Mac run 04:03) | stale pin: ROAM-r11-2 / owner decision **D-73** opened the roam task list 全部 to guests (`Core/RoamOfficialTasks.swift` `load()`, MP `scene-roam-task-list/index.js:40-75` `mineDone = !signedIn`), so a signed-out load reads `all` once; line 64 then failed only because `calls` was never reset | test now pins the D-73 behaviour: signed out → `calls == ["all"]` and an empty 我的; `calls` reset before the no-identity case (still no read, no snapshot). Code unchanged. | Core test |
+| mp-states note (receipt :473) MP `pages/roam/index.wxml:926-930` `settleErr` cy-error → `App/RoamLiveSessionView.swift` `.recoveryRequired` section | the native recovery card had only the hint line and 核对本次漫游; the MP error title was missing | title row `roam.live.recoveryTitle` 漫游结果需要确认 / Your roam result needs confirming (warning glyph, `.bodyMedium`) above the existing hint (`.bodyCompact`, secondary), combined for VoiceOver (`roam.live.recoveryCard`); button and its identifier unchanged. The `eventErr` (活动进度) branch has no native counterpart: the native finish sends no activity-progress report, so there is nothing to show. | B · Crafted |
+
+- For mp-nav / core-green: `InboundLinkCatalogTests.swift:79` and `Core/InboundLinkCatalogPages.swift:260` use `shareToken=tok`, but `MiniProgramPageLink` accepts only an opaque 32-hex token (RSESS-1, `:320`), so the decision is "no navigation". Use a 32-hex sample token in both places. Not edited here (route table is mp-nav's).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -879,7 +902,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
-- k60-states `→ roam` #14 nearby map layer loader (middle row; A next run unless B takes it).
+- k60-states `→ roam` #14 nearby map layer loader: done (continue 76).
 - my-teams lobby (K50, continue 70): already-joined teams 已加入 / 进入队伍 — done (continue 71); needs a compiled check by the integrator.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an

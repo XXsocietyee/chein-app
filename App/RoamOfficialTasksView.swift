@@ -254,27 +254,18 @@ import SwiftUI
 private struct RoamTasksStaleLine: View {
     let retry: () -> Void
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline) {
-                Label("roam.tasks.staleLine", systemImage: "exclamationmark.triangle")
-                    .font(.footnote).foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                retryButton
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Label("roam.tasks.staleLine", systemImage: "exclamationmark.triangle")
-                    .font(.footnote).foregroundStyle(.secondary)
-                retryButton
-            }
+        // ds-consistency r3 run 69: the kit section failure (side by side when it fits, stacked otherwise).
+        CYSectionFailure {
+            Text("roam.tasks.staleLine")
+        } actions: {
+            retryButton
         }
     }
     private var retryButton: some View {
         Button(action: retry) {
             Text("official.retry")
-                .frame(minHeight: CYSpacing.minTouchTarget)
                 .contentShape(Rectangle())
         }
-            .buttonStyle(.borderless).font(.footnote.weight(.semibold))
             .accessibilityLabel(Text("roam.tasks.staleRetryLabel"))
             .accessibilityIdentifier("roam.tasks.staleRetry")
     }

@@ -28,9 +28,7 @@ extension EnvironmentValues {
             if !model.coordinator.authenticated {
                 if let onLogin { Button("team.signIn", action: onLogin) }
             } else if model.running && model.coordinator.currentTeams.isEmpty {
-                ProgressView { Text("team.loading") }
-                    .frame(maxWidth: .infinity)
-                    .accessibilityElement(children: .combine)
+                CYSkeleton(variant: .row, label: "team.loading")
                     .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
             }
             else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
@@ -128,8 +126,11 @@ private struct TeamHomeRow: View {
                     teamRecoveryButtons(pending: pending)
                 }
             }
-            if model.running {
-                ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: model.coordinator.detail != nil))) }
+            if model.running && model.coordinator.detail == nil {
+                CYSkeleton(variant: .detail, label: LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: false)))
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
+            } else if model.running {
+                ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: true))) }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)

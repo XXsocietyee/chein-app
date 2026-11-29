@@ -235,10 +235,11 @@ import QuestifyCore
                 }
                 if store.state == .failed {
                     Section {
-                        Label("mpPublish.keys.loadFailed", systemImage: "exclamationmark.circle")
-                            .foregroundStyle(CYColor.dangerText)
-                        Button("action.retry") { Task { await store.load() } }
-                            .buttonStyle(.borderless)
+                        CYSectionFailure {
+                            Text("mpPublish.keys.loadFailed")
+                        } actions: {
+                            Button("action.retry") { Task { await store.load() } }
+                        }
                     }
                 } else if readOnly {
                     Section {
