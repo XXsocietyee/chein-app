@@ -26,7 +26,7 @@ import SwiftUI
                         Label { Text("settings.becomeClubHost") } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconFlagBlue) }
                         Spacer(minLength: 0)
                         if loadingClubs { ProgressView() }
-                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary) }
+                        else { Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary).accessibilityHidden(true) }
                     }
                     .contentShape(Rectangle())
                 }
