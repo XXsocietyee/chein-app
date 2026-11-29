@@ -3176,3 +3176,29 @@ House pairs: **Share ↔ 分享** (10), **Copy ↔ 复制**, **Copy link ↔ 复
 
 Kept: `share.send` Share ↔ 转发 (`CYSquareShareSheet:61`; MP `pages/square/detail/index.wxml:112` owner note uses 转发).
 Merchant keys out of scope. Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
+
+## Run 86 (2026-11-29): Join / Leave and Follow / Unfollow word scan
+Merged combined-r7 (e1e314682). No new sweep since **8b103a0d8** (02:51Z). House pairs: **Join ↔ 加入**, **Leave ↔ 退出**
+(club / team / waitlist), **Apply to join / Request to join ↔ 申请加入**, **Join requests ↔ 入会申请 / 入队申请**,
+**Join method ↔ 加入方式** (MP `team` join page `tj-fact` 加入方式), **Follow / Following / Followers ↔ 关注 / 已关注 / 粉丝**
+(MP `profile/index.wxml:83-87` 好友 / 关注 / 粉丝). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `social.followingCount` (`SocialPublicProfileView:299`, next to 粉丝) | zh 关注人数 → **关注** (MP profile stat label; generator `tools/add_social_localizations.py` too) |
+| `d7.channelInvite.join` / `.joinFirst` (`NativeFriendChannelInviteEntry:161`) | en Join / Join first → **Request to join / Request to join first** (zh is 申请加入; same as `d7.teamInvite.requestJoin`) |
+| `gap.team.applicants` | en Join Applications → **Join requests** (= `fixr8.team.applicants.title`) |
+| `clubOpsJoin.failed` / `.stale` (`ClubOpsJoinNotifyViews`) | en "join applications" → **join requests** (= `club.management.requests`) |
+| `club.ops.joinPolicy` (`ClubOperationsViews`, `ClubOperationsReviewView`) | en Joining policy → **Join policy** (= `localDraft.field.joinPolicy`) |
+| `team.done.joinMode` (`Core/TeamContracts`, + `TeamLocalizations.fragment.json`) | en Join mode updated → **Join method updated** (= `team.mode.title`); zh kept 组队方式已更新 (backend msg, pinned in `TeamMembershipWriteTests:79`) |
+
+Kept (MP copy): `club.follow.failed` 关注没成功 (`pages/club/detail/index.js`), `squareWorkspace.policy.FOLLOWERS` 关注者
+(`pages/square/utils/square-share.js:6` 仅关注者), the locked rows 加入后可看成员名单 / 贡献榜 (MP club detail),
+`registration.waitlist.confirmCancel` 确认退出候补 (destructive confirm). Merchant keys out of scope.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- Next word scan: Save / Submit / Send (保存 / 提交 / 发送) labels.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

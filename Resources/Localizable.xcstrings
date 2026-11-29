@@ -29735,7 +29735,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Joining policy"
+            "value": "Join policy"
           }
         },
         "zh-Hans": {
@@ -64844,7 +64844,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join"
+            "value": "Request to join"
           }
         },
         "zh-Hans": {
@@ -64861,7 +64861,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join first"
+            "value": "Request to join first"
           }
         },
         "zh-Hans": {
@@ -79361,7 +79361,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join Applications"
+            "value": "Join requests"
           }
         },
         "zh-Hans": {
@@ -247925,7 +247925,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关注人数"
+            "value": "关注"
           }
         }
       }
@@ -361034,7 +361034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Join mode updated"
+            "value": "Join method updated"
           }
         },
         "zh-Hans": {
