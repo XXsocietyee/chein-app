@@ -128,13 +128,29 @@ import SwiftUI
     /// Source card: status, title, 单位/个人 tag + masked tax, 申请于 time, issuer · N 笔订单, 开票金额 (FIN-11-5).
     private func historyRow(_ row: InvoiceLaunchApplication) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Label {
-                Text(verbatim: invoiceString(row.status.labelKey))
-            } icon: {
-                Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint)
+            // K50 invoice/index card head: 发票申请 leading, the status trailing (orderbox_li_top).
+            HStack(alignment: .firstTextBaseline) {
+                invoiceText("historyCardKind").font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                Label {
+                    Text(verbatim: invoiceString(row.status.labelKey))
+                } icon: {
+                    Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint)
+                }
+                .font(.footnote)
+                .foregroundStyle(.secondary)
             }
-            .font(.footnote)
-            .foregroundStyle(.secondary)
+            // MP order-mode-line comes before the title name and only when the title has a type.
+            if !row.titleType.isEmpty {
+                HStack {
+                    Text(verbatim: invoiceString(row.titleType == "COMPANY" ? "COMPANY" : "PERSONAL"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: row.taxNoMasked.flatMap { $0.isEmpty ? nil : $0 } ?? invoiceString("personalTitle"))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
             Group {
                 if row.titleName.isEmpty {
                     // a11y-dt r3: a missing title shows "—" but is spoken "Unknown" / "未知".
@@ -145,16 +161,6 @@ import SwiftUI
             }
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                if row.titleType == "COMPANY" || row.titleType == "PERSONAL" {
-                    Text(verbatim: invoiceString(row.titleType))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-                Text(verbatim: row.taxNoMasked.flatMap { $0.isEmpty ? nil : $0 } ?? invoiceString("personalTitle"))
-                    .font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             // MP `moh-ico`: d_orderIcon (申请于) and d_orderIcon2 (issuer · N 笔订单), 12 pt at the meta size.
             if row.createTime != nil {
                 HStack(alignment: .firstTextBaseline) {

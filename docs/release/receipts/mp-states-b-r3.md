@@ -113,6 +113,14 @@ in `cursor-k50-*` / `cursor-k60-a*`.
 
 **Half done (run 11-29 ~00:50):** the B half (one row) is closed. Run stopped per the collision-fix rule.
 
+## Run 11-29 ~03:10 (thirteenth B run, split by half)
+
+Merged `origin/mp/r3-states` (d4340d557). A receipt open rows at start: none ("Not done" = P1-9, Cursor K50-R1); the A lane's
+02:40 run closed its own 月度回顾 / roam signed-out rows. Brief: no coordinator row for mp-states after 00:30 (00:55 correction is
+en-layout's; 01:30 sweep b787844f1 = mp-activity / mp-nav; mp-states sheets unchanged). No `lane-layout` rows for mp-states in
+`cursor-k50-*` / `cursor-k60-a*`.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |

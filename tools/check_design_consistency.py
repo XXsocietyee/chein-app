@@ -141,6 +141,10 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   avatar fallback a sized `Image(systemName: "person.crop.circle.fill")` (`.resizable()` on it or the 2 lines after) in
                   player App/: a missing face is the MP default `/images/d_profile.png` everywhere
                   (`MPAsset.AvatarDefault.dProfile`, as `MPAvatar` / `CYAvatarView` / square), never a grey glyph
+  monogram avatar a person's first letter (`String(name.prefix(1))`) drawn in a `Circle` (same line or the 6 lines
+                  around it) in player App/: a person with no photo gets the MP default face (`ClubMPAvatar` /
+                  `MPAvatar`, MP im/chat `senderAvatar || d_profile`), never a per-screen letter disc (channel chat
+                  "F", channel members; sweep b787844f1 mp-club `d4-channel-chat`) -> pass the avatar URL
   badge art       a procedural `ClubBadgeArt(` outside App/ClubKit/ in player App/: a member's badge / medal is drawn
                   by its own server art through `ObjectBadgeTileArtwork` (MP `image` / `medalImg`, MP default art,
                   `cyLockedArt`), the same tile on the badge wall, Me records, passport and profile medal rows
@@ -303,6 +307,11 @@ AVATAR_FALLBACK = 'avatar fallback'
 # the roam NPC drew a grey `person.crop.circle.fill` disc in the same slot. A small Label icon (unsized glyph) is a
 # list symbol, not a face, and is not flagged.
 AVATAR_GLYPH = re.compile(r'Image\(systemName:\s*"person\.crop\.circle\.fill"\)')
+MONOGRAM_AVATAR = 'monogram avatar'
+# One avatar (ds-consistency run 64, ADA §3 Avatars "S"/"F" monograms in settings and chat): a letter disc where the MP
+# shows `senderAvatar || '/images/d_profile.png'`.
+MONOGRAM_CALL = re.compile(r'\.prefix\(1\)')
+MONOGRAM_SHAPE = re.compile(r'\bCircle\(\)')
 BADGE_ART = 'badge art'
 # One collection object (ADA audit §3 "Badge identity": star medal on the wall vs orange hexagon on the profile;
 # ds-consistency run 58): the wall, Me records and passport draw a badge / medal with `ObjectBadgeTileArtwork`
@@ -660,7 +669,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
-         BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD)
+         MONOGRAM_AVATAR, BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE, STATE_CARD)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -1082,6 +1091,11 @@ def scan_file(rel, text):
     for index, (number, code) in enumerate(lines):
         if AVATAR_GLYPH.search(code) and any('.resizable()' in near for _, near in lines[index:index + 3]):
             hits.append((number, AVATAR_FALLBACK, code.strip()))
+    if not effect_surface(rel):
+        for index, (number, code) in enumerate(lines):
+            if MONOGRAM_CALL.search(code) and 'Text(' in code and \
+                    any(MONOGRAM_SHAPE.search(near) for _, near in lines[max(0, index - 6):index + 7]):
+                hits.append((number, MONOGRAM_AVATAR, code.strip()))
     if not rel.startswith(BADGE_ART_HOME):
         for number, code in lines:
             if BADGE_ART_CALL.search(code):

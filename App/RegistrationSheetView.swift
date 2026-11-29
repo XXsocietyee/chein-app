@@ -172,8 +172,8 @@ struct RegistrationSheetView: View {
                             G6PromotionCatalogSection(activityID: flow.activity.summary.id,
                                                       rewardCouponName: flow.quoteState.quoteValue?.completeRewardCouponName)
                         }
-                        ticketSection
-                        childAgeSection
+                        // 费用明细 is one card, as in MP baoming.wxml:142-209: the ticket row (ticketSection) and 儿童年龄
+                        // lead it, then the amounts. Sweep 01:30: a separate 票种 card left the header stranded at the fold.
                         quoteSection
                         deliverySection
                         refundTiersSection
@@ -874,13 +874,6 @@ struct RegistrationSheetView: View {
     /// 包含内容 = quote `delivery` rows (MP baoming.wxml:205-212, pages/activity/utils/quote-view.js:20-71).
     /// Split by MP position: 儿童年龄 sits right under the ticket row, 包含内容 after 费用明细,
     /// 商家暂停营业 in the bottom bar above the consent; 通行证 is a row inside 费用明细 (quoteSection).
-    private var childAgeSection: some View {
-        ActivityRegistrationGapSections(
-            childAgeRange: flow.selectedTicket?.childAgeRange,
-            selectedChildAge: childAgeBinding
-        )
-        .disabled(!flow.canEdit)
-    }
     private var deliverySection: some View {
         ActivityRegistrationGapSections(
             deliveryItems: flow.quoteState.quoteValue?.delivery?.rows(locale: locale) ?? []
@@ -924,51 +917,68 @@ struct RegistrationSheetView: View {
         )
     }
 
-    private var ticketSection: some View {
-        Section {
-            if flow.activity.tickets.isEmpty {
-                Text("registration.form.noTickets").foregroundStyle(.secondary)
-            } else {
+    /// MP baoming.wxml:144-153: the first 费用明细 row is the ticket itself, name left and `money.amount(price)` right
+    /// (¥ amount, 免费 when 0, 价格待定 without a server price, never a bare dash); a chevron opens the picker (B-08)
+    /// only when there is more than one ticket and no waitlist offer is held. Rows only: `quoteSection` owns the card.
+    @ViewBuilder private var ticketSection: some View {
+        if flow.activity.tickets.isEmpty {
+            Text("registration.form.noTickets").foregroundStyle(.secondary)
+        } else {
+            if let ticket = flow.selectedTicket {
                 if canChooseTicket {
-                    // B-08: the ticket row opens the picker only when there is more than one ticket,
-                    // and not while a waitlist offer is held for the current ticket.
                     Button {
                         focusedField = nil
                         showingTicketSheet = true
                     } label: {
-                        RegistrationChoiceRow(title: "registration.form.ticket", value: flow.selectedTicket?.name ?? "")
+                        LabeledContent {
+                            HStack(spacing: 6) {
+                                ticketPriceLabel(ticket)
+                                Image(systemName: "chevron.right")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                                    .accessibilityHidden(true)
+                            }
+                        } label: { Text(verbatim: ticket.name).foregroundStyle(.primary) }
                     }
                     .disabled(!flow.canEdit)
+                    .accessibilityHint(Text("registration.form.ticket"))
                     .accessibilityIdentifier("registration.form.ticketPicker")
                 } else {
-                    LabeledContent("registration.form.ticket") {
-                        Text(verbatim: flow.selectedTicket?.name ?? "")
-                            .foregroundStyle(.secondary)
-                    }
+                    LabeledContent {
+                        ticketPriceLabel(ticket)
+                    } label: { Text(verbatim: ticket.name) }
                     .accessibilityIdentifier("registration.form.ticketPicker")
                 }
-                if let ticket = flow.selectedTicket {
-                    // MP baoming.wxml:149-153 `money.amount(selectedTicket.price)`: the ticket price is always shown
-                    // (¥ amount, 免费 when 0); a ticket without a server price reads 价格待定, never a bare dash.
-                    LabeledContent {
-                        Text(verbatim: ticketPriceText(ticket.price))
-                            .monospacedDigit().foregroundStyle(CYColor.textPrimary)
-                            .accessibilityIdentifier("registration.form.ticketPrice.amount")
-                    } label: { Text("registration.form.ticketPrice") }
-                    if let description = ticket.description, !description.isEmpty { Text(verbatim: description) }
-                    if ticket.isSoldOut {
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
-                            Text(LocalizedStringKey(RegistrationUIWaitlistGuidance.soldOutKey(
-                                available: flow.waitlistAvailable, status: flow.waitlistStatus,
-                                outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
-                                .foregroundStyle(.secondary).accessibilityIdentifier("registration.form.soldOutGuidance")
-                        }
-                    } else if ticket.remainingInventory == nil {
-                        Text("registration.form.inventoryUnknown").foregroundStyle(.secondary)
+                if let description = ticket.description, !description.isEmpty { Text(verbatim: description) }
+                if ticket.isSoldOut {
+                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                        Text(LocalizedStringKey(RegistrationUIWaitlistGuidance.soldOutKey(
+                            available: flow.waitlistAvailable, status: flow.waitlistStatus,
+                            outcomeUnknown: flow.waitlistOutcomeUnknown, now: context.date)))
+                            .foregroundStyle(.secondary).accessibilityIdentifier("registration.form.soldOutGuidance")
                     }
+                } else if ticket.remainingInventory == nil {
+                    Text("registration.form.inventoryUnknown").foregroundStyle(.secondary)
                 }
             }
-        } header: { E1IconHeader(systemImage: "ticket", title: CoreLoopCopy(locale: locale).t("票种", "Ticket")) }
+        }
+    }
+    private func ticketPriceLabel(_ ticket: ActivityTicket) -> some View {
+        Text(verbatim: ticketPriceText(ticket.price))
+            .monospacedDigit().foregroundStyle(CYColor.textPrimary)
+            .accessibilityIdentifier("registration.form.ticketPrice.amount")
+    }
+    /// MP baoming.wxml:155-161 儿童年龄 (亲子票): a row inside 费用明细 under the ticket, ages only from the ticket's range.
+    @ViewBuilder private var childAgeRow: some View {
+        if let range = flow.selectedTicket?.childAgeRange {
+            Picker("registration.childAge.title", selection: childAgeBinding) {
+                Text("registration.childAge.placeholder").tag(Int?.none)
+                ForEach(range.options, id: \.self) { age in
+                    Text("\(age) 岁").tag(Optional(age))
+                }
+            }
+            .disabled(!flow.canEdit)
+        }
     }
     /// R9-PC-C2-1: MP baoming 主持预约 block (pages/activity/baoming/baoming.wxml:225-241; js:1083), its own section
     /// outside 候补: 状态, 付款截止 when awaiting payment, 撤销申请 (waitlist cancel) and 请求主持.
@@ -1113,6 +1123,8 @@ struct RegistrationSheetView: View {
     }
     private var quoteSection: some View {
         Section {
+            ticketSection
+            childAgeRow
             // Source 订单金额 is the selected ticket's listed price; unknown stays unknown.
             // Source k9 p1 N-11: 订单金额 only appears when a deduction row follows; with no quote it is the only amount.
             if flow.selectedTicket != nil && showsOrderAmount {
