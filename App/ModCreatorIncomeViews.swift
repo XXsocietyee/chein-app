@@ -5,10 +5,15 @@ func modCreatorIncomeText(_ key: String, locale: Locale) -> String {
     modSettlementText("modCreatorIncome." + key, locale: locale)
 }
 
-/// Amounts arrive in minor units of CNY or USD (both two decimals, `ModCreatorIncomeFact.validate`).
+/// Amounts arrive in the currency's minor units (CNY / USD for income, any ISO code for settlements). The currency's
+/// own fraction digits turn them into a localized amount (¥12.50, $12.50); never "CNY 1250 minor units".
 func modCreatorIncomeAmount(_ minorUnits: Int64, currency: String, locale: Locale) -> String {
-    let major = Decimal(minorUnits) / 100
-    return major.formatted(.currency(code: currency).locale(locale))
+    let formatter = NumberFormatter()
+    formatter.numberStyle = .currency
+    formatter.locale = locale
+    formatter.currencyCode = currency
+    let major = Decimal(minorUnits) / pow(Decimal(10), formatter.maximumFractionDigits)
+    return formatter.string(from: major as NSDecimalNumber) ?? (currency + " " + String(describing: major))
 }
 
 @MainActor struct ModCreatorIncomeListView: View {
