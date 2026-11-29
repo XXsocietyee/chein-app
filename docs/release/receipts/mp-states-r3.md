@@ -391,6 +391,8 @@ Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consiste
 
 ## For other lanes
 
+- **mp-home (search map):** `MapPublicLayerSectionView` (in `SearchMapExplorerView`) reads `POST /api/map/public-layers`, which no MP page calls; signed out it shows a bare line 请先登录后再读取公共地图图层 with no action. Per OWNER RULE this section has no MP base: decide whether it stays on the player search map; mp-states did not add a state to it.
+
 - **mp-club:** MP `pages/club/detail/index.wxml:253` (round 12 k2, owner 11-05): guests also see 成员 and 贡献榜 (public projection). Native only links the roster when a signed-in `publicRoster` authorization exists (`App/ClubDetailView.swift:296,339`), so guests never reach it. Check whether the public projection read works signed out and open the links for guests.
 
 - **coordinator (sweep script, 17:30 P2):** `e4-tickets-error` / `e4-tickets-guest` zh tiles were captured during the iOS launch-screen crossfade (page title visible under the logo). Wait for the first content frame per fixture before the screenshot.
