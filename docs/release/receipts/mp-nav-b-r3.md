@@ -137,3 +137,5 @@ Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consist
 
 ## Run 11-29 ~21:xx UTC (hourly)
 Merged `origin/mp/r3-nav` (6cfb65f3d, clean; A rows (13)–(16): consent gate buttons, 发布 tab-root handoff, AASA home referral) and `origin/ui/combined-r7` e1e314682 (clean; Core K60 test compile fixes, a roam territory line and `design-review-1129.md`, none in the nav area). Brief re-read through the 11-29 12:40 "Core tests must compile" section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` (6cb75ec46) `→ nav` rows 21, 53, 137, 190, 191 all done; no new ones. No cursor-k50/k60 lane-layout row for mp-nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.
