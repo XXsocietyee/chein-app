@@ -864,7 +864,10 @@ Fetched; checked out `origin/mp/r3-activity` (22c31587b) and merged `origin/ui/c
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ### Session (11-29 run after 71016e9ba, bundle transfer dashes)
@@ -875,13 +878,28 @@ Fetched; checked out `origin/mp/r3-activity` (71016e9ba) and merged `origin/ui/c
 | `subpackagePass` 套票转赠 (send a bundle) | `App/BundleTransferSendView.swift` | preview → phone → channel → confirm → code / recovered / revoked / unknown / failed ✓ (unchanged) | Three bare dashes gone: (1) 转赠影响 printed a lone "—" when the server listed no impact lines (and "—" for each dotted-key line); the section is now left out when nothing readable remains. (2) The 口令 slot showed a big "—" when the code isn't in memory; it now shows the catalog line `transfer.code.unavailable` (本机未看到口令…/"The code isn't available on this device…"), same id `bundleTransfer.code`. (3) The failed state's footer printed the raw server code (or "—"); it now shows server text only when it's readable (blank, dotted keys and SCREAMING_CASE codes dropped), so 操作未完成 stands alone. Unbuilt here |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/combined-r7` (80f25aa02, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` (d17064009) has no `→ activity` row after #588 (done). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P0, bare dashes a player reads): the remaining bundle-screen dashes (`BundleWalletView`, `BundleVoucherView`, `BundleShelfView`, `BundleRenewalIntentView`) sit behind `Unavailable*` clients in `BundleCommerceMount`, so a player never sees them; the activity detail ticket card is reached by every player.
 
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/activity/detail` 票种 card (`index.wxml:85` ticket head + ticket__meta) | `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | name · price → 场次时间 · 余票 · window ✓ (unchanged) | A ticket without a server price printed a bare "—" as the headline price. It now reads 价格待确认 / "Price unavailable" (catalog `activity.priceUnknown`, the same words as the activity list and order cards) in secondary subheadline; known prices and 免费 unchanged. Matches `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` (`label == "Price unavailable"`), which the dash could not satisfy. Identifier `activity.ticket.price.<id>` kept. Level B; unbuilt here |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+### Session (11-29 run after 9596cd904, Square governance confirm sheet)
+Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/combined-r7` (already up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last brief note 15:00 is for k60 Core tests). `k60-states-r3.md` (batch 19, #606–#635) has no `→ activity` row; hand-offs there go to publish / mine. Not done rows are blocked or documented keeps. Area re-scan: remaining "—" on the activity detail facts (分类, 集合点 unconfirmed) are the MP's own `|| '—'` (`scene-play-activity-detail/index.wxml:34,36`), kept. Next hit (OWNER GOAL 03:45 P0/P1, engineering text a player reads): the 动态 governance confirm sheet (Square / post detail → 社区治理, mounted when community writes are approved).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `pages/square/*` governance confirm (native-only review step before an appeal / mark read / preference / comment approve / delete write) | `App/SquareGovernanceViews.swift` `reviewDetails` + catalog `square.gov.reviewWarning` | n/a (no MP page; actions and order unchanged) ✓ | The sheet printed 账号 `#<accountID>`, each target as `#<id>` / `#<post> / #<comment>`, and 预期版本 with `-1` when the comment had no version. Now each action is named as a headline; 申请复核 shows the player's own reason as a `LabeledContent` (需要复核的事实); 标为已读 shows the notice in words (`square.gov.notice.*`); preference rows are label → 已开启/已关闭 pairs; 删除我的评论 keeps its warning in secondary. The warning line no longer asks to check "the account, target" (zh 请核对下面的更改。…, en "Check the change below. …"). Writes, confirm/cancel and ids unchanged. Pin updated with the copy: `docs/square-journey-chat/packets/native-square-governance-new/Resources/SquareGovernanceLocalizations.fragment.json` (the packet fragment mirrors the catalog row). Unbuilt here |
+
+Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslated · a11y PASS (0 new) · design consistency PASS · contract_ratchet first pass 48 / baseline 46 / new 2 (both the `square.gov.reviewWarning` packet pin), pin updated, `test_square_journey_chat_integration` + `test_square_structure` OK (18 tests) → **new 0**
 
 >>>>>>> origin/ui/combined-r7
 ## Not done

@@ -1379,7 +1379,10 @@ Scans this run (OWNER GOAL P0 order), none left a Me-area defect:
 Out of area, not touched: `NativeBlacklistView` `.closed` state (friends, under `NativeFriendHomeView`). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1395,8 +1398,11 @@ Merged `origin/ui/combined-r7` (`15b76d486`, clean) onto `origin/mp/r3-mine` (`5
 Compile check: `MemberIdentitySnapshot.city` is `String` (`Core/MemberHome.swift:37`); `if let cityName { … }` inside the existing `VStack`; no `//` before a closing brace. No test or contract reads `member.card.city`.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Continue 106 (11-29, half-hourly run): support tickets signed-out dead end + empty action (k60 #619)
 
@@ -1408,4 +1414,11 @@ Rebased on `origin/mp/r3-mine` (`9515caa41`, continue 105 gates); merged `origin
 
 Compile check: `CYSignInRequiredState(identifier:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted); `AppSession.isSignedIn` (`App/AppSession.swift:6706`); `ContentUnavailableView { } actions: { }` form as in `CYSignInRequiredState`; `rendered` / `resumeNumber` already in scope. No `//` before a closing brace. No test reads the view body (`SupportTicketR463HostTests` covers the session host only).
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Continue 107 (11-29, hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `6d434a5a9`, continue 106); merged `origin/ui/combined-r7` (`a0ed12c5c`; only other lanes' receipts conflicted, took combined; no Me-area file changed). `origin/mp/r3-mine-b` has nothing new (run 33, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 20 (`8d6e1a18e`) hands no new `→ mine` row; it still lists #619 open because it checked combined before continue 106 merged (fixed here: `SupportTicketsView` signed-out 登录 + empty reload). Batch 21 queue names four Me files, checked ahead: `ProfileSettingsProfileRoute` (no caller), `ProfileSettingsFavoritesRoute:171` and `ProfileSelfEditAccess:34` ("changed" states already carry 关闭, not dead ends), `ProfileContactQREditor:55` (MP 未添加 empty, pinned by `test_profile_contact_qr_removal.py`). Re-scan: every Me-area page loader with a `ProgressView` is the P10 re-read row behind a first-read `CYSkeleton`; every `subpackageMember/*` page in `docs/mp-pages/` (30) has a receipt row here or in the B receipt. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
 >>>>>>> origin/ui/combined-r7

@@ -28060,19 +28060,19 @@
         }
       }
     },
-    "club.memberNumber %lld": {
+    "club.memberNumber %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member %lld"
+            "value": "Member %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用户 %lld"
+            "value": "用户 %@"
           }
         }
       }
@@ -62198,6 +62198,23 @@
         }
       }
     },
+    "cy.error.offlineDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Connect, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前离线，联网后再试一次"
+          }
+        }
+      }
+    },
     "cy.kit.offline.body": {
       "extractionState": "manual",
       "localizations": {
@@ -88741,13 +88758,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "All public layer pages loaded"
+            "value": "All places here are shown"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公共图层已加载全部页"
+            "value": "这一带的地点都已显示"
           }
         }
       }
@@ -88758,13 +88775,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "GCJ-02 bounding box · Manual area or confirmed viewport only"
+            "value": "Shops, themes and story spots in this area"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "GCJ-02 范围 · 仅使用手动选定区域或已确认视口"
+            "value": "这一带的店铺、主题和故事地点"
           }
         }
       }
@@ -88775,13 +88792,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some map layers didn't load. What's already on the map stays."
+            "value": "Some places didn't load. The ones already shown stay."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分图层读取失败，已保留当前游标与已成功条目"
+            "value": "部分地点没有加载出来，已显示的会保留。"
           }
         }
       }
@@ -88792,13 +88809,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load public layers"
+            "value": "Show places here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载公共图层"
+            "value": "显示这一带的地点"
           }
         }
       }
@@ -88809,13 +88826,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading public map layers…"
+            "value": "Loading places…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在加载公共地图图层…"
+            "value": "正在加载地点…"
           }
         }
       }
@@ -88826,13 +88843,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load more public layers"
+            "value": "Load more places"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载下一页公共图层"
+            "value": "加载更多地点"
           }
         }
       }
@@ -88894,13 +88911,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public map layers"
+            "value": "More places on the map"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公共地图图层"
+            "value": "地图上的更多地点"
           }
         }
       }
@@ -251204,13 +251221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the account, target and exact change. Details are checked again when you confirm. A received request isn't the final moderation decision."
+            "value": "Check the change below. Details are checked again when you confirm. A received request isn't the final moderation decision."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请核对账号、对象和具体更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
+            "value": "请核对下面的更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
           }
         }
       }
@@ -318942,19 +318959,19 @@
         }
       }
     },
-    "club.topic.genericOps.team %lld": {
+    "club.topic.genericOps.team %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team %lld"
+            "value": "Team %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "队伍 %lld"
+            "value": "队伍 %@"
           }
         }
       }
@@ -379568,6 +379585,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在获取价格…"
+          }
+        }
+      }
+    },
+    "mapPublicLayers.invalidViewport": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This area is too large. Zoom in and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这片范围太大了，请放大地图后再试。"
+          }
+        }
+      }
+    },
+    "mapPublicLayers.payloadRejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load places here. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一带的地点没有加载出来，请稍后再试。"
           }
         }
       }

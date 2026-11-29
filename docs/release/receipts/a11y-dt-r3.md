@@ -1408,8 +1408,11 @@ Not done item: `ShareLink` with a generic "Share" label repeated per row (54 pla
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 ## Not done (next run starts here)
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ## Run 98 (2026-11-29, half-hourly)
@@ -1439,10 +1442,24 @@ files and rows holding buttons, pickers or long selectable clue text skipped). 1
 | member earnings month rows | `WalletCommerceViews.swift` | ✓ | reason · day · amount = one stop | Done |
 | personal location share | `PersonalLocationShareView.swift` | ✓ | owner · mode · coords · times = one stop | Done |
 
+### Run 100 (11-29)
+Merged `origin/ui/combined-r7` (37 files, clean). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 99 Not done
+candidate: `Text` + `Image` status rows with no `.combine` (scripted scan of short `HStack`s holding one SF Symbol + one `Text`: 3 hits, the
+Home "More ways to play" menu label and a creator rule editor need nothing) and ternary status glyphs inside a `.combine` container that also
+sets a value (glyph read twice): 3 hits, the journey landing rule and activity wizard steps use `Label` (icon silent), the third is creator-side.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/playkit` bingo board | `PlayKitDecisionProgressViews.swift` | ✓ | cell glyph hidden; VoiceOver no longer says "checkmark circle fill" before the Filled / Empty value | Done |
+
 ## Not done (next run starts here)
+- Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.
 - Run 99 finished the multi-`Text` `ForEach` row scan (10 combined). Left on purpose: `FreeExploreBundleGapSections` / `ClubGapReferenceSettlementView` rows hold buttons (combining would hide them); `TopicTeamsCard` rows sit in one tappable card. Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs in a `VStack` (label and value read twice) and `Text` + `Image` status rows with no `.combine`.
 - Run 98 finished the like / favourite toggle scan (clean on live screens) and combined the explore-completion rows. Next: pages in the area without a row; candidate: other `ForEach` list rows built as a bare `VStack` of 2+ `Text`s inside `Section` without `.combine` (several VoiceOver stops per row).
 <<<<<<< HEAD
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
 >>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
