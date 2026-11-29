@@ -106,7 +106,7 @@ import SwiftUI
                         let name = item.displayName.trimmingCharacters(in: .whitespacesAndNewlines)
                         CYInviteCard(symbol: "person.badge.plus", tint: CYColor.brand,
                                      kicker: Text("comp.social.invite.friend"),
-                                     title: Text(verbatim: name.isEmpty ? "—" : name),
+                                     title: Self.nameText(name),
                                      note: item.message,
                                      people: [CYFacePile.Person(id: String(item.peerID), name: name, url: nil)]) {
                             CYInviteAnswers(primary: Text(verbatim: localized("friend.accept")), primaryDisabled: !flow.canWrite,
@@ -189,7 +189,7 @@ import SwiftUI
                                 Text(verbatim: localized("friend.defaultGroup"))
                             } else {
                                 let name = group.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                                Text(verbatim: name.isEmpty ? "—" : name)
+                                Self.nameText(name)
                             }
                         }
                     }
@@ -334,6 +334,11 @@ import SwiftUI
         String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: table, locale: locale))
     }
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "NativeFriend") }
+    /// a11y-dt r3: a blank name shows "—" but VoiceOver says "Unknown" / "未知", not "dash".
+    static func nameText(_ name: String) -> Text {
+        if name.isEmpty { return Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+        return Text(verbatim: name)
+    }
     @ViewBuilder private func friendRows(_ items: [NativeFriendItem]) -> some View {
         ForEach(items) { item in
             HStack(spacing: CYSpacing.md) {
@@ -345,6 +350,8 @@ import SwiftUI
                 if let metadataFactory {
                     Button { model.openMetadata(item,using:metadataFactory) } label: {
                         Image(systemName: "info.circle")
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                             .accessibilityLabel(Text("friendMeta.title", tableName: "NativeFriendMetadata"))
                     }
                         .buttonStyle(.borderless)
@@ -368,7 +375,7 @@ import SwiftUI
         return HStack {
             Label {
                 VStack(alignment: .leading) {
-                    Text(verbatim: name.isEmpty ? "—" : name)
+                    Self.nameText(name)
                     if let meta {
                         Text(verbatim: meta)
                             .font(.subheadline)
