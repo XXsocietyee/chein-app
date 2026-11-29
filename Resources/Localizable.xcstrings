@@ -13543,7 +13543,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snapshot expired"
+            "value": "This map is out of date"
           }
         },
         "zh-Hans": {
@@ -28060,19 +28060,19 @@
         }
       }
     },
-    "club.memberNumber %lld": {
+    "club.memberNumber %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member %lld"
+            "value": "Member %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用户 %lld"
+            "value": "用户 %@"
           }
         }
       }
@@ -62198,6 +62198,23 @@
         }
       }
     },
+    "cy.error.offlineDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Connect, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前离线，联网后再试一次"
+          }
+        }
+      }
+    },
     "cy.kit.offline.body": {
       "extractionState": "manual",
       "localizations": {
@@ -86435,7 +86452,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY team channel"
+            "value": "City team channel"
           }
         },
         "zh-Hans": {
@@ -251204,13 +251221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the account, target and exact change. Details are checked again when you confirm. A received request isn't the final moderation decision."
+            "value": "Check the change below. Details are checked again when you confirm. A received request isn't the final moderation decision."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请核对账号、对象和具体更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
+            "value": "请核对下面的更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
           }
         }
       }
@@ -291465,7 +291482,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City map snapshot"
+            "value": "City map"
           }
         },
         "zh-Hans": {
@@ -291482,7 +291499,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City map update"
+            "value": "Map updates"
           }
         },
         "zh-Hans": {
@@ -291499,7 +291516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City action budget"
+            "value": "Actions left"
           }
         },
         "zh-Hans": {
@@ -291516,7 +291533,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City team participation"
+            "value": "Join a city team"
           }
         },
         "zh-Hans": {
@@ -292230,7 +292247,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The map is currently unavailable"
+            "value": "The map isn't available right now"
           }
         },
         "zh-Hans": {
@@ -292332,7 +292349,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No points in the current area"
+            "value": "No spots in this area"
           }
         },
         "zh-Hans": {
@@ -292400,7 +292417,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current read result; no navigation or game actions are provided."
+            "value": "For viewing only. Navigation and game actions aren't available here."
           }
         },
         "zh-Hans": {
@@ -294134,7 +294151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Points"
+            "value": "Spots"
           }
         },
         "zh-Hans": {
@@ -294151,7 +294168,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point details"
+            "value": "Spot details"
           }
         },
         "zh-Hans": {
@@ -295647,7 +295664,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read again"
+            "value": "Reload"
           }
         },
         "zh-Hans": {
@@ -295698,7 +295715,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Re-reads the current area; no game action is submitted."
+            "value": "Reloads this area. Nothing is submitted."
           }
         },
         "zh-Hans": {
@@ -318942,19 +318959,19 @@
         }
       }
     },
-    "club.topic.genericOps.team %lld": {
+    "club.topic.genericOps.team %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team %lld"
+            "value": "Team %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "队伍 %lld"
+            "value": "队伍 %@"
           }
         }
       }
@@ -379555,6 +379572,23 @@
         }
       }
     },
+    "mp.pass.buy.quotePending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Getting your price…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在获取价格…"
+          }
+        }
+      }
+    },
     "mapPublicLayers.invalidViewport": {
       "extractionState": "manual",
       "localizations": {
@@ -379585,23 +379619,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "这一带的地点没有加载出来，请稍后再试。"
-          }
-        }
-      }
-    },
-    "mp.pass.buy.quotePending": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Getting your price…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在获取价格…"
           }
         }
       }
