@@ -733,7 +733,16 @@ Rebased onto `origin/mp/r3-home` (continue 66), merged `origin/ui/combined-r7`. 
 |---|---|---|
 | `pages/topic/index` loading (`not hasDetail`) → `App/TopicDetailView.swift` first read | Whole page was a centred `ProgressView("topic.loading")` until the detail read matched the key. P42: the page's own shape. | **Fixed** — `CYSkeleton(variant: .detail, label: "topic.loading")` top-aligned under the inline title (cover → title → fact line → two body lines), redacted, no motion, not hittable, VoiceOver reads 正在读取路线… / Loading routes… once, id `topic.loading`. Failed / not-configured / loaded branches unchanged. |
 
+## Round 3 continue (68) — topic 我的游玩记录 loading (P42)
+
+Merged `origin/ui/combined-r7` into `mp/r3-home`. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Sweep still build 8b103a0d8 (covered in continue 67); no coordinator item for mp-home after the 00:55 section; k60-states `→ home` rows 1 and 9 closed (continue 66); every K50 page in the area has a row. Re-scan of Home-reachable pages for P42 spinners: topic detail → 我的游玩记录 (`TopicThemeRecordsView`, MP `pages/play` records) still drew centred spinners. `TopicBrowserView` (same spinner) is reached only from `DiscoveryHomeView`, which no tab mounts (fixtures only), so it is left. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/play/index` 我的游玩记录 (records list + per-run card) → `App/TopicThemeRecordsView.swift` `TopicThemeRecordsView` / `TopicThemeCardView` | First page and the run card were centred `ProgressView`s. P42: the page's own shape. | **Fixed** — list first load is `CYSkeleton(variant: .row, label: "topicXcx.records.loading")` (id `topic.records.loading`); run card is `CYSkeleton(variant: .card, label: "topicXcx.records.cardLoading")` (id `topic.records.cardLoading`), both `.listRowBackground(Color.clear)`, redacted, no motion, VoiceOver reads the existing loading words. Failed / empty / loaded branches unchanged. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 66): `d2-home` first read shows the page skeleton (banner, rail cards, stream cards) then content; rails load with two shelf skeletons; searchmap filter 品类 loading row (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
