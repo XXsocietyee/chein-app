@@ -42,7 +42,10 @@ import SwiftUI
                 if !reader.isAuthenticated {
                     TicketWalletIssueView(issue: .login, signIn: onSignIn)
                 } else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
-                else if model.isLoading || model.loadedOwner != key { ProgressView { Text("mpfresh.ticketWallet.loading", tableName: "MpFresh") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                else if model.isLoading || model.loadedOwner != key {
+                    CYSkeleton(variant: .ticket, label: "ticketWallet.loading") // k60 #19, P42: ticket-shaped rows
+                        .accessibilityIdentifier("ticketWallet.loading").listRowBackground(Color.clear)
+                }
                 else if let issue = model.issue(owner: key) {
                     // Source failure title 票夹没能打开 is the one state's title; the specific reason is its description.
                     TicketWalletIssueView(issue: issue, retry: { schedule(model.presentation ?? model.beginPresentation(owner: key)) },

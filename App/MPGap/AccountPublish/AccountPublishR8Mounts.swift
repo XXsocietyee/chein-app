@@ -821,6 +821,8 @@ enum ProjectEditLook {
 /// way Settings does; signed-out, denied and failed reads show their state instead of the rows.
 @MainActor struct SettingsIdentityPickerHost: View {
     @ObservedObject var session: AppSession
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var profile: SettingsAccountProfile?
     @State private var state: ReadState = .loading
     enum ReadState: Equatable { case loading, ready, signedOut, denied, failed }
@@ -838,7 +840,17 @@ enum ProjectEditLook {
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("settings.identityPicker.loading")
             case .signedOut:
-                ContentUnavailableView("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle").listRowBackground(Color.clear)
+                // mp-states r3: MP shezhi signed out = 登录后查看账号信息 → the global 登录, not a dead end.
+                ContentUnavailableView {
+                    Label("fixr8.settings.identityPicker.signedOut", systemImage: "person.crop.circle")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("settings.identityPicker.signIn")
+                    }
+                } }.listRowBackground(Color.clear)
             case .denied:
                 ContentUnavailableView {
                     Label { Text(verbatim: SettingsAccountProfileClient.deniedCopy) } icon: { Image(systemName: "lock") }
@@ -862,7 +874,7 @@ enum ProjectEditLook {
         }
         .navigationTitle(Text("fixr8.settings.identityPicker.title"))
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task(id: session.account?.id) { await load() }
     }
 
     private func load() async {
