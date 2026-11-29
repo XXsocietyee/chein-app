@@ -145785,6 +145785,22 @@
         }
       }
     },
+    "nativeCondition.openFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions and effects couldn't open. Save the project, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件与效果暂时打不开。请先保存项目，再重试。"
+          }
+        }
+      }
+    },
     "nativeCondition.originalFlow": {
       "localizations": {
         "en": {
