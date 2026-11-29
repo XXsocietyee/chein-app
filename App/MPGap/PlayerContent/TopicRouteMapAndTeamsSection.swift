@@ -122,6 +122,7 @@ public struct TopicRouteMapAndTeamsSection: View {
                                     Image(systemName: "chevron.forward")
                                         .font(.footnote.weight(.semibold))
                                         .foregroundStyle(.tertiary)
+                                        .accessibilityHidden(true)
                                 }
                                 .contentShape(Rectangle())
                             }
