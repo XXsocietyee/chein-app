@@ -650,6 +650,16 @@ K50: every `docs/mp-pages/pages/club/*` and `talent/list` spec is now checked (p
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 67: no new sweep (latest still b787844f1, handled in pass 66); no Not done rows; K50 re-check of club pages with only an early row
+Merged `origin/ui/combined-r7` (d70797fe2, clean). Not done rows: none. Every `docs/mp-pages/pages/club/*` page and `talent/list` now has a row; `pages/team/*` and `subpackageRoam/my-teams` belong to other lanes.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| K50 `pages/club/payout-receiver` (loading, 个人收款加载失败, 没有找到这个俱乐部 → back, 还没有自己的俱乐部 → create, 状态 / 原因 / 收款 rows, 同意并绑定 / 重新绑定, 解除绑定 when bound and canUnbind) | `App/ClubPayoutReceiverView.swift` | All present in MP order (bind needs the MP wx.login code: points to the MP, row 81) | **done** |
+| K50 `pages/club/customers` (客户 count line, filters, 当前身份不能查看客户, 客户名单加载失败, 没有符合条件的客户 vs 还没有客户, 备注 mark, row → customer-detail) | `App/ClubOpsCustomerViews.swift` | All present (`Resources/ClubOpsCustomer.xcstrings`, `row.hasRemark`) | **done** (row 79 kept item unchanged) |
+| K50 `pages/club/workbench` (loading, 没能进入俱乐部管理, 返回俱乐部) | `App/MPReviewedPageScreen.swift:1347-1375` | Present | **done** |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
