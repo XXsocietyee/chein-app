@@ -21,7 +21,24 @@ struct MessagingHomeView: View {
     /// R7-PC-D8-1 MP-first (subpackageB/pages/im/list/index.js:268-281, index.wxml:11): one tab row, 收件箱 / 发件箱.
     /// 收件箱 = received invites + every conversation; 发件箱 = only the invites I sent (no conversations).
     @State private var box: MessagingBox = .inbox
+    /// mp-states-b (sweep 11-29 00:30 P3, P41): signed out, the locked state replaces the whole content area, so the
+    /// 收件箱/发件箱 picker, prediction entry, invite strip and search field are hidden (MP hides the invite rows on loginRequired).
+    private var isSignedOut: Bool { reader.isConfigured && identity == nil }
     var body: some View {
+        Group {
+            if isSignedOut {
+                MessagingIssueView(issue: .init(APIError.unauthorized), identifier: "messaging.list.signedOut", retry: {})
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                signedInBody
+            }
+        }
+        .onChange(of: identity) { _, _ in box = .inbox }
+        .cyPageTitle("messaging.title") // PC-D-8-2
+        .themeDomain(merchantChrome ? .merchant : .player)
+        .cyHideTabBar()
+    }
+    private var signedInBody: some View {
         VStack(spacing: 0) {
             Picker("messaging.scope", selection: $box) {
                 Text("im.list.box.inbox").tag(MessagingBox.inbox)
@@ -52,10 +69,6 @@ struct MessagingHomeView: View {
                 .listStyle(.insetGrouped)
             }
         }
-        .onChange(of: identity) { _, _ in box = .inbox }
-        .cyPageTitle("messaging.title") // PC-D-8-2
-        .themeDomain(merchantChrome ? .merchant : .player)
-        .cyHideTabBar()
     }
 }
 
