@@ -163616,13 +163616,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "—"
+            "value": "Your last step is still being confirmed. Check back later for the result."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "操作结果待确认，请勿重复提交"
+            "value": "上一步还在确认中，稍后回来看结果"
           }
         }
       }
