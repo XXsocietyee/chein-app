@@ -922,6 +922,14 @@ On `origin/mp/r3-home` (continue 88) with `origin/ui/combined-r7` merged (other 
 
 On `origin/mp/r3-home` (continue 90) with `origin/ui/combined-r7` merged (one `Localizable.xcstrings` conflict: kept every key of both sides). Brief last updated 15:00 (Core-test compile notes for k60 lanes; no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS · typography PASS. (`test_merchant_project_workspace_entry` fails the same way without this change: workflow file digest, not this lane.) Level B (Crafted).
 
+## Round 3 continue (92) — 首页 feed empty state icon vs MP `cy-empty` 暂时没有主题 / 暂时没有活动
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index.wxml:247,284` `cy-empty` 暂时没有主题 / 暂时没有活动 (no search) → `App/HomeFeedView.swift` stream `ContentUnavailableView` | The empty feed always showed a magnifying glass, which reads as "no search results" when the player never searched. | **Fixed** — the magnifier only after a submitted keyword (with the existing 换个关键词 hint); otherwise `map` for 主题 and `calendar` for 活动. Title, next-step button (other tab) and ids unchanged. |
+
+Area re-scan this run: activity detail (`scene-play-activity-detail` cancelled notice, meta, host, people, 关联玩法模板, 票种, 评价, cancel / 评价场次 forms, action bar) and 首页 (`sec-reco` / `sec-nearby` / `sec-upcoming` / feed load-more, loading-more, no-more) all already have rows and match. MP 即将上线 `item.rating` is not in the activity list payload (`ActivitySummary` has no rating; `index.js` never sets it), so the countdown fallback stays. On `origin/mp/r3-home` (continue 91) with `origin/ui/combined-r7` merged (one `Localizable.xcstrings` conflict: took combined and re-added our two keys `activity.topicRoute.view`, `activity.people.shopRole`). Brief last updated 15:00 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 91): `rep3-activity-detail` with a linked topic shows 主题路线 · 查看路线 › as the last fact row and opens the topic; a shop-hosted activity shows 商家 under the shop name (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 90): topic 随时开玩 → 确认订单 bar shows 合计 · 1 人 + 支付 / Pay; with consent on, 支付 shows the spinner and goes to the payment result with no second sheet (en + zh-Hans, AX5 stacks).
