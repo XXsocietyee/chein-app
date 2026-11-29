@@ -1036,6 +1036,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Base `origin/mp/r3-roam` (bd211b7c7), `ui/combined-r7` (0b449b080) already merged. Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 9 (9e474445b): every `→ roam` row is done (#281 in continue 91). B lane head ae0ab5611 reports its half done. Re-scan: no `.font(.system(size:))` / `.tracking` / `.kerning` in roam views. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, no code change this run.
 
+## Round 3 continue (93) — k60 batch 10: #305 finish-report buttons, #311 territory dead end
+
+- Base `origin/mp/r3-roam` (5c83fbcd1) + merged `ui/combined-r7` (be7df0d03). Brief unchanged (handoff-r2 8f1f0021b); sweep still 8b103a0d8. New input: `mp/r3-k60-states` batch 10 (6cb75ec46) hands roam #305, #311 and the F17 hit `RoamLocationSettingsDestination:110`. Split by half: A takes #305 + #311, the F17 location-settings spinner is the B half.
+- k60 #305 (MP `pages/roam/index` 结束 → settle; `App/RoamFinishReportView.swift` `bottomBar`, level A): Share + Done sat side by side with `.lineLimit(1)`, so at large sizes "分享" / "Share route" cut. Now `ViewThatFits(in: .horizontal)` keeps them side by side while both labels fit whole and stacks them full-width otherwise (replaces the AX-only `AnyLayout` switch); labels wrap instead of truncating. Identifiers `roam.finishReport.share` / `.close` unchanged. **done**.
+- k60 #311 (MP 漫游领地; `App/RoamTerritoryView.swift` `roamTerritory.unavailable`, level B): the unavailable state said "Sign in…" with no button. Now signed out → 登录 / Sign in (`rootSignIn.signedOutAction(fallback: rootTabSwitch)`: sheet over the page, or the 我的 tab); signed in but no open region → 返回 / Back (`dismiss`). `SessionRoamTerritoryView` passes `session.isSignedIn`; identifier `roamTerritory.unavailable.action`. Inline zh/en copy like the rest of the file. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
