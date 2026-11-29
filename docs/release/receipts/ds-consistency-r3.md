@@ -2686,14 +2686,23 @@ Keys, zh copy, identifiers and actions unchanged; English wording only.
 
 `retry word` baseline 45 → 24.
 
+### Batch 2b — `Localizable.xcstrings` last 5 keys + their manifests + UI test
+
+| Where · level | Before | Now |
+|---|---|---|
+| `wallet.retry` (earnings, income detail, withdrawals) · C | Try again | Retry (+ `docs/release/ui-strings-…-earnings-index.json`, `…-income-detail-income-detail.json`; `Tests/AppUITests/WalletCommerceFlowTests.swift` `buttons["Retry"]`) |
+| `club.ops.retryRead` (club create / edit) · C | Try again | Retry (+ `ui-strings-pages-club-create-index.json`, `…-club-edit-index.json`) |
+| `badgeWall.state.retry` · B | Try again | Retry (+ `ui-strings-subpackageP3-pages-badge-wall-index-index.json`) |
+| `play.retry` · A | Try again | Retry (+ `docs/play-localizations.json`) |
+| `rewardCoupon.retry` · B | Try again | Retry (+ `docs/port/strings/mp-r3-publish.json`) |
+
+`retry word` baseline 24 → 19; `Localizable.xcstrings` clean.
+
 ### Not done (next run)
-- **retry word** batch 2b: `Localizable` `wallet.retry`, `club.ops.retryRead`, `badgeWall.state.retry`, `play.retry`,
-  `rewardCoupon.retry` with their manifests (income-detail, earnings, club-create, club-edit, badge-wall, play, mp-r3-publish)
-  and `Tests/AppUITests/WalletCommerceFlowTests.swift` `buttons["Try again"]` → `"Retry"`.
 - **retry word** batch 3: 13 single-key catalogs (ClubParticipationTrend, CreatorIntroExamples, FreeExploreBundleLaunch,
   InvoiceLaunchUI, NativeBlacklist, NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory,
   NativeFriendMetadata, PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation, WalletEarningsOverview) and the 6
   verbatim pairs (ActivityHostCancelView ×2, BundlePayResultView, CooperationContextualViews, CooperationInviteDetailView,
-  GameplayPresetSection); then baseline `retry word` 0.
+  GameplayPresetSection); then baseline `retry word` 0. Split ≤ 10 files per push.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).

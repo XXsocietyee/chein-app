@@ -61,7 +61,7 @@
     {
       "key": "wallet.retry",
       "table": "Localizable",
-      "en": "Try again",
+      "en": "Retry",
       "zh-Hans": "重试",
       "accessibilityIdentifier": "wallet.issue"
     },

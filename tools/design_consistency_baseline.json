@@ -402,9 +402,6 @@
     "Resources/InvoiceLaunchUI.xcstrings": {
       "retry word": 1
     },
-    "Resources/Localizable.xcstrings": {
-      "retry word": 5
-    },
     "Resources/NativeBlacklist.xcstrings": {
       "retry word": 1
     },
