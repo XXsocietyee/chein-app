@@ -898,6 +898,53 @@ No new shared cause this batch: the three signed-out dead ends below (#622 #623 
 | 634 | 首页返程 / 城市变化 (diagnostic) | `HomeReturnAndCityDeltaSectionView` | unmounted | — | — | — | — | — | — | — | — | — (test only) |
 | 635 | 创作者授权会话 Session workshop consent | `WorkshopCreatorConsentView` `SessionWorkshopCreatorConsentView` | same file as #616 (`TemplateAuthoringLaunchView`, `SessionPublishingModesView` mount it) | | | | | | | | | **→ publish** (with #616) |
 
+## Matrix — batch 20 (re-check of batches 16–19 + next 30 uncovered view files)
+
+Re-check on `combined-r7` @ `a0ed12c5c` (by file): **closed** #437 (`ApprovedTopicReviewRequestView:172` F21), #476 (`ContextualPickers:19,92`
+skeletons), #503 (`PrefabPreviewView:20` F21), #521 (`PlayHelpLadderPanel:292` skeleton), #536 (`RegistrationStripePaySection:200` 登录),
+#538 (`NativeConditionAuthorView` F11 ×4), #540 (`WorkshopPaidProfessionalView:60,67`), #550 (`ClubOpsJoinNotifyViews:117` `action.back`),
+#556 (`OwnedOrderComposition:190` F11), #564 (`ClubGapRound4Views:195` 进入管理), #566 (`SocialGuideViews:133` back), #567
+(`CoopWithdrawShellViews:18` F21), #584 (`WorkshopCreatorPendingView:45` skeleton, spinner only for `.submitting`), #588
+(`TeamReportReasonSheet:56` 登录). **Partial:** #507 (`MarketingConsentOfferRow:41` false 重试 removed; `marketingConsent.sessionExpired`
+label still has no 登录 button → activity, low). **Still open:** #616/#635, #622, #623, #624 → publish; #619 → mine; #551 → roam (low).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 636 | 云草稿回执 Project cloud draft receipt parts | `ProjectCloudDraftReceiptPresentation` (in `ProjectEditDetailForms`) | ✓ | via host | ✓ `:102,129` empty audit / media lines | via host | via root | via host (#624) | ✓ | ✓ | ✓ | — |
+| 637 | 天气事件 Play scene weather | `PlaySceneWeather` | ✓ | n/a (session snapshot) | ✓ `:128` `ContentUnavailableView` in the sheet | via play host | via root | via host | ✓ | ✓ | ✓ | — |
+| 638 | 主题报名者 Club topic customers | `ClubTopicDetailRows` (in `ClubGovernanceViews:2167`) | ✓ | via `ClubGovernanceReadView` (F8) | ⚠ `:207` filtered empty says 换个筛选试试 but has no 清除筛选 action (P41); unfiltered `:214` ✓ | via host | via root | via host | ✓ | ✓ | ✓ | **→ club** (low): `actions: { Button("…clearFilter") { topicCustomerFilter = .all } }` on the filtered state |
+| 639 | 系列场次 Club series occurrences | `ClubSeriesOccurrenceBrowser` | ✓ | ✓ `:264` `CYSkeleton` | ✓ `:267` empty line in picker | ✓ `:289` 重试 | via root | via governance host | ✓ | ✓ | ✓ tabled | — |
+| 640 | 系列负责人 Club series lead picker | `ClubSeriesLeadPicker` | ✓ | ✓ `:101` `CYSkeleton` | ✓ `:112` | ✓ `:149` 重试 | via root | via host | ✓ | ✓ | ✓ | — |
+| 641 | 角色分配 Club role assignment picker | `ClubRoleAssignmentPicker` | ✓ | ✓ `:127` `CYSkeleton` | ✓ `:136` | ✓ `:149` 重试 | via root | via host | ✓ | ✓ | ✓ | — |
+| 642 | 退款面板 Club owner refund panel | `ClubOwnerRefundPanel` | ✓ | ✓ `:46,97` `club.refund.working` busy (P10) | n/a | ✓ status text | via root | via host | ✓ | ✓ | ✓ | — |
+| 643 | 通知编辑 Club ops notify sections | `ClubOpsNotifySections` | ✓ | n/a (parts) | n/a | ✓ `:36` draft issue, `:102` retried outcome | via root | via host | ✓ | ✓ | ✓ | — |
+| 644 | 俱乐部 AI 设计 Club AI design | `ClubAIDesignView` (`ClubDetailView:151`) | ✓ | ✓ `:42` generating busy + 取消 | n/a | ✓ `:56` failure label, 生成 stays as retry | via root | ✓ `:36` `context.ai.disabled` | ✓ `lineLimit(3...7)` | ✓ | ✓ | — |
+| 645 | 套餐余额 Bundle wallet | `BundleWalletView` | ✓ | via `BundleCommerceStatus` (F14) | ✓ `:46,52` legacy / no detail (informational) | via host | via root | via host | ✓ | ✓ | ✓ `WalletCopy` | — |
+| 646 | 套餐预约 Bundle reservations | `BundleReservationsView` | ✓ | via host (F14) | ✓ `:17,23` | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 647 | 套餐订单状态 Bundle order status | `BundleOrderStatusView` (`BundleCommerceMount`) | ✓ | ✓ `:90` confirming spinner in the banner (in place) + 重新查询 `:94` | ✗ `:106` 还没有可显示的订单 `ContentUnavailableView` with no action on a pushed page | ✓ recheck | via root | via host (F14) | ✓ | ✓ | ⚠ `:107` `Cloud03Copy.line(zh, en)` inline | **→ activity**: F11 one-liner `RouteUnavailableState(identifier: "bundle.order.empty", title: Text("…"))` (catalog key for the words) |
+| 648 | 步行导航摘要 Active destination summary | `ActiveDestinationSummary` (`WalkingNavigationView`) | ✓ | ✓ `:15` preparing (in place, hidden from VO) | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 649 | 已购升级 Workshop purchased upgrade | `WorkshopPurchasedUpgradeEntry` | ✓ | ✓ `:157` compare busy + 取消 | ✓ `:164` 没有新版本 | ✓ | via root | via host | ✓ | ✓ | ✓ | — |
+| 650 | 票务执行矩阵 (diagnostic) | `UnifiedTicketExecutionMatrixSectionView` | unmounted | — | — | — | — | — | — | — | English contract text, not mounted | — (test only) |
+| 651 | 取消喜欢 Topic unlike | `TopicUnlikeControls` | ✓ | ✓ `:86` `member.unlike.working` busy (P10) | n/a | ✓ `:91` message | via root | via host | ✓ | ✓ | ✓ | — |
+| 652 | 自备物资 Topic self supply sheet | `TopicSelfSupplySheet` | ✓ | ✓ `:63` submitting busy | n/a | ✓ `:92` error text, submit again | via root | via host | ✓ | ✓ | ✓ | — |
+| 653 | 主题评价 Topic reviews | `TopicReviewsContent` | ✓ | via topic detail (F26) | ✓ `:52` confirmed no reviews | ✓ `:55` preview unavailable line | via root | via host | ✓ | ✓ | ✓ | — |
+| 654 | 章节卡 Topic chapter cards | `TopicChapterCardsSection` | ✓ | image placeholder | n/a (hidden when empty) | ✓ image retry | via root | via host | ✓ | ✓ | ✓ | — |
+| 655 | 传感器草稿预览 Template sensor draft preview | `TemplateSensorDraftConfigurationView` | ✓ | n/a (local draft) | n/a | ✗ `:66` `sensorDraft.unavailable` `ContentUnavailableView` with no action on a pushed page | n/a | via host | ✓ | ✓ | ✓ | **→ publish**: F11 one-liner `RouteUnavailableState(identifier: "sensorDraft.unavailable", title: Text("sensorDraft.unavailable"))` |
+| 656 | 扫码响应编辑 Template scan response editor | `TemplateScanResponseEditor` | ✓ | ✓ `:162` image loader inside `AsyncImage` (in place) | n/a | ✓ `:161` failed | n/a | via host | ✓ | ⚠ `:156` `Color.gray.opacity(0.15)` backdrop (fixed grey, not semantic) | ✓ | **→ publish** (low): `Color(.tertiarySystemFill)` |
+| 657 | 反应彩排 Template reaction rehearsal | `TemplateReactionRehearsalView` | ✓ | n/a (local) | n/a | ✓ `:198` retry hint | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 658 | 题目媒体 Template question media pickers | `TemplateQuestionMediaPickers` | ✓ | ✓ upload status tile | n/a | ✓ `:205` 重新上传 | via root | via host | ✓ | ✓ | ✓ `ConfigR4Text` | — |
+| 659 | 偏好草稿 Template preference draft | `TemplatePreferenceDraftEditor` | ✓ | ✓ `:52` checking busy | n/a | ✓ `:64` unknown paths report | n/a | via host | ✓ | ✓ | ✓ | — |
+| 660 | 模板详情头部 Template detail chrome | `TemplateDetailXbChrome` (`DiscoveryTemplateDetailView`) | ✓ | via host | ✓ `:135` capabilities empty | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 661 | 广场本地图片 Square post local media | `SquarePostLocalMediaPresentation` | ✓ | ✓ `:194` reading selected image (in place) | n/a | ✓ | n/a | via composer | ✓ | ✓ | ⚠ `:194` `text("正在读取所选图片", "Reading selected image")` inline | **→ activity** (copy-only): catalog key |
+| 662 | 广场删除 Square deletion confirm / status | `SquareDeletionViews` | ✓ | ✓ `:81` deleting busy | n/a | ✓ `:127` message | via root | via host (F28) | ✓ | ✓ | ✓ | — |
+| 663 | 攻略正文 Social article content | `SocialArticleContentView` (`SocialGuideViews`) | ✓ | via F4 host | ✓ `:9` no content (host shows back, #566) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 664 | 广场 会话入口 Session square browser | `SessionSquareBrowserView` | ✓ | via `SquareBrowserView` (#22 closed) | via host | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 665 | 消息 会话入口 Session messaging home | `SessionMessagingEntry` → `MessagingHomeView` | ✓ | via host | ✓ `emptyFeedAction` | via host | via root | ✓ signed-out shows only 登录 (coordinator 03:12 confirmed) | ✓ | ✓ | ✓ | — |
+
+Batch 20 shared-cause check: no new shared cause. The two dead ends (#647, #655) are F11 one-liners; the two copy rows are the standing
+inline-`(zh, en)` candidate (i18n lane). Gates on this branch: design consistency PASS (page spinner 0 new, 216 allowed), a11y lint 0 new,
+en strings blocking 0.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -926,6 +973,14 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 20 done (#636–#665) plus the re-check of batches 16–19: 14 hand-offs closed by the area lanes, #507 partial. No new
+  shared cause. New hand-offs: #647 → activity (bundle order empty dead end), #655 → publish (sensor draft F11), #638 → club (low),
+  #656 → publish (low), #661 → activity (copy). Still open: #616/#635 #622 #623 #624 → publish; #619 → mine; #507 → activity (low);
+  #551 → roam (low).
+- Batch 21: next 30 of the uncovered list (all with ≤1 state marker now: `RunAuthorityHostSectionView`, `RoamMonthlyRecapDetailView`,
+  `RoamHomeLocationNotice`, `PublishingAIQuotaSection`, `ProjectStoryImageAuthorView`, `ProjectEditOverviewKit`,
+  `ProfileSettingsProfileRoute`, `ProfileSettingsFavoritesRoute`, `ProfileSelfEditAccess`, `ProfileContactQREditor`,
+  `PlaySharedPlanLifecycleEntry`, `PlayPlayerLeaderboardView` …); ~506 files left, mostly parts.
 - Batch 19 done (#606–#635). No new shared cause: the shared `*IssueView` / `*Issue` grep for `.unauthorized` → text with only a
   retry found no new shared view (F24–F28 cover play, roam, topic, search/map, social; `AccountCollectionIssueView` already signs in).
   New hand-offs: #616/#635 → publish (workshop creator consent first-read loader + signed-out), #622 #623 #624 → publish (three

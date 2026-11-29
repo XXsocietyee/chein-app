@@ -1023,3 +1023,14 @@ Continued the `wx.navigateBack`-after-action sweep from row (30), every non-merc
 - `pages/privacy`, `pages/agreement`, `pages/addressinfo`, `pages/club/notify|roles|topic-detail`, `subpackageRoam/citynode-code`: root-stack fallbacks only (MP has no native back on a deep-linked first page); the native stack always has system back or the landing's own close, so no edge.
 Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/MiniProgramPageLink.swift` except `pages/club/settlement|payout-receiver` (owner money pages) and three `pages/merchant/*` pages (merchant, out of scope); `pages/club/badges|customers|edit|workbench` are keyed by the `clubKeyed` loop (line 66). Pattern re-scan after the merge: `.navigationBarTitleDisplayMode(.large)` only on the 首页 root and `CYPlayerKit` root header; no player view with a title lacks a display mode / pushed chrome. Contract checks: `test_mp_nav*` 42 OK, plus the deep-link / universal-link / push-tap / team files OK.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+<<<<<<< HEAD
+=======
+
+## Run 11-29 ~21:3x UTC (half-hourly, A lane) — `origin/mp/r3-nav` 36d8dbf7a (holds combined-r7 80f25aa02)
+Fetched; branch already at `origin/mp/r3-nav` 36d8dbf7a, combined-r7 80f25aa02 already merged (nothing to rebase). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (aef379415): half done, nothing in progress.
+Re-scan for edges without a row:
+- MP `wx.scanCode` callers: `subpackageMember/components/cy/profile` `goScanQR` is merchant ticket verification (out of scope); play / playkit / roam POI / event-attendance / club-detail scans are in-page actions of mp-journey / mp-roam / mp-activity / mp-club, not navigation edges.
+- MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
+- MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
+No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+>>>>>>> origin/ui/combined-r7

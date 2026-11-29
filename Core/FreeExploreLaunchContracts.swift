@@ -161,14 +161,19 @@ public struct FreeExploreLaunchOrder: Decodable, Equatable {
             public let targetOfferId: FreeExploreLaunchID?
             public let idempotencyKey: String?
         }
+        /// MP `detail.fulfilledMerchants` (已使用的商家 → 商家评价). Absent stays empty.
+        public struct FulfilledMerchant: Decodable, Equatable {
+            public let merchantId: FreeExploreLaunchID
+        }
         public let order: Owner
         public let units: [Unit]
         public let reservations: [FreeExploreLaunchReservation]
         public let chapters: [Chapter]
         public let refundHold: RefundHold?
         public let exitCases: [ExitCase]
+        public let fulfilledMerchants: [FulfilledMerchant]
         private enum CodingKeys: String, CodingKey {
-            case order, units, reservations, chapters, refundHold, exitCases
+            case order, units, reservations, chapters, refundHold, exitCases, fulfilledMerchants
         }
         public init(from decoder: Decoder) throws {
             let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -182,6 +187,7 @@ public struct FreeExploreLaunchOrder: Decodable, Equatable {
             } else {
                 exitCases = []
             }
+            fulfilledMerchants = try c.decodeIfPresent([FulfilledMerchant].self, forKey: .fulfilledMerchants) ?? []
         }
         /// MP chapter content for a unit. Missing chapter is an empty string.
         public func chapterContent(chapterID: FreeExploreLaunchID) -> String {
