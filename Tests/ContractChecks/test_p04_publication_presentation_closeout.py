@@ -38,7 +38,7 @@ class P04PublicationPresentationCloseoutTests(unittest.TestCase):
         for name in LEAVES:
             for match in re.finditer(r'LocalizedStringResource\("([^"\\]+)",\s*defaultValue:\s*"(?:\\.|[^"\\])*"(?:,\s*table:\s*"([^"\\]+)")?,\s*locale: locale\)',self.source(name)):
                 keys.add((match[2] or 'Localizable',match[1]))
-        self.assertEqual(len(keys),96)  # restyled leaves share design-system strings; every remaining key is still checked below
+        self.assertEqual(len(keys),95)  # restyled leaves share design-system strings; every remaining key is still checked below. 95: topicReview.unauthorized now a catalog Text key in CYSignInRequiredState (k60 F21)
         catalogs={table:json.loads((ROOT/'Resources'/(table+'.xcstrings')).read_text())['strings'] for table,_ in keys}
         for table,key in keys:
             for lang in ['en','zh-Hans']:
