@@ -38,13 +38,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the server to report this bundle as active."
+            "value": "Confirming that this bundle is active."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待服务器确认套餐生效。"
+            "value": "正在确认套餐是否生效。"
           }
         }
       }
@@ -1545,13 +1545,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "SMS (shown only when the server allows it)"
+            "value": "SMS (shown when available)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "短信（仅服务器开放时显示）"
+            "value": "短信（开放时显示）"
           }
         }
       }
@@ -1785,13 +1785,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This bundle can't be transferred right now (the server decides)"
+            "value": "This bundle can’t be transferred right now"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "该套餐当前不可转赠（以服务器判定为准）"
+            "value": "该套餐当前不可转赠"
           }
         }
       }
