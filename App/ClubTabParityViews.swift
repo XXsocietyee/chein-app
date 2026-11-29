@@ -6,6 +6,7 @@ struct ClubTabTagLine: View {
     let section: ClubTabPresentation.Section
     /// Core page model topic count for this row; nil when no page model, em dash when the server omitted it.
     var topicCount: ClubTabPageModel.Count? = nil
+    @Environment(\.locale) private var locale
     var body: some View {
         let tags = ClubTabPresentation.tags(club, in: section)
         let level = ClubTabPresentation.levelKey(club.level)
@@ -20,7 +21,7 @@ struct ClubTabTagLine: View {
     // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
     // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        Self.tagText(pieces: Self.pieces(tags: tags, level: level, topicCount: topicCount))
+        Self.tagText(pieces: Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale))
             .font(.subheadline)
             .foregroundStyle(.secondary)
             .multilineTextAlignment(.leading)
@@ -33,24 +34,32 @@ struct ClubTabTagLine: View {
     }
 
     private static func pieces(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?),
-                               topicCount: ClubTabPageModel.Count?) -> [Piece] {
+                               topicCount: ClubTabPageModel.Count?, locale: Locale) -> [Piece] {
         var result: [Piece] = []
         if let key = level.key {
-            result.append(Piece(symbol: "star", text: Text(LocalizedStringKey(key))))
+            let value = String(localized: LocalizedStringResource(String.LocalizationValue(key), locale: locale))
+            result.append(Piece(symbol: "star", text: Text(verbatim: unbroken(value))))
         } else if let fallback = level.fallback {
-            result.append(Piece(symbol: "star", text: Text(verbatim: fallback)))
+            result.append(Piece(symbol: "star", text: Text(verbatim: unbroken(fallback))))
         }
         for label in tags.labels.prefix(3) {
-            result.append(Piece(symbol: nil, text: Text(verbatim: label)))
+            result.append(Piece(symbol: nil, text: Text(verbatim: unbroken(label))))
         }
         if tags.freeToJoin {
-            result.append(Piece(symbol: "person.badge.plus", text: Text("club.tab.freeToJoin")))
+            let value = String(localized: LocalizedStringResource("club.tab.freeToJoin", locale: locale))
+            result.append(Piece(symbol: "person.badge.plus", text: Text(verbatim: unbroken(value))))
         }
         if let topicCount {
             let key: LocalizedStringKey = "club.tab.topicCount \(topicCount.text)"
             result.append(Piece(symbol: "text.bubble", text: Text(key)))
         }
         return result
+    }
+
+    /// Sweep b787844f1 en-d4-directory: "Free / to join" split inside one tag. Each tag keeps its own words together
+    /// (no-break spaces), so the line only wraps at the " · " separators, like the MP tag chips.
+    private static func unbroken(_ value: String) -> String {
+        value.replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
     private static func tagText(pieces: [Piece]) -> Text {

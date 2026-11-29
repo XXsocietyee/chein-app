@@ -131,6 +131,8 @@ public struct MapSearchPlayerService {
         public let itemID: Int
         public let title: String
         public let detail: String
+        /// Set when `detail` is the MP fallback copy (no server text); the view shows this localized key instead.
+        public var fallbackKey: String? = nil
         public var id: String { type + ":" + String(itemID) }
     }
     public struct SearchPage: Equatable {
@@ -153,13 +155,24 @@ public struct MapSearchPlayerService {
             let label = typeLabels[type] ?? type
             let title = PlayerCapabilityClient.text(row["name"]).isEmpty ? PlayerCapabilityClient.text(row["title"]) : PlayerCapabilityClient.text(row["name"])
             let detail: String
+            var fallbackKey: String? = nil
             switch type {
-            case "post": detail = "公开帖文"
-            case "topic": detail = [row["addressName"], row["description"]].map(PlayerCapabilityClient.text).first { !$0.isEmpty } ?? "城市主题"
-            default: detail = row["topicId"] != .null ? "关联主题节点"
-                : ([row["addressName"], row["address"]].map(PlayerCapabilityClient.text).first { !$0.isEmpty } ?? "活动地点待公布")
+            case "post":
+                detail = "公开帖文"; fallbackKey = "searchMap.unified.fallback.post"
+            case "topic":
+                let text = [row["addressName"], row["description"]].map(PlayerCapabilityClient.text).first { !$0.isEmpty }
+                detail = text ?? "城市主题"
+                if text == nil { fallbackKey = "searchMap.unified.fallback.topic" }
+            default:
+                if row["topicId"] != .null {
+                    detail = "关联主题节点"; fallbackKey = "searchMap.unified.fallback.topicNode"
+                } else {
+                    let text = [row["addressName"], row["address"]].map(PlayerCapabilityClient.text).first { !$0.isEmpty }
+                    detail = text ?? "活动地点待公布"
+                    if text == nil { fallbackKey = "searchMap.unified.fallback.place" }
+                }
             }
-            items.append(SearchItem(type: type, itemID: id, title: title.isEmpty ? label : title, detail: detail))
+            items.append(SearchItem(type: type, itemID: id, title: title.isEmpty ? label : title, detail: detail, fallbackKey: fallbackKey))
         }
         return SearchPage(items: items, total: total, count: rows.count)
     }

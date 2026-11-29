@@ -394,6 +394,15 @@ Merged `origin/ui/combined-r7`. Open rows at start: none. Coordinator 00:30 item
 
 Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Follow-up (run 02:10, merged head): the sign-in gate needed `.controlSize(.large)` for the design-consistency "state action size" rule (it failed 1 > 0 after the merge); added.
 
+## Run 11-29 ~02:40 (A lane, sweep b787844f1)
+
+Merged `origin/ui/combined-r7` (conflict in `App/ParticipationParityViews.swift`: kept both the mp-states `signIn` and the K50 `back` parameter; `.gone` → 返回 when a back exists, else 重试). Open rows at start: none (no coordinator row for mp-states after 00:30; the 01:30 sweep is mp-activity / mp-nav; the mp-states sheets are unchanged since 7261f0bc4). No `lane-layout` rows for states in `cursor-k50-*` / `cursor-k60-a*`. Next page in the area without a row: 月度回顾.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| K50 `subpackageTools/monthly-recap/index` 月度回顾 (`RoamMonthlyRecapView` in `App/RoamPassportToolsViews.swift`, from 漫游记录 month title) — code read, no sweep fixture (level B) | `index.wxml` cy-access-gate login; tu-msg error/conflict/no-permission `message \|\| 暂时没读到，请重试` · 重试; tu-loading 正在读取当月记录…; tu-empty 这一类本月没有记录 (title only, hidden on error); all-zero month hides the hero | loading ✓, empty ✓, all-zero hero hidden ✓; a failed read showed the generic 加载失败，请重试。; an expired session showed 请先登录 with **no button** (dead end on a pushed page) | failure title = MP 暂时没读到，请重试 (Couldn’t read this month. Try again.) via `failureTitle: "roam.tools.recap.failed"`, `.bordered` 重试 unchanged; signed out → see next row |
+| Every roam read using `RoamExperienceIssue` (19 sites: 月度回顾, 漫游记录, 集邮册, 收到的邮票, session, summary …) signed out (`App/RoamExperienceComponents.swift`) — code read (level B) | MP global cy-access-gate login / cy-empty no-permission · 登录 | `APIError.unauthorized` → `ContentUnavailableView` 请先登录 with no action | same title plus a `.borderedProminent` `.controlSize(.large)` 登录 (`auth.signIn`, id `roam.experience.signIn`, also in the hosted accessibility group) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (sign-in sheet over the page, else 我的; nil → no button). Failure / not-configured unchanged |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

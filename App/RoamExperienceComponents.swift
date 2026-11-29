@@ -214,13 +214,21 @@ struct RoamExperienceNotice: View {
         }
     }
 }
-struct RoamExperienceIssue: View {
+@MainActor struct RoamExperienceIssue: View {
     let error: Error
     var retry: (() -> Void)? = nil
     /// mp-states r3: the page's own MP failure title and retry words (stamp album: 集邮册无法打开 · 重新载入).
     /// Sign-in and not-configured keep their shared titles.
     var failureTitle: LocalizedStringKey? = nil
     var retryTitle: LocalizedStringKey = "action.retry"
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// mp-states r3 (MP cy-access-gate login): an expired session offers 登录 instead of a dead end. Nil when no host
+    /// can sign in, so no dead button is shown.
+    private var signIn: (() -> Void)? {
+        guard error as? APIError == .unauthorized else { return nil }
+        return rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
     private var isGenericFailure: Bool {
         error as? APIError != .unauthorized && error as? APIError != .notConfigured
             && error as? RoamExperienceFailure != .historyUnreadable
@@ -238,6 +246,10 @@ struct RoamExperienceIssue: View {
         if canRetry, let retry {
             items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.retry", action: retry))
         }
+        let signInAction = signIn
+        if let signInAction {
+            items.append(RoamHostedAccessibilityItem(identifier: "roam.experience.signIn", action: signInAction))
+        }
         // mp-states r3: the one state pattern — system ContentUnavailableView, one bordered retry.
         return ContentUnavailableView {
             Label(key, systemImage: isGenericFailure ? "exclamationmark.triangle" : "exclamationmark.circle")
@@ -247,6 +259,12 @@ struct RoamExperienceIssue: View {
                     .buttonStyle(.bordered)
                     .controlSize(.large)
                     .accessibilityIdentifier("roam.experience.retry")
+            }
+            if let signInAction {
+                Button(action: signInAction) { Text("auth.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("roam.experience.signIn")
             }
         }
         .accessibilityElement(children: .contain)

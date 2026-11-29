@@ -548,6 +548,13 @@ Rebased onto the other run's e100bde37 (finance + invite-detail 合作条款 row
 | K50 `pages/coop/invite/index`: done | `App/CooperationContextualViews.swift`, `App/CoopInviteSupplyStationSection.swift`, `App/CooperationFlowEditors.swift` | Spec visible copy diffed against the catalog + Swift: every line is wired after the 56th–59th sessions (正在刷新合作对象…, 邀请结果仍待确认, send-result titles, 发送邀约 / 发送中…, 去编辑主题). The two lines without a native moment (无法确认主题 + 重新读取, 先选择合作商家，再选择该商家的已确定据点。) are the 58th-session documented keep. No change. Level C |
 | K50 `pages/coop/list/index`: done | `App/CooperationBrowserView.swift`, `App/CoopListParitySections.swift`, `App/CooperationComponents.swift` | Spec copy diffed: present except the per-leg 正在加载带队申请… / 正在加载承接报名… and 邀约信息待确认 (57th-session keep: one inbox snapshot; incomplete cards read 邀请信息不完整，暂不能处理) and the inline ` · 复制` after the released contact: the card is one `NavigationLink`, so 复制合作方电话 is its context-menu item plus a VoiceOver action (MC7-30-5) instead of a nested tap target. No change. Level C |
 
+## Sixty-first session (11-29 hourly)
+Merged `origin/ui/combined-r7` (138b8572c, clean). Sweep b787844f1 (01:17) `mp-activity/en-t5-baoming.jpg` checked against the coordinator's 01:30 note: the first screen ended on a lone 费用明细 / "Price details" header, its rows hidden under the pay bar. Not done rows are blocked or documented keeps, so this session takes that finding.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `pages/activity/baoming/baoming` 费用明细 (wxml:142-209: ticket row `name · money.amount(price)` → 儿童年龄 → 订单金额 → 权益 → 原价/减免 → 通行证 → 积分 → 总计, all in one `setly` card) | `App/RegistrationSheetView.swift` (`quoteSection` owns the card; `ticketSection` and new `childAgeRow` are its leading rows; `childAgeSection` removed); pin `test_activity_registration_parity_w2_06.py` | 票种 card **merged** into 费用明细 (**fixed**, MP has no separate ticket card); ticket row **fixed** to the MP shape: ticket name left, price right (chevron + picker only with more than one ticket), replacing the two rows 票种 / 票种价格; 儿童年龄 **moved** from its own card to a row under the ticket | screenshot `en-t5-baoming` (sweep 01:30 P3): the header now opens on the ticket row, so the card is never an empty header at the fold; the bar is already a `safeAreaInset`, not an overlay, so the rest scrolls clear of it. One grouped card per MP block; identifiers `registration.form.ticketPicker` / `ticketPrice.amount` kept; VoiceOver hint 票种 on the picker row. Unbuilt here (no compiler), recheck in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -567,6 +574,7 @@ Rebased onto the other run's e100bde37 (finance + invite-detail 合作条款 row
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Sixty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (28 + 64 tests)
 - Sixtieth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop invite-detail, coop parity, project navigation, chrome domain suites OK (17 tests)
 - Sixtieth session, second run: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_runtime_dependency_wiring` + coop contract suites OK (104 tests)
 - Fifty-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop + `CooperationFlowEditors` contract suites OK (145 tests)

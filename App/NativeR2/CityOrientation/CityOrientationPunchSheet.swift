@@ -170,13 +170,15 @@ import SwiftUI
                             .font(.caption.weight(.semibold))
                             .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
                             .background(.regularMaterial, in: Capsule())
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
                             .padding(CYSpacing.sm)
                     }
                 }
                 .overlay(alignment: .topTrailing) {
                     if done {
                         Image(systemName: "checkmark.circle.fill").font(.title2).symbolRenderingMode(.multicolor)
-                            .padding(CYSpacing.sm).accessibilityHidden(true)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .padding(CYSpacing.sm).accessibilityLabel(Text("playRoute.state.completed"))
                     }
                 }
                 .listRowInsets(EdgeInsets())
