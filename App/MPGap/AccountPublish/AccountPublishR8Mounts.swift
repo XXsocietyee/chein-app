@@ -724,13 +724,16 @@ enum ProjectEditLook {
 @MainActor final class ActivityPublishOrganizerRead: ObservableObject {
     @Published private(set) var failed = false
     @Published private(set) var loading = false
+    /// mp-r3-publish K50: MP activity step 3 lists the organizer first in 合作者 (avatar · nickname · 主理人).
+    @Published private(set) var owner: AccountPublishMPContract.PublishOwner?
 
     func load() async {
         guard AccountPublishContractLane.isInstalled, !loading else { return }
         loading = true
         defer { loading = false }
         guard let (data, status) = try? await AccountPublishContractLane.userInfo(), (200..<300).contains(status),
-              AccountPublishMPContract.activityOwner(from: data) != nil else { failed = true; return }
+              let found = AccountPublishMPContract.activityOwner(from: data) else { failed = true; return }
+        owner = found
         failed = false
     }
 }
