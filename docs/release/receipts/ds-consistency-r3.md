@@ -3606,5 +3606,5 @@ MP sections / copy / order unchanged. Gates: `generate_project`, `check_scaffold
 ### Not done (next run)
 - 14 page spinners left: `MPReviewedPageScreen:1383/1427` (club workbench / enroll `case nil`, slow body — extract a small view first), `BundlePayResultView:127`
   (processing = P10?), `RoamExplorationExportView:344`, `RoamPosterScanView:31` (phase words, likely P10), `ProfileEditView:791`, `ClubPayoutReceiverView:483`,
-  `BundleRenewalIntentView:59`; reviewed-and-left (run 98) IMVoice, ChannelManagementPermissions, ParticipantForm, CloseW5d, CommunityTrust ×2 → allow entries next.
+  `BundleRenewalIntentView:59`; (second push) reviewed-and-left run 98 files IMVoice, ChannelManagementPermissions, ParticipantForm, CloseW5d (merchant), CommunityTrust ×2 (merchant) now have allow entries with reasons → **page spinner 8**.
 - 10 manual paging, carried. Carried → lane rows from run 98 unchanged.

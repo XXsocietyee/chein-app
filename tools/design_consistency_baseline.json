@@ -33,6 +33,9 @@
     "App/CityKit/CityTokens.swift": {
       "font design": "procedural coin art: the sparkle glyph is part of the drawn token, sized with the coin, not text"
     },
+    "App/CloseW5dPageState.swift": {
+      "page spinner": "merchant-only users (out of scope this round), reviewed run 98"
+    },
     "App/CloudCIShardStatusSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
@@ -44,6 +47,9 @@
     },
     "App/ClubGovernanceCommandForm.swift": {
       "section failure": "action failures, not a section load: 保存 / 提交 / 预览 refused by the server (MP cy-inline-error with the server sentence and 重试保存); the form keeps its inputs"
+    },
+    "App/CommunityTrustPlayerViews.swift": {
+      "page spinner": "merchant rating sheet (out of scope this round), reviewed run 98"
     },
     "App/ConfigR4Kit.swift": {
       "card shadow": "drag feedback: the lifted row casts a shadow only while dragged (clear otherwise), the iOS reorder lift"
@@ -161,6 +167,9 @@
     "App/HomeSearchTabParityViews.swift": {
       "custom tabs": "MerchantRootModeSwitchBannerView: merchant root container mode switch (merchant is out of scope)"
     },
+    "App/IMVoiceViews.swift": {
+      "page spinner": "P10 status, not a page loader: voice clip fetch inside the compose bar (reviewed run 98)"
+    },
     "App/ImageAndVideoDiskCacheBudgetSectionView.swift": {
       "status capsule": "unmounted internal screen: release-checklist status page with no call site in App/ outside DesignFixtures (not a player surface); the gate fails if it is mounted, then its soft-tint capsules become CYStatusChip"
     },
@@ -191,6 +200,9 @@
     "App/NativeChannelHistoryView.swift": {
       "list style": "chat transcript (Messages-style plain list anchored to the bottom above the composer), not a settings-style list page"
     },
+    "App/NativeChannelManagementPermissionsView.swift": {
+      "page spinner": "P10 status, not a page loader: busy row over the shown permissions form (reviewed run 98)"
+    },
     "App/NativeChannelMessageContextView.swift": {
       "manual paging": "re-anchor, not append: 更早/更晚 recentres the message context on a new anchor message, so an auto-load on appear would jump the reader; explicit buttons on purpose"
     },
@@ -220,6 +232,9 @@
     },
     "App/OwnMediaApprovedLinkCopyButton.swift": {
       "page spinner": "P10 action status, not a page loader: the approved-link fetch after the user taps Copy, shown under the button"
+    },
+    "App/ParticipantFormView.swift": {
+      "page spinner": "P10 status, not a page loader: read-back after submit, form stays (reviewed run 98)"
     },
     "App/ParticipantManagementDetailView.swift": {
       "refresh no pull": "常用参与人 detail: refresh is disabled while a delete awaits confirmation / runs; a pull gesture cannot carry that guard; MP page has no onPullDownRefresh"
@@ -348,16 +363,7 @@
     "App/BundleRenewalIntentView.swift": {
       "page spinner": 1
     },
-    "App/CloseW5dPageState.swift": {
-      "page spinner": 1
-    },
     "App/ClubPayoutReceiverView.swift": {
-      "page spinner": 1
-    },
-    "App/CommunityTrustPlayerViews.swift": {
-      "page spinner": 2
-    },
-    "App/IMVoiceViews.swift": {
       "page spinner": 1
     },
     "App/MPReviewedPageScreen.swift": {
@@ -365,12 +371,6 @@
     },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
-    },
-    "App/NativeChannelManagementPermissionsView.swift": {
-      "page spinner": 1
-    },
-    "App/ParticipantFormView.swift": {
-      "page spinner": 1
     },
     "App/ProfileEditView.swift": {
       "page spinner": 1
