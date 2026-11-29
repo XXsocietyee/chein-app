@@ -438,6 +438,15 @@ Rebased onto `origin/mp/r3-states` (69abac174). Open rows at start: none (no coo
 |---|---|---|---|
 | 集章册 · 收到的章 metadata page signed out (`RoamReceivedStampMetadataDestination` in `App/RoamReceivedStampMetadataView.swift`, the album's inline 收到的 tab and the pushed 收到的章 page) — code read, no sweep fixture (level C) | MP global 登录 (cy-empty no-permission · cta 登录), as on the album's 收到的章 section | `CYEmptyState` 请先登录 with no button: a dead end | the album section's `RoamReceivedStampSignedOutState` (now internal, `subtitle` optional): `ContentUnavailableView` + `.borderedProminent` 登录 opening the root sign-in sheet (hidden with no host), id `roam.receivedMetadata.signedOut` |
 
+## Run 11-29 ~05:50 (A lane, sweep d70797fe2)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after 00:55; latest sweep still d70797fe2; `k60-states-r3.md` has no `→ states` rows; B receipt half done, no overlap). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 玩法详情 signed out (`MemberTemplateDetailView`, pushed from 我的节点玩法 / 发布 · 我的项目 / club story) — code read, no sweep fixture (level B) | MP global cy-empty no-permission · 登录 (session expired on a member read) | `ContentUnavailableView` 登录后查看这份玩法 with a warning triangle plus a 重试 row: retry fails again while signed out, no way to sign in | lock glyph, same title, `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `memberTemplate.signIn`) via `RootSignIn.signedOutAction` (sign-in sheet over the page, 我的 tab fallback, nil → no button); no retry for this case. The view is `.id`-keyed on the reader scope, so it reloads after sign-in. Failure / not-configured unchanged |
+| 官方活动详情 · 参与 section for a guest (`OfficialEventDetailView`) from the entries that pass no `onLogin` (广场 upcoming `SessionSquareBrowserView`, player gap `PlayerGapViews`) — code read (level B) | MP official-detail guests see 登录后查看我的进度 with the global 登录 | the line showed with no button: a dead end | `onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)`: the `.bordered` 登录 (id `OfficialDetailID.leaf("signIn")` = `official.detail.signIn`) now shows for every entry that can sign in; hosts with `onLogin` keep theirs |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
