@@ -319,7 +319,8 @@ import SwiftUI
     @ViewBuilder private var factsCard: some View {
         CYInfoCard {
             Cloud25Header(title: installationString("facts.title", locale: locale))
-            if let receipt = controller.receipt, receipt.topicID != nil, !receipt.bindings.isEmpty {
+            // k60-states row 456: venue consent / opening hours / on-site codes are the venue owner's (merchant) tool, off in Release.
+            if PlayerLaunch.merchantCenterEnabled, let receipt = controller.receipt, receipt.topicID != nil, !receipt.bindings.isEmpty {
                 Cloud25Pill(title: phrase("场地同意、营业窗口与现场动态码", "Venue consent, opening hours and on-site dynamic codes"), primary: false, enabled: !controller.busy && controller.isCurrent) {
                     venue = controller.venueOperations(receipt)
                 }

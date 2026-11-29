@@ -1260,3 +1260,15 @@ Checked, no change: `ProfileParticipantsView:256` (refresh row, combined with it
 Compile check: removed one `if case` branch; the `if let url = phase.imageURL { … } else { … }` chain is the existing one. No `//` before a closing brace.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 95 (11-29, hourly run): k60-states batch 14 #460 (progress privacy first-load skeleton)
+
+Rebased on `origin/mp/r3-mine` (tip `b53e99591`, continue 94); `origin/ui/combined-r7` (`5f12dd20e`) fast-forwards it. Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 14 (`6525f9095`) hands two rows `→ mine`, in file order #460, then the F21 swap of #420. Split at run start (15:45 rule): **#460 → A half**, #420 F21 swap → B half (it also needs `CYSignInRequiredState`, which is only on `mp/r3-k60-states`, not yet in combined; #420 is not a dead end today, it already offers 登录 via `CYStateLayout` from continue 93).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #460 进度隐私 | Me → settings → privacy → progress privacy (pushed) | `App/NativeProgressPrivacyView.swift:55` | C | **Fixed.** The first read showed one bare `ProgressView()` in the bottom section (shared with `.saving`) above an otherwise empty form (P42). Now `.loading` with no snapshot yet shows `CYSkeleton(variant: .formSection, label: "objects.loading")` with `.listRowBackground(Color.clear)`; a re-read with a snapshot on screen and `.saving` keep the labelled inline spinner (busy, P10). MP sections, copy and actions unchanged. |
+
+Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:27` (same call as `ClubOpsEventView.swift:51`); `flow.snapshot` and `flow.phase == …` are already used in this body; plain `if / else if` inside the existing `Section`. No `//` before a closing brace. (`tools/current_ci_manifest.json` hashes this file; not re-pinned, per the 03:45 rule.)
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 14 A half (#460) done; #420 F21 swap is the B half (waits for `CYSignInRequiredState` in combined); still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
