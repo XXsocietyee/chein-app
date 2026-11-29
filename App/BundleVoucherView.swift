@@ -37,10 +37,10 @@ import SwiftUI
                         } icon: {
                             Image(systemName: "exclamationmark.triangle")
                         }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { Task { await model.reload() } } label: { Text("action.retry") }
                             .buttonStyle(.borderedProminent)
-                    }.controlSize(.large)
+                    } }
                 }
                 .listRowBackground(Color.clear)
             case .loaded(let voucher):

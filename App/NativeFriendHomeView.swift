@@ -168,13 +168,13 @@ import SwiftUI
                 Section {
                     ContentUnavailableView {
                         Label { Text("friend.emptyFriends", tableName: "NativeFriend") } icon: { Image(systemName: "person.2") }
-                    } actions: {
+                    } actions: { CYStateActions {
                         Button { addingFriend = true } label: {
                             Label { Text("friend.new", tableName: "NativeFriend") } icon: { Image(systemName: "person.badge.plus") }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!flow.canWrite)
-                    }.controlSize(.large)
+                    } }
                 }
             } else if flow.groups.isEmpty {
                 Section { friendRows(flow.friends) } header: { Text(verbatim: localized("friend.friends")) }

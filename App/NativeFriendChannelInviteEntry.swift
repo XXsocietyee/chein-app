@@ -15,9 +15,9 @@ import SwiftUI
             else {
                 ContentUnavailableView {
                     Label("d7.channelInvite.channelUnavailable", systemImage: "person.badge.plus")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { Task { await open() } } label: { Text("d7.friendInvite.tryAgain") }.buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
             }
         }.cyText(.body)
             .task { await open() }

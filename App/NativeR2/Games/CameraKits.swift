@@ -52,7 +52,7 @@ import VisionKit
                             Label("nativeR2.gamesB.camera.denied.title", systemImage: "camera.slash")
                         } description: {
                             Text("nativeR2.gamesB.camera.denied.hint")
-                        } actions: {
+                        } actions: { CYStateActions {
                             if let url = CameraKitSettings.url {
                                 Button("playkit.media.openSettings") { openURL(url) }
                                     .buttonStyle(.borderedProminent)
@@ -63,7 +63,7 @@ import VisionKit
                                     .buttonStyle(.bordered)
                                     .disabled(!enabled || model.busy)
                             }
-                        }.controlSize(.large)
+                        } }
                 }
                 if let bytes = capturedBytes {
                     if let image = UIImage(data: bytes) {

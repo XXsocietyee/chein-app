@@ -82,11 +82,11 @@ import SwiftUI
                     if isReadFailure(model.state) {
                         ContentUnavailableView {
                             Label(status(model.state), systemImage: "exclamationmark.triangle")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button(reloadTitle(model)) { reload(model) }
                                 .buttonStyle(.bordered)
                                 .disabled(reloadDisabled(model))
-                        }.controlSize(.large)
+                        } }
                     } else {
                         Text(verbatim: status(model.state))
                         Button {

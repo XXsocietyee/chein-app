@@ -69,11 +69,11 @@ struct ClubStoryHostAnswerSheetContent: View {
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.story.hostAnswer.retry")
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             case .loaded(let answer):
                 ClubNodeAnswerContent(value: .object([
                     "question": answer.question.map(ClubGovernanceValue.string) ?? .null,

@@ -143,10 +143,10 @@ struct ClubManagedProjectPermissions: Equatable {
         case .failed:
             ContentUnavailableView {
                 Label("club.projects.loadFailed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.reload", action: onRetry)
                     .buttonStyle(.bordered)
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("club.projects.failed")
         case .ready:
             if model.projects.isEmpty {
@@ -170,10 +170,10 @@ struct ClubManagedProjectPermissions: Equatable {
         if let onPublish {
             ContentUnavailableView {
                 Label("club.projects.empty", systemImage: "folder")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("club.detail.events.publish", action: onPublish)
                     .buttonStyle(.borderedProminent)
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("club.projects.empty")
         } else {
             ContentUnavailableView("club.projects.emptyAssigned", systemImage: "folder")

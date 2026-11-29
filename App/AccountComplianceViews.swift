@@ -436,13 +436,13 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } description: {
             Text(LocalizedStringKey(error), tableName: error == "compliance.impactChanged" ? "AccountDeregistrationPresentation" : nil)
                 .accessibilityIdentifier("compliance.error")
-        } actions: {
+        } actions: { CYStateActions {
             if let retry = cancellationIssueRetry {
                 Button(action: retry) { Text("fixr3.common.retry") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("compliance.error.retry")
             }
-        }.controlSize(.large)
+        } }
     }
     private var marketingIssueTitle: String {
         model.state.marketingLoaded
@@ -455,13 +455,13 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
         } description: {
             Text(LocalizedStringKey(error))
                 .accessibilityIdentifier("compliance.error")
-        } actions: {
+        } actions: { CYStateActions {
             if !model.state.marketingLoaded {
                 Button(action: retryMarketingRead) { Text("fixr3.common.retry") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("compliance.error.retry")
             }
-        }.controlSize(.large)
+        } }
     }
     private func retryMarketingRead() {
         guard scenePhase == .active, let intent = model.marketingRead() else { return }

@@ -1369,13 +1369,13 @@ private struct ClubSingleOwnedEntry<Reader: ClubReading & ObservableObject, Sing
                     Label("club.workbench.enterFailed", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text("club.workbench.enterFailedDetail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("club.workbench.retryEnter") { resolved = nil; attempt += 1 }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.workbench.retryEnter")
                     Button("club.workbench.backToClub") { dismiss() }
                         .accessibilityIdentifier("club.workbench.backToClub")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("club.workbench.enterFailed")
             case nil:
                 ProgressView { Text("cy.state.loading") }
@@ -1416,10 +1416,10 @@ private struct ClubFirstOwnedEntry<Reader: ClubReading & ObservableObject, Conte
             case .failed?:
                 ContentUnavailableView {
                     Label("club.enroll.ownedFailed", systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.reload") { resolved = nil; attempt += 1 }
                         .buttonStyle(.bordered)
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("club.enroll.ownedFailed")
             case nil:
                 ProgressView { Text("cy.state.loading") }
@@ -1446,11 +1446,11 @@ private struct MPUserInfoMissingView: View {
     var body: some View {
         ContentUnavailableView {
             Label("userinfo.missing.title", systemImage: "info.circle")
-        } actions: {
+        } actions: { CYStateActions {
             Button("userinfo.missing.back") { dismiss() }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("userinfo.missing.back")
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("userinfo.missing")
         .cyPageTitle("userinfo.title")
     }

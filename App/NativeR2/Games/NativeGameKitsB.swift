@@ -130,10 +130,10 @@ extension PlayKitScreen {
                     } else if phase.error != nil {
                         ContentUnavailableView {
                             Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
-                        } actions: {
+                        } actions: { CYStateActions {
                             Button("playkit.imageRetry") { childReset = UUID() }
                                 .buttonStyle(.bordered)
-                        }.controlSize(.large)
+                        } }
                     } else {
                         ProgressView("playkit.hidden.scenePending").frame(maxWidth: .infinity, minHeight: 200)
                     }

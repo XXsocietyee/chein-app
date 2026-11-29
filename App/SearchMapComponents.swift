@@ -75,12 +75,12 @@ struct SearchMapIssue: View {
             Label(LocalizedStringKey(key), systemImage: key.contains("unauthorized") ? "lock" : "exclamationmark.circle")
         } description: {
             EmptyView()
-        } actions: {
+        } actions: { CYStateActions {
             if let retry {
                 Button(action: retry) { Text("searchMap.retry") }
                     .buttonStyle(.bordered)
             }
-        }.controlSize(.large)
+        } }
             .accessibilityElement(children: .contain).accessibilityIdentifier("searchMap.issue")
     }
     static func key(_ error: Error) -> String {

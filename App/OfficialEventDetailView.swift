@@ -160,11 +160,11 @@ enum OfficialDetailID {
                     Label("official.detailParity.unavailable.title", systemImage: "calendar.badge.exclamationmark")
                 } description: {
                     Text("official.detailParity.unavailable.detail")
-                } actions: {
+                } actions: { CYStateActions {
                     Button { dismiss() } label: { Text("official.detailParity.unavailable.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier(OfficialDetailID.backToList)
-                }.controlSize(.large)
+                } }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier(OfficialDetailID.empty)
             } else {

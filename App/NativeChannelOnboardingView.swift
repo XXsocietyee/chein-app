@@ -15,11 +15,11 @@ import SwiftUI
             } else {
                 ContentUnavailableView {
                     Label("d7.channelOnboarding.unavailable", systemImage: "list.bullet.clipboard")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("d7.channelOnboarding.skip") { welcomeVisit.wrappedValue = true }
                         .buttonStyle(.borderedProminent)
                         .disabled(!parentRouteIsActive() || !channels.isCurrent)
-                }.controlSize(.large)
+                } }
             }
         }
         .task { reopen() }

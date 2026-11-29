@@ -174,17 +174,17 @@ extension EnvironmentValues {
             // coupon-qr/index.wxml:28 `cy-empty … cta="返回" bind:cta="onClose"`.
             ContentUnavailableView {
                 Label("couponCode.notMine", systemImage: "tray")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("couponCode.notMine.back") { dismiss() }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("couponCode.notMine.back")
-            }.controlSize(.large)
+            } }
                 .accessibilityIdentifier("couponCode.notMine")
         case .failed:
             // Source: 二维码暂时没能生成，请稍后重试 with one 重试 pill.
             ContentUnavailableView {
                 Label("u9cde.coupon.failed", systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button("action.retry") {
                     guard let offer = model.offerRetry(presentation: presentation) else { return }
                     appearance.actionTask?.cancel()
@@ -192,7 +192,7 @@ extension EnvironmentValues {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("couponCode.retry")
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("couponCode.failed")
         case .used:
             // Source used state: a large success disc, 已核销, then the redemption time.

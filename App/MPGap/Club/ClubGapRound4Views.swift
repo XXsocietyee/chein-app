@@ -193,17 +193,17 @@ public struct ClubGapGroupCodeSessionPickerView: View {
             case .invalid:
                 ContentUnavailableView {
                     Label(LocalizedStringKey(ClubRound4Copy.groupCodeInvalidTitle), systemImage: "exclamationmark.triangle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
                         .buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             case .noPermission:
                 ContentUnavailableView {
                     Label(LocalizedStringKey(ClubRound4Copy.groupCodeNoPermission), systemImage: "lock")
-                } actions: {
+                } actions: { CYStateActions {
                     Button(LocalizedStringKey(ClubRound4Copy.groupCodeEnterManage), action: onOpenManage)
                         .buttonStyle(.bordered)
-                }.controlSize(.large).listRowBackground(Color.clear)
+                } }.listRowBackground(Color.clear)
             }
         }
         .cyPageTitle(verbatim: ClubRound4Copy.groupCodeSelectTitle)

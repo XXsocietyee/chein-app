@@ -45,14 +45,14 @@ import SwiftUI
         case .failed:
             ContentUnavailableView {
                 Label(catalog("bundle.redeem.error"), systemImage: "exclamationmark.triangle")
-            } actions: {
+            } actions: { CYStateActions {
                 Button {
                     Task { await model.loadRedeemResult(unitID: unitID) }
                 } label: {
                     Text(verbatim: catalog("bundle.redeem.retry"))
                 }
                 .buttonStyle(.borderedProminent)
-            }.controlSize(.large)
+            } }
             .listRowBackground(Color.clear)
         case .loaded(let presentation, let result):
             Section {

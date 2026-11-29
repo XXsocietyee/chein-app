@@ -60,11 +60,11 @@ import MapKit
                     Label("im.card.routeUnavailable", systemImage: "exclamationmark.triangle")
                 } description: {
                     EmptyView()
-                } actions: {
+                } actions: { CYStateActions {
                     Button("messaging.retry") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("im.card.route.retry")
-                }.controlSize(.large)
+                } }
                 .disabled(loading)
                 .accessibilityIdentifier("im.card.route.unavailable")
             } else {

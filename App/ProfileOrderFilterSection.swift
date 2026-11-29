@@ -38,11 +38,11 @@ struct ProfileOrderFilterSection: View {
                 } description: {
                     Text("profile.orderParity.filterEmptyHint")
                         .accessibilityIdentifier("profile.orderFilter.emptyHint")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("profile.orderFilter.clear") { selection = .all }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("profile.orderFilter.clear")
-                }.controlSize(.large)
+                } }
             }
         }
     }

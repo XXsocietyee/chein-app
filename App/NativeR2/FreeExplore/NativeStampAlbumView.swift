@@ -160,22 +160,22 @@ import SwiftUI
                 // mp-states r3: MP scene-roam-stamp-album wxml:28 cy-empty 登录后查看自己的册子 · cta 去登录 (loginToRead).
                 ContentUnavailableView {
                     Label("objectCards.signIn", systemImage: "person.crop.circle")
-                } actions: {
+                } actions: { CYStateActions {
                     if let signIn = signInAction {
                         Button("action.goSignIn", action: signIn)
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("roam.experience.album.signIn")
                     }
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("roam.experience.error")
             case .retryWholePage:
                 ContentUnavailableView {
                     // MP scene-roam-stamp-album cy-error title 集邮册无法打开 (retry 重试).
                     Label("stampAlbum.openFailed", systemImage: "exclamationmark.circle")
-                } actions: {
+                } actions: { CYStateActions {
                     Button("action.retry", action: read).buttonStyle(.bordered)
                         .accessibilityIdentifier("roam.experience.retry")
-                }.controlSize(.large)
+                } }
                 .accessibilityIdentifier("roam.experience.error")
             case .retryContinuation:
                 EmptyView() // below the stamps
@@ -188,13 +188,13 @@ import SwiftUI
         } else if pager.loaded && pager.stamps.isEmpty && pager.error == nil {
             ContentUnavailableView {
                 Label("roam.experience.albumEmpty", systemImage: "photo.on.rectangle")
-            } actions: {
+            } actions: { CYStateActions {
                 if album.allowsCapture {
                     NavigationLink { album.captureDestination } label: { Label("stampAlbum.openCamera", systemImage: "camera") }
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("roam.experience.album.openCamera")
                 }
-            }.controlSize(.large)
+            } }
             .accessibilityIdentifier("roam.experience.album.empty")
         }
         grid

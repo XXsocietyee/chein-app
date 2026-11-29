@@ -411,7 +411,7 @@ extension EnvironmentValues {
             Label(title, systemImage: systemImage)
         } description: {
             Text(description)
-        } actions: {
+        } actions: { CYStateActions {
             if showsSettings, let url = Self.settingsURL {
                 Button("playkit.media.openSettings") { openURL(url) }
                     .buttonStyle(.borderedProminent)
@@ -422,7 +422,7 @@ extension EnvironmentValues {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("nativeGames.permission.retry")
             }
-        }.controlSize(.large)
+        } }
         .accessibilityIdentifier("nativeGames.permission")
     }
 
