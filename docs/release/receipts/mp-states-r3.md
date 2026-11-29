@@ -777,3 +777,13 @@ For other lanes:
 - **mp-club:** the same page still shows internal text: the raw pending request id (`原请求` `LabeledContent` with `pendingRequestID`), 政策版本 numbers, and the 原请求… outcome / rejection sentences (`CLUB_DEFAULT_VERSION_EXHAUSTED`). Rewrite in player words or hide (OWNER GOAL P1).
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+## Run 11-29 ~19:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (80 files, clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`). Scan: bare `ProgressView()` as a page state / a lone retry button with its reason in another Section. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 已购模板 · 专业版草稿 (`WorkshopPaidProfessionalView` in `App/WorkshopPaidProfessionalView.swift`, sheet from the installed paid template's 专业版 entry) — code read, no sweep fixture (level C) | MP global cy-skeleton while loading, cy-inline-error 加载失败 · 重试, submitting = visible status words | loading (and the app-inactive state) = a bare unlabelled `ProgressView()` (words only for VoiceOver) or a bare 加载中… line; submitting = a bare spinner; unavailable = the reason in one Section and a lone `.bordered` 重新读取 button with no text in the next row | loading → `CYSkeleton(variant: .row, labelText:)` 加载中… / Loading… with `.listRowBackground(Color.clear)` (new id `workshopPaidProfessional.loading`); submitting → `ProgressView { 正在确认… / Confirming… }` (visible); unavailable → one `CYSectionFailure` row carrying the same issue reason (未配置 / 本机存储 / 暂不可确认) with the borderless 重新读取 / Retry read beside it (new id `workshopPaidProfessional.retry`), and the separate issue Section is skipped while that row shows. No new keys; `test_workshop_paid_professional` OK |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.

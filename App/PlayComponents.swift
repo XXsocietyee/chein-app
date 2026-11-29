@@ -45,8 +45,11 @@ struct PlayLoadIssue {
     let detailKey: String
     let message: String?
     let retryable: Bool
+    /// k60-states F24: signed out / session expired. The issue view offers the root 登录 action for it.
+    let isUnauthorized: Bool
     init(_ error: Error) {
         message = (error as? PlayFailure)?.message
+        isUnauthorized = error as? APIError == .unauthorized || (error as? PlayFailure)?.isUnauthorized == true
         if error as? APIError == .notConfigured {
             titleKey = "play.unconfigured"; detailKey = "play.unconfigured.detail"; retryable = false
         } else if error as? APIError == .unauthorized || (error as? PlayFailure)?.isUnauthorized == true {
@@ -63,6 +66,8 @@ struct PlayLoadIssue {
 
 struct PlayIssueView: View {
     @Environment(\.themeDomain) private var domain
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let issue: PlayLoadIssue
     var retry: (() -> Void)? = nil
     var body: some View {
@@ -73,7 +78,12 @@ struct PlayIssueView: View {
             if let message = issue.message, !message.isEmpty { Text(verbatim: message) }
             else { Text(LocalizedStringKey(issue.detailKey)) }
         } actions: { CYStateActions {
-            if issue.retryable, let retry {
+            if issue.isUnauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                    .frame(minHeight: CYSpacing.minTouchTarget)
+                    .accessibilityIdentifier("play.signIn")
+            } else if issue.retryable, let retry {
                 Button("play.retry", action: retry)
                     .buttonStyle(.bordered).buttonBorderShape(.capsule)
                     .frame(minHeight: CYSpacing.minTouchTarget)

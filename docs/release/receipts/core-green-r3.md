@@ -180,3 +180,31 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 2 Core changes, 1 extended test file and 3 new K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 11 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` (`0d9b46e99`) cleanly and pushed. Since run 10 it changes Core in three places, each checked by hand:
+- **`AppUniversalLinkRouter.fallback(_:)` (mp-nav r3 25, MP `handlePageNotFound`):** the retired `pages/topic/catalog/detail?id=N` opens topic N, and any other unroutable link on a verified https host opens home. Foreign hosts, `http`, the WeChat SDK `/app/wx…` callback and an empty origin set stay nil. `testUnroutableLinksFollowTheMiniProgramPageNotFoundFallback` traces correctly. `route` still returns nil for all three retired forms, because `pages/topic/catalog/detail` has no `reviewedPages` rule. `/app/activity/012` is refused by both `content` (`String(12) != "012"`) and `CheinDeepLink`, which has no `activity` host.
+- **`MiniProgramPage.topicCatalogDetail`:** a generated table entry (`build_page_route_table.py --check` passes, 269 pages). It isn't a merchant page, it maps to `.unsupported` through `default`, and no switch over `MiniProgramPage` is exhaustive without `default`.
+- **`BackendErrorCatalog` `OUTCOME_UNKNOWN` / `REQUEST_OUTCOME_UNKNOWN` English copy:** the Python catalog source was changed to match, and no test pins the old sentence.
+
+It also adds 4 new Core test files that no Mac run has covered yet: K60 ClubOpsConsole (28 tests), JourneyNarrative, PlayPreference and SeatInvitation, 1054 lines in all. I read them against Core without a compiler and found no problems:
+- **Compile:** labels, `try`/`await`, optionality and access all match (internal members are reached through `@testable`). The recorders conform to `HTTPTransport`, which needs only `send(_:)`, and they're private nested types. None of the 03:10, 12:40 or 15:00 UTC traps is present, and no raw-string fixture contains `"#`.
+- **Runtime:** I traced the expected values against the production code and found them right. That covers:
+  - the club ops access-then-operation reads, which fill in `pageNum`/`pageSize` 50 and `channel: IN_APP`, and strip `phone`/`phoneText`
+  - the series, cancel, attendance and notify writes, plus their receipt checks and the negative commands that should throw
+  - the narrative query keys and scope bodies
+  - the preference submit and tag confirm/correct bodies
+  - the seat request ids and phone normalisation (`13912348888`)
+  - the report's elapsed time of 5400 s and its rank of 3
+  - the seats gate returning `.ready`
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 3 Core changes, 1 extended test file and 4 new K60 test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.

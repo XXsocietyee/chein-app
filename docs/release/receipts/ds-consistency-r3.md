@@ -3550,3 +3550,40 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`; → mp-journey `play.nr2.reader.viewRole`;
   → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 98 (2026-11-29): `page spinner` gate reads the P42/P10 pair; baseline ratcheted
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). The baseline still carried 231 page-spinner / 18 manual-paging
+counts while the tree had 47 / 12 (other lanes' skeleton fixes). Of the 47 hits, 22 were the **correct** pair the brief asks for
+(`if firstLoad { CYSkeleton(...) } else if busy { ProgressView { Text(k) } }`: skeleton = page loader P42, `else` spinner = inline
+reload over kept rows P10). Checker: a labelled loader whose nearest `CYSkeleton(` sits within 6 lines above with an `else`
+between them is now exempt (help text updated). Checked all 22 by hand (Blacklist, FriendMetadata/Removal/Directory, MemberTemplate,
+MemberReportProgress, NativeAttributeAuthor, ChannelHistory, FriendTeamInvite, NotificationDeliveryLog, StampAlbum, ProfileFollowList,
+ProfileSelfOrders, SquareGovernance, TeamCreate, TeamHome, TicketWalletTeam, WalletCommerce, AccountCompliance, ProfileComplaintPreparation,
+ProjectEdit, SquareDetail). `--update`: baseline **page spinner 231 → 25, manual paging 18 → 12** (37 hits). Tools only; no App/ file.
+Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+Second push (run 98): checker also reads the pair in reverse order (`if hasRows { spinner } else { CYSkeleton }`, NativeFriendHome:72).
+Fixed 4 gate-flagged first loads (≤10 files; MP sections / copy / order unchanged; level C/B loading only):
+
+| File | Was | Now |
+|---|---|---|
+| `App/NativeFriendDirectoryView.swift:321` (friend profile detail) | labelled spinner while the detail is nil | `CYSkeleton(.detail)` same label (P42) |
+| `App/MemberScoreAppealDetailView.swift:42` (score appeal detail) | one spinner for first read and reread | skeleton while `detail == nil`, inline spinner on reread (P42/P10 pair) |
+| `App/RewardPledgeViews.swift:1366` (store awards) | `ProgressView("accountCollection.loading")` before the first list | `CYSkeleton(.row)` same label |
+| `App/SquareBrowserView.swift:237` | `loadingRow` (load-more row, flagged as a page loader) | renamed `loadMoreRow`; first page already uses `pageSkeleton` |
+
+Baseline page spinner 25 → **20**. Reviewed and left as P10 status (not page loaders): `IMVoiceViews:301` (voice clip fetch),
+`NativeChannelManagementPermissionsView:23` (busy over the shown form), `ParticipantFormView:555` (read-back after submit),
+`CloseW5dPageState:57` (merchant-only users), `CommunityTrustPlayerViews` (merchant rating sheet).
+Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- 20 page spinners left: next `MPReviewedPageScreen:1383/1427` (club workbench / enroll entry `case nil` — whole-screen loader; slow body,
+  extract a small view first), `ChannelRedeemSheet:63`, `BundlePayResultView:127` (processing = P10 status? check), `OwnMediaApprovedLinkCopyButton:93`,
+  `NativeChannelAttachmentPreviewEntry:29`, `PlayerGapViews:109`, `RoamExplorationExportView:344`, `RoamPosterScanView:31` (phase words, likely P10 → exempt in gate),
+  `PublishingModesViews:1240`, `ProfileEditView:791`, `ClubPayoutReceiverView:483`, `BundleRenewalIntentView:59`, `PlayerParityBViews:378`.
+- 12 manual paging (Swift `CYLoadMoreRow`), carried.
+- → mp-club: `App/ClubChannelMessagingView.swift:1347` 暂时无法加载频道 → 频道加载失败. → mp-publish: `projectEdit.loadFailed`, `templateOwnerConfig.failed`.
+- Carried: → creator lane `nativeAttribute.event.*` Title Case, `zeroHP.copy.031`, `creatorIntro.retry`, `modInstalledText.text.picker`; → mp-journey
+  `play.nr2.reader.viewRole`; → mp-roam `roam.poi.action.favorite`; → mp-club `club.topic.genericOps.confirmTitle`.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
