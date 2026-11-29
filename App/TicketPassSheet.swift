@@ -52,7 +52,7 @@ enum CYPassCardPick {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(CYColor.bgPage)
-                .navigationTitle(Text(verbatim: c.t("票夹", "Ticket wallet"))) // mini-program signup page title
+                .navigationTitle(Text("ticketWallet.title")) // mini-program signup page title
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
@@ -90,7 +90,13 @@ enum CYPassCardPick {
     @ViewBuilder private var content: some View {
         switch phase {
         case .idle, .loading:
-            ProgressView { Text(verbatim: c.t("正在打开票券", "Opening your pass")) }
+            // k60 #165 (P42): the pass's own skeleton while it opens, not a spinner.
+            ScrollView {
+                CYSkeleton(variant: .ticket, label: "ticketPass.loading")
+                    .frame(maxWidth: 360)
+                    .padding(.horizontal, CYSpacing.md)
+                    .padding(.top, CYSpacing.md)
+            }
             .accessibilityIdentifier("ticketPass.loading")
         case .loaded(let snapshot):
             if let ticket = current(in: snapshot) {

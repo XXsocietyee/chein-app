@@ -239,3 +239,20 @@ No test or contract check pins the old spinners (`grep` over `Tests`, `tools`; `
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (first try caught two unlabelled re-read spinners; both now carry the page's loading words), contract ratchet 46 failing / baseline 46 / **new 0**.
 
 **Half done** (B half of k60 batch 4: #129–#131). A receipt row P2-5c stays blocked (backend + legal).
+
+## Run 19 (11-29, hourly)
+
+Merged `origin/mp/r3-mine` (A continue 77). Brief: no new mp-mine coordinator row after 02:15; latest sweep still build 8b103a0d8. A continue 76 split k60-states batch 5 and left **#145 friend metadata, #146 progress card, #164 follow list, #165 ticket pass sheet** to the B half (A continue 77 confirms not yet done here). Taken bottom-up.
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #165 票夹 (pass sheet) | `pages/activity/signup` | `App/TicketPassSheet.swift` | B | **Fixed.** `case .idle, .loading` spinner → `ScrollView { CYSkeleton(variant: .ticket, label: "ticketPass.loading") }` (360 pt wide like the pass card), id `ticketPass.loading` kept; new default-table key `ticketPass.loading` (正在打开票券 / Opening your pass). Nav title `c.t("票夹", …)` → the existing catalog key `ticketWallet.title`. The other 17 inline `c.t(zh, en)` strings in this file are ⚠ (they already read in both languages) and stay for the i18n lane. |
+| #164 关注 / 粉丝 | `pages/member/follow` | `App/ProfileFollowListView.swift` | B | **Fixed.** Not configured: the bare `ContentUnavailableView` → F11 `RouteUnavailableState(identifier: "profile.followList.unavailable", title: Text("followList.unavailable", tableName: "ProfileFollowList"))`, so it gets 返回 / Back. First read (`loading && visibleRows.isEmpty`) → `CYSkeleton(.row, label: "social.loading")`, new id `profile.followList.loading`; a re-read or next page over kept rows stays the labelled inline spinner (P10). Row state `locale.pick("互相关注","Mutual")…` → catalog keys `followList.state.mutual / .following / .notFollowing` in `ProfileFollowList.xcstrings` (en + zh-Hans); the now-unused `locale` environment removed. F11's `title:` parameter is taken byte-identical from `origin/mp/r3-k60-states` `29b08899b` (`App/MemberMissingLinkState.swift`) because `ui/combined-r7` doesn't have it yet, so the merge is clean. |
+| #146 好友进度卡 | (channel progress) | `App/NativeFriendProgressCardView.swift` `case .loading` | C | **Fixed.** Spinner in the chip slot → `CYSkeleton(variant: .row, label: "cy.state.loading")` (the rows it stands in for), new id `friendProgress.loading`. |
+| #145 好友备注 / 分组 | (friend metadata) | `App/NativeFriendMetadataView.swift` | C | **Fixed.** First read (`busy && metadata == nil && groups.isEmpty`) → `CYSkeleton(.formSection, label: "cy.state.loading")`, id `friendMeta.loading` kept, clear row; busy over loaded metadata (save / recover) stays the labelled inline spinner (P10). |
+
+No test or contract check pins these spinners, ids or the old `locale.pick` copy (`grep` over `Tests`, `tools`). Compile check: `CYSkeleton(variant:label:)` with existing variants; `RouteUnavailableState(identifier:title:)` matches the memberwise init order (`identifier`, `title`); `followStateKey(_:) -> LocalizedStringKey` returns string literals; `Text(_:tableName:)` with a `LocalizedStringKey` is the system init; new branches are plain `if / else if` in existing `List` / `Form` bodies.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+**Half done** (B half of k60 batch 5: #145, #146, #164, #165). A receipt row P2-5c stays blocked (backend + legal).
