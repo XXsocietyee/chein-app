@@ -570,6 +570,14 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 |---|---|---|---|
 | 旅程报告 · 节点照片 pager (`JourneyNodePhotoPages` in `App/JourneyReportViews.swift`, from a node photo in the report) — code read, no sweep fixture (level B) | `subpackageJourney/pages/report/index.js:91-95` `wx.previewImage` (system viewer: a photo that cannot load shows as broken, never as "no photos") | a photo whose download failed showed the empty state 还没有照片 / "No photos yet" on a page opened from that photo (wrong state) | failure state 这张照片没能打开 / "This photo couldn’t load" (`mp.report.photos.failed`, en + zh-Hans) with the warning glyph and `kind: .failure`; swipe to the other photos or 关闭 to leave, as in the system viewer |
 
+## Run 11-29 ~09:10 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half empty). Scan: signed-out / failed phases rendered as bare text with no action. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 设置 · 隐私 · 我的媒体 (`OwnMediaReviewView` in `App/SettingsPrivacyLocationView.swift`) — code read, no sweep fixture (level C) | MP global require-login (guest → 登录); cy-error 加载失败 · 重试 | signed out: `ContentUnavailableView` 登录查看本人媒体 with no button (dead end); first-read failure: a bare text line plus a loose 刷新 button | signed out: same state + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `member.media.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, hidden with no sign-in path; `onChange(of: controller.access)` reloads after sign-in. Failure: `ContentUnavailableView` 媒体列表加载失败，请重试 (triangle glyph) with `.bordered` 刷新 inside it (id `member.media.retry` kept) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
