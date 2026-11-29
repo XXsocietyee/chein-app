@@ -45,7 +45,7 @@ class ClubOpsGovernanceContracts(unittest.TestCase):
                 self.assertEqual(unit['state'], 'translated'); self.assertTrue(unit['value'].strip(), key)
         ui = re.sub(r'\.accessibilityIdentifier\("(?:\\.|[^"\\])*"\)', '', self.ui)
         literal = set(re.findall(r'"(clubOpsGov\.[A-Za-z0-9_.]+)"', ui))
-        integers = {'clubOpsGov.memberNumber', 'clubOpsGov.days'}
+        integers = {'clubOpsGov.days'}
         interpolated = {m.group(1) + (' %lld' if m.group(1) in integers else ' %@')
                         for m in re.finditer(r'Text\("(clubOpsGov\.[A-Za-z0-9_.]+) \\\(', ui)}
         self.assertGreaterEqual(len(interpolated), 12)
@@ -69,7 +69,7 @@ class ClubOpsGovernanceContracts(unittest.TestCase):
             'clubOpsGov.appeal.emptyBody': '仅限期封禁可申诉',
             'clubOpsGov.appeal.note': '申诉由平台裁决。申诉通过后解封，需重新入会。',
             'clubOpsGov.banReason %@': '封禁原因：%@', 'clubOpsGov.unbanNote %@': '解封说明：%@', 'clubOpsGov.submittedAt %@': '提交于 %@',
-            'clubOpsGov.decision %@': '平台说明：%@', 'clubOpsGov.banTarget %@': '成员「%@」', 'clubOpsGov.memberNumber %lld': '成员 #%lld',
+            'clubOpsGov.decision %@': '平台说明：%@', 'clubOpsGov.banTarget %@': '成员「%@」', 'clubOpsGov.memberNumber %@': '成员 #%@',
             'clubOpsGov.until %@': '至 %@', 'clubOpsGov.platformPermanent': '平台永久封禁', 'clubOpsGov.platformOnly': '仅平台可解封',
             'clubOpsGov.timeUnknown': '时间未知', 'clubOpsGov.source.platform': '平台治理', 'clubOpsGov.source.club': '俱乐部治理',
             'clubOpsGov.banStatus.ACTIVE': '封禁中', 'clubOpsGov.banStatus.EXPIRED': '已到期', 'clubOpsGov.banStatus.UNBANNED': '已解封',
@@ -156,7 +156,7 @@ class ClubOpsGovernanceContracts(unittest.TestCase):
         self.assertIn('access.read(.members, scope: expected.scope, options: [:], check: check)', self.ui)
         self.assertIn('ClubOpsRoleRoster(roles: roles, members: names.accepted(context))', self.ui)
         self.assertIn('if let members, members.operation == .members, members.scope == roles.scope', self.core)
-        self.assertIn('Text("clubOpsGov.memberNumber \\(id)", tableName: "ClubOpsGovernance")', self.ui)
+        self.assertIn('Text("clubOpsGov.memberNumber \\(id.description)", tableName: "ClubOpsGovernance")', self.ui)
         self.assertIn('ClubOpsGovernanceCopy.text("clubOpsGov.roles.roleFallback")', self.ui)
         self.assertLess(self.ui.index('accessibilityIdentifier("clubOpsGov.roles.owner")'), self.ui.index('ForEach(roster.assignments)'))
 
