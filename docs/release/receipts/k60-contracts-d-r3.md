@@ -175,8 +175,38 @@ No Core model change: the MP library row (`id, title, free, city, data, tags`) i
 
 No Core model change. `docs/mp-pages` lists these routes without field detail, so field pins follow the Core decoders and existing synthetic fixtures (`NativeChannelProgressFixtures`, `MerchantContentFixtureData`).
 
+## Slice 9 (11-29): team, 22 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/team/my` | POST JSON `{}` | `K60TeamContractTests.testMyTeamsIsJSONPostWithEmptyObjectAndDecodesOwnedRows` | pinned (decodes `id/teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode` trimmed, `leaderMemberId`) |
+| `/api/team/info` | POST JSON `teamId` or trimmed `inviteCode` | `K60TeamContractTests.testInfoIsJSONPostWithTeamIDOnlyAndDecodesTeamMembersAndViewerFacts`, `testInfoByInviteCodeSendsTrimmedCodeOnly` | pinned (team, `joined, leader`, members `memberId, memberName, role, avatar`) |
+| `/api/team/kick` | POST JSON `memberId, teamId` | `K60TeamContractTests.testKickIsJSONPostWithMemberAndTeamID` | pinned (through `TeamCoordinator` + `TeamHTTPService` lease path) |
+| `/api/team/quit` | POST JSON `teamId` | `K60TeamContractTests.testQuitIsJSONPostWithTeamIDOnly` | pinned |
+| `/api/team/disband` | POST JSON `teamId` | `K60TeamContractTests.testDisbandIsJSONPostWithTeamIDOnly` | pinned |
+| `/api/team/join` | POST JSON `inviteCode` (trimmed) | `K60TeamContractTests.testJoinIsJSONPostWithTrimmedInviteCodeOnly` | pinned (reply `data.id` → `postJoinDetailID`) |
+| `/api/team/join-mode` | POST JSON `joinMode, teamId` | `K60TeamContractTests.testJoinModeIsJSONPostWithJoinModeAndTeamIDAndKeepsServerMode` | pinned (server `data.joinMode` kept) |
+| `/api/team/create` | POST JSON `ownerType=2, ownerId, maxMembers` (+`joinMode=1` invite-only) | `K60TeamContractTests.testCreateContractCarriesOwnerTypeOwnerIDSizeAndOptionalJoinMode` | request shape only (`TeamWriteContract`; size outside 2…4 refused) |
+| `/api/team/command` | POST JSON in MP order `<payload>, targetId, action, requestId` | `K60TeamContractTests.testCommandIsJSONPostInMPFieldOrderAndDecodesRejectedReceiptMessage` | pinned (receipt `state, errorCode, message`) |
+| `/api/team/command/query` | POST JSON `requestId` only | `K60TeamContractTests.testCommandQueryIsJSONPostWithSavedRequestIDOnly` | pinned (UNKNOWN keeps id, APPLIED clears it) |
+| `/api/team/command/cancel` | POST JSON original fields + `requestId` (sorted) | `K60TeamContractTests.testCommandCancelIsJSONPostWithOriginalFieldsPlusRequestID` | pinned (CANCELLED) |
+| `/api/team/applications` | POST JSON `teamId` | `K60TeamContractTests.testApplicationsGapClientIsJSONPostWithTeamIDAndDecodesServerApplicantRow`, `testApplicationsGapClientStillDecodesLegacyApplicantKeys`, `testApplicationsNearbyReaderIsJSONPostWithTeamIDAndDecodesApplicant` | pinned; **Core fix** (see below) |
+| `/api/team/handle` | POST JSON `approved, memberId, teamId` | `K60TeamContractTests.testHandleIsJSONPostWithApprovedMemberAndTeamID` | pinned (`AccountPublishRound4Client` + `NearbyTeamRequest` builder; the nearby adapter sends handle as `api/team/command action=handle`) |
+| `/api/team/nearby` | GET `lat, lng, radius` | `K60TeamContractTests.testNearbyIsGetWithLatLngRadiusAndDecodesTeamCard` | pinned (decodes every MP nearby card field: leader, avatars, address, product, distance, counts, viewer status, ticket, expiry) |
+| `/api/team/my-applications` | POST, no body | `K60TeamContractTests.testMyApplicationsIsBodylessPostAndDecodesStatusRows` | pinned (`teamId, title, leaderName, applyStatus, applyExpireTime, activityName, leaderAvatar, joinedCount, maxMembers`) |
+| `/api/team/apply` | POST JSON `teamId` (+ trimmed `message`) | `K60TeamContractTests.testApplyIsJSONPostWithTeamIDAndDecodesServerExpiry` | pinned (`NearbyTeamHTTPWriteAdapter`; server `applyExpireTime` kept) |
+| `/api/team/withdraw` | POST JSON `teamId` | `K60TeamContractTests.testWithdrawIsJSONPostWithTeamIDOnly` | request shape only (`NearbyTeamRequest.action`; adapter path covered by `NearbyTeamHTTPWriteTests`) |
+| `/api/team/invite-qrcode` | POST JSON `teamId` | `K60TeamContractTests.testInviteQRCodeIsJSONPostWithTeamIDAndDecodesReadyImageAndCode` | pinned (READY → image + trimmed code; otherwise code only) |
+| `/api/team/trail/state` | GET `activityId` | `K60TeamContractTests.testTrailStateIsGetWithActivityIDAndDecodesConsentFlags` | pinned (`available, share, decided`) |
+| `/api/team/trail/consent` | POST JSON `activityId` (string), `share` | `K60TeamContractTests.testTrailConsentIsJSONPostWithStringActivityIDAndShare` | pinned |
+| `/api/team/trail/sync` | POST JSON `activityId, pts, done` (+`finished`) | `K60TeamContractTests.testTrailSyncIsJSONPostWithPointsDoneAndDecodesTeams` | pinned (teams `key, name, avatar, done, pts`) |
+| `/api/team/report` | POST JSON `reason` (trimmed), `teamId` | `K60TeamContractTests.testReportIsJSONPostWithTeamIDAndTrimmedReason` | pinned (`TeamOrientBoardHTTPAccess`) |
+
+**Core fix (additive):** `TeamApplicantItem` (decoder behind `AccountPublishGapClient.teamApplications`) used synthesized keys `id, userID, nickname, avatarURL, message`, but the server row (the one `NearbyApplicant` reads and the MP team-detail applicant list shows) is `memberId, memberName, memberAvatar, applyMessage`, so a real reply failed to decode as a whole. It now reads the server keys first and still accepts the old keys; ids may be numbers or strings. The app's live applicant sheet maps `NearbyApplicant` and is unchanged.
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
+- **Team leftovers:** `api/team/original-request` (sender `NativeFriendTeamInviteService`, already pinned by `NativeFriendTeamInviteRecoveryTests`; K60 row next run). `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, user, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.
