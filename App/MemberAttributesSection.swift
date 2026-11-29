@@ -34,7 +34,11 @@ import SwiftUI
                 }
                 titlesRows
             } else if model.loading {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .listRowBackground(Color.clear)
+            } else if model.issueCode == nil {
+                Text(verbatim: copy("六维暂未生成", "No attributes yet"))
+                    .foregroundStyle(.secondary)
             }
             if let issue = model.issueCode {
                 Label { Text(verbatim: copy("六维暂不可用：", "Attributes unavailable: ") + issue) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }

@@ -203,7 +203,13 @@ import UIKit
 struct RoamExperienceNotice: View {
     let offline: Bool
     /// mp-roam r3: design fixtures render the real page, so the 示例内容 note stays out of the sweep (UI tests still see it).
-    private var showsNotice: Bool { offline && !ProcessInfo.processInfo.arguments.contains("--design-fixture") }
+    private var showsNotice: Bool {
+        #if DEBUG
+        offline && !ProcessInfo.processInfo.arguments.contains("--design-fixture")
+        #else
+        offline
+        #endif
+    }
     var body: some View {
         if showsNotice {
             Label("roam.experience.offline", systemImage: "testtube.2")

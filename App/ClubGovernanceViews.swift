@@ -674,10 +674,8 @@ struct ClubGovernanceReadView: View {
             // X1 / CLB-governance-13 (parity r2): the page-type title is the inline bar title, not a hero in the content.
             if loading, operation == .nodeAnswer {
                 // CLB-topic-story-03 (MP topic-story wxml:115-142): the answer sheet says 正在取答案….
-                ProgressView { Text("club.story.answer.loading") }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "club.story.answer.loading")
+                    .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             } else if loading {
                 // k60-states F8 (P42): the shared club governance read host loads with row placeholders, not a spinner.
                 CYSkeleton(variant: .row, label: "club.loading")
@@ -1619,7 +1617,7 @@ struct ClubGovernanceReadView: View {
                 }
                 if snapshot.permissions?.permissions.contains("club:member:manage") == true,
                    snapshot.permissions?.canGovernMembers != true {
-                    Text(verbatim: ClubGovernancePermissions.memberGovernanceDenial)
+                    Text("club.memberGovernance.denied")
                         .foregroundStyle(.secondary)
                         .accessibilityIdentifier("club.memberGovernance.denied")
                 }
@@ -1814,7 +1812,7 @@ struct ClubGovernanceReadView: View {
                         .clipped()
                         .accessibilityLabel(Text("club.topic.merchantLogo"))
                     }
-                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—")
+                    Text(verbatim: value["name"].string ?? value["title"].string ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value["name"].string ?? value["title"].string))
                         .font(.title2.bold())
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -2608,7 +2606,7 @@ struct ClubGovernanceEventView: View {
             if identity?.isSignedIn != true || identity != access.identity {
                 Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
             } else if loading {
-                CYLoadingState("club.story.loading")
+                CYSkeleton(variant: .detail, label: "club.story.loading")
                     .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
             } else if let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.

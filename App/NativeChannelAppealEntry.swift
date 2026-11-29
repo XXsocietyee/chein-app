@@ -188,7 +188,7 @@ import SwiftUI
                 ForEach(details.timeline) { item in
                     VStack(alignment: .leading, spacing: Theme.Space.s1) {
                         if let event = item.event { Text(verbatim: event).font(.subheadline) }
-                        LabeledContent { Text(verbatim: item.at ?? "—") } label: { Text("eventAt", tableName: "NativeChannelAppealDetails") }
+                        LabeledContent { Text(verbatim: item.at ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: item.at)) } label: { Text("eventAt", tableName: "NativeChannelAppealDetails") }
                             .cyText(.bodyCompact).foregroundStyle(.secondary)
                         if let reason = item.reason { Text(verbatim: reason) }
                     }
@@ -200,7 +200,7 @@ import SwiftUI
     }
     private func originalFact(_ key: String, _ value: String?) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? "—").textSelection(.enabled)
+            Text(verbatim: value ?? "—").textSelection(.enabled).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         } label: { Text(LocalizedStringKey(key), tableName: "NativeChannelAppealDetails") }
     }
     @ViewBuilder private var actionFactsSection: some View {
@@ -231,7 +231,7 @@ import SwiftUI
     }
     private func fact(_ key: String, _ value: String?) -> some View {
         LabeledContent {
-            Text(verbatim: value ?? "—").textSelection(.enabled)
+            Text(verbatim: value ?? "—").textSelection(.enabled).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: value))
         } label: { Text(LocalizedStringKey(key), tableName: "NativeChannelAppealDetails") }
     }
 }

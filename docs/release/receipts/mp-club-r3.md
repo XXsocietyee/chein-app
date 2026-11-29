@@ -699,6 +699,138 @@ Merged `origin/ui/combined-r7` (086823036). Conflicts: club loaders (`ClubActivi
 | `pages/talent/list` 查找俱乐部 / `pages/club/*` tag line (level · tags · 免费加入 · 主题数) | `App/ClubTabParityViews.swift` `ClubTabTagLine` (Find clubs + club tab rows) | Unchanged (MP tag order) | **gap → fixed (P0 layout, P52).** The single wrapping `Text` broke right after a separator, so en rows read "★ L2 Steady · Fixture type ·" with "Free to join" alone below. The line now uses `ViewThatFits`: all tags on one line → level + tags over free-to-join + topic count → one tag per line (AX sizes), so a " · " never ends a line. Same id `clubTab.tags.<id>`, combined for VoiceOver |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 72: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; k60-states `→ club` rows 55, 57, 58, 59 (P42 loading)
+Merged `origin/ui/combined-r7` (052f5c7b9, clean).
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/topic-story` first load (level C) — k60-states row 55 | `App/ClubGovernanceViews.swift:2609` | Unchanged (signed-out → loading → 失败 + 重试 → story) | **Fixed (P42).** `CYLoadingState` spinner → `CYSkeleton(.detail)` with 正在加载主题故事 words; id `club.story.loading` kept |
+| `pages/club/event-ops` first load (`state === 'loading'`; level C) — row 57 | `App/ClubOpsEventView.swift:48,55` | Unchanged (denied / 链接已失效 / failure overlays keep their order) | **Fixed (P42).** The centred `ProgressView` overlay over an empty list is now a `CYSkeleton(.formSection)` row inside the List on a clear row; id `clubOpsEvent.loading` kept |
+| `pages/club/badges` list load + 颁给谁？ member sheet (`state` / `membersState === 'loading'`; level C) — row 58 | `App/ClubBadgeManagementView.swift:22,80,193` | Unchanged | **Fixed (P42).** First load and the 颁给谁？ member list use `CYSkeleton(.row)`; a refresh over a loaded list keeps the in-place spinner. 2 new keys `club.badges.loading` (正在读取勋章… / Loading badges…), `club.badges.membersLoading` (正在读取成员名单… / Loading members…), same words as the ClubBadge table |
+| `pages/club/join-requests` first load (`state === 'loading'`; level C) — row 59 | `App/ClubManagementView.swift:70` | Unchanged (正在加载入会申请 words) | **Fixed (P42).** `CYSkeleton(.row)` on a clear row; `:200` / `:426` stay (action progress, not page loads) |
+
+## Pass 73: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; contract cleanup rows closed (passes 14/20); k60-states `→ club` rows 4, 25, 55-59 all closed (passes 69, 70, 72)
+Merged `origin/ui/combined-r7` (452279df3). Re-read `mp-club/sheet-en.jpg` and `sheet-zh-Hans.jpg`: badges, channel chat, channels, declined detail (重新申请 bottom bar; the locked 通过审核后可看成员名单 row stays, MP wxml:280-283 for every non-member of a 需审核 club, pass 19), Find clubs, enrollment roster, members, stamp album, member-side posts: no new visible issue. Level-B motion on Find clubs / owned / club tab already in place (`cyHeroSource` → `cyHeroDestination` zoom, `numericText` member count). No code change this pass.
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 74: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; OWNER GOAL P0/P1 scan of club files (raw codes, English-only copy)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/governance` ban rows (wxml:53 `封禁原因：{{activeBan.banReason}}`; level C) → channel roster 封禁名单（管理员） | `App/ClubChannelMessagingView.swift` ban row; new `Core/ChannelDiscordMessaging.swift` `ChannelBanReasonCopy` | Unchanged (nickname · 平台/俱乐部封禁 tag → reason → 解除封禁) | **gap → fixed (P0 copy).** The row drew `"\(reasonCode): \(reasonText)"`; server rows have no `reasonCode` (read defaults to `VIOLATION`) and the channel ban wrote `HARASSMENT: Banned by club administrator…` into `reason`, so zh admins saw "VIOLATION: HARASSMENT: Banned by club administrator for violating channel safety rules". Now the row reads 封禁原因：<sentence> / "Reason: <sentence>" like the MP: a leading machine code is stripped, the legacy English default shows in the reader's language, an empty reason falls back to a localized label for the code. New channel bans send the default sentence in the admin's language. Test `testBanReasonLineDropsCodeAndFollowsLocale` |
+| `pages/club/detail` 帖文 video card (level B) | `App/ClubComponents.swift:358` `E3VideoCard` | Unchanged | **Fixed (a11y copy).** VoiceOver label was `Text(verbatim: "Play")` in both languages; now `messaging.video.play` (播放视频 / Play video), an existing key |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 75: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 4 `→ club` rows 112-116, 139 (P42 loading, locale copy, dead end)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/edit` first read (level C) — k60-states row 112 | `App/ClubOperationsViews.swift:220` | Unchanged (正在读取俱乐部资料 → load states → form) | **Fixed (P42).** `ProgressView` → `CYSkeleton(.formSection, label: "club.ops.edit.loading")` on a clear row; id `club.ops.loading` kept. Create check (`:215` 正在确认创建资格) stays a busy indicator |
+| `pages/club/customers` failure state (level C) — row 113 | `App/ClubOpsCustomerViews.swift:32` | Unchanged | **Fixed (locale).** `Text(verbatim: locale.pick(back, "Back"))` → `Text("action.back")` (返回 / Back); id `clubOps.failure.back` kept |
+| `pages/club/group-code` / host apply 上一步 (level C) — row 114 | `App/ClubGovernanceCommandForm.swift:520` | Unchanged | **Fixed (locale).** `locale.pick("上一步","Back")` → existing key `publishModes.wizard.back` (上一步 / Back). Sessions-list spinner: `ClubGroupCodeSessionStep.swift` no longer exists in the tree; 生成中 in the code slot is the MP placeholder (kept) |
+| owner funds / payout receiver (level C) — row 115 | `App/ClubPersonalFundsStagesSection.swift:17`, `App/ClubOwnerFundsView.swift:226`, `App/ClubPayoutReceiverView.swift:75` | Unchanged (money switches untouched) | **Fixed (P42).** First loads use `CYSkeleton(.row, label: "wallet.loading")` on a clear row; id `payoutReceiver.loading` kept; `:224/:293/:479` are sub-picker loads inside sheets (kept) |
+| 群投票 original result (level C) — row 116 | `App/GroupPollOriginalResultView.swift:62-80,179` | Unchanged (read-only header → result / disabled / failed + reload) | **Fixed (P42 + P1 copy).** `loadingBlock` → `CYSkeleton(.row, label:)` on a clear row. The header, footer and reload button were Chinese `Text(verbatim:)` in both languages (and the footer was engineering wording); now `poll.original.readOnly` / `poll.original.footer` / `poll.original.reload`, en + zh-Hans |
+| 频道引导 expired (level C) — row 139 | `App/NativeChannelOnboardingView.swift:119` | Unchanged | **Fixed (dead end).** The expired `ContentUnavailableView` now has one action, 刷新 (`messaging.refresh`) calling `flow.refresh()` inside `CYStateActions` (kit state-action size); id `channelOnboarding.expired.refresh` |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 76: no new sweep (latest still 8b103a0d8; its en-d4-directory dangling "·" was fixed in an earlier pass, `ClubTabTagLine` ViewThatFits); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows; OWNER GOAL P1 scan (engineering copy visible in Release)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 群投票 create retry (level C; MP `wx.showModal` 重试) | `App/GroupPollViews.swift:81` | Unchanged (重试同一投票 → confirm → same-key retry) | **gap → fixed (P1 copy).** The confirm dialog title was engineering text in both languages ("…same clientPollKey; a NOT_FOUND does not create a new poll…"), with literal-Chinese keys 确认重试原投票创建 / 取消. Now a visible title 重新发送这个投票？ / "Send this poll again?", a plain message (same question, options and deadline; no second poll), 重新发送 / "Send again" and the shared `action.cancel`. New keys `poll.retryCreate.confirmTitle/.confirmMessage/.confirm` (en + zh-Hans). Retry behaviour unchanged |
+| `pages/club/edit` 入会欢迎语 (level C, owner) | `App/ClubWelcomeNoteEditor.swift` (editor, result states, 保存记录 history) | Unchanged (text → 0/200 footer → save confirm → result → history entry in club detail) | **gap → fixed (P1 copy).** Owners saw protocol wording: "UNKNOWN · original identity kept…", "Newer requests recover through their original receipt…", "this endpoint isn't approved for writes yet", "Original audit ID", the raw request UUID, "200 Unicode 码点". All 25 strings rewritten as plain owner copy in both languages (已保存 / 结果待确认 / 这次修改没有发出 / 刷新保存结果 / 我的欢迎语保存记录 …); the row shows a short 编号 (first 8 chars) instead of the UUID. States, gates, ids and recovery logic unchanged |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS, en strings 0 blocking.
+
+## Pass 77: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows; OWNER GOAL P1 scan continued (engineering copy visible in Release)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/roles` 角色与权限 (level C; MP: 当前委派 → 分配固定角色 only) | `App/ClubRoleAssignmentRecoverySection.swift`, `App/ClubRoleRevocationRecoverySection.swift` (mounted under the roles list in `App/ClubGovernanceViews.swift:1727`) | MP order unchanged (当前委派 → 分配固定角色); the two native history blocks are not MP sections | **gap → fixed (P1 copy).** Every owner saw two extra sections with protocol wording: "Historical receipts are separate from current roles. Unknown outcomes are never resent; old opaque intent markers remain locked." and, when the reader is off (the Release default), "Historical receipt reading is not configured for this scope."; rows drew the raw member id, raw role code (`EVENT_CHECKIN`), the request UUID and "Audit #…". Now the blocks are hidden unless this scope can read saved role changes (so the page matches the MP); when shown they read 我的角色分配记录 / 我的角色撤销记录 with 成员 #id, a role name (联合主理人 / 运营 / 现场负责人 / 核销员, MP fallback 角色), 已分配 / 已撤销 / 结果待确认 / 未发出, a short 编号 (first 8 chars) and 刷新. en + zh-Hans. Recovery logic, ids and gates unchanged |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 78: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 5 `→ club` rows 148-157 (F10 page spinners, F11 dead ends; club channel pages, level C)
+Merged `origin/ui/combined-r7` (already up to date). Took k60-states F11 `RouteUnavailableState(title:)` byte-identical from `origin/mp/r3-k60-states` (29b08899b) so the club sites can use it before that branch merges (same text, merges clean).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 频道打卡 + 打卡排行 — row 148 | `App/NativeChannelCheckinView.swift:12,14,162,209` | Unchanged | **Fixed.** Launch dead end → `RouteUnavailableState(identifier: "channel.checkin.unavailable", title: Text("d7.checkin.unavailable"))` (返回 when pushed); page loader + `.reading` notice + rank load → `CYSkeleton(.row, label: "d7.channelActivity.loading")` on a clear row. `.submitting` stays (action progress) |
+| 接龙 — row 150 | `App/NativeChannelChainView.swift:13,15,199` | Unchanged | **Fixed**, same pattern (`channel.chain.unavailable`); 发送中 stays |
+| 进度隐私 — row 151 | `App/NativeChannelProgressPrivacyView.swift:21,208` | Unchanged | **Fixed (P42).** Both loaders → `CYSkeleton(.row)` on a clear row |
+| 频道欢迎 — row 152 | `App/NativeChannelWelcomeView.swift:17,141` | Unchanged | **Fixed.** Unavailable list → `RouteUnavailableState` with the page words (`channel.welcome.unavailable`, inline title kept); `NativeChannelWelcomeLoading` → `CYSkeleton` |
+| 频道历史 / 进度榜 / 消息搜索 / 置顶消息 / 修订记录 / 频道管理 — rows 149, 153-157 | `NativeChannelHistoryView:124`, `NativeChannelProgressBoardView:316`, `NativeChannelMessageSearchView:111`, `NativeChannelMessagePinsView:109`, `NativeChannelMessageRevisionView:38`, `NativeChannelManagementViews:45` (`ncmLoading`, 3 callers) | Unchanged | **Fixed (P42).** First-load spinners → `CYSkeleton(.row)` with the same words on a clear row; history's load-more spinner over loaded rows stays |
+| 通知会话 — row 158 | `App/NativeChannelNotificationConversationView.swift:25` | — | **Not done (waits on k60 F9 `CYSkeleton` labelText init):** its words live in the `NativeChannelNotification` table, and the combined `CYSkeleton` takes only main-table keys |
+| In-Form `!flow.isCurrent` sections (checkin `:32`, chain `:41`, rank `:206`) | same files | — | Kept: a pushed page with the system back; replacing the Form body needs a compiler check (next pass) |
+| rows 153 `:107,117` no-action hidden board, 154 P41 no-results, 157 `:95` no-channels 创建, 159 `copy()` strings, 180 `ClubGap*` | — | — | **Not done**, next passes |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 79: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; pass 78 Not done rows (k60-states 153, 154, 157, 159, 180)
+Branch already contains `origin/ui/combined-r7` (452279df3).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 消息搜索 no results — row 154 | `App/NativeChannelMessageSearchView.swift:96` | Unchanged | **Fixed (P41).** The empty state now quotes the keyword (没有找到包含「…」的消息 / "No messages contain “…”", `appQuoted`), gives one tip (换个词试试，或放宽日期和发送人筛选) and has one action 清除搜索条件 / "Clear filters" (clears keyword, sender and dates; id `ncm47.search.clear`). New `NativeChannelMessage` keys `search.empty.query/.tip`, `search.clear`, en + zh-Hans |
+| 频道管理 no channels — row 157 | `App/NativeChannelManagementViews.swift:95` | Unchanged | **Fixed (dead end).** When `model.canCreate`, the empty directory shows 创建 (same sheet as the toolbar +; id `ncm.empty.create`); readers without create rights see the plain empty state |
+| 俱乐部频道 page loader — row 159 | `App/ClubChannelMessagingView.swift:1324` | Unchanged | **Fixed (P42).** Full-page spinner → `CYSkeleton(.detail, label: "clubChannels.loading")` (new main-table key, en + zh-Hans); id kept. The 76 `copy(zh, en)` strings follow the in-app locale via `ChannelCopy.text(locale:)`, so they read correctly; moving them to the catalog is left (no user-visible gap) |
+| MPGap club: 合作池 + 帖子引用 picker — row 180 | `App/MPGap/Club/ClubGapManageExtensions.swift:78,83`, `ClubGapRemainingViews.swift:65` | Unchanged | **Fixed.** Coop-pool load failure now has 重试 (`messaging.retry` → the existing `onRetry`; id `club.coopPool.retry`) instead of relying on pull-to-refresh; both loaders → `CYSkeleton(.row)` on a clear row. `ClubGapReferenceSettlementView:34` empty list is informational (no next step in the MP) — kept |
+| 进度榜 hidden / empty — row 153 | `App/NativeChannelProgressBoardView.swift:107,117` | Unchanged | **Kept (no action in the MP).** Hidden is the board owner's choice and empty means no progress yet; the page has pull-to-refresh and the toolbar refresh, so neither is a dead end |
+| 通知会话 — row 158 | — | — | Still **Not done (waits on k60 F9 labelText init)** |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 80: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; pass 78/79 Not done row 158 + new k60-states `→ club` rows 181-189 and H1 `ClubTerminalSessionView:272`
+Merged `origin/ui/combined-r7` (already up to date). Took k60-states F9 (`CYSkeleton(variant:labelText:)`) + F12 (`.conversation`) byte-identical from `origin/mp/r3-k60-states` `App/DesignSystem/CYSkeleton.swift` (additive; merges clean), which unblocks row 158.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 通知会话 — rows 158/189 | `App/NativeChannelNotificationConversationView.swift:25` | Unchanged | **Fixed (P42).** First load → `CYSkeleton(.formSection, labelText:)` with the page's own tabled words (the page is a preference form, so form geometry rather than chat bubbles) on a clear row |
+| 频道审计记录 — row 181 | `App/NativeChannelAuditEntry.swift:55` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "cy.state.loading")` on a clear row |
+| 频道禁言 / 管理记录 — row 182 | `App/NativeChannelModerationEntry.swift:129` | Unchanged | **Fixed (P42).** Full-page spinner → top-aligned `CYSkeleton(.row)` with the page inset |
+| 消息上下文 — row 183 | `App/NativeChannelMessageContextView.swift:83` | Unchanged | **Fixed (F12).** → `CYSkeleton(.conversation)` on a clear row |
+| 频道聊天 entry — row 184 | `App/NativeChannelMessageEntry.swift:21,28,32` | Unchanged | **Fixed.** Both loaders → `CYSkeleton(.conversation, labelText: 正在加载频道消息…)`; the no-action unavailable state → `RouteUnavailableState(identifier: "channel.chat.unavailable", title:)` (返回 / Back) |
+| 频道聊天 host + @提及 — row 185 | `App/NativeChannelMessageHostDestination.swift:41,55` | Unchanged | **Fixed.** Loader → `.conversation` skeleton; the mentions sheet's dead end → `RouteUnavailableState(identifier: "channel.mentions.unavailable", title:)` (返回 dismisses the sheet) |
+| 我的频道状态 — row 186 | `App/NativeChannelPersonalStateEntry.swift:74` | Unchanged | **Fixed (P42).** → top-aligned `CYSkeleton(.row, label: "d7.channelActivity.loading")` |
+| 我的进度记录 — row 187 | `App/NativeChannelProgressOwnHistoryView.swift:67` | Unchanged | **Fixed (P42)** loader → `CYSkeleton(.row)` on a clear row. `:28,:33` hidden / empty history kept (owner's choice / no progress yet, no MP action; pull-to-refresh present), as row 153 |
+| 俱乐部活动结束 terminal — H1 | `App/ClubTerminalSessionView.swift:265,272` | Unchanged | **Fixed.** Loader → `CYSkeleton(.row, label: "club.terminal.loading")`; 页面内容已变化 dead end → `RouteUnavailableState(identifier: "club.terminal.changed", title:)` (the refresh button is hidden in that state, so 返回 is now the visible way out) |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 81: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 6 `→ club` rows 225-239 (P42 loading, P10 busy, dead end)
+Rebased onto `origin/mp/r3-club` (pass 80); `origin/ui/combined-r7` already merged.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 俱乐部场次日历 — row 225 | `App/ClubCalendarSessionRows.swift:73` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "cy.state.loading")`. `:75` failure line kept: the section's 刷新 button (`:96`) is the retry, so not a dead end |
+| 俱乐部运营时间 — row 226 | `App/ClubContextualViews.swift:102` | Unchanged | **Fixed (P10).** Busy row removed; 预览 shows `CYBusyLabel` while busy |
+| 俱乐部版本分享 — row 227 | `App/ClubEditionsShareSection.swift:26` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` |
+| 俱乐部活动日历 — row 228 | `App/ClubEventCalendarView.swift:95` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` (id `club.calendar.loading` kept) |
+| 分账收款人 — row 229 | `App/ClubFEReferenceSettlementHost.swift:89` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row)` on a clear row |
+| 邀约反馈 + 详情 — row 230 | `App/ClubInvitationFeedbackView.swift:233,355` | Unchanged | **Fixed (P42)** list → `.row`, detail → `.detail` skeleton |
+| 通知受众 — row 231 | `App/ClubNotificationAudienceView.swift:139` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "club.loading")` |
+| 参与趋势 — row 232 | `App/ClubParticipationTrendSection.swift:91` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, labelText:)` with the page's tabled words |
+| 帖子讨论 — row 233 | `App/ClubPostDiscussion.swift:105` | Unchanged | **Fixed (F12)** → `.conversation` skeleton |
+| 发起项目 / 公开活动 / 快速开场 — rows 234-236 | `ClubProjectLaunchView:152`, `ClubPublicActivityListView:256`, `ClubSessionQuickStartView:198` | Unchanged | **Fixed (P42)** → `CYSkeleton(.row, label: "club.loading")` (ids kept) |
+| 编辑资料 facts — row 237 | `App/ClubTabParityViews.swift:182` | Unchanged | **Fixed (P42)** → `.formSection` skeleton with 正在读取俱乐部资料 |
+| 终局场次 — row 238 | `App/ClubTerminalSessionView.swift:269` | Unchanged | **Fixed (dead end).** Failure `ContentUnavailableView` gains 重试 (`club.terminal.retry` → `flow.load()`) |
+| 主题导演 — row 239 | `App/ClubTopicDirectorMount.swift:73` | Unchanged | **Fixed (P42)** → `.card` skeleton |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0 (`test_club_invitation_terms` detail-loader pin moved to the skeleton), design consistency PASS.
+
+## Pass 82: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows (batch 7/8 lists hold none in the club area); re-scan of the remaining club page loaders (P42)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 管理 project list first load (MP `cy-skeleton type="list" count="2"`, wxml:453) — level B | `App/ClubManagedProjectsSection.swift:140` | Unchanged | **Fixed (P42).** Labelled `ProgressView` → `CYSkeleton(.row, label: "club.projects.placeholder")` on a clear row; id `club.projects.loading` kept |
+| `pages/club/enroll` expanded team 报名详情 loading (wxml:46) — level C | `App/ClubEnrollmentView.swift:348` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "club.enroll.detailLoading")`; the 报名详情加载失败 · 重试 state under it unchanged |
+| `pages/club/topic-story` answer sheet 正在取答案… (wxml:115) — level C | `App/ClubGovernanceViews.swift:677` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "club.story.answer.loading")`, id `club.gov.loading` kept; `test_club_leaderboard_member_navigation` span re-pinned with a one-line reason |
+Remaining club `ProgressView`s are busy buttons, refresh lines over loaded content, load-more rows and image placeholders (allowed by the recipe).
+
+## Pass 83: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; no new k60-states `→ club` rows (batch 8 is the latest); OWNER GOAL P2 Find clubs (P41)
+Rebased onto `origin/mp/r3-club` (pass 82); `origin/ui/combined-r7` already merged.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 查找俱乐部 (no MP page of its own; `components/cy/club-card` rows; level B, P41) | `App/ClubDirectoryView.swift` empty states | Unchanged (rows, P25 sections) | **Fixed.** A name search with no match showed the same 未找到俱乐部 wall as an empty directory, with no way back but the search field's ×. It now quotes the name (没有找到与“…”相关的结果。 / No results for “….”, the home search key `globalSearch.emptyQuery`), keeps the tip 试试其他俱乐部名称，或清除搜索条件。 and has one large bordered action 清除搜索 / Clear search (`club.directory.clearSearch`: the key existed but was unused) that clears the field and reloads the full list. With no search, the empty directory reads 还没有俱乐部 / No clubs yet with no search tip. Same id `club.directory.empty`; no new keys |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (`state action size`: the action carries `.controlSize(.large)`).
+
+## Pass 84: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 8 `→ club` row 253
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 频道 附件预览 — k60-states row 253 (MP `previewImage` on a channel image message; level C) | `App/NativeChannelAttachmentPreviewEntry.swift:51,60,81-89` | Unchanged (status line, image, load, clear) | **Fixed (dead end / dead control).** After a failed, expired, pending, unconfirmed or unavailable read the action now reads 重试 / Try again (new key `preview.retry`, en + zh-Hans) instead of 加载图片, so the failure line has its retry; 加载图片 stays for the first load. 未通过审核 and 不支持此文件类型 no longer show a load button that cannot change the result (OWNER RULE 2, no dead controls); 清除图片 stays. The single-image spinner stays (k60: acceptable, not a list) |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

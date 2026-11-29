@@ -104,17 +104,10 @@ struct PassMembershipView: View {
         Group {
             switch phase {
             case .loading:
-                List {
-                    Section {
-                        CYSkeleton(variant: .card)
-                            .listRowBackground(Color.clear)
-                    }
-                    Section {
-                        CYSkeleton(variant: .row)
-                            .listRowBackground(Color.clear)
-                    }
-                }
-                .accessibilityIdentifier("membership.loading")
+                CYSkeleton(variant: .card, label: "cy.state.loading")
+                    .accessibilityIdentifier("membership.loading")
+                    .padding(.horizontal, CYSpacing.lg)
+                    .frame(maxHeight: .infinity, alignment: .top)
             case .failed:
                 ContentUnavailableView {
                     Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
@@ -455,9 +448,8 @@ struct PassLibraryView: View {
             }
             switch phase {
             case .loading:
-                CYSkeleton(variant: .ticket)
-                    .listRowBackground(Color.clear)
-                    .accessibilityIdentifier("passLibrary.loading")
+                CYSkeleton(variant: .card, label: "passLibrary.loading") // k60 #91, P42
+                    .accessibilityIdentifier("passLibrary.loading").listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label {

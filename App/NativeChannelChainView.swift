@@ -10,10 +10,11 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeChannelChainView(flow: flow, current: current) }
-            else if attempted { ContentUnavailableView("d7.chain.unavailable", systemImage: "list.number") }
+            else if attempted { RouteUnavailableState(identifier: "channel.chain.unavailable", title: Text("d7.chain.unavailable")) }
             else {
-                ProgressView { Text("d7.channelActivity.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }.task {
             guard !attempted else { return }
@@ -196,8 +197,8 @@ import SwiftUI
     @ViewBuilder private var status: some View {
         switch flow.phase {
         case .reading:
-            ProgressView { Text("d7.channelActivity.loading") }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                .listRowBackground(Color.clear)
         case .submitting:
             ProgressView("d7.channelActivity.sending")
                 .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)

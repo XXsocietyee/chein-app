@@ -239,7 +239,7 @@ import SwiftUI
                            : appLocalized("coop.inviteRequests.unconfirmed", locale: locale)
     }
     private func valueLine(_ text: String?, style: CYTextStyle, color: Color) -> some View {
-        Text(verbatim: text ?? "—")
+        Text(verbatim: text ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: text))
             .cyText(style)
             .foregroundStyle(color)
             .fixedSize(horizontal: false, vertical: true)

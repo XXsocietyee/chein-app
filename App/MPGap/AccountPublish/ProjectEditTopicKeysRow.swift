@@ -225,8 +225,9 @@ import QuestifyCore
             List {
                 if store.state == .loading {
                     Section {
-                        ProgressView { Text("cy.state.loading") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("projectEdit.keys.loading")
                     }
                 } else {
                     ForEach(ProjectEditTopicKeys.Kind.allCases) { kind in

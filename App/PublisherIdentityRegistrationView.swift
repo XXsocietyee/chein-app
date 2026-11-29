@@ -119,7 +119,6 @@ import SwiftUI
     let enabled: Bool
     private enum Input: Hashable { case name, idCard }
     @FocusState private var focusedInput: Input?
-    @Environment(\.locale) private var locale
     var body: some View {
         let stamp = owner.actionID
         Section {
@@ -134,7 +133,8 @@ import SwiftUI
                 }
                 if owner.busy {
                     ProgressView {
-                        Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "正在处理，请稍候" : "Processing, please wait")
+                        // k60-states row 77: catalog key, so the in-app language decides (not the system locale).
+                        Text("busy", tableName: "PublisherIdentityRegistration")
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("publisherIdentity.busy")

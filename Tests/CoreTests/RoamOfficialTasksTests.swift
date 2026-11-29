@@ -60,10 +60,10 @@ import XCTest
     }
     func testUnavailableOrUnsignedSceneNeverReads() async throws {
         let (roam, official, model) = try setup(); official.isConfigured = false; await model.load(); XCTAssertTrue(official.calls.isEmpty)
-        // e696328d5 ROAM-r11-2 (D-73, MP scene-roam-task-list): a guest reads 全部 (active-for-roam) but never 我的.
+        // ROAM-r11-2 (D-73, owner): a guest reads 全部 only; 我的 is never read without a session.
         official.isConfigured = true; official.isAuthenticated = false; await model.load(); XCTAssertEqual(official.calls, ["all"])
-        official.calls = []
-        official.isAuthenticated = true; roam.identity = nil; await model.load(); XCTAssertTrue(official.calls.isEmpty); XCTAssertNil(model.snapshot)
+        XCTAssertEqual(model.snapshot?.mine.count, 0)
+        official.calls = []; official.isAuthenticated = true; roam.identity = nil; await model.load(); XCTAssertTrue(official.calls.isEmpty); XCTAssertNil(model.snapshot)
     }
     func testRoamRemoteConfigurationDoesNotInventExtraGrant() async throws {
         let (roam, official, model) = try setup(); roam.isConfigured = false; await model.load()

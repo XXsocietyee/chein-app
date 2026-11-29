@@ -83,11 +83,11 @@ struct SearchMapOfflineBannerView: View {
         }
     }
 
-    /// No cached clock is unknown. A shown time stays the clock already on the bar.
+    /// No cached clock is unknown: VoiceOver reads no value (never the literal "em dash"). A shown time stays the clock on the bar.
     private var spokenCache: Text {
         if case .cached(let date) = state {
             return Text(date, format: .dateTime.hour().minute())
         }
-        return Text(verbatim: "—")
+        return Text(verbatim: "")
     }
 }

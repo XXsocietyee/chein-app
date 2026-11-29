@@ -168,6 +168,8 @@ import SwiftUI
 /// The controller, not unstructured button tasks, owns each visible read lifetime.
 @MainActor struct OwnMediaReviewView: View {
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State private var controller: OwnMediaReviewController
     private let statusReader: (any OwnMediaStatusReading)?
     private let imagePreview: OwnMediaImagePreviewAccess?
@@ -187,17 +189,42 @@ import SwiftUI
             switch controller.phase {
             case .idle, .loading:
                 CYSkeleton(variant: .row, label: "mpd.common.loading").accessibilityIdentifier("member.media.loading").listRowBackground(Color.clear) // k60 #24, P42
-            case .signedOut: mediaState("member.media.signedOut", systemImage: "person.crop.circle")
+            case .signedOut:
+                // mp-states r3: a guest gets the global 登录 inside the state instead of a dead end.
+                ContentUnavailableView {
+                    Label {
+                        Text("member.media.signedOut", tableName: "MemberProfile")
+                    } icon: {
+                        Image(systemName: "person.crop.circle")
+                    }
+                } actions: {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("member.media.signIn")
+                    }
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("member.media.signedOut")
             case .unavailable: mediaState("member.media.unavailable", systemImage: "nosign")
             case .denied: mediaState("member.media.denied", systemImage: "lock")
             case .failed:
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("member.media.failed", tableName: "MemberProfile")
+                // mp-states r3: the first-read failure is the system error state with 重试 inside it.
+                ContentUnavailableView {
+                    Label {
+                        Text("member.media.failed", tableName: "MemberProfile")
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle")
+                    }
+                } actions: {
                     Button { controller.retry() } label: { Text("member.media.refresh", tableName: "MemberProfile") }
                         .buttonStyle(.bordered)
+                        .controlSize(.large)
                         .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retry")
-                }.accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("member.media.failed")
+                }
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("member.media.failed")
             case .ready:
                 if controller.rows.isEmpty {
                     mediaState("member.media.empty", systemImage: "photo.on.rectangle")

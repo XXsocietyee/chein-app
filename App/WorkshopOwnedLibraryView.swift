@@ -33,8 +33,23 @@ private struct WorkshopOwnedUnavailableView: View {
     var body: some View {
         ContentUnavailableView {
             Label { workshopText("unavailable.title") } icon: { Image(systemName: "icloud.slash") }
-        } description: { workshopText("unavailable.detail") }
-            .accessibilityIdentifier("workshopOwned.unavailable")
+        } description: { workshopText("unavailable.detail") } actions: {
+            WorkshopUnavailableBackAction(identifier: "workshopOwned.unavailable.back")
+        }
+        .accessibilityIdentifier("workshopOwned.unavailable")
+    }
+}
+/// k60-states rows 160–162 (F11): a workshop page whose service isn't set up keeps one way out. When the page was
+/// pushed or presented it offers 返回 / Back (`action.back`); a root shows the sentence alone.
+struct WorkshopUnavailableBackAction: View {
+    let identifier: String
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    var body: some View {
+        if isPresented {
+            CYStateActionButton(style: .primary, action: { dismiss() }) { Text("action.back") }
+                .accessibilityIdentifier(identifier)
+        }
     }
 }
 @MainActor struct WorkshopOwnedLibraryView: View {
@@ -52,7 +67,7 @@ private struct WorkshopOwnedUnavailableView: View {
             WorkshopOwnedScopeSection()
             switch browser.phase {
             case .idle, .loading:
-                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, labelText: workshopText("loading")).accessibilityIdentifier("workshopOwned.loading").listRowBackground(Color.clear)
             case .notEnabled: WorkshopOwnedUnavailableView()
             case .empty:
                 ContentUnavailableView {
@@ -131,7 +146,7 @@ private struct WorkshopOwnedUnavailableView: View {
           if navigation.isCurrentDetailVisit(routeID: routeID, visitID: visitID) {
             WorkshopOwnedScopeSection()
             if browser.detailLoading {
-                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.detailLoading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .detail, labelText: workshopText("loading")).accessibilityIdentifier("workshopOwned.detailLoading").listRowBackground(Color.clear)
             } else if let response = browser.detail {
                 if response.metadata.availability == .notEnabled { WorkshopOwnedUnavailableView() }
                 else if let item = response.item, item.claimId == claimId {
