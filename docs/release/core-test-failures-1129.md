@@ -81,3 +81,4 @@ Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreT
 - MemberBenefitsLifetimeTests…: 8 benefit rows since 0f2697fea (MP buildBenefits, no 发布优惠券).
 - ZzZzCov4AccountPublishPinTests / ZzZzZzCov4ClubContractPinTests: pricing confirm is not money since aac860d1c (R7-PC-B4-1); every money write (pay/refund/payout/withdraw/quote/create) still refuses with the switch off.
 - WP08HostTipSurfaceTests: coupon usability is a WP-07 read (4a3fbac20); the host-tip grant still excludes it.
+- ChinaReviewedRouteCapabilityTests.testHiddenRoutes…: public map-layer read admitted in d1092e29f; withdrawal/pay/cart/login stay hidden.
