@@ -914,7 +914,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "You haven't signed up for this session"
+          "value": "You haven't registered for this session"
         }
       },
       "zh-Hans": {
@@ -931,7 +931,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Sign up"
+          "value": "Register"
         }
       },
       "zh-Hans": {
