@@ -58,3 +58,21 @@ I merged `origin/ui/combined-r7` (`e1e314682`) cleanly, including the new K60Tem
 | test | cause | (a) bug fixed / (b) test updated | file |
 |---|---|---|---|
 | — | no failures in the newest run (19297/0) | — | — |
+
+## Run 6 (11-29)
+
+No failing tests to work on. The newest result is still the coordinator's 12:40 UTC note: full Core suite green on `ui/combined-r7` `e1e314682` (19297 passed, 0 failed). `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, and every case on it was closed in runs 1–3.
+
+I merged `origin/ui/combined-r7` (`8c48379c3`, 241 commits after the green run). Since `e1e314682` it changes Core in four places: `OfficialAttendanceService` gained role, duty and receiving fields; `OwnMediaReview`/`OwnMediaStatus` gained `uploadDate` from `createdAt`; and `InFlightReadCoalescer.waiterCount` was added with a deterministic join in `InFlightReadCoalescerTests`. It also adds 11 new `Tests/CoreTests/K60*` files that no Mac run has covered yet. I checked all 11 by hand, without a compiler:
+- **Compile:** every Core symbol they call exists with matching labels, `throws`/`async` and optionality, and none of the four compile traps (03:10 UTC) or the 12:40 UTC rules is present.
+- **Runtime:** I traced the expected values against the code and found them right. Examples: the own-media upload dates in Beijing time (`1764000000000` ms → `2025-11-25`, `2026-11-20T01:30:00Z` → `2026-11-20`), the multipart and form bodies, the money-switch results (`testDerivation` nil in CoreTests), and the request counts.
+- **Existing tests:** none of them compare an `OwnMediaAsset` or attendance snapshot whose JSON carries the new fields, so the additive defaults don't break them.
+- **Non-blocking:** two `try await` calls on non-throwing async methods in `K60TemplateAuthoringContractTests` only produce a warning.
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the 11 new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 11 new K60 files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.

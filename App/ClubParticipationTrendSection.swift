@@ -90,18 +90,17 @@ struct ClubParticipationTrendSection: View {
                 if model.loading {
                     CYSkeleton(variant: .row, labelText: Text("club.trend.loading", tableName: "ClubParticipationTrend")).accessibilityIdentifier("club.trend.loading")
                 } else if let failure = model.failure {
-                    VStack(alignment: .leading, spacing: 8) {
-                        if failure == .forbidden { Text("club.trend.denied", tableName: "ClubParticipationTrend") }
-                        else if failure == .signedOut { Text("club.trend.signedOut", tableName: "ClubParticipationTrend") }
-                        else if failure == .notConfigured { Text("club.trend.unavailable", tableName: "ClubParticipationTrend") }
-                        else { Text("club.trend.error", tableName: "ClubParticipationTrend") }
-                        if let message = model.remoteMessage, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            Text(verbatim: message).textSelection(.enabled)
+                    // mp-states r3: one section-failure row (MP cy-inline-error); a denied / signed-out /
+                    // unavailable read gets no retry, since retrying cannot change it (MP cy-error denied: back only).
+                    CYSectionFailure(detail: remoteDetail) {
+                        failureText(failure)
+                    } actions: {
+                        if Self.retryable(failure) {
+                            Button { model.retry(context, access: access) } label: {
+                                Text("club.trend.retry", tableName: "ClubParticipationTrend")
+                            }.accessibilityIdentifier("club.trend.retry")
                         }
-                        Button { model.retry(context, access: access) } label: {
-                            Text("club.trend.retry", tableName: "ClubParticipationTrend").frame(minHeight: 44)
-                        }.accessibilityIdentifier("club.trend.retry")
-                    }.fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("club.trend.failure")
+                    }.accessibilityIdentifier("club.trend.failure")
                 } else if let result = model.result {
                     if result.rows.isEmpty {
                         Text("club.trend.empty", tableName: "ClubParticipationTrend").fixedSize(horizontal: false, vertical: true)
@@ -128,5 +127,18 @@ struct ClubParticipationTrendSection: View {
             guard expected.active, expected.visible else { model.retire(); return }
             await model.load(expected, access: access)
         }
+    }
+    static func retryable(_ failure: ClubGovernanceFailure) -> Bool {
+        failure != .forbidden && failure != .signedOut && failure != .notConfigured
+    }
+    private func failureText(_ failure: ClubGovernanceFailure) -> Text {
+        if failure == .forbidden { return Text("club.trend.denied", tableName: "ClubParticipationTrend") }
+        if failure == .signedOut { return Text("club.trend.signedOut", tableName: "ClubParticipationTrend") }
+        if failure == .notConfigured { return Text("club.trend.unavailable", tableName: "ClubParticipationTrend") }
+        return Text("club.trend.error", tableName: "ClubParticipationTrend")
+    }
+    private var remoteDetail: Text? {
+        guard let message = model.remoteMessage, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return Text(verbatim: message)
     }
 }

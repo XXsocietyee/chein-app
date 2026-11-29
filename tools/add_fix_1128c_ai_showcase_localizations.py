@@ -97,7 +97,7 @@ STRINGS = {
     'aiTemplate.review': ('Review the AI suggestion', '确认 AI 建议'),
     'aiTemplate.reviewNotice': ('Check every line before you use it.', '使用前请逐条检查。'),
     'aiTemplate.apply': ('Use in the template editor', '填入模板编辑器'),
-    'aiTemplate.discard': ('Discard', '不使用'),
+    'aiTemplate.discard': ('Discard', '放弃'),
     'aiTemplate.openEditor': ('Open the template editor', '打开模板编辑器'),
     'aiTemplate.undo': ('Undo AI fill', '撤销 AI 填写'),
     'aiTemplate.applied.footer': ('The suggestion is in your draft. Edit it, then submit it from the editor.', '建议已填入草稿，可以继续修改，再从编辑器提交。'),

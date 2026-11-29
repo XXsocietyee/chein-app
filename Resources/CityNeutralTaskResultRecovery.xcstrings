@@ -108,7 +108,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取原请求"
+            "value": "刷新"
           }
         }
       }

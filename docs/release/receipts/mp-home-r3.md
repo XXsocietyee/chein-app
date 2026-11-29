@@ -891,7 +891,25 @@ On `origin/mp/r3-home` (continue 84) with `origin/ui/combined-r7` merged. Brief 
 
 On `origin/mp/r3-home` (continue 86) with `origin/ui/combined-r7` merged. Brief last updated 12:40 (Core-test note for k60 lanes; no mp-home item); sweep still build 8b103a0d8; k60-states `→ home` rows all closed.
 
+## Round 3 continue (88) — activity detail 评价 head vs MP `activity-review-head`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:105-117` 评价 (`activity-review-head` = score · N 条评价 with 写评价 trailing → comment list or 还没有评价) → `App/ActivityReviewsSection.swift`, `App/ActivityDetailView.swift` | Order: native drew the score/count rows, then the list or 还没有评价, and only then 写评价 in a separate section after the last review, so on a page with five reviews the write entry sat below them all. | **Fixed** — `ActivityReviewsSection` takes the write row (`writeEntry`) and the 首评积分 note (`footer`) from the host: score → count → 写评价 (id `activity.openReview`, same `canReview` gate) → 还没有评价 / list, and the note is the section footer (id `activity.detail.readOnly`). The city-event list keeps the no-argument init (no write row there). Section file still has no `Button` (contract). Level B (Crafted). |
+
+On `origin/mp/r3-home` (continue 87) with `origin/ui/combined-r7` merged (97 commits; other lanes' Club files and receipts resolved to combined). Brief last updated 12:40 (no new mp-home item); no new k60-states `→ home` rows.
+
+## Round 3 continue (89) — 评价场次 / 评价路线 form vs MP (one 发布评价, no preview sheet)
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:129-145` 评价场次 form (hint 未参与本次活动的评价不计首评积分 → stars → textarea 写下你的真实体验 → 添加图片 → 评价没有发布 + 重试 → `primary` 发布评价) and `pages/topic/index/index.wxml:457-495` 评价路线 (stars → 请输入您的评价内容... → 添加图片 → 发布评价) → `App/ContextualReviewComposer.swift` | Extra step: native ended with a plain 提交前预览 row that opened a second sheet (rating shown as a bare number) where 提交评价 lived; the MP posts straight from the form. Activity form title was 写评价 (MP 评价场次), the points hint was missing from the form, and the placeholder was 分享真实体验. | **Fixed** — one full-width `.borderedProminent` 发布评价 / "Post review" (`CYBusyLabel`, id `context.review.submit`, disabled until a rating + text and while busy / not submittable) in its own section under the status rows; the nested preview sheet is gone (retry reuses the same publish path, session captured on tap as before). Activity: title 评价场次 / "Rate this session", info hint row first in the rating section (id `context.review.activityHint`), placeholder 写下你的真实体验 / "Write about your real experience". Topic keeps 评价路线 / 请输入您的评价内容…. `context.review.disabled` copy no longer mentions a preview. Level C (form). |
+
+On `origin/mp/r3-home` (continue 88) with `origin/ui/combined-r7` merged (other lanes' Club files and receipts resolved to combined). Brief last updated 12:40 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows.
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 89): activity 写评价 opens 评价场次 with the hint first and 发布评价 at the bottom; topic 评价路线 the same without the hint; a failed post shows 评价没有发布 + 重试 (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 88): `rep3-activity-detail` 评价 shows 写评价 under the count and above the reviews / 还没有评价, note as footer (en + zh-Hans, AX5); `ActivityFlowTests` still finds `activity.openReview` and `activity.detail.readOnly`.
 - Needs a simulator pass (continue 87): `rep3-activity-detail` 票种 with one ticket opens the lineup; with two tickets both closed, 查看阵容与截止时间 expands / 收起阵容 collapses; undated ticket shows 场次时间待定 (en + zh-Hans, AX5). (No UI test reads the deadline or lineup ids.)
 - **Owner asset (design review 11-29):** Home action-banner posters (`images_home_banner_friends/club/merchant`) are the MP Memoji art; App Store screenshots need licensed event photos. Drop three jpgs into those imagesets (same names) and nothing else changes. Memoji are Apple artwork, so replace them before screenshots either way.
 - Needs a simulator pass (continue 85): topic 评价 rows show name/date with trailing stars, the unrated review has no stars, AX5 stacks (en + zh-Hans); `TopicFlowTests.testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen`.

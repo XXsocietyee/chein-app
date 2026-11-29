@@ -35,6 +35,11 @@ import SwiftUI
                     CYPillButton("playx.retryExact", style: .tertiary) { Task { await model.retryExact() } }.listRowBackground(Color.clear)
                 }
             }
+            if model.phase == "loading", model.projection == nil || !model.hasCurrentProjection {
+                CYSkeleton(variant: .detail, label: "playx.loading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playx.player.loading")
+            }
             if model.hasCurrentProjection, let projection = model.projection {
                 Section("playx.player.role") {
                     if let name = projection.role["name"].text { Text(verbatim: name).cyText(.cardTitle) }
@@ -208,11 +213,8 @@ import SwiftUI
 
     @ViewBuilder private var status: some View {
         if (model.phase == "loading" || model.phase == "submitting"), model.card == nil {
-            HStack(spacing: CYSpacing.sm) {
-                ProgressView()
-                Text("playx.circle.loading").cyText(.label).foregroundStyle(CYColor.textSecondary)
-            }
-            .accessibilityIdentifier("playx.circle.loading")
+            CYSkeleton(variant: .card, label: "playx.circle.loading")
+                .accessibilityIdentifier("playx.circle.loading")
         } else if model.phase == "loading" || model.phase == "submitting" {
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()

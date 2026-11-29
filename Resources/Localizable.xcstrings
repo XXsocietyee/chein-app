@@ -1,6 +1,193 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "publishModes.request.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recent changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近的操作"
+          }
+        }
+      }
+    },
+    "publishModes.request.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A missing list row does not confirm deletion. Tap Check result to confirm the change went through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目从列表里消失不代表已经删除，请点「查看结果」确认。"
+          }
+        }
+      }
+    },
+    "publishModes.request.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除"
+          }
+        }
+      }
+    },
+    "publishModes.request.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take offline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下架"
+          }
+        }
+      }
+    },
+    "publishModes.request.online": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put online"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上架"
+          }
+        }
+      }
+    },
+    "publishModes.request.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "publishModes.request.notApplied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not completed. The project hasn't changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未完成，项目没有变化。"
+          }
+        }
+      }
+    },
+    "publishModes.request.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still being confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认结果"
+          }
+        }
+      }
+    },
+    "publishModes.request.check": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看结果"
+          }
+        }
+      }
+    },
+    "publishModes.request.checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Result updated."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果已更新。"
+          }
+        }
+      }
+    },
+    "publishModes.request.checkFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't check the result. Check your connection and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结果没查到，网络异常，请重试。"
+          }
+        }
+      }
+    },
     "%@ 条未读消息": {
       "extractionState": "manual",
       "localizations": {
@@ -17002,7 +17189,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不保存"
+            "value": "删除草稿"
           }
         }
       }
@@ -39621,13 +39808,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share your experience"
+            "value": "Write about your real experience"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分享真实体验"
+            "value": "写下你的真实体验"
           }
         }
       }
@@ -39638,13 +39825,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submitting reviews isn't available right now. You can still write and preview your review."
+            "value": "Posting reviews isn't available right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "评价提交暂不可用，你仍可编辑并预览评价。"
+            "value": "评价发布暂不可用。"
           }
         }
       }
@@ -60047,7 +60234,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭"
+            "value": "已关闭"
           }
         }
       }
@@ -88579,13 +88766,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原游标重试"
+            "value": "重试"
           }
         }
       }
@@ -145785,6 +145972,22 @@
         }
       }
     },
+    "nativeCondition.openFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions and effects couldn't open. Save the project, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件与效果暂时打不开。请先保存项目，再重试。"
+          }
+        }
+      }
+    },
     "nativeCondition.originalFlow": {
       "localizations": {
         "en": {
@@ -161014,7 +161217,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server reports the refund has been returned."
+            "value": "Your refund has been returned."
           }
         },
         "zh-Hans": {
@@ -161388,7 +161591,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No unredeemed entitlement is shown."
+            "value": "Nothing left to redeem."
           }
         },
         "zh-Hans": {
@@ -161439,7 +161642,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A ready ticket status does not issue a code."
+            "value": "A ticket that's ready to use doesn't get a code automatically."
           }
         },
         "zh-Hans": {
@@ -161456,7 +161659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server must verify ownership, entitlement and expiry. A local status or nearby location does not prove redemption eligibility."
+            "value": "The owner, uses and expiry are checked when the ticket is scanned. Its status here or being nearby isn't enough to redeem it."
           }
         },
         "zh-Hans": {
@@ -161541,7 +161744,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Issuing a code and redeeming a ticket are separate server operations. This preview does neither."
+            "value": "This preview doesn't create a code or redeem the ticket."
           }
         },
         "zh-Hans": {
@@ -161558,7 +161761,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A payment-app response alone does not confirm settlement. If the result is uncertain, refresh this order before paying again."
+            "value": "A message from your payment app doesn't confirm payment. If you're not sure, refresh this order before paying again."
           }
         },
         "zh-Hans": {
@@ -161592,7 +161795,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server reports payment not completed or order closed"
+            "value": "Payment not completed, or the order is closed"
           }
         },
         "zh-Hans": {
@@ -161609,7 +161812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server reports payment completed"
+            "value": "Payment completed"
           }
         },
         "zh-Hans": {
@@ -162403,7 +162606,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refund reported completed"
+            "value": "Refund completed"
           }
         },
         "zh-Hans": {
@@ -162454,7 +162657,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entitlement redeemed"
+            "value": "Redeemed"
           }
         },
         "zh-Hans": {
@@ -163419,13 +163622,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取"
+            "value": "重试"
           }
         }
       }
@@ -203833,7 +204036,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Entitlement expires"
+            "value": "Expires"
           }
         },
         "zh-Hans": {
@@ -209153,7 +209356,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃草稿"
+            "value": "放弃草稿"
           }
         }
       }
@@ -209169,7 +209372,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃这份草稿？"
+            "value": "要放弃这份草稿吗？"
           }
         }
       }
@@ -216858,13 +217061,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The project changed or access is unavailable. Refresh before reviewing again."
+            "value": "This project has changed. Refresh and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "项目已变化或暂时无权访问，请刷新后重新审核。"
+            "value": "项目已有变化，请刷新后再试。"
           }
         }
       }
@@ -217551,13 +217754,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nothing was sent. Your access or the content changed — refresh and check it again."
+            "value": "Nothing was sent. The project or your access changed. Refresh and try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未发送请求；权限、配置或审核内容发生变化。"
+            "value": "没有提交。项目或权限有变化，请刷新后再试。"
           }
         }
       }
@@ -217928,13 +218131,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancellation with refunds needs the separate financial workflow."
+            "value": "People have paid to join, so refunds come first before it can be cancelled."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消并退款需要进入单独的金融操作流程。"
+            "value": "已有人付费报名，需要先办理退款才能取消。"
           }
         }
       }
@@ -246679,7 +246882,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review your question or recording again."
+            "value": "Check your question or recording and try again."
           }
         },
         "zh-Hans": {
@@ -246727,7 +246930,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your conversation is hidden while paused. Restore it after the current account and node access are checked. Restoring never sends a message."
+            "value": "The chat is hidden while paused. When you restore it, your account and access to this spot are checked first. Restoring doesn't send anything."
           }
         },
         "zh-Hans": {
@@ -246807,7 +247010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review a new answer request"
+            "value": "Ask for a new answer"
           }
         },
         "zh-Hans": {
@@ -246855,7 +247058,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping only ends local waiting. The server may have received the request. A confirmed retry uses the same request ID; it does not prove that the earlier request was canceled."
+            "value": "Stopping only stops waiting on this device. The shop may have received your question. Retrying resends the same question; it doesn't cancel the earlier one."
           }
         },
         "zh-Hans": {
@@ -246987,7 +247190,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm to send this question or voice to the configured shop AI service. Voice can incur transcription and AI processing costs."
+            "value": "When you confirm, your question or voice recording is sent to the shop's AI service. Voice questions may add transcription and AI processing costs."
           }
         },
         "zh-Hans": {
@@ -247003,7 +247206,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery is uncertain. Confirm retry to resend the same request ID."
+            "value": "We couldn't tell whether your question was sent. Confirm retry to send the same question again."
           }
         },
         "zh-Hans": {
@@ -247020,7 +247223,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording requires microphone permission. Stopping only prepares a review; nothing is sent automatically."
+            "value": "Recording needs microphone access. When you stop, you can review the recording; nothing is sent automatically."
           }
         },
         "zh-Hans": {
@@ -247070,7 +247273,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can read the node’s written rules and return to the task while chat is unavailable or has not produced a usable reply."
+            "value": "Chat isn't available or hasn't answered. You can read this spot's rules, then go back to the task."
           }
         },
         "zh-Hans": {
@@ -247087,7 +247290,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Materials listed for this node"
+            "value": "What you need for this spot"
           }
         },
         "zh-Hans": {
@@ -247104,7 +247307,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading this text does not complete the task, unlock a hint, or change scores. Use the existing node controls to continue."
+            "value": "Reading the rules doesn't complete the task, unlock a hint or change your score. Go back to the spot to continue."
           }
         },
         "zh-Hans": {
@@ -247121,7 +247324,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No readable rules were returned for this node. No substitute text or hint has been generated."
+            "value": "This spot has no written rules to show."
           }
         },
         "zh-Hans": {
@@ -247138,7 +247341,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return to node"
+            "value": "Back to the spot"
           }
         },
         "zh-Hans": {
@@ -247155,7 +247358,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "From this node’s current authorized server read. This is not an AI reply."
+            "value": "From this spot's own rules, not an AI reply."
           }
         },
         "zh-Hans": {
@@ -247172,7 +247375,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node rules, as written"
+            "value": "Spot rules"
           }
         },
         "zh-Hans": {
@@ -247206,7 +247409,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This node read is no longer current. Return to the node and refresh before reading its rules again."
+            "value": "These rules are out of date. Go back to the spot and refresh to read them again."
           }
         },
         "zh-Hans": {
@@ -247240,7 +247443,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request has ended and cannot be retried with this ID. Close this review to edit or record a new question."
+            "value": "This question has ended and can't be retried. Close this to edit it or record a new question."
           }
         },
         "zh-Hans": {
@@ -247257,7 +247460,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This request is still being processed. Keep this page open to try the same request again when it's ready."
+            "value": "Your question is still being answered. Keep this page open; you can try again once it's ready."
           }
         },
         "zh-Hans": {
@@ -247308,7 +247511,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service has not completed this request successfully. You can retry the same request when available."
+            "value": "The shop hasn't answered yet. You can try again when retry is available."
           }
         },
         "zh-Hans": {
@@ -247359,7 +247562,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loads this question into the input field. Nothing is sent until you review and confirm."
+            "value": "Puts this question in the text field. Nothing is sent until you review and confirm."
           }
         },
         "zh-Hans": {
@@ -247410,7 +247613,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your current unsent text will be replaced. You can edit it before the normal review and send steps."
+            "value": "Your unsent text will be replaced. You can still edit it, then review and send as usual."
           }
         },
         "zh-Hans": {
@@ -247444,7 +247647,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original words were not returned. This turn cannot be edited or regenerated from a placeholder. You can type a new question."
+            "value": "Your spoken words weren't returned, so this question can't be edited or asked again. You can type a new question."
           }
         },
         "zh-Hans": {
@@ -247461,7 +247664,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Speech transcription returned by the server"
+            "value": "Transcribed from your voice"
           }
         },
         "zh-Hans": {
@@ -252991,6 +253194,22 @@
         }
       }
     },
+    "square.xcx.lifecycle.PUBLISHED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发布"
+          }
+        }
+      }
+    },
     "square.xcx.lifecycle.REMOVED": {
       "localizations": {
         "en": {
@@ -254862,13 +255081,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh server drafts"
+            "value": "Refresh cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新服务器草稿"
+            "value": "刷新云端草稿"
           }
         }
       }
@@ -258353,7 +258572,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新加载"
+            "value": "刷新"
           }
         }
       }
@@ -260867,7 +261086,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "丢弃草稿"
+            "value": "放弃草稿"
           }
         }
       }
@@ -283825,7 +284044,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server checks this city node and any pending voucher entitlement. Showing a code does not mean a voucher was granted."
+            "value": "We check this city spot and any voucher waiting to be redeemed. Showing a code doesn't mean you've got a voucher."
           }
         },
         "zh-Hans": {
@@ -325521,7 +325740,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View Character"
+            "value": "View character"
           }
         },
         "zh-Hans": {
@@ -327542,7 +327761,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确定"
+            "value": "恢复"
           }
         }
       }
@@ -363861,7 +364080,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不使用"
+            "value": "放弃"
           }
         }
       }
@@ -367118,6 +367337,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "这附近没有搜到"
+          }
+        }
+      }
+    },
+    "roam.live.addressSearch.noneHint %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No place matches “%@”. Try another word."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到“%@”，换个关键词试试"
           }
         }
       }
@@ -376891,6 +377127,295 @@
         }
       }
     },
+    "registration.pay.r3.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "订单支付"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once paid, your ticket goes to the wallet. If the result doesn't show right away, don't pay again; check your order later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "付款成功后票会放入票夹。结果没有马上显示时，请勿重复支付，稍后到订单中查看。"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay only once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请勿重复支付"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.amountDue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待支付金额"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.payNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即支付"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment isn't available right now. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付服务暂不可用，请稍后重试"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.starting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting payment…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在发起支付…"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.newOrder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Place a new order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新确认并下单"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.sessionExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session expired. Sign in again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录状态已过期，请重新登录"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Don't pay again. Check your order later for the result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请勿重复支付，稍后到订单中查看结果"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.closed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Online payment isn't available right now."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持在线支付"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.signedOut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to pay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先登录后再支付"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.quoteUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price hasn't loaded yet. Refresh and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格还没更新，请刷新后重试"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.quoteStale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price has changed. Refresh it and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格已更新，请刷新价格后重试"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to share your registration details with the host first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请同意向主办方提供报名信息"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.invalidRegistration": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We couldn't find this registration. Confirm it again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到这笔报名，请重新确认报名"
+          }
+        }
+      }
+    },
+    "registration.pay.r3.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This payment is still being confirmed. Don't pay again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这笔付款还在确认中，请勿重复支付"
+          }
+        }
+      }
+    },
     "a11y.value.on": {
       "extractionState": "manual",
       "localizations": {
@@ -376955,6 +377480,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "未完成"
+          }
+        }
+      }
+    },
+    "context.review.publish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Post review"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布评价"
+          }
+        }
+      }
+    },
+    "context.review.activityTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rate this session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评价场次"
+          }
+        }
+      }
+    },
+    "context.review.activityHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reviews from people who didn't join this event don't earn first-review points."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未参与本次活动的评价不计首评积分"
+          }
+        }
+      }
+    },
+    "playx.signInRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again to continue this journey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新登录后继续旅程。"
           }
         }
       }
