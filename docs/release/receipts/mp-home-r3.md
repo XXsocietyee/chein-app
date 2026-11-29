@@ -631,6 +631,14 @@ Rebased onto `origin/mp/r3-home`, merged `origin/ui/combined-r7` (one conflict i
 | `pages/search2/result` visible copy (没有找到 / 加载更多 / 没有更多了 / 重新搜索 / 没能完成搜索) → `Resources/Localizable.xcstrings` | Checked that every MP string exists. | ✓ all present. |
 | Area scan: `docs/mp-pages/pages/index`, `search2/index`, `search2/result`, `searchmap`, `topic/index` | Every Home-reachable page already has rows. `topic/merchant*` and `topic/pricing*` belong to merchant (out of scope) or mp-publish, and `subpackageMember/*` belongs to mp-mine. | Area done. The only open rows need a simulator or device pass, or a coordinator call (free-explore 地点 list, the topic activity section). |
 
+## Round 3 continue (56) — P42 search results loading skeleton
+
+Merged `origin/ui/combined-r7` (clean). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (`test_global_search_category_recovery` view hash re-pinned with a one-line reason, forward `contract()` still `[]`) · design consistency PASS. Sweep still build c6cb00e69 (covered in continue 55); no new coordinator item, no `cursor-k60-a*.md` rows. Area pages all have rows, so this run applied P42 (loading = the page's own skeleton) where the 首页 search still used a centred spinner. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/search2/result/index.wxml:20-21` `showSearchSkeleton && !visibleResults.length` → `cy-skeleton type="feed-card" count="3"` → `App/GlobalSearchView.swift` loading section, new `GlobalSearchLoadingSkeleton` | Native showed a centred `ProgressView` (正在搜索…) on every load, also above retained rows; P42 asks for the result rows' own shape. | **Fixed** — first load (no rows for this query yet) draws three redacted result rows (name headline + distance/area subheadline, the P18 text-row shape), no shimmer (Reduce Motion safe), not hittable; VoiceOver reads the P10 words `search.r3.loading.results` once; id `searchMap.loading` kept for the UI tests. A refresh with rows on screen shows no skeleton, only the existing 正在刷新 footnote (MP `!visibleResults.length`). Scope chips, field and title stay live. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 53): `d2-home` feed theme card with 城市定向 eyebrow + title + tags inside the scrim (en + zh-Hans, AX5), no eyebrow for other play types.
 - Needs a simulator pass (continue 52): searchmap selected 商家节点 / 附近 / public-layer pin shows the P45 card (photo or name, fact line, 查看详情) in en + zh-Hans, AX5.
@@ -706,6 +714,7 @@ Rebased onto `origin/mp/r3-home`, merged `origin/ui/combined-r7` (one conflict i
 - Follow-up (continue 50): draw `finishMedalImg` inside the medal once topic images are readable in Release (`RetainedPublicImageReader`).
 
 - Needs a simulator pass (continue 54): signed-in role whose club/list returns 403. Search 灯笼 shows topic/activity/shop rows and the 当前身份不能搜索俱乐部 line; the 俱乐部 chip shows no 没有找到 (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 56): `d2-search-results` first search shows three redacted rows (en + zh-Hans, AX5), refresh with rows shows only the footnote.
 
 ## For other lanes
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".

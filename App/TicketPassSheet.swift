@@ -26,6 +26,7 @@ enum CYPassCardPick {
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.ticketWalletPlayProvider) private var playProvider
     @State private var phase: CYPhase<TicketWalletSnapshot, Error> = .idle
     @State private var selectedID: Int?
@@ -35,6 +36,16 @@ enum CYPassCardPick {
     /// Bumped when the pass flips to verified: the edge glow sweeps the display corners (choreography D).
     @State private var glowTick = 0
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+
+    /// Closes the pass sheet, then opens the root sign-in sheet once the dismissal finished (as `ParticipantFormView`).
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        onClose()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
+    }
 
     var body: some View {
         NavigationStack {
@@ -142,9 +153,16 @@ enum CYPassCardPick {
                     } description: {
                         Text(verbatim: c.t("登录后，你买到的票会出现在这里。", "Tickets you buy show up here once you're signed in."))
                     } actions: {
-                        Button(action: onClose) { Text(verbatim: c.t("关闭", "Close")) }
-                            .buttonStyle(.borderedProminent).controlSize(.large)
-                            .accessibilityIdentifier("cy.state.empty.action")
+                        // mp-states r3: MP 票夹 signed out = global 登录; the toolbar already closes the sheet.
+                        if rootSignIn.isAvailable {
+                            Button { signInFromSheet() } label: { Text("mp.common.signIn") }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .accessibilityIdentifier("ticketPass.signIn")
+                        } else {
+                            Button(action: onClose) { Text(verbatim: c.t("关闭", "Close")) }
+                                .buttonStyle(.borderedProminent).controlSize(.large)
+                                .accessibilityIdentifier("cy.state.empty.action")
+                        }
                     }
                     .accessibilityIdentifier("cy.state.empty")
                 } else {
