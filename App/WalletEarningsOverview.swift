@@ -69,11 +69,14 @@ enum WalletFundsStagePhase: Equatable {
                 Text("wallet.earnings.stages.unconfigured", tableName: "WalletEarningsOverview")
                     .accessibilityIdentifier("wallet.earnings.stages.unconfigured")
             case .failed:
-                Text("wallet.earnings.stages.failed", tableName: "WalletEarningsOverview")
-                    .accessibilityIdentifier("wallet.earnings.stages.failed")
-                Button(action: retry) { Text("wallet.earnings.stages.retry", tableName: "WalletEarningsOverview") }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("wallet.earnings.stages.retry")
+                // mp-states r3: the kit section failure (MP cy-inline-error 加载失败 · 重试), retry beside the message.
+                CYSectionFailure {
+                    Text("wallet.earnings.stages.failed", tableName: "WalletEarningsOverview")
+                        .accessibilityIdentifier("wallet.earnings.stages.failed")
+                } actions: {
+                    Button(action: retry) { Text("wallet.earnings.stages.retry", tableName: "WalletEarningsOverview") }
+                        .accessibilityIdentifier("wallet.earnings.stages.retry")
+                }
             case .unknown:
                 Text("wallet.earnings.stages.unknown", tableName: "WalletEarningsOverview")
                     .accessibilityIdentifier("wallet.earnings.stages.unknown")
