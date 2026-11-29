@@ -973,7 +973,19 @@ struct TemplateIntroFloatingCover: ViewModifier {
                 HStack {
                     ForEach(Array(post.images.prefix(3).enumerated()), id: \.offset) { _, raw in
                         if let url = URL(string: raw), url.scheme == "https" {
-                            AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { ProgressView() }
+                            // mp-states r3: a failed thumbnail shows the system photo placeholder, not an endless spinner.
+                            AsyncImage(url: url) { phase in
+                                if let image = phase.image {
+                                    image.resizable().scaledToFill()
+                                } else if phase.error != nil {
+                                    ZStack {
+                                        CYColor.bgSurfaceSubtle
+                                        Image(systemName: "photo").foregroundStyle(.secondary)
+                                    }
+                                } else {
+                                    ProgressView()
+                                }
+                            }
                                 .frame(width: min(thumbSide, 96), height: min(thumbSide, 96))
                                 .clipped()
                                 .accessibilityHidden(true)

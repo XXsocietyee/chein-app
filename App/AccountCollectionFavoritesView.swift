@@ -127,9 +127,10 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                                     }
                                     .buttonStyle(.plain)
                                     .accessibilityLabel(Text("accountCollection.favorite.share"))
+                                    .accessibilityValue(Text(verbatim: topic.name))
                                     .accessibilityIdentifier("accountCollection.favorite.share.\(topic.id)")
                                 }
-                                if let unlike, unlike.isAvailable { TopicUnlikeButton(topicID: topic.id, controller: unlike) }
+                                if let unlike, unlike.isAvailable { TopicUnlikeButton(topicID: topic.id, controller: unlike).accessibilityValue(Text(verbatim: topic.name)) }
                             }
                         }
                         // A4-06: MP onReachBottom — the last card loads the next page; 加载更多 stays as the fallback.
@@ -350,6 +351,7 @@ private struct AccountCollectionFavoriteCard: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(Text("fixr8.favorites.post.share"))
+                                .accessibilityValue(Text(verbatim: post.nickname ?? ""))
                                 .accessibilityIdentifier("accountCollection.post.share.\(post.id)")
                             }
                             if let favoriteRemoval {

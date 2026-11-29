@@ -80,7 +80,8 @@ struct HomeHeroHeaderSectionView: View {
     private var heroBanner: some View {
         VStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 0) {
+                // Top-aligned: at large Dynamic Type a slide whose title wraps is taller, and the others must not float.
+                LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(actionBanners) { banner in
                         Button {
                             onSelectBanner?(banner)
@@ -104,8 +105,9 @@ struct HomeHeroHeaderSectionView: View {
             if actionBanners.count > 1 { bannerDots }
         }
         .onAppear { if currentBannerID == nil { currentBannerID = actionBanners.first?.id } }
-        // MP `autoplay="{{!reducedMotion}}" interval="5500"`; also paused while VoiceOver reads the page.
-        .task(id: actionBanners.count) {
+        // MP `autoplay="{{!reducedMotion}}" interval="5500"`; also paused while VoiceOver reads the page. Keyed on the
+        // current slide too, so a manual swipe restarts the 5.5 s wait (MP swiper) instead of jumping right after it.
+        .task(id: "\(actionBanners.count)|\(currentBannerID ?? "")") {
             guard !reduceMotion, !voiceOverEnabled, actionBanners.count > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5500))
