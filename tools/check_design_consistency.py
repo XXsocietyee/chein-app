@@ -72,6 +72,12 @@ and `#Preview { ... }` blocks; comments are ignored) and counts, per file:
   silent spinner  a bare `ProgressView()` stretched as the page / section loader (`.frame(maxWidth: .infinity` on the
                   same or the next line) outside App/DesignSystem: P10 "say what's happening in words, never a spinner alone".
                   Use `CYLoadingState(_:messageIdentifier:)` (system `ProgressView` with the MP loading words)
+  page spinner    a labelled `ProgressView { Text(k) }` / `ProgressView("k")` / `CYLoadingState(...)` used as the
+                  page or first-load loader (`.frame(maxWidth: .infinity` / `.listRowBackground(Color.clear)` on the
+                  same or next line, a `case .loading:` / `Section {` / `isLoading` line before it) outside
+                  App/DesignSystem: P42 (11-28) "a list or feed page loads with redacted placeholder rows, not a
+                  spinner". Use `CYSkeleton(variant:label:)` with `.listRowBackground(Color.clear)` (k60-states r3).
+                  Load-more / refresh / busy / submit indicators (P10) are not page loaders and are exempt.
   busy swap       a button label that swaps its title for a bare `ProgressView()` while the action runs
                   (`if busy { ProgressView() } else { Text(title) }`): the button shrinks, the words vanish (P10).
                   Use `CYBusyLabel(busy:) { title }` (small system spinner before the kept title). A toolbar
@@ -268,6 +274,15 @@ SILENT_SPINNER = 'silent spinner'
 SILENT_SPINNER_PATTERN = re.compile(r'^\s*ProgressView\(\)\s*$')
 SILENT_SPINNER_FRAME = re.compile(r'^\s*\.frame\(maxWidth:\s*\.infinity')
 SILENT_SPINNER_INLINE = re.compile(r'\bProgressView\(\)\s*\.frame\(maxWidth:\s*\.infinity')
+PAGE_SPINNER = 'page spinner'
+# P42 (k60-states r3): a page / first-load loader is a skeleton (`CYSkeleton`), not a labelled spinner.
+PAGE_SPINNER_LOADER = re.compile(r'\b(?:ProgressView\s*(?:\{|\(\s*(?:"|LocalizedStringKey|Text|verbatim))|CYLoadingState\s*\()')
+PAGE_SPINNER_PAGE = re.compile(r'\.listRowBackground\(\s*Color\.clear|\.frame\(maxWidth:\s*\.infinity')
+PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Section\s*\{\s*$|isLoading|\bloading\s*\{|firstLoad|initialLoad')
+PAGE_SPINNER_SECTION = re.compile(r'^\s*Section\s*\{\s*CYLoadingState')
+PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
+                                 r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
+                                 r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
 BUSY_SWAP = 'busy swap'
 # One busy-button pattern: `CYBusyLabel` keeps the title beside a small spinner; a label never becomes a bare spinner.
 BUSY_SWAP_ONE_LINE = re.compile(r'\{\s*ProgressView\(\)(?:\s*\.controlSize\([^)]*\))?\s*\}\s*else\s*\{')
@@ -703,7 +718,7 @@ def effect_surface(rel):
 
 KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, CUSTOM_BACK, BUTTON_STYLE, POPUP_SCRIM,
          RAW_COLOUR, LIST_STYLE, CUSTOM_SHEET, CUSTOM_TABS, FONT_DESIGN, CUSTOM_SEARCH, TEXT_ON_ART, RAW_SEGMENTED,
-         LEADING_ACTION, DONE_LEADING, RAW_RADIUS, LINE_SPACING, STATUS_CAPSULE, SILENT_SPINNER, BUSY_SWAP, HAND_DIVIDER,
+         LEADING_ACTION, DONE_LEADING, RAW_RADIUS, LINE_SPACING, STATUS_CAPSULE, SILENT_SPINNER, PAGE_SPINNER, BUSY_SWAP, HAND_DIVIDER,
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
@@ -1028,6 +1043,14 @@ def scan_file(rel, text):
             if (SILENT_SPINNER_PATTERN.match(code) and index + 1 < len(lines) and SILENT_SPINNER_FRAME.match(lines[index + 1][1])) \
                     or SILENT_SPINNER_INLINE.search(code):
                 hits.append((number, SILENT_SPINNER, code.strip()))
+            if PAGE_SPINNER_LOADER.search(code):
+                nxt = lines[index + 1][1] if index + 1 < len(lines) else ''
+                before = lines[index - 1][1] if index else ''
+                if PAGE_SPINNER_PAGE.search(code) or PAGE_SPINNER_PAGE.search(nxt) or PAGE_SPINNER_BEFORE.search(before) \
+                        or PAGE_SPINNER_SECTION.match(code):
+                    window = ' '.join(c for _, c in lines[max(0, index - 4):index + 2])
+                    if not PAGE_SPINNER_EXEMPT.search(window):
+                        hits.append((number, PAGE_SPINNER, code.strip()))
             swap = BUSY_SWAP_ONE_LINE.search(code) or (SILENT_SPINNER_PATTERN.match(code) and index + 1 < len(lines)
                                                        and BUSY_SWAP_ELSE.match(lines[index + 1][1]))
             if swap:
