@@ -164057,13 +164057,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified selected cover"
+            "value": "Selected cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已核验的所选封面"
+            "value": "所选封面"
           }
         }
       }
@@ -164073,13 +164073,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only this account can read this selected asset. This image is not a player grant or a publication receipt."
+            "value": "Only you can see this image for now. It isn't shown to players yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅此账号可读取这项所选素材。此图片不代表玩家访问许可或发布回执。"
+            "value": "这张图片目前只有你能看到，还没有对玩家公开。"
           }
         }
       }
@@ -164105,13 +164105,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local image"
+            "value": "Don't use this image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消这张本地图片"
+            "value": "不用这张图片"
           }
         }
       }
@@ -164121,13 +164121,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original selection request"
+            "value": "Check the cover result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查询原封面选择请求"
+            "value": "查看封面设置结果"
           }
         }
       }
@@ -164169,13 +164169,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current content revision"
+            "value": "Content version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前内容版本"
+            "value": "内容版本"
           }
         }
       }
@@ -164185,13 +164185,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply this exact cover selection"
+            "value": "Use this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用此精确封面选择"
+            "value": "使用这张封面"
           }
         }
       }
@@ -164201,13 +164201,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply exactly this asset to the captured topic, content revision and CONTENT ownership record. This changes the next review input, not existing releases."
+            "value": "This image becomes the cover for the next review. Published versions aren't affected."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "将这项精确素材应用到已捕获的主题、内容版本和 CONTENT 权属记录。此操作变更下一次审核的输入，已发布版本保持原样。"
+            "value": "这张图片会成为下一次审核的封面，已发布的版本不受影响。"
           }
         }
       }
@@ -164233,13 +164233,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Captured CONTENT ownership record"
+            "value": "Cover record"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已捕获的 CONTENT 权属记录"
+            "value": "封面记录"
           }
         }
       }
@@ -164249,13 +164249,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details before reviewing this image. No content or ownership revision has been inferred."
+            "value": "Refresh the cover details before confirming this image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先读取当前封面详情，再审阅这张图片。系统尚未推断任何内容版本或权属版本。"
+            "value": "请先刷新封面信息，再确认这张图片。"
           }
         }
       }
@@ -164281,13 +164281,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The action could not be verified. Existing cover and submission records are retained."
+            "value": "That didn't go through. Your current cover and submissions are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实此次操作。现有封面和提交记录已保留。"
+            "value": "操作没有完成，现有封面和提交记录都已保留。"
           }
         }
       }
@@ -164313,13 +164313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This exact image is unavailable. No other version or image URL will be substituted."
+            "value": "This image can't be shown right now. No other image will be used instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这张精确版本的图片暂不可用。不会改用其他版本或图片网址。"
+            "value": "这张图片暂时无法显示，不会替换成其他图片。"
           }
         }
       }
@@ -164329,13 +164329,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This preview uses only the selected, sanitized image on this device. It has not been uploaded."
+            "value": "This is a preview on this device. The image hasn't been uploaded yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此预览仅使用本机所选且已净化的图片，尚未上传。"
+            "value": "这是本机预览，图片还没有上传。"
           }
         }
       }
@@ -164361,13 +164361,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this selected cover image"
+            "value": "View this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取此所选封面图片"
+            "value": "查看这张封面"
           }
         }
       }
@@ -164377,13 +164377,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the saved cover image"
+            "value": "View the saved cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已保存的封面图片"
+            "value": "查看已保存的封面"
           }
         }
       }
@@ -164393,13 +164393,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read the checked uploaded image"
+            "value": "View the uploaded image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取已检查的上传图片"
+            "value": "查看已上传的图片"
           }
         }
       }
@@ -164409,13 +164409,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received receipt on this device before reading current cover details."
+            "value": "Save the upload result before refreshing the cover details."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先在本机保存已收到的回执，再读取当前封面详情。"
+            "value": "请先保存上传结果，再刷新封面信息。"
           }
         }
       }
@@ -164441,13 +164441,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read current cover details"
+            "value": "Refresh cover details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取当前封面详情"
+            "value": "刷新封面信息"
           }
         }
       }
@@ -164457,13 +164457,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read this exact image again"
+            "value": "Load the image again"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取此精确图片"
+            "value": "重新加载图片"
           }
         }
       }
@@ -164473,13 +164473,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry exactly the original selection"
+            "value": "Retry setting the cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按原请求重试封面选择"
+            "value": "重试设置封面"
           }
         }
       }
@@ -164489,13 +164489,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review this cover selection"
+            "value": "Confirm this cover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "审阅此封面选择"
+            "value": "确认这张封面"
           }
         }
       }
@@ -164505,13 +164505,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received asset receipt"
+            "value": "Save the upload result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的素材回执"
+            "value": "保存上传结果"
           }
         }
       }
@@ -164521,13 +164521,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received selection receipt"
+            "value": "Save the cover choice"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的选择回执"
+            "value": "保存封面设置"
           }
         }
       }
@@ -164537,7 +164537,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current cover bytes are unavailable. The saved selection has not been cleared."
+            "value": "The current cover image isn't available. Your saved choice hasn't been cleared."
           }
         },
         "zh-Hans": {
@@ -164553,13 +164553,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a cover for a future reviewed release. Picking a photo stays local. Uploading and selecting are separate explicit actions; existing releases keep their original image."
+            "value": "Choose a cover for the next reviewed version. Your pick stays on this device until you upload it, and you confirm upload and use separately. Published versions keep their original image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "为后续经审核的发布版本选择封面。选图仅保留在本机，上传和应用选择均需分别确认；现有发布版本继续使用原图片。"
+            "value": "为下一个审核版本选择封面。选图只保存在本机，上传和使用需要分别确认；已发布的版本继续使用原图片。"
           }
         }
       }
@@ -164601,13 +164601,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current cover revision"
+            "value": "Cover version"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前封面版本"
+            "value": "封面版本"
           }
         }
       }
@@ -164617,13 +164617,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cover selection is unconfirmed. Its original request is saved. A different current revision does not prove it failed."
+            "value": "We haven't received the cover result yet. Your choice is saved. Check the result or try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "封面选择的结果尚未确认，原始请求已保存。当前版本发生变化并不能证明原请求失败。"
+            "value": "还没收到封面设置结果，原设置已保存。可以查看结果或重试。"
           }
         }
       }
@@ -164633,13 +164633,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The saved cover selection belongs to an earlier content or ownership revision. Review an explicit replacement before applying it."
+            "value": "The saved cover belongs to an earlier version. Confirm the cover again before using it."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的封面选择属于较早的内容或权属版本。请审阅明确的替换选择后再应用。"
+            "value": "已保存的封面属于较早的版本。请重新确认封面后再使用。"
           }
         }
       }
@@ -164665,13 +164665,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved topic"
+            "value": "Topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存的主题"
+            "value": "主题"
           }
         }
       }
@@ -164681,13 +164681,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before reading or changing the cover."
+            "value": "Sign in again to view or change the cover."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再读取或更改封面。"
+            "value": "请重新登录后再查看或更改封面。"
           }
         }
       }
@@ -164713,13 +164713,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this image for checks"
+            "value": "Upload image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此图片以供检查"
+            "value": "上传图片"
           }
         }
       }
@@ -164745,13 +164745,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These bytes were read through this account's exact asset reference and matched its SHA-256. This does not approve or publish the topic."
+            "value": "The image was uploaded and checked. This doesn't mean the topic has passed review or been published."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此图片通过该账号的精确素材引用读取，字节与其 SHA-256 一致。此步骤不代表主题审核通过或已发布。"
+            "value": "图片已上传并通过校验。这还不代表主题已通过审核或已发布。"
           }
         }
       }
