@@ -794,7 +794,16 @@ Merged `origin/ui/combined-r7` (up to date). No coordinator item for mp-home aft
 | `pages/index` template home (fixture `discovery`) → `App/DiscoveryHomeView.swift` | Banner and template-home loaders were centred `ProgressView` spinners (P42); the 没有玩法 empty state had no action (P41); a refresh with content showed the spinner above the sections. | **Fixed** — both loaders are `CYSkeleton(variant: .card, label: "discovery.loading")` with `.listRowBackground(Color.clear)`, the template skeleton shows only on first read (no value yet); the empty state gets one secondary `CYStateActionButton` 重试 (`action.retry`, kit size) that re-reads the home. Not-configured state left as is (`RouteUnavailableState` has no `title:` on combined yet, F11). |
 | same page → 路线 entry → `App/TopicBrowserView.swift` (MP topic list) | First read was a centred `topic.loading` spinner (P42). | **Fixed** — `CYSkeleton(variant: .feedCard, label: "topic.loading")` (same card shape as the list); the load-more spinner at the end stays (allowed). |
 
+## Round 3 continue (75) — activity list search with no results (P41)
+
+On `origin/mp/r3-home` (continue 74; `ui/combined-r7` already merged). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8; k60-states `→ home` rows #1, #9, #168, #169 all closed. Every K50 page in the area has a row, so this re-scans Home-reachable pages. Activity detail fact rows checked against `scene-play-activity-detail/index.wxml:34-37`: the MP also shows 「—」 for an unknown 分类 / 集合点, so no change there. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/activity/list/index` (首页 banner 和朋友报名活动) → `App/OfficialEventsBrowserView.swift` | A search with no results showed the title and hint but no way out except clearing the field by hand (P41: no-results needs a next step). | **Fixed** — the search empty state adds one secondary `CYStateActionButton` 清除搜索 / Clear search (`official.list.clearSearch`, en + zh-Hans) that clears the keyword and shows the tab's full list again. Tab empty states (no search) stay title-only as in MP `EMPTY_COPY`. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试; 路线 sheet first read shows feed-card skeletons (en + zh-Hans).
 - Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
 - Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
