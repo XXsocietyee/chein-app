@@ -58,10 +58,15 @@ public enum NativeNavigationContract {
             if (kind == .club && keys == ["id", "postId"]) || (kind == .topic && keys.contains("sourceClubId")) {
                 return MiniProgramPageLink(path: path, query: query).map(NativeEntryIntent.miniProgramPage)
             }
-            // Exactly one canonical positive `id`; extra keys, signs, padding or leading zeros are not a route.
-            guard query.keys.sorted() == ["id"], let raw = query["id"], let id = Int(raw), String(id) == raw,
-                  let target = NativeContentTarget(kind: kind, id: id) else { return nil }
-            return .content(target)
+            // Exactly one canonical positive `id` opens the native content screen. Any other query falls to the reviewed
+            // mini-program page rules, which check every key and id (core-green 11-29: the roam share link
+            // `subpackageRoam/session/index?shareToken=` never reached them and opened nothing).
+            if query.keys.sorted() == ["id"] {
+                guard let raw = query["id"], let id = Int(raw), String(id) == raw,
+                      let target = NativeContentTarget(kind: kind, id: id) else { return nil }
+                return .content(target)
+            }
+            return MiniProgramPageLink(path: path, query: query).map(NativeEntryIntent.miniProgramPage)
         }
         if path == "/badge" {
             guard Set(query.keys).isSubset(of: ["name", "sub", "img", "style", "rarity"]),
