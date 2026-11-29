@@ -14,7 +14,6 @@ import SwiftUI
 
 @MainActor struct ProfileFollowListView: View {
     @Environment(\.themeDomain) private var domain
-    @Environment(\.locale) private var locale
     @State private var flow: ProfileFollowListFlow
     let squareReader: any SquareReading
     let actions: SocialActionCoordinator?
@@ -22,14 +21,19 @@ import SwiftUI
     init(flow: ProfileFollowListFlow, squareReader: any SquareReading, actions: SocialActionCoordinator? = nil) {
         _flow = State(initialValue: flow); self.squareReader = squareReader; self.actions = actions
     }
+    private func followStateKey(_ isFollow: Bool) -> LocalizedStringKey {
+        if !isFollow { return "followList.state.notFollowing" }
+        return flow.kind == .followers ? "followList.state.mutual" : "followList.state.following"
+    }
+
     var body: some View {
         ScrollViewReader { proxy in
             List {
                 if !flow.isConfigured {
-                    ContentUnavailableView {
-                        Label { Text("followList.unavailable", tableName: "ProfileFollowList") } icon: { Image(systemName: "person.2") }
-                    }
-                    .accessibilityIdentifier("profile.followList.unavailable").listRowBackground(Color.clear)
+                    // k60 #164 F11: the page's own words plus 返回 / Back (was a bare state with no action).
+                    RouteUnavailableState(identifier: "profile.followList.unavailable",
+                                          title: Text("followList.unavailable", tableName: "ProfileFollowList"))
+                        .listRowBackground(Color.clear)
                 } else {
                     Picker(selection: Binding(get: { flow.kind }, set: { flow.selectKind($0) })) {
                         Text("followList.following", tableName: "ProfileFollowList").tag(ProfileFollowListKind.following)
@@ -55,7 +59,7 @@ import SwiftUI
                                 // State text (the row itself opens the profile): check when followed, never colour alone.
                                 HStack(spacing: 4) {
                                     if member.isFollow { Image(systemName: "checkmark").foregroundStyle(CYColor.successText) }
-                                    Text(verbatim: member.isFollow ? (flow.kind == .followers ? locale.pick("互相关注", "Mutual") : locale.pick("已关注", "Following")) : locale.pick("未关注", "Not following"))
+                                    Text(followStateKey(member.isFollow), tableName: "ProfileFollowList")
                                 }
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
@@ -64,7 +68,14 @@ import SwiftUI
                         .id(member.id)
                         .accessibilityIdentifier("profile.followList.member.\(member.id)")
                     }
-                    if flow.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+                    if flow.loading && flow.visibleRows.isEmpty {
+                        // k60 #164 (P42): the first read is the list's own row skeleton.
+                        CYSkeleton(variant: .row, label: "social.loading")
+                            .accessibilityIdentifier("profile.followList.loading")
+                            .listRowBackground(Color.clear)
+                    } else if flow.loading {
+                        ProgressView { Text("social.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    }
                     else if flow.hasLoaded && flow.visibleRows.isEmpty && flow.error == nil {
                         ContentUnavailableView {
                             Label {
