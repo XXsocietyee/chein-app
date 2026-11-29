@@ -21265,19 +21265,19 @@
         }
       }
     },
-    "club.gov.eventID %lld": {
+    "club.gov.eventID %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session %lld"
+            "value": "Session %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "场次 %lld"
+            "value": "场次 %@"
           }
         }
       }
