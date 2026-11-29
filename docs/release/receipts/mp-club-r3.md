@@ -824,6 +824,13 @@ Rebased onto `origin/mp/r3-club` (pass 82); `origin/ui/combined-r7` already merg
 | 查找俱乐部 (no MP page of its own; `components/cy/club-card` rows; level B, P41) | `App/ClubDirectoryView.swift` empty states | Unchanged (rows, P25 sections) | **Fixed.** A name search with no match showed the same 未找到俱乐部 wall as an empty directory, with no way back but the search field's ×. It now quotes the name (没有找到与“…”相关的结果。 / No results for “….”, the home search key `globalSearch.emptyQuery`), keeps the tip 试试其他俱乐部名称，或清除搜索条件。 and has one large bordered action 清除搜索 / Clear search (`club.directory.clearSearch`: the key existed but was unused) that clears the field and reloads the full list. With no search, the empty directory reads 还没有俱乐部 / No clubs yet with no search tip. Same id `club.directory.empty`; no new keys |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (`state action size`: the action carries `.controlSize(.large)`).
 
+## Pass 84: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; no Not done rows; k60-states batch 8 `→ club` row 253
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 频道 附件预览 — k60-states row 253 (MP `previewImage` on a channel image message; level C) | `App/NativeChannelAttachmentPreviewEntry.swift:51,60,81-89` | Unchanged (status line, image, load, clear) | **Fixed (dead end / dead control).** After a failed, expired, pending, unconfirmed or unavailable read the action now reads 重试 / Try again (new key `preview.retry`, en + zh-Hans) instead of 加载图片, so the failure line has its retry; 加载图片 stays for the first load. 未通过审核 and 不支持此文件类型 no longer show a load button that cannot change the result (OWNER RULE 2, no dead controls); 清除图片 stays. The single-image spinner stays (k60: acceptable, not a list) |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
