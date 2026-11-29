@@ -126,7 +126,7 @@ final class K60CreatorContractTests: XCTestCase {
     func testOpenTicketIsPostJSONWithRequestTopicTitleNoteFeedbackIDs() async throws {
         let t = Recorder(envelope(ticketJSON))
         let open = CreatorTicketOpenRequest(requestId: "0123456789abcdef0123456789abcdef", topicId: 12, title: "Station 3 clue is wrong", note: "Two players reported it", feedbackIds: [301])
-        let outcome = await studio(t).openTicket(open)
+        let outcome = try await studio(t).openTicket(open)
         let request = try await firstRequest(t)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/prod-api/api/creator/maintenance/tickets")
@@ -140,7 +140,7 @@ final class K60CreatorContractTests: XCTestCase {
     func testCloseTicketIsPostJSONWithRequestVersionResolutionReason() async throws {
         let t = Recorder(envelope(ticketJSON))
         let close = CreatorTicketCloseRequest(requestId: "fedcba9876543210fedcba9876543210", expectedVersion: 3, resolution: .noChange, reason: "Sign was replaced")
-        let outcome = await studio(t).closeTicket(id: 41, close)
+        let outcome = try await studio(t).closeTicket(id: 41, close)
         let request = try await firstRequest(t)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/prod-api/api/creator/maintenance/tickets/41/close")

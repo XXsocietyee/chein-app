@@ -44,9 +44,11 @@ ATS_FORBIDDEN = (
 LOCATION_FORBIDDEN = (
     "NSLocationAlwaysUsageDescription",
     "NSLocationAlwaysAndWhenInUseUsageDescription",
-    "UIBackgroundModes",
     "INFOPLIST_KEY_UIBackgroundModes",
 )
+# Owner 2026-11-29: background audio (walk narration) and location (started roam walk) are kept,
+# with the App Review note in docs/release/app-review-notes.md. Nothing else runs in the background.
+BACKGROUND_MODES = ["audio", "location"]
 REQUIRED_REASON_APIS = {
     "NSPrivacyAccessedAPICategoryUserDefaults": ["CA92.1", "1C8F.1"],
     "NSPrivacyAccessedAPICategoryFileTimestamp": ["C617.1", "3B52.1"],
@@ -166,42 +168,44 @@ def check_ats(failures):
     for token in LOCATION_FORBIDDEN:
         if token in blob:
             failures.append(token + " is present")
+    modes = plistlib.loads((ROOT / "Config/Info.plist").read_bytes()).get("UIBackgroundModes")
+    if modes != BACKGROUND_MODES:
+        failures.append("UIBackgroundModes is not exactly audio + location: " + repr(modes))
 
 
 def check_apple_entitlement(failures):
-    """Keep Sign in with Apple only when the app target already has the slot.
+    """The app target picks its entitlement file through Config/Base.xcconfig
+    (QUESTIFY_APP_ENTITLEMENTS_$(QUESTIFY_ASSOCIATED_DOMAINS)); the widget names its file directly.
 
-    This function does not write Config/Questify.entitlements.
+    This function does not write any entitlement file.
     """
     project = (ROOT / "Questify.xcodeproj/project.pbxproj").read_text()
-    slot = re.findall(
-        r'"CODE_SIGN_ENTITLEMENTS" = "Config/Questify\.entitlements";',
-        project,
-    )
-    path = ROOT / "Config/Questify.entitlements"
-    if not slot:
-        print("Sign in with Apple capability slot is absent. Entitlement file was not added.")
-        return
-    widget_slot = re.findall(
-        r'"CODE_SIGN_ENTITLEMENTS" = "Config/QuestifyLiveActivity\.entitlements";',
-        project,
-    )
-    if len(slot) != 2 or len(widget_slot) != 2 or len(re.findall(r"CODE_SIGN_ENTITLEMENTS", project)) != 4:
+    app_slot = project.count('"CODE_SIGN_ENTITLEMENTS" = "$(QUESTIFY_APP_ENTITLEMENTS_$(QUESTIFY_ASSOCIATED_DOMAINS))";')
+    widget_slot = project.count('"CODE_SIGN_ENTITLEMENTS" = "Config/QuestifyLiveActivity.entitlements";')
+    if app_slot != 2 or widget_slot != 2 or project.count("CODE_SIGN_ENTITLEMENTS") != 4:
         failures.append("entitlement slots are not exactly the app and widget Debug and Release settings")
         return
-    # Components r1 (C2): the app and the widget extension share one App Group for the widget store.
-    group = {"com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]}
-    plist = plistlib.loads(path.read_bytes())
-    # US launch r1 (app-pay): plus the Apple Pay merchant id.
-    pay = {"com.apple.developer.in-app-payments": ["merchant.com.chengyinhub.chengyinApp"]}
-    if plist != {"com.apple.developer.applesignin": ["Default"], **pay, **group}:
-        failures.append("entitlement file is not Sign in with Apple Default plus Apple Pay merchant plus the widget App Group")
+    keys = xcconfig_keys((ROOT / "Config/Base.xcconfig").read_text())
+    files = {"NO": "Config/Questify.entitlements", "YES": "Config/QuestifyAssociatedDomains.entitlements"}
+    if keys.get("QUESTIFY_ASSOCIATED_DOMAINS") not in files or any(keys.get("QUESTIFY_APP_ENTITLEMENTS_" + k) != v for k, v in files.items()):
+        failures.append("Base.xcconfig does not map QUESTIFY_APP_ENTITLEMENTS_NO/YES to the two app entitlement files")
         return
-    widget = plistlib.loads((ROOT / "Config/QuestifyLiveActivity.entitlements").read_bytes())
-    if widget != group:
+    group = {"com.apple.security.application-groups": ["group.com.chengyinhub.chengyinApp"]}
+    base = {
+        "aps-environment": "development",  # the App Store profile sets production at signing
+        "com.apple.developer.applesignin": ["Default"],
+        "com.apple.developer.in-app-payments": ["merchant.com.chengyinhub.chengyinApp"],
+        **group,
+    }
+    expected = {"NO": base, "YES": {**base, "com.apple.developer.associated-domains": ["applinks:www.chengyinhub.com"]}}
+    for key, relative in files.items():
+        if plistlib.loads((ROOT / relative).read_bytes()) != expected[key]:
+            failures.append(relative + " is not push + Sign in with Apple + Apple Pay merchant + App Group" + (" + applinks" if key == "YES" else ""))
+            return
+    if plistlib.loads((ROOT / "Config/QuestifyLiveActivity.entitlements").read_bytes()) != group:
         failures.append("widget entitlement file is not the App Group only")
         return
-    print("Sign in with Apple, Apple Pay merchant and widget App Group entitlements: kept. No other entitlement added.")
+    print("Push, Sign in with Apple, Apple Pay merchant and widget App Group entitlements: kept. No other entitlement added.")
 
 
 def xcconfig_version_assignments(text):

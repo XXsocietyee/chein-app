@@ -90,6 +90,8 @@ def check_shipped_composition(failures):
             "        let realm = build.realm ?? \"\"\n"
             "        guard let market, ReviewedMarketLaunch.admitsShippedChina(\n"
             "            market: market, baseURL: base, bundleIdentifier: bundle, realm: realm\n"
+            "        ) || ReviewedMarketLaunch.admitsShippedUnitedStates(\n"
+            "            market: market, baseURL: base, bundleIdentifier: bundle, realm: realm\n"
             "        ) else {\n"
             "            return makeComposition(reviewed: nil, build: .current)\n"
             "        }"
@@ -128,10 +130,11 @@ def check_shipped_composition(failures):
         failures.append("default build URL or realm is no longer empty")
     if "chengyinhub.com" in base or CHINA_HOST in base:
         failures.append("default build names the China host")
-    if last_assignment(united, "QUESTIFY_API_BASE_URL") != "" or last_assignment(united, "QUESTIFY_SESSION_REALM") != "":
-        failures.append("United States production URL or realm is no longer empty")
-    if "chengyinhub.com" in united:
-        failures.append("United States production names a reviewed host")
+    # US launch r1 (owner 11-27): the US build uses the same reviewed production deployment and realm.
+    if last_assignment(united, "QUESTIFY_API_BASE_URL") != XCCONFIG_HOST or last_assignment(united, "QUESTIFY_SESSION_REALM") != CHINA_REALM:
+        failures.append("United States production is not the reviewed host with realm cn-prod")
+    if last_assignment(united, "QUESTIFY_MARKET") != "US":
+        failures.append("United States production market is not US")
     project = read("Questify.xcodeproj/project.pbxproj")
     if "Config/Base.xcconfig" not in project or "China.Production.xcconfig" in project:
         failures.append("default project does not stay on the empty Base.xcconfig")

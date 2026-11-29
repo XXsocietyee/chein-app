@@ -316,7 +316,7 @@ import FoundationNetworking
     func testBroadcastClickIsPostWithChannelQueryOnly() async throws {
         let t = Recorder()
         t.reply = envelope("null")
-        await OfficialInviteTrackingService(configuration: configuration(), transport: t, enabled: true).reportClick(id: 5, channel: "subscribe", token: token)
+        try await OfficialInviteTrackingService(configuration: configuration(), transport: t, enabled: true).reportClick(id: 5, channel: "subscribe", token: token)
         let request = try XCTUnwrap(t.requests.first)
         XCTAssertEqual(request.httpMethod, "POST")
         XCTAssertEqual(request.url?.path, "/api/official/broadcast/5/click")
