@@ -512,22 +512,45 @@ struct PlayCloseResultSheet: View {
         if snapshot?.credential.isEmpty != false, !busy { claimCode() }
     }
 
+    /// MP cy-error 加载失败 · 重试 for the check-in code: one system state with the reason and one retry.
+    private var myCodeFailure: some View {
+        ContentUnavailableView {
+            Label {
+                Text(verbatim: PlayCloseCopy.text("签到码加载失败", "Couldn't load your check-in code", locale))
+            } icon: {
+                Image(systemName: "exclamationmark.triangle")
+            }
+        } description: {
+            Text(verbatim: PlayCloseCopy.text("请检查网络后重试", "Check your connection and try again.", locale))
+        } actions: {
+            CYStateActionButton(style: .secondary, action: { claimCode() }) {
+                Text(verbatim: PlayCloseCopy.text("重试", "Retry", locale))
+            }
+            .disabled(busy)
+            .accessibilityIdentifier("attendance.code.retry")
+        }
+    }
+
     /// MP `cy-sheet` 我的签到码: QR (or 正在加载… / 加载失败 · 轻点重试), 号码布, 更换签到码 before check-in.
     private var myCodeSheet: some View {
         NavigationStack {
             VStack(spacing: CYSpacing.lg) {
                 if let qr = snapshot?.qrImage, let url = URL(string: qr), qr.hasPrefix("https://") {
-                    AsyncImage(url: url) { image in image.resizable().interpolation(.none).scaledToFit() } placeholder: { ProgressView() }
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().interpolation(.none).scaledToFit()
+                        } else if phase.error != nil {
+                            myCodeFailure
+                        } else {
+                            ProgressView { Text(verbatim: PlayCloseCopy.text("加载中…", "Loading…", locale)) }
+                        }
+                    }
                         .frame(maxWidth: 240, maxHeight: 240)
                         .accessibilityLabel(Text(verbatim: PlayCloseCopy.text("我的签到码", "My check-in code", locale)))
                 } else if busy || !loaded {
                     ProgressView { Text(verbatim: PlayCloseCopy.text("加载中…", "Loading…", locale)) }
                 } else {
-                    Button { claimCode() } label: {
-                        Text(verbatim: PlayCloseCopy.text("加载失败 · 轻点重试", "Didn't load · Tap to retry", locale))
-                    }
-                    .buttonStyle(.bordered)
-                    .accessibilityIdentifier("attendance.code.retry")
+                    myCodeFailure
                 }
                 if let bib = snapshot?.bib, !bib.isEmpty {
                     Text(verbatim: PlayCloseCopy.text("号码布 \(bib)", "Bib \(bib)", locale))
