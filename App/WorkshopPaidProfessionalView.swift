@@ -62,7 +62,10 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                     switch controller.phase {
                     case .idle: EmptyView()
                     case .invalidated: professionalText("sessionChanged")
-                    case .loading: ProgressView().accessibilityLabel(professionalText("loading"))
+                    case .loading:
+                        CYSkeleton(variant: .row, labelText: professionalText("loading"))
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("workshopPaidProfessional.loading")
                     case .submitting:
                         ProgressView().accessibilityLabel(professionalText("submitting"))
                         professionalText("unknownNote")
