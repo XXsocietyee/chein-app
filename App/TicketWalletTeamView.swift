@@ -188,7 +188,7 @@ struct TicketWalletTeamContext: Hashable {
                             .buttonStyle(.bordered)
                             .disabled(offeredPresentation == nil)
                             .accessibilityIdentifier("ticketTeam.retry")
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("ticketTeam.issue")
                 }
                 if model.loading {

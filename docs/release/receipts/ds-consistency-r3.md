@@ -2160,6 +2160,50 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Roam finish / check-in times in the app language (twin run 59).
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 
+## Continue run 61 (2026-11-29, merged combined-r7)
+
+Merge clean. New sweep build beb1e5567 (00:14Z) includes run 58: **profile medal art verified** — `mp-mine/en-e4-self-medals.jpg`
+and `zh-Hans-e4-self-medals.jpg` draw both earned medals with the same navy-star `ObjectBadgeTileArtwork` tile as the
+badge wall and Me records (run 58 row closed). Runs 59 / 60 (dates, `Lv.`) are not in this build yet. No coordinator
+row for this lane in the 00:30 sweep (mp-club, mp-states). Run 60 Not done rows otherwise still blocked.
+
+### Batch 1 — one size for a state's action (`ContentUnavailableView` actions = `.controlSize(.large)`)
+
+Seen in `mp-states/sheet-en.jpg` (beb1e5567): on one sheet the state actions came in three sizes. "Search again"
+(`d2-search-empty`), "Back to map" (`r3-roam-routes-empty`), "See activities" (`d2-home-empty`) and "Retry"
+(`d2-home-failed` 编辑精选) were mini pills, while "Retry" / "Sign in" on `e4-tickets-error`, `e4-tickets-guest` and
+`d4-badges-error` were large. Cause: the shared kit (`CYStateActionButton`, `CYEmptyState`, `TicketWalletIssueView`)
+sets `.controlSize(.large)`; ~230 page-level `ContentUnavailableView`s left the default, which a List row renders as
+the small capsule, and four set `.regular` explicitly.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| 233 page-level `ContentUnavailableView`s with a control in `actions:`, 157 player files (empty / error / offline / signed-out states across home, search, roam, club, mine, activity, journey, publish) · B/C | `.controlSize(.large)` on the state view itself (one modifier after its closing brace), so every action in it takes the kit size; prominence (`.borderedProminent` primary / `.bordered` retry) unchanged |
+| 首页 feed empty "See activities" + feed failed/offline "Retry" → `HomeFeedView.swift:261,476` · B | explicit `.controlSize(.regular)` removed (state size applies). The 15:50 sweep asked for "prominent at normal size" against a *small* pill; large is the kit's state size, prominence kept |
+| topic 路线配置中 / story empty "Browse other themes" → `TopicXcxSections.swift:628,870` · B | explicit `.regular` removed |
+
+MP sections / copy keys / identifiers / actions unchanged; size only.
+
+New checker kind **state action size**: a `ContentUnavailableView` (trailing `actions:` closure or `actions:` argument)
+whose actions hold a control and that is not `.controlSize(.large)` on the view (within its modifier chain), on an
+action, or through `CYStateActionButton`; or any action set to `.regular` / `.small` / `.mini`. Baseline 0, nothing
+allowed. Self-test: the pre-fix App tree fails in all 157 files.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (state action size 0, manual paging 18, 187 allowed), `contract_ratchet --check` 46
+failing, baseline 46, **new 0** after three byte-hash re-pins with a one-line reason each (only the added
+`.controlSize(.large)` changed the span): `test_activity_publishing_wizard` SUFFIX_SHA, `test_club_leaderboard_member_navigation`
+customers span, `test_global_search_category_recovery` CURRENT_VIEW_SHA256.
+
+### Not done (next run)
+- Simulator look at the next sweep: state actions at one size on `mp-states` (d2-search-empty, r3-roam-routes-empty,
+  d2-home-empty, d2-home-failed); runs 59 / 60 dates and `Lv.` on Me / profile.
+- Open for the coordinator (run 46 row, still unanswered): Retry prominence — `.bordered` (kit, ~all states) vs
+  `.borderedProminent` (首页 offline only). Size is now one; prominence still two.
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.

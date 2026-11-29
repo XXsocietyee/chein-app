@@ -170,7 +170,7 @@ extension EnvironmentValues {
                         } actions: {
                             Button("action.retry") { Task { await controller.load(original) } }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     case .unavailable: Text("projectCategoryPicker.unavailable", tableName: "ProjectCategoryPicker")
                     case .loaded: EmptyView()
                     }

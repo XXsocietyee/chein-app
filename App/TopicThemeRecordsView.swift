@@ -22,7 +22,7 @@ import SwiftUI
                 } actions: {
                     Button { Task { await load(reset: true) } } label: { Text("topicXcx.records.reload") }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             } else if rows.isEmpty && loadedScope == reader.scope {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.empty").accessibilityIdentifier("topic.records.empty") } icon: { Image(systemName: "clock") }
@@ -127,7 +127,7 @@ import SwiftUI
                 } actions: {
                     Button { Task { await load() } } label: { Text("topicXcx.records.cardReload") }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             } else {
                 ProgressView { Text("topicXcx.records.cardLoading") }.frame(maxWidth: .infinity)
             }

@@ -91,7 +91,7 @@ enum WorkshopLicenseLibraryPresentation {
                         } actions: {
                             Button { Task { await read() } } label: { licenseLibraryText("library.reopen") }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     }
                 }
             }

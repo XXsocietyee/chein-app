@@ -153,7 +153,7 @@ extension EnvironmentValues {
                         Label("projectNodeNPC.loadFailed", systemImage: "exclamationmark.triangle")
                     } actions: {
                         Button("projectEdit.reload") { Task { await load() } }
-                    }
+                    }.controlSize(.large)
                 }
             case .ready, .saving:
                 Section("projectNodeNPC.name") {

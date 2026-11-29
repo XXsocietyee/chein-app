@@ -150,6 +150,11 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
                   (ADA audit §3 "Role / level"; the MP writes `Lv.{{level}}` in both languages); profile and Me
                   wrote "Lv.3", attributes / city territory / level-up "Lv3", the level-up line "Level 3"
                   -> `CYLevelText.text(level)` or a `Lv.%lld` catalog key
+  state action size  a `ContentUnavailableView` whose `actions:` hold a control and that is not `.controlSize(.large)`
+                  (on the view, its actions or `CYStateActionButton`), or an action set to `.regular/.small/.mini`:
+                  one state-action size, the shared kit's (`CYStateActionButton`, `CYEmptyState`); inside a List row
+                  the default size shrank "Search again" / "Back to map" / "See activities" to mini pills next to
+                  the kit's large Retry / Sign in (sweep beb1e5567, mp-states)
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -313,6 +318,92 @@ LEVEL_TEXT = 'level text'
 # writes `Lv.{{level}}` everywhere; `CYLevelText.text(_:)` (App/DesignSystem/CYPlayerKit.swift) is the one builder.
 LEVEL_TEXT_CALL = re.compile(r'"[^"]*\bLv\.?\\\(')
 LEVEL_TEXT_HOME = 'App/DesignSystem/CYPlayerKit.swift'
+STATE_ACTION_SIZE = 'state action size'
+STATE_VIEW = re.compile(r'\bContentUnavailableView\b(?!\s*\.)')
+STATE_CONTROL = re.compile(r'\b(?:Button|NavigationLink|ShareLink|Link|Menu|PasteButton|SignInWithAppleButton)\b\s*[({]')
+STATE_SMALL = re.compile(r'\.controlSize\(\s*\.(?:regular|small|mini)\s*\)')
+STATE_LARGE = '.controlSize(.large)'
+
+
+def _match_close(text, index, open_ch, close_ch):
+    depth = 0
+    in_string = False
+    while index < len(text):
+        ch = text[index]
+        if in_string:
+            if ch == '\\':
+                index += 2
+                continue
+            if ch == '"':
+                in_string = False
+        elif ch == '"':
+            in_string = True
+        elif ch == open_ch:
+            depth += 1
+        elif ch == close_ch:
+            depth -= 1
+            if depth == 0:
+                return index
+        index += 1
+    return -1
+
+
+def state_action_hits(lines):
+    """`ContentUnavailableView` trailing `actions:` closures (or an `actions:` argument) with a control, not large."""
+    text = ''
+    starts = []
+    for number, code in lines:
+        starts.append((len(text), number))
+        text += code + '\n'
+
+    def line_at(pos):
+        found = starts[0][1] if starts else 1
+        for offset, number in starts:
+            if offset > pos:
+                break
+            found = number
+        return found
+
+    def skip(i):
+        while i < len(text) and text[i] in ' \t\n':
+            i += 1
+        return i
+
+    out = []
+    for match in STATE_VIEW.finditer(text):
+        actions = None
+        end = None
+        i = skip(match.end())
+        if i < len(text) and text[i] == '(':
+            j = _match_close(text, i, '(', ')')
+            if j < 0:
+                continue
+            args = text[i:j + 1]
+            if 'actions:' in args:
+                actions, end = args[args.find('actions:'):], j + 1
+            i = skip(j + 1)
+        if actions is None and i < len(text) and text[i] == '{':
+            label = None
+            while True:
+                j = _match_close(text, i, '{', '}')
+                if j < 0:
+                    break
+                if label == 'actions':
+                    actions = text[i:j + 1]
+                end = j + 1
+                k = skip(end)
+                labelled = re.match(r'(description|actions)\s*:\s*\{', text[k:])
+                if not labelled:
+                    break
+                label = labelled.group(1)
+                i = k + labelled.end() - 1
+        if actions is None or not STATE_CONTROL.search(actions):
+            continue
+        chain = re.match(r'(?:\s*\.[^\n]*\n?){0,6}', text[end:end + 400]).group(0)
+        large = STATE_LARGE in actions or 'CYStateActionButton' in actions or STATE_LARGE in chain
+        if STATE_SMALL.search(actions) or not large:
+            out.append((line_at(match.start()), STATE_ACTION_SIZE, text[match.start():match.start() + 80].split('\n')[0].strip()))
+    return out
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -463,7 +554,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
          ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
-         BADGE_ART, DEVICE_DATE, LEVEL_TEXT)
+         BADGE_ART, DEVICE_DATE, LEVEL_TEXT, STATE_ACTION_SIZE)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -896,6 +987,7 @@ def scan_file(rel, text):
         for number, code in lines:
             if LEVEL_TEXT_CALL.search(code):
                 hits.append((number, LEVEL_TEXT, code.strip()))
+    hits.extend(state_action_hits(lines))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

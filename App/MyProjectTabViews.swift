@@ -104,7 +104,7 @@ enum MyProjectAddressLink {
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("myProject.emptyCTA." + type)
                 }
-            }
+            }.controlSize(.large)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("myProject.empty." + type)
         } else {

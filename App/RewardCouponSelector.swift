@@ -201,7 +201,7 @@ private struct RewardCouponURLSessionTransport: HTTPTransport {
             } actions: {
                 Button("rewardCoupon.retry") { Task { await load() } }
                     .buttonStyle(.bordered)
-            }
+            }.controlSize(.large)
             .listRowBackground(Color.clear)
             .accessibilityIdentifier("rewardCoupon.error")
         case .loaded(let options):

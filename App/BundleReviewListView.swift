@@ -27,7 +27,7 @@ import SwiftUI
                 } actions: {
                     Button { Task { await model.load() } } label: { Text("action.retry") }
                         .buttonStyle(.borderedProminent)
-                }
+                }.controlSize(.large)
                 .listRowBackground(Color.clear)
             case .empty:
                 ContentUnavailableView {

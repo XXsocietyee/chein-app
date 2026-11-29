@@ -302,7 +302,7 @@ struct RoamItemDetailView: View {
                 .buttonStyle(.bordered)
                 .disabled(merchantRetry.isLoading || loading || !eventIsVisible || renderedScope == nil)
                 .accessibilityIdentifier("roam.merchant.retry")
-            }
+            }.controlSize(.large)
         }
     }
     private func retryMerchant(node capturedNode: RoamNodeDetail, rendered: RoamEventNavigationScope?, snapshot: UUID) {

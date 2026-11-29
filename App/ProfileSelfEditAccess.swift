@@ -35,7 +35,7 @@ import SwiftUI
                     Label("profile.selfEdit.changed", systemImage: "person.crop.circle.badge.exclamationmark")
                 } actions: {
                     Button("action.close") { dismiss() }.accessibilityIdentifier("profile.selfEdit.closeChanged")
-                }
+                }.controlSize(.large)
                 #if DEBUG
                 if let diagnosticText {
                     Text(verbatim: diagnosticText()).cyText(.meta)

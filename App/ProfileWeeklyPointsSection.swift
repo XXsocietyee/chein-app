@@ -120,7 +120,7 @@ import Observation
                                 .buttonStyle(.borderedProminent)
                                 .accessibilityIdentifier("profile.weekly.signIn.action")
                         }
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("profile.weekly.signIn")
                 case .changed:
                     ContentUnavailableView("social.changed", systemImage: "arrow.triangle.2.circlepath")
@@ -135,7 +135,7 @@ import Observation
                         Button("action.retry") { model.refresh() }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("profile.weekly.retry")
-                    }
+                    }.controlSize(.large)
                 case .content(let value):
                     LabeledContent("profile.weekly.points", value: String(value.weekPoints))
                         .accessibilityIdentifier("profile.weekly.points")

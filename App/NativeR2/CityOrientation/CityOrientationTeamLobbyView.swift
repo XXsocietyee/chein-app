@@ -72,7 +72,7 @@ import SwiftUI
                     Label("orientLobby.failed", systemImage: "exclamationmark.triangle")
                 } actions: {
                     Button("action.retry") { Task { await load() } }
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("orientLobby.failed")
             case .loaded(let teams):
                 let open = filtered(teams)
@@ -81,7 +81,7 @@ import SwiftUI
                         Label("orientLobby.empty", systemImage: "person.3")
                     } actions: {
                         Button("nativeR2.city.lobby.mine") { role = .mine }
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("orientLobby.empty")
                 } else {
                     Section {
@@ -191,7 +191,7 @@ import SwiftUI
                     Text("nativeR2.city.lobby.noTeamDetail")
                 } actions: {
                     Button("nativeR2.city.lobby.join", action: onBrowse)
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("nativeR2.city.lobby.noTeam")
             }
         }
@@ -307,6 +307,6 @@ private struct OrientLobbySignedOutState: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier(actionID)
             }
-        }
+        }.controlSize(.large)
     }
 }

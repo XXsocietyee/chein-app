@@ -33,7 +33,7 @@ import SwiftUI
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("profile.posts.signIn")
                     }
-                }
+                }.controlSize(.large)
                 .listRowBackground(Color.clear)
             }
             else if !context.isConfigured { SocialIssueView(error: APIError.notConfigured) }

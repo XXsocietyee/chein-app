@@ -262,9 +262,8 @@ import UIKit
                         kind = kind == .topics ? .activities : .topics
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.regular)
                     .accessibilityIdentifier("homeFeed.empty.switchKind")
-                }
+                }.controlSize(.large)
             } else if model.loadingPage {
                 ProgressView("homeFeed.loadingMore")
                     .frame(maxWidth: .infinity)
@@ -475,12 +474,11 @@ import UIKit
         } description: {
             if offline { Text("cy.kit.offline.body") }
         } actions: {
-            // Sweep 15:50: the page's one action reads as the primary (.borderedProminent, regular size).
+            // Sweep 15:50: the page's one action reads as the primary (.borderedProminent); size from the state (.large).
             Button("homeFeed.retry", action: action)
                 .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
                 .accessibilityIdentifier("homeFeed.retry.feed")
-        }
+        }.controlSize(.large)
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("homeFeed.feedFailed")
     }

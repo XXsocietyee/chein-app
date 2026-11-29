@@ -37,7 +37,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .disabled(flow.busy)
                         .accessibilityIdentifier("blacklist.retry")
-                }
+                }.controlSize(.large)
             } else if let issue = flow.issue, !(flow.pendingCommand != nil && issue == "blacklist.unknown") {
                 Section {
                     Label(localized(issue), systemImage: "exclamationmark.triangle")

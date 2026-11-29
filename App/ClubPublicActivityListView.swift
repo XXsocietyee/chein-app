@@ -113,7 +113,7 @@ import SwiftUI
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("club.detail.events.emptyPublish")
                             }
-                        }
+                        }.controlSize(.large)
                     }
                 } else {
                     ClubActivityListContent(rows: rows, canOpen: visible && scenePhase == .active && opening == nil, open: { row in
@@ -289,7 +289,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("club.publicTopics.retry")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 }

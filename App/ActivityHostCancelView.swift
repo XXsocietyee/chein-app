@@ -168,7 +168,7 @@ import SwiftUI
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("activity.hostCancel.recheck")
                             .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
-                        }
+                        }.controlSize(.large)
                         .accessibilityIdentifier("activity.hostCancel.blocked")
                     }
                 case .unknownCount, .networkError:
@@ -186,7 +186,7 @@ import SwiftUI
                             } label: { Text(verbatim: c.t("重新检查", "Check again")) }
                             .buttonStyle(.bordered)
                             .accessibilityLabel(Text(verbatim: c.t("重新检查", "Check again")))
-                        }
+                        }.controlSize(.large)
                         .accessibilityIdentifier("activity.hostCancel.error")
                     }
                 case .ready(let paidCount):
@@ -310,7 +310,7 @@ import SwiftUI
                     .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
                     .accessibilityIdentifier("activity.hostCancel.retry")
                     .accessibilityLabel(Text(verbatim: c.t("重试", "Try again")))
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier("activity.hostCancel.submitError")
             }
         } header: {

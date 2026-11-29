@@ -26,7 +26,7 @@ private func passportText(_ key: String) -> Text { Text(LocalizedStringKey("roam
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("roam.serverHistory.signIn")
             }
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("roam.serverHistory.signedOut")
     }
 }

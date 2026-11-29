@@ -40,7 +40,7 @@ import SwiftUI
                     } actions: {
                         Button { Task { await model.reload() } } label: { Text("action.retry") }
                             .buttonStyle(.borderedProminent)
-                    }
+                    }.controlSize(.large)
                 }
                 .listRowBackground(Color.clear)
             case .loaded(let voucher):

@@ -27,7 +27,7 @@ import SwiftUI
                 } actions: {
                     Button("action.reload") { model.perform { await $0.refresh() } }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
         }
         .disabled(model.working)
@@ -91,7 +91,7 @@ import SwiftUI
                 } actions: {
                     Button { model.perform { await $0.refresh() } } label: { Text("retry", tableName: "ClubBadge") }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             case .loading:
                 EmptyView()
             case .empty, .ready:

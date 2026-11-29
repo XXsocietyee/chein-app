@@ -87,7 +87,7 @@ extension EnvironmentValues {
                         } actions: {
                             Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
                                 .buttonStyle(.bordered)
-                        }
+                        }.controlSize(.large)
                     }
                 }
                 if model.loadedScope == scope, let collection = model.collection {
