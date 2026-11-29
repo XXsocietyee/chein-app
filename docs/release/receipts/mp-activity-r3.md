@@ -622,6 +622,14 @@ Rebased onto `origin/mp/r3-activity` (aa5967270) and merged `origin/ui/combined-
 |---|---|---|---|
 | k60-states #87: `subpackagePass/*` bundle redeem result loading | `App/BundleRedeemResultView.swift` (`stateBody` `.idle, .loading`) | sections unchanged ✓ | P42: the first load was a centred `ProgressView`; it is now `CYSkeleton(variant: .ticket)` (ticket-shaped, same as the ticket wallet) with `.listRowBackground(Color.clear)` per the 03:45 loading rule, and the same words `bundle.redeem.loading` (BundleCommerce table) as its VoiceOver label. Level B. Unbuilt here, recheck in a sweep |
 
+## Seventy-first session (11-29 hourly)
+Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103a0d8 (02:51); no new coordinator finding for this lane, and every `k60-states` `→ activity` row (#11, #22, #23, #36, #87) is done. Not done rows are blocked or documented keeps. Re-scan of the area's mounted screens for first-load centred spinners (P42, OWNER GOAL 03:45 loading rule); the two "fixture notice" labels (`registration.form.fixtureNotice`, `team.fixtureNotice`) were checked and only show in offline-fixture / simulate mode, so no Release leak.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `pages/activity/list/index` first load | `App/ActivityBrowserView.swift` | sections unchanged ✓ | P42: the first load (and reader identity change) was a centred `ProgressView("activity.loading")` floating in the empty page; it is now an inset-grouped `List` with `CYSkeleton(variant: .card, label: "activity.loading")` + `.listRowBackground(Color.clear)` (same words for VoiceOver, new id `activity.list.loading`). Load-more keeps its inline `ProgressView`. Activity contract suites OK. Level C; unbuilt here |
+| `subpackagePass` pass market + pass order first load | `App/PassMarketViews.swift` (`passMarket.loading`, `passOrder.loading`) | sections unchanged ✓ | P42: centred spinners in a `Section` → `CYSkeleton` (`.card` for the market list, `.detail` for the order page) with `.listRowBackground(Color.clear)`, same `cy.state.loading` words and identifiers. Pass detail full-page load, quote bar and button spinners unchanged (in-place progress). Level C; unbuilt here, recheck `t5-pass-market` in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -641,6 +649,7 @@ Rebased onto `origin/mp/r3-activity` (aa5967270) and merged `origin/ui/combined-
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0 · activity design + list scope suites OK
 - Sixty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_w2_07_guide_parity` + `test_pages_activity_baoming_baoming` OK
 - Sixty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0 · composer item: same gates, `check_en_strings` blocking 0 (problems 3010, non-blocking), appsec + square parity suites OK
 - Sixty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square + activity/official detail contract suites OK (16; second item adds 5 catalog keys, `check_en_strings` blocking 0; `test_square_workspace` fails identically without the change: missing `flutter_source`)

@@ -236,9 +236,10 @@ struct PassMarketView: View {
             switch state.content {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .card, label: "cy.state.loading")
                         .accessibilityIdentifier("passMarket.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -1094,9 +1095,10 @@ struct PassOrderDetailView: View {
             switch phase {
             case .loading:
                 Section {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .detail, label: "cy.state.loading")
                         .accessibilityIdentifier("passOrder.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
