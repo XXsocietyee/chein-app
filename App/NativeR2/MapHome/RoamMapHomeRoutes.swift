@@ -19,8 +19,9 @@ import QuestifyCore
         List {
             switch state {
             case .loading:
-                ProgressView { Text("nativeR2.mapHome.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                // MP `cy-skeleton type="feed-card"` (P42: the page's own skeleton, not a spinner).
+                CYSkeleton(variant: .feedCard, label: "nativeR2.mapHome.loading")
+                    .listRowBackground(Color.clear)
             case .ready(let routes):
                 ForEach(routes) { route in
                     NavigationLink(value: RoamMapHomeRoute.officialRoute(route.id)) { row(route) }
@@ -97,14 +98,16 @@ import QuestifyCore
     private enum LoadState: Equatable { case loading, ready(OfficialRouteDetail), notFound, failed }
     @State private var state: LoadState = .loading
     @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .body) private var stopImageSide: CGFloat = 56
     private var isChinese: Bool { locale.language.languageCode?.identifier == "zh" }
 
     var body: some View {
         List {
             switch state {
             case .loading:
-                ProgressView { Text("nativeR2.mapHome.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                // MP `cy-skeleton type="feed-card"` (P42: the page's own skeleton, not a spinner).
+                CYSkeleton(variant: .feedCard, label: "nativeR2.mapHome.loading")
+                    .listRowBackground(Color.clear)
             case .ready(let detail):
                 // MP official-route: title = route name, subtitle = metaText (city · distance · duration), the cover,
                 // then 节点（N） and the stop rows (order, name, address, 参考停留).
@@ -181,6 +184,21 @@ import QuestifyCore
     }
 
     private func stopRow(_ pin: RoamMapHomePin) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            stopText(pin)
+            // MP `.orr-node__img` (`item.img` from the node's `imgUrl`): trailing thumbnail when the stop has a picture.
+            if case .officialStop(let node) = pin.payload,
+               !node.imageURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Spacer(minLength: 0)
+                E1CoverArt(seed: node.name, symbol: "mappin", imageURL: node.imageURL, symbolPoint: nil)
+                    .frame(width: stopImageSide, height: stopImageSide)
+                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous))
+                    .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private func stopText(_ pin: RoamMapHomePin) -> some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: pin.title)

@@ -35,8 +35,7 @@ extension AppSession {
                     // Function audit P1-20: the MP coupon page shows the code; same factory as the Me wallet.
                     .environment(\.couponCodeFactory, { session.makeCouponCodeCoordinator(historyID: $0) })
             } else {
-                ContentUnavailableView("roamEvent.changed", systemImage: "ticket")
-                    .accessibilityIdentifier("roamFeaturedCouponWallet.stale")
+                RouteUnavailableState(identifier: "roamFeaturedCouponWallet.stale", title: Text("roamEvent.changed"))
             }
         }.privacySensitive()
     }
