@@ -1627,7 +1627,7 @@ struct ClubGovernanceReadView: View {
                     ForEach(Array(events.enumerated()), id: \.offset) { _, event in
                         if let activityID = event["activityId"].int, let topicID = event["topicId"].int {
                             let target = ClubGovernanceScope(clubID: scope.clubID, topicID: topicID, activityID: activityID)
-                            NavigationLink { ClubGovernanceEventView(scope: target, identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(activityID)") }
+                            NavigationLink { ClubGovernanceEventView(scope: target, identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(activityID.description)") }
                         }
                     }
                 }
@@ -2022,7 +2022,7 @@ struct ClubGovernanceReadView: View {
                                     if let eta = row["addressName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !eta.isEmpty {
                                         Text(verbatim: eta).font(.subheadline).foregroundStyle(.tertiary)
                                     }
-                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id)") }
+                                    if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 if let issued { Text(verbatim: issued.headcount.displayText).foregroundStyle(.secondary).monospacedDigit() }
@@ -2301,7 +2301,7 @@ struct ClubGovernanceReadView: View {
                         VStack(alignment: .leading, spacing: 2) {
                             if !when.isEmpty { Text(verbatim: when).monospacedDigit() }
                             if !who.isEmpty { Text(verbatim: who).font(.subheadline).foregroundStyle(.secondary) }
-                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id)") }
+                            if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
                         }
                         .foregroundStyle(Color.primary)
                     }
@@ -2488,7 +2488,7 @@ struct ClubGovernanceReadView: View {
                     }
                 }
                 if operation == .occurrences, let id = row["activityId"].int {
-                    NavigationLink { ClubGovernanceEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID, activityID: id), identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(id)") }
+                    NavigationLink { ClubGovernanceEventView(scope: .init(clubID: scope.clubID, topicID: scope.topicID, activityID: id), identity: identity, access: access, coordinator: coordinator) } label: { Text("club.gov.eventID \(id.description)") }
                 }
                 if operation == .members, let id = row["memberId"].int, row["isOwner"] == .bool(false) {
                     if snapshot?.permissions?.canGovernMembers == true { edit(.ban, seed: ["targetMemberId": .integer(id)]) }

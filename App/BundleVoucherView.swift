@@ -81,6 +81,7 @@ import SwiftUI
                     .font(.subheadline).foregroundStyle(.secondary)
                     if let validTo = sub.validTo { Text(verbatim: validTo).font(.footnote).foregroundStyle(.secondary) }
                 }
+                    .accessibilityElement(children: .combine)
             }
         } header: { text("bundle.voucher.subs") }
     }

@@ -18,7 +18,7 @@ enum ClubOpsGovernanceCopy {
     }
     static func member(_ name: String?, id: Int) -> Text {
         if let name { return Text(verbatim: name) }
-        return Text("clubOpsGov.memberNumber \(id)", tableName: "ClubOpsGovernance")
+        return Text("clubOpsGov.memberNumber \(id.description)", tableName: "ClubOpsGovernance")
     }
     static let separator = Text(verbatim: " · ")
     /// `{来源} · {时间} · {至…|平台永久封禁}[ · 仅平台可解封]`, one description line as in the mini-program row.

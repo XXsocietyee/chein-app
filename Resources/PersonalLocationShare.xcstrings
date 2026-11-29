@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Explicit recipient"
+            "value": "Recipient"
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original sample (meter-level accuracy is not guaranteed)"
+            "value": "Exact location"
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approximate spot shown to the recipient"
+            "value": "Approximate area"
           }
         },
         "zh-Hans": {
@@ -262,7 +262,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "If not already authorized, allow a foreground location permission prompt after this confirmation"
+            "value": "If you haven’t allowed location yet, iOS will ask after you confirm"
           }
         },
         "zh-Hans": {
@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh management status"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh received snapshots"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
@@ -486,7 +486,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Representative coarse-area point, not the original location"
+            "value": "Approximate area, not the exact location"
           }
         },
         "zh-Hans": {
@@ -502,7 +502,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorized original sample; not a statement of measurement accuracy"
+            "value": "Exact location shared by this member"
           }
         },
         "zh-Hans": {
@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This observation is stale and is not the current location"
+            "value": "This location is out of date"
           }
         },
         "zh-Hans": {
@@ -534,7 +534,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the latest authorized snapshot, not guaranteed to be real-time"
+            "value": "Last known location; may not be live"
           }
         },
         "zh-Hans": {
@@ -550,7 +550,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm sharing and allow the first foreground permission prompt"
+            "value": "Confirm and allow location access"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm sharing using existing location permission only"
+            "value": "Confirm and use current location access"
           }
         },
         "zh-Hans": {
@@ -870,7 +870,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last read status: %@"
+            "value": "Status: %@"
           }
         },
         "zh-Hans": {
@@ -918,7 +918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Observed: %@"
+            "value": "Seen: %@"
           }
         },
         "zh-Hans": {
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved location sharing has not been configured."
+            "value": "Location sharing isn’t set up yet."
           }
         },
         "zh-Hans": {
@@ -1286,7 +1286,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This foreground location was published. Updates continue only at the approved interval and stop when offline or outside the foreground."
+            "value": "Your location was shared. It updates only while the app is open and stops when you go offline."
           }
         },
         "zh-Hans": {
@@ -1430,7 +1430,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only existing foreground location permission is used; denied or restricted permission isn't bypassed. First-time permission must be explicitly selected during confirmation. Sharing is currently stopped."
+            "value": "Only location access you’ve already allowed is used; if access is off, it stays off. To allow it for the first time, choose that when you confirm. Sharing is stopped."
           }
         },
         "zh-Hans": {
@@ -1446,7 +1446,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The system provides only reduced-accuracy location, which can't be represented as original sample precision. This exact sharing was stopped."
+            "value": "iOS is giving only an approximate location, so exact sharing was stopped."
           }
         },
         "zh-Hans": {
@@ -1740,7 +1740,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current state has not been read yet."
+            "value": "Not checked yet."
           }
         }
       }
@@ -1756,7 +1756,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading current state…"
+            "value": "Checking…"
           }
         }
       }
@@ -1772,7 +1772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Last-read snapshot, not live state."
+            "value": "As of the last check; may not be live."
           }
         }
       }
@@ -1788,7 +1788,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current state could not be verified. Any records below are from the last read; unverified received locations are hidden."
+            "value": "We couldn’t check the current status. Anything below is from the last check; unconfirmed locations are hidden."
           }
         }
       }
