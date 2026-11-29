@@ -77,26 +77,64 @@ struct UnifiedSearchResultsView: View {
     @State private var loading = false
     @State private var error: String?
     @State private var unavailable = false
+    @State private var loaded = false
 
     private var types: [String] { includePosts ? ["topic", "activity", "post"] : ["topic", "activity"] }
 
     var body: some View {
         List {
+            // k60-states #452: first load = redacted rows, zero results = the system search empty state,
+            // failure = the shared section failure with 重试 (MP search2/result states).
+            if loading && items.isEmpty && error == nil && !unavailable {
+                CYSkeleton(variant: .row, label: "searchMap.loading")
+                    .listRowBackground(Color.clear)
+            }
             ForEach(items) { item in
                 Button { open(item) } label: {
                     VStack(alignment: .leading, spacing: CYSpacing.xs) {
                         Text(verbatim: item.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                        Text(verbatim: (MapSearchPlayerService.typeLabels[item.type] ?? item.type) + " · " + item.detail)
+                        Text("searchMap.unified.row \(typeLabel(item.type)) \(detailText(item))")
                             .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     }
                 }
                 .accessibilityIdentifier("search.unified.\(item.id)")
             }
-            if hasMore { Button(PlayerCapabilityCopy.text("加载更多", "Load more", locale)) { Task { await load(page + 1) } }.disabled(loading) }
-            if let error { Text(verbatim: error).foregroundStyle(CYColor.textSecondary) }
+            if hasMore && error == nil {
+                CYLoadMoreRow("context.picker.more", isLoading: loading) { Task { await load(page + 1) } }
+                    .accessibilityIdentifier("search.unified.more")
+            }
+            if let error {
+                CYSectionFailure {
+                    Text(verbatim: error)
+                } actions: {
+                    Button("action.retry") { Task { await load(max(page, 0) + 1) } }
+                        .accessibilityIdentifier("search.unified.retry")
+                }
+                .accessibilityIdentifier("search.unified.failed")
+            }
             if unavailable { Text(verbatim: PlayerCapabilityCopy.text("内容搜索暂未开放，可稍后重试", "Content search isn't open yet. Try again later.", locale)).foregroundStyle(CYColor.textSecondary) }
         }
-        .task(id: keyword + "|" + cityCode) { items = []; page = 0; await load(1) }
+        .overlay {
+            if loaded && items.isEmpty && error == nil && !unavailable {
+                ContentUnavailableView.search(text: keyword)
+                    .accessibilityIdentifier("search.unified.empty")
+            }
+        }
+        .task(id: keyword + "|" + cityCode) { items = []; page = 0; loaded = false; await load(1) }
+    }
+
+    private func typeLabel(_ type: String) -> String {
+        switch type {
+        case "topic": return appLocalized("searchMap.unified.type.topic", locale: locale)
+        case "activity": return appLocalized("searchMap.unified.type.activity", locale: locale)
+        case "post": return appLocalized("searchMap.unified.type.post", locale: locale)
+        default: return type
+        }
+    }
+
+    private func detailText(_ item: MapSearchPlayerService.SearchItem) -> String {
+        guard let key = item.fallbackKey else { return item.detail }
+        return appLocalized(String.LocalizationValue(key), locale: locale)
     }
 
     private func load(_ next: Int) async {
@@ -114,6 +152,7 @@ struct UnifiedSearchResultsView: View {
         } catch {
             self.error = PlayerCapabilityCopy.text("内容搜索未完成，重试本页", "Search didn't finish. Try this page again.", locale)
         }
+        loaded = true
         loading = false
     }
 }

@@ -614,5 +614,17 @@
   "searchMap.filteredEmpty": {
     "en": "Nothing here matches your filters. Clear them to see everything in this area.",
     "zh-Hans": "当前筛选条件下没有结果，清除筛选后可查看这一带的全部内容。"
+  },
+  "searchMap.unified.type.topic": {
+    "en": "Topic",
+    "zh-Hans": "主题"
+  },
+  "searchMap.unified.type.activity": {
+    "en": "Activity",
+    "zh-Hans": "活动"
+  },
+  "searchMap.unified.type.post": {
+    "en": "Post",
+    "zh-Hans": "帖文"
   }
 }
