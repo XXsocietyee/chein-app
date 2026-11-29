@@ -2750,3 +2750,26 @@ No test or manifest pins these pairs (grep of `Tests/`, `tools/`, `docs/`). zh c
   加载更多 Load more, 登录 Sign in, 分享 Share and 编辑 Edit are each one word. Small leftovers to look at next: 查看全部
   "View all" ×1 vs "See All" ×1 (system: "See All"), 返回 "Go back" ×3 / "Return" ×1 vs "Back" ×31, 提交 "Send" ×1.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); switch colour (owner).
+
+## Continue run 73 (2026-11-29, merged combined-r7, no conflicts)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 72 leftovers from the action-word scan.
+
+### Back word: 返回 reads "Back" everywhere (5 files + 2 manifests)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `compliance.back` (`AccountCompliance.xcstrings` + `Localizable.xcstrings`; `AccountComplianceViews.swift:628`) · C | Go back | Back |
+| `userinfo.missing.back` (`MPReviewedPageScreen.swift:1448`; + `docs/port/strings/mp-settings-r3.json`) · C | Go back | Back |
+| `cloud21.mapPublic.return` (`MapPublicLayerCallerView.swift:95,98` verbatim fallback; + `docs/release/ui-strings-cloud-21.json`) · C | Return | Back |
+
+No test pins these words (grep of `Tests/`, `tools/`). zh copy and actions are unchanged. Non-merchant 返回 is now Back 35/35.
+
+### Checked, left as is
+- 查看全部: the only "View all" is `merchantInsight.pool.all` (merchant, out of scope); the player key reads "See All".
+- 提交 "Send" ×1 is `mp.feedback.submit` (feedback form). "Send" is the system word for sending feedback; kept.
+
+### Not done (next run)
+- Re-scan for the next cross-screen word / style difference (e.g. 确定 OK/Confirm, 关闭 Close/Done, 删除 Delete/Remove).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

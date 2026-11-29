@@ -14755,7 +14755,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Return"
+            "value": "Back"
           }
         },
         "zh-Hans": {
@@ -37091,7 +37091,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back"
+            "value": "Back"
           }
         },
         "zh-Hans": {
@@ -345809,7 +345809,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Go back"
+            "value": "Back"
           }
         },
         "zh-Hans": {
