@@ -1031,3 +1031,12 @@ Re-scan for edges without a row:
 - MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
 - MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
 No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+
+## Run 11-29 ~22:xx UTC (hourly, A lane) — merged combined-r7 a0ed12c5c (clean)
+Fetched; branch at `origin/mp/r3-nav` dfa7562c1, merged `origin/ui/combined-r7` a0ed12c5c (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (21:5x): half done, nothing in progress. No new `→ nav` rows.
+Re-scan, MP result-passing edges (`navigateTo` `events:` / `getOpenerEventChannel`, non-merchant), continuing the row (30) back-navigation sweep:
+- `pages/activity/baoming` 添加参与人 → `pages/addressinfo?mode=participant` `addressAdded` (reload list, select the new row, hide popup): already `RegistrationSheetView` add-participant sheet `onCreated` → `flow.selectCreatedParticipant`, `onSaved` → `loadParticipants`. No change.
+- `pages/activity/baoming` 选择参与人 → `pages/address?mode=participant` `addressSelected`: in-sheet participant picker on native (no push), selection applies directly. No change.
+- `pages/topic/index` self-play checkout 去补全 → `pages/address?mode=participant` `addressSelected` (stores the selected id): native follows the MP 1122 in-sheet path (`TopicDetailView` 还差姓名和手机号 → 去填写 contact sheet, no page switch, order resumes). No change.
+- `pages/crop`, `pages/publish/*`, `pages/play/index`, `pages/club/customers|customer-detail|join-requests`: in-page tool returns of mp-publish / mp-journey / mp-club (customers = merchant); not navigation edges.
+Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
