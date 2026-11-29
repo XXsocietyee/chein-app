@@ -1147,6 +1147,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS.
 - No Swift build here; integrator compiles.
 
+## Round 3 continue (109) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (6e16fd862) + merged `ui/combined-r7` (47f86a147; mp-publish / mp-states receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 17 (f11786d0d, #551 done in continue 108). B lane head 8bb6468b6 (B half done).
+- Re-scan: every MP page and component under `pages/roam` + `subpackageRoam` has a row (A or B). Roam views have no missing catalog keys, no en/zh-Hans gaps in roam/nearby/team keys, no English-only or Chinese-only literals on player screens (`CityNodeRedeemView` is merchant 核销; `RoamReceivedStampSectionView` has no caller). Open A-half rows unchanged and all need a compiled pass (P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; P1-22 owner value). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

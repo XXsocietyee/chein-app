@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct SocialIssueView: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let error: Error
     var retry: (() -> Void)? = nil
     /// mp-states r3: the page's MP failure title (guides: 玩法文档加载失败); sign-in and blocks keep their own words.
@@ -24,6 +26,12 @@ struct SocialIssueView: View {
         copy.failureTitle = title
         return copy
     }
+    private var needsSignIn: Bool {
+        switch error {
+        case APIError.unauthorized, SocialActionBlock.signIn: return true
+        default: return false
+        }
+    }
     private var rejectedText: String? {
         if case SocialAccountFailure.rejected(_, let text) = error { return text }
         return nil
@@ -38,7 +46,12 @@ struct SocialIssueView: View {
         } description: {
             if let rejectedText { Text(verbatim: rejectedText) }
         } actions: { CYStateActions {
-            if let retry {
+            // k60-states F28: signed out / expired shows one 登录 (root sheet, else the 我的 tab), not a retry that can't load.
+            if needsSignIn, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier(identifierPrefix + "signIn")
+            } else if let retry {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(identifierPrefix + "retry")

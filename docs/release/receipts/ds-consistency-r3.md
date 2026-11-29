@@ -3608,3 +3608,49 @@ MP sections / copy / order unchanged. Gates: `generate_project`, `check_scaffold
   (processing = P10?), `RoamExplorationExportView:344`, `RoamPosterScanView:31` (phase words, likely P10), `ProfileEditView:791`, `ClubPayoutReceiverView:483`,
   `BundleRenewalIntentView:59`; (second push) reviewed-and-left run 98 files IMVoice, ChannelManagementPermissions, ParticipantForm, CloseW5d (merchant), CommunityTrust ×2 (merchant) now have allow entries with reasons → **page spinner 8**.
 - 10 manual paging, carried. Carried → lane rows from run 98 unchanged.
+
+### Run 100 (2026-11-29): page spinners 8 → 0 (3 skeletons, 5 reviewed P10 statuses allowed)
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Took run 99 Not done row 1 (3 App files + baseline):
+
+| File | Level | Was | Now |
+|---|---|---|---|
+| `App/MPReviewedPageScreen.swift:1383` (`ClubWorkbenchEntry`, club workbench resolver) | C | full-screen labelled spinner while the owned-club read resolves | `CYSkeleton(.row, "cy.state.loading")` top-aligned (P42); MP enter-failed / back states unchanged |
+| `App/MPReviewedPageScreen.swift:1427` (`ClubFirstOwnedEntry`, 报名名册 without clubId) | C | same | same skeleton; MP enroll/index.js 无俱乐部 / 失败 states unchanged |
+| `App/ClubPayoutReceiverView.swift:483` (club settlement ledger section) | C | `CYLoadingState()` in the section | `CYSkeleton(.row)` + clear row background (P42) |
+| `App/BundlePayResultView.swift:127` | A (payment) | flagged | allowed: payment processing status on the result page (P10) |
+| `App/BundleRenewalIntentView.swift:59` | C | flagged | allowed: reload half of the skeleton→reload pair (8 lines apart, outside the gate's 6-line window) |
+| `App/ProfileEditView.swift:791` | C | flagged | allowed: busy row under the loaded form (snapshot != nil) |
+| `App/RoamExplorationExportView.swift:344` | C | flagged | allowed: export preparing after Prepare tap |
+| `App/RoamPosterScanView.swift:31` | C | flagged | allowed: scan phase words as the status row |
+
+MP sections / copy / order unchanged.
+Baseline `--update`: **page spinner 0** (ratcheted). Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- ~~10 manual paging~~ → second push below.
+
+Second push (run 100): manual paging 10 → **3** (6 App files; MP `onReachBottom` paging, ADA 11-28 §3). Each "Load more" button → `CYLoadMoreRow(key, isLoading:)`
+(loads when it scrolls in, button kept for VoiceOver; identifiers and a11y labels kept). MP sections / copy / order unchanged.
+
+| File | Level | Change |
+|---|---|---|
+| `App/ActivityBrowserView.swift:60` | B | load-more and retry split: failed → `Button("action.retry")` (no auto-retry loop), else `CYLoadMoreRow("activity.loadMore")`; id `activity.list.loadMore` kept |
+| `App/ProjectStoryTemplateView.swift:69` | C | `CYLoadMoreRow("projectStoryTemplate.more", isLoading: controller.busy)` |
+| `App/RoamPassportToolsViews.swift:300` | C | `CYLoadMoreRow("roam.tools.loadMore")` (shown only when not loading / no error) |
+| `App/SquareGovernanceViews.swift:122/141` | C | notifications + enforcements → `CYLoadMoreRow(…, isLoading: loading)` |
+| `App/TemplateAuthoringMineView.swift:282` | C | `CYLoadMoreRow("templateOwnShelf.read.loadMore", isLoading: busy)`; moreFailed path keeps its retry |
+| `App/TopicBrowserView.swift:72` | B | `CYLoadMoreRow("topic.loadMore", isLoading: loading)` (hidden while `issue != nil`) |
+
+Baseline `--update`: manual paging 3. Gates: `generate_project`, `check_scaffold` PASS, `check_a11y_lint` (0 new), `check_design_consistency` PASS;
+`contract_ratchet --check` 46 / 46, **new 0**; `test_template_own_shelf_read_state`, `test_activity_design_structure` OK.
+
+### Not done (next run)
+- 3 manual paging left: `MessagingHistoryView:334` (Label "messaging.earlier" — chat history loads upward; check whether an onAppear at the top fits),
+  `RoamCreatedStampView:139`, `RoamExperienceHubView:253` (`CYPillButton` secondary load-more; the hub one doubles as "read tiles" first read).
+  Reviewed this run, not changed (screen semantics belong to the area lanes): → mp-roam `RoamCreatedStampView:139` (`.more` case: hint + pill; auto-load on
+  appear fits the MP `onReachBottom`, keep the hint as footer) and `RoamExperienceHubView:253` (first read "read tiles" is gated on identity, so only the
+  `pager.loaded` half can become `CYLoadMoreRow`); → mp-nav `MessagingHistoryView:334` (earlier messages: MP loads on scroll to top; an `.onAppear`
+  on a short thread would chain-load, needs a "user scrolled" guard).
+- Carried → lane rows from run 98 unchanged. Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+- Carried → lane rows from run 98 unchanged (mp-club channel 频道加载失败, mp-publish load-failed keys, creator lane Title Case, mp-journey / mp-roam / mp-club keys).
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
