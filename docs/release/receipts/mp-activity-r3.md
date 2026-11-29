@@ -837,6 +837,17 @@ Fetched; checked out `origin/mp/r3-activity` (81638810a) and merged `origin/ui/c
 |---|---|---|---|
 | `pages/activity/baoming` 费用明细 + confirm dialog, Release money state (switch closed) | `App/RegistrationSheetView.swift` `RegistrationAmountRow`, `gatedPayAmount` | sections unchanged ✓ | With online payment closed (Release default), every paid amount row (会员优惠, 优惠券, 积分抵扣, promotion lines, **合计**) and the confirm dialog's amount printed a bare "—", while the 订单金额 row above showed ¥12.50 (11-14 Cursor rule "hide paid amounts while the switch is closed"). Now the quoted amounts always show; the sheet's existing block reason (`registration.sheet.block.paymentRequired`) says why paying is unavailable. An unknown amount reads 价格待定 / "Price to be confirmed" (secondary), never "—". The no-longer-used `paymentsOpen` / `hidesFixtureNotice` copies in the row are removed. Level C (sheet) / A (pay moment unchanged); unbuilt here |
 
+<<<<<<< HEAD
+=======
+
+### Session (11-29 run after 6a918f667)
+Fetched; checked out `origin/mp/r3-activity` (6a918f667) and merged `origin/ui/combined-r7` (clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 / 15:00 notes are for k60 Core tests). `k60-states-r3.md` on `origin/mp/r3-k60-states` (f11786d0d) has a new hand-off **#567 → activity**, in neither receipt; A takes it.
+
+| MP page | Native view | MP sections | Change |
+|---|---|---|---|
+| k60-states #567: `pages/coop/withdraw` signed out (提现方式已调整) | `App/CoopWithdrawShellViews.swift` `CoopWithdrawNoticeView` | title → notice → action ✓ (unchanged) | Signed out showed only the 请先登录 text (`cooperation.login`) with no way to sign in (dead end). Now the shared F21 `CYSignInRequiredState(identifier: "cooperation.withdraw.login", title: Text("cooperation.login"))`: same words and identifier, plus one 登录 / Sign in action to the root sign-in. Level C; unbuilt here |
+
+>>>>>>> origin/ui/combined-r7
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.

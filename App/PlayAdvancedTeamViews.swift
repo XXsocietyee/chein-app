@@ -134,8 +134,15 @@ import SwiftUI
                             }
                         }
                         .monospacedDigit()
-                        Text(verbatim: row["displayName"].text ?? "")
-                            .fixedSize(horizontal: false, vertical: true)
+                        // mp-journey r3 (MP advanced-game index.wxml:53 `displayName || '玩家'`): a nameless row reads Player, not a blank name.
+                        Group {
+                            if let name = row["displayName"].text, !name.trimmingCharacters(in: .whitespaces).isEmpty {
+                                Text(verbatim: name)
+                            } else {
+                                Text("playx.player.unnamed")
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
                         Spacer()
                         Group {
                             if let rawValue {

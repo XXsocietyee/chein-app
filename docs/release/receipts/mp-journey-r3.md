@@ -446,3 +446,14 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/play/index` 下一站 card (MP never shows a bare dash for a stop title; game cards fall back to words, `index.js:247`) | `App/PlayHUD.swift` `PlayHUDReading.nextStop` / `PlayHUDNextStopCard` | a stop with no name showed "Next stop / —" as the card title and VoiceOver read "Next stop —" → falls back to the existing `playRoute.unnamedStop` (未命名地点 / Unnamed stop) in the UI language; default parameter keeps other callers unchanged | done |
 - Checked, no change: `PlayGapMiscSurfaces` (raw order / SMS lines) is behind `#if DEBUG`; `CityCurrentSnapshotView` (raw point ids, lat/long) and `CityActionBudgetView` ("Remaining —" beside its skeleton) are unreachable in Release (composition `cityCurrentSnapshotSelection` / `cityActionBudgetRuntimeGrants` default to nil and are never set).
 - 11-29 ~18:3x (unnamed next stop): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 47) · no new strings (existing `playRoute.unnamedStop`). **A half done**, run stopped.
+<<<<<<< HEAD
+=======
+
+**A lane, 11-29 ~19:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`0d9b46e99`, no conflicts); `origin/mp/r3-journey-b` (`c2baca1ef`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 17 (`f11786d0d`) hands nothing to journey (F24 `PlayIssueView` signed-out 登录 is the shared fix, applied by k60-states). Re-scan of player names and raw values in the play files:
+| MP page | Native view | Change | Status |
+|---|---|---|---|
+| `pages/play/components/advanced-game` 排行榜 (`index.wxml:53` `{{item.displayName \|\| '玩家'}}`) — level A (game) | `App/PlayAdvancedTeamViews.swift` `PlayAdvancedLeaderboardView` row | a row with no or blank `displayName` showed an empty name between rank and value (VoiceOver read only the numbers) → falls back to the existing `playx.player.unnamed` (玩家 / Player), as the MP does | done |
+- Checked, no change: `PlaySystemConfirm`'s 取消 / 确认 defaults are never used (all five callers pass localized titles); `PlayRuntimePhaseText` / `PlayTaskOutcomeSection` raw values go through catalog keys.
+- 11-29 ~19:xx (advanced leaderboard name): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 47) · no new strings (existing `playx.player.unnamed`). **A half done**, run stopped.
+- Coordinator note: this run's `git rebase` onto `origin/mp/r3-journey` replayed the 20 merged `ui/combined-r7` commits linearly (no merge commit) before `849d73158`. The tree equals `ui/combined-r7` plus the journey change; merging back is clean (identical patches). Next runs merge, never rebase over a merge commit.
+>>>>>>> origin/ui/combined-r7
