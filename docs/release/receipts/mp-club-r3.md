@@ -607,6 +607,8 @@ Merged `origin/ui/combined-r7`. The sweep shows pass 61 holding (one row per clu
 | MP page | Native view | MP sections | Fix |
 |---|---|---|---|
 | `pages/talent/list` `cy-club-card` (logo, name, 人数 · 风格 · 城市, tag line wxml:85, 申请加入 / 加入) on 查找俱乐部 (level B) | `App/ClubDirectoryView.swift` `ClubDirectoryCard` (`.discover`) | All present, MP order | **Fixed (P1).** Discover rows are now logo + full-width text column (name, meta, tag line), with the Join / Apply / pending action on its own line under the text, aligned with the club name (inset 48 pt thumbnail + `CYSpacing.md`; flush leading at AX sizes). The trailing fixed-width pill and its `Spacer` are gone, so the meta and tags wrap only at the row edge. "Yours" rows keep the trailing chevron. Same ids (`<row>.join`), no new keys. Check on the next sweep: `d4-directory` en + zh-Hans |
+| `pages/talent/list` club cards on the 俱乐部 tab (附近俱乐部 with 加入 / 申请加入, 我的俱乐部 with 已加入 / 待审核; level B) | `App/ClubHomeView.swift` `clubRows` / `clubRowLabel` | All present, MP order | **Fixed (same pattern).** The tab rows had the same trailing pill beside a `Label` (place, member count and tag line squeezed, Label icon column). Now one row pattern with Find clubs: plain `HStack` thumbnail + full-width text column, the action (Join / Apply / spinner / Pending / Joined) on its own line under the text at the name's inset (flush at AX sizes). Same ids, no new keys. No sweep fixture covers the tab rows yet |
+
 
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
