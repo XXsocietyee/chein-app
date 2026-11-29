@@ -5,13 +5,15 @@ import SwiftUI
 enum ClubOpsGovernanceCopy {
     static func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "ClubOpsGovernance") }
     static func source(_ source: ClubOpsBanSource) -> Text { text(source == .platform ? "clubOpsGov.source.platform" : "clubOpsGov.source.club") }
-    static func time(_ value: String?) -> Text {
-        if let value { return Text(verbatim: value) }
+    /// mp-club r3 pass 111: server wall time (`2026-10-01 09:00`) reads in the reader's locale
+    /// (en "Oct 1, 2026 at 9:00 AM"); Chinese keeps the MP digits.
+    static func time(_ value: String?, locale: Locale) -> Text {
+        if let value { return Text(verbatim: LocaleDisplay.civil(value, locale: locale)) }
         return text("clubOpsGov.timeUnknown")
     }
-    static func expiry(_ expiry: ClubOpsBanExpiry) -> Text {
+    static func expiry(_ expiry: ClubOpsBanExpiry, locale: Locale) -> Text {
         switch expiry {
-        case .until(let value): return Text("clubOpsGov.until \(value)", tableName: "ClubOpsGovernance")
+        case .until(let value): return Text("clubOpsGov.until \(LocaleDisplay.civil(value, locale: locale))", tableName: "ClubOpsGovernance")
         case .platformPermanent: return text("clubOpsGov.platformPermanent")
         case .unknown: return text("clubOpsGov.timeUnknown")
         }
@@ -22,10 +24,10 @@ enum ClubOpsGovernanceCopy {
     }
     static let separator = Text(verbatim: " · ")
     /// `{来源} · {时间} · {至…|平台永久封禁}[ · 仅平台可解封]`, one description line as in the mini-program row.
-    static func banLine(source: ClubOpsBanSource, bannedAt: String?, expiry: ClubOpsBanExpiry, platformOnly: Bool = false) -> Text {
+    static func banLine(source: ClubOpsBanSource, bannedAt: String?, expiry: ClubOpsBanExpiry, platformOnly: Bool = false, locale: Locale) -> Text {
         var line: Text = self.source(source)
-        line = line + separator + time(bannedAt)
-        line = line + separator + self.expiry(expiry)
+        line = line + separator + time(bannedAt, locale: locale)
+        line = line + separator + self.expiry(expiry, locale: locale)
         if platformOnly { line = line + separator + text("clubOpsGov.platformOnly") }
         return line
     }
@@ -53,6 +55,7 @@ private struct ClubOpsTag: View {
 }
 
 struct ClubOpsBanSection: View {
+    @Environment(\.locale) private var locale
     let list: ClubOpsBanList
     var scope: ClubGovernanceScope? = nil
     var capability: ClubOpsGovernanceCapability? = nil
@@ -84,7 +87,7 @@ struct ClubOpsBanSection: View {
                         Spacer()
                         ClubOpsStatusText(label: ClubOpsGovernanceCopy.text("clubOpsGov.banStatus." + row.status.rawValue), tone: row.status == .active ? .danger : .neutral)
                     }
-                    ClubOpsGovernanceCopy.banLine(source: row.source, bannedAt: row.bannedAt, expiry: row.expiry, platformOnly: row.platformOnly)
+                    ClubOpsGovernanceCopy.banLine(source: row.source, bannedAt: row.bannedAt, expiry: row.expiry, platformOnly: row.platformOnly, locale: locale)
                         .font(.footnote).foregroundStyle(.secondary)
                     if let note = row.unbanReason {
                         Text("clubOpsGov.unbanNote \(note)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
@@ -176,6 +179,7 @@ struct ClubOpsGovernanceMembersSection: View {
 }
 
 struct ClubOpsCaseSection: View {
+    @Environment(\.locale) private var locale
     let list: ClubOpsCaseList
     let report: AnyView?
     let appeal: AnyView?
@@ -211,7 +215,7 @@ struct ClubOpsCaseSection: View {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
                     ClubOpsGovernanceCopy.text("clubOpsGov.appeal.current").font(.headline)
-                    ClubOpsGovernanceCopy.banLine(source: ban.source, bannedAt: ban.bannedAt, expiry: ban.expiry).font(.footnote).foregroundStyle(.secondary)
+                    ClubOpsGovernanceCopy.banLine(source: ban.source, bannedAt: ban.bannedAt, expiry: ban.expiry, locale: locale).font(.footnote).foregroundStyle(.secondary)
                     if let reason = ban.reason {
                         Text("clubOpsGov.banReason \(reason)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
                     }
@@ -234,7 +238,7 @@ struct ClubOpsCaseSection: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Self.type(row.kind).font(.headline)
                         if let reason = row.reason { Text(verbatim: reason).font(.subheadline) }
-                        Text("clubOpsGov.submittedAt \(ClubOpsGovernanceCopy.time(row.submittedAt))", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
+                        Text("clubOpsGov.submittedAt \(ClubOpsGovernanceCopy.time(row.submittedAt, locale: locale))", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
                         if let decision = row.decisionReason {
                             Text("clubOpsGov.decision \(decision)", tableName: "ClubOpsGovernance").font(.footnote).foregroundStyle(.secondary)
                         }
@@ -274,6 +278,7 @@ struct ClubOpsCaseSection: View {
 }
 
 struct ClubOpsRoleSection: View {
+    @Environment(\.locale) private var locale
     let roles: ClubGovernanceSnapshot
     let context: ClubGovernanceReadContext
     let access: any ClubGovernanceAccess
@@ -289,10 +294,16 @@ struct ClubOpsRoleSection: View {
         .task(id: context) { await names.load(context: context, access: access) }
     }
     /// `{角色说明}[ · 至 MM-DD]`; the summary keys are the existing role-picker copy.
-    static func summary(_ row: ClubOpsRoleAssignmentRow) -> Text {
+    static func summary(_ row: ClubOpsRoleAssignmentRow, locale: Locale) -> Text {
         let summary = Text(LocalizedStringKey(row.summaryKey))
         guard let day = row.expiresMonthDay else { return summary }
-        return summary + Text("clubOpsGov.roles.until \(day)", tableName: "ClubOpsGovernance")
+        return summary + Text("clubOpsGov.roles.until \(Self.monthDayText(day, locale: locale))", tableName: "ClubOpsGovernance")
+    }
+    /// mp-club r3 pass 111: the MP `MM-DD` expiry stays as sent in Chinese; English reads "Oct 31".
+    static func monthDayText(_ day: String, locale: Locale) -> String {
+        let parts = day.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 2, let text = LocaleDisplay.monthDay(month: parts[0], day: parts[1], locale: locale) else { return day }
+        return LocaleDisplay.isChinese(locale) ? day : text
     }
     /// mp-club r3 (MP roles wxml:19, js:364): with no member to delegate to and nothing delegated, the page is 暂无成员.
     @ViewBuilder private func content(_ roster: ClubOpsRoleRoster) -> some View {
@@ -326,7 +337,7 @@ struct ClubOpsRoleSection: View {
                         Spacer()
                         ClubOpsTag(label: row.roleName.map { Text(verbatim: $0) } ?? ClubOpsGovernanceCopy.text("clubOpsGov.roles.roleFallback"))
                     }
-                    Self.summary(row).font(.footnote).foregroundStyle(.secondary)
+                    Self.summary(row, locale: locale).font(.footnote).foregroundStyle(.secondary)
                     revoke(row).accessibilityLabel(Text("club.gov.a11y.revoke \(row.memberName ?? "#\(row.targetMemberID)")"))
                 }.accessibilityIdentifier("clubOpsGov.roles.assignment.\(row.id)")
             }
