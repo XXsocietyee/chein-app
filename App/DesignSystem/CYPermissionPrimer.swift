@@ -221,11 +221,15 @@ struct CYPermissionPrimer: View {
                     .accessibilityLabel(Text(verbatim: content.primaryTitle))
                     .accessibilityValue(Text(verbatim: content.title))
                     .accessibilityHint(Text(verbatim: content.body))
-                CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
-                    .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
-                    .accessibilityLabel(Text(verbatim: content.secondaryTitle))
-                    .accessibilityValue(Text(verbatim: content.title))
-                    .accessibilityHint(Text(verbatim: content.body))
+                // 5.1.1(iv): before the system prompt the only action is Continue (no "Not now" that skips the OS
+                // request); the person declines in the system alert. The denied card keeps Not now beside Open Settings.
+                if step == .denied {
+                    CYPillButton(verbatim: content.secondaryTitle, style: .tertiary, fullWidth: true, action: onSecondary)
+                        .accessibilityIdentifier("cy.permission.\(identifierKind).secondary")
+                        .accessibilityLabel(Text(verbatim: content.secondaryTitle))
+                        .accessibilityValue(Text(verbatim: content.title))
+                        .accessibilityHint(Text(verbatim: content.body))
+                }
             }
             .padding(.top, CYSpacing.sm)
         }
@@ -237,7 +241,7 @@ struct CYPermissionPrimer: View {
     }
 }
 
-/// Full-screen primer. Dark player ground, one card, Continue or Not now.
+/// Full-screen primer. Dark player ground, one card, Continue (then the system prompt).
 struct CYPermissionPrimerScreen: View {
     let kind: CYPermissionPromptKind
     var onPrimary: () -> Void
