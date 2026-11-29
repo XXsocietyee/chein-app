@@ -247,13 +247,29 @@ struct TeamInviteQRSection: View {
     var loadsOnAppear = false
     @State private var view: TeamInviteQRView?
     @State private var loading = false
+    @State private var imageAttempt = 0
 
     var body: some View {
         if service != nil {
             VStack(alignment: .leading, spacing: 8) {
                 switch view {
                 case .ready(let qr, let code)?:
-                    AsyncImage(url: qr) { $0.resizable().scaledToFit() } placeholder: { ProgressView() }
+                    // mp-states r3: the code image resolves; a failed image is the MP inline 加载失败 · 重试, never an endless spinner.
+                    AsyncImage(url: qr) { phase in
+                        if let image = phase.image {
+                            image.resizable().scaledToFit()
+                        } else if phase.error != nil {
+                            CYSectionFailure {
+                                Text("playerGap.teamQR.failed")
+                            } actions: {
+                                Button("action.retry") { imageAttempt += 1 }
+                                    .accessibilityIdentifier("gap.teamQR.imageRetry")
+                            }
+                        } else {
+                            ProgressView { Text("cy.state.loading") }
+                        }
+                    }
+                        .id(imageAttempt)
                         .frame(maxWidth: 180, maxHeight: 180)
                         .accessibilityLabel(Text("playerGap.teamQR.image"))
                     // r8 C-D11-r7 (MP team/detail 邀请卡 保存图片): in-page notice, then add to Photos.
@@ -262,8 +278,14 @@ struct TeamInviteQRSection: View {
                 case .code(let code)?:
                     codeLine(code)
                 case .error(let message)?:
-                    if let message, !message.isEmpty { Text(verbatim: message).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                    else { Text("playerGap.teamQR.failed").cyText(.meta).foregroundStyle(CYColor.textSecondary) }
+                    // mp-states r3: reason and retry in one row (MP cy-inline-error), not a grey line above a separate button.
+                    CYSectionFailure {
+                        if let message, !message.isEmpty { Text(verbatim: message) } else { Text("playerGap.teamQR.failed") }
+                    } actions: {
+                        Button("action.retry") { load() }
+                            .disabled(loading)
+                            .accessibilityIdentifier("gap.teamQR.retry")
+                    }
                 case nil:
                     EmptyView()
                 }
@@ -272,7 +294,7 @@ struct TeamInviteQRSection: View {
                     CYSkeleton(variant: .card, label: "cy.state.loading")
                         .accessibilityIdentifier("gap.teamQR.loading")
                 }
-                if !loadsOnAppear || view == nil || failed {
+                if !failed, !loadsOnAppear || view == nil {
                     Button("playerGap.teamQR.load") { load() }
                     .disabled(loading)
                     .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: true))

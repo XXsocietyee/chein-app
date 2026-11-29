@@ -116,7 +116,6 @@ extension EnvironmentValues {
                     NavigationStack {
                         Form {
                             Text("projectNodeCreate.returnScope", tableName: "ProjectNodeTemplateCreation")
-                            Text(verbatim: "#" + String(returned.memberTemplateID.rawValue))
                             if let review = selector.review, review.source.row.id == returned.memberTemplateID {
                                 Text(verbatim: review.source.row.title)
                                 Button(action: { _ = controller.apply(review, original: original) },
