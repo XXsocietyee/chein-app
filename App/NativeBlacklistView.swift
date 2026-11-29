@@ -17,7 +17,10 @@ import SwiftUI
     private var flow: NativeBlacklistFlow { model.flow }
     var body: some View {
         List {
-            if flow.busy {
+            if flow.busy && flow.items.isEmpty {
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .accessibilityIdentifier("blacklist.loading").listRowBackground(Color.clear)
+            } else if flow.busy {
                 ProgressView { Text("cy.state.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("blacklist.loading").listRowBackground(Color.clear)
