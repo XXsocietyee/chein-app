@@ -998,3 +998,17 @@ Merged `origin/ui/combined-r7` (fast-forward, nothing to merge). Brief: no new m
 A half: the k60 rows are done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated by `MPCommerceGate.purchasesEnabled = false`). Half done for this run.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+## Continue 69 (11-29, half-hourly run): merge + sweep 8b103a0d8 money check
+
+Merged `origin/ui/combined-r7`. One conflict: `App/TicketWalletView.swift` page loader (ds-consistency run 67 added `.listRowBackground(Color.clear)` to the old `ProgressView`; ours is the k60 #19 `CYSkeleton`). Kept the skeleton and added the clear row background. Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), and no [mp-mine] Contract cleanup row. k60 #27–#30 stay with the B half (continue 68 split).
+
+| MP page | Native file | MP sections | Level | Result |
+|---|---|---|---|---|
+| `subpackageMember` order-center-entry (`t5-order-center`, `en-t5-order-center.jpg`) 金额 `money.amount(...)` | `App/MemberHomeHeader.swift` `MemberBalanceDisplay` (also used by `OrderCenterEntryView`, `AccountView` 账户余额) | ✓ (order unchanged: title → status → 金额 → 订单号 → 创建时间 → 联系客服) | C | **Fixed.** en showed `CN¥168.00` while the balance ledger on the same sheet shows `¥128.50`. `MemberBalanceDisplay` now formats through the shared `LocaleDisplay.money` (narrow `¥` in every locale, two decimals); zh output is unchanged (`¥560.00`, pinned in `DesignR1MerchantKitTests`). |
+| `subpackageMember` withdrawal records (MP L09-023 `moneyText`, `−¥`) | `App/WithdrawalHistoryView.swift` `WithdrawalAmountDisplay` | ✓ | C | **Fixed.** Same `CN¥` formatter in en, with an ASCII hyphen; now `LocaleDisplay.money(_, negative:)` (`−¥12.00`, U+2212 like the ledger; zero stays `¥0.00`). |
+| checked, no change: zh 创建时间 `2026-11-14 10:00` | `OrderCenterEntryView` via `LocaleDisplay.civil` | — | — | The shared zh civil shape (MP never shows seconds), the same as the balance ledger rows; en is locale-formatted. |
+
+A half: still only the two blocked rows (`CharacterCardReadbackView` byte pin; `pass-unlock` rest, `MPCommerceGate.purchasesEnabled = false`).
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS (after the money fix), contract ratchet 46 failing / baseline 46 / **new 0** (on the merge; the two money edits touch no contract pin). **Half done.**
