@@ -4,6 +4,7 @@ import SwiftUI
 ///
 /// - 加入队伍: the same `GET /api/orient/team/lobby` read as `OrientLobbyTeamsView`; full teams stay hidden (MP B3)
 ///   and a row opens the same team on the nearby map, where 申请加入 uses the existing apply request.
+///   Teams the player already joined (`/api/team/my`, MP `_joinedIds`) read 已加入 and open the team page (进入队伍).
 /// - 我的队伍: the existing `TeamCoordinator` reads (`/api/team/my`, `/api/team/info`). Writes (移出, 公开招募)
 ///   go through the existing review sheet and command lease. Nothing here sends a new request.
 @MainActor struct CityOrientationTeamLobbyView: View {
@@ -18,6 +19,8 @@ import SwiftUI
     @State private var role: Role = .join
     @State private var phase: Phase = .loading
     @State private var query = ""
+    /// MP my-teams `_joinedIds()`: teams from `/api/team/my`; empty when that read is unavailable (rows stay 申请加入).
+    @State private var joinedTeamIDs: Set<Int> = []
     enum Role: Hashable { case join, mine }
     private enum Phase { case loading, signedOut, failed, loaded([OrientSessionTeam]) }
 
@@ -86,10 +89,17 @@ import SwiftUI
                 } else {
                     Section {
                         ForEach(open, id: \.teamID) { team in
-                            NavigationLink {
-                                SessionRoamNearbyTeamsView(focusTeamID: NearbyTeamID(team.teamID))
-                            } label: { row(team) }
-                            .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            if joinedTeamIDs.contains(team.teamID) {
+                                NavigationLink {
+                                    SessionTeamDetailView(lookup: .id(team.teamID))
+                                } label: { row(team, joined: true) }
+                                .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            } else {
+                                NavigationLink {
+                                    SessionRoamNearbyTeamsView(focusTeamID: NearbyTeamID(team.teamID))
+                                } label: { row(team, joined: false) }
+                                .accessibilityIdentifier("orientLobby.team.\(team.teamID)")
+                            }
                         }
                     } footer: {
                         Text("nativeR2.city.lobby.joinFooter")
@@ -112,14 +122,24 @@ import SwiftUI
         return open.filter { ($0.name ?? $0.title ?? "").localizedCaseInsensitiveContains(needle) }
     }
 
-    private func row(_ team: OrientSessionTeam) -> some View {
+    /// MP lobby row: badge 已加入 / 可申请, go 进入队伍 / 申请加入.
+    private func row(_ team: OrientSessionTeam, joined: Bool) -> some View {
         LabeledContent {
-            Text("orientLobby.apply").foregroundStyle(.tint)
+            if joined {
+                Text("nearby.enter").foregroundStyle(.tint)
+            } else {
+                Text("orientLobby.apply").foregroundStyle(.tint)
+            }
         } label: {
             if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
             HStack(spacing: 4) {
                 if let leader = team.leaderName, !leader.isEmpty { Text("orientLobby.leader \(leader)") } else { Text("orientLobby.leaderUnknown") }
                 Text(verbatim: "· " + membersText(team)).monospacedDigit().accessibilityLabel(CYFractionSpeech.label(membersText(team)))
+            }
+            if joined {
+                Label("nearby.status.joined", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .accessibilityIdentifier("orientLobby.joined.\(team.teamID)")
             }
         }
         .accessibilityElement(children: .combine)
@@ -137,10 +157,23 @@ import SwiftUI
         guard let token = session.token else { phase = .signedOut; return }
         if case .loaded = phase {} else { phase = .loading }
         let service = OrientSessionService(configuration: configuration, transport: session.runtimeHTTPTransport, contract: .currentC6)
-        do { phase = .loaded(try await service.lobby(ownerType: ownerType, ownerID: ownerID, token: token)) }
+        do {
+            let teams = try await service.lobby(ownerType: ownerType, ownerID: ownerID, token: token)
+            phase = .loaded(teams)
+            await loadJoinedTeamIDs()
+        }
         catch is CancellationError { return }
         catch APIError.unauthorized { phase = .signedOut }
         catch { phase = .failed }
+    }
+
+    /// MP `loadLobby` marks rows from `_joinedIds()` (`/api/team/my`). Read-only; a failed read keeps 申请加入.
+    private func loadJoinedTeamIDs() async {
+        let coordinator = session.makeTeamCoordinator()
+        await coordinator.loadTeams()
+        guard coordinator.hasCurrentTeamsRead else { return }
+        let live = coordinator.currentTeams.filter { $0.status != .disbanded && $0.status != .ended }
+        joinedTeamIDs = Set(live.map { $0.id })
     }
 }
 
