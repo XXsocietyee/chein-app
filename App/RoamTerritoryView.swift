@@ -13,6 +13,7 @@ import SwiftUI
         let center = session.roamReader.searchArea?.coordinate
         RoamTerritoryView(
             service: territoryService,
+            signedIn: session.isSignedIn,
             cityGameService: cityGameService,
             boardId: boardId,
             initialCoordinate: center,
@@ -60,6 +61,7 @@ import SwiftUI
     }
 
     let service: RoamTerritoryService?
+    var signedIn = true
     var cityGameService: CityGameHTTPService? = nil
     var boardId: String? = nil
     var initialCoordinate: RoamCoordinate? = nil
@@ -72,6 +74,9 @@ import SwiftUI
 
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @State private var selectedTab: Tab
 
     init(
@@ -113,6 +118,16 @@ import SwiftUI
         ChannelCopy.text(zh, en, locale: locale)
     }
 
+    /// k60 #311: the unavailable state is never a dead end. Signed out: 登录 (sheet over this page, or the 我的 tab);
+    /// signed in but outside an open region: 返回.
+    private var unavailableAction: (title: String, action: () -> Void) {
+        if !signedIn, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+            return (copy("登录", "Sign in"), signIn)
+        }
+        let close = dismiss
+        return (copy("返回", "Back"), { close() })
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.lg) {
@@ -126,7 +141,8 @@ import SwiftUI
                         kind: .empty,
                         title: Text(verbatim: copy("领地功能未开启", "Territory unavailable")),
                         detail: Text(verbatim: copy("请先登录并在已开放的城市区域中打开。", "Sign in inside an open CITY region to use merged territory.")),
-                        primaryVerbatim: nil
+                        primaryVerbatim: unavailableAction,
+                        primaryIdentifier: "roamTerritory.unavailable.action"
                     )
                     .accessibilityIdentifier("roamTerritory.unavailable")
                 } else {
