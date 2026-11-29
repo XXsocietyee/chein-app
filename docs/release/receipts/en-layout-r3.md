@@ -639,6 +639,14 @@ Merged `origin/ui/combined-r7` (clean except `docs/release/core-test-failures-11
 |---|---|---|---|---|
 | 184 | `pages/club/detail` 入会欢迎语 row (wxml 851-861, owner-only; MP order unchanged: row → editor → save) → `App/ClubWelcomeNoteEditor.swift` (level C) | Engineering voice across the editor and its history page: "Current read-back:", "Read back original request and refresh", "Newer requests recover through their original receipt; older requests have no original identity and stay UNKNOWN", "this endpoint isn't approved for writes yet. Read access does not authorize saving", "Original audit ID", "UNKNOWN · original identity kept…", "Confirm save" / "Confirm clear", "the server read-back is authoritative" | en → plain player voice: "Current message:", "Refresh", "We couldn’t confirm whether your change was saved, and it won’t be sent again automatically. Refresh to check.", "Edit the message to save it.", "Record ID", "Not confirmed · refresh to check", "Save" / "Clear message", "New members will see this message when they join. It’s checked before it’s saved."; history page "Welcome message changes" / "Your changes" / "No saved changes yet." (27 inline pairs + 3 catalog keys; no test pins these values); zh unchanged | Done |
 
+### Run 64 (2026-11-29, hourly)
+
+`origin/ui/combined-r7` unchanged since run 61 (452279df3, already merged). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; the 04:50 merge notes name no en-layout item. No `→ en-layout` rows in `k60-states-r3.md`. Not done rows unchanged (owner / coordinator decisions). Continued the jargon scan ("frozen", "original receipt", "read", "snapshot") on player screens; merchant / workshop / creator catalogs skipped.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 185 | City tab › Free quiz (CITY board entry; MP order unchanged: hero → status → task cards → rules disclosure → pending / receipt → reload) → `App/CityNeutralTaskView.swift`, entry `App/CityPlayerView.swift:152` | Engineering voice on a player page: "Frozen tasks and actual team state were read.", "This frozen release has no supported free remote neutral tasks", "Read original receipt", "Submit one team attempt", "Cost 0, point reward 0, action consumption 0", "Frozen eligibility and configuration", "This entry has no independent deployment approval", "Free neutral quiz" | en → plain player voice: "Quizzes and your team are up to date.", "No quizzes in this round yet…", "Check status", "Submit team answer", "Free: no cost, no points, no actions used…", "Rules for this round", "Quizzes aren’t available right now.", "Free quiz" (`Resources/CityNeutralTask.xcstrings`, 40 keys; zh unchanged; no fragment, no pins; "CITY" kept, see For other lanes) | Done |
+
 ## Not done
 
 | Item | Why |
