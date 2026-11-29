@@ -67,7 +67,7 @@ import SwiftUI
             } footer: {
                 // The limit hint and the count sit in the section footer, like Settings text fields.
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(locale.pick("新成员首次加入后会看到这段话。仅主理人可以修改；可清空，最多 200 个 Unicode 码点。", "New members see this message when they join. Only the club owner can edit or clear it. Up to 200 characters."))
+                    Text(locale.pick("新成员首次加入后会看到这段话。仅主理人可以修改；可清空，最多 200 字。", "New members see this message after joining. Only the owner can edit it; it can be cleared. Up to 200 characters."))
                     Text(verbatim: "\(flow.count) / 200").monospacedDigit().foregroundStyle(flow.count > 200 ? CYColor.dangerText : Color.secondary)
                         .accessibilityLabel(Text("a11y.value.characters \(Int(flow.count)) \(Int(200))"))
                 }
@@ -79,28 +79,28 @@ import SwiftUI
             switch flow.state {
             case .loading, .saving: ProgressView()
             case .saved(let note):
-                Section(locale.pick("本次原请求已确认", "Saved")) {
-                    Text(locale.pick("这是本次提交的历史结果，当前欢迎语由管理页重新读取。", "This is what you just saved. The club page shows the latest welcome message."))
-                    Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "Welcome message cleared") : locale.pick("当时保存：", "Saved: ") + note)
+                Section(locale.pick("已保存", "Saved")) {
+                    Text(locale.pick("欢迎语已更新，管理页会显示最新内容。", "The welcome message is updated. The management page shows the latest text."))
+                    Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "The welcome message was cleared") : locale.pick("当时保存：", "Saved: ") + note)
                 }
             case .unknown:
-                Text(locale.pick("本次结果仍未确认。新协议沿原请求回执恢复；旧请求没有原身份，继续保留 UNKNOWN。当前文本相同也不是这次保存的凭据，不会自动重发。", "We couldn’t confirm whether your change was saved, and it won’t be sent again automatically. Refresh to check."))
-                if let current = flow.currentNote { Text(verbatim: current.isEmpty ? locale.pick("当前回读：欢迎语为空", "Current message: none") : locale.pick("当前回读：", "Current message: ") + current) }
-            case .revoked: Text(locale.pick("认证或主理人权限已失效；已转发的原请求仍保留保护锁，不会据错误码自动重发。", "Your sign-in has expired or you’re no longer the club owner. Your change wasn’t sent again."))
-            case .notSent: Text(locale.pick("本次未确认发送；请刷新原资料、检查权限后再保存。", "Your change wasn’t sent. Refresh, then save again."))
-            case .rejected: Text(locale.pick("原接口拒绝了这次修改，欢迎语未按本次草稿确认保存。", "Your change couldn’t be saved."))
-            case .unavailable: Text(locale.pick("当前无法确认主理人身份或读取欢迎语。", "The welcome message can’t be loaded right now. Try again later."))
+                Text(locale.pick("还没确认是否保存成功。我们不会自动重发，请稍后点“刷新保存结果”查看。", "We couldn't confirm the save yet. Nothing is sent again automatically; tap “Refresh save result” in a moment to check."))
+                if let current = flow.currentNote { Text(verbatim: current.isEmpty ? locale.pick("当前欢迎语：空", "Current welcome message: empty") : locale.pick("当前欢迎语：", "Current welcome message: ") + current) }
+            case .revoked: Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
+            case .notSent: Text(locale.pick("这次修改没有发出。请检查网络后再保存。", "This change wasn't sent. Check your connection and save again."))
+            case .rejected: Text(locale.pick("这次修改未通过，欢迎语没有更新。", "This change wasn't accepted. The welcome message didn't change."))
+            case .unavailable: Text(locale.pick("当前无法确认主理人身份或读取欢迎语。", "Can't confirm your owner status or read the welcome message right now."))
             case .ready: EmptyView()
             }
             if flow.state != .loading && flow.state != .saving {
-                Button(locale.pick("回读原请求并刷新当前欢迎语", "Refresh")) { Task { await flow.load() } }
+                Button(locale.pick("刷新保存结果", "Refresh save result")) { Task { await flow.load() } }
                     .accessibilityIdentifier("club.welcome.readback")
             }
-            if flow.recoveryUnavailable { Text(locale.pick("原请求回执暂不可读；身份记录未删除，未重发保存。可从俱乐部详情的本人原请求入口继续回读。", "Your last save can’t be checked right now. Nothing was sent again. You can check it later under Your welcome message changes in club details.")).font(.subheadline).foregroundStyle(.secondary) }
+            if flow.recoveryUnavailable { Text(locale.pick("暂时查不到保存结果，也没有重发。稍后可在俱乐部详情的“我的欢迎语保存记录”里查看。", "The save result isn't available right now, and nothing was sent again. Check later under “Your welcome message saves” in club details.")).font(.subheadline).foregroundStyle(.secondary) }
             if visit.isCurrent, !flow.originalResults.isEmpty {
-                Section(locale.pick("本人原请求 · 历史事实", "Your changes")) { ForEach(flow.originalResults) { ClubWelcomeNoteOriginalRow(value: $0) } }
+                Section(locale.pick("我的保存记录", "Your save history")) { ForEach(flow.originalResults) { ClubWelcomeNoteOriginalRow(value: $0) } }
             }
-            if flow.ownerConfirmed && !flow.canSave && flow.state == .ready { Text(locale.pick("内容未变或此接口尚未单独批准写入。只读不会授权保存。", "Edit the message to save it.")).font(.subheadline).foregroundStyle(.secondary) }
+            if flow.ownerConfirmed && !flow.canSave && flow.state == .ready { Text(locale.pick("修改内容后才能保存；如仍无法保存，暂时只能查看欢迎语。", "Change the text to save it. If saving still isn't available, you can only view the welcome message for now.")).font(.subheadline).foregroundStyle(.secondary) }
         }
         .navigationTitle(locale.pick("入会欢迎语", "Welcome message")).navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button(locale.pick("关闭", "Close")) { retire(); dismiss() } } }
@@ -139,7 +139,7 @@ import SwiftUI
         if identity.isSignedIn, access.identity == identity, let service = access.welcomeNote, service.hasOriginalRequests(clubID: clubID, identity: identity) {
             NavigationLink {
                 ClubWelcomeNoteOriginalHistoryView(clubID: clubID, identity: identity, access: access)
-            } label: { Label(locale.pick("本人欢迎语原请求", "Your welcome message changes"), systemImage: "clock.arrow.circlepath") }
+            } label: { Label(locale.pick("我的欢迎语保存记录", "Your welcome message saves"), systemImage: "clock.arrow.circlepath") }
                 .accessibilityIdentifier("club.welcome.original.entry")
         }
     }
@@ -164,16 +164,16 @@ import SwiftUI
     @State private var generation = UUID()
     var body: some View {
         Form {
-            Section { Text(locale.pick("这里只回读本人提交时绑定的原请求，不读取当前主理人的设置，不重发保存。已保存文本属于当时的历史事实；当前欢迎语可能已被后续修改。", "Changes you’ve saved before. Nothing here is sent again, and the current welcome message may have changed since.")) }
-            if busy { ProgressView(locale.pick("正在回读原请求", "Loading your changes…")) }
+            Section { Text(locale.pick("这里列出你提交过的欢迎语修改和结果。查看不会重新保存；当前欢迎语可能已被之后的修改替换。", "These are the welcome message changes you submitted and their results. Viewing them doesn't save again; the current message may have changed since.")) }
+            if busy { ProgressView(locale.pick("正在读取保存记录…", "Loading your saves…")) }
             if let message { Text(verbatim: message) }
             if active, phase == .active, visit.isCurrent, visit.service?.canRecover(identity: identity) == true, loadedIdentity == identity {
                 ForEach(rows) { ClubWelcomeNoteOriginalRow(value: $0) }
             }
-            Button(locale.pick("只回读原请求", "Refresh")) { Task { await load() } }.disabled(busy || phase != .active || !visit.isCurrent)
+            Button(locale.pick("刷新", "Refresh")) { Task { await load() } }.disabled(busy || phase != .active || !visit.isCurrent)
                 .accessibilityIdentifier("club.welcome.original.recover")
         }
-        .navigationTitle(locale.pick("欢迎语原请求", "Welcome message changes")).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(locale.pick("欢迎语保存记录", "Welcome message saves")).navigationBarTitleDisplayMode(.inline)
         .task { guard visit.isCurrent else { return }; active = true; await load() }
         .onDisappear { retire() }
         .onChange(of: identity) { _, _ in retire(); dismiss() }
@@ -194,11 +194,11 @@ import SwiftUI
                 viewCurrent: { visit.isCurrent && active && generation == ticket && phase == .active })
             guard visit.isCurrent, active, generation == ticket, phase == .active, service.canRecover(identity: identity), !Task.isCancelled else { return }
             rows = result; loadedIdentity = identity
-            if result.isEmpty { message = locale.pick("没有带原请求身份的记录。旧请求不根据当前文本补造回执。", "No saved changes yet.") }
+            if result.isEmpty { message = locale.pick("还没有保存记录。", "No saves yet.") }
         } catch {
             guard active, generation == ticket, phase == .active else { return }
             rows = []; loadedIdentity = nil
-            message = locale.pick("原回执暂不可读或读取授权已失效；记录仍保留。请重新登录或恢复独立回读授权后继续，不会自动重发。", "Your changes can’t be loaded right now. Sign in again and try again. Nothing was sent again.")
+            message = locale.pick("暂时无法读取保存记录，记录仍保留，也不会重发。请重新登录后再试。", "Your saves can't be loaded right now. They're kept and nothing is sent again. Sign in again and retry.")
         }
     }
 }
@@ -208,19 +208,19 @@ private struct ClubWelcomeNoteOriginalRow: View {
     @Environment(\.themeDomain) private var domain
     var body: some View {
         VStack(alignment: .leading, spacing: Theme.Generated.length("--cy-space-1-5", in: domain)) {
-            Text(verbatim: value.entry.requestID).cyText(.meta).textSelection(.enabled)
+            Text(verbatim: locale.pick("编号 ", "Ref ") + String(value.entry.requestID.prefix(8))).cyText(.meta).textSelection(.enabled)
             if let receipt = value.receipt, receipt.state == "APPLIED", let note = receipt.welcomeNote {
-                Text(locale.pick("已保存 · 原请求回执确认", "Saved"))
-                Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "Welcome message cleared") : locale.pick("当时保存：", "Saved: ") + note)
-                if let audit = receipt.auditId { Text(verbatim: locale.pick("原审计编号 \(audit)", "Record ID \(audit)")).cyText(.meta) }
+                Text(locale.pick("已保存", "Saved"))
+                Text(verbatim: note.isEmpty ? locale.pick("当时已清空欢迎语", "The welcome message was cleared") : locale.pick("当时保存：", "Saved: ") + note)
+                if let audit = receipt.auditId { Text(verbatim: locale.pick("记录编号 \(audit)", "Record \(audit)")).cyText(.meta) }
             } else if let receipt = value.receipt, receipt.state == "REJECTED" {
-                Text(locale.pick("原请求已拒绝 · 未保留本次设置变更", "Not saved"))
+                Text(locale.pick("未通过 · 欢迎语没有更新", "Not accepted · welcome message unchanged"))
                 if let message = receipt.message { Text(verbatim: message) }
-                if let audit = receipt.auditId { Text(verbatim: locale.pick("原审计编号 \(audit)", "Record ID \(audit)")).cyText(.meta) }
+                if let audit = receipt.auditId { Text(verbatim: locale.pick("记录编号 \(audit)", "Record \(audit)")).cyText(.meta) }
             } else if value.entry.state == "NOT_SENT" {
-                Text(locale.pick("未转发到网络；这条请求没有重发。", "Not sent"))
+                Text(locale.pick("没有发出，未重发。", "Not sent, and not sent again."))
             } else {
-                Text(locale.pick("UNKNOWN · 保留原身份；不以当前文本推断保存结果。", "Not confirmed · refresh to check"))
+                Text(locale.pick("结果待确认", "Result pending"))
             }
         }
         .accessibilityIdentifier("club.welcome.original." + value.entry.requestID)

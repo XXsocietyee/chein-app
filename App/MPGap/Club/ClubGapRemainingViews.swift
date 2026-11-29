@@ -63,7 +63,7 @@ struct ClubGapPlayRecordPickerRow: View {
     private var pickerContent: some View {
         switch state {
         case .idle, .loading:
-            ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
         case let .failed(message):
             ContentUnavailableView {
                 Label("club.postRef.loadFailed", systemImage: "exclamationmark.triangle")

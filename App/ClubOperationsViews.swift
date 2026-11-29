@@ -217,8 +217,7 @@ struct ClubOperationsWorkspaceView: View {
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 } else {
                     // mp-states r3 (MP scene-club-edit wxml:3): the edit read shows 正在读取俱乐部资料 in words.
-                    ProgressView { Text("club.ops.edit.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .formSection, label: "club.ops.edit.loading")
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
                 }
             }

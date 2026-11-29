@@ -116,7 +116,16 @@ import SwiftUI
                         .accessibilityLabel(Text("d7.channelOnboarding.skip"))
                 }
             } else {
-                Section { ContentUnavailableView("d7.channelOnboarding.expired", systemImage: "lock.shield") }
+                Section {
+                    ContentUnavailableView {
+                        Label("d7.channelOnboarding.expired", systemImage: "lock.shield")
+                    } actions: { CYStateActions {
+                        Button("messaging.refresh") { Task { await flow.refresh() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("channelOnboarding.expired.refresh")
+                    } }
+                }
+                .listRowBackground(Color.clear)
             }
         }
         .refreshable { selections = [:]; await flow.refresh() }

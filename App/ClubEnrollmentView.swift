@@ -345,8 +345,7 @@ extension EnvironmentValues {
     }
     @ViewBuilder private func detail(_ team: ClubEnrollmentTeam) -> some View {
         if reader.detailLoading.contains(team.id) {
-            ProgressView { Text("club.enroll.detailLoading").fixedSize(horizontal: false, vertical: true) }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "club.enroll.detailLoading")
         }
         if let issue = reader.detailFailures[team.id], reader.rosters[team.id] == nil, Self.isLoadFailure(issue) {
             // MP enroll wxml:48 cy-error 报名详情加载失败 · 重试 inside the expanded team.
