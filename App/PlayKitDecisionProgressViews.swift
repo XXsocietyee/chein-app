@@ -130,9 +130,10 @@ extension PlayKitScreen {
             .frame(maxWidth: .infinity).padding(CYSpacing.lg)
             .overlay(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).strokeBorder(CYNight.lantern.opacity(0.35)))
             HStack(spacing: CYSpacing.sm) {
-                walkTile("playkit.walk.goal", goal.map { $0.formatted() } ?? "—")
+                // MP `wk__stats`: 目标 · 已走, and 少排 only `wx:if="{{co2 > 0}}"`; an unread value hides its tile instead of "—".
+                if let goal { walkTile("playkit.walk.goal", goal.formatted()) }
                 walkTile("playkit.walk.walked", steps.formatted())
-                walkTile("playkit.walk.co2", raw["co2Kg"].double.map { String(format: "%.2f kg", $0) } ?? "—")
+                if let co2 = raw["co2Kg"].double, co2 > 0 { walkTile("playkit.walk.co2", String(format: "%.2f kg", co2)) }
             }
         } else {
             Text("playkit.walk.noReading")
@@ -171,6 +172,7 @@ extension PlayKitScreen {
                         Text(verbatim: String(index + 1)).cyText(.meta)
                         Spacer()
                         Image(systemName: board.filled.contains(index) ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
                     }
                     Text(verbatim: board.title(at: index)).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: board.instruction(at: index)).cyText(.meta).fixedSize(horizontal: false, vertical: true)

@@ -103,11 +103,8 @@ enum BundleOrderStatusPresentation {
             if let order {
                 orderBody(order)
             } else if banner == .none {
-                ContentUnavailableView(
-                    Cloud03Copy.line("还没有可显示的订单", "No order to show", locale: locale),
-                    systemImage: "shippingbox"
-                )
-                .listRowBackground(Color.clear)
+                RouteUnavailableState(identifier: "bundle.order.empty", title: Text("cloud03.order.empty"))
+                    .listRowBackground(Color.clear)
             }
         }
         .cyAnimation(value: poller?.state)

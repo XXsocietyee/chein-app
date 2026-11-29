@@ -606,13 +606,19 @@ typealias PlayKitAccusationWrite = (String) -> Void
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
     }
 
+    /// The accuse button never reads 指认 —: a missing or unnamed suspect uses the confirm panel's 所选人物 / the chosen person.
+    private var accuseName: String {
+        let name = suspect?.name ?? ""
+        return name.isEmpty ? appLocalized("playkit.accusation.someone", locale: locale) : name
+    }
+
     private var bar: some View {
         HStack(spacing: CYSpacing.md) {
             if projection.suspects.count > 1 {
                 CYPillButton("playkit.accusation.thinkAgain", style: .secondary, action: flipNext)
                     .accessibilityIdentifier("playkit.accusation.thinkAgain")
             }
-            CYPillButton(verbatim: appLocalized("playkit.accusation.accuse \(suspect?.name ?? "—")", locale: locale)) {
+            CYPillButton(verbatim: appLocalized("playkit.accusation.accuse \(accuseName)", locale: locale)) {
                 guard enabled, suspect != nil, !flipping else { return }
                 openClue = nil; unavailable = false; confirmOpen = true
             }

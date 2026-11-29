@@ -294,7 +294,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "账号或读取权限已变化，请返回重新打开。"
+            "value": "账号已变化，请返回后重新打开此页。"
           }
         },
         "en": {
