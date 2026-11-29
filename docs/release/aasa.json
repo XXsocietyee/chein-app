@@ -95,6 +95,10 @@
             "comment": "MP timeline share of an official route. Requires id."
           },
           {
+            "/": "/pages/play/index",
+            "comment": "MP circle invite (play/circle index.js:500-505 share, forwarded to play/index?topicId=&inviteCode=). Requires topicId."
+          },
+          {
             "/": "/pages/activity/official-detail/index",
             "comment": "MP share (official-detail index.js:651 onShareAppMessage). Requires id."
           },

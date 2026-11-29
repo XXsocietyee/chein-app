@@ -497,10 +497,14 @@ struct PassProductCardView: View {
         }
     }
 
-    private var stackedFoot: some View {
+    /// Sweep 8b103a0d8 en-t5-pass-market: the stacked foot put the price on the leading edge while the next card kept it
+    /// trailing, so prices in one list did not line up. Outside accessibility sizes the stacked price stays trailing
+    /// (MP `mk-card__foot` is `justify-content: space-between`); at accessibility sizes it reads leading.
+    private func stackedFoot(priceAlignment: Alignment) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             coverText
             PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
+                .frame(maxWidth: .infinity, alignment: priceAlignment)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -521,7 +525,7 @@ struct PassProductCardView: View {
             // breaking "Covers 3 plays · 2 people" mid-phrase.
             Group {
                 if dynamicTypeSize.isAccessibilitySize {
-                    stackedFoot
+                    stackedFoot(priceAlignment: .leading)
                 } else {
                     ViewThatFits(in: .horizontal) {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -531,7 +535,7 @@ struct PassProductCardView: View {
                             PassPriceText(cash: product.cashPriceText, points: product.pointsPrice).font(.headline)
                                 .fixedSize(horizontal: true, vertical: false)
                         }
-                        stackedFoot
+                        stackedFoot(priceAlignment: .trailing)
                     }
                 }
             }

@@ -22,7 +22,12 @@ public extension EnvironmentValues {
         ZStack {
             Circle().fill(CYCastSwatch.color(hex: member.color))
             if let image { Image(uiImage: image).resizable().scaledToFill() }
-            else { Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(.white) }
+            else {
+                // a11y-dt r3: the circle is a fixed size (28-56 pt), so the initial stops at Large instead of being cut by
+                // the circle clip at AX sizes; the avatar is decorative (the name beside it is the label).
+                Text(verbatim: member.initial).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                    .dynamicTypeSize(...DynamicTypeSize.large)
+            }
         }
         .frame(width: size, height: size).clipShape(Circle())
         .accessibilityHidden(true)

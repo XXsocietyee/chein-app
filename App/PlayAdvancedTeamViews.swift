@@ -97,11 +97,21 @@ import SwiftUI
                 Text(metric == .elapsed ? "advancedBoard.elapsed" : metric == .units ? "advancedBoard.units" : "advancedBoard.score").cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                 Text("advancedBoard.scope").cyText(.meta).foregroundStyle(CYColor.textTertiary)
                 // mp-states r3 (MP pages/play/components/advanced-game/index.wxml:52-55): the loader says 正在读取排行榜… on screen.
-                if model.leaderboardPhase == "loading" { ProgressView { Text("advancedBoard.loading") }.frame(maxWidth: .infinity) }
-                else {
+                // mp-journey-b r3 (k60-states row 255, P42): the first read is the row skeleton with the same loading words; a failed read gets its 刷新 beside the message.
+                if model.leaderboardPhase == "loading" && model.leaderboard.isEmpty {
+                    CYSkeleton(variant: .row, label: "advancedBoard.loading").accessibilityIdentifier("advancedBoard.loading")
+                } else if model.leaderboardPhase == "loading" {
+                    ProgressView { Text("advancedBoard.loading") }.frame(maxWidth: .infinity)
+                } else {
                     switch LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) {
                     case .error:
-                        CYStatusChip("advancedBoard.failed", tone: .danger, systemImage: "exclamationmark.triangle").accessibilityIdentifier("advancedBoard.failed")
+                        CYSectionFailure {
+                            Text("advancedBoard.failed")
+                        } actions: {
+                            Button { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } } label: { Text("playx.refresh") }
+                                .accessibilityIdentifier("advancedBoard.retry")
+                        }
+                        .accessibilityIdentifier("advancedBoard.failed")
                     case .empty:
                         CYEmptyState(systemImage: "list.number", "advancedBoard.empty", messageIdentifier: "advancedBoard.empty")
                     case .ready, .other:
@@ -135,9 +145,11 @@ import SwiftUI
                         .monospacedDigit()
                     }
                 }
-                CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } }
-                    .disabled(model.leaderboardPhase == "loading")
-                    .accessibilityIdentifier("advancedBoard.refresh")
+                if LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) != .error {
+                    CYPillButton("playx.refresh", style: .secondary, systemImage: "arrow.clockwise") { Task { await model.loadAdvancedLeaderboard(surfaceID: surfaceID) } }
+                        .disabled(model.leaderboardPhase == "loading")
+                        .accessibilityIdentifier("advancedBoard.refresh")
+                }
             } else { CYEmptyState(systemImage: "list.number", "advancedBoard.unavailable") }
         }.privacySensitive().accessibilityIdentifier("advancedBoard.view")
     }

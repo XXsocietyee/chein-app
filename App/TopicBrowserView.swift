@@ -33,7 +33,7 @@ struct TopicBrowserView: View {
                     Toggle("topic.recommended", isOn: $recommend)
                 }
                 if !reader.isConfigured { TopicIssueView(issue: .notConfigured) }
-                else if loadedKey != key { CYSkeleton(variant: .card, label: "topic.loading").accessibilityIdentifier("topic.loading").listRowBackground(Color.clear) }
+                else if loadedKey != key { CYSkeleton(variant: .feedCard, label: "topic.loading").accessibilityIdentifier("topic.loading").listRowBackground(Color.clear) }
                 else {
                     if let issue { TopicIssueView(issue: issue) { Task { await load(reset: pagination.rows.isEmpty) } } }
                     if pagination.rows.isEmpty && !loading && issue == nil {

@@ -48,8 +48,11 @@ import Observation
                 })
             } else {
                 if owner?.reader.loading == true {
-                    ProgressView { Text("cy.state.loading") }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    // mp-journey-b r3 (k60-states row 263, P42): the metric skeleton with the loading words, top-aligned.
+                    CYSkeleton(variant: .merchantMetric, label: "cy.state.loading")
+                        .padding(.horizontal)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .accessibilityIdentifier("cityValue.loading")
                 } else {
                     CYEmptyState(systemImage: "chart.bar", LocalizedStringKey("cityValue." + (owner?.reader.notPublished == true ? "notPublished" : "disabled")),
                                  tableName: "CityValue", actionTitle: "cityValue.refresh", actionIdentifier: "cityValue.refresh", action: { reload() })

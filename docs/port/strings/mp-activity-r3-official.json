@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Event node arrival"
+            "value": "Event point arrival"
           }
         },
         "zh-Hans": {
@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Walk to the event's designated node and your arrival is confirmed automatically"
+            "value": "Walk to the designated event point and your arrival is confirmed automatically"
           }
         },
         "zh-Hans": {
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam node arrival"
+            "value": "Roam spot arrival"
           }
         },
         "zh-Hans": {

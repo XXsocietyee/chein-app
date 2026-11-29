@@ -61,11 +61,8 @@ enum WorkshopLicenseLibraryPresentation {
                         }
                     }
                     Section {
-                        if !hasReadLicenses {
-                            CYSkeleton(variant: .row, labelText: licenseLibraryText("library.loading"))
-                                .accessibilityIdentifier("workshopLicenseLibrary.loading").listRowBackground(Color.clear)
-                        } else if controller.busy {
-                            ProgressView { licenseLibraryText("library.loading") }.frame(maxWidth: .infinity)
+                        if controller.busy || !hasReadLicenses {
+                            CYSkeleton(variant: .row, labelText: licenseLibraryText("library.loading")).listRowBackground(Color.clear)
                                 .accessibilityIdentifier("workshopLicenseLibrary.loading")
                         }
                         if let message = controller.licensesMessageKey {

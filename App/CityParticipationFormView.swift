@@ -83,7 +83,13 @@ struct CityParticipationContent: View {
                                      ChannelCopy.text("确认提交", "Confirm", locale: locale)], current: step)
                 .padding(.horizontal, CYSpacing.xs)
             if display.unavailable { CYNoteBanner(text: Text("参与信息暂不可用，请保留原请求记录。"), symbol: "exclamationmark.triangle") }
-            if display.busy { ProgressView().accessibilityLabel("正在读取或确认参与请求").frame(maxWidth: .infinity) }
+            if display.busy && display.prepared == nil {
+                if display.hasState {
+                    ProgressView().accessibilityLabel("正在读取或确认参与请求").frame(maxWidth: .infinity)
+                } else {
+                    CYSkeleton(variant: .formSection, label: "正在读取或确认参与请求").accessibilityIdentifier("city.participation.loading")
+                }
+            }
             if display.hasState {
                 CYInfoCard(title: Text("你的队伍"), symbol: "person.3.sequence.fill") {
                     if let team = display.team {
@@ -100,8 +106,14 @@ struct CityParticipationContent: View {
             if let prepared = display.prepared {
                 CYInfoCard(title: Text("确认操作：\(CityParticipationDisplay.label(prepared))"), symbol: "checkmark.shield.fill") {
                     Text("使用刚读取的原队伍与版本；结果不明时只查询原请求。").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
-                    CYPillButton("确认提交", action: confirm).disabled(!display.canPrepare || display.busy)
-                        .accessibilityIdentifier("city.participation.confirmOriginal")
+                    Button(action: confirm) {
+                        CYBusyLabel(busy: display.busy) { Text("确认提交") }
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(!display.canPrepare || display.busy)
+                    .accessibilityIdentifier("city.participation.confirmOriginal")
                     CYPillButton("取消", style: .tertiary, action: cancel).disabled(display.busy)
                 }
             } else {

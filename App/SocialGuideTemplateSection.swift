@@ -188,7 +188,7 @@ enum SocialGuideTemplateRows {
                     .accessibilityIdentifier("social.guideTemplates.retry")
                 } }
             } else {
-                ProgressView("guideXcx.templatesLoading").frame(maxWidth: .infinity)  // P10: says what loads
+                CYSkeleton(variant: .card, label: "guideXcx.templatesLoading").listRowBackground(Color.clear)
             }
             // 更多玩法 follows the rows only (MP infomation.wxml wx:else block); not while loading, failed or empty.
             if scenePhase == .active, let rows = model.visibleSnapshot(reader: reader)?.rows, !rows.isEmpty {

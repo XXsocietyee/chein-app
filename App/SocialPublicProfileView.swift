@@ -40,6 +40,8 @@ import SwiftUI
     @Environment(\.socialConversationDestination) private var conversationDestination
     @State private var selfEditNavigation = ProfileSelfEditNavigation()
     @StateObject private var identityShareOwner = ProfileIdentitySharePageOwner()
+    /// mp-nav r3: the loaded nickname for the visitor share title (MP cy/profile `getSharePayload` 「<昵称> 的城市主页」).
+    @State private var shareNickname: String?
     private var showsMineTab: Bool {
         if let selfOrdersAccess, selfOrdersAccess.context(memberID: memberID, social: reader, isCurrent: isCurrent()) != nil { return true }
         if let selfProjectsAccess, selfProjectsAccess.context(memberID: memberID, accountReader: reader, isCurrent: isCurrent()) != nil { return true }
@@ -152,6 +154,9 @@ import SwiftUI
                         // mp-mine r3 (17:10 sweep, e4-self-medals): the separator under the head started at the name, under no
                         // row content; align it with the card's other separators (row leading edge).
                         .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+                        .task(id: "\(profile.id)-\(profile.nickname ?? "")") {
+                            if profile.id == memberID { shareNickname = profile.nickname }
+                        }
                         if profile.id == memberID, reader.identity.accountID == memberID {
                             ProfileIdentityShareSection(profile: profile, reader: reader, isCurrent: isCurrent, owner: identityShareOwner)
                                 .id(ProfileIdentityShareViewIdentity(profile: profile, reader: reader))
@@ -370,6 +375,20 @@ import SwiftUI
                 if let conversationDestination { conversationDestination(id) }
             }
             .toolbar {
+                if reader.identity.accountID != memberID, memberID > 0,
+                   let shareURL = PublicContentShareLink.playerProfile(memberID: memberID) {
+                    // mp-nav r3: MP userinfo.js:70-77 / cy/profile getSharePayload: a visitor shares
+                    // `/pages/userinfo/userinfo?userId=<id>` titled 「<昵称> 的城市主页」.
+                    ToolbarItem(placement: .topBarTrailing) {
+                        let name = (shareNickname ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                        let title = name.isEmpty ? appLocalized("social.profile.shareFallbackTitle", locale: locale)
+                            : String(format: appLocalized("social.profile.shareTitle %@", locale: locale), name)
+                        ShareLink(item: shareURL, subject: Text(verbatim: title), message: Text(verbatim: title)) {
+                            Label("social.profile.share", systemImage: "square.and.arrow.up")
+                        }
+                        .accessibilityIdentifier("social.profile.share")
+                    }
+                }
                 if reader.identity.accountID != memberID, memberID > 0 {
                     ToolbarItem(placement: .topBarTrailing) {
                         UGCSafetyMenuButton(

@@ -91,7 +91,7 @@
   },
   {
     "key": "roam.experience.voucher",
-    "en": "City-node voucher",
+    "en": "City spot voucher",
     "zh-Hans": "据点核销码"
   },
   {
@@ -361,17 +361,17 @@
   },
   {
     "key": "roam.experience.poiID",
-    "en": "City-node ID",
+    "en": "City spot ID",
     "zh-Hans": "据点编号"
   },
   {
     "key": "roam.experience.voucherMissing",
-    "en": "A city-node ID is required",
+    "en": "A city spot ID is required",
     "zh-Hans": "需要据点编号"
   },
   {
     "key": "roam.experience.voucherMissingHint",
-    "en": "Open this from a known city node. Retrying cannot supply a missing ID.",
+    "en": "Open this from a city spot. Retrying can't fill in a missing ID.",
     "zh-Hans": "请从已知据点进入，重试无法补齐缺失的编号"
   },
   {
