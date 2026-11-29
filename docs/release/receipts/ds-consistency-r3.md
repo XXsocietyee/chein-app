@@ -2746,4 +2746,7 @@ No test or manifest pins these pairs (grep of `Tests/`, `tools/`, `docs/`). zh c
 
 ### Not done (next run)
 - Every gate kind is at 0 except manual paging (18, needs Swift). Re-scan for the next cross-screen difference.
+  Run 72 scan of common action words across non-merchant catalogs: 取消 Cancel 97/97, 完成 Done 39/39, 保存 Save,
+  加载更多 Load more, 登录 Sign in, 分享 Share and 编辑 Edit are each one word. Small leftovers to look at next: 查看全部
+  "View all" ×1 vs "See All" ×1 (system: "See All"), 返回 "Go back" ×3 / "Return" ×1 vs "Back" ×31, 提交 "Send" ×1.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); switch colour (owner).
