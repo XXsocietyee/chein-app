@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public roster reading is unavailable."
+            "value": "The public member list isn't available right now."
           }
         },
         "zh-Hans": {
@@ -23,7 +23,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The roster could not be verified. Refresh to check current access."
+            "value": "Couldn't check who can see this list. Refresh to try again."
           }
         },
         "zh-Hans": {
@@ -55,7 +55,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Public read-only view. This does not grant club membership or member actions."
+            "value": "Anyone can see this list. Viewing it doesn't make you a club member."
           }
         },
         "zh-Hans": {

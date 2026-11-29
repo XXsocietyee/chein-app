@@ -135,7 +135,7 @@ struct CityBoardView: View {
 
     private func moreLink(_ text: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack { Text(verbatim: text); Image(systemName: "chevron.right").imageScale(.small) }
+            HStack { Text(verbatim: text); Image(systemName: "chevron.right").imageScale(.small).accessibilityHidden(true) }
                 .cyText(.meta).foregroundStyle(palette.textSecondary).frame(minHeight: 44)
         }
         .buttonStyle(.plain)

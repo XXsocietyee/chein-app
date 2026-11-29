@@ -1406,6 +1406,7 @@ struct JourneyShareCard: View {
             VStack(spacing: CYSpacing.md) {
                 Image(systemName: "rosette").font(CYTypography.display).foregroundStyle(CYNight.lanternHot)
                     .background { Circle().fill(CYNight.glow(radius: 40)).frame(width: 140, height: 140) }
+                    .accessibilityHidden(true)
                 if report.result?.win == true { Text("mp.report.result.legit").cyText(.label).foregroundStyle(CYNight.lanternHot) }
                 (topicName.map { Text(verbatim: $0) } ?? Text("mp.settle.thisRun")).cyText(.sectionTitle).multilineTextAlignment(.center)
                 HStack(spacing: CYSpacing.xs) {

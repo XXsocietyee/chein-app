@@ -171,6 +171,7 @@ extension PlayKitScreen {
                         Text(verbatim: String(index + 1)).cyText(.meta)
                         Spacer()
                         Image(systemName: board.filled.contains(index) ? "checkmark.circle.fill" : "circle")
+                            .accessibilityHidden(true)
                     }
                     Text(verbatim: board.title(at: index)).cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: board.instruction(at: index)).cyText(.meta).fixedSize(horizontal: false, vertical: true)
