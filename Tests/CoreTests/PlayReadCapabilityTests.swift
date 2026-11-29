@@ -69,7 +69,9 @@ import FoundationNetworking
             let result = try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
             let snapshot = try PlaySnapshot(scope: .activity(41), result: result)
             XCTAssertEqual(result.leadSpectator, spectator); XCTAssertEqual(result.registered, false)
-            XCTAssertEqual(snapshot.availability, .registrationRequired)
+            // mp-journey r3 2aa6e0341 (MP play/index loadData): a lead spectator (运营身份) is not stopped by 未报名,
+            // but the marker still grants no registration and no answer/completion (asserted below).
+            XCTAssertEqual(snapshot.availability == .registrationRequired, !spectator)
             XCTAssertThrowsError(try snapshot.validateAnswer(nodeID: 701, answer: "synthetic"))
         }
     }

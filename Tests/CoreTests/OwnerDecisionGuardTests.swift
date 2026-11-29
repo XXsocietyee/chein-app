@@ -182,7 +182,7 @@ final class OwnerDecisionGuardTests: XCTestCase {
                                                    payoutOpen: true, merchantWritesOpen: true)
         let awaited4 = await testClient.saveAccount()
         XCTAssertEqual(awaited4, .notSent)
-        XCTAssertTrue(transport.requests.isEmpty)
+        XCTAssertEqual(transport.requests.count, 1) // still only the unbind above: the save sent nothing
         XCTAssertFalse(lease.contains("api/merchant/payout-account/save"))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/merchant/payout-account/save"))
         for path in ChinaReviewedRouteCapability.ownerDecisionGuardGrant {
