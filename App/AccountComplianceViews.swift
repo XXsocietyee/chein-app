@@ -941,8 +941,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }.disabled(!agreed || busy).accessibilityIdentifier("compliance.scope.confirm")
             } else { Text("compliance.legalMissing") }
             if busy {
-                ProgressView { Text("compliance.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "compliance.loading").listRowBackground(Color.clear)
             }
             if let errorKey { Text(LocalizedStringKey(errorKey)) }
         }
