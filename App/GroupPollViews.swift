@@ -151,6 +151,7 @@ import SwiftUI
                         if options.count > 2 {
                             Button { options.remove(at: index) } label: { Image(systemName: "minus.circle").frame(minWidth: 44, minHeight: 44).contentShape(Rectangle()) }
                                 .buttonStyle(.borderless).accessibilityLabel(Text("poll.removeOption"))
+                                .accessibilityValue(Text(verbatim: options[index]))
                                 .accessibilityIdentifier("poll.remove.\(index)")
                         }
                     }

@@ -1310,7 +1310,10 @@ Compile check: `CYLoadMoreRow(_:isLoading:action:)` matches `App/DesignSystem/CY
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS (manual paging 18 → 17). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`), the 收藏 load-more rows (UI tests tap the button). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Continue 99 (11-29, hourly run): score appeal detail first-read skeleton
 
@@ -1322,4 +1325,20 @@ Rebased on `origin/mp/r3-mine` (tip `157c9bdfa`, continue 98); merged `origin/ui
 
 Compile check: `CYSkeleton(variant:labelText:)` matches `App/DesignSystem/CYSkeleton.swift:33`; `flow.detail` is `MemberScoreAppealDetail?` and `flow.busy` is `Bool` (`Core/MemberScoreAppealReadCoordinator.swift:36,42`); plain `if / else if` inside the existing `if let flow` block. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Every k60 `→ mine` row closed; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Continue 100 (11-29, half-hourly run): 收藏 detail pushes pre-read frame
+
+Rebased on `origin/mp/r3-mine` (tip `70cc51afe`, continue 99); merged `origin/ui/combined-r7` (`124d6de5b`, clean, 80 files; nothing in the Me area). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `a6bb80a04` (batch 16, no `→ mine` row). Next pages in the area without a row:
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP 收藏 → saved post detail (Me → 收藏 → 帖子 → detail, pushed) | `App/ProfileFavoriteDetailDestination.swift:86` | C | **Fixed.** Before the account-owned reader exists the pushed page showed one centred bare `ProgressView("square.loading")` (P42). Now `CYSkeleton(variant: .detail, label: "square.loading")` top-aligned with the page gutter, the same frame as `SearchMapDetailViews.swift:23`; VoiceOver still reads 加载中…. |
+| MP 收藏 → saved topic detail (Me → 收藏 → 话题 → detail, pushed) | `App/ProfileFavoriteTopicDestination.swift:79` | C | **Fixed.** Same change with `topic.loading`. |
+| 收藏 remove sheet (`ProfileFavoriteRemovalView:239`), avatar / cover pickers (`ProfileAvatarDraftSection:184`, `ProfileLocalCoverSection:193`) | — | — | No change: these spinners are in-place action status inside a form row after a tap (P42 exempts busy rows). |
+
+Compile check: `CYSkeleton(variant:label:)` with a `LocalizedStringKey` literal matches `App/DesignSystem/CYSkeleton.swift:27`; same modifier chain as `SearchMapDetailViews.swift:23`. `test_account_collection_structure.py` pins (`if let reader, selection.isCurrent`, `SquareDetailView(…)`, `SessionTopicDetailView(…)`) unchanged.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
 >>>>>>> origin/ui/combined-r7

@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–16)
+## Shared fixes (batches 1–17)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -49,6 +49,8 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F21 (batch 14) | Signed-out / session-expired states that say 请重新登录 / "sign in" with **no action** (a signed-out dead end): 4 open hand-offs in batch 13 (#398, #413, #417, #420) plus #437 this batch, and 3 private per-screen copies of the same view (`ProfileParticipantsSignInState`, `PlayRewardBadgeSignInState`, `CreatorStudioIssueView` `.unauthorized`) | 5 open sites + future ones | new `CYSignInRequiredState(identifier:title:detail:systemImage:)` (`App/DesignSystem/CYSignInRequiredState.swift`): system `ContentUnavailableView`, the page's own words (default `profile.signInRequired`), one `.borderedProminent` 登录 / Sign in (`mp.common.signIn`, identifier `<id>.action`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` — sheet over the page (P-004), else the 我的 tab, else no button (no dead control). Dynamic Type / dark / en+zh via the system view and existing catalog keys. Area lanes swap each site in one line: `CYSignInRequiredState(identifier: "hostTip.signedOut", title: Text("hostTip.signedOut"))` |
 | F22 (batch 15) | The #415 gate gap (batch-13 candidate, "apply if a third site appears"): a labelled loader as the **first row of a `List {`** (`List { if busy { ProgressView("topic.loading") }`) has no frame / before-line marker, so the `page spinner` gate missed it. Third + fourth sites found this batch | `ContextualPickers:17,87`, `PlayerJourneyViews:496` (+ #415, since fixed by club) | `tools/check_design_consistency.py` `PAGE_SPINNER_BEFORE` adds `^\s*List\s*\{\s*$`; 3 current hits baselined (`ContextualPickers` 2, `PlayerJourneyViews` 1), so new ones fail the gate. In-place loaders (IM media preview, object card image) are not first `List` rows and stay unflagged |
 | F23 (batch 16) | F7 missed one copy of the route fallback: the gift-order deep link `MPParityRegistrationOrder` (`App/MPParityPassSession.swift:478`, MP `subpackageMember/orderinfo` from a claimed gift) showed a bare `CYEmptyState("mp.route.unavailable")` with no action when the registration id is missing or bad, a dead end after a deep link | gift-order deep link (the last bare `"mp.route.unavailable"` outside `RouteUnavailableState`; `grep` now finds none) | `RouteUnavailableState(identifier: "mp.order.missing")`: same 页面暂不可用 / Page not available words, 返回 / Back when pushed or presented, identifier kept (no test pins it) |
+| F24 (batch 17) | Shared play issue view `PlayIssueView` (`App/PlayComponents.swift`) showed a signed-out / expired session (`APIError.unauthorized`, `PlayFailure.isUnauthorized`) as 请登录后继续 / "Return to the account screen to sign in again" with **no action** (retry is off for it): a signed-out dead end, the same cause as F19 in the older `PlayExperienceIssueView` | 8 call sites: 节点详情 (`PlayNodeDetailView:25,31`), 游戏会话 (`PlaySessionView:26,30,44`), 俱乐部帖子玩法预览 (`ClubPostPlayPreview:128`), answer review (`PlayNodeDetailView:220`), every `PlayLoadIssue(error)` | `PlayLoadIssue.isUnauthorized` (new, same test as the title); `PlayIssueView` shows one `.borderedProminent` 登录 / Sign in (`mp.common.signIn`, identifier `play.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (F21 pattern: sheet over the page, else the 我的 tab, else no button). Other issues unchanged; copy and `play.retry` identifier kept |
+| F25 (batch 17) | Shared roam state `RoamStatusView` (`App/RoamComponents.swift`) offered 登录 only when the host passed `onSignIn`; 9 of 12 hosts don't, so `.unauthorized` was 请登录后继续 + "Sign in from your account screen" with no button | 地点详情 `RoamItemDetailView:99`, 附近队伍 sheet `NearbyTeamViews:186`, and any future `RoamStatusView(issue: .unauthorized)` | `signInAction = onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)`; hosts that pass `onSignIn` keep theirs (pinned by `test_roam_camera_context`), the rest get the root sheet. Same `roam.signIn` identifier, copy unchanged |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -765,6 +767,48 @@ Merchant-only `PlayerContentRound4Views` (`MerchantLocationMapPickerSheet`, merc
 | 542 | 话题 / 路线选择器 (re-check #476) | `ContextualPickers` | ✓ | ✗ still `:17`, `:87` | ✓ | ⚠ | via root | via host | ✓ | ✓ | ✓ | **→ activity** (open, see #476) |
 | 543 | 预制件预览 (re-check #503), 营销授权 (re-check #507), 话题审核请求 (re-check #437) | `PrefabPreviewView`, `MarketingConsentOfferRow`, `ApprovedTopicReviewRequestView` | ✓ | ✓ | ✓ | ✓ | via root | ✗ still `:61`; `:72`; `:172` (no 登录 action) | ✓ | ✓ | ✓ | **→ publish** (#503, #437), **→ activity** (#507): unchanged |
 
+## Matrix — batch 17 (uncovered view files: play / roam / club / IM state parts, team, discovery, wallet; 30)
+
+Columns as batch 15. Offline = root `.sessionOfflineBanner`; signed-out = host / issue view → root sign-in, unless noted.
+Unmounted views (no caller in `App/`, `grep -rn '<Type>('`): `TeamMeetingHandshakeSectionView` and
+`AuthAndSessionAdmissionSectionView` (diagnostic sections with zh-only `Text(verbatim:)`), `ClubGapApplyCertImagesSection`
+(`Text("凭证图片 …")`, `Button("重试")` literal keys), `NearbyTeamsMapSheetView` + `RoamMergedHistoryListView`
+(`Text("队长 …")`): no player can reach them, so no row; **if any gets mounted, its zh literals must move to the catalog first**.
+`NetworkReachabilityAndRetryBackoffSectionView` is a policy model, not a screen.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 544 | 玩法加载问题 Play issue state (node detail, session, club post preview) | `PlayComponents` (`PlayIssueView`) | ✓ | via host | n/a | ✓ `play.retry` | via root | fixed F24 (was text-only 请登录后继续) | ✓ | ✓ theme accent | ✓ | — |
+| 545 | 漫游状态 Roam status (place detail, nearby sheet, roam tabs) | `RoamComponents` (`RoamStatusView`) | ✓ | via host | ✓ `roam.areaRequired` | ✓ `action.retry` | via root | fixed F25 (9 hosts had no 登录) | ✓ | ✓ | ✓ | — |
+| 546 | 消息行操作 IM row actions sheet | `IMConversationRowActionsView` | ✓ | ✓ `:223` submitting row (busy, P10) | n/a | ✓ `:190` retry same | via root | ✓ `:129–138` 登录 via `rootSignIn` | ✓ | ✓ | ✓ | — |
+| 547 | 全部已读 IM read-all sheet | `IMConversationReadAllView` | ✓ | ✓ `:160` running row (busy) | n/a | ✓ | via root | ✓ `:106–115` | ✓ | ✓ | ✓ | — |
+| 548 | 会话安全 IM safety (block / report) | `IMConversationSafetyViews` | ✓ | ✓ `:109` resolving / submitting / verifying rows (busy) | ✓ `:105` idle | ✓ `:173–246` retry same | via root | via host | ✓ | ✓ | ✓ | — |
+| 549 | 消息发送 Message composer + retry | `MessageActionComposer` | ✓ | ✓ `:193` sending in bubble (busy) | n/a | ✓ `:128` 重发 with confirm | via root | via host (`canReply`) | ✓ `:127` 3 lines | ✓ `CYChat` | ✓ | — |
+| 550 | 俱乐部 入会通知 Club ops join / notify states | `ClubOpsJoinNotifyViews` | ✓ | via read host | n/a | ✓ `:59` retry / retryStale, `:122` page retry | via root | ✓ no-permission without retry (`:73`, correct) | ✓ | ✓ | ⚠ `:118` 返回 via inline `locale.pick` | **→ club** (copy-only): `:118` → `Text("action.back")` |
+| 551 | 附近组队 地图面板 Nearby teams map panel | `NearbyTeamMapViews` | ✓ | ✓ `:289` `CYLoadingStateView(rows:)` (F2 skeleton) | ✓ `:297` | ✓ `:291` failure + retry, `:294` no area + retry | via root | ✓ `:52–54` 去登录 | ✓ `:137` fixedSize | ✓ | ✓ | low: `:297` recruiting empty has no action (P41) **→ roam**: add 发起组队 / Start a team if the MP empty has it |
+| 552 | 邀请记录 问题 Invite history issue | `ProfileInviteHistoryIssueView` | ✓ | via host | ✓ `:94` | ✓ `:41` | via root | ✓ `:16` `inviteHistorySignIn` | ✓ | ✓ | ✓ | — |
+| 553 | 小游戏外壳 Native game shell + result sheet | `NativeR2/Games/NativeGameShell` | ✓ | ✓ `:236` sending (busy) | n/a | ✓ `:247` retry / `:421` permission try again | via root | via host | ✓ `:205` fixedSize | ✓ | ✓ | — |
+| 554 | 恢复登录 Session restoration retry | `SessionRestorationRetrySection` | ✓ | ✓ `:22` in-button (busy) | n/a | ✓ `auth.restore.retry` | via root | ✓ (is the sign-in path) | ✓ | ✓ | ✓ tabled | — |
+| 555 | 会话过期提示 Session expiry notice | `SessionExpiryNoticeModifier` | ✓ | n/a | n/a | n/a | via root | ✓ `:45` 登录 + sheet | ✓ | ✓ | ✓ tabled | — |
+| 556 | 我的订单 入口 Owned orders host + ticket entry | `OwnedOrderComposition` | ✓ | via `ProfileOrdersView` | ✓ | via host | via root | ✓ `:10` `LoginView` sheet | ✓ | ✓ | ✓ | low: `:190` `orderTicketEntry.unavailable` has no action on a pushed page **→ mine** (F11 one-liner `RouteUnavailableState(identifier: "orderTicketEntry.unavailable", title: Text("orderTicketEntry.unavailable"))`) |
+| 557 | 发现 问题 Discovery issue state | `DiscoveryComponents` | ✓ | via host | via host | ✓ `:70` retry when retryable | via root | ✓ `:64` root 登录 | ✓ | ✓ | ✓ | — |
+| 558 | 票夹 状态 Ticket wallet issue | `TicketWalletModel` | ✓ | via host | via host | ✓ `:80` | via root | ✓ `:75` | ✓ `:119` fixedSize | ✓ | ✓ | — |
+| 559 | 地图结果胶囊 + 全部结果 Search map results capsule / sheet | `SearchMapResultsCapsule` | ✓ | ✓ `:142–166` redacted rows (P42); `:13` capsule spinner in-place; `:78` refreshing (in-place) | ✓ `:70` | ✓ `:66`, `:84`, `:90` | via root | via host | ✓ | ✓ | ✓ (placeholder rows are redacted, never shown) | — |
+| 560 | 任务进度 Play task summary | `PlayTaskSummaryView` | ✓ | n/a | n/a | ✓ `:122–145` retryable failure | via root | via host | ✓ | ✓ | ⚠ `:124`, `:131`, `:143` inline `copy.t(zh, en)` | i18n (bilingual, outside catalog) |
+| 561 | 报名记录 / 参与 Participation parity issue | `ParticipationParityViews` | ✓ | via host | ✓ | ✓ `:128` | via root | ✓ `:129` `auth.signIn` primary | ✓ | ✓ | ✓ | — |
+| 562 | 话题统计 重试 Club topic stats retry row | `ClubTopicStatsRetry` | ✓ | via host | n/a | ✓ `:45` (not offered for sign-out / forbidden, correct) | via root | via host | ✓ | ✓ | ✓ | — |
+| 563 | 拍照 / 扫码 / 相册 Camera kits | `NativeR2/Games/CameraKits` | ✓ | ✓ `:102`, `:103`, `:242`, `:516` working / judging / processing (busy) | ✓ `:309` album | ✓ `:51` permission + retry | via root | via host | ✓ | ✓ | ✓ | — |
+| 564 | 小组码 选择场次 Club group-code session picker | `MPGap/Club/ClubGapRound4Views` (`ClubGapGroupCodeSessionPickerView`, host `ClubGroupCodeSessionStep`) | ✓ | ✓ host `:46` `CYSkeleton` | ⚠ `:192` `gap.club.groupCode.empty` has no action (invalid / no-permission have 进入管理) | ✓ | via root | via host | ✓ | ✓ | ✓ | **→ club**: `:192` add the same `gap.club.groupCode.enterManage` `.bordered` action (P41) |
+| 565 | 组队页 状态 Team page state | `TeamPageParityViews` (`TeamPageStateView`, host `TeamHomeView:141`) | ✓ | via host | via host | ✓ reload | via root | ✓ `onLogin` | ✓ | ✓ | ✓ | — |
+| 566 | 玩法攻略 + 详情 Social guide + information detail | `SocialGuideViews` | ✓ | ✓ F4 `SocialReadScreen` skeleton | ✓ `:28`, `:115` | ✓ `guideXcx.docsFailed` | via root | via host | ✓ `:38` 2 lines | ✓ | ✓ | low: `:133` `.unknown` state has no action **→ home** (返回, same as `:126`) |
+| 567 | 合作 提现方式已调整 Coop withdraw shell | `CoopWithdrawShellViews` | ✓ | n/a | ✓ `:13` notice | ✓ `:57` + 刷新 | via root | ✗ `:17` `cooperation.login` text only, no 登录 | ✓ | ✓ | ✓ | **→ activity**: F21 one-liner `CYSignInRequiredState(identifier: "cooperation.withdraw.login", title: Text("cooperation.login"))` |
+| 568 | 离线胶囊 Offline capsule | `OfflineCapsule` | ✓ | n/a | n/a | ✓ `:99` recheck | ✓ (is the offline state) | n/a | ✓ | ✓ | ✓ | — |
+| 569 | 玩法题型表单 Play kit question forms | `PlayKitQuestionForms` | ✓ | ✓ `:283` image placeholder (in-place) | ✓ `:56` branch waiting | ✓ `:148` image retry | via root | via host | ⚠ `:229` wheel ticks `.lineLimit(1).minimumScaleFactor(0.5)` (picker wheel, acceptable) | ✓ | ✓ | — |
+| 570 | 故事地址行 Club story map address row | `MPGap/Club/ClubGapRound4Views` (`ClubGapStoryMapAddressRow`, `ClubStoryViews`) | ✓ | via host | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 571 | 结算参考区间 FE reference range bar | `MPGap/Club/ClubGapRound4Views` (`ClubGapFEReferenceRangeBar`, `ClubFEReferenceSettlementHost`) | ✓ | via host | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 572 | 节点详情 Play node detail (re-read for F24) | `PlayNodeDetailView` | ✓ | via host | ✓ | ✓ `:31` | via root | fixed F24 (`:25`) | ✓ | ✓ | ✓ | — |
+| 573 | 游戏会话 Play session (re-read for F24) | `PlaySessionView` | ✓ | via host | ✓ `:22` missing | ✓ `:30`, `:44` | via root | fixed F24 (`:26`) | ✓ | ✓ | ✓ | — |
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -793,11 +837,18 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 17 done (#544–#573). F24 (`PlayIssueView` signed-out 登录) and F25 (`RoamStatusView` root 登录 fallback) applied.
+  New hand-offs: #564 → club (group-code empty action), #550 → club (copy), #567 → activity (F21 one-liner), #556 → mine
+  (F11 one-liner), #551 → roam (low), #566 → home (low). Still open from earlier: #437 #503 #538 #540 → publish;
+  #476 #507 #536 → activity; #521 → journey.
+- Batch 18: next ~30 of the uncovered view files (basename not in this receipt; ~640 with a `body`), in order of state
+  markers: `WP07CommerceViews` (check merchant gating first), `OwnMediaStatusButton`, `ParticipantOriginalCreateRetrySection`,
+  `NativeChannelTextComposer`, `OrdinaryIMSendReceiptRecoveryView`, `WorldAndCityLifecycleSectionView`, `SearchMapComponents`,
+  `ProjectEditLaunchView`, `NativeGameSensorKit`, `MPParityKit`, `IMFileViews`, `ContextualReviewComposer`,
+  `ClubProfileMediaEditor`, `UsageConsentGateView`, `TopicComponents` …
 - Batch 16 done (#514–#543): 49 of 53 open state hand-offs from batches 11–15 closed by the area lanes; F23 applied (last bare
   `mp.route.unavailable` → `RouteUnavailableState`). New hand-offs: #536 → activity; #538 #540 → publish; #521 → journey (low).
   Still open from earlier: #437 #503 → publish; #476 #507 → activity.
-- Batch 17: next ~30 of the uncovered view files (`find App -name '*.swift'` minus receipt names; ~450 left, mostly
-  `*Section` / `*Card` / editor parts read through a host) — prioritise player screens under journey / roam / club.
 - Batch 15 done (#476–#513). F22 applied (gate: labelled loader as the first `List {` row). Open hand-offs this batch:
   #476 #507 → activity; #477 → mine; #478 #503 → publish. Uncovered `.task` list is now exhausted for screens (the rest
   are fixtures / models / modifiers).

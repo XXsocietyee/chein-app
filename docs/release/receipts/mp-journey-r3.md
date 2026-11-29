@@ -434,11 +434,24 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 
 **A lane, 11-29 ~17:3x UTC run (half-hourly):** merged `origin/ui/combined-r7` (75 files, no conflicts); `origin/mp/r3-journey-b` (`e661bd0a2`, B half has no open rows) already in. Brief unchanged since the 12:40 Core-test note, sweep still 02:51 (`8b103a0d8`, checked), `origin/mp/r3-k60-states` still batch 15 (nothing for journey). `check_design_consistency --list` has no unallowed hit in play / playkit / journey / city files (the three left are `PlayerJourneyViews` 参与详情 = mp-mine, `PlayerGapViews` signup busy button = mp-states, `PlayerParityBViews` orient editor already handed off). Checked, no change: the legacy `PlayKitDailySignTicket` "—" for an empty poem is unreachable (`NativeGameKitsB.kinds` covers `.dailySign`; `ChoiceDailySignKit` hides the line block when `lines` is empty, MP `playkit-dailysign` likewise); `PlayRuntimeAndAuxiliaryBindingSectionView` (zh-only audit copy) has no caller. Gates: generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 50). **A half done**, run stopped.
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~18:xx UTC run (hourly, batch 16):** merged `origin/ui/combined-r7` (`9e51ea661`, no conflicts). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked earlier). `origin/mp/r3-k60-states` batch 16 (`a6bb80a04`) closes every earlier journey hand-off and hands one new row to journey, not in the B receipt: 521 (single row, A takes it).
 | k60-states row | MP | Native view | Change | Status |
 |---|---|---|---|---|
 | 521 提示阶梯 分数明细 (level C, in the hint sheet) | `pages/play/play-help.wxml:29-35` (分数明细 expand → lines / `receiptError`; no loading copy in the MP) | `App/PlayHelpLadderPanel.swift` receipt group | expanded 分数明细 before the lines arrive was a `CYLoadingState` spinner in the panel → `CYSkeleton(variant: .row, label: "playHelp.receipt.loading")` with the row's own inset, id `playHelp.receipt.loading` (P42); unavailable line and the lines unchanged. New key `playHelp.receipt.loading` (Loading score detail… / 正在读取分数明细…) | done |
 - 11-29 ~18:xx (row 521): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 49) · one new string `playHelp.receipt.loading` (en + zh-Hans). Batch 16 has no other journey row; every earlier journey hand-off is closed in its re-check. **A half done**, run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+**A lane, 11-29 ~18:3x UTC run (half-hourly):** merged `origin/ui/combined-r7` (`124d6de5b`, 81 files, no conflicts); `origin/mp/r3-journey-b` already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked), `origin/mp/r3-k60-states` still batch 16 (row 521 done last run). Re-scan of "—" fallbacks in the play / city / free-explore files:
+| MP page | Native view | Change | Status |
+|---|---|---|---|
+| `pages/play/index` 下一站 card (MP never shows a bare dash for a stop title; game cards fall back to words, `index.js:247`) | `App/PlayHUD.swift` `PlayHUDReading.nextStop` / `PlayHUDNextStopCard` | a stop with no name showed "Next stop / —" as the card title and VoiceOver read "Next stop —" → falls back to the existing `playRoute.unnamedStop` (未命名地点 / Unnamed stop) in the UI language; default parameter keeps other callers unchanged | done |
+- Checked, no change: `PlayGapMiscSurfaces` (raw order / SMS lines) is behind `#if DEBUG`; `CityCurrentSnapshotView` (raw point ids, lat/long) and `CityActionBudgetView` ("Remaining —" beside its skeleton) are unreachable in Release (composition `cityCurrentSnapshotSelection` / `cityActionBudgetRuntimeGrants` default to nil and are never set).
+- 11-29 ~18:3x (unnamed next stop): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 47) · no new strings (existing `playRoute.unnamedStop`). **A half done**, run stopped.
 >>>>>>> origin/ui/combined-r7
