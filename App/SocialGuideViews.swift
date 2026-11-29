@@ -130,7 +130,12 @@ import SwiftUI
                         } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .unknown:
-                        ContentUnavailableView(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
+                        // k60-states #566: the unknown state leads back like the removed / missing-link states.
+                        ContentUnavailableView {
+                            Label(LocalizedStringKey(InformationDetailPageModel.Copy.unknown), systemImage: "questionmark.folder")
+                        } actions: { CYStateActions {
+                            Button("action.back") { dismiss() }.buttonStyle(.bordered)
+                        } }
                             .accessibilityIdentifier(page.accessibilityIdentifier ?? "").listRowBackground(Color.clear)
                     case .loading, .error, nil:
                         EmptyView()

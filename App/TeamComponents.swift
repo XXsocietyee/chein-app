@@ -169,7 +169,7 @@ struct TeamMemberRow: View {
                 }
                 Text(member.isCaptain ? "team.member.captain" : member.role == 0 ? "team.member.player" : "team.member.unknownRole").font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
-            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityIdentifier("team.remove.\(member.id)") }
+            if let remove { Button("team.remove", role: .destructive, action: remove).accessibilityValue(member.name.isEmpty ? Text("team.member.unnamed") : Text(verbatim: member.name)).accessibilityIdentifier("team.remove.\(member.id)") }
         }
     }
 }
