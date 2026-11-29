@@ -164690,13 +164690,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This image can't be shown right now. No other image will be used instead."
+            "value": "This image can't be shown right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这张图片暂时无法显示，不会替换成其他图片。"
+            "value": "这张图片暂时无法显示"
           }
         }
       }
@@ -164834,13 +164834,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load the image again"
+            "value": "Retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新加载图片"
+            "value": "重试"
           }
         }
       }
