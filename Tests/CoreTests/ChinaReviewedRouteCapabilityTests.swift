@@ -125,7 +125,7 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
         let china = try XCTUnwrap(URL(string: ReviewedMarketLaunch.chinaProductionBaseURL))
         let fixture = try XCTUnwrap(URL(string: "https://example.test/native"))
         let hidden = [
-            "/api/map/public-layers", "/api/login",
+            "/api/login", // d1092e29f admitted the public map-layer read
             "/api/withdrawal/create", "/api/fund/preflight/bank-withdrawal",
             "/api/cart/list", "/api/product/info", "/api/registration/pay", "/api/registration/pay/app",
             "/api/pay/create", "/api/approved-topic-release/v1/prepare"
@@ -146,7 +146,7 @@ final class ChinaReviewedRouteCapabilityTests: XCTestCase {
             approvedBaseURLs: ReviewedMarketLaunch.approvedBaseURLs,
             verifiedCapabilities: [.domesticChinaPhone, .digitalContentPayment, .merchantPayout, .usernamePassword]
         )
-        XCTAssertFalse(paid.showsRoute("/api/map/public-layers"))
+        XCTAssertTrue(paid.showsRoute("/api/map/public-layers")) // d1092e29f: public map-layer read
         XCTAssertFalse(paid.showsRoute("/api/login"))
         XCTAssertFalse(paid.showsRoute("/api/withdrawal/create"))
         XCTAssertFalse(paid.showsRoute("/api/cart/list"))
