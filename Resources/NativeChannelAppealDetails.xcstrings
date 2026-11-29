@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original event time"
+            "value": "Time"
           }
         }
       }
@@ -319,7 +319,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not provided by the original service"
+            "value": "Not provided"
           }
         }
       }
@@ -404,7 +404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request ID"
+            "value": "Request ID"
           }
         }
       }
@@ -438,7 +438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a statement before reviewing the original action."
+            "value": "Enter a statement before you review and send."
           }
         }
       }
@@ -608,7 +608,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action upheld"
+            "value": "Decision upheld"
           }
         }
       }
@@ -625,7 +625,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action reversed"
+            "value": "Decision reversed"
           }
         }
       }
@@ -874,7 +874,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request record is temporarily unavailable. Refresh to read it again; this will not create another appeal or resend automatically."
+            "value": "Your appeal record isn't available right now. Refresh to try again; this won't create another appeal or send anything again."
           }
         },
         "zh-Hans": {
@@ -897,7 +897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome still needs confirmation from the original receipt. No new appeal will be created."
+            "value": "We're still confirming whether your request was received. No new appeal will be created."
           }
         }
       }
@@ -908,7 +908,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original result"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -925,7 +925,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review before retrying original request"
+            "value": "Review and try again"
           }
         },
         "zh-Hans": {
@@ -942,7 +942,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recover original request"
+            "value": "Check your request"
           }
         },
         "zh-Hans": {
@@ -993,7 +993,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm original action"
+            "value": "Review before sending"
           }
         },
         "zh-Hans": {
@@ -1118,7 +1118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh original action and appeal progress"
+            "value": "Refresh decision and appeal progress"
           }
         }
       }
@@ -1129,7 +1129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current session or access is no longer valid. The original pending request is still saved."
+            "value": "Your session has expired or your access changed. Your unsent request is still saved."
           }
         },
         "zh-Hans": {
@@ -1163,7 +1163,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the original result first. Only retry with the same content if the original request wasn't received."
+            "value": "Check the status first. Only try again, with the same content, if your request wasn't received."
           }
         },
         "zh-Hans": {
@@ -1180,7 +1180,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check and retry original request"
+            "value": "Check and try again"
           }
         },
         "zh-Hans": {
@@ -1203,7 +1203,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original status"
+            "value": "Status"
           }
         }
       }
@@ -1231,7 +1231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original appeal deadline"
+            "value": "Appeal deadline"
           }
         },
         "zh-Hans": {
@@ -1254,7 +1254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request outcome is confirmed. Current appeal status is read separately; a past receipt does not enable a new statement or withdrawal."
+            "value": "Your request went through. The appeal's current status is loaded separately and doesn't reopen adding a statement or withdrawing."
           }
         }
       }
@@ -1288,7 +1288,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A submission receipt only confirms that the appeal was accepted for processing. It does not mean the original action was reversed."
+            "value": "Your appeal was received and is being reviewed. This doesn't mean the decision has been reversed."
           }
         }
       }
@@ -1299,7 +1299,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action and appeal progress"
+            "value": "Decision and appeal progress"
           }
         },
         "zh-Hans": {
@@ -1350,7 +1350,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Withdraw original appeal"
+            "value": "Withdraw appeal"
           }
         },
         "zh-Hans": {
@@ -1367,7 +1367,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action"
+            "value": "Your request"
           }
         },
         "zh-Hans": {

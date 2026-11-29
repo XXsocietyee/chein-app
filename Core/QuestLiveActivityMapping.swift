@@ -7,8 +7,10 @@ public struct QuestLiveActivityDescriptor: Equatable, Sendable {
     public let title: String?
     /// Components r1 C1: an event session's venue (`QuestLiveActivityAttributes.place`); nil for runs and audio.
     public let place: String?
-    public init(kind: QuestLiveActivityKind, key: String, title: String?, place: String? = nil) {
-        self.kind = kind; self.key = key; self.title = title; self.place = place
+    /// mp-nav r3 (29): the event session's wallet ticket id (`QuestLiveActivityAttributes.ticketID`); nil otherwise.
+    public let ticketID: Int?
+    public init(kind: QuestLiveActivityKind, key: String, title: String?, place: String? = nil, ticketID: Int? = nil) {
+        self.kind = kind; self.key = key; self.title = title; self.place = place; self.ticketID = ticketID
     }
 }
 
@@ -82,6 +84,12 @@ public enum QuestLiveActivityMapping {
     // MARK: Components r1 C1 — event "Starts in mm:ss · 加入" countdown
 
     public static let eventKey = "event.next"
+    /// mp-nav r3 (29): one key per ticket, so a different next ticket starts a fresh activity with its own title,
+    /// place and pass link instead of updating the old ticket's attributes.
+    public static func eventActivityKey(ticketID: Int?) -> String {
+        guard let ticketID, ticketID > 0 else { return eventKey }
+        return "event.\(ticketID)"
+    }
     /// The countdown shows from this long before a session starts (the system timer reads `h:mm:ss` above an hour).
     public static let eventLeadTime: TimeInterval = 3 * 60 * 60
     /// …and stays this long after the start (reading 已开始 · 加入) so a late player still reaches the pass.
@@ -89,19 +97,21 @@ public enum QuestLiveActivityMapping {
 
     /// The soonest wallet ticket (MP `usableTicket`, F13) whose session start carries a time of day and falls inside
     /// `[now - eventGrace, now + eventLeadTime]`. Date-only starts never count down (no time to count to).
-    /// Nothing inside the window ends the countdown. Display only: no ticket id, code or account reaches the activity.
+    /// Nothing inside the window ends the countdown (whichever ticket it showed). No code or account reaches the
+    /// activity; only the wallet ticket id, as the 加入 link target (mp-nav r3 (29)).
     public static func event(tickets: [TicketWalletTicket], now: Date) -> QuestLiveActivityUpdate {
         let candidates: [(ticket: TicketWalletTicket, start: Date)] = tickets.compactMap { ticket in
             guard ticket.isWalletUsable, ticket.status != .verified, let start = eventStart(ticket),
                   start <= now.addingTimeInterval(eventLeadTime), start > now.addingTimeInterval(-eventGrace) else { return nil }
             return (ticket, start)
         }
-        guard let next = candidates.min(by: { $0.start < $1.start }) else { return .end(.event, key: eventKey, last: nil) }
+        guard let next = candidates.min(by: { $0.start < $1.start }) else { return .end(.event, key: nil, last: nil) }
         let title = next.ticket.title?.trimmingCharacters(in: .whitespacesAndNewlines)
         let place = next.ticket.addressName?.trimmingCharacters(in: .whitespacesAndNewlines)
         let content = QuestLiveActivityContent(status: .active, startsAt: next.start)
-        return .show(.init(kind: .event, key: eventKey, title: title?.isEmpty == false ? title : nil,
-                           place: place?.isEmpty == false ? place : nil), content)
+        return .show(.init(kind: .event, key: eventActivityKey(ticketID: next.ticket.id),
+                           title: title?.isEmpty == false ? title : nil,
+                           place: place?.isEmpty == false ? place : nil, ticketID: next.ticket.id), content)
     }
 
     /// Session start (`usableFrom`, else the owner's `startDate`) only when the server text has a time of day.
