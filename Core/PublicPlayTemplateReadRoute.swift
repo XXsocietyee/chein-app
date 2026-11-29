@@ -58,7 +58,7 @@ public enum PublicPlayTemplateReadRoute {
             let name = String(rest[..<endName])
             let afterName = rest[rest.index(after: endName)...]
             guard afterName.hasPrefix("\r\n\r\n"), allowed.contains(name), fields[name] == nil else { return false }
-            fields[name] = String(afterName.dropFirst(4))
+            fields[name] = String(afterName.dropFirst("\r\n\r\n".count)) // "\r\n" is one Character
         }
         guard required.isSubset(of: Set(fields.keys)), valid(fields), let url = request.url,
               let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary),

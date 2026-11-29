@@ -77,7 +77,8 @@ final class SignedInContentDetailTests: XCTestCase {
     }
     func testActivityMalformedAndUnauthorizedEnvelopeStayErrors() async throws {
         let wire = DetailWire(), service = ActivityService(configuration: try APIConfiguration(baseURL: base), transport: wire)
-        for json in [#"{"code":"200","data":{"id":21,"name":"Wrong"}}"#, #"{"code":200,"data":[]}"#, #"{"code":200,"data":null}"#, #"{"code":500,"data":{"id":21,"name":"Wrong"}}"#] {
+        // 4851569b4: a string "200" code decodes like the MP, so it is no longer a malformed envelope.
+        for json in [#"{"code":200,"data":[]}"#, #"{"code":200,"data":null}"#, #"{"code":500,"data":{"id":21,"name":"Wrong"}}"#] {
             wire.json = json
             do { _ = try await service.detail(id: 21); XCTFail(json) } catch {}
         }
@@ -110,9 +111,12 @@ final class SignedInContentDetailTests: XCTestCase {
         var expired = 0
         let reader = TopicSessionReader(service: TopicService(configuration: try APIConfiguration(baseURL: base), transport: wire),
             currentSession: { current }, onUnauthorized: { _ in expired += 1 })
+        // c9da95476: topic detail (api/topic/info-to-user) is public, so a guest dispatches with no token.
         do { _ = try await reader.topicDetail(id: 31); XCTFail() }
-        catch { XCTAssertEqual(error as? APIError, .unauthorized) }
-        XCTAssertTrue(wire.requests.isEmpty)
+        catch { XCTAssertEqual(error as? APIError, .malformedResponse) }
+        XCTAssertEqual(wire.requests.count, 1)
+        XCTAssertNil(wire.requests.first?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(expired, 0)
         current = try TopicReadSession(accountID: 7, epoch: 1, token: "synthetic", role: "player", viewerRevision: 1)
         wire.pause = true
         let started = expectation(description: "Suspended signed-in detail"); wire.onPaused = { started.fulfill() }

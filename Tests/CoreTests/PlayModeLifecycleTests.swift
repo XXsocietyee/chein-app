@@ -85,13 +85,19 @@ import FoundationNetworking
         let wire = PlayRecoveryRecordingTransport(), owner = try session()
         wire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(free()), 200)
         let value = try model(wire, ModePauseSpy(), owner); await value.load()
-        for evidence in [PlayCompletionEvidence.answer("answer"), .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02"),
-                         .sensor(type: "still", payload: ["heldSec": .int(5)]), .photo(uploadedURL: "https://example.test/proof")] {
+        for evidence in [PlayCompletionEvidence.answer("answer"), .sensor(type: "still", payload: ["heldSec": .int(5)]),
+                         .location(longitude: 1, latitude: 1, coordinateSystem: "WGS84"), .photo(uploadedURL: "https://example.test/proof")] {
             XCTAssertThrowsError(try value.review(nodeID: 701, evidence: evidence))
         }
         let review = try value.review(nodeID: 701, evidence: .scan("store-code"))
         XCTAssertEqual(review.gameplayMode, .freeExploration); XCTAssertNil(review.advance)
         XCTAssertEqual(wire.requests.count, 1)
+        // Owner 11-24 GPS arrival: a store stop without a scan-only visit check also takes a GCJ-02 arrival.
+        let gpsWire = PlayRecoveryRecordingTransport()
+        gpsWire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(free()), 200)
+        let gps = try model(gpsWire, ModePauseSpy(), owner); await gps.load()
+        XCTAssertNoThrow(try gps.review(nodeID: 701, evidence: .location(longitude: 1, latitude: 1, coordinateSystem: "GCJ02")))
+        XCTAssertEqual(gpsWire.requests.count, 1)
     }
     func testStoreArrivalDoesNotRequireAnOrientationAdvancedTaskFirst() async throws {
         let wire = PlayRecoveryRecordingTransport(), owner = try session()

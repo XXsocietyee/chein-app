@@ -91,8 +91,11 @@ extension MerchantOfferWithdrawalUnifiedStoreTests {
     }
     func testKnownHistoricalRootReadsExactScopeAndNeverAcknowledgesOrRewrites() throws {
         let (url, store) = try fixture()
-        let root = url.deletingLastPathComponent().appendingPathComponent("original-v1", isDirectory: true)
-        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let linked = url.deletingLastPathComponent().appendingPathComponent("original-v1", isDirectory: true)
+        try FileManager.default.createDirectory(at: linked, withIntermediateDirectories: true)
+        // The reader walks with O_NOFOLLOW; macOS temp dirs sit under the /var -> /private/var symlink.
+        let real = try XCTUnwrap(realpath(linked.path, nil)); defer { free(real) }
+        let root = URL(fileURLWithPath: String(cString: real), isDirectory: true)
         let p = try pending(), file = try historicalFile(p, root: root), bytes = try Data(contentsOf: file)
         let journal = MerchantOfferWithdrawalOriginalJournal(store: store, historicalRoots: [root])
         XCTAssertEqual(try journal.entries(account: 1, merchant: 2, namespace: "fixture", realm: p.realm), [p])
