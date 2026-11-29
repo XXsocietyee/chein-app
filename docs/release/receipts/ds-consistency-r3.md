@@ -2287,3 +2287,36 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Continue run 4 (8576daddc, merged combined-r7 f043090ce): `generate_project` PASS, `check_scaffold` PASS (includes design
   consistency: 0 debt, 64 allowed, text on art 0), `check_a11y_lint` PASS (0 new), `contract_ratchet --check` 52 failing,
   baseline 52, **new 0**.
+
+## Continue run 62 (2026-11-29, merged combined-r7 d499645d6)
+
+Merge clean. Sweep build 7261f0bc4 (00:44Z) includes runs 59 / 60: **`Lv.3 City explorer`** on `mp-mine/en-d2-me.jpg`
+(one level string, run 60 row closed). Run 61 (state action size) is not in this build yet. No coordinator row for this
+lane in the 00:55 sweep (mp-home, mp-roam; the sticker date row is mp-roam's).
+
+### Batch 1 — official route icons in the brand colour, one pending hue on the invite review
+
+Seen in `mp-roam/sheet-en.jpg` (7261f0bc4, `r3-roam-routes`): the Official routes list drew each route glyph in raw
+system green, a second accent next to the blue brand. The folder (`NativeR2/MapHome`) is a map surface and exempt from
+`accent hue` / `semantic hue`, but this page is a plain list.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| `subpackageRoam/official-routes` `.orl-card` (no cover) → `RoamMapHomeRoutes.swift:68` · B | route glyph `.green` → `CYColor.brand` |
+| `subpackageRoam/official-route` `.orr-node__no` (MP: `color: var(--cy-color-brand)`) → `RoamMapHomeRoutes.swift:199` · B | numbered stop circle `.green` → `CYColor.brand` (MP colour) |
+| member invite rewards "partial" note → `ProfileInviteRewardReviewSection.swift:40` · C | pending `hourglass` raw `.orange` → `CYColor.warningText` (file is exempt only by its `*Reward*` name; it is a profile list) |
+
+MP sections / copy / identifiers unchanged; colour only.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_design_consistency` PASS,
+`contract_ratchet --check` 46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- Simulator look at the next sweep: Official routes glyphs in brand blue (`r3-roam-routes`); run 61 state actions at
+  one size on `mp-states`.
+- Open for the coordinator (run 46 row, still unanswered): Retry prominence — `.bordered` (kit) vs
+  `.borderedProminent` (首页 offline only).
+- Checker gap: `effect_surface` exempts whole folders / `*Reward*` names, so plain list pages inside them (official
+  routes list, invite review) escape `accent hue` / `warning hue`. Narrow it per view once a Swift build can confirm.
+- manual paging debt (18): tests-first sites only; leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner.
