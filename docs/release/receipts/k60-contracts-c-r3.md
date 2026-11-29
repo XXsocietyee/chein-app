@@ -611,3 +611,7 @@ Same comparison again (1190 g–o literal hits in `Core/`, counted per file, wit
 ## Re-scan 11-29 (after merging `ui/combined-r7` @ `0d9b46e99`)
 
 Same comparison (475 distinct g–o literals in `Core/`, interpolations normalised to `{}`). No new non-merchant path is unpinned; the 14 leftovers are the same prefixes (`/api/im/{appeals,channel,message,webhook}/`, `/api/im/chain`, `/api/im/moderation`, `/api/official/v2/{events,parties,organizer-invites}/{}…`) whose concrete routes already have rows, and the `mod-commerce`, `mod-installation`, `mod-owned-report` routes, still not pinnable without an injectable transport. No test file was added this run. Gates: a11y 0 new, contract ratchet new 0, design consistency PASS.
+
+## Re-scan 11-29 (after merging `ui/combined-r7` @ `acc8cbab0`)
+
+Same comparison (475 distinct g–o literals in `Core/`, interpolations normalised to `{}`, merchant included). No new path is unpinned or missing from this receipt. The 3 leftovers are the prefix fragments `/api/official/v2/{parties,organizer-invites}/{}/{}`, whose concrete routes already have rows, and `/api/mod-commerce/native-transactions/restore`, which still can't be pinned without an injectable transport. No test file was added this run.

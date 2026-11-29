@@ -42,14 +42,23 @@ enum TopicScreenIssue {
     }
 }
 struct TopicIssueView: View {
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     let issue: TopicScreenIssue
     var retry: (() -> Void)? = nil
     /// mp-states r3: the one state pattern — ContentUnavailableView with one bordered 重试.
+    /// k60-states F26: signed out / expired shows one 登录 (root sheet, else the 我的 tab) instead of a retry that can't load.
     var body: some View {
         ContentUnavailableView {
             Label(issue.key, systemImage: "exclamationmark.triangle")
         } actions: {
-            if let retry { Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large) }
+            if issue == .unauthorized, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .accessibilityIdentifier("topic.signIn")
+            } else if let retry {
+                Button("topic.retry", action: retry).buttonStyle(.bordered).controlSize(.large)
+            }
         }
         .accessibilityIdentifier("topic.error")
     }

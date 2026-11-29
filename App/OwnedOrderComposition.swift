@@ -187,8 +187,6 @@ struct ProfileOrderTicketTarget: Hashable, Identifiable {
 }
 struct ProfileOrderTicketUnavailableView: View {
     var body: some View {
-        ContentUnavailableView("orderTicketEntry.unavailable", systemImage: "ticket",
-                               description: Text("orderTicketEntry.changed"))
-            .accessibilityIdentifier("orderTicketEntry.changed")
+        RouteUnavailableState(identifier: "orderTicketEntry.changed", title: Text("orderTicketEntry.unavailable"))
     }
 }
