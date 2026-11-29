@@ -927,6 +927,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (81) — history RunCard badges (MP `rc__badges`)
+
+- Rebased on `origin/mp/r3-roam`; `origin/ui/combined-r7` already merged. Brief unchanged for mp-roam since 00:55; sweep still 8b103a0d8. A-half page re-read: `subpackageRoam/history` (`scene-roam-history`) wxml + wxss against `RoamHistoryView`.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `scene-roam-history` `.rc__badges` (wxml: `rc__hex` + `star-filled` per medal, then `{{stamps}} 枚邮票`; wxss: 52 rpx `bg-elevated` tile, radius-sm, `status-warning` ink; stamps = tertiary label, no icon) → `App/RoamSubpageParityViews.swift` `RoamRunCardParityMeta` | Medals drew a bare `hexagon.fill` in the night lantern colour, and the stamp count carried an extra star icon in secondary text. | Each medal is a `star.fill` in a small elevated rounded tile (`@ScaledMetric` 26 pt, `CYRadius.sm`, `CYColor.warningText`), VoiceOver label = medal name as before; the stamp count is plain `.caption` tertiary text. Order, divider, identifiers unchanged; no new strings; no night token on the clean list page. | C · list / `r3-roam-history` |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
