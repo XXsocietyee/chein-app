@@ -508,6 +508,16 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 |---|---|---|---|
 | 共同方案 unavailable / empty (`PlaySharedPlanLifecycleEntry`, pushed from the play results list when the run has an activity scope; its 题组 host `PlaySharedPlanR5HostEntry`; empty list in `PlaySharedPlanLifecycleView`) — code read, no sweep fixture (level C) | MP global cy-empty: a short reason in player words, system back leaves | the description read 需要当前活动原 PLAYER 读取、回执与安全恢复配置；公共地图和工作人员权限不能代替。 / “Requires the current event's original PLAYER read, receipt and safe-recovery configuration…” in **both** languages whenever the Release composition does not admit the play reads (the link stays visible); the 题组 state said 需要有效的方案票据、读取权限和可恢复的本机存储; the empty list said 当前原视图没有共同方案 / “The current original view has no shared plan.” | catalog values only (`Resources/Localizable.xcstrings`, keys unchanged, no Swift change): 这场活动的共同方案还没有开放，稍后再来看看。 / “This event’s shared plan isn’t open yet. Check back later.”; 题组还没有准备好，请返回共同方案后再试。 / “This question set isn’t ready yet. Go back to the shared plan and try again.”; 这场活动还没有共同方案。 / “This event doesn’t have a shared plan yet.” |
 
+## Run 11-29 ~12:40 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean, e1e314682). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half done at 11:52, no overlap). Scan: section failures drawn as bare text + a loose button (search-map ones are `→ home` in `k60-states-r3.md`, left). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 会员 · 当前权益 (`MemberHomeHeader` benefits section, 我的 · 会员 / `pages/member`) — code read, fixture `e4-member` loaded state (level B) | MP cy-inline-error 加载失败 · 重试 | a failed benefits read was a grey text line with a loose borderless 重试 under it in a `VStack` | one `CYSectionFailure` row: warning glyph + `member.benefits.failed` with the borderless 重试 beside it (ids `member.benefits.failed` / `.retry` kept, no new keys) |
+| 钱包 · 收益 · 资金阶段 (`WalletEarningsOverview` stages block, from 钱包 · 收益) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed stages read was a bare `Text` line followed by a loose `.bordered` 重试 | one `CYSectionFailure` row with the borderless 重试 beside it (static-text id `wallet.earnings.stages.failed` and button id `.retry` kept for `WalletEarningsOverviewUITests` / `WalletFundsStagesAccessibilityFlowTests`) |
+| 俱乐部结算 · 个人资金阶段 (`ClubPersonalFundsStagesSection`, club settlement) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a hand-made `HStack` (grey text + `Spacer` + borderless 重试) | `CYSectionFailure` with 重试 beside it (id `clubSettlement.funds.retry` kept) |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
