@@ -775,6 +775,14 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (68) — merge `ui/combined-r7`; sweep beb1e5567 clean for roam; A half still done
+
+- Merged `origin/ui/combined-r7` (fast-forward; roam-adjacent changes from mp-states `1ebd78e07` 登录 on received stamps signed-out, ds-consistency `0d8d16b3f` `CYLoadMoreRow` — kept). Brief: 00:30 sweep is club / states; no new mp-roam finding. No `cursor-k60-a*` receipts on any branch; `cursor-k50-p01..p03` have no new roam lane-layout rows. B lane: nothing new (`ed33cbfde`, B half done).
+- Sweep beb1e5567 (00:14), `mp-roam/sheet-en.jpg`: d2-roam / d6-roam (same light map, collapsed sheet Start roaming row), stamp album (P49 grid), city sticker, official routes all read correctly. No change.
+- Coverage check: all 27 MP pages under `pages/roam` + `subpackageRoam` have a receipt row.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+- A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, stopped per the 15:45 collision rule.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
