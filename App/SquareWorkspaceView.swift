@@ -395,10 +395,10 @@ struct SquareWorkspaceRevisionRow: Identifiable {
         if let date = full.date(from: value) { return date }
         let plain = ISO8601DateFormatter()
         if let date = plain.date(from: value) { return date }
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        return local.date(from: value)
+        let local = ISO8601DateFormatter()
+        local.formatOptions = [.withFullDate, .withTime, .withDashSeparatorInDate, .withColonSeparatorInTime]
+        local.timeZone = TimeZone.current
+        return local.date(from: value.replacingOccurrences(of: " ", with: "T"))
     }
 }
 

@@ -175847,7 +175847,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel request"
+            "value": "Cancel signup"
           }
         },
         "zh-Hans": {
@@ -175915,7 +175915,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Resend"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -289107,7 +289107,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uses the original team and version just read; if the result is unclear, only the original request is checked."
+            "value": "Uses the team and version you just loaded. If the result is unclear, we only check your sign-up and don't send it again."
           }
         },
         "zh-Hans": {
@@ -289226,7 +289226,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request is kept and won't be resubmitted automatically."
+            "value": "Your action is saved and won't be sent again automatically."
           }
         },
         "zh-Hans": {
@@ -289991,7 +289991,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original participation request is complete."
+            "value": "Your sign-up went through."
           }
         },
         "zh-Hans": {
@@ -290008,7 +290008,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original participation request was not accepted."
+            "value": "Your sign-up wasn't accepted."
           }
         },
         "zh-Hans": {
@@ -290569,7 +290569,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original record is kept; this page will not start a game or submit again."
+            "value": "Your sign-up is saved. This page won't start a game or send it again."
           }
         },
         "zh-Hans": {
@@ -290586,7 +290586,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original record is temporarily unreadable, so nothing can be submitted for now."
+            "value": "Can't read your saved action right now, so you can't submit yet."
           }
         },
         "zh-Hans": {
@@ -290603,7 +290603,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Your action"
           }
         },
         "zh-Hans": {
@@ -290671,7 +290671,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request result"
+            "value": "Sign-up result"
           }
         },
         "zh-Hans": {
@@ -290688,7 +290688,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request result is not yet confirmed. Check the original result and do not submit again."
+            "value": "We haven't confirmed your sign-up yet. Check its status instead of sending it again."
           }
         },
         "zh-Hans": {
@@ -290705,7 +290705,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading the original request is temporarily unavailable."
+            "value": "Can't check your sign-up right now."
           }
         },
         "zh-Hans": {
@@ -290909,7 +290909,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Participation information is unavailable; please keep the original request record."
+            "value": "Your sign-up details aren't available right now. Your sign-up is still saved."
           }
         },
         "zh-Hans": {
@@ -290926,7 +290926,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Participation recovery is unavailable; saved requests will not be resent."
+            "value": "Can't check sign-ups right now. Saved sign-ups won't be sent again."
           }
         },
         "zh-Hans": {
@@ -290977,7 +290977,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Participation request recovery"
+            "value": "Check your sign-up"
           }
         },
         "zh-Hans": {
@@ -291623,7 +291623,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Authorization for this original request hasn't been obtained."
+            "value": "This action isn't allowed yet."
           }
         },
         "zh-Hans": {
@@ -291810,7 +291810,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Verified original result"
+            "value": "Result confirmed"
           }
         },
         "zh-Hans": {
@@ -292626,7 +292626,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original record cannot be verified; no new request will be made."
+            "value": "Couldn't confirm your saved sign-up. Nothing new will be sent."
           }
         },
         "zh-Hans": {
@@ -292643,7 +292643,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local request cannot be verified; please keep the record. No new request will be made."
+            "value": "Couldn't confirm the sign-up saved on this device. Nothing new will be sent."
           }
         },
         "zh-Hans": {
@@ -293544,7 +293544,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original result"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -293697,7 +293697,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking original request"
+            "value": "Checking your sign-up…"
           }
         },
         "zh-Hans": {
@@ -293867,7 +293867,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No participation requests awaiting confirmation."
+            "value": "No sign-ups waiting for confirmation."
           }
         },
         "zh-Hans": {
@@ -293884,7 +293884,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No requests awaiting confirmation"
+            "value": "Nothing waiting for confirmation"
           }
         },
         "zh-Hans": {
@@ -294768,7 +294768,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result awaiting confirmation. The original request won't be submitted again."
+            "value": "Waiting for the result. Your action won't be sent again."
           }
         },
         "zh-Hans": {
@@ -294972,7 +294972,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Please keep the original request record. This entry will not resubmit."
+            "value": "Your sign-up is saved. This screen won't send it again."
           }
         },
         "zh-Hans": {
@@ -375795,7 +375795,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No original send was found. It may still have been sent. Do not send again."
+            "value": "We couldn't find this invitation. It may still have been sent, so don't send it again."
           }
         },
         "zh-Hans": {
@@ -375812,7 +375812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request cannot be read right now. Do not send again."
+            "value": "Couldn't check your invitations right now. Don't send them again."
           }
         },
         "zh-Hans": {
@@ -375829,7 +375829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Loading"
+            "value": "Checking invitations…"
           }
         },
         "zh-Hans": {
@@ -375846,7 +375846,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests"
+            "value": "Unconfirmed invitations"
           }
         },
         "zh-Hans": {
@@ -375880,7 +375880,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These invitations are not confirmed yet. Do not send them again. A missing record does not prove nothing was sent; contact the platform if you cannot confirm."
+            "value": "We haven't confirmed these invitations yet, so don't send them again. A missing invitation doesn't mean it wasn't sent; contact support if you can't confirm it."
           }
         },
         "zh-Hans": {
@@ -376033,7 +376033,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Query the original request"
+            "value": "Check signup status"
           }
         },
         "zh-Hans": {
@@ -376050,7 +376050,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry with the original input"
+            "value": "Try again with the same details"
           }
         },
         "zh-Hans": {
@@ -376067,7 +376067,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the request that has not run"
+            "value": "Stop this signup"
           }
         },
         "zh-Hans": {
@@ -376084,7 +376084,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping applies only to an original request that has not run. Work already submitted is not undone."
+            "value": "You can only stop a signup that hasn't gone through yet. Anything already submitted stays as it is."
           }
         },
         "zh-Hans": {
