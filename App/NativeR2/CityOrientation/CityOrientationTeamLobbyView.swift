@@ -73,7 +73,7 @@ import SwiftUI
                 } actions: {
                     Button("action.retry") { Task { await load() } }
                 }.controlSize(.large)
-                .accessibilityIdentifier("orientLobby.failed")
+                .accessibilityIdentifier("orientLobby.failed").listRowBackground(Color.clear)
             case .loaded(let teams):
                 let open = filtered(teams)
                 if open.isEmpty {
@@ -82,7 +82,7 @@ import SwiftUI
                     } actions: {
                         Button("nativeR2.city.lobby.mine") { role = .mine }
                     }.controlSize(.large)
-                    .accessibilityIdentifier("orientLobby.empty")
+                    .accessibilityIdentifier("orientLobby.empty").listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(open, id: \.teamID) { team in
@@ -192,7 +192,7 @@ import SwiftUI
                 } actions: {
                     Button("nativeR2.city.lobby.join", action: onBrowse)
                 }.controlSize(.large)
-                .accessibilityIdentifier("nativeR2.city.lobby.noTeam")
+                .accessibilityIdentifier("nativeR2.city.lobby.noTeam").listRowBackground(Color.clear)
             }
         }
         .task { await load() }

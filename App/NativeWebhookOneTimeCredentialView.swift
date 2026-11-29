@@ -47,7 +47,7 @@ import UniformTypeIdentifiers
                 } actions: {
                     Button { model.dismissSheet() } label: { Text(verbatim: nativeWebhookLocalized("d7.webhook.close")) }
                         .buttonStyle(.bordered).controlSize(.large)
-                }
+                }.listRowBackground(Color.clear)
             }
         }
         .nativeChannelFlowPage()

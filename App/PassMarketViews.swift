@@ -247,7 +247,7 @@ struct PassMarketView: View {
                         .buttonStyle(.bordered).controlSize(.large)
                         .accessibilityIdentifier("passMarket.retry")
                 }
-                .accessibilityIdentifier("passMarket.error")
+                .accessibilityIdentifier("passMarket.error").listRowBackground(Color.clear)
             case .ready(let content):
                 switch tab {
                 case .shop: shop(content)
@@ -1105,7 +1105,7 @@ struct PassOrderDetailView: View {
                         .buttonStyle(.bordered).controlSize(.large)
                         .accessibilityIdentifier("passOrder.retry")
                 }
-                .accessibilityIdentifier("passOrder.error")
+                .accessibilityIdentifier("passOrder.error").listRowBackground(Color.clear)
             case .ready(let order):
                 content(order)
             }

@@ -52,7 +52,7 @@ import SwiftUI
                         } icon: {
                             Image(systemName: "tray")
                         }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 ForEach(rows, id: \.id) { row in
                     Section {

@@ -20,7 +20,7 @@ import SwiftUI
                         Label { Text("profile.preferenceRemoval.empty").accessibilityIdentifier("profile.preferenceRemoval.empty") } icon: {
                             Image(systemName: "tag.slash")
                         }
-                    }
+                    }.listRowBackground(Color.clear)
                 } else {
                     Section {
                         ForEach(original, id: \.self) { id in

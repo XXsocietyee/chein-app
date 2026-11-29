@@ -52,7 +52,7 @@ import SwiftUI
                         ContentUnavailableView {
                             Label { Text("channel.noMessages", tableName: "NativeChannel") } icon: { Image(systemName: "bubble.left.and.bubble.right") }
                         }
-                        .listRowSeparator(.hidden)
+                        .listRowSeparator(.hidden).listRowBackground(Color.clear)
                     }
                     // Same row rules as direct chat: grouped time, avatar and name on received rows only.
                     let dividers = IMInboxTime.dividers(for: renderedMessages, now: Date())

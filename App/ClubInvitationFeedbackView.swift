@@ -331,11 +331,11 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                         else if model.phase == .denied {
                             ContentUnavailableView {
                                 Label { Text("club.inviteFeedback.ownerRequired").accessibilityIdentifier("club.inviteFeedback.detail.denied") } icon: { Image(systemName: "person.crop.circle.badge.exclamationmark") }
-                            }
+                            }.listRowBackground(Color.clear)
                         } else if model.phase == .failed {
                             ContentUnavailableView {
                                 Label { Text("club.inviteFeedback.failed").accessibilityIdentifier("club.inviteFeedback.detail.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            }
+                            }.listRowBackground(Color.clear)
                         } else if let snapshot {
                             if let target = snapshot.target(key: item.key, context: item.context, snapshotID: model.snapshotID) {
                                 ClubInvitationFeedbackRowLabel(row: target.row)
@@ -349,7 +349,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                             } else {
                                 ContentUnavailableView {
                                     Label { Text("cooperation.unavailable").accessibilityIdentifier("club.inviteFeedback.detail.unavailable") } icon: { Image(systemName: "envelope") }
-                                }
+                                }.listRowBackground(Color.clear)
                             }
                         } else {
                             CYLoadingState("club.loading")
