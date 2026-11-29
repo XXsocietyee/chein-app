@@ -377814,6 +377814,57 @@
           }
         }
       }
+    },
+    "nativeR2.mapHome.location.prime.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on location to find stories near you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启定位，发现身边的故事"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.prime.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Events, places and teams near you appear on the map."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近的活动、地点和队伍会显示在地图上。"
+          }
+        }
+      }
+    },
+    "nativeR2.mapHome.location.privacy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location is only used to match places nearby."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置只用于匹配附近的地点。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
