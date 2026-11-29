@@ -162,7 +162,9 @@ extension PlayKitScreen {
                 .background(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).fill(CYNight.tilePink))
                 .accessibilityIdentifier("playkit.bingo.lineBanner")
         }
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: 3), spacing: 12) {
+        // Three columns as in the mini-program; at accessibility sizes one column, so cell titles
+        // are not broken letter by letter. Cell numbers keep the board order.
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), alignment: .top), count: dynamicTypeSize.isAccessibilitySize ? 1 : 3), spacing: 12) {
             ForEach(0..<9, id: \.self) { index in
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
