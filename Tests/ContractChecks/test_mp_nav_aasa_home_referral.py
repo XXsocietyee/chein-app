@@ -1,4 +1,4 @@
-"""mp-nav r3 (15): the AASA claims /pages/index/index only with an inviter or scene query (MP invite card, home QR); the bare tab root stays the site home."""
+"""mp-nav r3 (16): the AASA claims /pages/index/index only with an inviter or scene query (MP invite card, home QR); the bare tab root stays the site home."""
 from pathlib import Path
 import json
 import unittest
