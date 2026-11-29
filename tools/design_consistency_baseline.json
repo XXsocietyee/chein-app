@@ -731,6 +731,15 @@
     "App/ProfileSelfGrowthSection.swift": {
       "page spinner": 1
     },
+    "App/ProfileSelfMedalsSection.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileSelfOrdersSection.swift": {
+      "page spinner": 1
+    },
+    "App/ProfileSelfProjectsSection.swift": {
+      "page spinner": 1
+    },
     "App/ProfileWeeklyPointsSection.swift": {
       "page spinner": 1
     },
@@ -756,6 +765,9 @@
       "page spinner": 1
     },
     "App/RewardCouponSelector.swift": {
+      "page spinner": 1
+    },
+    "App/RewardPledgeViews.swift": {
       "page spinner": 1
     },
     "App/RoamCreatedStampView.swift": {
