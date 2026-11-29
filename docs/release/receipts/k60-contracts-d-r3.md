@@ -445,10 +445,40 @@ No Core model change. Switches unchanged.
 
 No Core model change: every field the play page reads from these replies is already decoded. Switches unchanged; the services stay dormant unless the host enables the capability.
 
+## Slice 19 (11-29): preference + preference tags, journey record reads + ask + opening + thought sync, post-game reads, ticket seats, 23 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/play/preference/{nodeId}` | GET scope (`activityId` or `topicId`), node in path | `K60PlayPreferenceContractTests.testPreferenceIsGetOnNodePathWithScopeAndDecodesStepsAndInheritedTags` | pinned |
+| `/api/play/preference/{nodeId}/submit` | POST JSON scope + `choices` (+ `routeActionId, expectedRouteVersion`; or `reuseTagCode`) | `K60PlayPreferenceContractTests.testPreferenceSubmitIsJSONPostWithScopeChoicesAndRouteAdvanceAndDecodesEvaluation`, `…testPreferenceSubmitWithReusedTagSendsReuseCodeAndNoChoices` | pinned (tiebreak reply too) |
+| `/api/play/tag/{tagId}/confirm` | POST, no body | `K60PlayPreferenceContractTests.testTagConfirmIsPostWithoutBodyOnTagPathAndRequiresConfirmedStatus` | pinned |
+| `/api/play/tag/{tagId}/correct` | POST JSON `tagValue` | `K60PlayPreferenceContractTests.testTagCorrectIsJSONPostWithTagValueOnTagPathAndKeepsCorrectedValue` | pinned |
+| `/api/play/journey/casebook` | GET `topicId, activityId` | `K60JourneyNarrativeContractTests.testCasebookIsGetWithTopicAndActivityAndDecodesFactsRelationsAndLog` | pinned |
+| `/api/play/journey/backpack` | GET `topicId, activityId` (0 for a topic run) | `K60JourneyNarrativeContractTests.testBackpackIsGetWithExplicitZeroActivityForTopicRunAndDecodesNodes` | pinned |
+| `/api/play/journey/stage-end` | GET `topicId, activityId, chapterId` | `K60JourneyNarrativeContractTests.testStageEndIsGetWithChapterIDAndDecodesChangedOpenAndStats` | pinned |
+| `/api/play/journey/ending` | GET `topicId, activityId` | `K60JourneyNarrativeContractTests.testEndingIsGetWithScopeAndDecodesSummaryEpiloguesBadgeAndArchive` | pinned |
+| `/api/play/journey/ask` | POST JSON `topicId, activityId, nodeId, questionId` | `K60JourneyNarrativeContractTests.testAskIsJSONPostWithScopeNodeAndQuestionAndDecodesReceipt` | pinned (dormant: `asksEnabled` off in Release) |
+| `/api/play/journey/opening/complete` | POST JSON scope + `topicId, chapterId, expectedVersion` | `K60JourneyNarrativeContractTests.testOpeningCompleteIsJSONPostWithScopeChapterAndExpectedVersion` | pinned (dormant: `.journeyOpening` in no production set) |
+| `/api/play/journey/thought/sync` | POST JSON `topicId` (+ `activityId`), `claim[]` | `K60JourneyNarrativeContractTests.testThoughtSyncIsJSONPostWithTopicAndClaimsAndDecodesNewerRouteState` | pinned |
+| `/api/play/player-journey/report` | GET `activityId, topicId, runId` (empty / 0 dropped) | `K60SeatInvitationContractTests.testReportIsGetWithRunScopeAndDecodesScoreRankAndNodes` | pinned |
+| `/api/play/player-journey/memory` | GET `activityId, topicId, runId` (empty / 0 dropped) | `K60SeatInvitationContractTests.testMemoryIsGetWithTopicOnlyAndDecodesMomentsAndCompanions` | pinned |
+| `/api/play/player-journey/choices` | GET `activityId, topicId` | `K60SeatInvitationContractTests.testChoicesIsGetWithActivityAndTopicAndKeepsTeamCapacity` | pinned |
+| `/api/play/player-journey/seats` | GET `registrationId` | `K60SeatInvitationContractTests.testSeatsIsGetWithRegistrationIDAndKeepsSeatRowsAndTransferFlags` | pinned |
+| `/api/play/seat-invitations` | GET `registrationId` (PWave seat list) | `K60SeatInvitationContractTests.testSeatInvitationListIsGetWithRegistrationIDAndDecodesSeatRows` | pinned |
+| `/api/play/seat-invitations/{invitationId}` | GET, id in path, no query | `K60SeatInvitationContractTests.testSeatInvitationDetailIsGetOnInvitationPathWithoutQuery` | pinned |
+| `/api/play/seat-invitations/invite` | POST JSON `registrationId, requestId` | `K60SeatInvitationContractTests.testSeatInviteIsJSONPostWithRegistrationAndRequestIDAndKeepsHold` | pinned (not a money write) |
+| `/api/play/seat-invitations/claim` | POST JSON `token, requestId` | `K60SeatInvitationContractTests.testSeatClaimIsJSONPostWithTokenAndRequestID` | pinned |
+| `/api/play/seat-invitations/{invitationId}/cancel` | POST JSON `requestId` | `K60SeatInvitationContractTests.testSeatCancelIsJSONPostOnInvitationPathWithRequestIDOnly` | pinned |
+| `/api/play/seat-invitations/transfer-phone` | POST JSON `registrationId, seatNo` (numbers), `name, phone, requestId` | `K60SeatInvitationContractTests.testSeatTransferPhoneIsJSONPostWithNumericIDsNameNormalizedPhoneAndRequestID` | pinned (phone normalized from `+86 …`) |
+| `/api/play/seat-invitations/claim-phone/{token}` | POST JSON `{}` | `K60SeatInvitationContractTests.testSeatClaimPhoneIsJSONPostWithEmptyObjectOnTokenPath` | pinned |
+| `/api/play/seat-invitations/mine` | GET, no query | `K60SeatInvitationContractTests.testSeatMineIsGetWithoutQueryAndKeepsPendingPhoneInvites` | pinned |
+
+No Core model change: the seats, report, memory and journey record pages read only fields these decoders already keep (seat rows are read raw by the App binding, as in the MP `journey-view.seatsView`). Switches unchanged. The four compile traps were checked by grep (no `await` in an assertion, no `hash`/`description`/`name` properties, no `[Any]` equality, no `"#` inside a `#"…"#` literal).
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
 - **Team prefixes:** `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
 - **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
-- **Next runs, by domain:** `api/play/*` (~73 left after slice 18: theme/*, journey/*, seat-invitations/*, player-journey/*, check/*, advanced/*, preference/tag, run-session save/clear and sensor-result (need the journaled recovery transport), store-day answer/arrive/checkin/photo), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only; left: `create`, `stripe/{intent,applepay,checkout}`), `api/support/tickets*`, `api/video-bounty/campaign`.
+- **Next runs, by domain:** `api/play/*` (~50 left after slice 19: theme/*, check/*, advanced/*, rpg/status, run/branch, run/profile, character, contact, encounter, growth, setup, scan-entry, my-completed, feedback/submit, help/shared, help/advanced/receipt, city-orientation/receipt, run-session save/clear and sensor-result (need the journaled recovery transport), store-day answer/arrive/checkin/photo), `api/topic/*` (~26 left: edit-requests, attribute-author (versioned, dormant), cancel (journaled coordinator), create/update/v2, chapter finish/recruit, info-to-*, report, module-preflight, publish-check/status…), `api/verify/*` (`citynode/receipt`: deferred-merchant), `api/pay/*` (money: request shape only; left: `create`, `stripe/{intent,applepay,checkout}`), `api/support/tickets*`, `api/video-bounty/campaign`.
 - **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.
