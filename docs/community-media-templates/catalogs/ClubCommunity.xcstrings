@@ -381,13 +381,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community member"
+            "value": "Chein player"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区用户"
+            "value": "城瘾玩家"
           }
         }
       }

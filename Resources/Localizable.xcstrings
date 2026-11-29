@@ -18249,13 +18249,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community member"
+            "value": "Chein player"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区用户"
+            "value": "城瘾玩家"
           }
         }
       }
@@ -18869,6 +18869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看完整评论"
+          }
+        }
+      }
+    },
+    "club.discussion.loadError": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load comments"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论加载失败"
           }
         }
       }

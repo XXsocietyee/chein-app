@@ -919,6 +919,13 @@ Merged `origin/ui/combined-r7` (fast-forward).
 | `pages/club/topic-detail` 主理人答复 (host answer sheet; level C) — k60 #430 | `App/ClubStoryHostAnswer.swift:62` | Unchanged | **Fixed (P42).** `HStack { ProgressView(); Text }` → `CYSkeleton(.row, label: "club.story.answer.loading")` on a clear row; identifier kept |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 49).
 
+## Pass 95: no new sweep (latest still 8b103a0d8; en sheet re-read, Find clubs / members items already fixed in code); no new coordinator finding; no Not done rows; k60-states list unchanged for club (batch 13 #398-#430 closed in pass 94); OWNER GOAL P0/P1 scan of the post comment panel against MP `pages/club/detail` wxml:135-148
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/detail` 帖文 inline comments (wxml:135-148; level B) | `App/ClubPostDiscussion.swift` `ClubPostDiscussionPanel`; catalog `club.community.user` (also post author `ClubPostAuthorProfile:51`, `ClubCommunityViews:1515`, `ClubDetailR8Mounts:516`) | ✓ comment rows (name · text), 举报 on others' comments (`UGCSafetyMenuButton`), error + 重试, empty 还没有评论，来抢沙发; 删除 and the 写评论 bar live in 查看完整评论 (`ClubCommunityCommentsView`, one tap) | **gap → fixed (P0 wrong text / P1 copy).** (1) A blank nickname read 社区用户 / "Community member"; MP uses 城瘾玩家 for comments, members and the leaderboard (wxml:137,297,326) → catalog value now 城瘾玩家 / "Chein player" (same words as the members list, pass 93), covering all four sites. (2) The failure line said 加载失败，请刷新 next to a 重试 button → new key `club.discussion.loadError` 评论加载失败 / "Couldn't load comments" (MP cy-error title). (3) Removed the extra 刷新 row under the comments (MP has none; reopening the panel and closing the full sheet already reload; failure keeps 重试), OWNER RULE 2 one refresh pattern. Ids unchanged; fragment pin `docs/community-media-templates/catalogs/ClubCommunity.xcstrings` updated to the same words |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 51).
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
