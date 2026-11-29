@@ -786,6 +786,13 @@ Fetched; checked out `origin/mp/r3-activity` (14b68a225) and merged `origin/ui/c
 | k60-states #413: 卡券申诉 (`subpackagePass` appeal) `.loginRequired` | `App/BundleAppealView.swift` | sections unchanged ✓ | The signed-out state was a warning note with no way forward; with the root sign-in sheet available it is a `CYStateLayout` with 登录 (`mp.common.signIn`, id `bundleAppeal.signIn`) opening the sheet over the page via `\.rootSignIn`; hosts without it keep the note (no dead button). Level C; unbuilt here |
 | k60-states #407: 附近队伍 host, stale destination (`pages/team`) | `App/SessionNearbyTeamView.swift` | sections unchanged ✓ | The stale pushed page (`nearby.stale`, account changed) was a lone `arrow.clockwise` empty state with no action; now `CYStateLayout` with 刷新 / Refresh (`nearby.refresh`, id `nearby.stale.refresh`) that returns to the list, which re-reads for the current account. Level C; unbuilt here |
 
+## Ninety-second session (11-29 hourly, k60-states #422)
+Fetched; checked out `origin/mp/r3-activity` (283c693b5) and merged `origin/ui/combined-r7` (80f23f52d, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 / 15:00 notes are for k60 Core tests). `k60-states-r3.md` (48cd820d1) has no `→ activity` row after #432; B lane (d7c332cf7) half done, nothing new to mark. Not done rows are blocked or documented keeps. So this run takes #422, left open last run ("catalog when next touched").
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| k60-states #422: 取消活动并退款 host cancel (`pages/activity/detail`, `scene-play-activity-detail` + `danger-actions.js`) | `App/ActivityHostCancelView.swift` | host-management entry → loading → blocked / count unknown + 重新检查 → 操作影响 → 取消原因 + validation → confirm dialog → 活动已取消 ✓ (unchanged) | Every fixed inline `c.t(zh, en)` / `PlayAreaPopupCopy.text` pair (26 strings, section + sheet + alert) now comes from `Localizable` `activity.hostCancel.*` through one `s(key)` helper per view; Done / Close / Retry reuse `action.done` / `action.close` / `action.retry`. Same words in both languages (fragment `docs/port/strings/mp-activity-r3-hostcancel.json`). The two count-interpolated lines keep `c.tr` / `PlayAreaPopupCopy.text`, which already pluralize the English count. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -806,6 +813,7 @@ Fetched; checked out `origin/mp/r3-activity` (14b68a225) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Ninety-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · host cancel ack + activity detail contract suites OK
 - Ninety-first session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · host cancel + activity detail + official event contract suites OK
 - Eighty-eighth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · registration pay contract suites OK (15)
