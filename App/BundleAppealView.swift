@@ -3,6 +3,7 @@ import SwiftUI
 /// Appeal form for a voucher the merchant forgot to scan. Unmounted; no route, no composition wiring.
 /// All copy says "submitted for review"; nothing here says refunded or consumed. Evidence references come
 /// from the existing own-media upload path via `evidenceRefs` (no uploader is added here).
+/// Strings come from the `BundleCommerce` catalog (`bundle.appeal.*`).
 @MainActor struct BundleAppealView: View {
     @ObservedObject var model: BundleAppealModel
     let registrationID: FreeExploreLaunchID
@@ -12,8 +13,10 @@ import SwiftUI
     @State private var note = ""
     @QuestifyReduceMotion private var reduceMotion
 
-    private func text(_ zh: String, _ en: String) -> Text { Text(verbatim: W8Text.t(zh, en)) }
-    private func phrase(_ zh: String, _ en: String) -> String { W8Text.t(zh, en) }
+    private func phrase(_ key: String) -> String {
+        String(localized: String.LocalizationValue(stringLiteral: key), table: "BundleCommerce")
+    }
+    private func text(_ key: String) -> Text { Text(verbatim: phrase(key)) }
 
     private var busy: Bool { model.state == .submitting }
     private var locked: Bool {
@@ -25,7 +28,7 @@ import SwiftUI
 
     var body: some View {
         Cloud03Screen(
-            title: phrase("申诉", "Appeal"),
+            title: phrase("bundle.appeal.title"),
             seed: "bundle-appeal",
             symbol: "exclamationmark.bubble"
         ) {
@@ -50,27 +53,25 @@ import SwiftUI
     private var formSection: some View {
         Section {
             Picker(selection: $reason) {
-                text("商家忘记核销", "Merchant forgot to scan").tag(BundleAppealReason.merchantForgotScan)
-                text("其他", "Other").tag(BundleAppealReason.other)
-            } label: { text("申诉原因", "Reason") }
-            TextField(phrase("补充说明（最多500字）", "Note (up to 500 characters)"), text: $note, axis: .vertical)
+                text("bundle.appeal.reason.forgotScan").tag(BundleAppealReason.merchantForgotScan)
+                text("bundle.appeal.reason.other").tag(BundleAppealReason.other)
+            } label: { text("bundle.appeal.reason") }
+            TextField(phrase("bundle.appeal.note"), text: $note, axis: .vertical)
                 .lineLimit(3...8)
-                .accessibilityLabel(Text(verbatim: phrase("补充说明（最多500字）", "Note (up to 500 characters)")))
+                .accessibilityLabel(text("bundle.appeal.note"))
                 .onChange(of: note) { _, value in
                     if value.count > BundleAppealLimits.maxNoteCharacters { note = String(value.prefix(BundleAppealLimits.maxNoteCharacters)) }
                 }
             Label(
-                phrase(
-                    "已附证据 \(evidenceRefs.count)/\(BundleAppealLimits.maxEvidenceRefs)",
-                    "Evidence attached \(evidenceRefs.count)/\(BundleAppealLimits.maxEvidenceRefs)"
+                String(
+                    format: phrase("bundle.appeal.evidence %lld %lld"),
+                    Int64(evidenceRefs.count),
+                    Int64(BundleAppealLimits.maxEvidenceRefs)
                 ),
                 systemImage: "paperclip"
             )
         } footer: {
-            text(
-                "提交后将进入审核，结果以审核为准；提交不代表已退款或已核销。",
-                "Your appeal goes to review. Submitting it doesn't refund or redeem anything by itself."
-            )
+            text("bundle.appeal.footer")
         }
         .disabled(locked)
     }
@@ -82,7 +83,7 @@ import SwiftUI
         case .submitting:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text(verbatim: phrase("正在提交", "Submitting"))
+                text("bundle.appeal.submitting")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -90,49 +91,41 @@ import SwiftUI
             submittedStatus(appeal)
         case .awaitingReadback:
             Cloud03Note(
-                text: text("未能确认是否已提交，请先查询结果。", "We couldn't confirm whether it was submitted. Check the result first."),
+                text: text("bundle.appeal.awaiting"),
                 symbol: "questionmark.circle",
                 tone: .warning
             )
         case .readbackNotFound:
             Cloud03Note(
-                text: text("暂未查到该申诉。可以再次查询，或使用同一申请重新提交。", "No record yet. Check again, or send the same appeal again."),
+                text: text("bundle.appeal.notFound"),
                 symbol: "magnifyingglass",
                 tone: .warning
             )
-        case .blocked(let code):
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                Cloud03Note(
-                    text: text("这次申诉未被受理。", "This appeal wasn't accepted."),
-                    symbol: "exclamationmark.triangle",
-                    tone: .danger
-                )
-                if let code {
-                    Text(verbatim: Cloud03Copy.shown(code))
-                        .font(.footnote.monospaced())
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
+        case .blocked:
+            Cloud03Note(
+                text: text("bundle.appeal.blocked"),
+                symbol: "exclamationmark.triangle",
+                tone: .danger
+            )
         case .loginRequired:
             Cloud03Note(
-                text: text("请先登录后再试，已保存的申诉不会丢失。", "Sign in and try again. Your saved appeal is kept."),
+                text: text("bundle.appeal.signIn"),
                 symbol: "person.crop.circle.badge.exclamationmark",
                 tone: .warning
             )
         case .storageFailed:
             Cloud03Note(
-                text: text("无法在本机保存申诉，未发送。", "Couldn't save the appeal on this device. Nothing was sent."),
+                text: text("bundle.appeal.storageFailed"),
                 symbol: "externaldrive.badge.exclamationmark",
                 tone: .danger
             )
         case .unavailable:
             ContentUnavailableView {
-                Label { text("申诉功能暂未开放。", "Appeals aren't open yet.") } icon: { Image(systemName: "wifi.slash") }
+                Label { text("bundle.appeal.unavailable") } icon: { Image(systemName: "clock") }
             }
         case .failed:
             Cloud03Note(
-                text: text("内容不符合要求，请检查后重试。", "Check the details and try again."),
+                text: text("bundle.appeal.failed"),
                 symbol: "exclamationmark.circle",
                 tone: .danger
             )
@@ -164,13 +157,12 @@ import SwiftUI
                 )
             }
         } label: {
-            Label(phrase("提交申诉", "Submit appeal"), systemImage: "paperplane")
+            Label(phrase("bundle.appeal.submit"), systemImage: "paperplane")
                 .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .disabled(locked)
-        .accessibilityLabel(Text(verbatim: phrase("提交申诉", "Submit appeal")))
     }
 
     @ViewBuilder private var recoveryButtons: some View {
@@ -179,24 +171,21 @@ import SwiftUI
             Button {
                 Task { await model.recover() }
             } label: {
-                Label(phrase("查询提交结果", "Check result"), systemImage: "arrow.clockwise")
+                Label(phrase("bundle.appeal.checkResult"), systemImage: "arrow.clockwise")
             }
             .disabled(busy)
-            .accessibilityLabel(Text(verbatim: phrase("查询提交结果", "Check result")))
         case .readbackNotFound:
             Group {
                 Button {
                     Task { await model.recover() }
                 } label: {
-                    Label(phrase("再次查询", "Check again"), systemImage: "arrow.clockwise")
+                    Label(phrase("bundle.appeal.checkAgain"), systemImage: "arrow.clockwise")
                 }
-                .accessibilityLabel(Text(verbatim: phrase("再次查询", "Check again")))
                 Button {
                     Task { await model.retryOriginal() }
                 } label: {
-                    Text(verbatim: phrase("重新提交同一申诉", "Send the same appeal again"))
+                    text("bundle.appeal.resend")
                 }
-                .accessibilityLabel(Text(verbatim: phrase("重新提交同一申诉", "Send the same appeal again")))
             }
         default:
             EmptyView()

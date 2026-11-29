@@ -82,9 +82,10 @@ import SwiftUI
                 actionFactsSection
                 appealDetailsSection
             } else if flow.state == .idle {
-                ProgressView { Text("progress.reading", tableName: "NativeChannelAppealDetails") }
+                CYSkeleton(variant: .row, labelText: Text("progress.reading", tableName: "NativeChannelAppealDetails"))
+                    .listRowBackground(Color.clear)
             } else {
-                ContentUnavailableView { Label { Text("session.unavailable", tableName: "NativeChannelAppealDetails") } icon: { Image(systemName: "lock.shield") } }.listRowBackground(Color.clear)
+                RouteUnavailableState(identifier: "channel.appeal.unavailable", title: Text("session.unavailable", tableName: "NativeChannelAppealDetails")).listRowBackground(Color.clear)
             }
         }
         .formStyle(.grouped)

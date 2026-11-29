@@ -1744,7 +1744,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld adults, %2$lld children"
+            "value": "%#@adults@, %#@children@"
+          },
+          "substitutions": {
+            "adults": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg adult"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg adults"
+                    }
+                  }
+                }
+              }
+            },
+            "children": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg child"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg children"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -1829,7 +1871,49 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shared by %1$lld adults and %2$lld children"
+            "value": "Shared by %#@adults@ and %#@children@"
+          },
+          "substitutions": {
+            "adults": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg adult"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg adults"
+                    }
+                  }
+                }
+              }
+            },
+            "children": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg child"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg children"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {

@@ -4,7 +4,11 @@ import SwiftUI
     @ObservedObject var model: TemplateAuthoringModel
     var body: some View {
         Group {
-            if model.draft.validationMethod == .preference { TemplatePreferenceDraftEditor(model: model) }
+            if model.draft.validationMethod == .preference {
+                // MP publish/temp/index.wxml:1044-1055 (owner decision F): authors see the result branches read-only.
+                Text("templateAuthor.preference.title").font(.headline)
+                TemplatePreferencePreviewView(raw: model.draft.preferenceJson ?? "")
+            }
             if model.draft.validationMethod.rawValue == 7 {
                 TemplateSensorDraftConfigurationFields(model: model)
             }

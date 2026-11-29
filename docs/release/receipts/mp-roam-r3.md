@@ -1049,6 +1049,14 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 batch 10 F17 `RoamLocationSettingsDestination:110` (split to the B half in continue 93, but B's last run, 12:00, predates the split, so A took it): the first-load `case .idle, .loading:` showed a page `ProgressView`. Now `CYSkeleton(variant: .row, label: "roam.locationSettings.loading")` with `.listRowBackground(Color.clear)` (OWNER GOAL loading rule); identifier `roam.locationSettings.loading` unchanged; same key (en + zh). Baseline entry `page spinner` for the file removed by hand (not `--update`, so other lanes' counts stay). **done**.
 - Re-scan of roam views: no empty-action buttons beyond cancel/OK alerts, no raw Chinese `Text` literals, no TODO/FIXME. Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value).
 
+## Round 3 continue (95) — merge `ui/combined-r7`; k60 batch 11 `→ roam` #333–#335 (A half)
+
+- Base `origin/mp/r3-roam` (4d69ab357) + merged `ui/combined-r7` (626669f62). Brief unchanged (handoff-r2 b9bd8f468); sweep still 8b103a0d8. New input: `mp/r3-k60-states` batch 11 (cac67613c) hands roam #333, #334, #335, #336, #342. Split by half (first half + middle → A): **A = #333, #334, #335; B = #336 `CityArrivalEvidenceView` card skeleton, #342 `CityLiveOnMap` pill `lineLimit(1)`.**
+- k60 #333 (城市地图快照, `App/CityCurrentSnapshotView.swift`, level B): first read was a bare page `ProgressView("正在读取地图")` → `CYSkeleton(variant: .detail, label: "正在读取地图")` (existing key); the 当前地图不可用 state on this pushed page had no action → `RouteUnavailableState(identifier: "city.currentSnapshot.unavailable", title: Text("当前地图不可用"))` (F11: 返回 / Back). **done**.
+- k60 #334 (城市地图更新, `App/CityOrderedMapView.swift`): same two fixes, identifier `city.orderedMap.unavailable`. **done**.
+- k60 #335 (城市现场任务, `App/CityOnsiteTaskView.swift` `CityOnsiteTaskContent`): the first read showed only the hourglass status banner above an empty page; now `CYSkeleton(variant: .card, labelText: Text("cityOnsite.loading", tableName: "CityOnsiteTask"))` while `snapshot == nil && busy` (id `cityOnsite.loading`). New key `cityOnsite.loading` in `Resources/CityOnsiteTask.xcstrings`: en "Loading on-site tasks…", zh-Hans 正在读取现场任务…. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1071,6 +1079,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Entry peek `.login`: 401 part done in continue (16); the no-deployment `.login` fixture state stays (not reachable by players).
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
+- k60 batch 11: #333–#335 done (continue 95, A half); #336 arrival-evidence skeleton and #342 HUD pill `lineLimit(1)` = B half.
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.

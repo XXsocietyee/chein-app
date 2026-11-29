@@ -64,7 +64,10 @@ class PreferenceDraftContracts(unittest.TestCase):
         self.assertEqual(generated - {'id', 'MERCHANT', 'scope'}, allowed)
         self.assertEqual(len(allowed), 40)
     def test_preference_ui_and_bilingual_scope(self):
-        self.assertIn('TemplatePreferenceDraftEditor(model: model)', self.source('App/TemplateAuthoringDetailForms.swift'))
+        # mp-publish r3: MP publish/temp/index.wxml:1044-1055 (owner decision F) shows 偏好题组 read-only; no raw JSON editor for authors.
+        forms = self.source('App/TemplateAuthoringDetailForms.swift')
+        self.assertIn('TemplatePreferencePreviewView(raw: model.draft.preferenceJson ?? "")', forms)
+        self.assertNotIn('TemplatePreferenceDraftEditor(model: model)', forms)
         view = self.source('App/TemplateAuthoringView.swift')
         self.assertIn('model.draft.validationMethod.isLocalConfigurationOnly', view)
         values = json.loads(self.source('tools/template_preference_draft_localizations.json'))
