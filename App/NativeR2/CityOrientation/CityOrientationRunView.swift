@@ -48,6 +48,9 @@ extension EnvironmentValues {
     @State private var detent: PresentationDetent = .height(120)
     /// P-053: the peek grows with Dynamic Type so the metrics row is never clipped at accessibility sizes.
     @ScaledMetric(relativeTo: .title2) private var peekHeight: CGFloat = 120
+    /// P50 (sweep 02:15 P3): a paused run adds the 已暂停 panel title above the metrics, so the peek grows by its height.
+    @ScaledMetric(relativeTo: .headline) private var pausedHeaderHeight: CGFloat = 32
+    private var peek: CGFloat { model.clock.phase == .paused ? peekHeight + pausedHeaderHeight : peekHeight }
     /// a11y-dt r3: teammate map marker grows with Dynamic Type, capped like Maps pins so it never covers the route.
     @ScaledMetric(relativeTo: .caption) private var teammateMarkerSize: CGFloat = 28
     /// P-052: a tapped control-point marker opens its punch sheet.
@@ -91,7 +94,7 @@ extension EnvironmentValues {
             .sensoryFeedback(.success, trigger: inHighlight, condition: CYHapticTransition.turnedOn)
             .sheet(isPresented: $sheetShown) {
                 panel()
-                    .presentationDetents([.height(peekHeight), .medium, .large], selection: $detent)
+                    .presentationDetents([.height(peek), .medium, .large], selection: $detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     // mp-journey-b r3 (sweep 23:40 `d2-play`): a standard material so the paused-run stats are not tinted by the lake under the sheet.
@@ -102,9 +105,9 @@ extension EnvironmentValues {
             // foreground does not stop it. Background reading is gated by the session's active run.
             .onAppear {
                 location.start()
-                if detent == .height(120), peekHeight != 120 { detent = .height(peekHeight) }
+                if detent == .height(120), peek != 120 { detent = .height(peek) }
             }
-            .onChange(of: peekHeight) { old, new in
+            .onChange(of: peek) { old, new in
                 if detent == .height(old) { detent = .height(new) }
             }
             .onDisappear {
@@ -389,6 +392,8 @@ private struct CityMapControlMaterial: ViewModifier {
     let walkedMeters: Double
     /// design-r2-play P1: metres to the current stop; before any walking the distance cell leads with it.
     var nextStopMeters: Double? = nil
+    /// P50: under the 已暂停 panel title the row sits closer to it.
+    var topPadding: CGFloat = 20
     @ViewBuilder var trailing: () -> Trailing
     @Environment(\.locale) private var locale
     /// Paused dims the stat values only; captions keep `.secondary` contrast (ADA 1128) and the primary (Continue) keeps
@@ -441,7 +446,7 @@ private struct CityMapControlMaterial: ViewModifier {
             }
         }
         .padding(.horizontal)
-        .padding(.top, 20)
+        .padding(.top, topPadding)
         .padding(.bottom, 8)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("nativeR2.city.metrics")
@@ -457,7 +462,8 @@ private struct CityMapControlMaterial: ViewModifier {
                     .accessibilityIdentifier("playx.run.clock")
             }
             .opacity(statsOpacity)
-            Text(model.clock.phase == .paused ? "nativeR2.city.paused" : "nativeR2.city.metric.time")
+            // P50: the panel title says 已暂停 while paused, so the caption stays 用时 (no 已暂停 … 已暂停).
+            Text("nativeR2.city.metric.time")
                 .font(.caption).foregroundStyle(.secondary)
         }
         .fixedSize()
@@ -481,6 +487,49 @@ private struct CityMapControlMaterial: ViewModifier {
             Text("nativeR2.city.metric.points").font(.caption).foregroundStyle(.secondary)
         }
         .fixedSize()
+    }
+}
+
+/// P50 (sweep 23:40 / 02:15 P3, `d2-play` paused run): a paused run changes the panel header itself, not just the icon
+/// (Strava "Stopped"). 已暂停 is the panel title and 结束 sits beside it, so Resume (the metrics row's primary) and End
+/// read as the two clear choices. End opens the same confirmation as the map's flag button.
+@MainActor struct CityOrientationPausedPanelHeader: View {
+    let canEnd: Bool
+    var onEnd: (() -> Void)?
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .center, spacing: 8) {
+                title
+                Spacer(minLength: 8)
+                endButton
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                title
+                endButton
+            }
+        }
+        .padding(.horizontal)
+        .padding(.top, 20)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("nativeR2.city.pausedHeader")
+    }
+
+    private var title: some View {
+        Label("nativeR2.city.paused", systemImage: "pause.circle.fill")
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var endButton: some View {
+        if let onEnd {
+            Button(role: .destructive, action: onEnd) {
+                Label("playx.run.end", systemImage: "flag.checkered")
+            }
+            .buttonStyle(.bordered)
+            .disabled(!canEnd)
+            .accessibilityIdentifier("playx.run.end.panel")
+        }
     }
 }
 

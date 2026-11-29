@@ -107,7 +107,7 @@ extension EnvironmentValues {
                 .accessibilityIdentifier("club.enroll.refreshing")
             } else if reader.loading {
                 CYSkeleton(variant: .row, label: "club.enroll.loading")
-                .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("club.enroll.loading").listRowBackground(Color.clear)
             }
             if let issue = reader.failure { failureSection(issue) }
             if host == liveHost, scenePhase == .active, reader.isCurrentAccess, identity == reader.identity, identity == access.identity, reader.hasLoaded {

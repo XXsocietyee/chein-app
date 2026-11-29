@@ -63,7 +63,7 @@ import SwiftUI
                 }
                 if let upcomingReader, reader.isConfigured { SquareXcxUpcomingStrip(reader: upcomingReader, destination: upcomingDestination) }
                 if !reader.isConfigured { squareState(APIError.notConfigured, retry: nil) }
-                else if gatePending { loadingRow }
+                else if gatePending { pageSkeleton }
                 else if communityClosed {
                     ContentUnavailableView {
                         Label { Text("square.xcx.closedTitle").accessibilityIdentifier("square.communityClosed") } icon: { Image(systemName: "lock") }
@@ -76,7 +76,7 @@ import SwiftUI
                     } }.listRowBackground(Color.clear)
                 }
                 else if query.mode.requiresAccount && !reader.isSignedIn { squareState(SquareReadFailure.signInRequired, retry: nil) }
-                else if loadedKey != key { loadingRow }
+                else if loadedKey != key { pageSkeleton }
                 else {
                     if let issue { squareState(issue, retry: { Task { await load(reset: !pagination.hasLoadedPage) } }) }
                     if pagination.items.isEmpty && !loading && issue == nil {
@@ -227,6 +227,11 @@ import SwiftUI
         } description: {
             if let detail { Text(detail) }
         }
+    }
+
+    // k60-states P42: first page load draws the feed-card skeleton; `loadingRow` stays for load-more.
+    private var pageSkeleton: some View {
+        CYSkeleton(variant: .feedCard, label: "cy.state.loading").accessibilityIdentifier("square.loading")
     }
 
     private var loadingRow: some View {

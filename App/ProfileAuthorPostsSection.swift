@@ -39,7 +39,8 @@ import SwiftUI
             else if !context.isConfigured { SocialIssueView(error: APIError.notConfigured) }
             else {
                 if model.context != context || (model.isBusy && !model.pagination.hasLoadedPage) {
-                    ProgressView("social.loading")
+                    CYSkeleton(variant: .feedCard, label: "social.loading") // k60 #15, P42
+                        .accessibilityIdentifier("profile.posts.loading")
                 } else {
                     if model.activeOperation == .refresh && model.pagination.hasLoadedPage {
                         ProgressView("profile.postsRefresh.refreshing")
