@@ -198,7 +198,8 @@ import QuestifyCore
             let state = activity.content.state
             if activity.attributes.kind == .event, running[.event] == nil, let start = state.startsAt,
                start > Date().addingTimeInterval(-QuestLiveActivityMapping.eventGrace) {
-                running[.event] = Running(key: QuestLiveActivityMapping.eventKey, activity: activity, content: state)
+                let key = QuestLiveActivityMapping.eventActivityKey(ticketID: activity.attributes.ticketID)
+                running[.event] = Running(key: key, activity: activity, content: state)
                 continue
             }
             Task { await activity.end(nil, dismissalPolicy: .immediate) }
@@ -227,7 +228,8 @@ import QuestifyCore
         if descriptor.kind == .play { publishNextStop(title: descriptor.title, content: content) }
         if running[descriptor.kind] != nil { end(kind: descriptor.kind, key: nil, last: nil) }
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
-        let attributes = QuestLiveActivityAttributes(kind: descriptor.kind, title: descriptor.title, place: descriptor.place)
+        let attributes = QuestLiveActivityAttributes(kind: descriptor.kind, title: descriptor.title, place: descriptor.place,
+                                                     ticketID: descriptor.ticketID)
         let stale = staleDate(content, kind: descriptor.kind)
         guard let activity = try? Activity.request(attributes: attributes,
                                                    content: ActivityContent(state: content, staleDate: stale),
