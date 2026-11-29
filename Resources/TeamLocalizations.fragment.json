@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "team.recovery.query": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询原请求"
+          }
+        }
+      }
+    },
+    "team.recovery.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按原输入重试"
+          }
+        }
+      }
+    },
+    "team.recovery.abort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel this action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止尚未执行的请求"
+          }
+        }
+      }
+    },
+    "team.recovery.abortNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Canceling only stops an action that hasn’t gone through. Anything already done stays done."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+          }
+        }
+      }
+    },
     "team.done.join": {
       "extractionState": "manual",
       "localizations": {

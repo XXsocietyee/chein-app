@@ -61,7 +61,7 @@ KEYS = {
     'roam.goals.title': ('Exploration goals', '探索目标'),
     'roam.goals.tile': ('Set yourself a small goal', '给自己定个小目标'),
     'roam.goals.pending': ('Your last goal is still being saved. Check it before trying again.', '上一个目标还在保存中，请先核对再重试。'),
-    'roam.goals.verify': ('Check original request', '核对原请求'),
+    'roam.goals.verify': ('Check status', '核对原请求'),
     'roam.goals.retryOriginal': ('Try again', '重试'),
     'roam.goals.metric.routes': ('Distinct routes', '不同路线数'),
     'roam.goals.metric.days': ('Exploration days', '探索自然日数'),

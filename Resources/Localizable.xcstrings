@@ -173561,7 +173561,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result isn’t confirmed. Tap again to check the original request."
+            "value": "We couldn’t confirm this went through. Tap again to check."
           }
         },
         "zh-Hans": {
@@ -230825,7 +230825,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -279097,7 +279097,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unconfirmed. The original request is saved. Check its status or retry exactly that request; a new request will not be invented."
+            "value": "We couldn’t confirm your review was sent. It’s saved here: check its status or send the same review again."
           }
         },
         "zh-Hans": {
@@ -298754,7 +298754,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This identity can't view account information"
+            "value": "Your account details can’t be shown right now"
           }
         },
         "zh-Hans": {
@@ -298771,7 +298771,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap to refresh and confirm this account's permission"
+            "value": "Tap to refresh"
           }
         },
         "zh-Hans": {
@@ -298822,7 +298822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Look up the original request"
+            "value": "Check status"
           }
         },
         "zh-Hans": {
@@ -298839,7 +298839,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry with the original input"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -298856,7 +298856,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stop the request that hasn't run"
+            "value": "Cancel this action"
           }
         },
         "zh-Hans": {
@@ -298873,7 +298873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stopping applies only to the original request that hasn't run. Work already submitted is not undone."
+            "value": "Canceling only stops an action that hasn’t gone through. Anything already done stays done."
           }
         },
         "zh-Hans": {
@@ -335453,7 +335453,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request ID %@ is kept. Check the original receipt first, or retry safely."
+            "value": "Request ID %@. Check the result first, or try again safely."
           }
         },
         "zh-Hans": {
@@ -335521,7 +335521,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original receipt"
+            "value": "Check result"
           }
         },
         "zh-Hans": {
@@ -364944,7 +364944,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result of the original request isn't confirmed yet. Your input is kept; check the result or retry the original request."
+            "value": "We couldn’t confirm this action went through. Your input is saved: check the result or try again."
           }
         },
         "zh-Hans": {
