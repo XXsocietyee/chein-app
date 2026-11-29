@@ -49,6 +49,8 @@ struct CityPlayerView: View {
     @State private var selection: CityPointSelection?
     @State private var visible = false
     @State private var readRequest = UUID()
+    /// False until the current read has finished: the reader starts (and restarts) at `.unavailable`, which must not flash the error state (P42).
+    @State private var readSettled = false
     /// W20 business section factory. Present under the owner-approved CITY lease (shipped China) or a DEBUG fixture.
     private let rulesFactory: (@MainActor (CityReadSnapshot) -> CityPlayerRulesFlow)?
     private let gameFactory: (@MainActor (CityReadSnapshot) -> CityGameCoordinator?)?
@@ -77,6 +79,8 @@ struct CityPlayerView: View {
                     }.buttonStyle(.plain).accessibilityIdentifier("city.history.entry")
                 }
                 switch reader.state {
+                case .unavailable where reader.isConfigured && !readSettled:
+                    CYSkeleton(label: "city.read.loading")
                 case .unavailable:
                     // ADA 1128 (d2-city): the retry lives in the state itself and in pull-to-refresh, not a lone toolbar button.
                     CYEmptyState(systemImage: "building.2", "city.read.unavailable", detail: "city.read.unavailable.hint",
@@ -187,10 +191,11 @@ struct CityPlayerView: View {
         .task(id: readRequest) {
             guard visible, scenePhase == .active, !Task.isCancelled else { return }
             await reader.load()
+            if !Task.isCancelled { readSettled = true }
         }
         .cySheet(item: $rulesSheet, onDismiss: {
             // Keep only navigation; every authoritative parent fact is read again.
-            selection = nil; reader.cancel(); readRequest = UUID()
+            readSettled = false; selection = nil; reader.cancel(); readRequest = UUID()
         }) { presentation in Group {
             CityPlayerRulesView(flow: presentation.flow, selectionIsCurrent: {
                 visible && scenePhase == .active && reader.pointMapContext?.readID == presentation.readID
@@ -201,7 +206,7 @@ struct CityPlayerView: View {
         .onChange(of: scenePhase) { _, _ in
             // Clear old state before foreground recovery; only this visible page
             // may re-read, and the reader independently rechecks its lease.
-            rulesSheet?.flow.cancel(); selection = nil; reader.cancel(); readRequest = UUID()
+            rulesSheet?.flow.cancel(); readSettled = false; selection = nil; reader.cancel(); readRequest = UUID()
         }
         .onChange(of: reader.pointMapContext) { _, _ in selection = nil }
         .onDisappear { visible = false; rulesSheet?.flow.cancel(); selection = nil; reader.cancel() }
@@ -276,7 +281,7 @@ struct CityPlayerView: View {
     /// Pull-to-refresh and the unavailable state's retry: one re-read through `.task(id: readRequest)`.
     private func refresh() {
         guard reader.isConfigured, reader.state != .loading, visible, scenePhase == .active else { return }
-        selection = nil; reader.cancel(); readRequest = UUID()
+        readSettled = false; selection = nil; reader.cancel(); readRequest = UUID()
     }
     private func select(_ id: String, rendered: CityPointMapContext) {
         guard let next = CityPointSelection(pointID: id, rendered: rendered, current: reader.pointMapContext) else { return }

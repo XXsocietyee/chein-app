@@ -1039,3 +1039,28 @@ Rebased on `origin/mp/r3-mine` (tip `d3d6cdfc3`). Brief: no new mp-mine coordina
 | #62 通行证商城 | `subpackageMember/market/passes` | `App/PassMarketViews.swift` `case .loading` | B | **Fixed.** → `CYSkeleton(variant: .card, label: "cy.state.loading")`, id `passMarket.loading` unchanged, clear row. Other `ProgressView`s in the file are inline busy states (quote, claim, steps) and stay. |
 
 No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these four done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 72 (11-29, hourly run): k60-states batch 3 hand-off rows (P42 loading), A half
+
+Merged `origin/ui/combined-r7` (clean). Brief: no new mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row; latest sweep is still build 8b103a0d8 (checked in continue 70). B lane `34d7a1dd4` finished #63 / #65 and marked #66 (B half of batch 2); nothing to mark here. New input: `k60-states-r3.md` batch 3 hands 11 more rows `→ mine` (#84, #88, #89, #91, #95, #96, #97, #98, #99, #100, #101), all P42 page loaders. Split at run start (15:45 rule): **A half = #84, #88, #89, #91, #95, #96; B half = #97 marketing/compliance, #98 about, #99 profile edit, #100 sound settings, #101 legal document** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #84 券码 | `subpackageMember/coupon-qr` | `App/CouponCodeView.swift` `.review` + `.loading` | B | **Fixed.** Both `ProgressView { couponCode.loading }` → `CYSkeleton(variant: .ticket, label: "couponCode.loading")`, id `couponCode.loading` kept, clear row (inside the List section). |
+| #88 通行证详情 | `subpackageMember/market/pass` | `App/PassMarketViews.swift` detail `case .loading` | B | **Fixed.** Full-page spinner → `ScrollView { CYSkeleton(variant: .detail) }`, id `passDetail.loading` kept. Quote busy (`passDetail.quoteLoading`) stays (inline busy, k60 OK). |
+| #89 通行证订单 | `subpackageMember/market/pass-order` | `App/PassMarketViews.swift` order `case .loading` | C | **Fixed.** → `CYSkeleton(variant: .detail)` in its Section, id `passOrder.loading` kept. |
+| #91 卡库 | `subpackageMember/market/library` | `App/PassMembershipViews.swift` library `case .loading` | B | **Fixed.** `CYLoadingState(passLibrary.loading)` → `CYSkeleton(variant: .card, label: "passLibrary.loading")`, new id `passLibrary.loading`, clear row. |
+| #95 参与人信息 | `pages/address/address` | `App/ProfileParticipantsView.swift` list + detail | C | **Fixed.** List first read → `List { CYSkeleton(variant: .row, label: "participant.form.loadingFirst") }` (id `profile.participants.loading` kept); detail first read (`:379`) → `Form { CYSkeleton(variant: .formSection) }`. The refreshing-above-kept-list spinner stays (inline busy). |
+| #96 参与人表单 | `pages/addressinfo/addressinfo` | `App/ParticipantFormView.swift` first read | C | **Fixed.** → `Form { CYSkeleton(variant: .formSection, label: "participant.form.loadingFirst") }`, id `participant.form.loading` kept. Saving / read-back busy rows stay (k60 OK). |
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
+
+No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these six done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 73 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `0ed2ae786`); `origin/ui/combined-r7` has nothing new. Brief: no mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row, latest sweep still build 8b103a0d8 (checked in continue 70). `k60-states-r3.md` (tip `a2c07809f`) has no `→ mine` row beyond batch 3; batch 4 is not posted yet. Batch 3 A half (#84, #88, #89, #91, #95, #96) closed in continue 72; B half (#97–#101) belongs to `mp/r3-mine-b` (not done there yet, so not marked here). Other rows that name mine screens (#87 bundle redeem → activity, #92 / #93 roam tools → roam) belong to other lanes.
+
+Compile check on continue 72 (no Swift compiler in the cloud): every new call uses `CYSkeleton(variant:label:)` with a variant that exists (`App/DesignSystem/CYSkeleton.swift:5-13`, `:25`); the new `List { … }` / `Form { … }` wrappers are whole switch-branch bodies, so the `return List` rule doesn't apply.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run (15:45 rule).

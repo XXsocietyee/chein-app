@@ -58,3 +58,29 @@ Tests/CoreTests/ZzZzCov4AccountPublishPinTests.swift:203: error: -[QuestifyCoreT
 Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:272: error: -[QuestifyCoreTests.ZzZzZzCov4ClubContractPinTests testPayRefundPayoutWithdrawalPaidOrdersQuoteCreateAndPricingConfirmSendNothing] : XCTAssertFalse failed
 Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreTests.ZzZzZzCov4ClubContractPinTests testPayRefundPayoutWithdrawalPaidOrdersQuoteCreateAndPricingConfirmSendNothing] : XCTAssertThrowsError failed: did not throw an error
 ```
+
+## Fixed by the coordinator (04:09 UTC, verified on the Mac): skip these
+- PlayReadCapabilityTests.testServerSpectatorMarkerDoesNotGrantRegistrationOrCompletion: test updated to the MP lead-spectator rule; the answer block is still asserted.
+- ProfileContractTests.testOrderDetailFactsFollowTheMiniProgramCard: **bug fixed**, 金额待确认 shows only on the current refund stage's row (`Core/ProfileContracts.swift`).
+- ProfileContractTests.testOrderTeamStartedFollowsTheMiniProgramStartTime: the fixture date had passed (time bomb); moved to 2099.
+- PlayToolsSessionStatsTests.testElapsedFallsBackToStartedAtWithoutTheBoard: **bug fixed**, restored the MP `scoreScreen` elapsed fallback lost in the A/B merge (`Core/PlayToolsSessionStats.swift`).
+- ReleaseMoneyWriteSwitchDerivationTests.testReleaseBuildKeepsCompileTimeConstants: test typo (`.{name}` was missing the `\` for interpolation); code correct.
+- PayoutReceiverClientTests.testChinaProductionRefusesEveryPayoutRouteUntilTheSwitchOpens: `settlement/mine` is a read since d91183eb8 (r8 CLB-settlement-05); excluded like settlementSummary.
+- OwnerDecisionGuardTests.testOWND05c…: assertion fixed; the same test sends an unbind earlier, so "nothing new sent" means count stays 1.
+
+## Notes for core-green on the rest
+- PrivacyProtectionPageModelTests (3): `/api/compliance/usage-records` became liveInProduction in 5f15cb741. Decide whether that was deliberate (then the page shows history and `usageRecordHistoryHidden` should follow) or a mistake (then remove it from the production grant). Don't just flip the test.
+- ZzZz*Cov4*PinTests, WP08HostTipSurface, ChinaReviewedRouteCapability hidden routes, OfflineRetry money write, StripePay USD quote: check whether a money/route grant was widened on purpose (owner 11-26 'money on' allowed payment/refund in Release via the host derivation) versus by accident. Safety rule: money writes must still be refused when the switch is off.
+- UGCContentSafetyServiceTests.testFormReportsSend…: **bug fixed** (App Review 1.2): member/activity/merchant/rating reports went to v1/community/reports, which 404s them on the deployed backend; they now use /api/community-trust/reports/submit (`Core/UGCContentSafetyService.swift`).
+- OPTTriageClosureTests.testCartCallSiteAbsenceCitesOWNOPT011: line-number pins replaced by file + content checks (they broke on every edit).
+- ReadCoalescingPassTests.testOverlapping…: test race (one yield did not let the 2nd call join under load); coalescing code is correct.
+- RoamOfficialTasksTests.testUnavailableOrUnsignedSceneNeverReads: guests read 全部 since e696328d5 (D-73, MP); test asserts ["all"] for guests and still no reads without a roam identity.
+- SearchMapTests.testCurrentAggregate401…: guests search clubs since 7d8d5e6db (MP club/list @Anonymous).
+- **InboundLinkCatalogTests.testReviewedPagesOpenOrFallBack: FIXED by coordinator 04:27 (real bug, roam share links opened nothing; NativeNavigationCompletion now falls to MiniProgramPageLink for non-id queries). Original note:** `https://www.chengyinhub.com/subpackageRoam/session/index?shareToken=tok` routes to "no navigation" (shared footprint links don't open). `MiniProgramPageLink` rules allow `shareToken` and `opaqueShareToken("tok")` passes, so look at `AppUniversalLinkRouter.route` → `policy.parse(url)` for non-`/app` paths (since f494e030c / 85ef5205c). Fix the routing, not the test.
+- TopicTests.testTopicDisplay…: the publisher line is contentPublisherName since 252af5c46 (MP); the test still asserts no collaborator or nickname becomes the initiator.
+- MemberBenefitsLifetimeTests…: 8 benefit rows since 0f2697fea (MP buildBenefits, no 发布优惠券).
+- ZzZzCov4AccountPublishPinTests / ZzZzZzCov4ClubContractPinTests: pricing confirm is not money since aac860d1c (R7-PC-B4-1); every money write (pay/refund/payout/withdraw/quote/create) still refuses with the switch off.
+- WP08HostTipSurfaceTests: coupon usability is a WP-07 read (4a3fbac20); the host-tip grant still excludes it.
+- ChinaReviewedRouteCapabilityTests.testHiddenRoutes…: public map-layer read admitted in d1092e29f; withdrawal/pay/cart/login stay hidden.
+- OfflineRetryPackage63Tests…: **bug fixed**, the offline queue matched routes on the raw path, so production (`/prod-api/api/...`) money writes were refused only as 'not idempotent' and no production write ever matched its idempotency rule. It now matches from the `/api/` segment (`Core/OfflineIdempotentWriteQueue.swift`).
+- StripePayContractsTests.testUSDQuote…: fixture sent payAmount as a string; the backend's RegistrationQuoteResult.payAmount is BigDecimal (JSON number) and the app rightly refuses string money. Fixture fixed.

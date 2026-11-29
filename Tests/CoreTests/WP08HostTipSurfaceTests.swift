@@ -33,13 +33,14 @@ final class WP08HostTipSurfaceTests: XCTestCase {
             "/api/registration/pay/app",
             "/api/withdrawal/create",
             "/api/wallet/withdraw",
-            "/api/coupon/usability",
             "/api/host-tip/pay",
             "/api/video-bounty/payout"
         ] {
             XCTAssertFalse(grant.contains(closed), closed)
             XCTAssertFalse(ChinaReviewedRouteCapability.admitsChinaProductionCall(closed), closed)
         }
+        // 4a3fbac20 WP-07: coupon usability is a read admitted by the WP-07 grant, never by the host-tip grant.
+        XCTAssertFalse(grant.contains("/api/coupon/usability"))
         XCTAssertTrue(ReleaseMoneyWriteSwitch.blocks("/api/registration/pay"))
         XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: "/api/host-tip/prepare"))
         XCTAssertEqual(ChinaReviewedRouteCapability.wiredPatternCount, 680)

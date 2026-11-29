@@ -198,10 +198,8 @@ extension AppSession {
                 }
                 .accessibilityIdentifier("playerJourney.freeExploreBundle.error")
             } else {
-                ProgressView {
-                    Text("loading", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
+                FreeExploreBundleLoadingSkeleton()
+                    .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
             }
         }
         .navigationTitle(Text("title", tableName: "FreeExploreBundleLaunch"))
@@ -258,10 +256,8 @@ extension AppSession {
             } else if let model = host.model {
                 FreeExploreBundleLaunchView(model: model)
             } else if host.busy {
-                ProgressView {
-                    Text("loading", tableName: "FreeExploreBundleLaunch").cyText(.body)
-                }
-                .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
+                FreeExploreBundleLoadingSkeleton()
+                    .accessibilityIdentifier("playerJourney.freeExploreBundle.loading")
             } else if host.legacy {
                 Text("legacy", tableName: "FreeExploreBundleLaunch").cyText(.body)
                     .accessibilityIdentifier("playerJourney.freeExploreBundle.legacy")

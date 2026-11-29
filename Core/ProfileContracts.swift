@@ -638,9 +638,13 @@ private struct ProfileOrderSettlementSummary: Decodable {
         let stageText = Self.stageText[refundStage] ?? Self.stageText["UNKNOWN"]!
         let tone = refundStage == "COMPLETED" ? "done" : (refundStage == "REJECTED" ? "muted" : "pending")
         var rows: [ProfileOrderSettlementView.Row] = []
+        // The 金额待确认 placeholder belongs to the row of the current stage only; other stages' unknown amounts stay
+        // hidden (core-green 11-29: an under-review refund showed 金额待确认 twice).
+        let stageKey = ["UNDER_REVIEW": "pending", "PAYOUT_PENDING": "processing", "MANUAL_PAYOUT": "processing",
+                        "COMPLETED": "completed"][refundStage]
         func amountRow(_ key: String, _ label: String, _ value: Decimal?) {
             if let value, value == 0 { return }
-            if value == nil, amountsComplete { return }
+            if value == nil, amountsComplete || key != stageKey { return }
             let text = value.map { MoneyDisplay.yuan($0) } ?? "金额待确认"
             rows.append(.init(key: key, label: label, value: text))
         }

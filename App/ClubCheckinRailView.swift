@@ -209,6 +209,7 @@ struct ClubCheckinDetailRows: View {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: text("displayName") ?? "—")
                     .font(.headline)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(text("displayName") ?? PageTemplateVoiceOver.dash, locale: locale))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("club.gov.fact.displayName")
                 if let session = text("sessionTimeText") {
@@ -270,7 +271,18 @@ struct ClubCheckinDetailRows: View {
     }
     private func row(_ title: LocalizedStringKey, _ key: String) -> some View {
         // Owner decision 9: amounts read ¥12.50 through `MoneyDisplay` (via `ClubMoneyText`).
-        LabeledContent(title) { Text(verbatim: text(key).map { ClubMoneyText.amountKeys.contains(key) ? ClubMoneyText.display($0) : key.hasSuffix("TimeText") ? LocaleDisplay.civil($0, locale: locale) : $0 } ?? "—").monospacedDigit() }
+        let shown: String = shownValue(key)
+        return LabeledContent(title) {
+            Text(verbatim: shown).monospacedDigit()
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(shown, locale: locale))
+        }
+    }
+    /// The row value as shown; "—" when missing (VoiceOver says "Unknown" / "未知" instead).
+    private func shownValue(_ key: String) -> String {
+        guard let raw = text(key) else { return PageTemplateVoiceOver.dash }
+        if ClubMoneyText.amountKeys.contains(key) { return ClubMoneyText.display(raw) }
+        if key.hasSuffix("TimeText") { return LocaleDisplay.civil(raw, locale: locale) }
+        return raw
     }
 }
 

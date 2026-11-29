@@ -111,7 +111,7 @@ import FoundationNetworking
         for role in ["player", "club", "merchant"] {
             let bytes = try JSONSerialization.data(withJSONObject: ["role": role, "permission": ["maxThemes": NSNull()]])
             let value = try JSONDecoder().decode(MemberRoleInfo.self, from: bytes)
-            XCTAssertEqual(value.benefits.count, 9); XCTAssertFalse(value.benefits.contains { $0.opensEarnings })
+            XCTAssertEqual(value.benefits.count, 8); XCTAssertFalse(value.benefits.contains { $0.opensEarnings }) // 0f2697fea: MP buildBenefits has no 发布优惠券
             XCTAssertEqual(value.benefits.first?.routeLimit, .unlimited)
         }
     }
