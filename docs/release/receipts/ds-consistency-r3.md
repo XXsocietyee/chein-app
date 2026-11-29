@@ -3113,3 +3113,29 @@ friends and search history (`friendRemoval.confirm`, `search.r3.history.remove`,
 - Next word scan: Open / View / Go (打开 / 查看 / 前往) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Run 84 (2026-11-29): Open / View / Go word scan
+Merged combined-r7 (already up to date). No new sweep since **8b103a0d8** (02:51Z). House pairs: **Open ↔ 打开**,
+**View … ↔ 查看…** (sentence case), **Open Settings ↔ 打开设置** (5 of 10 uses), **Go back ↔ 返回上一页** on dead-end pages.
+Odd ones out (`Resources/Localizable.xcstrings`):
+| Key (used at) | Before → now |
+|---|---|
+| `widget.control.open` (Control Center widget, app catalog copy) | zh 打开**城因**页面 → **打开城瘾页面** (brand typo; widget catalog and CFBundleDisplayName are 城瘾) |
+| `nativeR2.mapHome.location.openSettings` (`RoamMapHomeSheet:260`) | zh 去设置 → **打开设置** |
+| `playkit.media.openSettings` (`PlayKitSensorChallengeView:45`, `PlayKitPersonalForms:295/361`) | zh 去设置 → **打开设置** |
+| `searchMap.openSettings` (`SearchMapExplorerGapView:106`) | zh 去设置 → **打开设置** |
+| `d7.notifyPermission.settings` (`IMDriftEntries:105`) | zh 前往设置 → **打开设置** |
+| `u10.roam.permission.settings` (`RoamHomeLocationNotice:26`) | Go to Settings / 去设置 → **Open Settings / 打开设置** (generator `tools/add_u10_screens_localizations.py` too) |
+| `bundle.catalog.openTopic` (`MemberRound4Views:64`) | en View Topic → **View topic** (same as `nativeR2.mapHome.card.viewTopic`) |
+
+Kept: status words where en "Open" is a state (营业中 / 进行中 / 处理中 / 开放中 — each reads right in its own row);
+`Go` ↔ 走起 (roam start, brand voice); 去… CTAs (去探索 / 去报名 / 去分享, MP idiom for "go do"); `View` ↔ 视图 (a view-mode
+picker label). Gates: all PASS; `contract_ratchet --check` 46 failing, baseline 46, **new 0**. → mp-journey (story on hold): `play.nr2.reader.viewRole` View Character → View character. Unused keys
+`gap.club.coopPool.viewApplication`, `gap.square.viewTemplate` (Title Case, no Swift use) left alone.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- Next word scan: Done / OK / Got it (完成 / 好 / 知道了) acknowledgements.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
