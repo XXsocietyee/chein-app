@@ -72,12 +72,7 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
                         }
                     }
                     if let issue = model.issue {
-                        Text(LocalizedStringKey(issue.localizationKey)).accessibilityIdentifier("profile.selfProjects.issue")
-                        if model.page != nil { Text("profile.selfProjects.stale").font(.footnote).foregroundStyle(.secondary) }
-                        if issue != .login {
-                            Button("creatorContent.retry") { Task { await load() } }
-                                .disabled(model.isLoading).accessibilityIdentifier("profile.selfProjects.retry")
-                        }
+                        issueRow(issue)
                     }
                     if let page = model.page {
                         let today = ProfileSelfProjectCalendar.today()
@@ -118,6 +113,19 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
         .onDisappear { model.suspend() }
     }
     private func load() async { await model.load(reader: reader) }
+    /// mp-states r3: MP cy-inline-error 加载失败 · 重试 = one section-failure row, retry beside the message
+    /// (kept rows note as its footnote; no retry for the signed-out issue).
+    private func issueRow(_ issue: CreatorContentIssue) -> some View {
+        let stale: Text? = model.page != nil ? Text("profile.selfProjects.stale") : nil
+        return CYSectionFailure(detail: stale) {
+            Text(LocalizedStringKey(issue.localizationKey)).accessibilityIdentifier("profile.selfProjects.issue")
+        } actions: {
+            if issue != .login {
+                Button("creatorContent.retry") { Task { await load() } }
+                    .disabled(model.isLoading).accessibilityIdentifier("profile.selfProjects.retry")
+            }
+        }
+    }
     private func row(_ project: CreatorContentProject, today: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if project.title.isEmpty { Text("creatorContent.untitled") } else { Text(verbatim: project.title) }

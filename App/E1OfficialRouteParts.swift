@@ -3,14 +3,68 @@ import SwiftUI
 /// MP `subpackageRoam/utils/official-route.js` metaText: city · distance (公里) · duration (分钟), skipping blanks.
 enum OfficialRouteMeta {
     static func text(_ route: OfficialRoute, chinese: Bool) -> String {
+        return [route.city, distance(route, chinese: chinese), OfficialRouteFormat.duration(route.totalMinutes, chinese: chinese)]
+            .filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+    /// `3 公里` / `3 km` / `1.9 mi`; empty when the route has no distance.
+    static func distance(_ route: OfficialRoute, chinese: Bool) -> String {
         var distance = OfficialRouteFormat.distance(route.distanceKm)
         if chinese, distance.hasSuffix(" km") { distance = String(distance.dropLast(3)) + " 公里" }
         // en-layout r3: US English reads road distances in miles, like the play HUD (`LocaleDisplay.distance`).
         if !chinese, !distance.isEmpty, LocaleDisplay.usesMiles(Locale.current) {
             distance = LocaleDisplay.distance(kilometers: route.distanceKm, locale: Locale.current) ?? distance
         }
-        return [route.city, distance, OfficialRouteFormat.duration(route.totalMinutes, chinese: chinese)]
-            .filter { !$0.isEmpty }.joined(separator: " · ")
+        return distance
+    }
+}
+
+/// mp-roam r3 P47: a route page leads with its numbers. The MP subtitle `metaText` (city · distance · duration)
+/// keeps the city as the meta line; distance, duration and the stop count (MP 节点（N）) read as one numerals
+/// strip. Blank values drop out; the strip stacks when the columns do not fit (AX sizes, long English).
+struct OfficialRouteNumbersStrip: View {
+    let route: OfficialRoute
+    let stops: Int
+    let chinese: Bool
+    @Environment(\.cyPalette) private var palette
+
+    private struct Item: Identifiable {
+        let id: String
+        let label: LocalizedStringKey
+        let value: String
+    }
+
+    private var items: [Item] {
+        var out: [Item] = []
+        let distance = OfficialRouteMeta.distance(route, chinese: chinese)
+        if !distance.isEmpty { out.append(Item(id: "distance", label: "share.card.stat.distance", value: distance)) }
+        let duration = OfficialRouteFormat.duration(route.totalMinutes, chinese: chinese)
+        if !duration.isEmpty { out.append(Item(id: "duration", label: "share.card.stat.duration", value: duration)) }
+        if stops > 0 { out.append(Item(id: "stops", label: "share.card.stat.stops", value: String(stops))) }
+        return out
+    }
+
+    var body: some View {
+        let items = self.items
+        if !items.isEmpty {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: CYSpacing.xl) { columns(items) }
+                VStack(alignment: .leading, spacing: CYSpacing.sm) { columns(items) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.md)
+            .accessibilityIdentifier("officialRoute.detail.numbers")
+        }
+    }
+
+    @ViewBuilder private func columns(_ items: [Item]) -> some View {
+        ForEach(items) { item in
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.label).cyText(.caption).foregroundStyle(palette.textSecondary)
+                Text(verbatim: item.value).cyText(.numericTitle, monospacedDigit: true)
+                    .foregroundStyle(palette.textPrimary)
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
 }
 
@@ -66,11 +120,13 @@ struct OfficialRouteDetailContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.xl) {
-                let meta = OfficialRouteMeta.text(route, chinese: chinese)
-                if !meta.isEmpty {
-                    Text(verbatim: meta).cyText(.meta).foregroundStyle(palette.textSecondary)
+                // P47: city as the meta line, then the numbers strip (the rest of MP `metaText` + the stop count).
+                if !route.city.isEmpty {
+                    Label { Text(verbatim: route.city) } icon: { Image(systemName: "mappin.and.ellipse") }
+                        .cyText(.meta).foregroundStyle(palette.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                OfficialRouteNumbersStrip(route: route, stops: detail.nodes.count, chinese: chinese)
                 if !route.previewImage.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Color.clear.aspectRatio(dynamicTypeSize.isAccessibilitySize ? 1.0 : 1.6, contentMode: .fit)
                         .overlay { E1CoverArt(seed: route.name, symbol: "point.topleft.down.to.point.bottomright.curvepath", imageURL: route.previewImage) }

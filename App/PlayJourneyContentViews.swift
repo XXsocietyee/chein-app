@@ -142,14 +142,10 @@ private struct JourneyCheckHaptics: ViewModifier {
     @ViewBuilder private func checkChips(_ problem: JourneyCheckProblem) -> some View {
         if let lit = JourneyCheckTier(raw: problem.tier) {
             // Three difficulty tiers with the author's choice lit; the exact line comes from the receipt's DC.
-            HStack(spacing: CYSpacing.xxs) {
-                ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
-                    Text(LocalizedStringKey("journey.tier." + tier.rawValue))
-                        .cyText(.label)
-                        .padding(.horizontal, CYSpacing.md).frame(minHeight: 32)
-                        .foregroundStyle(tier == lit ? CYColor.bgPage : CYColor.textSecondary)
-                        .background(tier == lit ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.15), in: Capsule())
-                }
+            // At accessibility sizes the three capsules no longer fit one row; they stack instead of clipping.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: CYSpacing.xxs) { tierCapsules(lit) }
+                VStack(alignment: .leading, spacing: CYSpacing.xxs) { tierCapsules(lit) }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text("journey.tier.label") + Text(verbatim: " ") + Text(LocalizedStringKey("journey.tier." + lit.rawValue)))
@@ -158,6 +154,15 @@ private struct JourneyCheckHaptics: ViewModifier {
         }
         if problem.advantage { CYStatusChip("journey.advantage", tone: .success, systemImage: "plus.circle") }
         if problem.disadvantage { CYStatusChip("journey.disadvantage", tone: .warning, systemImage: "minus.circle") }
+    }
+    private func tierCapsules(_ lit: JourneyCheckTier) -> some View {
+        ForEach(JourneyCheckTier.allCases, id: \.self) { tier in
+            Text(LocalizedStringKey("journey.tier." + tier.rawValue))
+                .cyText(.label)
+                .padding(.horizontal, CYSpacing.md).frame(minHeight: 32)
+                .foregroundStyle(tier == lit ? CYColor.bgPage : CYColor.textSecondary)
+                .background(tier == lit ? CYColor.textPrimary : CYColor.textTertiary.opacity(0.15), in: Capsule())
+        }
     }
     private func modifiers(_ mods: [JourneyCheckMod]) -> some View {
         ForEach(Array(mods.enumerated()), id: \.offset) { _, mod in

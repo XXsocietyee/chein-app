@@ -492,9 +492,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             } header: { E1IconHeader(systemImage: "ticket", title: CoreLoopCopy(locale: locale).t("票种", "Tickets")) }
             .id(E1ActivityAnchor.tickets.rawValue)
             // Mini-program order: reviews (count, 写评价, 还没有评价) follow the tickets on the first fold.
-            ActivityReviewsSection(reviews: detail.reviews)
-                .id(E1ActivityAnchor.details.rawValue)
-            Section {
+            ActivityReviewsSection(reviews: detail.reviews) {
+                // MP `activity-review-head`: 写评价 sits with the score and count, above the list / 还没有评价.
                 if canReview(detail) {
                     Button { showsReview = true } label: {
                         // R10-PC-C-N4: a system Label row, not CYListRow + CYRowIcon.
@@ -510,6 +509,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 } icon: { Image(systemName:"star").accessibilityHidden(true) }
                 .fixedSize(horizontal:false,vertical:true)
             }
+            .id(E1ActivityAnchor.details.rawValue)
             // Native extra (no MP section): the in-game channel for joined players, after the MP sections.
             if primaryAction != .signUp, !detail.isCancelled {
                 Section {

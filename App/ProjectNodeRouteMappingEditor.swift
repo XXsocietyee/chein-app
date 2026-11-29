@@ -105,9 +105,9 @@ import SwiftUI
                                 HStack {
                                     Text(verbatim: target.label + " · #" + String(target.id))
                                     Spacer()
-                                    if selected == target.id { Image(systemName: "checkmark") }
+                                    if selected == target.id { Image(systemName: "checkmark").accessibilityHidden(true) }
                                 }
-                            }.disabled(target.reason != nil).accessibilityIdentifier("projectRouteMapping.target." + String(target.id))
+                            }.accessibilityAddTraits(selected == target.id ? .isSelected : []).disabled(target.reason != nil).accessibilityIdentifier("projectRouteMapping.target." + String(target.id))
                             if let reason = target.reason { ProjectNodeRouteMappingReason(reason: reason) }
                         }
                     }
