@@ -407,7 +407,7 @@
   {
     "key": "im.card.routeLoading",
     "en": "Loading route…",
-    "zh-Hans": "正在读取路线…"
+    "zh-Hans": "正在加载路线…"
   },
   {
     "key": "im.card.pointCount %lld",
