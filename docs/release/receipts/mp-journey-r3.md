@@ -474,7 +474,10 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/*` 问答 PICK with picture options (UG-02 two-up picture cards) — level A (game) | `App/PlayKitQuestionForms.swift` `PlayKitImageOptionCard` | picking a picture card gave no haptic and the 2 pt lift jumped, while the text options (`CYChoiceRow`) tick → `.sensoryFeedback(.selection, trigger: selected)` and the lift animates with `CYMotion.standard` (nil under Reduce Motion, where the lift is already off). Selection, payload and VoiceOver unchanged | done |
 - 11-29 ~20:3x (picture option haptic): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings. **A half done**, run stopped.
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~21:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`15b76d486`; other lanes' receipt conflicts resolved to combined's side; tree = combined + journey receipts) and `origin/mp/r3-journey-b`. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 19 (`d17064009`) hands nothing new to journey (#606–#610 play rows all ✓; its still-open #521 is done here: `PlayHelpLadderPanel.swift:292` is `CYSkeleton(.row)`). Pages without a row are the MP effect components (`cy-frames`, `look-transition`, `album-glass`, `cy/spin-card`, `cy/dot-qr` inside the done `scene-qr-ticket` row) and the story-flow `cy/theme-records` (paused). Took a Not done item from the 问答 row (line ~91, "picture cards do not carry the tags yet"):
 | MP page | Native view | Change | Status |
@@ -482,4 +485,13 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-qa` PICK with picture options, finished (`index.wxml:72-73` `qa__pic-tag` 你的选择 / 正确答案; `index.js:182-193`) — level A (game) | `App/NativeR2/Games/NativeGameAnswerKits.swift` `nativePictureOption`, `nativeQATags`, `nativeChoiceRow` | finished picture cards had no tags (the player could not see which picture was right or which one they picked) → 你的选择 / 正确答案 under the card label, also spoken as the card's VoiceOver value; text option rows now show both tags when both apply (MP sets `chosen` and `answer` separately; was only 正确答案 on a right pick). Same rules: nothing before finish, 正确答案 only when judging is on and the server sent `answerId(s)` | done (closes the 问答 row's picture-tag Not done) |
 
 - 11-29 ~21:xx (QA picture tags): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `playkit.qa.tag.chosen|answer`). **A half done**, run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+**A lane, 11-29 ~22:xx UTC run (half-hourly):** merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). Re-checked every open k60-states `→ journey` hand-off against the code: #363 (`PlayPlayerView` `.detail` skeleton), #365 (`PlayDirectorView`), #373 / #374 (`PlaySharedPlanLifecycleView` `.row` / `.detail`), #376 (`PlayPrefabRuntimeView`), #400 (`H5PlatformShellView` skeleton + `CYSectionFailure` 重试), #427 (`ExternalGameReviewScreens` `CYSectionFailure`), #438 (`cy.state.loading`) are already fixed; `ShopNPCSessionHost:51` is the merchant 店铺分身 (deferred-merchant). One left open:
+| MP page | Native view | Change | Status |
+|---|---|---|---|
+| k60-states #378 原题组 (shared plan R5 host) first read | `App/PlaySharedPlanR5HostView.swift` `PlaySharedPlanR5HostView` | first read showed a bare `ProgressView()` above the default 开始当前方案的原高级题组 text and a disabled start button → `CYSkeleton(variant: .row, label: "sharedPlan.loading")` with `.listRowBackground(Color.clear)` while `busy && phase == "idle"`, the phase text and button only after the read; later reloads keep the inline `ProgressView`. `:14` 原题组暂不可用 already uses `RouteUnavailableState` (返回 on a pushed page, F11) | done (closes #378) |
+- 11-29 ~22:xx (#378 R5 skeleton): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `sharedPlan.loading`). k60-states journey hand-offs: all closed.
 >>>>>>> origin/ui/combined-r7

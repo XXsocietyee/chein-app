@@ -1011,7 +1011,10 @@ Fetched; branch at `origin/mp/r3-nav` 116ee0ab2, merged `origin/ui/combined-r7` 
 | (30) 队伍详情 › 加入队伍 › 加入成功 › 查看队伍 | MP `pages/team/join/index.js:229-237` `goDetail`: page under join is `pages/team/detail/index` → `navigateBack` (detail re-reads in `onShow`, detail.js:82), else `redirectTo` detail → App/TeamHomeView.swift `TeamDetailView` (`teamPage.joinRoute` push, `invitationActions`) | from a team detail, 加入队伍 pushed the invitation; after joining, 查看队伍 pushed a second `TeamDetailView` on top (detail → join → detail): back went to the stale join page, then to the old detail | the invitation pushed by `teamPage.joinRoute` carries `returnsToTeamDetail: true`; once joined (post-join id or `joined == true`) its 查看队伍 is a `dismiss()` button (`team.invitation.backToDetail`), and the detail below reads again as it reappears (`.task`). Link / door / QR entries (`NativeEntryLandingView`, `NativeNavigationCompletionViews`) keep the push, matching MP `redirectTo`. Test `Tests/ContractChecks/test_mp_nav_team_join_back_to_detail.py` (3); the 9 other team contract files OK. Level C | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~21:xx UTC (hourly, A lane) — merged combined-r7 (receipt conflict only: kept both runs)
 Fetched; branch at `origin/mp/r3-nav` 07aae5caf, merged `origin/ui/combined-r7` 15b76d486 (conflict only in this receipt; kept the row (30) run). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row. `mp-nav-b`: half done, nothing in progress.
@@ -1025,4 +1028,15 @@ Continued the `wx.navigateBack`-after-action sweep from row (30), every non-merc
 - `pages/privacy`, `pages/agreement`, `pages/addressinfo`, `pages/club/notify|roles|topic-detail`, `subpackageRoam/citynode-code`: root-stack fallbacks only (MP has no native back on a deep-linked first page); the native stack always has system back or the landing's own close, so no edge.
 Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/MiniProgramPageLink.swift` except `pages/club/settlement|payout-receiver` (owner money pages) and three `pages/merchant/*` pages (merchant, out of scope); `pages/club/badges|customers|edit|workbench` are keyed by the `clubKeyed` loop (line 66). Pattern re-scan after the merge: `.navigationBarTitleDisplayMode(.large)` only on the 首页 root and `CYPlayerKit` root header; no player view with a title lacks a display mode / pushed chrome. Contract checks: `test_mp_nav*` 42 OK, plus the deep-link / universal-link / push-tap / team files OK.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Run 11-29 ~21:3x UTC (half-hourly, A lane) — `origin/mp/r3-nav` 36d8dbf7a (holds combined-r7 80f25aa02)
+Fetched; branch already at `origin/mp/r3-nav` 36d8dbf7a, combined-r7 80f25aa02 already merged (nothing to rebase). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (aef379415): half done, nothing in progress.
+Re-scan for edges without a row:
+- MP `wx.scanCode` callers: `subpackageMember/components/cy/profile` `goScanQR` is merchant ticket verification (out of scope); play / playkit / roam POI / event-attendance / club-detail scans are in-page actions of mp-journey / mp-roam / mp-activity / mp-club, not navigation edges.
+- MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
+- MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
+No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
 >>>>>>> origin/ui/combined-r7
