@@ -405,19 +405,9 @@ struct DiscoveryTopicTemplatePreview: View {
                         let hasShare = topicShare.url != nil || topicShare.copyText != nil
                         // R7-PC-A8-5 (owner V-24, MP `xb-cta`): 用这个模板 and share sit in one head row. The live adoption
                         // flow keeps its own section below (it carries plan + progress state).
-                        if !TopicTemplateUseFactory.isLive {
-                            HStack(spacing: CYSpacing.sm) {
-                                Button {} label: {
-                                    Text("topicTemplate.useCta").frame(maxWidth: .infinity)
-                                }
-                                .buttonStyle(.borderedProminent)
-                                .controlSize(.large)
-                                .disabled(true)
-                                .accessibilityIdentifier("topicTemplate.use.unavailable")
-                                if hasShare { TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic") }
-                            }
-                            Text("topicTemplate.useUnavailable").font(.footnote).foregroundStyle(.secondary)
-                        } else if hasShare {
+                        // P27: while the copy writer is gated (US market, writes off) only share shows here;
+                        // a disabled 用这个模板 with a "not available" note would be a dead control.
+                        if hasShare {
                             HStack { Spacer(minLength: 0); TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic") }
                         }
                         TemplateXbTabs(selection: $tab)
