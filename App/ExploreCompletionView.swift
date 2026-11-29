@@ -175,6 +175,7 @@ struct ExploreCompletionProvider {
                           systemImage: stamp.collected ? "checkmark.seal" : "circle")
                     if let time = stamp.obtainedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
                 }.fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
             }
         }
         Section("exploreCompletion.awards") {
@@ -193,6 +194,7 @@ struct ExploreCompletionProvider {
                     if let amount = award.amount { LabeledContent("exploreCompletion.amount", value: String(amount)) }
                     if let time = award.grantedAt { recordedTime(time).font(.caption).foregroundStyle(.secondary) }
                 }.fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
             }
         }
         // R11-MEM-17-3: MP 下次再来 card (scene-member-order-detail/index.wxml:314-327).
