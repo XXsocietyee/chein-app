@@ -194,7 +194,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Unfound / Not Started"
+            "value" : "Not found yet"
           }
         },
         "zh-Hans" : {
@@ -449,7 +449,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loading story node…"
+            "value" : "Loading story spot…"
           }
         },
         "zh-Hans" : {
@@ -466,7 +466,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Associated Shops"
+            "value" : "Linked shops"
           }
         },
         "zh-Hans" : {
@@ -483,7 +483,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Node Narrative"
+            "value" : "Story"
           }
         },
         "zh-Hans" : {
@@ -500,7 +500,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Story Node Detail"
+            "value" : "Story spot"
           }
         },
         "zh-Hans" : {
@@ -517,7 +517,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Open Parent Theme Detail"
+            "value" : "View theme details"
           }
         },
         "zh-Hans" : {
@@ -534,7 +534,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Parent Theme & Chapter"
+            "value" : "Theme and chapter"
           }
         },
         "zh-Hans" : {
@@ -619,7 +619,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Node Template"
+            "value" : "Spot template"
           }
         },
         "zh-Hans" : {
@@ -636,7 +636,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Story Node Unavailable"
+            "value" : "Story spot unavailable"
           }
         },
         "zh-Hans" : {
@@ -653,7 +653,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This story node or its parent chapter/theme is locked, hidden, or withdrawn."
+            "value" : "This story spot, or its chapter or theme, is locked, hidden or withdrawn."
           }
         },
         "zh-Hans" : {
@@ -755,7 +755,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Public Map Layers"
+            "value" : "Public map layers"
           }
         },
         "zh-Hans" : {

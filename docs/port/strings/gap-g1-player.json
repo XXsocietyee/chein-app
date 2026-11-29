@@ -1,7 +1,7 @@
 {
   "topicPreview.title": {
     "zh-Hans": "主题模板预览",
-    "en": "Topic Template Preview"
+    "en": "Topic template preview"
   },
   "topicPreview.viewDetail": {
     "zh-Hans": "查看详情",
@@ -281,7 +281,7 @@
   },
   "citystamp.messageTitle": {
     "zh-Hans": "留给你的一句",
-    "en": "A Note for You"
+    "en": "A note for you"
   },
   "citystamp.tapToReveal": {
     "zh-Hans": "点按揭开",
@@ -329,7 +329,7 @@
   },
   "bundle.receipt.title": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "bundle.receipt.orderNo": {
     "zh-Hans": "订单号",
@@ -357,7 +357,7 @@
   },
   "bundle.exitCases.title": {
     "zh-Hans": "售后记录",
-    "en": "After-Sales Records"
+    "en": "After-sales records"
   },
   "orientScore.board.title": {
     "zh-Hans": "本场榜单",
@@ -529,7 +529,7 @@
   },
   "participation.freeExploreBundle": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "participation.editMerchantApply": {
     "zh-Hans": "去修改",
