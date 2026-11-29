@@ -2811,8 +2811,21 @@ UI test pins it) are out of scope and unchanged. zh copy unchanged.
   (task done vs order completed; live session vs open sign-up; ticket check-in vs coupon redemption). Not unified.
 - `club.topic.genericOps.confirmTitle` "Confirm: " is a prefix joined to the action title; reads right.
 
+### Feature names and dialog word (3 catalogs + 1 manifest)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 自由探索: `mp.library.kind.free`, `roam.w208.entry.tag.free`, `ticketWallet.type.explore`, `roam.live.topic.tagFree` (`Localizable`), `liveActivity.explore.title` (widget) · B | Free explore / Free roam | Free exploration |
+| 继续编辑 (discard dialog keep): `club.postEditExit.keep`, `profile.complaint.continueEditing`, `walkingAuthor.discard.cancel` · C | Keep Editing / Continue editing | Keep editing |
+| 开始漫游 control widget: `widget.control.roam` (app + widget catalogs) | Start roam | Start Roaming (matches the App Intent and widget titles, title case as Apple shortcut titles) |
+
+"Free exploration" was already the word ×15, "Keep editing" ×21. `squareWorkspace.resume` "Resume editing" and
+`templateAuthor.continue` "Continue to editor" mean something else and stay. `docs/port/strings/mp-r3-roam.json`
+follows. No test pins these words. zh copy unchanged. Gates: scaffold PASS, design consistency PASS, a11y 0 new,
+contract ratchet new 0.
+
 ### Not done (next run)
-- Next scan candidates from the run 74 list: 继续编辑 "Keep editing" 21 vs 4 variants; 开始漫游 Start roaming /
-  Start Roaming / Start roam; 自由探索 "Free exploration" 15 vs "Free explore" 4; 审核 pending forms 待审核.
+- Next scan candidates: 待审核 Pending review vs Awaiting approval / Pending; 已拒绝 Rejected / Declined / Refused;
+  漫游记录 Roam history / Roam records / Roaming history; 手机号 Phone number / Mobile number.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
