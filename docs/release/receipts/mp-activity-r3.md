@@ -516,6 +516,13 @@ Merged `origin/ui/combined-r7` (6498c4026, clean). Latest sweep is still 6778563
 | same, 核销据点 card (wxml:118 无法确认主题 + 重新读取; wxml:120 先选择合作商家，再选择该商家的已确定据点。) | `App/CoopInviteSupplyStationSection.swift` | kept | Native learns `required` from each chosen merchant's station read (`CoopInviteSupplyStations.Reply.required`), not from a separate topic read, so there is no topic-level failure to title and the card only appears once a merchant is chosen (the "choose a merchant first" hint has no moment). Per-merchant 据点读取失败 / 暂无已确定据点 + 刷新据点 match the MP. Documented keep |
 | same, send-result titles 部分对象本次未提交 / 部分邀请结果待确认 / 协作邀请已发送 (js:919-947) | `CoopFlowRequestPreview` | next session | Copy still differs from the MP wording; take next |
 
+
+## Fifty-eighth session, second item (11-29)
+| MP page | Native view | MP sections | Change |
+|---|---|---|---|
+| `pages/activity/baoming/baoming` (wxml:41-43 and 289-291 `participantState === 'staleError'` cy-inline-error 参与人信息暂未更新 + 重试) | `Core/RegistrationUIFlow.swift` (`participantsStale`), `App/RegistrationSheetView.swift` `participantSection` + `participantSheetContent`; test `Tests/CoreTests/RegistrationUIFlowTests.swift` `testParticipantRereadFailureKeepsShownRowsAsStale` | stale error ✓ (**added**) | A failed re-read (重试, or the sheet's reload) of an already-loaded participant list wiped the rows and the chosen participant, falling back to 参与人信息加载失败. Now, as the MP, rows already shown for the same account stay usable and an inline error 参与人信息暂未更新 / "Participant details aren't up to date" + 重试 (`CYInlineError`, `mpr3.baoming.participants.stale`, catalog + `docs/port/strings/mp-activity-r3-baoming.json`) sits under the 参与人信息 row and above the sheet rows; a first-read failure or an account change still clears them. Level B; unbuilt here, recheck in a sweep |
+| same, wxml:73 活动信息加载失败 (page error) | `App/RegistrationSheetView.swift` | next session | Check the native load-failure title against the MP wording |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
