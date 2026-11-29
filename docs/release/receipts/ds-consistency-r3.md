@@ -3072,9 +3072,18 @@ Kept: `Not now` ↔ 暂不… / 先不… variants (each names its own action in
 full-page dead-end states (a page action, not toolbar chrome); `publishModes.wizard.back` Back ↔ 上一步 (wizard step);
 `zeroHP.copy.031` (author copy, creator lane). Gates re-run: all PASS, ratchet 46 / 46, **new 0**.
 
+### Close / Confirm scan (same run, third push)
+| Key (used at) | Before → now |
+|---|---|
+| `projectInitialState.exit` (`ProjectInitialStateEditor:148`, sheet `.cancellationAction` beside Done) | Close / 退出 → **Cancel / 取消** (same sheet pattern as the two above) |
+
+Kept: `Confirm` ↔ 确认处理 / 确认提交 / 确认启用 (zh names the action; en Confirm reads fine), `im.safety.title` /
+`sharedPlan.review.title` (nav titles), `playkit.accusation.collapse` Close ↔ 收起 (closes a clue card),
+`playStoreDay.mask.close` (merchant, out), `roam.w208.entry.close` (no Swift use). Gates re-run: all PASS, ratchet
+46 / 46, **new 0**.
+
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
-- Next word scan: confirm-type labels (`Confirm` ↔ 确认操作 / 确认提交 / 确认处理 / 确认启用 / 确定 variants) and
-  `Close` ↔ 退出 / 收起 / 关闭面板 / 关闭弹窗 (run 82 count list).
+- Next word scan: Save / Submit / Send labels (Save ↔ 保存 / 提交; Submit ↔ 提交 / 确认提交; Send ↔ 发送 / 发布).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
