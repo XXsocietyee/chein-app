@@ -135170,7 +135170,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending…"
+            "value": "Submitting…"
           }
         },
         "zh-Hans": {
@@ -303878,7 +303878,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Share QR Code"
+            "value": "Share QR code"
           }
         },
         "zh-Hans": {
@@ -304507,7 +304507,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Prologue"
+            "value": "Add prologue"
           }
         },
         "zh-Hans": {
@@ -329458,7 +329458,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit"
+            "value": "Submit appeal"
           }
         },
         "zh-Hans": {
@@ -365774,7 +365774,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Ending"
+            "value": "Add ending"
           }
         },
         "zh-Hans": {
