@@ -212547,13 +212547,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An image block needs a reference."
+            "value": "Add an image to this image block."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片块需要填写引用。"
+            "value": "请为图片块添加图片。"
           }
         }
       }
@@ -214288,13 +214288,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply to this audio block and save locally"
+            "value": "Add to story"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用到此音频块并保存到本机"
+            "value": "添加到故事"
           }
         }
       }
@@ -214305,13 +214305,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Selected bytes"
+            "value": "File size"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "所选字节数"
+            "value": "文件大小"
           }
         }
       }
@@ -214339,13 +214339,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The captured story has changed. Save any received receipt, then close and reopen this audio block before choosing another file."
+            "value": "The story changed while this was open. Finish adding any uploaded audio, then close and reopen this block to choose another file."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前故事已发生变化。请先保存已收到的回执，再关闭并重新打开此音频块以选择新文件。"
+            "value": "打开期间故事有改动。请先完成添加已上传的音频，再关闭并重新打开此音频块来选择新文件。"
           }
         }
       }
@@ -214492,13 +214492,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned reference exceeds the existing 500-character story limit. The receipt is retained and cannot be applied."
+            "value": "This audio link is too long to add to the story. Choose another file."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回的引用超过现有故事字段的 500 字符限制。回执已保留，无法应用。"
+            "value": "这个音频链接过长，无法添加到故事中。请选择其他文件。"
           }
         }
       }
@@ -214543,13 +214543,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose one mp3, m4a or aac file up to 10 MiB. Selection stays on this device until you explicitly upload it. Cancelling keeps the existing audio block and reference."
+            "value": "Choose an mp3, m4a or aac file up to 10 MB. Nothing is uploaded until you tap Upload. If you cancel, the current audio stays."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择一个不超过 10 MiB 的 mp3、m4a 或 aac 文件。明确上传前，所选文件只保留在本机。取消选择会保留原音频块和引用。"
+            "value": "选择一个不超过 10 MB 的 mp3、m4a 或 aac 文件。点“上传”前不会上传。取消后，当前音频保持不变。"
           }
         }
       }
@@ -214560,13 +214560,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The selected document could not be read within the supported format and size limits. The original reference is unchanged."
+            "value": "This file couldn't be used. Choose an mp3, m4a or aac file up to 10 MB. The current audio is unchanged."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法在支持的格式及大小限制内读取所选文件。原引用未改变。"
+            "value": "无法使用这个文件。请选择不超过 10 MB 的 mp3、m4a 或 aac 文件。当前音频未改变。"
           }
         }
       }
@@ -214594,13 +214594,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before uploading another audio file. The unresolved attempt is retained."
+            "value": "Sign in again to upload audio."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再上传其他音频。结果未明的尝试已保留。"
+            "value": "请重新登录后再上传音频。"
           }
         }
       }
@@ -214662,13 +214662,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this audio file"
+            "value": "Upload"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此音频文件"
+            "value": "上传"
           }
         }
       }
@@ -214678,13 +214678,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apply to this chapter and save locally"
+            "value": "Add to chapter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "应用到此章节并保存到本地"
+            "value": "添加到此章节"
           }
         }
       }
@@ -214694,13 +214694,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel this local selection"
+            "value": "Cancel"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "取消此次本地选择"
+            "value": "取消"
           }
         }
       }
@@ -214710,13 +214710,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The draft has changed. Save any received receipt, then close and reopen this field before choosing another image."
+            "value": "The story changed while this was open. Finish adding any uploaded image, then close and reopen this field to choose another image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "草稿已变化。请先保存已收到的回执，再关闭并重新打开此字段后选择图片。"
+            "value": "打开期间故事有改动。请先完成添加已上传的图片，再关闭并重新打开来选择其他图片。"
           }
         }
       }
@@ -214758,13 +214758,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The local record could not be verified. Existing story references remain available."
+            "value": "Couldn't add the image. Your existing images are kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法核实本地记录。现有故事引用仍然保留。"
+            "value": "未能添加图片，原有图片保留。"
           }
         }
       }
@@ -214774,13 +214774,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local draft or application receipt saving did not complete. The original upload receipt is retained. Retry the local save; no upload will be sent."
+            "value": "Couldn't add the image. Try again; it won't upload twice."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地草稿或应用回执尚未保存完成。原上传回执已保留。请重试本地保存，不会再次上传。"
+            "value": "未能添加图片，请重试，不会重复上传。"
           }
         }
       }
@@ -214790,13 +214790,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This selection hasn't been uploaded."
+            "value": "Not uploaded yet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此选择尚未上传。"
+            "value": "尚未上传。"
           }
         }
       }
@@ -214806,13 +214806,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preview of the selected, sanitized image on this device. The uploaded bytes are not fetched through this preview."
+            "value": "Preview of the image you chose. Location and other photo details are removed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是本机所选图片经清除元数据后的预览，此预览不会读取已上传的图片。"
+            "value": "你所选图片的预览。位置等照片信息已移除。"
           }
         }
       }
@@ -214838,13 +214838,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned reference exceeds the story's existing 500-character limit. Its receipt is retained, but it cannot be applied."
+            "value": "This image link is too long to add to the story. Choose another image."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回的引用超过故事现有的500字符限制。回执会保留，但无法应用。"
+            "value": "这个图片链接过长，无法添加到故事中。请选择其他图片。"
           }
         }
       }
@@ -214870,13 +214870,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save the received reference receipt"
+            "value": "Finish adding image"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存已收到的引用回执"
+            "value": "完成添加图片"
           }
         }
       }
@@ -214886,13 +214886,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose and crop a local story image, then explicitly upload it. Apply the returned reference to this captured chapter and save the local draft. This does not publish or approve the story."
+            "value": "Choose an image, crop it, then upload it and add it to this chapter. This doesn't publish the story."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择并裁剪本地故事图片，再明确上传。将返回的引用应用到此次捕获的章节并保存本地草稿。此操作不会发布或批准故事。"
+            "value": "选择并裁剪图片，上传后添加到此章节。这不会发布故事。"
           }
         }
       }
@@ -214918,13 +214918,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again before uploading another story image. The unresolved attempt is retained."
+            "value": "Sign in again to upload images."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请重新登录后再上传故事图片。尚未确认的尝试会保留。"
+            "value": "请重新登录后再上传图片。"
           }
         }
       }
@@ -214966,13 +214966,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your image was uploaded but couldn't be saved on this device. Save it before applying it. It's kept only while the app stays open."
+            "value": "Your image was uploaded but isn't added yet. Finish adding it before leaving."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片已上传，但未能保存在本机。请先保存再应用，此信息仅在应用保持打开时保留。"
+            "value": "图片已上传但尚未添加，离开前请完成添加。"
           }
         }
       }
@@ -214982,13 +214982,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this story image"
+            "value": "Upload"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传此故事图片"
+            "value": "上传"
           }
         }
       }
@@ -277646,13 +277646,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ticket types are shown for reference only. No ticket-to-activity mapping is provided, so a ticket cannot be used to start sign-up."
+            "value": "Ticket types are for reference. Choose a session below to register."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "票种仅供参考。当前没有票种与活动的映射，无法用票种直接报名。"
+            "value": "票种仅供参考，请在下方选择场次报名。"
           }
         }
       }
