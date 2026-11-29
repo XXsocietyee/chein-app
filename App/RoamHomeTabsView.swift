@@ -438,6 +438,7 @@ struct RoamToolUnavailableView: View {
     @Environment(\.playerGapService) private var gapService
     @State private var activeOfficial: OfficialRoamActiveCard?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     /// MP `_ppExpand` (pages/roam/index.js): a passport tile grows into the page it opens.
     /// Reduce Motion and iOS 17 keep the plain push (`cyHeroSource` / `cyHeroDestination`).
     @Namespace private var passportTileHero
@@ -577,11 +578,16 @@ struct RoamToolUnavailableView: View {
                 stat("roam.w208.passport.stat.trips", presentation.tripsText, identifier: "trips")
                 stat("roam.w208.passport.stat.shops", presentation.shopsText, identifier: "shops")
                 stat("roam.w208.passport.stat.days", presentation.daysText, identifier: "days")
-                stat("roam.w208.passport.stat.km", presentation.kilometersText, identifier: "km")
+                stat(LocaleDisplay.usesMiles(locale) ? "roam.w208.passport.stat.mi" : "roam.w208.passport.stat.km", roadDistanceText(presentation.kilometersText), identifier: "km")
             }
             .padding(.vertical, 6)
             .animation(reduceMotion ? nil : .snappy, value: presentation.read)
         }
+    }
+    /// US English reads miles, like Growth and the City map; the summary keeps kilometres (and `—` when unknown).
+    private func roadDistanceText(_ kilometersText: String) -> String {
+        guard LocaleDisplay.usesMiles(locale), let kilometers = Double(kilometersText) else { return kilometersText }
+        return String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), LocaleDisplay.roadNumber(kilometers: kilometers, locale: locale))
     }
     private func stat(_ key: LocalizedStringKey, _ value: String, identifier: String) -> some View {
         VStack(spacing: 2) {
