@@ -805,3 +805,9 @@ Checked, no change: the four registration pay sections (`RegistrationStripePaySe
 | 游玩 · 检定卡 / 主题奖励预览 / 开局前准备 (`PlayCheckRuntimeSection`, `PlayThemeGameplayFlowSection`, `PlayTopicPrepSection` in `App/PlayRuntimeGapViews.swift`) — code read, no sweep fixture (level C) | `pages/play` cy-skeleton while loading, cy-inline-error 加载失败 · 重试, busy = visible status words | check card and reward preview: a silent `ProgressView()` while settling / rerolling / confirming; prep: a plain grey 加载中… line, and the failure was one button reading 开局前准备加载失败 · 轻点重试 | busy → `ProgressView { 正在确认结果… / Checking the result… }`; prep loading → `CYSkeleton(variant: .row, labelText:)` with `.listRowBackground(Color.clear)` (new id `play.prep.loading`); prep failure → one `CYSectionFailure` row 开局前准备加载失败 with the borderless 重试 beside it (id `play.prep.retry` kept) |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 创作收益 / 收益记录 (`App/ModCreatorIncomeViews.swift`, both list pages) — code read, no sweep fixture (level C) | MP load-more footer = visible 加载中 words | a silent `ProgressView()` row while the next page loads | `ProgressView { 正在读取真实记录… / Reading server records… }` (existing key `modSettlement.loading`, no new keys) |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
