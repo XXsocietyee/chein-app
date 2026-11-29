@@ -21,7 +21,7 @@ import QuestifyCore
                 ProjectEditChapterRulesEditor(chapter: $chapter)
             } label: {
                 LabeledContent(W8Text.t("剧情规则", "Story rules"),
-                               value: ruleCount == 0 ? W8Text.t("未设置", "Not set") : W8Text.t("\(ruleCount) 条", "\(ruleCount)"))
+                               value: ruleCount == 0 ? W8Text.t("未设置", "Not set") : W8Text.t("\(ruleCount) 条", ruleCount == 1 ? "1 rule" : "\(ruleCount) rules"))
                     .frame(minHeight: 44)
             }
             .accessibilityLabel(W8Text.t("编辑本章剧情规则", "Edit this chapter's story rules"))

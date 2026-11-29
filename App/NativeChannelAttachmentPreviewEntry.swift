@@ -26,7 +26,7 @@ import ImageIO
                         switch flow.visibleState {
                         case .idle: status("preview.idle")
                         case .loading:
-                            ProgressView { Text("preview.loading", tableName: "NativeChannelAttachmentPreview") }
+                            CYSkeleton(variant: .detail, labelText: Text("preview.loading", tableName: "NativeChannelAttachmentPreview"))
                                 .accessibilityIdentifier("attachmentPreview.loading")
                         case .pending: status("preview.pending")
                         case .rejected: status("preview.rejected")
