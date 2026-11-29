@@ -20,26 +20,35 @@ struct ClubTabTagLine: View {
     // one character per line. Sweeps f2154c521 / 6778563ac: a custom flow Layout of Labels inside the List row still
     // came apart (star, person icon and Apply each on their own line). The tag line is now ONE Text with inline SF
     // Symbols, so it wraps like the MP tag line (whole words onto the next line) and never splits the row.
-    // en-layout r3 (sweep 8b103a0d8 en-d4-directory): wrapping at a " · " left a dangling dot at the line end
-    // ("L2 Steady · Fixture type ·"). One line when it fits; otherwise the join / topic group starts its own line.
     private func chipLayout(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> some View {
-        let pieces = Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale)
-        let lead = Self.leadCount(tags: tags, level: level)
+        let all = Self.pieces(tags: tags, level: level, topicCount: topicCount, locale: locale)
+        let first = all.filter { $0.symbol == nil || $0.symbol == "star" }
+        let second = all.filter { $0.symbol != nil && $0.symbol != "star" }
+        // Sweep 8b103a0d8 en-d4-directory: one wrapping Text broke after a separator ("L2 Steady · Fixture type ·" /
+        // "Free to join"). The line now picks whole lines: everything on one line, else level + tags over
+        // free-to-join + topics, else one tag per line, so a " · " never ends a line.
         return ViewThatFits(in: .horizontal) {
-            Self.tagText(pieces: pieces, lineBreakAt: nil)
+            Self.tagText(pieces: all)
                 .lineLimit(1)
-            Self.tagText(pieces: pieces, lineBreakAt: lead)
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 2) {
+                Self.tagText(pieces: first)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                Self.tagText(pieces: second)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                ForEach(Array(all.indices), id: \.self) { index in
+                    Self.tagText(pieces: [all[index]])
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
         .font(.subheadline)
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.leading)
-    }
-
-    /// Pieces before the join / topic group: the level plus up to three labels.
-    private static func leadCount(tags: (labels: [String], freeToJoin: Bool), level: (key: String?, fallback: String?)) -> Int {
-        let levelCount = (level.key != nil || level.fallback != nil) ? 1 : 0
-        return levelCount + min(tags.labels.count, 3)
     }
 
     private struct Piece {
@@ -76,12 +85,10 @@ struct ClubTabTagLine: View {
         value.replacingOccurrences(of: " ", with: "\u{00A0}")
     }
 
-    private static func tagText(pieces: [Piece], lineBreakAt: Int?) -> Text {
+    private static func tagText(pieces: [Piece]) -> Text {
         var text = Text(verbatim: "")
         for (index, piece) in pieces.enumerated() {
-            if index > 0 && index == lineBreakAt {
-                text = text + Text(verbatim: "\n")
-            } else if index > 0 {
+            if index > 0 {
                 text = text + Text(verbatim: " · ")
             }
             if let symbol = piece.symbol {
