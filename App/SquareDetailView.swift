@@ -622,6 +622,7 @@ import SwiftUI
                             Label("social.actions", systemImage: "ellipsis").labelStyle(.iconOnly).frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel(Self.commentMoreLabel(comment.nickname))
                         .accessibilityIdentifier("social.comment.actions.\(comment.id)")
                     }
                 }
@@ -774,6 +775,11 @@ import SwiftUI
     private func commentBarAvatar(_ actions: SocialActionCoordinator) -> String? {
         guard let viewerAvatar, viewerAvatar.memberID == actions.identity.accountID, !viewerAvatar.avatar.isEmpty else { return nil }
         return viewerAvatar.avatar
+    }
+    /// VoiceOver: each comment's ⋯ names its author, so the rotor's button list is not "Actions" repeated.
+    static func commentMoreLabel(_ nickname: String?) -> Text {
+        guard let nickname, !nickname.isEmpty else { return Text("social.actions") }
+        return Text("a11y.label.moreFor \(nickname)")
     }
     /// MP index.js:918-966: after `/api/comment/delete` succeeds the thread re-reads (count and list stay server truth).
     private func deleteLegacyComment(_ commentID: Int) async {

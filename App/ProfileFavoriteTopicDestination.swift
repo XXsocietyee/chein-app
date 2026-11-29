@@ -76,7 +76,7 @@ import Observation
         ZStack {
             if let reader, selection.isCurrent {
                 SessionTopicDetailView(id: selection.topicID, session: session, topicReaderOverride: reader).id(reader.scope)
-            } else if selection.isCurrent { ProgressView("topic.loading") }
+            } else if selection.isCurrent { CYSkeleton(variant: .detail, label: "topic.loading").padding(.horizontal, CYSpacing.md).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top) }
             else { AccountCollectionIssueView(issue: .login) }
         }
         .onAppear {

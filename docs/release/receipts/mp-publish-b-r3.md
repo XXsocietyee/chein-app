@@ -157,6 +157,14 @@ B half of batch 14 done (468, 467, 466, 456, 455).
 
 **B half of batch 15 done (503); #417 F21 recorded.** Also removed stray merge-conflict markers (`<<<<<<< HEAD` / `=======` / `>>>>>>> origin/ui/combined-r7`) that a combined merge had left in this receipt around the batch 13/14 tables. A half (478, #437) is A's. Stopping per the 15:45 half rule.
 
+## k60-states batch 16 `→ publish`, B half (11-29 ~23:30 UTC run; merged `origin/mp/r3-publish`; A receipt: "A half (538) done … 540 stays with the B lane")
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states batch 16 row 540 · 工坊 专业版 Workshop paid professional | `WorkshopPaidProfessionalView` (`App/WorkshopPaidProfessionalView.swift:65`) | **Fixed (P42 + P10).** `case .loading` was a bare `ProgressView()` with only an a11y label (no words on screen). Now `CYSkeleton(variant: .row, labelText: professionalText("loading"))` with `.listRowBackground(Color.clear)` inside the Form, id `workshopPaidProfessional.loading`. Same catalog key, no new strings. `.submitting` stays a busy spinner plus the unknown-result note (the hand-off said so). | C | No MP page (app-side workshop tool). Gates below. No Swift compiler here; not run on a simulator. |
+
+**B half of batch 16 done (540).** k60-states has no batch after 16 (`origin/mp/r3-k60-states` last commit 17:58 UTC); #543 re-checks #437 / #503, both already closed (A and B, batch 15). No sweep newer than 03:12 with a publish sheet. Stopping per the 15:45 half rule.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
@@ -165,6 +173,7 @@ B half of batch 14 done (468, 467, 466, 456, 455).
 - **K50-P (behaviour, `publish/temp` 问答):** fields missing from the native qa schema (`Core/TemplateCreatorSchema.swift` `case .qa`): TYPE 逐字猜词 (`qzHangmanForm`), 其他可接受写法 (`answerPolicy.acceptedAliases`, `qzAlias*`), PICK 判断答案对错 (`qa.judge`, hides 选择方式 / 次数上限 / correct marks when off), per-option 记住这个选择 (`toggleOptionMemo`), 信任 steppers (`onOptionTrust`, needs cast members) and 指认结案 (`qzAccusation*`); also the whole 逐字猜词 family (`temp/index.wxml:368-395`, `advanced.hangman`: answer, given-letter cells, aliases ≤10, 区分大小写), which the native creator has no family for. Each needs a schema + server-contract decision, not a layout row.
 
 ## Gates (last run on the branch head)
+Run 11-29 ~23:30 UTC (merged `origin/mp/r3-publish`, clean), after k60-states batch 16 row 540: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~22:10 UTC (merged `origin/mp/r3-publish` f3dffa92a), after k60-states batch 15 row 503: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0** (first try with identifier `templateAuthor.prefab.signIn` tripped two catalog contracts; renamed). No Swift compiler here; not run on a simulator.
 Run 11-29 ~19:50 UTC (merged `origin/mp/r3-publish` ac2b5c394, clean), after k60-states batch 14 rows 468 / 467 / 466 / 456 / 455: generate_project OK · check_scaffold OK · a11y 0 new · design consistency PASS · missing keys 0 · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~19:10 UTC (merged `origin/mp/r3-publish` be9f26375, fast-forward), after k60-states batch 13 rows 419 / 417 / 410: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · missing keys 0 · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.

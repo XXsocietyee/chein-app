@@ -31,7 +31,7 @@ class CB50ErrorCatalogTests(unittest.TestCase):
         self.assertEqual(catalog.sentence(message="请先登录", language="zh-Hans"), "请先登录")
         self.assertEqual(catalog.sentence(message="请先登录", language="en"), "Sign in first.")
         self.assertEqual(catalog.sentence(status=401, language="zh-Hans"), "登录已过期，请重新登录。")
-        self.assertEqual(catalog.sentence(status=520, message="please ignore", language="en"), "The original result is still unknown.")
+        self.assertEqual(catalog.sentence(status=520, message="please ignore", language="en"), "We're still confirming that result. Refresh before trying again.")
         self.assertEqual(catalog.sentence(code="  FORBIDDEN  ", message="请先登录", language="en"), catalog.sentence(code="FORBIDDEN", language="en"))
         self.assertEqual(catalog.sentence(message="请先登录，请稍后再试", language="en"), catalog.sentence(language="en"))
         self.assertEqual(catalog.sentence(status=418, language="zh-Hans"), catalog.sentence(language="zh-Hans"))
