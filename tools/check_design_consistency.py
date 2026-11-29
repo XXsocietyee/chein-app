@@ -277,8 +277,10 @@ DARK_BACKING = 'dark backing'
 DARK_BACKING_PATTERN = re.compile(r'\.background\(\s*Color\.black\.opacity\(')
 MATERIAL_BACKGROUND = re.compile(r'\.background\(\s*\.(?:ultraThin|thin|regular|thick|ultraThick|bar)Material\b')
 LOCALE_MONEY = 'locale money'
-# One money label: `LocaleDisplay.money` reads `¥12.00` in Chinese and `CN¥12.00` elsewhere. The wallet's currency
-# table without a locale, or a literal `¥` drawn as text, puts a bare `¥` in English next to `CN¥` on other screens.
+# One money label: `LocaleDisplay.money` reads `¥12.00` (narrow symbol, US r2) in every language; run 65 made
+# `LocaleDisplay.currencySymbol` (wallet glyph, coop fee prefix) the same narrow `¥`, so English no longer mixes `CN¥`
+# (wallet) with `¥` (passes, registration). The wallet's table without a locale, or a literal `¥` drawn as text,
+# still skips the shared rule (grouping, two decimals, a non-CNY code).
 # Run 22: a price / amount string shown as-is (`Text(verbatim: offer.priceText)`) keeps a server or hand-built `¥` in
 # English; show it through `LocaleDisplay.yuanAmounts(in:locale:)` (idempotent) or a locale-aware money helper.
 LOCALE_MONEY_PATTERN = re.compile(r'WalletCurrencySymbol\.symbol\((?![^()]*locale:)[^()]*\)|Text\((?:verbatim:\s*)?"[+\-\u2212]?¥'
