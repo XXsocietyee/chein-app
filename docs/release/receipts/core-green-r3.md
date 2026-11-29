@@ -20,3 +20,7 @@ The coordinator had already fixed or updated 24 of the 31 cases (see "Fixed by t
 | MerchantOfferWithdrawalUnifiedStoreTests.testKnownHistoricalRootReadsExactScopeAndNeverAcknowledgesOrRewrites | fixture: on macOS `URL.resolvingSymlinksInPath()` strips `/private`, which leaves `/var/...`; `/var` is a symlink, so the journal's `O_NOFOLLOW` walk refused the root with `persistence`. That refusal is correct production behaviour | (b) fixture uses `realpath` for a canonical, symlink-free temp directory; the journal's no-symlink rule is unchanged | `Tests/CoreTests/MerchantOfferWithdrawalUnifiedStoreTests.swift` |
 
 Gates before push: `check_design_consistency.py` pass, `check_a11y_lint.py` pass, `contract_ratchet.py --check` 46 failing, baseline 46, new 0.
+
+## Run 2 (11-29)
+
+No newer failure list: `docs/release/core-test-failures-1129.md` is still the 04:03 UTC run, and run 1 closed all 31 of its cases. Merged `origin/ui/combined-r7` (`452279df3`). Since run 1 it changes nothing in `Core/`. It only adds 16 new `Tests/CoreTests/K60*` files from the k60-contracts lane. I checked those files by hand for the four compile traps in the brief (03:10 UTC section) and found none: no `await` inside an `XCTAssert`/`XCTUnwrap` call, no `hash`/`description`/`name` properties, every `OperationEndpointApproval(...)` is called with `try` inside a throwing function, and no `[Any]` equality. Whether they pass needs the next Mac run. No test or production edits this run.
