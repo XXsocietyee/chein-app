@@ -6380,7 +6380,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取排行榜…"
+            "value": "正在加载排行榜…"
           }
         }
       }
@@ -13072,7 +13072,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取官方城市…"
+            "value": "正在加载官方城市…"
           }
         }
       }
@@ -45030,7 +45030,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取合作信息…"
+            "value": "正在加载合作信息…"
           }
         }
       }
@@ -77555,7 +77555,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点…"
+            "value": "正在加载地点…"
           }
         }
       }
@@ -77764,7 +77764,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前记录…"
+            "value": "正在加载当前记录…"
           }
         }
       }
@@ -83335,7 +83335,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线…"
+            "value": "正在加载路线…"
           }
         }
       }
@@ -149238,7 +149238,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取队伍…"
+            "value": "正在加载队伍…"
           }
         }
       }
@@ -149338,7 +149338,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取附近活动与自由探索主题…"
+            "value": "正在加载附近活动与自由探索主题…"
           }
         }
       }
@@ -149355,7 +149355,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点与商家…"
+            "value": "正在加载地点与商家…"
           }
         }
       }
@@ -150745,7 +150745,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取你的队伍…"
+            "value": "正在加载你的队伍…"
           }
         }
       }
@@ -233074,7 +233074,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地图信息…"
+            "value": "正在加载地图信息…"
           }
         }
       }
@@ -249997,7 +249997,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取评论…"
+            "value": "正在加载评论…"
           }
         }
       }
@@ -251308,7 +251308,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取图片…"
+            "value": "正在加载图片…"
           }
         }
       }
@@ -251444,7 +251444,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取动态…"
+            "value": "正在加载动态…"
           }
         }
       }
@@ -277716,7 +277716,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线…"
+            "value": "正在加载路线…"
           }
         }
       }
@@ -307664,7 +307664,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取账号信息"
+            "value": "正在加载账号信息"
           }
         }
       }
@@ -337891,7 +337891,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取本局…"
+            "value": "正在加载本局…"
           }
         }
       }
@@ -346403,7 +346403,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点…"
+            "value": "正在加载地点…"
           }
         }
       }
@@ -346471,7 +346471,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取邮票…"
+            "value": "正在加载邮票…"
           }
         }
       }
@@ -346674,7 +346674,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取动态…"
+            "value": "正在加载动态…"
           }
         }
       }
@@ -352490,7 +352490,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取主题…"
+            "value": "正在加载主题…"
           }
         }
       }
@@ -355559,7 +355559,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取活动…"
+            "value": "正在加载活动…"
           }
         }
       }
@@ -366461,7 +366461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取城市故事…"
+            "value": "正在加载城市故事…"
           }
         }
       }
@@ -374174,7 +374174,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线"
+            "value": "正在加载路线"
           }
         }
       }
@@ -374361,7 +374361,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取已完成的活动…"
+            "value": "正在加载已完成的活动…"
           }
         }
       }
@@ -375869,7 +375869,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取权益…"
+            "value": "正在加载权益…"
           }
         }
       }
@@ -376787,7 +376787,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取勋章…"
+            "value": "正在加载勋章…"
           }
         }
       }
