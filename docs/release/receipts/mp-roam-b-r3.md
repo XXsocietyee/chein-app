@@ -101,3 +101,6 @@ Run 11-29 ~09:10 UTC: merged `origin/mp/r3-roam` (587157182, A continue 85–86)
 
 Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 Existing keys only (`roam.badgeWall.changed`, `roam.createdStamp.changed`, `action.back`); no new strings. **B half done** for the k60 batch 6 / H1 roam rows.
+
+Run 11-29 ~10:10 UTC: merged `origin/mp/r3-roam` (ee581c8c9, A continue 87–88: re-scan, no code change). Brief unchanged (handoff-r2 8f1f0021b, last section 04:50); sweep still 8b103a0d8; `mp/r3-k60-states` head still batch 7 (2996c619e), no new `→ roam` rows. A receipt open rows unchanged (① P1-22 / P2-7 map POI tap, ② citystamp write step, ③ P21 mini bar: compiled pass, A half; ④–⑥ closed). **B half done**, no code change this run.
+Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
