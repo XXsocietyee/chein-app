@@ -171,6 +171,16 @@ struct ClubTopicMoreRoute: Hashable {
 /// (projection PREPARING / READY), with 节点状态 (「N/M 站就绪」 + each station) and 队伍进度 (the session status + each
 /// team's 「done/total 节点」). The caption is 「还不能开始：」 + the server blockers. 联系商家 shows while a blocker
 /// names the merchant (待商家接受 / 合作单) and opens the topic's sent cooperation list.
+/// A missing name / count shows "—" but VoiceOver says "Unknown" / "未知", not "dash".
+@MainActor @ViewBuilder func clubDirectorName(_ name: String?, prefix: String = "") -> some View {
+    if let name, !name.isEmpty {
+        Text(verbatim: prefix + name)
+    } else {
+        Text(verbatim: prefix + "—")
+            .accessibilityLabel(Text(verbatim: prefix) + Text("growth.unknownValue"))
+    }
+}
+
 @MainActor struct ClubTopicDirectorReadySection: View {
     let projection: PlayDirectorProjection
     let topicID: Int?
@@ -201,7 +211,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         Text(Self.key("club.director.stationStatus.", station["status"].text, known: Self.stationCodes))
                     } label: {
-                        Text(verbatim: Self.firstText(station, ["name", "stationName", "nodeName"]) ?? "—")
+                        clubDirectorName(Self.firstText(station, ["name", "stationName", "nodeName"]))
                         if let issue = Self.firstText(station, ["issue", "blockedReason", "pauseReason", "exception"]) {
                             Text(verbatim: issue)
                         }
@@ -216,7 +226,7 @@ struct ClubTopicMoreRoute: Hashable {
                     LabeledContent {
                         teamProgress(team)
                     } label: {
-                        Text(verbatim: Self.firstText(team, ["name", "teamName"]) ?? "—")
+                        clubDirectorName(Self.firstText(team, ["name", "teamName"]))
                         Text(Self.key("club.director.teamStatus.", team["status"].text, known: Self.teamCodes))
                     }
                 }
@@ -249,8 +259,10 @@ struct ClubTopicMoreRoute: Hashable {
     @ViewBuilder private var readinessText: some View {
         if let ready = readiness["readyStations"].integer, let required = readiness["requiredStations"].integer {
             Text("club.director.ready.readiness \(ready) \(required)")
+                .monospacedDigit()
+                .accessibilityLabel(Text("a11y.value.ofTotal \(ready) \(required)"))
         } else {
-            Text(verbatim: "—")
+            clubDirectorName(nil)
         }
     }
 
@@ -258,8 +270,10 @@ struct ClubTopicMoreRoute: Hashable {
     @ViewBuilder private func teamProgress(_ team: PlayWireValue) -> some View {
         if let done = team["completedNodes"].integer, let total = team["totalNodes"].integer {
             Text("club.director.ready.progress \(done) \(total)")
+                .monospacedDigit()
+                .accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)"))
         } else {
-            Text(verbatim: "—")
+            clubDirectorName(nil)
         }
     }
 
@@ -365,7 +379,7 @@ struct ClubTopicMoreRoute: Hashable {
                         LabeledContent {
                             if let value = Self.firstText(row, ["value", "scoreText", "score"]) { Text(verbatim: value).monospacedDigit() }
                         } label: {
-                            Text(verbatim: "\(index + 1). " + (Self.firstText(row, ["title", "teamName", "nickname", "name"]) ?? "—"))
+                            clubDirectorName(Self.firstText(row, ["title", "teamName", "nickname", "name"]), prefix: "\(index + 1). ")
                             if let sub = Self.firstText(row, ["subtitle", "progressText"]) { Text(verbatim: sub) }
                         }
                     }
@@ -427,7 +441,7 @@ struct ClubTopicMoreRoute: Hashable {
                         LabeledContent {
                             if let value = Self.firstText(row, ["value", "scoreText", "score"]) { Text(verbatim: value).monospacedDigit() }
                         } label: {
-                            Text(verbatim: "\(index + 1). " + (Self.firstText(row, ["title", "teamName", "nickname", "name"]) ?? "—"))
+                            clubDirectorName(Self.firstText(row, ["title", "teamName", "nickname", "name"]), prefix: "\(index + 1). ")
                         }
                     }
                 }
@@ -438,7 +452,7 @@ struct ClubTopicMoreRoute: Hashable {
                 Section {
                     ForEach(Array(stations.enumerated()), id: \.offset) { _, station in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: station["nodeName"].text ?? "—")
+                            clubDirectorName(station["nodeName"].text)
                             let subtitle = stationSubtitle(station)
                             if !subtitle.isEmpty { Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary) }
                         }
