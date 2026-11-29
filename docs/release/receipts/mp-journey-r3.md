@@ -421,5 +421,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | MP page | Native view | Change | Status |
 |---|---|---|---|
 | `pages/play/components/advanced-game` (排行榜, `index.wxml:52-55` 正在读取排行榜…) | `App/PlayAdvancedTeamViews.swift` `PlayAdvancedLeaderboardView` | re-read with rows already on screen: full-width labelled `ProgressView` page spinner → `CYBusyLabel(busy: true)` small note with the same MP words (`advancedBoard.loading`), id `advancedBoard.reloading`; rows stay; first read keeps the row skeleton | done |
+| `subpackageJourney` free-explore author 到访方式 (FE-STORY 7.10; gate `freeExploreVisitConfigRead` off) | `App/FreeExplorationVisitConfigView.swift` | first read: labelled `ProgressView` page spinner → `CYSkeleton(variant: .formSection, label: "feVisitConfig.loading")` with `.listRowBackground(Color.clear)`, id `feVisitConfig.loading` (page spinner 49 → 48) | done |
 - Gates: generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS (page spinner 50 → 49, baseline untouched).
 - For other lanes: `App/PlayerParityBViews.swift:378` orient alternatives editor (`parityB.alt`, organizer side) loads with a bare `} else { ProgressView() }` → `CYSkeleton(variant: .formSection, …)` (not a player journey page; mp-publish / states).
