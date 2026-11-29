@@ -8,7 +8,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the original message…"
+            "value": "Checking whether your message was sent…"
           }
         },
         "zh-Hans": {
@@ -25,7 +25,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original result is still unknown. Checking does not resend or upload."
+            "value": "We don't know yet whether this message was sent. Checking won't send it again or re-upload anything."
           }
         },
         "zh-Hans": {
@@ -42,7 +42,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server explicitly found no original message. The saved request is still pending."
+            "value": "We couldn't find this message on the server. It's kept here and hasn't been confirmed as sent."
           }
         },
         "zh-Hans": {
@@ -59,7 +59,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check whether it was sent (won't resend)"
+            "value": "Check if it was sent (won't resend)"
           }
         },
         "zh-Hans": {
@@ -76,7 +76,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review sending the same request again"
+            "value": "Send again…"
           }
         },
         "zh-Hans": {
@@ -93,7 +93,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Send this exact original request again?"
+            "value": "Send this message again?"
           }
         },
         "zh-Hans": {
@@ -127,7 +127,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm same-ID resend"
+            "value": "Send again"
           }
         },
         "zh-Hans": {

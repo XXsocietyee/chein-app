@@ -3654,3 +3654,18 @@ Baseline `--update`: manual paging 3. Gates: `generate_project`, `check_scaffold
 - Carried → lane rows from run 98 unchanged. Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
 - Carried → lane rows from run 98 unchanged (mp-club channel 频道加载失败, mp-publish load-failed keys, creator lane Title Case, mp-journey / mp-roam / mp-club keys).
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+<<<<<<< HEAD
+=======
+
+### Run 101 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
+Merged combined-r7: one conflict in `App/ClubPayoutReceiverView.swift:483` (ledger skeleton label) resolved toward the area lane's newer
+`"wallet.loading"` label (same `CYSkeleton(.row)` + clear row background). No new sweep (still build 8b103a0d8), no new coordinator finding for this lane.
+`check_design_consistency`: every kind 0 except **manual paging 3**, all three handed to mp-roam / mp-nav in run 100 (unchanged).
+Re-scan for non-gated drift (no edit, per the 11-29 rule "only files a gate flags"): deprecated `.foregroundColor` 1 (`HomeFeedView:636`, Text concatenation,
+→ mp-home: `.foregroundStyle` also returns `Text` on iOS 17); light weights 4 (`StampAlbumParityViews:17` is the MP `al-hd` light count — keep;
+`E1CommerceComponents:82`, `QuestifyImageEntityCard:122`, `SocialGuideViews:177` are placeholder glyphs — fine); `.heavy`/`.black` only in reward / map / onboarding
+moments (OWNER RULE 3 expressive levels) — fine.
+
+### Not done (next run)
+- 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+>>>>>>> origin/ui/combined-r7

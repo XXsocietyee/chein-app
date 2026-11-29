@@ -132,12 +132,20 @@ public enum QuestWidgetLinks {
 
     /// Live Activity tap target. Roam opens its tab; a play run or story audio opens the app where it already is
     /// (nil), so a tap never pushes a second run or reader over the live one.
-    public static func liveActivity(_ kind: QuestLiveActivityKind) -> URL? {
+    /// mp-nav r3 (29): the event countdown (tap and 加入) opens that ticket's check-in pass (`chein://ticket/<id>`),
+    /// like the home-screen countdown widget (row 9); without an id it stays on 票夹.
+    public static func liveActivity(_ kind: QuestLiveActivityKind, ticketID: Int? = nil) -> URL? {
         switch kind {
         case .roam: return roam
-        case .event: return wallet
+        case .event: return eventTicket(ticketID)
         case .play, .story: return nil
         }
+    }
+
+    /// The event countdown's 加入 target: the ticket's pass, or 票夹 when the id is absent or not positive.
+    public static func eventTicket(_ ticketID: Int?) -> URL {
+        guard let ticketID, ticketID > 0 else { return wallet }
+        return QuestWidgetBoard.ticket(ticketID)
     }
 }
 
@@ -225,8 +233,12 @@ public struct QuestLiveActivityAttributes: ActivityAttributes {
     public let kind: QuestLiveActivityKind
     public let title: String?
     public let place: String?
-    public init(kind: QuestLiveActivityKind, title: String?, place: String? = nil) {
-        self.kind = kind; self.title = title; self.place = place
+    /// mp-nav r3 (29): the event countdown's wallet ticket id (`TicketWalletTicket.id`), the same id the home-screen
+    /// countdown widget already links (`chein://ticket/<id>`). Link target only, never shown; nil for runs and audio
+    /// and for activities started by an older build (optional, so their attributes still decode).
+    public let ticketID: Int?
+    public init(kind: QuestLiveActivityKind, title: String?, place: String? = nil, ticketID: Int? = nil) {
+        self.kind = kind; self.title = title; self.place = place; self.ticketID = ticketID
     }
 }
 #endif

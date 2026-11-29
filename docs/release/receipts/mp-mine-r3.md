@@ -1355,3 +1355,17 @@ Rebased on `origin/mp/r3-mine` (tip `75d8c807f`, continue 101); merged `origin/u
 
 Compile check: `RouteUnavailableState(identifier:title:)` matches `App/MemberMissingLinkState.swift:25-30`, same call as `IMVoiceViews.swift:34`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Batch 17 `→ mine` (#556) done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+=======
+
+## Continue 103 (11-29, hourly run): wallet ledger signed-out dead end
+
+Merged `origin/ui/combined-r7` (`acc8cbab0`; only other lanes' receipts conflicted, took combined) and `origin/mp/r3-mine-b` (`d9d8f6332`, run 31, receipt only). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 18 (`74131556b`) hands no `→ mine` row (#556 done in continue 102). Following its note (grep shared `*Issue` views that map `.unauthorized` to text with no sign-in), the Me-area hit:
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP `subpackageA/pages/assetcenter` 收益 / 收入明细 / 资金 / 积分明细 (Me → 我的资产 → ledgers, pushed) | `App/WalletCommerceViews.swift:96` (`WalletIssueView`, call sites `:186`, `:439`, `:588`) | C | **Fixed (F21 pattern).** Signed out or session expired showed 登录后可查看 (or the page's `loginKey`) with a lock and **no action**: a dead end on a pushed page. Now one `.borderedProminent` 登录 / Sign in (`mp.common.signIn`, id `wallet.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, same as `MemberTemplateDetailView:48`; with neither host action the state stays without a button (no dead button). Retry / unavailable states and all copy unchanged. |
+
+Compile check: `RootSignInAction.signedOutAction(fallback:) -> (() -> Void)?` (`App/RootSignInEnvironment.swift:17`); `\.rootSignIn` / `\.rootTabSwitch` environment keys as in `MemberTemplateDetailView.swift:30-31`; `if … else if needsSignIn, let signIn = …` inside the `CYStateActions` `@ViewBuilder` closure. No `//` before a closing brace. No test reads `WalletIssueView`'s body.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+>>>>>>> origin/ui/combined-r7

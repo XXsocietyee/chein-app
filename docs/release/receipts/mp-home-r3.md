@@ -1005,7 +1005,19 @@ On `origin/mp/r3-home` (continue 100) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `subpackageA/pages/infomation` 玩法文档 empty + `infomationdetail` missing-param → `App/SocialGuideViews.swift` | The 暂无玩法说明 empty state drew inside a grouped List cell (white card around the system empty view), unlike every other state on the page; the 链接已失效 state's 返回 borrowed a roam voucher key (`roamSub.w208.voucher.back`). | **Fixed** — `.listRowBackground(Color.clear)` on the docs empty state (brief 03:45 loading/state rule); 返回 uses the shared `action.back` (same text en + zh-Hans). Ids unchanged; guide contract tests OK. Level C. |
 
+<<<<<<< HEAD
+=======
+## Round 3 continue (102) — route preview: no contradicting "not available" note
+
+On `origin/mp/r3-home` (continue 101) with `origin/ui/combined-r7` merged (conflicts only in other lanes' receipts: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states hands nothing new to home (#566 closed in continue 101). OWNER GOAL order: re-scanned home-area views for dead controls, placeholder data and "not available" copy.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` → 路线预览 (`App/SearchRoutePreviewView.swift`; reached from searchmap node / city node / public-layer store) | The footnote "Live route planning, location tracking and external navigation aren't available right now" showed on every route preview, also under the 步行导航 button and the open-in-Maps button it contradicts (OWNER GOAL P1: copy that says a working feature is missing). Header 已提供的道路路线预览 / "Provided road-route preview" read as engineering copy. | **Fixed** — the note shows only when the page offers neither live walking nor a map-app hand-off (`SearchRoutePreviewView.offersNavigation`, id `searchMap.route.previewOnly`), reworded 仅预览路线，不含实时导航 / "Route preview only, without live navigation."; header 路线详情 / "Route details" (catalog + `docs/search-map-localizations.json`). `walking.previewUnavailable` kept (pinned by `SearchMapFlowTests`). Test `SearchRoutePreviewNoteTests`. Level B. |
+
+>>>>>>> origin/ui/combined-r7
 ## Not done / follow-ups
+- Needs a simulator pass (continue 102): searchmap node → 路线预览 with walking available shows no preview-only note; the offline fixture shows 仅预览路线，不含实时导航 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 100): information detail unknown state shows 返回 and pops (en + zh-Hans).
 - Needs a simulator pass (continue 99): topic 评价 average stars and route stop photos grow at AX sizes (en + zh-Hans), default size unchanged.
 - Needs a simulator pass (continue 98): `rep3-activity-detail` 已报名 row reads "7 人" / "7 people"; an activity with no count reads 0 人 / "0 people", one registration reads "1 person" (en + zh-Hans, AX5).
@@ -1125,6 +1137,7 @@ On `origin/mp/r3-home` (continue 100) with `origin/ui/combined-r7` merged (recei
 - Needs a simulator pass (continue 94): `cur2-unified-search` shows redacted rows then results; a zero-result keyword shows the system search empty state; a failing page shows 重试 (en + zh-Hans, AX5).
 
 ## For other lanes
+- mp-activity: `App/OfficialEventDetailView.swift:27-40` collective progress prints "—%" and "— / —" when `percent` / `current` / `threshold` are missing (placeholder as data); hide the number or use the MP copy (continue 102).
 - release-readiness: item 14 app side is done on `mp/r3-home` (continue 95): with no self-play flow the topic page shows no price, no 立即解锁 / 自玩通行证 entry and the bar reads 暂未开售. Selling the pass later stays the owner's IAP decision.
 - mp-publish: `App/DiscoveryTemplateBrowserView.swift:196` stale topic push shows a bare `Text("social.changed")` (unstyled sentence, k60 H1 pattern); use `MemberMissingLinkState(title: "social.changed", identifier: ...)` like `SearchMapExplorerView` (continue 77).
 - ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).

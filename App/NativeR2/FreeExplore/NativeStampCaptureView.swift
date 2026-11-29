@@ -220,7 +220,15 @@ import UIKit
                 if let picture = slip.pictureURL, let url = NativeStampAlbumTile.safeURL(picture) {
                     Section {
                         AsyncImage(url: url) { phase in
-                            if let image = phase.image { image.resizable().scaledToFit() } else { ProgressView() }
+                            if let image = phase.image {
+                                image.resizable().scaledToFit()
+                            } else if phase.error != nil {
+                                Image(systemName: "seal")
+                                    .font(.largeTitle)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                ProgressView { Text("cy.state.loading") }
+                            }
                         }
                         .frame(maxWidth: .infinity, minHeight: 120)
                         .accessibilityLabel(Text("roam.experience.stampImage"))
