@@ -55,7 +55,7 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelMention.unavailable", systemImage: "at")
+                ContentUnavailableView("d7.channelMention.unavailable", systemImage: "at").listRowBackground(Color.clear)
             }
         }
         .nativeChannelScreen()

@@ -84,7 +84,7 @@ import SwiftUI
             } else if flow.state == .idle {
                 ProgressView { Text("progress.reading", tableName: "NativeChannelAppealDetails") }
             } else {
-                ContentUnavailableView { Label { Text("session.unavailable", tableName: "NativeChannelAppealDetails") } icon: { Image(systemName: "lock.shield") } }
+                ContentUnavailableView { Label { Text("session.unavailable", tableName: "NativeChannelAppealDetails") } icon: { Image(systemName: "lock.shield") } }.listRowBackground(Color.clear)
             }
         }
         .formStyle(.grouped)

@@ -24,7 +24,7 @@ import SwiftUI
                 }
                 if let page = model.page {
                     if page.list.isEmpty {
-                        ContentUnavailableView("d7.deliveryLog.empty", systemImage: "bell")
+                        ContentUnavailableView("d7.deliveryLog.empty", systemImage: "bell").listRowBackground(Color.clear)
                     } else {
                         Section {
                             ForEach(page.list) { row in
@@ -57,12 +57,12 @@ import SwiftUI
                     } actions: {
                         Button("d7.deliveryLog.retry") { performRead { await $0.rereadPage() } }
                             .disabled(!model.canRead || readTask != nil)
-                    }.controlSize(.large)
+                    }.controlSize(.large).listRowBackground(Color.clear)
                 }
             } else if model?.state == .idle {
                 CYLoadingState()
             } else if attempted {
-                ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle")
+                ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle").listRowBackground(Color.clear)
             } else { CYLoadingState() }
         }
         .listStyle(.insetGrouped)

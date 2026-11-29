@@ -73,7 +73,7 @@ class GuideTemplateContracts(unittest.TestCase):
         self.assertNotIn('NavigationLink',self.s)
     def test_template_error_is_local_and_catalog_is_not_hidden_by_error(self):
         self.assertIn('else if model.phase == .failed',self.s)
-        self.assertIn('Button("action.retry")',self.s)
+        self.assertIn('Button("action.reload")',self.s)  # K50 mp-nav: MP infomation.wxml:34 retry="重新加载"
         self.assertIn('Button("social.guideTemplates.browse")',self.s)
         self.assertIn('.disabled(!reader.isConfigured || scenePhase != .active)',self.s)
         self.assertIn('SocialReadScreen(reader: reader, requestKey: "information-list"', (ROOT/'App/SocialGuideViews.swift').read_text())

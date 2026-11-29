@@ -61,10 +61,10 @@ import SwiftUI
                     if rows.isEmpty {
                         if filter == .all, submittedQuery.isEmpty {
                             ContentUnavailableView("accountCollection.coupons.empty", systemImage: "tray")
-                                .accessibilityIdentifier("accountCollection.coupons.empty")
+                                .accessibilityIdentifier("accountCollection.coupons.empty").listRowBackground(Color.clear)
                         } else {
                             ContentUnavailableView("accountCollection.coupons.filteredEmpty", systemImage: "tray")
-                                .accessibilityIdentifier("accountCollection.coupons.filteredEmpty")
+                                .accessibilityIdentifier("accountCollection.coupons.filteredEmpty").listRowBackground(Color.clear)
                         }
                     }
                     let selections = model.selections(for: offeredRequest, filter: filter)

@@ -116,7 +116,7 @@ extension EnvironmentValues {
                 if reader.teams.isEmpty {
                     ContentUnavailableView {
                         Label { Text("club.enroll.emptyTeams").accessibilityIdentifier("club.enroll.emptyTeams") } icon: { Image(systemName: "person.3") }
-                    }
+                    }.listRowBackground(Color.clear)
                 }
                 ForEach(reader.teams) { team in
                     Section {

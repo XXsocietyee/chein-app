@@ -39,7 +39,7 @@ public struct FreeExploreCatalogBundleView: View {
     public var body: some View {
         List {
             if items.isEmpty {
-                ContentUnavailableView("bundle.catalog.empty", systemImage: "bag")
+                ContentUnavailableView("bundle.catalog.empty", systemImage: "bag").listRowBackground(Color.clear)
             } else {
                 Section("bundle.catalog.merchants") {
                     ForEach(items) { item in
