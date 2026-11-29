@@ -148971,6 +148971,40 @@
         }
       }
     },
+    "nearby.map.eventsLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading nearby activities and free-exploration themes…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取附近活动与自由探索主题…"
+          }
+        }
+      }
+    },
+    "nearby.map.poisLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading places and merchants…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取地点与商家…"
+          }
+        }
+      }
+    },
     "nearby.members": {
       "localizations": {
         "en": {
