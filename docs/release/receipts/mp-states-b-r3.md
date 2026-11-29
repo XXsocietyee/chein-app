@@ -191,6 +191,14 @@ pins empty failure, roam location settings status failure). Brief: no coordinato
 (handoff-r2 unchanged since 04:51); latest sweep still 8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~18:10 (twenty-third B run, split by half)
+
+Merged `origin/mp/r3-states` (2355a00a1). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor K50-R1); the A lane's
+11:10 / 12:10 UTC runs closed their own new rows (group quote failure, club post comments failure, template metadata failure, play
+出发 failure). Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 unchanged since 04:51); latest sweep still
+8b103a0d8. `k60-states-r3.md` has no `→ states` rows.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
