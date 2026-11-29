@@ -1057,6 +1057,19 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 #335 (城市现场任务, `App/CityOnsiteTaskView.swift` `CityOnsiteTaskContent`): the first read showed only the hourglass status banner above an empty page; now `CYSkeleton(variant: .card, labelText: Text("cityOnsite.loading", tableName: "CityOnsiteTask"))` while `snapshot == nil && busy` (id `cityOnsite.loading`). New key `cityOnsite.loading` in `Resources/CityOnsiteTask.xcstrings`: en "Loading on-site tasks…", zh-Hans 正在读取现场任务…. **done**.
 - Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
 
+## Round 3 continue (96) — merge `ui/combined-r7`; P42 reload spinner on 已报名章节
+
+- Base `origin/mp/r3-roam` (a794de9d6) + merged `ui/combined-r7` (1821d32e7, clean). Brief unchanged (handoff-r2 b9bd8f468); sweep still 8b103a0d8; `mp/r3-k60-states` still batch 11 (no new `→ roam` rows); B lane last run 13:10 (B half done). Every roam MP page and component already has a row (K50 rows split A/B, all done).
+- Re-scan of the `page spinner` gate list in roam files: four live hits. Three are operations, not page loads, and stay: `NativeStampAlbumView:218` (next page), `RoamExplorationExportView:344` (export preparing), `RoamPosterScanView:31` (scan phase). The fourth, `RoamEnrolledChaptersView:180` (`subpackageRoam` 已报名章节 via the passport tools, level B), added a `ProgressView("ticketWallet.loading")` row under the loaded list on every re-read (foreground return, pull-to-refresh), so the list jumped and pull-to-refresh showed two spinners. Removed: the first read keeps its ticket skeleton, a re-read keeps the rows (already `.disabled(model.isLoading)`) and pull-to-refresh shows the system indicator. Baseline entry for the file removed by hand. No new strings. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
+
+## Round 3 continue (97) — k60 batch 11 B-half rows #336, #342 (B's last run predated batch 11)
+
+- Base `origin/mp/r3-roam` (1d93c4961) + merged `ui/combined-r7` (1821d32e7, clean). Brief unchanged (handoff-r2 b9bd8f468); sweep still 8b103a0d8; `mp/r3-k60-states` still batch 11. The B lane's last run (13:00 push) predates batch 11 (13:01), so #336 / #342 were still open; A took them, as in continue 94. **B lane: skip #336 and #342.**
+- k60 #336 (到场凭证, `App/CityArrivalEvidenceView.swift`, level C): the first read showed only the hourglass banner above an empty page. Now `CYSkeleton(variant: .card)` while `player == nil && merchant == nil && busy` (id `cityArrival.loading`). New key `cityArrival.loading` in `Resources/CityArrivalEvidence.xcstrings`: en "Loading arrival evidence…", zh-Hans 正在读取到场凭证…. **done**.
+- k60 #342 (城市漫游 HUD pill, `App/CityKit/CityLiveOnMap.swift` `pill`, level A): `.lineLimit(1)` cut "Finishing…" / "Locating…" at AX3+. The label now wraps centred (`fixedSize(horizontal: false, vertical: true)`), the capsule grows (min height 44 kept). Identifiers unchanged. **done**.
+- Open A-half rows unchanged (P2-7 map POI tap, citystamp write step, P21 mini bar: compiled pass; P1-22: owner value). No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1079,7 +1092,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Entry peek `.login`: 401 part done in continue (16); the no-deployment `.login` fixture state stays (not reachable by players).
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
-- k60 batch 11: #333–#335 done (continue 95, A half); #336 arrival-evidence skeleton and #342 HUD pill `lineLimit(1)` = B half.
+- k60 batch 11: #333–#335 done (continue 95); #336 arrival-evidence skeleton and #342 HUD pill wrap done (continue 97).
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.
