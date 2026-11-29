@@ -888,7 +888,7 @@ Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` memberwise order:
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 56).
 
 ## Pass 91: no new sweep (latest still 8b103a0d8); no Not done rows; no new coordinator finding; `→ mp-club` pointers from other receipts re-checked (mp-nav `NativeChannelNotificationConversationView:25` already fixed in pass 87; mp-roam #177 `SharedRunControlSection` / `Entry`)
-Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` again: kept this branch's version, which keeps the pass 90 `.xxxLarge` monogram cap that combined's side dropped; both calls use `clubID:` then `name:`).
+Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` again: kept this branch's version, which keeps the pass 90 `.xxxLarge` monogram cap that combined's side dropped; then, to stop the conflict recurring, switched to combined's memberwise order `name:` then `clubID:` in the struct and both calls; the only remaining difference from combined is the cap and the club tab row passing `name:`).
 | MP page | Native view | MP sections | Fix |
 |---|---|---|---|
 | `pages/club/topic-detail` director 组队进度 / 共享对局 (organiser panel; level C) | `App/PlayerParityBViews.swift:160` `SharedRunControlSection` (mounted in `PlayDirectorView.swift:134`), `:268` `SharedRunControlEntry` | Unchanged | **Fixed (P42, mp-roam #177 pointer).** First read of the panel was a bare `ProgressView` row → `CYSkeleton(.formSection, label: "cy.state.loading")`; the organiser probe row → `CYSkeleton(.row)`; both on a clear row, same words. `:378` (orient alternatives) is outside club, untouched |
