@@ -1054,7 +1054,17 @@ On `origin/mp/r3-home` (continue 106) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/search2/index` `search-actions__map` (one 在地图上找 entry; no layer page in the MP) → `App/GlobalSearchView.swift` `moreWaysMenu` | OWNER GOAL P1 (debug screen in Release): 更多找法 → 地图图层 / "Map layers" pushed `MapPublicLayerCallerView`, a form asking players to type 最小纬度 / 最大纬度 / 最小经度 / 最大经度, a raw layer list `roam_poi,store,activity` and 数量上限, with a raw failure code chip. No MP page has it, and the same places already show natively under the city search map (`MapPublicLayerSectionView`, continue 106). | **Fixed**: menu item `mapPublic.entry` and the `.layers` route removed from the search screen (menu keeps 附近 and 发现商家). `SessionGlobalSearchView` still builds the caller (pinned by `test_map_public_layer_caller.py`, whose entry pin now asserts the menu item is gone; `test_global_search_category_recovery` view hash re-pinned with a one-line reason); the only other mount, `MapCoreEntryHubView`, is unmounted. Level B. Needs a simulator pass (search → 更多找法 shows two items, en + zh-Hans). |
 
+## Round 3 continue (108) — search map 筛选: 今天 / 明天 checkmark, no raw category id
+
+On `origin/mp/r3-home` (continue 107) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files and one `Localizable.xcstrings` hunk that only reordered keys: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed (#9 / #269 filter loading row fixed in continue 79).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index.wxml:134-218` 筛选 cy-sheet 日期 (今天 / 明天 rows with `cy-icon check` on the active one) → `App/SearchMapFilterSheet.swift` | Tapping 今天 / 明天 filled the dates but the row itself never showed which shortcut was chosen (MP draws a check). | **Fixed**: a trailing tinted `checkmark` on 今天 / 明天 when the draft range is exactly that day (`isPresetSelected` re-derives the preset with the same `SearchMapDateFilterDraft.select`), `.isSelected` trait for VoiceOver; buttons, ids and order unchanged. Level C (Utility form). |
+| same sheet, 商家发现 分类 picker | OWNER GOAL P1 (debug text): a selected category missing from a reloaded directory showed as 「分类 #12」 / "Category #12" (raw id). | **Fixed**: the kept tag reads 已选分类 / "Selected category" (new key `searchMap.category.selected`, en + zh-Hans); the selection itself is still kept until the player changes it. `test_global_search_category_recovery` view hash re-pinned with a one-line reason. Needs a simulator pass (en + zh-Hans, AX5). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 108): searchmap 筛选 — tap 今天, the row shows a check and 明天 none; turning off 开始日期 clears it (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 105): fixture `tickets` ticket 501 header reads 价格待定 / "Price to be confirmed". `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` asserts the label "Price unavailable" on the combined card; it did not match the old "—" either, so re-pin it on the Mac (contains "Price to be confirmed").
 - Needs a simulator pass (continue 104): `d2-home` city row shows Shanghai ⌄ / 上海 ⌄; the menu checks the current city (en + zh-Hans, AX5 wrap).
 - Needs a simulator pass (continue 102): searchmap node → 路线预览 with walking available shows no preview-only note; the offline fixture shows 仅预览路线，不含实时导航 (en + zh-Hans, AX5).

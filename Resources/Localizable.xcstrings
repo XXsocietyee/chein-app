@@ -379622,6 +379622,23 @@
           }
         }
       }
+    },
+    "searchMap.category.selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected category"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选分类"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
