@@ -2710,9 +2710,19 @@ Keys, zh copy, identifiers and actions unchanged; English wording only.
 
 `retry word` baseline 19 → 13.
 
+### Batch 3b — 7 single-key catalogs
+
+| Where · level | Before | Now |
+|---|---|---|
+| `NativeChannelManagement` `retryOriginal`, `NativeChannelProgress` `d7.channelProgress.retryOriginal` · C | Try again | Retry |
+| `NativeFriendDirectory` `friendDirectory.retryPage`, `NativeFriendMetadata` `friendMeta.retryCleanup` · B/C | Try again | Retry |
+| `PlayFullStory` `chapterStory.image.retry`, `PlayRecovery` `pack.reload` · A | Try again | Retry |
+| `ProjectNodeTemplateCreation` `projectNodeCreate.retryRead` · C | Try again | Retry |
+
+No manifest pins these keys. `retry word` baseline 13 → 6 (catalogs clean).
+
 ### Not done (next run)
-- **retry word** batch 3b: NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory, NativeFriendMetadata,
-  PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation; batch 3c: the 6 verbatim pairs (ActivityHostCancelView ×2,
-  BundlePayResultView, CooperationContextualViews, CooperationInviteDetailView, GameplayPresetSection); then 0.
+- **retry word** batch 3c: the 6 verbatim pairs (ActivityHostCancelView ×2, BundlePayResultView,
+  CooperationContextualViews, CooperationInviteDetailView, GameplayPresetSection); then 0.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).

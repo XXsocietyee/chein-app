@@ -389,27 +389,6 @@
     },
     "App/TopicBrowserView.swift": {
       "manual paging": 1
-    },
-    "Resources/NativeChannelManagement.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/NativeChannelProgress.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/NativeFriendDirectory.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/NativeFriendMetadata.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/PlayFullStory.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/PlayRecovery.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/ProjectNodeTemplateCreation.xcstrings": {
-      "retry word": 1
     }
   }
 }
