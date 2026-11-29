@@ -671,6 +671,15 @@ Rebased onto `origin/mp/r3-activity` (fd108b9f3). Latest sweep is still 8b103a0d
 |---|---|---|---|
 | `pages/activity/detail` host cancel (MP `scene-play-activity-detail/index.wxml:124` cancel popup, loading → 暂不能取消 / confirm) | `App/ActivityHostCancelView.swift` `ActivityHostCancelSheet` `.loading`; 1 catalog key `activity.hostCancel.loading` | MP order loading → blocked (重新检查) → confirm ✓ | P42: the first-load spinner row is a `.formSection` `CYSkeleton` with `.listRowBackground(Color.clear)`; the loading words 正在核对已付款人数… / Checking paid attendee count… move from inline `c.t` to the catalog and stay the VoiceOver label; identifier `activity.hostCancel.loading` kept. Level C; unbuilt here |
 
+## Seventy-seventh session (11-29 hourly)
+Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. Not done rows are blocked or documented keeps. Re-read `k60-states-r3.md` (e35082d6f): new `→ activity` rows #192, #203, #204, #205 and the H1 hand-off (`ActivityDetailView:293,310`) are in neither receipt. Split by half: **A takes H1, #192, #203; B lane: #204 (Square report) and #205 (team orient board) are yours.** `App/MemberMissingLinkState.swift` takes the k60-states F11 `title:` parameter of `RouteUnavailableState` verbatim from `origin/mp/r3-k60-states` (identical hunk, merges clean) so the H1 fix compiles before that branch lands.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states H1: `pages/activity/detail` stale 指定俱乐部 / 参与者主页 push | `App/ActivityDetailView.swift` (two `navigationDestination` fallbacks) | sections unchanged ✓ | The "changed, go back and reopen" states were bare `ContentUnavailableView`s with no way back; now `RouteUnavailableState` with the same words (`activity.requiredClub.changed`, `social.changed`) and 返回 / Back. Identifier `activity.requiredClub.stale` kept; people fallback gets `activity.people.changed`. Level B; unbuilt here |
+| k60-states #192: 举报成员 sheet first load (MP report reasons) | `App/CommunityMemberReportSheet.swift` `.loading` | MP order loading → 加载失败 + 重试 → reasons → 说明 → submit ✓ | P42: centred spinner section is a `.formSection` `CYSkeleton` with `.listRowBackground(Color.clear)`, VoiceOver words `im.reportPeer.loading` kept, id `im.reportPeer.loading`. Level C; unbuilt here |
+| k60-states #203: 广场治理 (my notices / enforcements) first load | `App/SquareGovernanceViews.swift` | sections unchanged ✓ | P42: first load (no snapshot) is a `.formSection` `CYSkeleton`; a reload with content on screen keeps the in-place progress row; id `square.gov.loading` kept on both. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -690,6 +699,7 @@ Rebased onto `origin/mp/r3-activity` (fd108b9f3). Latest sweep is still 8b103a0d
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Seventy-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0
 - Seventy-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
