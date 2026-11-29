@@ -374,3 +374,7 @@ Merged `origin/mp/r3-mine` (A continue 104, `5c869e2b3`; clean, includes combine
 ## Run 33 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 106, `6d434a5a9`; clean, includes combined `80f25aa02`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip `d17064009` (batch 19): its only `→ mine` row #619 was closed by A in continue 106. Continue 105 / 106 rows are A's and done. Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**
+
+## Run 34 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 108, `2efd9a1f0`; clean, includes combined `92a6b3daf`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `8d6e1a18e` (batch 20, no new `→ mine` row; #619 closed by A in continue 106). Continue 107 / 108 rows are A's and done. Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**

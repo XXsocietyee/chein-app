@@ -90,6 +90,7 @@ public struct RoamCityStripTabView: View {
                 Image(systemName: "chevron.right")
                     .cyText(.meta)
                     .foregroundStyle(CYColor.textSecondary)
+                    .accessibilityHidden(true)
             }
             .padding(CYSpacing.md)
             .background(CYColor.bgSurface)
