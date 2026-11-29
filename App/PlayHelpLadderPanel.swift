@@ -289,7 +289,9 @@ import SwiftUI
                 } else if let lines = model.receipt {
                     PlayHelpReceiptLines(lines: lines).padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
                 } else {
-                    CYLoadingState().padding(.bottom, CYSpacing.md)
+                    CYSkeleton(variant: .row, label: "playHelp.receipt.loading")
+                        .padding(.horizontal, CYSpacing.lg).padding(.bottom, CYSpacing.md)
+                        .accessibilityIdentifier("playHelp.receipt.loading")
                 }
             }
         }
