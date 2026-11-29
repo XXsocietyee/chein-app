@@ -750,6 +750,14 @@ Rebased onto `origin/mp/r3-home` (continue 68). Gates: generate_project OK · sc
 | `pages/searchmap` node detail / merchant detail → `App/SearchMapDetailViews.swift` `SearchMapCityDetailView`, `SearchMapMerchantDetailView` | Whole page was a centred `ProgressView("searchMap.loading")`. | **Fixed** — `CYSkeleton(variant: .detail, label: "searchMap.loading")` top-aligned under the inline title, id `searchMap.loading` (the UI test id). Issue / loaded branches unchanged. |
 | `pages/searchmap` area read → `App/SearchMapExplorerView.swift` list loading row | Spinner row with the P10 words (正在查看附近… / map). | **Fixed** — `CYSkeleton(variant: .row)` with the same words as the VoiceOver label, `.listRowBackground(Color.clear)`, id `searchMap.loading` kept. Refresh / pagination inline spinners stay (k60: inline OK). |
 
+## Round 3 continue (70) — P41 search map: zero results with filters on
+
+Merged `origin/ui/combined-r7` (one conflict in `Tests/ContractChecks/test_global_search_category_recovery.py`: kept both re-pin comments, pinned the merged `SearchMapExplorerView.swift`). No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8 (continue 67); k60-states `→ home` rows closed (continue 66); every K50 page in the area has a row. Re-scan of Home-reachable pages against P41 ("every filtered list with zero items: show the active filters with a Clear filters button"): the search map (首页 map button → `pages/searchmap`) showed only 没有找到匹配的地点 when the 筛选 sheet (category / date / price / city tag-role) had narrowed an area to nothing. The MP has `resetFilter` only inside the filter popup. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap` 筛选 → empty list (`resetFilter`) → `App/SearchMapExplorerView.swift` `cityContent` empty state | Zero results with active filters was a dead end: the player had to reopen 筛选, tap 重置, then 搜索此区域. | **Fixed** — when category, date, price, city tag or role is set, the `ContentUnavailableView` adds 当前筛选条件下没有结果… / "Nothing here matches your filters…" and one `.bordered` 清除筛选 / Clear filters (id `searchMap.empty.clearFilters`). It does the same reset as the sheet's 重置 (keyword and sort kept) and re-searches the area once the filter invalidations have run (`.task(id: clearedFiltersRequest)`). No filters → unchanged. Keys `searchMap.clearFilters`, `searchMap.filteredEmpty` en + zh-Hans. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
@@ -842,6 +850,7 @@ Rebased onto `origin/mp/r3-home` (continue 68). Gates: generate_project OK · sc
 - Needs a simulator pass (continue 64): `d2-search` first frame shows the 类别 skeleton (never a missing section), then six capsules (zh + en).
 - Needs a simulator pass (continue 63): en signed-in keyword search shows unified rows as "Topic · City topic" (no Chinese labels).
 
+- Needs a simulator pass (continue 70): searchmap with a date/price filter and no results shows the filtered-empty line + 清除筛选; tapping it reloads the area unfiltered (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 69): search map node / merchant detail and the area read show redacted shapes on first load (en + zh-Hans, AX5).
 
 ## For other lanes
