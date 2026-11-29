@@ -103,3 +103,37 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 7 new K60 files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 8 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` (`80f23f52d`) cleanly. Since run 7 it changes Core in one place:
+- **`OrientSessionTeam.leaderAvatar`:** an additive optional; a blank value decodes as nil. Its test in `K60OrientTeamContractTests` traces correctly.
+
+It also adds 7 new `Tests/CoreTests/K60*` files that no Mac run has covered yet: ActivityMyProject, ApprovedTopicRelease, CircleThemeCityNode, IMAppeal, IMChannelTools, IMRole and IMWebhook (2102 lines). I checked all 7 by hand, without a compiler:
+- **Compile:** every Core symbol they call exists with matching labels, `throws`/`async`, optionality and access. That includes:
+  - `AnalyticsQueuedEvent`'s internal memberwise init, reachable through `@testable`
+  - `OperationEndpointApproval` and `APIConfiguration`, both called with `try`
+  - every `NativeWebhook*` signature
+  
+  None of the 03:10 or 12:40 UTC traps is present.
+- **Raw strings:** I scanned all of `Tests/CoreTests` for a `#"…"#` literal that contains `"#` (the 15:00 UTC trap) and found none left after the coordinator's `5afaa0689` fix. Run 7 missed that case in K60TopicCreatorEditor; the scan now covers it.
+- **Runtime:** I traced the expected values against the production code and found them right. That covers:
+  - the webhook context, list, detail, logs and deliveries GETs, with their query order and headers
+  - the create, update, delete, rotate, test and retry bodies, including `validateOriginal` and the receipt and one-time credential checks
+  - the approved-topic review, prepare and publish selectors and receipts
+  - the circle open, join, record and answer bodies
+  - the analytics `accepted` count
+  - city-node decoding
+  - the activity multipart form and the publish-precheck 403 classification
+  - IM roles, appeals, audit paging, check-in recovery, pin and attachment preview
+- **Safety gates:** the activity cancel/refund route isn't touched, and its money switch is unchanged.
+
+No test or production edits. Merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the 7 new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 7 new K60 files plus 1 new OrientTeam test reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
