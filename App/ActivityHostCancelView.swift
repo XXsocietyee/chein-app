@@ -104,7 +104,8 @@ import SwiftUI
                     Text(c.t("取消后将给所有未核销的已付款玩家原路全额退款，活动同时下架。",
                              "Cancelling issues a full refund to all unredeemed paid attendees and unlists the event."))
                 } else {
-                    Text(verbatim: "—")
+                    Text(c.t("取消后活动将下架，已报名玩家会收到取消通知。",
+                             "Cancelling unlists the event and notifies registered attendees."))
                 }
             }
             .cySheet(isPresented: $showingSheet) {
@@ -259,7 +260,7 @@ import SwiftUI
                     .fixedSize(horizontal: false, vertical: true)
                 Text(verbatim: PlayAreaPopupCopy.paymentsOpen
                     ? c.tr("将给 \(paidCount) 位已付款玩家全额退款,不可撤销。活动同时下架。")
-                    : "—")
+                    : c.t("活动将下架，不可撤销。", "The event will be unlisted. This can't be undone."))
                     .foregroundStyle(PlayAreaPopupCopy.paymentsOpen ? CYColor.dangerText : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -270,7 +271,7 @@ import SwiftUI
                 Label { Text(verbatim: c.t("已支付订单将原路全额退回", "Paid orders will be refunded in full to the original payment method")) } icon: { Image(systemName: "arrow.uturn.backward.circle") }
                 Label { Text(verbatim: c.t("活动下架后不可恢复", "The event will be unlisted and cannot be restored")) } icon: { Image(systemName: "xmark.bin") }
             } else {
-                Label { Text(verbatim: "—") } icon: { Image(systemName: "minus") }
+                Label { Text(verbatim: c.t("已报名玩家将收到取消通知", "Registered attendees will be notified of the cancellation")) } icon: { Image(systemName: "bell.badge") }
                     .accessibilityIdentifier("activity.hostCancel.moneyClosed")
             }
         } header: {

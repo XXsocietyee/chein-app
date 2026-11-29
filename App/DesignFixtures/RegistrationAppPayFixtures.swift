@@ -26,13 +26,13 @@ import SwiftUI
         NavigationStack {
             Form {
                 Section {
-                    LabeledContent(c.t("待支付金额", "Amount due")) {
+                    LabeledContent(appLocalized("registration.pay.r3.amountDue", locale: locale)) {
                         Text(verbatim: "¥68.00").monospacedDigit()
                     }
                     RegistrationAppPayRows(context: context, registrationID: 9001,
                                            parameters: ["prepayid": "fixture", "package": "Sign=WXPay"])
                 } header: {
-                    Text(c.t("订单支付", "Order payment"))
+                    Text(verbatim: appLocalized("registration.pay.r3.header", locale: locale))
                 }
             }
             .appNavigationTitle("registration.form.title")
