@@ -689,6 +689,14 @@ Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a
 | K50 `pages/searchmap/index` (`docs/mp-pages/pages/searchmap/index.md`) → `App/SearchMapExplorerView.swift`, `SearchMapResultsCapsule.swift`, `SearchMapFilterSheet.swift` | Sections: result capsule (four states, stays when location fails), 全部结果 sheet, selected-marker card (查看活动详情 / 查看关联主题), 筛选 (商家发现 → 日期 今天/明天/选择日期 → 价格 最低/最高区间 → 排序 最近 → 重置 / 搜索): all present in MP order. States: 活动加载失败, 这一带还没有活动, 正在更新商家节点… / 正在更新地图结果…, 这次刷新没有成功, 更多活动加载失败 + retry, 加载更多, no-coordinate tip: all present. Card fields name / kind / 分类 / 关联主题路线 / address / start / end present. Remaining gap is the known map-first layout (Not done, simulator). | **K50: done** (layout gap stays in Not done) |
 | `pages/searchmap` 全部结果 sheet `listState === 'loading'` → `SearchMapAllResultsSheet` | A centred `ProgressView` 正在加载地图结果… (P42: loading is the page's own skeleton). | **Fixed** — new `SearchMapResultsSkeleton`: two redacted result cards (cover in `.fill.tertiary`, `CYRadius.hero`, name headline, kind/place and time lines), no shimmer, not hittable, VoiceOver reads `search.r3.loading.map` once, id `searchMap.w208.sheet.loading`. Branch order unchanged (refreshing nodes → loading → error → empty). |
 
+## Round 3 continue (63) — K50 `pages/search2/index`
+
+Rebased onto `origin/mp/r3-home` and merged `origin/ui/combined-r7`. No coordinator item for mp-home after the 00:55 section (01:30 names mp-activity / mp-nav). Per the 00:40 re-plan, the next area page without a K50 row is `pages/search2/index`. Level B (Crafted).
+
+| MP page → native | Differences | Status |
+|---|---|---|
+| K50 `pages/search2/index` (`docs/mp-pages/pages/search2/index.md`) → `App/GlobalSearchView.swift` suggestions + `SearchMapFilterSheet.swift` | Sections in MP order: 搜索 field + 筛选 → 搜索历史 with 清空 (local only) → 推荐搜索 chips → 类别 (loading / 类别加载失败 + retry / list, hidden when empty) → map entry; 筛选 sheet: 日期 今天 / 明天 / 选择日期 → 价格 最低 / 最高区间 → 排序 最近 → 重置 / 搜索. Targets `search2/result` and `searchmap` present. Gap: MP §3.12 says the 类别 first load is a skeleton, "no bare loading text"; native showed a `ProgressView` with 正在加载类别. | **Fixed** — `categorySkeleton`: four redacted capsules in the same wrapping row (column at AX sizes), `.fill.tertiary`, no shimmer, not hittable; VoiceOver reads the P10 loading words once; id `globalSearch.category.loading` kept. **K50: done.** |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
 - Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
@@ -773,6 +781,7 @@ Merged `origin/ui/combined-r7`. Gates: generate_project OK · scaffold PASS · a
 - Needs a simulator pass (continue 61): 首页 stream first load shows two skeleton cards under 主题 / 活动 (en + zh-Hans, AX5), then the cards.
 
 - Needs a simulator pass (continue 62): searchmap 全部结果 sheet first load shows two skeleton cards (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 63): search 类别 first load shows four redacted capsules (en + zh-Hans, AX5 column).
 
 ## For other lanes
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
