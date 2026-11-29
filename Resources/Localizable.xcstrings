@@ -13543,7 +13543,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Snapshot expired"
+            "value": "This map is out of date"
           }
         },
         "zh-Hans": {
@@ -86435,7 +86435,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "CITY team channel"
+            "value": "City team channel"
           }
         },
         "zh-Hans": {
@@ -291431,7 +291431,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City map snapshot"
+            "value": "City map"
           }
         },
         "zh-Hans": {
@@ -291448,7 +291448,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City map update"
+            "value": "Map updates"
           }
         },
         "zh-Hans": {
@@ -291465,7 +291465,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City action budget"
+            "value": "Actions left"
           }
         },
         "zh-Hans": {
@@ -291482,7 +291482,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "City team participation"
+            "value": "Join a city team"
           }
         },
         "zh-Hans": {
@@ -292196,7 +292196,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The map is currently unavailable"
+            "value": "The map isn't available right now"
           }
         },
         "zh-Hans": {
@@ -292298,7 +292298,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No points in the current area"
+            "value": "No spots in this area"
           }
         },
         "zh-Hans": {
@@ -292366,7 +292366,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current read result; no navigation or game actions are provided."
+            "value": "For viewing only. Navigation and game actions aren't available here."
           }
         },
         "zh-Hans": {
@@ -294100,7 +294100,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Points"
+            "value": "Spots"
           }
         },
         "zh-Hans": {
@@ -294117,7 +294117,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Point details"
+            "value": "Spot details"
           }
         },
         "zh-Hans": {
@@ -295613,7 +295613,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read again"
+            "value": "Reload"
           }
         },
         "zh-Hans": {
@@ -295664,7 +295664,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Re-reads the current area; no game action is submitted."
+            "value": "Reloads this area. Nothing is submitted."
           }
         },
         "zh-Hans": {
