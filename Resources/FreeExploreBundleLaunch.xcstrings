@@ -267,7 +267,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reservation requires separately reviewed authorization and a current eligible record."
+            "value": "Reservations aren’t available for this booking right now."
           }
         },
         "zh-Hans": {
