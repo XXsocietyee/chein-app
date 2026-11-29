@@ -894,6 +894,13 @@ Merged `origin/ui/combined-r7` (conflict in `ClubRowThumbnail` again: kept this 
 | `pages/club/topic-detail` director 组队进度 / 共享对局 (organiser panel; level C) | `App/PlayerParityBViews.swift:160` `SharedRunControlSection` (mounted in `PlayDirectorView.swift:134`), `:268` `SharedRunControlEntry` | Unchanged | **Fixed (P42, mp-roam #177 pointer).** First read of the panel was a bare `ProgressView` row → `CYSkeleton(.formSection, label: "cy.state.loading")`; the organiser probe row → `CYSkeleton(.row)`; both on a clear row, same words. `:378` (orient alternatives) is outside club, untouched |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 53).
 
+## Pass 92: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; no new k60-states `→ club` rows (latest list ends at #360, all fixed); contract cleanup rows still closed; OWNER GOAL P0 scan of the club tab inline join
+Merged `origin/ui/combined-r7` (155 commits, clean; the pass 90 `.xxxLarge` monogram cap survives).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` 附近俱乐部 加入 / 申请 (inline join; level B) | `App/ClubHomeView.swift:283,328` `clubRowTrailing` | Unchanged | **Fixed (P0, duplicate state).** While an inline join ran, the row showed two spinners: a bare, unlabelled `ProgressView` in the pill's place and a second `ProgressView("club.action.working")` under the row (both keyed off the same `inlineJoin[club.id] == .working`). Now one labelled spinner (正在确认成员状态… / "Checking membership…") sits in the pill's place with the old identifier `club.home.join.working.<id>`; VoiceOver reads the words instead of a bare "in progress". Other club / channel `ProgressView` hits re-read (`ClubEnrollmentView:103` refresh over a loaded roster, `ClubReadScreen:113` refresh capsule, `NativeChannelAppealEntry:121` read/submit row, `ClubChannelMessagingView:1012` per-message send state): all labelled inline busy states, kept |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 50).
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
