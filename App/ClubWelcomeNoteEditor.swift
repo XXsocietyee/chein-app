@@ -51,6 +51,7 @@ import SwiftUI
     @ObservedObject private var visit: ClubWelcomeNoteVisit
     let saved: (String) -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.scenePhase) private var scenePhase
     @State private var confirming = false
     init(visit: ClubWelcomeNoteVisit, saved: @escaping (String) -> Void) {
@@ -74,10 +75,16 @@ import SwiftUI
             }
             Button(locale.pick("清空文本", "Clear text"), role: .destructive) { flow.draft = "" }
                 .disabled(!visit.isCurrent || !flow.ownerConfirmed || flow.state == .saving || flow.state == .unknown || flow.state == .revoked)
-            Button(locale.pick("保存", "Save")) { guard visit.isCurrent, scenePhase == .active else { return }; confirming = true }.disabled(!flow.canSave || !visit.isCurrent)
+            Button { guard visit.isCurrent, scenePhase == .active else { return }; confirming = true } label: {
+                CYBusyLabel(busy: flow.state == .saving) { Text(locale.pick("保存", "Save")) }
+            }
+            .disabled(!flow.canSave || !visit.isCurrent)
                 .accessibilityIdentifier("club.welcome.save")
             switch flow.state {
-            case .loading, .saving: ProgressView()
+            case .loading:
+                CYSkeleton(variant: .formSection, labelText: Text(locale.pick("正在读取欢迎语…", "Loading the welcome message…")))
+                    .listRowBackground(Color.clear)
+            case .saving: EmptyView()
             case .saved(let note):
                 Section(locale.pick("已保存", "Saved")) {
                     Text(locale.pick("欢迎语已更新，管理页会显示最新内容。", "The welcome message is updated. The management page shows the latest text."))
@@ -86,7 +93,12 @@ import SwiftUI
             case .unknown:
                 Text(locale.pick("还没确认是否保存成功。我们不会自动重发，请稍后点“刷新保存结果”查看。", "We couldn't confirm the save yet. Nothing is sent again automatically; tap “Refresh save result” in a moment to check."))
                 if let current = flow.currentNote { Text(verbatim: current.isEmpty ? locale.pick("当前欢迎语：空", "Current welcome message: empty") : locale.pick("当前欢迎语：", "Current welcome message: ") + current) }
-            case .revoked: Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
+            case .revoked:
+                Text(locale.pick("登录已失效或你已不是主理人，这次修改没有保存。请重新登录后再试。", "Your sign-in expired or you're no longer the owner, so this change wasn't saved. Sign in again and retry."))
+                if rootSignIn.isAvailable {
+                    Button("mp.common.signIn") { retire(); dismiss(); rootSignIn() }
+                        .accessibilityIdentifier("club.welcome.signIn")
+                }
             case .notSent: Text(locale.pick("这次修改没有发出。请检查网络后再保存。", "This change wasn't sent. Check your connection and save again."))
             case .rejected: Text(locale.pick("这次修改未通过，欢迎语没有更新。", "This change wasn't accepted. The welcome message didn't change."))
             case .unavailable: Text(locale.pick("当前无法确认主理人身份或读取欢迎语。", "Can't confirm your owner status or read the welcome message right now."))
