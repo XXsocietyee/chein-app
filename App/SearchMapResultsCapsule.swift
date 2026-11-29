@@ -78,15 +78,16 @@ struct SearchMapAllResultsSheet: View {
                         ProgressView("searchMap.w208.sheet.refreshingActivities")
                     }
                     if refreshFailed {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("searchMap.w208.sheet.refreshFailed", systemImage: "exclamationmark.circle").font(.headline)
-                            Text("searchMap.w208.sheet.refreshFailed.detail").font(.subheadline).foregroundStyle(.secondary)
-                            Button("mapRefresh.retry", action: retry).buttonStyle(.bordered)
+                        CYSectionFailure(detail: Text("searchMap.w208.sheet.refreshFailed.detail")) {
+                            Text("searchMap.w208.sheet.refreshFailed")
+                        } actions: {
+                            Button("mapRefresh.retry", action: retry)
                         }.accessibilityIdentifier("searchMap.w208.sheet.refreshFailed")
                     } else if pageFailed && !rows.isEmpty {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Label("mapPagination.failed", systemImage: "exclamationmark.circle").font(.headline)
-                            Button("mapPagination.retry", action: loadMore).buttonStyle(.bordered)
+                        CYSectionFailure {
+                            Text("mapPagination.failed")
+                        } actions: {
+                            Button("mapPagination.retry", action: loadMore)
                         }.accessibilityIdentifier("searchMap.w208.sheet.pageFailed")
                     }
                     let listOnly = rows.filter { !$0.hasValidCoordinates }.count

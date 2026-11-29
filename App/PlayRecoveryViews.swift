@@ -221,6 +221,11 @@ enum PlayOfflinePackEnvironment {
 @MainActor struct PlayOfflinePackView: View {
     @Bindable var model: PlayOfflinePackModel
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Size + verification facts and the failed chip + Retry sit side by side, stacked at accessibility sizes.
+    private var factLayout: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs)) : AnyLayout(HStackLayout(spacing: CYSpacing.sm))
+    }
     var body: some View {
         List {
             switch model.phase {
@@ -307,8 +312,9 @@ enum PlayOfflinePackEnvironment {
 
     @ViewBuilder private func assetRow(_ asset: PlayContentManifest.Asset) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: asset.textAlternative ?? asset.mime ?? asset.assetKey).cyText(.body).lineLimit(2)
-            HStack(spacing: CYSpacing.sm) {
+            Text(verbatim: asset.textAlternative ?? asset.mime ?? asset.assetKey).cyText(.body)
+                .lineLimit(typeSize.isAccessibilitySize ? 6 : 2)
+            factLayout {
                 if let bytes = asset.bytes { Text(verbatim: ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)) }
                 else { Text("pack.asset.sizeUnknown", tableName: table) }
                 Text(asset.verified ? "pack.asset.serverHash" : "pack.asset.notVerified", tableName: table)
@@ -327,7 +333,7 @@ enum PlayOfflinePackEnvironment {
                 CYStatusChip(verbatim: recoveryText(row.serverVerified ? "pack.asset.storedVerified" : "pack.asset.stored"),
                              tone: row.serverVerified ? .success : .neutral, systemImage: "arrow.down.circle.fill")
             case .failed:
-                HStack {
+                factLayout {
                     CYStatusChip(verbatim: recoveryText("pack.asset.failed"), tone: .danger, systemImage: "exclamationmark.circle")
                     Button { Task { await model.download(asset) } } label: { Text("pack.asset.retry", tableName: table) }
                         .accessibilityIdentifier("playRecovery.pack.retry.\(asset.assetKey)")
