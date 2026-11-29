@@ -871,7 +871,16 @@ On `origin/mp/r3-home` (continue 82) with `origin/ui/combined-r7` merged. Brief 
 
 On `origin/mp/r3-home` (continue 83) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; k60-states `→ home` rows all closed. Picked the topic sub-views with no receipt row (`TopicTeamsCard` first). Level B (Crafted).
 
+## Round 3 continue (85) — topic 评价 review rows vs MP `item`
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index` 评价 list item (`index.wxml:318-333`: `item-top` = 昵称 over 时间 with `star-filled × item.rating` trailing, then `item-desc`) → `App/TopicReviewsContent.swift` `TopicReviewCard` | P0 placeholder as data: a review without a rating printed a 「评分 · 评分暂不可用」 row and one without text printed 「评价内容暂不可用」; the MP draws no stars and an empty desc. Layout: native stacked name, date and a 「评分 4 / 5」 label row; the MP puts the stars trailing beside name/time. | **Fixed** — head row = name (headline) over date (footnote, secondary), filled MP stars trailing (one per point, `@ScaledMetric` size, same asset as the average row); AX sizes stack the stars under the name. No rating → no stars element; no text → no desc. VoiceOver: "Rating" + value "4 of 5" (id `topic.reviews.rating.N` kept for rated rows). UI test `testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen` and `test_topic_reviews.py` pin updated (reason: MP draws no stars without a rating). |
+
+On `origin/mp/r3-home` (continue 84) with `origin/ui/combined-r7` merged. Brief last updated 04:50 (no new mp-home item); sweep still build 8b103a0d8; no new k60-states `→ home` rows. Level B (Crafted).
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 85): topic 评价 rows show name/date with trailing stars, the unrated review has no stars, AX5 stacks (en + zh-Hans); `TopicFlowTests.testReviewSummaryKeepsServerTotalAcrossDifferentRoutesAndReopen`.
 - Needs a simulator pass (continue 84): topic 组队 card rows show up to three faces and "12/5 19:30 · 地点" (en "12/5, 7:30 PM · Place"); the lobby title carries the session time (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 83): topic contact sheet with a failing save shows the red footer and stays open (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
