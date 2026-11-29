@@ -785,7 +785,16 @@ On `origin/mp/r3-home` (continue 72). No coordinator item for mp-home after the 
 | same, today row (今日 · weather · °C) | One `HStack` of three labels; at AX sizes it clipped. | **Fixed** — `AnyLayout` stacks it vertically at accessibility sizes (same pattern as `ParticipationParityViews`). |
 | same, nearby NPC row | 和 {name} 聊聊 sat trailing beside the text and squeezed the name/line in en and at AX sizes. | **Fixed** — the bordered button sits under the NPC line, leading aligned. |
 
+## Round 3 continue (74) — k60-states → home row #168 (Discovery home states)
+
+Merged `origin/ui/combined-r7` (up to date). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8. k60-states `→ home` rows: #1, #9, #169 closed earlier; #168 taken now. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index` template home (fixture `discovery`) → `App/DiscoveryHomeView.swift` | Banner and template-home loaders were centred `ProgressView` spinners (P42); the 没有玩法 empty state had no action (P41); a refresh with content showed the spinner above the sections. | **Fixed** — both loaders are `CYSkeleton(variant: .card, label: "discovery.loading")` with `.listRowBackground(Color.clear)`, the template skeleton shows only on first read (no value yet); the empty state gets one secondary `CYStateActionButton` 重试 (`action.retry`, kit size) that re-reads the home. Not-configured state left as is (`RouteUnavailableState` has no `title:` on combined yet, F11). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试 (en + zh-Hans).
 - Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
 - Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
 - Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
