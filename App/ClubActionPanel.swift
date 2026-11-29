@@ -38,6 +38,13 @@ struct ClubActionPanel: View {
     @State private var rewardPhase: CYJoinReward.Phase = .landing
     @Environment(\.locale) private var locale
     @Environment(\.offlineWriteSession) private var offlineWriteSession
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// mp-states r3 (MP js:2531 guests sign in first): hosts that pass no `onSignIn` (order source, completion revisit,
+    /// coop, routed detail) still get 登录 through the root sign-in sheet; nil only when no host can sign in.
+    private var signInAction: (() -> Void)? {
+        onSignIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
     @QuestifyReduceMotion private var reduceMotion
 
     private var availability: ClubActionAvailability {
@@ -70,8 +77,8 @@ struct ClubActionPanel: View {
         Section {
             if coordinator.identity != identity || !identity.isSignedIn {
                 Text("club.signInRequired").foregroundStyle(.secondary)
-                if let onSignIn {
-                    Button("club.signIn", action: onSignIn).accessibilityIdentifier("club.action.signIn")
+                if let signIn = signInAction {
+                    Button("club.signIn", action: signIn).accessibilityIdentifier("club.action.signIn")
                 }
             } else {
                 // Same-account original result/UNKNOWN remains visible after grant revocation.
@@ -276,8 +283,8 @@ struct ClubActionPanel: View {
         let showsBar = floatingHasContent(state, signedIn: signedIn)
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             if !signedIn {
-                if let onSignIn, !club.isJoined, !club.isOwner {
-                    Button(action: onSignIn) {
+                if let signIn = signInAction, !club.isJoined, !club.isOwner {
+                    Button(action: signIn) {
                         Label(LocalizedStringKey(actionKey(club.needsApproval ? .apply : .join)), systemImage: "person.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
@@ -359,7 +366,7 @@ struct ClubActionPanel: View {
     }
     /// The bottom bar is drawn only when it holds something; a member or the owner gets no empty material strip.
     private func floatingHasContent(_ state: ClubActionState, signedIn: Bool) -> Bool {
-        if !signedIn { return onSignIn != nil && !club.isJoined && !club.isOwner }
+        if !signedIn { return signInAction != nil && !club.isJoined && !club.isOwner }
         if floatingShowsCard(state) { return true }
         if rewardPlaying { return false }
         if availability == .pending { return true }
