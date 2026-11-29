@@ -3102,8 +3102,14 @@ Kept: `i18nR3.favorite` Save ↔ 收藏 (pairs with Saved ↔ 已收藏); `squar
 action); merchant Send keys (out of scope). Reverse scan (zh 保存/提交/发送/发布 with another en): only nav title
 `publishModes.title` and `topicXcx.publisher.posted`, both correct.
 
+### Delete / Remove / Edit scan (same run): no change
+Delete ↔ 删除 (17), Remove ↔ 移除 (12), Edit ↔ 编辑 (11), Clear ↔ 清空 / 清除 (both read well). Kept: Remove ↔ 删除 for
+friends and search history (`friendRemoval.confirm`, `search.r3.history.remove`, the WeChat idiom); Edit ↔ 去修改 / 返回修改
+(CTAs); `workshopUpgrade.added/removed` 新增 / 移除 (diff pair); `playerGap.card.rename` 改名 vs `creatorEditor.keys.rename`
+重命名 (one use each, no house form).
+
 ### Not done (next run)
 - → creator/author lane: `nativeAttribute.event.*` Title Case event names (NativeAttributeAuthor.xcstrings).
-- Next word scan: Delete / Remove (删除 / 移除) and Edit (编辑 / 修改) labels.
+- Next word scan: Open / View / Go (打开 / 查看 / 前往) labels.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
