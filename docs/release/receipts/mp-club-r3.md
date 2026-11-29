@@ -602,6 +602,12 @@ Rebased onto `origin/mp/r3-club` (twin pass 62). Not done rows: none left. Pass 
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet new 0, design consistency PASS.
 
+## Pass 64: coordinator sweep 11-29 00:30 UTC (build beb1e5567, `docs/sweeps/latest/mp-club/en-d4-directory.jpg`): mp-club P1 Find clubs rows
+Merged `origin/ui/combined-r7`. The sweep shows pass 61 holding (one row per club, Apply on the club's own row) but the text column squeezed by the trailing pill: "3 members · City / walks · Fixture city", "Fixture type · Free / to join".
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` `cy-club-card` (logo, name, 人数 · 风格 · 城市, tag line wxml:85, 申请加入 / 加入) on 查找俱乐部 (level B) | `App/ClubDirectoryView.swift` `ClubDirectoryCard` (`.discover`) | All present, MP order | **Fixed (P1).** Discover rows are now logo + full-width text column (name, meta, tag line), with the Join / Apply / pending action on its own line under the text, aligned with the club name (inset 48 pt thumbnail + `CYSpacing.md`; flush leading at AX sizes). The trailing fixed-width pill and its `Spacer` are gone, so the meta and tags wrap only at the row edge. "Yours" rows keep the trailing chevron. Same ids (`<row>.join`), no new keys. Check on the next sweep: `d4-directory` en + zh-Hans |
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
