@@ -85,7 +85,7 @@ import QuestifyCore
                         } else if phase.error != nil {
                             Image(systemName: "photo").font(.largeTitle).foregroundStyle(.secondary)
                         } else {
-                            ProgressView()
+                            CYColor.skeletonBase
                         }
                     }
                     .frame(maxWidth: .infinity)
