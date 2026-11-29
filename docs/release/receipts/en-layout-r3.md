@@ -898,6 +898,8 @@ Merged `origin/ui/combined-r7` (clean, 49 files: K60 journey narrative / play pr
 |---|---|---|---|---|
 | 248 | `subpackageMember` settings › privacy (consent records; level C, MP order unchanged) → `App/UsageConsentReadView.swift` (`Resources/UsageConsentEvidence.xcstrings`) | "This read endpoint has not been independently approved.", "Original request ID", "Read original record", "Original request evidence", "Approved native-app and market binding is not available…", "Exact published source available", "Record proof is incomplete or inconsistent", "Local choices are not server receipts" | Plain English: "Consent records aren't available right now. Nothing was changed.", "Record ID", "Look up record", "Record details", "The text shown is the version currently stored for this document…", "Document text available", "This record is incomplete, so it can't be shown.", "Choices saved only on this device don't appear here." (19 en values; zh unchanged; no en pins: `UsageConsentHistoryHostTests` checks keys resolve, `test_mp_nav_usage_consent_read_states.py` checks loading words exist) | Done |
 
+Note (run 89): a plain `git rebase` onto this branch after merging `ui/combined-r7` replayed the 20 merged combined commits as new commits (same content; `git diff origin/ui/combined-r7` shows only this lane's files). Later runs: use `git rebase --rebase-merges` or `git merge` when catching up with another run of this lane.
+
 ## Not done
 
 | Item | Why |
