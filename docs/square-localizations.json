@@ -57,7 +57,7 @@
   {
     "key": "square.loading",
     "en": "Loading posts…",
-    "zh-Hans": "正在读取动态…"
+    "zh-Hans": "正在加载动态…"
   },
   {
     "key": "square.empty",
@@ -122,7 +122,7 @@
   {
     "key": "square.commentsLoading",
     "en": "Loading comments…",
-    "zh-Hans": "正在读取评论…"
+    "zh-Hans": "正在加载评论…"
   },
   {
     "key": "square.noComments",
@@ -237,7 +237,7 @@
   {
     "key": "square.imageLoading",
     "en": "Loading image…",
-    "zh-Hans": "正在读取图片…"
+    "zh-Hans": "正在加载图片…"
   },
   {
     "key": "square.postImage",

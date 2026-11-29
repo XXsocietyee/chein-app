@@ -6392,7 +6392,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取排行榜…"
+            "value": "正在加载排行榜…"
           }
         }
       }
@@ -13084,7 +13084,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取官方城市…"
+            "value": "正在加载官方城市…"
           }
         }
       }
@@ -45042,7 +45042,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取合作信息…"
+            "value": "正在加载合作信息…"
           }
         }
       }
@@ -77567,7 +77567,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点…"
+            "value": "正在加载地点…"
           }
         }
       }
@@ -77776,7 +77776,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取当前记录…"
+            "value": "正在加载当前记录…"
           }
         }
       }
@@ -83347,7 +83347,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线…"
+            "value": "正在加载路线…"
           }
         }
       }
@@ -149228,7 +149228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load teams. Retry when ready."
+            "value": "Couldn't load teams. Try again."
           }
         },
         "zh-Hans": {
@@ -149250,7 +149250,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取队伍…"
+            "value": "正在加载队伍…"
           }
         }
       }
@@ -149350,7 +149350,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取附近活动与自由探索主题…"
+            "value": "正在加载附近活动与自由探索主题…"
           }
         }
       }
@@ -149367,7 +149367,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点与商家…"
+            "value": "正在加载地点与商家…"
           }
         }
       }
@@ -150757,7 +150757,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取你的队伍…"
+            "value": "正在加载你的队伍…"
           }
         }
       }
@@ -167676,7 +167676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Saved records could not be loaded. You can check again; the change will not be sent again."
+            "value": "Couldn't load your saved details. Check again; your change won't be sent twice."
           }
         },
         "zh-Hans": {
@@ -228026,6 +228026,23 @@
         }
       }
     },
+    "roam.chapters.empty.browse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse topics on Home"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去首页看看主题"
+          }
+        }
+      }
+    },
     "roam.chapters.hint": {
       "extractionState": "manual",
       "localizations": {
@@ -233069,7 +233086,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地图信息…"
+            "value": "正在加载地图信息…"
           }
         }
       }
@@ -249992,7 +250009,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取评论…"
+            "value": "正在加载评论…"
           }
         }
       }
@@ -251303,7 +251320,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取图片…"
+            "value": "正在加载图片…"
           }
         }
       }
@@ -251439,7 +251456,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取动态…"
+            "value": "正在加载动态…"
           }
         }
       }
@@ -277711,7 +277728,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线…"
+            "value": "正在加载路线…"
           }
         }
       }
@@ -304479,7 +304496,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Select Session"
+            "value": "Choose a session"
           }
         },
         "zh-Hans": {
@@ -304496,7 +304513,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No sessions available"
+            "value": "No sessions you can lead"
           }
         },
         "zh-Hans": {
@@ -304571,6 +304588,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "导出"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeEnd": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束日期"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeStart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始日期"
+          }
+        }
+      }
+    },
+    "gap.club.settlement.rangeUnset": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not set"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未设置"
           }
         }
       }
@@ -307659,7 +307727,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取账号信息"
+            "value": "正在加载账号信息"
           }
         }
       }
@@ -332428,6 +332496,23 @@
         }
       }
     },
+    "marketingConsent.sessionExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session expired. Sign in again to turn this on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录状态已过期，请重新登录后再开启"
+          }
+        }
+      }
+    },
     "marketingConsent.networkFailed": {
       "extractionState": "manual",
       "localizations": {
@@ -337886,7 +337971,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取本局…"
+            "value": "正在加载本局…"
           }
         }
       }
@@ -346398,7 +346483,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取地点…"
+            "value": "正在加载地点…"
           }
         }
       }
@@ -346466,7 +346551,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取邮票…"
+            "value": "正在加载邮票…"
           }
         }
       }
@@ -346669,7 +346754,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取动态…"
+            "value": "正在加载动态…"
           }
         }
       }
@@ -349329,6 +349414,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制资料链接"
+          }
+        }
+      }
+    },
+    "roam.placeNote.copyLink": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy source link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制资料链接"
+          }
+        }
+      }
+    },
+    "roam.placeNote.openHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the source page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开资料原文"
           }
         }
       }
@@ -352485,7 +352604,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取主题…"
+            "value": "正在加载主题…"
           }
         }
       }
@@ -355554,7 +355673,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取活动…"
+            "value": "正在加载活动…"
           }
         }
       }
@@ -366456,7 +366575,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取城市故事…"
+            "value": "正在加载城市故事…"
           }
         }
       }
@@ -374169,7 +374288,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取路线"
+            "value": "正在加载路线"
           }
         }
       }
@@ -374356,7 +374475,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取已完成的活动…"
+            "value": "正在加载已完成的活动…"
           }
         }
       }
@@ -375864,7 +375983,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取权益…"
+            "value": "正在加载权益…"
           }
         }
       }
@@ -376782,7 +376901,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在读取勋章…"
+            "value": "正在加载勋章…"
           }
         }
       }
@@ -379313,6 +379432,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "查看需要有效的使用许可。创作者下架内容后，这些条款仍然有效。"
+          }
+        }
+      }
+    },
+    "context.preferences.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading categories…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取分类…"
+          }
+        }
+      }
+    },
+    "context.preferences.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load categories"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分类没有加载"
           }
         }
       }

@@ -41,6 +41,7 @@ import SwiftUI
                     .accessibilityIdentifier("template.imageCrop.vertical")
                 Text("image.crop.zoom").font(.subheadline).foregroundStyle(.secondary)
                 Slider(value: $zoom, in: 1...4).accessibilityLabel("image.crop.zoom")
+                    .accessibilityValue(Text(verbatim: zoom.formatted(.percent.precision(.fractionLength(0)))))
                     .accessibilityIdentifier("template.imageCrop.zoom")
                 // One solid action (mini 选取); reset / use-original / cancel stay quiet.
                 Button { confirm(draft.id, rect) } label: { Text("template.imageCrop.confirm").frame(maxWidth: .infinity) }
