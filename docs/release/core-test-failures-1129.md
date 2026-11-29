@@ -82,3 +82,4 @@ Tests/CoreTests/ZzZzZzCov4ClubContractPinTests.swift:286: error: -[QuestifyCoreT
 - ZzZzCov4AccountPublishPinTests / ZzZzZzCov4ClubContractPinTests: pricing confirm is not money since aac860d1c (R7-PC-B4-1); every money write (pay/refund/payout/withdraw/quote/create) still refuses with the switch off.
 - WP08HostTipSurfaceTests: coupon usability is a WP-07 read (4a3fbac20); the host-tip grant still excludes it.
 - ChinaReviewedRouteCapabilityTests.testHiddenRoutes…: public map-layer read admitted in d1092e29f; withdrawal/pay/cart/login stay hidden.
+- OfflineRetryPackage63Tests…: **bug fixed**, the offline queue matched routes on the raw path, so production (`/prod-api/api/...`) money writes were refused only as 'not idempotent' and no production write ever matched its idempotency rule. It now matches from the `/api/` segment (`Core/OfflineIdempotentWriteQueue.swift`).
