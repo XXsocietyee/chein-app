@@ -123,6 +123,23 @@ No Core model change: the workshop and creator decoders are exact-key and keep e
 
 No Core model change: every field the two MP route pages show is decoded.
 
+## Slice 6 (11-29): publish home, publisher identity, products and points, 7 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/publish/home` | POST JSON `{}` (empty body, no query) | `K60PublishContractTests.testPublishHomeIsEmptyJSONPostAndDecodesRoleQuotaAndPermission` | pinned (decodes `role, quota.themesRemaining, permission.canSimplePublish, permission.canProPublish`) |
+| `/api/publisher/identity/status` | POST JSON `{}` (empty body, no query) | `K60PublishContractTests.testIdentityStatusIsEmptyJSONPostAndDecodesRegisteredBoolean` | pinned (decodes `registered`) |
+| `/api/publisher/identity/status` | POST JSON `{}` (registration-service sender) | `K60PublishContractTests.testIdentityStatusThroughRegistrationServiceDecodesFalse` | pinned (decodes `registered`) |
+| `/api/publisher/identity` | POST JSON `realName, idCard, consent, source` | `K60PublishContractTests.testIdentityRegisterIsJSONPostWithFourFieldsAfterStatusPreflight` | pinned (write: request shape only; status preflight first) |
+| `/api/product/list` | POST multipart `sort_type, keyword` (`merchant_id` when given) | `K60ProductPointsContractTests.testProductListIsMultipartPostWithSortTypeKeywordAndDecodesTable` | pinned (decodes `rows[].id, productName, price, originalPrice, stock, unit, pic; total`) |
+| `/api/product/list` | POST multipart `sort_type` (default) | `K60ProductPointsContractTests.testProductListDefaultSendsOnlySortType` | pinned (decodes `rows, total`) |
+| `/api/product/info` | POST multipart `id` | `K60ProductPointsContractTests.testProductInfoIsMultipartPostWithIDAndDecodesSkuList` | pinned (decodes `id, productName, price, originalPrice, albumPics, detailHtml, skuList[].id, skuName, price, stock`) |
+| `/api/points/list` | POST multipart (no fields) | `K60ProductPointsContractTests.testPointsListIsEmptyMultipartPostAndDecodesBareLedgerRows` | pinned (decodes `id, currentPoints, changePoints, afterPoints, changeType, eventType, eventId, changeReason, createTime`) |
+| `/api/points/list` | POST urlencoded (empty body; `MemberRound2Service`, no App caller) | `K60ProductPointsContractTests.testMemberRoundTwoPointsListIsEmptyURLEncodedPost` | pinned (request shape; reply `.ok`) |
+| `/api/points/result_list` | POST multipart (no fields) | `K60ProductPointsContractTests.testPointsResultListIsEmptyMultipartPostAndDecodesListedRules` | pinned (decodes `id, eventType, title, description, value, pointsNum, status, delFlag`) |
+
+No Core model change: the MP points-history row (`reason, timeText, deltaText, afterText`) maps to `changeReason, createTime, changePoints, afterPoints`, all decoded. Extra senders not pinned: `ProjectEditHTTPService.preflight` (publish home), `PublishingAuxiliaryService.identityAlreadyRegistered` and `MerchantOnboardingService` (identity).
+
 ## Not done yet (next runs)
 
 - **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
