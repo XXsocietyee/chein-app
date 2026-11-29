@@ -155,30 +155,14 @@ extension EnvironmentValues {
         }
     }
 
-    /// G-039: an inline failure as Settings shows one: a red SF Symbol label and a bordered 重试 button.
+    /// G-039 → ds-consistency r3 run 68: a failed board section is the kit section failure (one look with 首页,
+    /// 俱乐部 and 我的 rails): the warning line, then the bordered 重试.
     private func failureRow(_ text: String) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack {
-                failureLabel(text)
-                Spacer()
-                retryButton
-            }
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                failureLabel(text)
-                retryButton
-            }
+        CYSectionFailure {
+            Text(verbatim: text)
+        } actions: {
+            Button { Task { await load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
         }
-    }
-
-    private func failureLabel(_ text: String) -> some View {
-        Label { Text(verbatim: text) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(CYColor.dangerText) }
-            .font(.subheadline)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var retryButton: some View {
-        Button { Task { await load() } } label: { Text(verbatim: c.t("重试", "Retry")) }
-            .buttonStyle(.bordered)
     }
 
     private var rankingTitle: some View {
