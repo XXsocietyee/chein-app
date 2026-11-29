@@ -906,6 +906,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Remaining A-half rows unchanged: P2-7 POI tap, citystamp coordinator, P21 mini bar, K50-p01 fog lag (compiled pass); P1-22 (owner value). **A half done.**
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (79) — merge `ui/combined-r7`; MP intro tickets drop the removed sub lines
+
+- Merged `origin/ui/combined-r7` (same `Tests/CoreTests/RoamOfficialTasksTests.swift` conflict as continue 78; kept this lane's superset). Brief unchanged for mp-roam since 00:55 (latest sections 04:00 / 04:50 have no mp-roam rows). Sweep 8b103a0d8 `mp-roam/sheet-zh-Hans.jpg` re-read: the map-home peek read 开始漫游 (header) · 开始漫游 / 走到哪，雾散到哪 · 开始, a sub line the MP no longer has. Every roam MP page already has a row, so this run re-scanned the hero surface against the MP source.
+
+| MP page → native | Gap | Fix | Level |
+|---|---|---|---|
+| `pages/roam/index` intro tickets (`introCards`: NO.01 开始漫游 `sub: ''`, NO.02 打开地图 · 寻找组队, NO.03 我的队伍 `sub: ''`; MP test `round11-g2-team-roam-copy` F9 forbids 走到哪，雾散到哪 and 已加入 · 申请中) → `App/NativeR2/MapHome/RoamMapHomeSheet.swift` `roamTickets` (shipping) + `App/RoamHomeTabsView.swift` specs (legacy browser) | Native still printed the removed subs 走到哪，雾散到哪 under 开始漫游 and 查看已加入和申请中的队伍 under 我的队伍. | Both rows are title-only like the MP; 打开地图 keeps 寻找组队 and the live 附近 N 支队伍在组队 line. Legacy `Spec.sub` is optional. Identifiers, order, destinations and the 继续漫游 state unchanged; the peek detent still shows the first row (comment in `RoamMapHomeModel.peekHeight` updated). No new strings (keys `roam.w208.intro.start.sub` / `.teams.sub` now unused in Swift; left in the catalog for the strings lane). | A · map home / `d2-roam` |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
