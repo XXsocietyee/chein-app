@@ -277,7 +277,7 @@ PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Sect
 PAGE_SPINNER_SECTION = re.compile(r'^\s*Section\s*\{\s*CYLoadingState')
 PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
                                  r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
-                                 r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving')
+                                 r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
 BUSY_SWAP = 'busy swap'
 # One busy-button pattern: `CYBusyLabel` keeps the title beside a small spinner; a label never becomes a bare spinner.
 BUSY_SWAP_ONE_LINE = re.compile(r'\{\s*ProgressView\(\)(?:\s*\.controlSize\([^)]*\))?\s*\}\s*else\s*\{')

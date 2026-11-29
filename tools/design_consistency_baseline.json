@@ -412,9 +412,6 @@
     "App/ClubFEReferenceSettlementHost.swift": {
       "page spinner": 1
     },
-    "App/ClubGovernanceCommandForm.swift": {
-      "page spinner": 1
-    },
     "App/ClubGovernanceViews.swift": {
       "page spinner": 2
     },
@@ -540,9 +537,6 @@
     },
     "App/MPReviewedPageScreen.swift": {
       "page spinner": 2
-    },
-    "App/MapPublicLayerSectionView.swift": {
-      "page spinner": 1
     },
     "App/MemberAreaPopupSurfaces.swift": {
       "page spinner": 1
@@ -731,13 +725,7 @@
     "App/ProfileFollowListView.swift": {
       "page spinner": 1
     },
-    "App/ProfileOrderMeetingPointView.swift": {
-      "page spinner": 1
-    },
     "App/ProfileParticipantsView.swift": {
-      "page spinner": 1
-    },
-    "App/ProfilePublicInfoHost.swift": {
       "page spinner": 1
     },
     "App/ProfileSelfGrowthSection.swift": {
@@ -757,9 +745,6 @@
     },
     "App/ProjectStoryTemplateView.swift": {
       "manual paging": 1
-    },
-    "App/PublishingAIDraftSheet.swift": {
-      "page spinner": 1
     },
     "App/PublishingManagementViews.swift": {
       "page spinner": 2
@@ -808,9 +793,6 @@
     "App/SearchMapDetailViews.swift": {
       "page spinner": 2
     },
-    "App/SearchMapExplorerView.swift": {
-      "page spinner": 1
-    },
     "App/SearchRoutePreviewView.swift": {
       "page spinner": 1
     },
@@ -829,9 +811,6 @@
     "App/SocialGuideTemplateSection.swift": {
       "page spinner": 1
     },
-    "App/SocialInviteHistoryView.swift": {
-      "page spinner": 1
-    },
     "App/SquareBrowserView.swift": {
       "page spinner": 1
     },
@@ -839,9 +818,6 @@
       "page spinner": 1
     },
     "App/SquareCloudFeedViews.swift": {
-      "page spinner": 1
-    },
-    "App/SquareComponents.swift": {
       "page spinner": 1
     },
     "App/SquareDetailView.swift": {

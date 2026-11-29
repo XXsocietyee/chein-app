@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–7)
+## Shared fixes (batches 1–8)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -40,6 +40,8 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F12 (batch 6) | Chat / message-thread screens had no skeleton geometry of their own (rows with an avatar don't read as a thread), so their first-load loaders stayed spinners: channel chat entry + host, message context, pins, notification conversation, IM compose, NPC chat data | ~9 chat loaders (rows #183–#185, #189, #190, #193, and open #155) | `App/DesignSystem/CYSkeleton.swift`: new `CYSkeletonVariant.conversation`, four alternating bubbles (incoming with an `@ScaledMetric` avatar circle, outgoing on the trailing side) in redacted `.body` text on `secondarySystemFill` with `CYRadius.bubble`; Dynamic Type, dark mode and Reduce Motion as F1. Use `CYSkeleton(variant: .conversation, labelText: Text("source.required", tableName: "NativeChannelMessage"))` |
 | F13 (batch 6) | `page spinner` gate (F10) flagged a busy *delete* row (`npcLogDelete.deleting`) as a page loader, so the hand-off list had a false row | NPC chat data delete | `tools/check_design_consistency.py` `PAGE_SPINNER_EXEMPT` adds `deleting` / `removing` (P10 busy words, like saving/submitting). `isBusy` was tried and **not** exempted: `NativeChannelNotificationConversationView:25` and `RoamPassportPrivateToolsViews:676` use `isBusy` as their first-load flag. Baseline ratcheted 222 → 221 (`NPCChatDataView` only) |
 | F14 (batch 7) | Shared bundle-commerce status host `BundleCommerceStatus` (`App/BundleCommerceMount.swift`) drew a centred `ProgressView { cy.state.loading }` on first read | every `BundleCommerce*` screen that routes its phase through it: hub, order status, voucher, quote, cancel, review, appeal (7 screens, `subpackagePass/*`) | `CYSkeleton(variant: .row, label: "cy.state.loading")`, padded and top-aligned, identifier `bundle.commerce.loading` kept. Baseline ratcheted 221 → 220 |
+| F15 (batch 8) | `page spinner` gate (F10) flagged busy actions and in-place loaders as page loaders, so 7 hand-off rows were false: AI draft `generating`, group code `generating`, order-map `.opening`, two map `pagination` footers, invite-history load-more, and the Square post image placeholder inside `AsyncImage` | `PublishingAIDraftSheet`, `ClubGovernanceCommandForm`, `ProfileOrderMeetingPointView`, `MapPublicLayerSectionView`, `SearchMapExplorerView`, `SocialInviteHistoryView`, `SquareComponents` | `tools/check_design_consistency.py` `PAGE_SPINNER_EXEMPT` adds `generating`, key form `.opening` (not prose "Opening", so `TicketPassSheet:93` first load stays flagged), `paginat…`, `AsyncImage`, `imageLoading`. Each dropped hit was read in context first. Baseline 220 → 213 |
+| F16 (batch 8) | Shared public-profile host `ProfilePublicInfoHost` loaded with `ProgressView { social.loading }` | public profile from Account, friend session entry, follow list, public merchant home (4 hosts) | `CYSkeleton(variant: .detail, label: "social.loading")`, padded, top-aligned, identifier `profile.publicInfo.loading` kept. Baseline 213 → 212 |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -354,6 +356,42 @@ Offline = root `.sessionOfflineBanner`, signed-out = issue views → root sign-i
 | 240 | 创作者 赛后结果 | `CreatorPostGameOutcomeView` | ✓ | ✗ `:39` (`social.loading`) | n/a | ✓ `CreatorStudioIssueView` + retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish** `CYSkeleton(.merchantMetric)` |
 | 241 | 发现 模板浏览 | `DiscoveryTemplateBrowserView` + `+Port` (`DiscoveryTemplateSyncingRow`) | ✓ | ✗ `:348` and `+Port:72` (first load; the sync line on refresh is ✓) | ✓ `:261`, `:322` P41 no results; `:277`, `:338` + 刷新 | ✓ `:74` access retry | ✓ | ✓ | ✓ | ✓ | ⚠ `:263`, `:324` `locale.pick(tag.zh, tag.en)` (data tags, OK) | **→ publish** `DiscoveryTemplateSyncingRow` else-branch → `CYSkeleton(.card, label: "discovery.loading")` (one call site, so not shared) |
 
+## Matrix — batch 8 (remaining `page spinner` files with no row: free play, publish keys / initial state, member sections, blacklist, attachments, coupons, guides, creator tools; 28)
+
+Offline = root `.sessionOfflineBanner`, signed-out = issue views → root sign-in, unless noted. Fixed heights found were
+image/banner heights or a numeric ring (`.lineLimit(1)` + `minimumScaleFactor` on a count) — AX ✓.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 242 | 自由探索 结局信 | `FreeExplorationViews` | ✓ | ✗ `:309` ending section spinner | ✓ | ✓ `:304` 重新加载 | ✓ `:539` | ✓ | ✓ | ✓ | ⚠ 2 inline | **→ journey** `CYSkeleton(.row, label: "playx.freeEnding.loading")`, keep id |
+| 243 | 项目 主题键 sheet | `MPGap/AccountPublish/ProjectEditTopicKeysRow` | ✓ | ✗ `:228` | ✓ groups always listed | ✓ `CYSectionFailure` + 重试 `:241` | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish** `CYSkeleton(.formSection)` |
+| 244 | 项目 初始状态绑定 (section) | `MPGap/AccountPublish/ProjectInitialStateBindingSection` | ✓ | ✗ `:68` spinner with the "not ready" words | n/a (`saveFirst` note) | ✗ `.failed` is a danger label, no retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish** skeleton row + `CYSectionFailure` with 重试 |
+| 245 | 同行者榜 board | `MPGap/PlayRoam/PlayCompanionBoardView` | ✓ | ✗ `:36` | ✓ entries empty | ✓ `CYEmptyState(.failure)` + 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ journey** `CYSkeleton(.row, label: "playx.board.loadingLabel")` |
+| 246 | 地图 公共图层 (section) | `MapPublicLayerSectionView` | ✓ | ✓ `:254` is the next-page footer (F15 exempt) | ✓ | ✓ `CYSectionFailure` retained cursor | ✓ `:237` | ✓ | ✓ 44 pt | ✓ | ✓ | — |
+| 247 | 合作邀请 popup (topic pick) | `MemberAreaPopupSurfaces` (coop invite sheet) | ✓ | ✗ `:701` | ✓ `:703` `ContentUnavailableView` (no action: choosing nothing closes the sheet — OK) | ✓ `:394` | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** `CYSkeleton(.row)` |
+| 248 | 城瘾六维 (Me section) | `MemberAttributesSection` | ✓ | ✗ `:37` | ✗ no empty row when attributes are absent and not loading (section shows only 刷新) | ⚠ issue is a warning `Label` + the always-on 刷新六维 button (acts as retry) | ✓ | ✓ | ✓ | ✓ | ⚠ 19 inline `copy(zh, en)` incl. header | **→ mine** skeleton rows; an "unavailable" line when nil |
+| 249 | 我的 identity card | `MemberHomeHeader` | ✓ | ✗ `:248` identity spinner | ✓ | ✓ `CYInlineError` + 重新加载 | ✓ `CYSectionFailure(offline:)` `:251` | ✓ signed out = no error | ✓ (`:52` banner height, `:339` count scale) | ✓ | ⚠ 6 inline | **→ mine** `CYSkeleton(.row, labelText: Text("member.card.loading", tableName: "MemberProfile"))` |
+| 250 | 积分申诉详情 | `MemberScoreAppealDetailView` | ✓ | ✗ `:42` `flow.busy` row | ✓ disabled `ContentUnavailableView` | ✗ failure is a `Label`, no retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** add 重试 beside the failure |
+| 251 | 属性作者 (attribute author) | `NativeAttributeAuthorViews` | ✓ | ✗ `:70` `coordinator.busy` | ✓ `:149` | ✓ `:285` | ✓ | ✓ `:147` | ✓ | ✓ | ⚠ `nativeAttributeText` table | **→ publish** first load → skeleton; busy confirm → `CYBusyLabel` |
+| 252 | 黑名单 Blacklist | `NativeBlacklistView` | ✓ | ✗ `:21` | ✓ `:49` | ✓ `:32` + 重试 `:36` | ✓ | ✓ | ✓ | ✓ | ⚠ 3 inline | **→ mine** `CYSkeleton(.row, label: "cy.state.loading")` |
+| 253 | 频道 附件预览 | `NativeChannelAttachmentPreviewEntry` | ✓ | ⚠ `:29` image fetch in the preview pane (one image, not a list; spinner acceptable, P42 is list/feed) | n/a | ⚠ each failure is a `status(…)` line, no retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ club** retry on `.unavailable` / `.unknown` |
+| 254 | 自由探索 套票详情 | `NativeR2/FreeExplore/NativeFreeExploreBundleDetailView` | ✓ | ✗ `:40` | ✓ `:53` | ✓ `:62` 重试 | ✓ | ✓ `.signedOut` + 登录 `:47` | ✓ (`:82`, `:176` cover heights) | ✓ (`:176` `Color.secondary.opacity` placeholder) | ⚠ 6 inline | **→ journey** `CYSkeleton(.detail)` |
+| 255 | 进阶组队 排行榜 | `PlayAdvancedTeamViews` | ✓ | ✗ `:100` | ✓ `CYEmptyState` | ✗ error is a `CYStatusChip`, no retry | ✓ | ✓ `:57` | ✓ | ✓ | ⚠ 2 inline | **→ journey** skeleton + 重试 |
+| 256 | 订单 集合点地图 | `ProfileOrderMeetingPointView` | ✓ | ✓ `:54` opening Maps is a busy action (F15 exempt) | n/a | ✓ result line | ✓ | ✓ | ✓ | ✓ | ⚠ 1 inline | — |
+| 257 | 公开主页 host (4 destinations) | `ProfilePublicInfoHost` | ✓ | fixed (F16) | via content | via content | ✓ | ✓ `SocialIssueView(.unauthorized)` | ✓ | ✓ | ✓ | — |
+| 258 | 初始状态 继承选择 | `ProjectInitialStateCarryPicker` | ✓ | ✗ `:41` | ✓ `:92`, `:110` | ✓ `CYSectionFailure` + 重试 | ✓ | ✓ | ✓ (`:137` minHeight 44) | ✓ | ✓ | **→ publish** `CYSkeleton(.formSection)` |
+| 259 | AI 草稿 sheet | `PublishingAIDraftSheet` | ✓ | ✓ `:68` generating + redacted placeholder card (F15 exempt) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ⚠ `:69`, `:72` placeholder strings are `redacted` + `accessibilityHidden` (never read — OK) | — |
+| 260 | 优惠券选择 | `RewardCouponSelector` | ✓ | ✗ `:196` `CYLoadingState` as page loader | ✓ `:130` | ✓ `:202` 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ activity** `CYSkeleton(.ticket, label: "rewardCoupon.loading")` |
+| 261 | 收到的印章 (section) | `RoamReceivedStampSectionView` | ✓ | ✗ `:152` shows on first load and next page alike | ✓ `:127` | ✓ `:123` | ✓ `:140` offline stamp | ✓ `:9` | ✓ | ✓ | ⚠ 1 inline | **→ roam** first page (`visibleStamps.isEmpty`) → `CYSkeleton(.card)`; keep spinner for next page |
+| 262 | 路线预览 map | `SearchRoutePreviewView` | ✓ | ✗ `:69` | n/a | ✓ `SearchMapIssue` + retry | ✓ `:11` | ✓ | ✓ | ✓ | ⚠ 1 inline | **→ home** `CYSkeleton(.mapCard, label: "searchMap.loading")` |
+| 263 | 城市玩家价值 | `SessionCityPlayerValueView` | ✓ | ✗ `:51` full-page spinner | ✓ `CYEmptyState` + 刷新 | ✓ same state | ✓ | ✓ | ✓ | ✓ | ✓ | **→ journey** `CYSkeleton(.merchantMetric)` |
+| 264 | 攻略 模板 (section) | `SocialGuideTemplateSection` | ✓ | ✗ `:191` | ✓ `:131` | ✓ `:190` 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** `CYSkeleton(.card, label: "guideXcx.templatesLoading")` |
+| 265 | 广场 帖子图片 | `SquareComponents` (`SquareImage`) | ✓ | ✓ `:63` `AsyncImage` placeholder (F15 exempt) | n/a | ✓ `square.imageUnavailable` | ✓ | ✓ | ✓ (`maxHeight: 240` image) | ✓ | ✓ | — |
+| 266 | 主题 创作者工具 draft | `TopicCreatorToolsView` | ✓ | ✗ `:241` draft section `model.busy` | ✓ `:196` | ✓ `:230` | ✓ | ✓ `:131` | ✓ | ✓ | ⚠ 2 inline | **→ publish** first read → skeleton; publish busy → `CYBusyLabel` |
+| 267 | 提现 客服联系 | `WithdrawalSupportContactView` | ✓ | ✗ `:38` `busy` row with page words `wallet.loading` | ✓ `withdrawal.support.unconfigured` | ✓ `:51` 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** `CYSkeleton(.row, label: "wallet.loading")` |
+| 268 | 邀请记录 (re-check) | `SocialInviteHistoryView` | ✓ | ✓ first page skeleton `:74`; `:75` is load-more (F15 exempt) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 269 | 搜索地图 (re-check #9) | `SearchMapExplorerView` | ✓ | ✓ `:528` pagination footer (F15 exempt); `SearchMapFilterSheet:50` still open (#9) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | #9 stays **→ home** |
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -376,15 +414,9 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- Batch 7 done (#212–#241, F14 bundle status skeleton). `page spinner` 220 after F14; no other count below baseline, so no
-  area-lane hand-off closed since batch 6.
-- Batch 8: the remaining `page spinner` files with no row (28): `FreeExplorationViews`, `MPGap/AccountPublish/ProjectEditTopicKeysRow`,
-  `MPGap/AccountPublish/ProjectInitialStateBindingSection`, `MPGap/PlayRoam/PlayCompanionBoardView`, `MapPublicLayerSectionView`,
-  `MemberAreaPopupSurfaces`, `MemberAttributesSection`, `MemberHomeHeader`, `MemberScoreAppealDetailView`, `NativeAttributeAuthorViews`,
-  `NativeBlacklistView`, `NativeChannelAttachmentPreviewEntry`, `NativeFreeExploreBundleDetailView`, `PlayAdvancedTeamViews`,
-  `ProfileOrderMeetingPointView`, `ProfilePublicInfoHost`, `ProjectInitialStateCarryPicker`, `PublishingAIDraftSheet` (`generating` = P10
-  busy word: gate-exempt candidate like F13), `RewardCouponSelector`, `RoamReceivedStampSectionView`, `SearchRoutePreviewView`,
-  `SessionCityPlayerValueView`, `SocialGuideTemplateSection`, `SquareComponents` (`square.imageLoading` = image placeholder, check),
-  `TopicCreatorToolsView`, `WithdrawalSupportContactView`, then screens with no spinner and no row (state-only audit).
+- Batch 8 done (#242–#269, F15 gate exemptions, F16 public-profile host skeleton). `page spinner` 212.
+- Batch 9: the `page spinner` list (`python3 tools/check_design_consistency.py --list | grep 'page spinner'`) now has a row for every
+  file; next is the state-only audit of screens with no spinner and no row (route table: `App/PlayerRoute*`, `MPParityRoute`,
+  Settings subpages), plus re-checking open hand-offs against the list each run.
 - Shared candidate: the 589 inline `copy(zh, en)` / `c.t(zh, en)` / `PlayerCapabilityCopy.text` strings are bilingual (en/zh ✓)
   but outside the catalog; i18n lane, not this lane.
