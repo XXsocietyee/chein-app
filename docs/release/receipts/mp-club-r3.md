@@ -640,7 +640,9 @@ Merged `origin/ui/combined-r7`. Not done rows: none new. The b787844f1 build con
 | `pages/talent/list` `cy-club-card` tag line (wxml:85) on 查找俱乐部 / 俱乐部 tab | `App/ClubTabParityViews.swift` `ClubTabTagLine` | level, tags, 免费加入, topic count: present | **Fixed (en wrap).** Each tag keeps its words together (no-break spaces inside a tag), so the line wraps only at the " · " separators; level and 免费加入 resolve through `LocalizedStringResource` with the view locale. Re-check `en-d4-directory` on the next sweep |
 | K50 `pages/club/topic-detail` 更多 · 主题设置 (wxml:476 cy-error 主题设置获取失败 + 重试) and 报名参与者 (wxml:582 cy-error 报名名单获取失败 + 重试) | `ClubGovernanceReadView(.topicSettings / .topicCustomers)` via `Core/ClubOpsJoinNotifyPresentation.swift` `ClubOpsPageFailureCopy` | Loading, denied note, list/form: present; the failure block was the generic 治理 headline | **gap → fixed.** Both reads now show the MP title ("Couldn’t load the topic settings" / "Couldn’t load the participant list") with the reason as the description and 重试 as the one action (`ClubOpsPageFailureSection`); denial and signed-out keep their own notes. 2 new keys in `ClubOpsGovernance` (en + zh-Hans); Core test pins them |
 
-Remaining K50 copy misses for the next run: `club/topic-detail` 暂时不能查看主题设置 (denied title), 报名趋势获取失败 / 还没有带参与日期的报名 (native has no trend chart yet: check `topicStats`), 这一档还没有人 · 换个筛选试试 (filtered empty), `talent/list` feed states.
+| K50 `pages/club/topic-detail` 主题设置 denied (wxml:475 cy-empty 暂时不能查看主题设置 + reason) | `App/ClubOpsGovernanceSections.swift` `ClubOpsGovernanceDeniedNote` | Denial showed the generic 当前权限不允许访问此内容 headline | **gap → fixed (pass 66b).** `.topicSettings` is now a covered denial: lock note titled 暂时不能查看主题设置 / "Topic settings aren’t available to you", the permission sentence under it, 返回. 1 new key in `ClubOpsGovernance` |
+
+Remaining K50 copy misses for the next run: `club/topic-detail` 报名趋势获取失败 / 还没有带参与日期的报名 (native has no trend chart yet: check `topicStats`), 这一档还没有人 · 换个筛选试试 (filtered empty), `talent/list` feed states.
 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 

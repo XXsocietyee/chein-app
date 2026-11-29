@@ -1352,6 +1352,22 @@
         }
       }
     },
+    "clubOpsGov.topicSettings.denied.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Topic settings aren’t available to you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时不能查看主题设置"
+          }
+        }
+      }
+    },
     "clubOpsGov.topicSettings.failed": {
       "localizations": {
         "en": {
