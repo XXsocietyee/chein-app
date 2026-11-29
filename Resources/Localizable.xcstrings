@@ -188343,6 +188343,23 @@
         }
       }
     },
+    "playx.circle.shareMessage %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Join my walk on Chein. Invite code: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起加入我的城瘾同行，邀请码：%@"
+          }
+        }
+      }
+    },
     "playx.circle.stage.CITY_KEYWORDS": {
       "localizations": {
         "en": {

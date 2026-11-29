@@ -168,6 +168,19 @@ public enum PublicContentShareLink {
     }
 
 
+    /// MP circle invite (pages/play/circle/index.js:500-505 `onShareAppMessage`). The circle page now forwards to
+    /// `pages/play/index?topicId=&inviteCode=` (circle index.js:72-78), which consumes the code (play/index.js:742).
+    /// mp-nav r3: the 邀请同行加入 share carries that link so the receiver lands in the walk with the code applied.
+    /// Nil for a non-canonical topic id, a code the play link would not keep as-is, or a link that would not parse back.
+    public static func playInvite(topicID: Int, inviteCode: String) -> URL? {
+        guard canonicalID(String(topicID)) != nil else { return nil }
+        let query = ["topicId": String(topicID), "inviteCode": inviteCode]
+        guard case .play(let parsedTopic, let parsedCode, _) = PlayCircleLegacyLink.resolve(query),
+              parsedTopic == topicID, parsedCode == inviteCode else { return nil }
+        return reviewedPage("pages/play/index", items: [URLQueryItem(name: "topicId", value: String(topicID)),
+                                                        URLQueryItem(name: "inviteCode", value: inviteCode)])
+    }
+
     /// Path text when the information page is not a universal link. Not a URL.
     public static func informationCopyText(id: Int) -> String? {
         guard canonicalID(String(id)) != nil, information(id: id) == nil else { return nil }
