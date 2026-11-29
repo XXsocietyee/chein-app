@@ -172,7 +172,7 @@ import SwiftUI
     private func memberName(_ member: ClubSeriesLeadMember) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             if let name = member.nickname { Text(verbatim: name) } else { Text("club.seriesLead.unnamed") }
-            Text("club.memberNumber \(member.id)").cyText(.meta).foregroundStyle(.secondary)
+            Text("club.memberNumber \(member.id.description)").cyText(.meta).foregroundStyle(.secondary)
         }
     }
 }
