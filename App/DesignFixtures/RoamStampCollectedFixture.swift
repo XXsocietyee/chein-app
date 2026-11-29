@@ -14,8 +14,19 @@ import SwiftUI
     private var place: String { Self.tt("Old street", "老街") }
     private var receipt: RoamStampExchangeReceipt? {
         let caption = Self.tt("Old street neon", "老街霓虹")
-        let json = #"{"exchanged":true,"stamp":{"id":902,"picUrl":"","caption":"\#(caption)","checkState":1,"createTime":"2026-01-02T12:00:00"}}"#
+        // Sweep 11-29 00:55 (mp-roam P3): the slip was left before it was opened, so 留于 is two days before the header date.
+        let leftAt = Self.leftAtStamp(openedAt)
+        let json = #"{"exchanged":true,"stamp":{"id":902,"picUrl":"","caption":"\#(caption)","checkState":1,"createTime":"\#(leftAt)"}}"#
         return try? JSONDecoder().decode(RoamStampExchangeReceipt.self, from: Data(json.utf8))
+    }
+    private static func leftAtStamp(_ openedAt: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone.current
+        formatter.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
+        let earlier = openedAt.addingTimeInterval(-2 * 24 * 3600 - 3 * 3600)
+        return formatter.string(from: earlier)
     }
     var body: some View {
         NavigationStack {
