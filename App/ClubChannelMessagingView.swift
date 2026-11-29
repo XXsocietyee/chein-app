@@ -1344,7 +1344,7 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
                 .accessibilityIdentifier("club.channels.loading")
 
             case let .failed(message, _):
-                let titleText = copy("暂时无法加载频道", "Couldn't load channels")
+                let titleText = copy("频道加载失败", "Couldn't load channels")
                 let retryText = copy("重试", "Retry")
                 ContentUnavailableView {
                     Label(titleText, systemImage: "exclamationmark.triangle")
