@@ -208,7 +208,7 @@ private final class K60IMChannelRecorder: HTTPTransport {
     // MARK: InGameChannelService (activity / team / city-team in-game channel entry)
 
     private func inGame(_ t: K60IMChannelRecorder) -> InGameChannelService {
-        InGameChannelService(configuration: APIConfiguration(baseURL: base), transport: t,
+        InGameChannelService(configuration: try! APIConfiguration(baseURL: base), transport: t,
                              enabledPaths: [InGameChannelService.resolvePath, InGameChannelService.summaryPath])
     }
 
@@ -258,7 +258,7 @@ private final class K60IMChannelRecorder: HTTPTransport {
 
     func testInGameSendsNothingWhileItsPathsAreNotEnabled() async throws {
         let t = K60IMChannelRecorder()
-        let closed = InGameChannelService(configuration: APIConfiguration(baseURL: base), transport: t, enabledPaths: [])
+        let closed = InGameChannelService(configuration: try! APIConfiguration(baseURL: base), transport: t, enabledPaths: [])
         do { _ = try await closed.resolve(token: "test-token", target: .team(id: 5)); XCTFail("resolve path is closed") } catch {
             XCTAssertEqual(error as? APIError, .notConfigured)
         }
@@ -473,7 +473,7 @@ private final class K60IMChannelRecorder: HTTPTransport {
     // MARK: IMSafetyService (MP im/list onRowDelete, im/chat 举报 / 拉黑 / 解除拉黑)
 
     private func safety(_ t: K60IMChannelRecorder) -> IMSafetyService {
-        IMSafetyService(configuration: APIConfiguration(baseURL: base), transport: t,
+        IMSafetyService(configuration: try! APIConfiguration(baseURL: base), transport: t,
                         enabledPaths: ["api/im/delete", "api/im/report", "api/im/block", "api/im/unblock"])
     }
 
@@ -527,7 +527,7 @@ private final class K60IMChannelRecorder: HTTPTransport {
             XCTAssertNotNil(failure)
         }
         let closed = K60IMChannelRecorder()
-        let service = IMSafetyService(configuration: APIConfiguration(baseURL: base), transport: closed, enabledPaths: [])
+        let service = IMSafetyService(configuration: try! APIConfiguration(baseURL: base), transport: closed, enabledPaths: [])
         XCTAssertFalse(service.permits(.hide(conversationID: 9)))
         do { try await service.perform(.hide(conversationID: 9), token: "test-token"); XCTFail("delete path is closed") } catch {
             XCTAssertEqual(error as? APIError, .notConfigured)

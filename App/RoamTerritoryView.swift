@@ -81,6 +81,7 @@ import SwiftUI
 
     init(
         service: RoamTerritoryService?,
+        signedIn: Bool = true,
         cityGameService: CityGameHTTPService? = nil,
         boardId: String? = nil,
         initialCoordinate: RoamCoordinate? = nil,
@@ -91,6 +92,7 @@ import SwiftUI
         initialTab: Tab = .nearby
     ) {
         self.service = service
+        self.signedIn = signedIn
         self.cityGameService = cityGameService
         self.boardId = boardId
         self.initialCoordinate = initialCoordinate
