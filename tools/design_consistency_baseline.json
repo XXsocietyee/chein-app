@@ -369,31 +369,13 @@
     }
   },
   "baseline": {
-    "App/ActivityBrowserView.swift": {
-      "manual paging": 1
-    },
     "App/MessagingHistoryView.swift": {
-      "manual paging": 1
-    },
-    "App/ProjectStoryTemplateView.swift": {
       "manual paging": 1
     },
     "App/RoamCreatedStampView.swift": {
       "manual paging": 1
     },
     "App/RoamExperienceHubView.swift": {
-      "manual paging": 1
-    },
-    "App/RoamPassportToolsViews.swift": {
-      "manual paging": 1
-    },
-    "App/SquareGovernanceViews.swift": {
-      "manual paging": 2
-    },
-    "App/TemplateAuthoringMineView.swift": {
-      "manual paging": 1
-    },
-    "App/TopicBrowserView.swift": {
       "manual paging": 1
     }
   }

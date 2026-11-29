@@ -279,8 +279,7 @@ import SwiftUI
         } else if readMessageKey == "templateAuthor.shelf.moreFailed" {
             TemplateOwnShelfReadCopy(title: "templateOwnShelf.read.moreFailed", subtitle: "templateOwnShelf.read.moreFailedHint", action: "templateOwnShelf.read.retry", identifier: "templateAuthor.shelf.loadMore", systemImage: "exclamationmark.triangle", inline: true) { Task { await loadMore() } }
         } else {
-            Button { Task { await loadMore() } } label: { Text("templateOwnShelf.read.loadMore") }
-                .disabled(busy)
+            CYLoadMoreRow("templateOwnShelf.read.loadMore", isLoading: busy) { Task { await loadMore() } }
                 .accessibilityIdentifier("templateAuthor.shelf.loadMore")
                 .accessibilityLabel(Text("templateOwnShelf.read.loadMoreLabel"))
         }
