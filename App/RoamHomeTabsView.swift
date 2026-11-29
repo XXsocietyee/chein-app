@@ -412,6 +412,7 @@ struct RoamToolUnavailableView: View {
 /// 漫游护照 tab: four readings (server summary when the owner read exists, else this device's saved records), tiles and two play cards.
 @MainActor struct RoamHomePassportView: View {
     let reader: (any RoamExperienceReading)?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var albumMetadataReader: RoamAlbumMetadataReader? = nil
     var stampDestination: (() -> AnyView)? = nil
     var liveDestination: (() -> AnyView)? = nil
@@ -574,7 +575,8 @@ struct RoamToolUnavailableView: View {
         } else if presentation.read == .error, case .failure(let error)? = currentHome {
             RoamExperienceIssue(error: error, retry: load)
         } else {
-            HStack(spacing: 8) {
+            let statLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm)) : AnyLayout(HStackLayout(spacing: 8))
+            statLayout {
                 stat("roam.w208.passport.stat.trips", presentation.tripsText, identifier: "trips")
                 stat("roam.w208.passport.stat.shops", presentation.shopsText, identifier: "shops")
                 stat("roam.w208.passport.stat.days", presentation.daysText, identifier: "days")

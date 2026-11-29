@@ -350,6 +350,28 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                 }
             }
         }
+        // mp-club r3 pass 87 (MP settlement wxml:31-51): 联系平台客服提现 sits right under the 已入账分润 card, before
+        // 各场次结算 / 各主题结算, and only in the ready state (the MP empty state shows no withdraw button).
+        if !summary.isEmpty {
+            Section {
+                // CLB-settlement-06 (MP settlement wxml:43-49): 联系平台客服提现 is disabled unless the funds stages read a
+                // positive withdrawable amount. No write is sent either way; withdrawal is a support hand-off.
+                NavigationLink { WithdrawalSupportContactView() } label: { Text("clubSettlement.withdrawSupport", tableName: "PayoutReceiver") }
+                    .disabled(!fundsAvailability.allowsWithdraw)
+                    .accessibilityIdentifier("clubSettlement.withdrawSupport")
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    if fundsAvailability == .zero && complaintWaiting {
+                        // MP wxml:48 客诉期结束后可提现.
+                        Text("clubSettlement.withdraw.complaintWaiting").accessibilityIdentifier("clubSettlement.withdraw.complaintWaiting")
+                    } else if fundsAvailability == .unknown && !summary.isOwner && !summary.personal {
+                        // MP wxml:49 仅主理人可发起提现.
+                        Text("clubOps.settlement.withdraw.ownerOnly", tableName: "ClubOpsCustomer")
+                    }
+                    Text("clubSettlement.withdrawSupportHint", tableName: "PayoutReceiver")
+                }
+            }
+        }
         ClubSettlementSessionsSection(sessions: summary.sessions)
         if !summary.topics.isEmpty {
             Section {
@@ -382,24 +404,6 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                     .accessibilityIdentifier("clubSettlement.topic.\(row.id)")
                 }
             } header: { Text("clubSettlement.topics", tableName: "PayoutReceiver") }
-        }
-        Section {
-            // CLB-settlement-06 (MP settlement wxml:43-49): 联系平台客服提现 is disabled unless the funds stages read a
-            // positive withdrawable amount. No write is sent either way; withdrawal is a support hand-off.
-            NavigationLink { WithdrawalSupportContactView() } label: { Text("clubSettlement.withdrawSupport", tableName: "PayoutReceiver") }
-                .disabled(!fundsAvailability.allowsWithdraw)
-                .accessibilityIdentifier("clubSettlement.withdrawSupport")
-        } footer: {
-            VStack(alignment: .leading, spacing: 4) {
-                if fundsAvailability == .zero && complaintWaiting {
-                    // MP wxml:48 客诉期结束后可提现.
-                    Text("clubSettlement.withdraw.complaintWaiting").accessibilityIdentifier("clubSettlement.withdraw.complaintWaiting")
-                } else if fundsAvailability == .unknown && !summary.isOwner && !summary.personal {
-                    // MP wxml:49 仅主理人可发起提现.
-                    Text("clubOps.settlement.withdraw.ownerOnly", tableName: "ClubOpsCustomer")
-                }
-                Text("clubSettlement.withdrawSupportHint", tableName: "PayoutReceiver")
-            }
         }
     }
 
