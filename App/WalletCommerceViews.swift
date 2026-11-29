@@ -38,8 +38,8 @@ enum WalletReadFailurePresentation {
     }
     static func incomeSourceBadge(for row: WalletLedgerRow) -> String? {
         switch row.eventType {
-        case 1: return "创"
-        case 2, 5: return "品"
+        case 1: return "wallet.income.badge.creation"
+        case 2, 5: return "wallet.income.badge.brand"
         default: return nil
         }
     }
@@ -728,7 +728,7 @@ extension EnvironmentValues {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     if income, let badge = WalletReadFailurePresentation.incomeSourceBadge(for: row) {
-                        Text(verbatim: badge)
+                        Text(LocalizedStringKey(badge))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                             .accessibilityIdentifier("wallet.income.badge.\(row.id)")

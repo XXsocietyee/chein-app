@@ -727,6 +727,16 @@ Left (scan hits that are merchant co-op or creator, or not mounted): `ClubGapAct
 | 206 | `pages/official-inbox` invite row service window (MP order unchanged) → `App/OfficialActionViews.swift:276` | `Text(verbatim: window.sourceText)` showed "9月22日 09:00 — 不限" / 未限定服务时段 in English | Uses the existing localized `OfficialPrivateFactsText.window(window, locale:)` (same as the party inbox in `OfficialPrivateViews`): en "9/22 9:00 AM (Beijing time) — Open", "No service window set"; zh unchanged | Done |
 | 207 | `subpackageMember/tixian` (MP order unchanged) → `App/WithdrawalApplyParitySection.swift:20` reading `Core/WithdrawalHistory.swift:37` | Denied role notice 当前身份暂不支持提现 in English | `W8Text.t` en "Withdrawals aren’t available for this account"; zh unchanged (`WithdrawalHistoryTests:87` holds). The 商家提现 badge (merchant theme only) left: merchant out of scope | Done |
 
+### Run 73 (2026-11-29, hourly)
+
+Merged `origin/ui/combined-r7` (clean: Config, privacy-page test, review notes). Sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30; the 04:50 merge notes name no en-layout item. Not done rows unchanged (owner / coordinator decisions). New scan: Chinese literals handed to `String`-typed APIs (`CYStatusChip(verbatim:)`, `cyModalConfirm` / `CYModal` titles, which render `Text(verbatim:)`) in mounted player views; plus every `cyModalConfirm` / `CYModal` / `cyPromptModalOverlay` call that omits `cancelTitle` / `confirmTitle` (their defaults are 取消 / 确认): none found.
+
+| # | MP page → native view | Problem in English | Fix | Status |
+|---|---|---|---|---|
+| 208 | City tab 城市地图更新 (MP order unchanged) → `App/CityOrderedMapView.swift:127-137` `CityOrderedMapContent` | Stop availability and ownership chips (可用 / 已暂停 / 不可用, 尚无归属 / 本队 / 其他队伍 / 保留审核 / 尚未核定) were bare `String` literals shown through `CYStatusChip(verbatim:)` and the row meta: **Chinese in English** | `appLocalized(…, locale: locale)` with the view's locale, same as the sibling `CityCurrentSnapshotView.swift:85-93` (existing catalog keys: "Available", "Paused", "Unavailable", "No owner yet", "Your team", "Another team", "Held for review", "Not confirmed yet"); zh unchanged | Done |
+| 209 | play 高级题组 (shared plan, MP order unchanged) → `App/PlaySharedPlanR5HostView.swift:58-61,106-108,128-131` | The three confirm modals (start / check action / retry) passed Chinese `String` literals to `cyModalConfirm`, which renders them verbatim: title, message, Cancel and Confirm all Chinese in English | Wrapped in `appLocalized(…, locale: .current)` (pattern already used in the same file); every key already had en in the catalog ("Start this question set?", "Confirm check", "Retry the same request?", "Cancel", "Confirm start" …); zh unchanged | Done |
+| 210 | MP `subpackageA/components/scene-asset-income-detail` income row badge (创 = creation, 品 = brand; MP order unchanged) → `App/WalletCommerceViews.swift:41-42,731` | Badge glyph 创 / 品 shown verbatim in English | `incomeSourceBadge` returns catalog keys `wallet.income.badge.creation` / `.brand` (new: en "Creator" / "Brand", zh 创 / 品), rendered with `Text(LocalizedStringKey(_))` | Done |
+
 ## Not done
 
 | Item | Why |

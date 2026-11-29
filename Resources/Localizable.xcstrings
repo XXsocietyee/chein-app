@@ -374522,6 +374522,40 @@
           }
         }
       }
+    },
+    "wallet.income.badge.creation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creator"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创"
+          }
+        }
+      }
+    },
+    "wallet.income.badge.brand": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brand"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
