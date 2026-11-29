@@ -77161,7 +77161,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No chapter stamps were returned."
+            "value": "No chapter stamps yet."
           }
         },
         "zh-Hans": {
@@ -133754,7 +133754,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No messages were returned for this conversation."
+            "value": "No messages yet."
           }
         },
         "zh-Hans": {
@@ -171671,7 +171671,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No stores are available in this read."
+            "value": "No stores available right now."
           }
         },
         "zh-Hans": {
@@ -200576,7 +200576,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read isn't enabled in the current configuration"
+            "value": "Feedback isn't available right now."
           }
         },
         "zh-Hans": {
@@ -200807,7 +200807,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This read service isn't enabled in the current configuration"
+            "value": "Feedback isn't available right now."
           }
         },
         "zh-Hans": {
@@ -222222,7 +222222,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current session cannot be used for this read. Please sign in again."
+            "value": "Your sign-in has expired. Please sign in again."
           }
         },
         "zh-Hans": {
@@ -369869,6 +369869,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在更新帖文"
+          }
+        }
+      }
+    },
+    "club.read.updating": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在更新…"
           }
         }
       }

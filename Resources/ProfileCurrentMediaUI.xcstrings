@@ -75,7 +75,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current profile or read access has changed"
+            "value": "Your profile or account changed. Reload to see the latest."
           }
         },
         "zh-Hans": {
