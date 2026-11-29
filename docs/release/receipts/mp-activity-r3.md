@@ -646,9 +646,25 @@ Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103
 | MP page → native | Files | Sections | Optimizations |
 |---|---|---|---|
 | k60-states #135: `pages/square/components/cy/post-drafts` (composer 草稿 page) first load | `App/SquareCloudComposerView.swift` `draftsPage` | sections unchanged ✓ | P42: the centred `ProgressView` is now `CYSkeleton(variant: .row, label: "square.compose.loadingDrafts")` with `.listRowBackground(Color.clear)` (03:45 loading rule); same words for VoiceOver, identifier `square.cloud.drafts.loading` kept. The submit-lock spinner stays (in-place progress). Level B; unbuilt here |
+| k60-states #110 rest: `pages/activity/official-organizer/index` signed-out player | `App/OfficialOrganizerConsoleView.swift` (new `Phase.signedOut`, `rootSignIn`); 2 catalog keys `activityR3.official.organizer.signedOut{Title,Detail}`; `Tests/ContractChecks/test_official_event_contracts.py` ignores the two new accessibility ids (pin reason: identifiers, not catalog keys) | sections unchanged ✓ | a signed-out player (no account, or a 401 `unauthorized` from publish-check / event-state) used to fall into the generic error or *denied* + 返回. Now `ContentUnavailableView` 登录后管理活动 / "Sign in to manage this event" with 去登录 (`.borderedProminent`, root sign-in, shown when available) and 重试 (`.bordered`, reloads after signing in). Signed-in organizer fixtures (account 808) unchanged; snapshot maps signed-out to `.denied` so the page-ready projection is unchanged. Level C; unbuilt here |
+
+## Seventy-fourth session (11-29 half-hourly)
+Rebased onto `origin/mp/r3-activity` (27791a1cc) and merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. Every `k60-states` `→ activity` row is done; B lane (half done) has nothing new to mark. Not done rows are blocked or documented keeps, so this run re-scanned the area for first-load centred spinners (P42, OWNER GOAL 03:45 loading rule) left in `subpackagePass`.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| `subpackagePass` shelf / voucher / `market/pass` detail first load | `App/BundleShelfView.swift`, `App/BundleVoucherView.swift`, `App/PassMarketViews.swift` (`PassDetail` `.loading`) | sections unchanged ✓ | P42: the three centred `ProgressView` first loads are now `CYSkeleton` (shelf + voucher `.ticket` with `.listRowBackground(Color.clear)` and the same `BundleCommerce` table words for VoiceOver, like `BundleRedeemResultView`; pass detail `.detail`, top-aligned, identifier `passDetail.loading` kept). In-place progress (claim, quote, working buttons) unchanged. Level B; unbuilt here |
+
+## Seventy-fifth session (11-29 hourly)
+Merged `origin/ui/combined-r7` (clean). Latest sweep is still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. B lane is half done (nothing new to mark). Not done rows are blocked or documented keeps. Re-read `k60-states-r3.md`: three `→ activity` rows were in neither receipt (#147, #166, #167), so this run takes them.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #167: `pages/team/create` first load | `App/TeamCreateView.swift` | sections unchanged ✓ | P42: while the creation context is still unread, the centred `ProgressView` is now `CYSkeleton(variant: .formSection, label: "team.loading")` with `.listRowBackground(Color.clear)`; once the form is on screen, the in-place progress during a submit stays. Level C; unbuilt here |
+| k60-states #166: `pages/activity/baoming` 选择参与人信息 sheet loading (wxml:283) | `App/RegistrationSheetView.swift` `participantSheetContent` | MP order loading / 加载失败 + 重试 → rows → empty → 管理 ✓ | P42: first load (no rows yet) is a `.row` skeleton with the same words 正在读取参与人… for VoiceOver, not a centred spinner. Level B; unbuilt here |
+| k60-states #147: team 邀请好友入队 entry | `App/NativeFriendTeamInviteEntry.swift` | sections unchanged ✓ | P42: busy with nothing loaded (no friends, offers, review or receipt) shows a `.row` skeleton labelled `team.loading` (正在确认队伍状态…); busy during a review/confirm/load-more keeps `CYLoadingState`. Level C; unbuilt here |
 
 ## Not done
-- k60-states #110 rest: the organizer console still shows *denied* + 返回 for a signed-out player; the k60 row asks to route `unauthorized` to the root sign-in (needs the session sign-in hook in the console).
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
 - P2-1 checked, not changed here: (a) US readiness — `RegistrationStripePaySection.swift:118-122` waits on `payment-readiness.ready`, which the backend computes from WeChat only (audit row 507, owner **backend**; the app-side Stripe rows also sit with `fix/1128-us-pay`); (b) host tip `payable` → 支付已关闭 is `HostTipViews.swift:283-300` (audit row 529, owner **mp-club**); (c) pass detail price facts + 购买暂未开放 note is `PassMarketViews.swift:814-832` (audit row 525, owner **mp-mine**; MP shows prices, purchases deferred by `MPCommerceGate`). Listed under For other lanes.
@@ -667,7 +683,9 @@ Merged `origin/ui/combined-r7` (already up to date). Latest sweep is still 8b103
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
-- Seventy-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+- Seventy-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+- Seventy-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+- Seventy-third session (both items): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_official_event_contracts` + `test_cb212_official_detail_page_ready` OK (18)
 - Seventy-second session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · official + coop contract suites OK (46)
 - Seventy-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet new 0 · activity design + list scope suites OK
 - Sixty-ninth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_w2_07_guide_parity` + `test_pages_activity_baoming_baoming` OK

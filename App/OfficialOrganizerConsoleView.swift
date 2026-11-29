@@ -6,7 +6,7 @@ import UIKit
 /// truth is the server's `publish-check`; every command is idempotent through a stored request id, and
 /// only the server receipt (never a later state read) says whether it applied.
 @MainActor final class OfficialOrganizerConsoleModel: ObservableObject {
-    enum Phase: Equatable { case loading, denied(String?), error, ready }
+    enum Phase: Equatable { case loading, signedOut, denied(String?), error, ready }
     struct Intent: Codable, Equatable { var requestId: String; var action: String; var fields: [String: String] }
     enum Outcome: Equatable { case applied(OfficialOrganizerAction), rejected(String), cancelled, notConfirmed(OfficialOrganizerAction) }
 
@@ -43,7 +43,7 @@ import UIKit
         switch phase {
         case .loading: load = .loading
         case .error: load = .failed
-        case .denied: load = .denied
+        case .denied, .signedOut: load = .denied
         case .ready: load = .allowed(check, eventMissing ? nil : state)
         }
         return OfficialOrganizerConsoleSnapshot.resolve(enabled: true, load: load)
@@ -64,6 +64,10 @@ import UIKit
     func load() async {
         loadSeq += 1; let seq = loadSeq
         let hadSnapshot = phase == .ready
+        if access.accountID == nil {
+            // k60-states #110: a signed-out player gets the sign-in state, not the organizer denial.
+            state = nil; phase = .signedOut; return
+        }
         if hadSnapshot { refreshing = true } else { phase = .loading }
         defer { if seq == loadSeq { refreshing = false } }
         do {
@@ -81,6 +85,9 @@ import UIKit
             state = s ?? OfficialOrganizerEventState(status: nil, control: nil)
             phase = .ready
         } catch is CancellationError {
+        } catch OfficialOrganizerFailure.unauthorized {
+            guard seq == loadSeq else { return }
+            state = nil; phase = .signedOut
         } catch {
             guard seq == loadSeq else { return }
             if !hadSnapshot { phase = .error }
@@ -155,6 +162,7 @@ struct OfficialOrganizerConsoleView: View {
     @State private var confirming: OfficialOrganizerAction?
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     @Environment(\.dismiss) private var dismissConsole
+    @Environment(\.rootSignIn) private var rootSignIn
     /// MP `cy-field maxlength="200" show-count` on every organizer text field (R7-PC-C7-1).
     private static let fieldLimit = 200
 
@@ -170,6 +178,21 @@ struct OfficialOrganizerConsoleView: View {
                 CYSkeleton(variant: .detail, label: "activityR3.official.organizer.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("official.organizer.loading")
+            case .signedOut:
+                ContentUnavailableView {
+                    Label { Text("activityR3.official.organizer.signedOutTitle") } icon: { Image(systemName: "person.crop.circle") }
+                } description: {
+                    Text("activityR3.official.organizer.signedOutDetail")
+                } actions: { CYStateActions {
+                    if rootSignIn.isAvailable {
+                        Button { rootSignIn() } label: { Text("action.goSignIn") }
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("official.organizer.signIn")
+                    }
+                    Button { Task { await model.load() } } label: { Text("action.retry") }
+                        .buttonStyle(.bordered)
+                } }
+                    .accessibilityIdentifier("official.organizer.signedOut")
             case .denied(let reason):
                 // R7-PC-C7-2 (MP official-organizer/index.wxml:26 primary="返回").
                 ContentUnavailableView {

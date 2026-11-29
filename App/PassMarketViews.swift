@@ -681,7 +681,9 @@ struct PassDetailView: View {
         Group {
             switch state.product {
             case .loading:
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .detail, label: "cy.state.loading")
+                    .padding(.horizontal, CYSpacing.md)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("passDetail.loading")
             case .failed(let reason):
                 ContentUnavailableView {

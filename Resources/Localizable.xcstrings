@@ -374675,6 +374675,40 @@
           }
         }
       }
+    },
+    "activityR3.official.organizer.signedOutTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to manage this event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后管理活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.signedOutDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organizer tools need your account first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主办操作需要先确认你的账号。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
