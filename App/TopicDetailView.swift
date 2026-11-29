@@ -16,7 +16,8 @@ struct TopicDetailView: View {
     @State private var showsReview = false
     var selfPlayDestination: ((TopicDetail) -> AnyView)? = nil
     /// mp-home r3 (release-readiness 14, P27): whether this build can sell the self-play pass at all. When it cannot,
-    /// the price, 立即解锁 and the bar's buy button render nothing instead of opening the "unavailable" sheet. Nil = on sale.
+    /// the price, 立即解锁 and the bar's buy button render nothing instead of opening the "unavailable" sheet. Nil = on sale only
+    /// when a self-play destination is injected.
     var selfPlayOffered: ((TopicDetail) -> Bool)? = nil
     var ticketWalletDestination: ((Int) -> AnyView)? = nil
     /// mp-nav r3 (MP im/chat index.js:1084-1088, P-36): opened from a signup card, a topic that is no longer
@@ -848,7 +849,9 @@ struct TopicDetailView: View {
         }
     }
 
-    private func selfPlayOnSale(_ value: TopicDetail) -> Bool { selfPlayOffered?(value) ?? true }
+    /// release-readiness r3 run 15 (3.1.1): no injected gate and no self-play destination = nothing to buy here
+    /// (square related topic, message topic), so the price and 立即解锁 stay hidden instead of opening the unavailable sheet.
+    private func selfPlayOnSale(_ value: TopicDetail) -> Bool { selfPlayOffered?(value) ?? (selfPlayDestination != nil) }
     private func sellsSelfPlay(_ value: TopicDetail) -> Bool {
         value.selfPlay == 1 && value.canOfferPurchase && !saleClosed(value) && selfPlayOnSale(value)
     }
