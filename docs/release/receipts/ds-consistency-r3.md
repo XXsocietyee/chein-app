@@ -3327,3 +3327,29 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`).
 - Next word scan: Share / Copy / Send / Submit (分享 / 复制 / 发送 / 提交) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 91 (2026-11-29): Share / Copy / Send / Submit word scan
+Merged combined-r7 (clean). No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en starts
+with Share / Copy / Send / Submit / Resend or whose zh starts with 分享 / 复制 / 发送 / 提交 / 转发. House pairs: **Submit ↔ 提交** (17),
+**Share ↔ 分享** (10), **Send ↔ 发送** (7), **Copied ↔ 已复制** (5), **Publish ↔ 发布** (5), **Copy ↔ 复制** (4), **Copy link ↔ 复制链接**,
+**Share link ↔ 分享链接**, **Repost ↔ 转发**, **Resend ↔ 重新发送**, **Submitting… ↔ 提交中…**. Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `mp.feedback.sending` (`JourneyFeedbackSheet:120`, busy label of the Submit button) | en Sending… → **Submitting…** (zh 提交中…; button is Submit ↔ 提交) |
+| `memberPopup.reportAppealConfirmSheet.3` (`MemberAreaPopupSurfaces:215`, confirm button) | en Submit → **Submit appeal** (zh 提交申诉 = MP report-detail wxml:55; + `native-r2-l8.json` mirror) |
+| `topicShare.qrCode` (`PlayerContentRound4Views:480`, a11y label) | en Share QR Code → **Share QR code** (sentence case; + `gap-g1-player.json` mirror) |
+| `cityValue.retryExact` (`CityPlayerValuePanel:66`, retry button) | zh 重试相同反馈 → **重新发送反馈** (en Send feedback again; request jargon) |
+
+Kept: MP words `orientScore.review.send` 确认提交 (orient-score js:289 confirmText), `coopflow.submit.confirm` 确认提交 (coop wxml comment),
+`mp.vb.form.submit` 提交投稿, `share.send` / `share.title` 转发 (WeChat forward idiom on the post share sheet), `playerGap.trail.start`
+共享我的路线 (location sharing), `mp.pass.giftReady.send` 发给好友. Unused keys (`playerGap.signup.retry`, `orientScore.review.begin`,
+`nativePlatform.steps.phase.review`, `club.refund.error.disabled`) left alone. Merchant keys out of scope.
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
+- Next word scan: Add / Create / New (添加 / 创建 / 新建) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
