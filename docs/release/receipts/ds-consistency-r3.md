@@ -2896,3 +2896,38 @@ Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 
 - Next word scan: nav title case (`roamHistory.title` "Roam History" vs sentence-case pushed titles) across tab/pushed titles.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 77 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 76 Not done word scan (nav title case).
+
+### Title case → sentence case on title keys (3 catalogs + 3 fragments)
+
+Scan of every en `*title` / `*Title` key with 2–5 words: 1228 sentence case, 35 Title Case. Sentence case is the
+house style (Apple HIG for nav titles in this app, e.g. "Under review", "Keep editing"), so the player titles move to it.
+zh copy unchanged.
+
+| Key(s) | Before | Now |
+|---|---|---|
+| `roamHistory.title` | Roam History | Roam history |
+| `mapPublicLayers.title` (Localizable + MapPublicLayers), `mapPublicLayers.storyNode.navigationTitle` | Public Map Layers / Story Node Detail | Public map layers / Story node detail |
+| `config.gameplay.title` (ConfigR4) | Choose Gameplay | Choose gameplay |
+| `bundle.exitCases.title`, `bundle.receipt.title` + `participation.freeExploreBundle` + 自由探索权益, `bundle.units.title` | After-Sales Records / Free-Explore Bundle / Bundle Units | After-sales records / Free-explore bundle / Bundle units |
+| `citystamp.messageTitle`, `ingame.channel.errorTitle` | A Note for You / Channel Unavailable | A note for you / Channel unavailable |
+| `official.leaderboard(.title)`, `officialRoute.title` | Event Leaderboard / Official Routes | Event leaderboard / Official routes |
+| `passOrder.refund.reasonTitle`, `registration.childAge.title`, `registration.hostResv.title` | Refund Reason / Child Age / Host Reservation | Refund reason / Child age / Host reservation |
+| `topicPreview.title`, `topicPricing.perTicket.title`, `projectRuntimeEndings.title`, `gap.club.director.rowTitle` | Topic Template Preview / Per-Ticket Pricing / Run Endings / Activity Director | sentence case |
+
+Fragments `docs/port/strings/gap-g1-player.json`, `gap-g2-ops.json`, `mp-r3-publish-b.json` updated with the catalog so a
+re-port does not revert them. No test or gate pins these values (only Swift `// MARK` comments mention them).
+
+### Checked, left as is
+- App Intent titles (`appIntent.*` "Start Roaming", "Continue Story", "Open City Passport"): Shortcuts/Siri action names use title case.
+- Proper names: "Welcome to Chein", "City Passport" (widget), "Post to Square", "Create with AI", "Now Playing" (system term),
+  story title "The Ark at Tilanqiao".
+- Merchant keys (`merchant*`, `merchantHost.*`): merchant is out of scope.
+
+### Not done (next run)
+- Next word scan: section header case (`*.section*` / `*.header*` keys) with the same scanner.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

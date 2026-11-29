@@ -500,7 +500,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Story Node Detail"
+            "value" : "Story node detail"
           }
         },
         "zh-Hans" : {
@@ -755,7 +755,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Public Map Layers"
+            "value" : "Public map layers"
           }
         },
         "zh-Hans" : {
