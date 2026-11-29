@@ -252262,6 +252262,23 @@
         }
       }
     },
+    "square.xcx.commentsUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Comments unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评论数未知"
+          }
+        }
+      }
+    },
     "square.xcx.completionFallback": {
       "localizations": {
         "en": {
@@ -252750,6 +252767,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个赞"
+          }
+        }
+      }
+    },
+    "square.xcx.likesUnknownA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Likes unknown"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点赞数未知"
           }
         }
       }

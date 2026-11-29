@@ -96,12 +96,14 @@ struct SquareXcxPostCard: View {
     private var counters: some View {
         HStack(spacing: 24) {
             Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: post.isLiked == 1 ? "heart.fill" : "heart").foregroundStyle(post.isLiked == 1 ? AnyShapeStyle(CYColor.brand) : AnyShapeStyle(.secondary)) }
-                .accessibilityLabel(post.likeCount.map { Text("square.xcx.likesA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                .accessibilityLabel(SquareCountDisplay.known(post.likeCount).map { Text("square.xcx.likesA11y \($0)") } ?? Text("square.xcx.likesUnknownA11y"))
             Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
-                .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+                .accessibilityLabel(SquareCountDisplay.known(post.commentCount).map { Text("square.xcx.commentsA11y \($0)") } ?? Text("square.xcx.commentsUnknownA11y"))
             if let shareURL = PublicContentShareLink.squarePost(PublicContentShareLink.l5Post(from: post)) {
                 ShareLink(item: shareURL) {
                     Image(systemName: "square.and.arrow.up")
+                        .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
                 }
                 .accessibilityLabel(Text("mp.common.share"))
                 .accessibilityIdentifier("square.card.share")
