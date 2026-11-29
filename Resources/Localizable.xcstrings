@@ -251170,13 +251170,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the account, target and exact change. Details are checked again when you confirm. A received request isn't the final moderation decision."
+            "value": "Check the change below. Details are checked again when you confirm. A received request isn't the final moderation decision."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请核对账号、对象和具体更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
+            "value": "请核对下面的更改。确认时将重新核对信息。请求受理不代表最终处置结果。"
           }
         }
       }
