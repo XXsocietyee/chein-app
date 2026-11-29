@@ -44,15 +44,18 @@ final class AccountCollectionFlowTests: XCTestCase {
         XCTAssertTrue(element.exists, app.debugDescription, file: file, line: line)
         XCTAssertTrue(element.isHittable, app.debugDescription, file: file, line: line)
     }
+    /// The 加载更多 row loads the next page as it scrolls in (`CYLoadMoreRow`), so scroll until the page's result shows instead of tapping.
+    private func scrollUntil(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        for _ in 0..<10 where !element.exists { app.swipeUp() }
+        XCTAssertTrue(element.waitForExistence(timeout: 5), app.debugDescription, file: file, line: line)
+    }
     func testFavoritePaginationRoutesToRealTopicAndReturnsToSavedCollection() {
         launch()
         open("accountCollection.openFavorites")
         app.segmentedControls["accountCollection.favorites.tabs"].buttons["Topics"].tap()
         XCTAssertTrue(app.buttons["accountCollection.favorite.301"].waitForExistence(timeout: 10))
         attachFixtureScreenshot(self, app: app, name: "Favorite topic full-bleed cards")
-        let more = app.buttons["accountCollection.favorites.loadMore"]
-        reveal(more); more.tap()
-        XCTAssertTrue(app.buttons["accountCollection.favorite.303"].waitForExistence(timeout: 5))
+        scrollUntil(app.buttons["accountCollection.favorite.303"])
         XCTAssertEqual(app.buttons.matching(identifier: "accountCollection.favorite.301").count, 1)
         let topic = app.buttons["accountCollection.favorite.303"]
         reveal(topic); topic.tap()
@@ -65,9 +68,8 @@ final class AccountCollectionFlowTests: XCTestCase {
     func testLaterPageFailureKeepsRowsAndRetryReadsSamePage() {
         launch("pageFailure"); open("accountCollection.openFavorites")
         app.segmentedControls["accountCollection.favorites.tabs"].buttons["Topics"].tap()
-        let more = app.buttons["accountCollection.favorites.loadMore"]
-        reveal(more); more.tap()
-        XCTAssertTrue(app.staticTexts["Sample next page unavailable"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["accountCollection.favorite.301"].waitForExistence(timeout: 10))
+        scrollUntil(app.staticTexts["Sample next page unavailable"])
         XCTAssertTrue(app.buttons["accountCollection.favorite.301"].exists)
         let retry = app.buttons["accountCollection.retry"]
         reveal(retry); retry.tap()
