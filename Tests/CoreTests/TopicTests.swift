@@ -55,7 +55,15 @@ final class TopicTests: XCTestCase {
             #", "memberId":99,"umsMember":{"id":99,"nickname":"Public publisher","avatar":"publisher-avatar"},"contentPublisherName":"Content entity","collaboratorsList":[{"memberId":41,"memberRealName":"Collaborator"}]"#
         ] {
             let actual = try decode(TopicDetail.self, base + fields + "}")
-            XCTAssertEqual(actual, expected, "Unrendered person data must not become initiator attribution")
+            if fields.contains("contentPublisherName") {
+                // 252af5c46 (MP player-content contract): the publisher line is the content entity's name, never a
+                // collaborator or the member's nickname; memberId is kept only as the non-displayed owner id.
+                XCTAssertEqual(actual.publisher?.name, "Content entity")
+                XCTAssertFalse(["Public publisher", "Collaborator"].contains(actual.publisher?.name ?? ""))
+                XCTAssertEqual(actual.ownerMemberID, 99)
+            } else {
+                XCTAssertEqual(actual, expected, "Unrendered person data must not become initiator attribution")
+            }
             XCTAssertEqual(actual.clubName, "Synthetic club")
             XCTAssertTrue(actual.isOwner)
         }
