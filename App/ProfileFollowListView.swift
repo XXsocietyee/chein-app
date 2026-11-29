@@ -132,7 +132,9 @@ import SwiftUI
     @State private var reader: ProfilePublicInfoReader?
     var body: some View {
         Group {
-            if !flow.owns(selected) { ContentUnavailableView("social.changed", systemImage: "arrow.clockwise") }
+            if !flow.owns(selected) {
+                RouteUnavailableState(identifier: "profile.followList.member.changed", title: Text("social.changed"))
+            }
             else if let reader {
                 ProfilePublicInfoHost(reader: reader) { currentReader in
                     SocialPublicProfileView(memberID: selected.memberID, reader: currentReader, squareReader: squareReader,
