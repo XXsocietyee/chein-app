@@ -698,3 +698,8 @@ Fetched; checked out `origin/mp/r3-nav` e99a08d8a and merged `origin/ui/combined
 | (2) k60-states row 21 → nav: 消息 Messages loading (P42) | MP `subpackageB/pages/im/list` → App/MessagingComponents.swift:277 `MessagingReadScreen` | first load is a centred `ProgressView { messaging.loading }`; P42 asks for the redacted row skeleton → `CYSkeleton(variant: .row, label: "messaging.loading")`, identifier `.loading` kept (k60 recipe) | Not done — B half (see split) |
 
 Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) | (2) k60 row 21 Messages skeleton. Split at the middle: A = (1), B = (2). A half is owner-blocked. **Half done.** Run stopped.
+
+## Run 11-29 ~04:xx UTC (half-hourly, A lane) — merged combined-r7 180f01696
+Fetched; checked out `origin/mp/r3-nav` e40d3afe1 and merged `origin/ui/combined-r7` 180f01696 (clean). Brief re-read through the 03:10 Core-test note and the 03:12 sweep: no coordinator finding for mp-nav. Contract cleanup `/api/compliance/usage-records` stays closed. Sweep index still build 8b103a0d8 (mp-nav sheets read clean earlier). `k60-states-r3.md` still has only row 21 `→ nav` (Messages skeleton, `MessagingComponents.swift:277` still a `ProgressView`), which is the B half per the last split. B receipt: no new rows. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) | (2) k60 row 21 Messages skeleton (B half). A half is owner-blocked. **Half done.** Run stopped.
