@@ -237996,13 +237996,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This footprint can't be opened right now"
+            "value": "This footprint can't be opened"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条足迹暂时打不开"
+            "value": "这条足迹无法打开"
           }
         }
       }
