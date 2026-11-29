@@ -1356,7 +1356,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Invitation history did not load"
+            "value": "Couldn't load invitation history"
           }
         },
         "zh-Hans": {

@@ -56,7 +56,9 @@ public struct RoamShareSnapshotPublisher {
     }
 
     /// The link a friend opens: `subpackageRoam/session?shareToken=` (parsed by MiniProgramPageLink).
+    /// mp-nav r3 (23): the https universal link first (what the MP shares); `chein://mp/…` only when that host is not reviewed.
     public static func link(token: String) -> URL? {
+        if let url = PublicContentShareLink.roamSession(shareToken: token) { return url }
         var components = URLComponents()
         components.scheme = CheinDeepLink.scheme; components.host = "mp"; components.path = "/subpackageRoam/session/index"
         components.queryItems = [URLQueryItem(name: "shareToken", value: token)]

@@ -493,7 +493,13 @@ private struct ParticipationCoverPlaceholder: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         List {
-            if loading { ProgressView("playerJourney.parity.detailLoading") }
+            if loading && detail == nil {
+                CYSkeleton(variant: .detail, label: "playerJourney.parity.detailLoading")
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("participation.detail.loading")
+            } else if loading {
+                ProgressView("playerJourney.parity.detailLoading").accessibilityIdentifier("participation.detail.refreshing")
+            }
             if let issue { ParticipationIssueView(issue: issue, retry: { Task { await load() } }, back: { dismiss() }, signIn: signIn) }
             if let detail {
                 // mp-mine r3: MP participation-detail order — title row, info card (cover, node, 接待时间), 自由探索权益,
