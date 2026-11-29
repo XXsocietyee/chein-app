@@ -49,7 +49,7 @@ import XCTest
         value("topicReview.submittedState","待审核",in:app); let request = value("topicReview.requestID",in:app)
         tap("topicReview.current.read",in:app); value("topicReview.current.task","4402",in:app); value("topicReview.current.version","0",in:app)
         value("topicReview.current.state","待审核",in:app); value("topicReview.current.hash",String(repeating:"c",count:64),in:app)
-        value("topicReview.current.captureMatch","该任务仍对应你提交时捕获的内容。",in:app)
+        value("topicReview.current.captureMatch","审核中的内容与你提交时一致。",in:app)
         XCTAssertTrue(app.staticTexts["topicReview.current.notice"].exists); XCTAssertFalse(app.buttons["approvedRelease.publish"].exists)
         tap("topicReview.close",in:app,fixed:true); assertProjectSubmissionEvidenceValue("projectSubmission.submittedState", "待审核", in: app, phase: .history, maximumSwipes: 70, revealFirst: false)
         let checked = try inspect(app); XCTAssertEqual(checked.reviewObservationCount,1); XCTAssertEqual(checked.reviewSubmitCount,1); XCTAssertEqual(checked.reviewTaskCount,1); XCTAssertEqual(Set(checked.reviewRequestIDs),Set([request]))
