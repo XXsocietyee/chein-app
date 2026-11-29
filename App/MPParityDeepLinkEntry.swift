@@ -157,8 +157,9 @@ extension AppSession {
         let shield = response.actionIdentifier == CityNotifications.shieldAction
         completionHandler()
         Task { @MainActor in
-            if let territoryId, !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
-            MPNotificationTapRouter.shared.route(payload)
+            let placed = territoryId.map { !$0.isEmpty } ?? false
+            if let territoryId, placed { CityDeepLinks.shared.openProperty(territoryId, shield: shield) }
+            MPNotificationTapRouter.shared.route(payload, fallsBackHome: !placed)
         }
     }
 
@@ -189,14 +190,19 @@ extension AppSession {
     /// An island tap: the named City place first (its property sheet, no shield step), then the page route.
     func openTapped(_ payload: [String: String], territoryId: String) {
         if !territoryId.isEmpty { CityDeepLinks.shared.openProperty(territoryId, shield: false) }
-        route(payload)
+        route(payload, fallsBackHome: territoryId.isEmpty)
     }
 
     /// Opens a reviewed mini-program page path the same way a notification tap does (island actions use it).
     func open(pagePath: String) { route([Self.routeKeys[0]: pagePath]) }
 
-    private func route(_ payload: [String: String]) {
-        guard let intent = PushTapRouter(routeKeys: Self.routeKeys).intent(userInfo: payload) else { return }
+    /// mp-nav r3 (26): a page no rule routes follows the MP `onPageNotFound` (retired collection detail → its topic,
+    /// else home) instead of leaving the player on whatever screen was open. A City notice that named its place has
+    /// already opened it, so it never falls back.
+    private func route(_ payload: [String: String], fallsBackHome: Bool = false) {
+        let page = payload[Self.routeKeys[0]] ?? ""
+        let routed = PushTapRouter(routeKeys: Self.routeKeys).intent(userInfo: payload)
+        guard let intent = routed ?? (fallsBackHome ? PushTapRouter.pageNotFoundIntent(page: page) : nil) else { return }
         if let session { session.receiveNativeIntent(intent) } else { pending = intent }
     }
 }
