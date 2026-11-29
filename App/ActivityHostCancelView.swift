@@ -305,11 +305,11 @@ import SwiftUI
                     Button {
                         guard PlayAreaPopupCopy.paymentsOpen else { return }
                         confirming = true
-                    } label: { Text(verbatim: c.t("重试", "Try again")) }
+                    } label: { Text(verbatim: c.t("重试", "Retry")) }
                     .buttonStyle(.bordered)
                     .disabled(!model.canSubmit || !PlayAreaPopupCopy.paymentsOpen)
                     .accessibilityIdentifier("activity.hostCancel.retry")
-                    .accessibilityLabel(Text(verbatim: c.t("重试", "Try again")))
+                    .accessibilityLabel(Text(verbatim: c.t("重试", "Retry")))
                 } }
                 .accessibilityIdentifier("activity.hostCancel.submitError")
             }

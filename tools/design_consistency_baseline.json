@@ -336,21 +336,6 @@
     "App/ActivityBrowserView.swift": {
       "manual paging": 1
     },
-    "App/ActivityHostCancelView.swift": {
-      "retry word": 2
-    },
-    "App/BundlePayResultView.swift": {
-      "retry word": 1
-    },
-    "App/CooperationContextualViews.swift": {
-      "retry word": 1
-    },
-    "App/CooperationInviteDetailView.swift": {
-      "retry word": 1
-    },
-    "App/GameplayPresetSection.swift": {
-      "retry word": 1
-    },
     "App/MessagingHistoryView.swift": {
       "manual paging": 1
     },

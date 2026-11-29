@@ -2726,3 +2726,24 @@ No manifest pins these keys. `retry word` baseline 13 → 6 (catalogs clean).
   CooperationContextualViews, CooperationInviteDetailView, GameplayPresetSection); then 0.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 72 (2026-11-29, merged combined-r7; on top of the twin's run 71 batches 2a–3b)
+
+No new sweep since **8b103a0d8** (02:51Z). The twin pushed 3a and 3b while this run worked the same rows, so this run
+kept only batch 3c.
+
+### Batch 3c: the 6 verbatim pairs (5 Swift files + baseline + receipt)
+
+| Where · level | Before | Now |
+|---|---|---|
+| `ActivityHostCancelView.swift:308,312` (button + a11y label) · C | `("重试", "Try again")` | `("重试", "Retry")` |
+| `BundlePayResultView.swift:66` failed action · B | Try again | Retry |
+| `CooperationContextualViews.swift:215`, `CooperationInviteDetailView.swift:341` · C | Try again | Retry |
+| `GameplayPresetSection.swift:86` · C | Try again | Retry |
+
+No test or manifest pins these pairs (grep of `Tests/`, `tools/`, `docs/`). zh copy and actions are unchanged.
+`retry word` 6 → **0 baselined**. Gates: design consistency PASS, a11y 0 new, contract ratchet new 0.
+
+### Not done (next run)
+- Every gate kind is at 0 except manual paging (18, needs Swift). Re-scan for the next cross-screen difference.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); switch colour (owner).
