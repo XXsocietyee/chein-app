@@ -2867,3 +2867,32 @@ Not pinned in tests/tools. zh unchanged. Gates: scaffold PASS, design consistenc
 - Next word scan: 已拒绝 Rejected / Declined / Refused (漫游记录 and 手机号 done by the twin, cfd6acfeb).
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 76 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 75 Not done word scan (已拒绝 / 未通过 / 已通过).
+
+### Review and invitation status words (3 catalogs + 1 fragment)
+
+| Where · level | Before | Now |
+|---|---|---|
+| 已拒绝 invitation `club.inviteFeedback.status.2` (`Localizable.xcstrings` + `ClubInvitationFeedbackLocalizations.fragment.json`; `ClubInvitationFeedbackView`) · C | Rejected | Declined (the word on the other 4 invitation keys: club join, cooperation invite, friend invite) |
+| 未通过 review `review.rejected` (`PublishClarity.xcstrings`; `TopicPublicationViews.swift:234`) · C | Not passed | Not approved (the word on the other 11 未通过 review keys) |
+| 已通过 review `review.passed` (same switch, `:233`) · C | Passed | Approved (pair of the row above; 已通过 reads Approved ×8 elsewhere) |
+| 未通过 redemption `bundle.redeem.rejected` (`BundleCommerce.xcstrings`; `BundleRedeemResultView.swift:88`, sibling of "Under review") · B | Not accepted | Not approved |
+
+No test, gate or manifest pins these values (grep of `Tests/`, `tools/*.py`, `docs/**/*.json`; `ClubInvitationFeedbackTests`
+checks status ids/keys only). zh copy unchanged.
+
+### Checked, left as is
+- `playkit.result.notPassed` "Not passed" and `verify.state.passed` "Passed" are game / check results, not review states.
+- `im.preview.refused` "Refused": the server refused to issue a media preview grant (beside "Not issued"); not a review.
+- Filter chips `creatorContent.filter.rejected`, `publishModes.filter.rejected` "Rejected" are short filter words; kept.
+- 拒绝 actions: "Decline" for invitations/requests, "Reject" for applicant/moderation, "Deny" for channel permission; each in context.
+
+Gates: scaffold PASS, design consistency PASS, a11y 0 new, contract ratchet new 0 (46/46).
+
+### Not done (next run)
+- Next word scan: nav title case (`roamHistory.title` "Roam History" vs sentence-case pushed titles) across tab/pushed titles.
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).
