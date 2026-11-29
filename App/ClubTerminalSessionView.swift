@@ -263,7 +263,7 @@ extension EnvironmentValues {
         List {
             if flow.loading {
                 ProgressView { Text("club.terminal.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
                 ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle").listRowBackground(Color.clear)

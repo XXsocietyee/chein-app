@@ -1070,31 +1070,37 @@ struct JourneySettleView: View {
     // in; nothing redraws. Beats follow the moment table (seal from 0, text +950 ms, chips 0 / 50 / 90).
     private func overview(_ report: JourneyReport) -> some View {
         VStack(spacing: CYSpacing.md) {
-            // mp-journey r3 (sweep 23:40 P2): MP `st-body--center` centres the overview on the page, so the free
-            // space splits above and below the result instead of one empty band over the buttons.
-            Spacer(minLength: CYSpacing.lg)
-            // 结算 (204:15096, skill-r2 SR2-07): the `Moment/Art` seal at 96 pt lands over the stop count (6 / 6),
-            // in place of the trophy and the row of ticks. No glow behind it (AGENTS 删减: no 发光).
+            // mp-journey r3 (sweep 02:15 P2 / P48): no dead band between the facts and the bottom bar. The MP overview
+            // has no further section (board = step 2, offer only when sold), so the MP `st-hero` takes the free
+            // height: the seal grows from its scaled size up to 300 pt and the facts follow it straight down.
+            Spacer(minLength: CYSpacing.sm).frame(maxHeight: CYSpacing.lg)
+            // 结算 (204:15096, skill-r2 SR2-07): the `Moment/Art` seal lands over the stop count (6 / 6).
             // N-JOURNEY-3 (r10): an SF Symbol seal instead of the drawn moment art (MP subpackageJourney/pages/settle).
             Image(systemName: "checkmark.seal.fill")
                 .resizable()
                 .scaledToFit()
-                .frame(width: min(sealSize, 200), height: min(sealSize, 200))
+                .frame(minHeight: min(sealSize, 200) * 0.75, maxHeight: 300)
+                .padding(CYSpacing.xl)
                 .foregroundStyle(CYColor.brand)
-                // MP `st-hero` 300 rpx with `st-glow` (gold radial, 480 rpx, fades in at 400 ms): the hero is
-                // the size of the MP trophy and sits in the same soft gold light (level A celebration).
+                // MP `st-hero` with `st-glow` (gold radial, fades in at 400 ms): the hero sits in the same soft
+                // gold light (level A celebration); the glow follows the hero's laid-out size.
                 .background {
-                    Circle()
-                        .fill(RadialGradient(colors: [CYColor.ratingStar.opacity(0.28), CYColor.ratingStar.opacity(0)],
-                                             center: .center, startRadius: 0, endRadius: min(sealSize, 200) * 0.8))
-                        .frame(width: min(sealSize, 200) * 1.6, height: min(sealSize, 200) * 1.6)
-                        .opacity(overviewOn ? 1 : 0)
-                        .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
-                        .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion).delay(0.4), value: overviewOn)
+                    GeometryReader { geo in
+                        Circle()
+                            .fill(RadialGradient(colors: [CYColor.ratingStar.opacity(0.28), CYColor.ratingStar.opacity(0)],
+                                                 center: .center, startRadius: 0,
+                                                 endRadius: min(geo.size.width, geo.size.height) * 0.5))
+                            .frame(width: geo.size.width, height: geo.size.height)
+                    }
+                    .opacity(overviewOn ? 1 : 0)
+                    .scaleEffect(overviewOn || reduceMotion ? 1 : 0.6)
+                    .animation(CYMotion.resolve(CYMotion.standard, reduceMotion: reduceMotion).delay(0.4), value: overviewOn)
                 }
                 // P30: the seal bounces once with the success haptic; Reduce Motion keeps it still.
                 .symbolEffect(.bounce, value: reduceMotion ? false : sealSuccess)
                 .accessibilityHidden(true)
+                // The hero takes the free height before the trailing spacer does.
+                .layoutPriority(1)
             if let result = report.result {
                 Text(result.label).font(.headline).foregroundStyle(CYColor.brand)
                     .settleRise(overviewOn, 0, skipped: skipped, reduceMotion: reduceMotion)
@@ -1158,7 +1164,7 @@ struct JourneySettleView: View {
                     .accessibilityIdentifier("journeySettle.finishOffer")
                     .settleRise(overviewOn, 4, skipped: skipped, reduceMotion: reduceMotion)
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
         .padding(.horizontal, CYSpacing.pageHorizontal)
         .contentShape(Rectangle())

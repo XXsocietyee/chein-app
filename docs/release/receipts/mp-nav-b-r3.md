@@ -76,3 +76,8 @@ Gates for both fixes: scaffold PASS, a11y lint 0 new, contract ratchet 46 / base
 Merged `origin/mp/r3-nav` (1d617f3ae, clean). Brief re-read through the 01:30 sweep (build b787844f1): its mp-nav (zh-Hans) check reports no regressions (Messages with unread badge, sign-in, onboarding, welcome), and its only finding is for mp-activity. The sweep index is still build b787844f1. A receipt: K50 A-half pages (1) `infomation` and (2) `infomationdetail` are done there. B already did (3) `im/chat` and (4) `im/list`. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet (line 40) → A half (owner Q9, coordinator). B half empty.
 
 **Half done.** Run stopped.
+
+## Run 11-29 ~03:5x UTC (hourly)
+Merged `origin/mp/r3-nav` (e99a08d8a; fast-forward) and `origin/ui/combined-r7` 8b103a0d8 (clean). Brief re-read through the 02:15 owner note: no new coordinator finding for mp-nav. The sweep index is still build d70797fe2 (mp-nav sheets read clean in earlier runs). There is no `mp/r3-k60-states` branch yet, so no `→ mp-nav` rows to pick up; `mp/r3-k60-contracts` is Core tests only. The A receipt has only (1) the "漫游护照与工具" hub sheet open, and it is in the A half. Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS.
+
+**Half done.** Run stopped.

@@ -1191,9 +1191,9 @@ struct ActivityPublishingTimeRangeDraft {
                 }
                 if busy {
                     if isCollaborator {
-                        ProgressView { Text("publishModes.collaborator.loading") }.frame(maxWidth: .infinity)
+                        ProgressView { Text("publishModes.collaborator.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
                     } else {
-                        CYLoadingState()
+                        CYLoadingState().listRowBackground(Color.clear)
                     }
                 }
                 if failed {
@@ -1258,7 +1258,7 @@ struct ActivityPublishingTimeRangeDraft {
     var body: some View {
         NavigationStack {
             List {
-                if busy { CYLoadingState() }
+                if busy { CYLoadingState().listRowBackground(Color.clear) }
                 if failed || provider == nil { Text("publishModes.mapUnavailable").foregroundStyle(CYColor.dangerText) }
                 if provider != nil && !failed {
                     // fix-1128b-social #26: tap the map to drop a pin; search results move it.
