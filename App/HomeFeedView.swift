@@ -253,7 +253,8 @@ import UIKit
                         (kind == .topics ? Text("homeFeed.topicsEmpty") : Text("homeFeed.activitiesEmpty"))
                             .accessibilityIdentifier("homeFeed.empty")
                     } icon: {
-                        Image(systemName: "magnifyingglass")
+                        // The magnifier only after a search; otherwise the symbol names what is missing (routes / events).
+                        Image(systemName: !submittedKeyword.isEmpty ? "magnifyingglass" : (kind == .topics ? "map" : "calendar"))
                     }
                 } description: {
                     if !submittedKeyword.isEmpty { Text("homeFeed.emptyHint") }
