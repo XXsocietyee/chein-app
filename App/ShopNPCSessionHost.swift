@@ -48,7 +48,7 @@ import Observation
     var body: some View {
         Group {
             if let coordinator { ShopNPCView(coordinator: coordinator, name: name, greeting: greeting, capture: capture, scriptedGuide: scriptedGuide) }
-            else { ProgressView() }
+            else { CYSkeleton(variant: .conversation, label: "cy.state.loading").accessibilityIdentifier("shopNPC.loading") }
         }
         .task {
             if coordinator == nil {

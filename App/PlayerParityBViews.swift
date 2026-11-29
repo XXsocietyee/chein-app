@@ -157,7 +157,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !loaded {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .formSection, label: "cy.state.loading").listRowBackground(Color.clear) // P42: first read of the organiser panel
             } else if let control {
                 Section("parityB.shared.title") {
                     LabeledContent("parityB.shared.status") { statusText(control) }
@@ -265,7 +265,7 @@ struct FinishRouteAnalyticsModifier: ViewModifier {
             if service == nil {
                 EmptyView()
             } else if !probed {
-                ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) // P42: organiser probe row
             } else if organiser {
                 NavigationLink {
                     List { SharedRunControlSection(activityID: activityID) }.appNavigationTitle("parityB.shared.title").navigationBarTitleDisplayMode(.inline)

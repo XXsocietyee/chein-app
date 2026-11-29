@@ -143,18 +143,26 @@ private struct ActivitySummaryMetadata: View {
     }
 }
 
+/// The always-visible ticket head + MP ticket__meta. The MP ticket__more disclosure lives in `ActivityTicketRow`.
 struct ActivityTicketCard: View {
     let ticket: ActivityTicket
     @Environment(\.locale) private var locale
     private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     var body: some View {
         VStack(alignment:.leading,spacing:6) {
-            VStack(alignment:.leading,spacing:6) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) { name; Spacer(minLength: 8); price }
                 VStack(alignment: .leading, spacing: 4) { name; price }
             }
+            // MP ticket__meta order (index.wxml:85): 场次时间 (or 场次时间待定) · inventory · window.
             Group {
+                if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
+                    Label { Text(verbatim: session).monospacedDigit() } icon: { Image(systemName: "clock") }
+                        .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
+                } else {
+                    Label { Text(verbatim: copy.t("场次时间待定", "Session time to be confirmed")) } icon: { Image(systemName: "clock") }
+                        .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
+                }
                 if ticket.isSoldOut {
                     Label { Text(verbatim: copy.t("已售罄", "Sold out")) } icon: { Image(systemName: "xmark.circle").foregroundStyle(CYColor.dangerText) }
                         .accessibilityIdentifier("activity.ticket.soldOut.\(ticket.id)")
@@ -170,30 +178,11 @@ struct ActivityTicketCard: View {
                     Label { Text(verbatim: window.label) } icon: { Image(systemName: "clock.badge.xmark") }
                         .accessibilityIdentifier("activity.ticket.window.\(ticket.id)")
                 }
-                // R7-PC-C1-5 (r1 PC-C-1-6): MP 场次时间 from the ticket's own start / end, then 报名截止 and 集合点.
-                if let session = TopicXcxFacts.sessionTime(start: ticket.startTime, end: ticket.endTime) {
-                    Label { Text(verbatim: session).monospacedDigit() } icon: { Image(systemName: "clock") }
-                        .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
-                }
-                if let deadline = ActivityPresentation.nonempty(ticket.signupDeadline) {
-                    Text(verbatim: copy.t("报名截止 \(deadline)", "Registration closes \(deadline)"))
-                        .monospacedDigit()
-                        .accessibilityIdentifier("activity.ticket.deadline.\(ticket.id)")
-                }
-                if let meeting = ActivityPresentation.nonempty(ticket.meetingPoint) {
-                    Label { Text(verbatim: meeting) } icon: { Image(systemName: "mappin.and.ellipse") }
-                }
-                if let description=ActivityPresentation.nonempty(ticket.description) {
-                    Text(verbatim:description)
-                        .fixedSize(horizontal:false,vertical:true)
-                }
             }
             .font(.subheadline)
             .foregroundStyle(.secondary)
-            }
-            .accessibilityElement(children: .combine)
-            ActivityTicketRegistrantRows(ticket: ticket)
         }
+        .accessibilityElement(children: .combine)
     }
     private var name: some View {
         Text(verbatim:ticket.name).font(.headline).foregroundStyle(.primary).fixedSize(horizontal:false,vertical:true)
