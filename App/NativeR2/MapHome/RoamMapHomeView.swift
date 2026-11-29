@@ -109,9 +109,12 @@ struct RoamMapHomeDependencies {
 
     /// The map layer under the panel.
     private var map: some View {
-        Map(position: $position, selection: $model.selectedPinID) {
+        let pins = model.mapPins(reader: dependencies.entryReader, center: area?.coordinate)
+        let leg = RoamMapHomeWalkLeg.make(selectedID: model.selectedPinID, pins: pins, center: area?.coordinate,
+                                          routeOpen: model.officialRoute != nil)
+        return Map(position: $position, selection: $model.selectedPinID) {
             UserAnnotation()
-            ForEach(model.mapPins(reader: dependencies.entryReader, center: area?.coordinate)) { pin in
+            ForEach(pins) { pin in
                 if let monogram = pin.monogram {
                     Marker(pin.title, monogram: Text(verbatim: monogram), coordinate: pin.coordinate)
                         .tint(pin.tint)
@@ -125,6 +128,15 @@ struct RoamMapHomeDependencies {
             if let route = model.officialRoute {
                 MapPolyline(coordinates: RoamMapHomePin.make(officialRoute: route).map(\.coordinate))
                     .stroke(.tint, lineWidth: 5)
+            }
+            // P45: a dotted walking line and a minutes chip between the search centre and the selected pin.
+            if let leg {
+                MapPolyline(coordinates: [leg.from, leg.to])
+                    .stroke(.tint, style: RoamMapHomeWalkLeg.dotted)
+                Annotation("nativeR2.mapHome.walkMinutes \(leg.minutes)", coordinate: leg.middle, anchor: .center) {
+                    RoamMapHomeWalkChip(minutes: leg.minutes)
+                }
+                .annotationTitles(.hidden)
             }
         }
         .mapStyle(model.satellite ? .hybrid(elevation: .realistic) : .standard(elevation: .realistic, pointsOfInterest: .excludingAll))
@@ -157,5 +169,48 @@ struct RoamMapHomeDependencies {
         withAnimation {
             position = .region(MKCoordinateRegion(center: CLLocationCoordinate2D(latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2), span: span))
         }
+    }
+}
+
+/// P45 walking leg: the selected pin, the search centre its distance is measured from, and the walking minutes the
+/// place card shows. Only inside walking range (`RoamMapHomePinRow.walkMinutes`), never while an official route is open.
+struct RoamMapHomeWalkLeg {
+    let from: CLLocationCoordinate2D
+    let to: CLLocationCoordinate2D
+    let minutes: Int
+
+    var middle: CLLocationCoordinate2D {
+        CLLocationCoordinate2D(latitude: (from.latitude + to.latitude) / 2, longitude: (from.longitude + to.longitude) / 2)
+    }
+
+    static let dotted = StrokeStyle(lineWidth: 4, lineCap: .round, dash: [0.1, 8])
+
+    static func make(selectedID: String?, pins: [RoamMapHomePin], center: RoamCoordinate?, routeOpen: Bool) -> RoamMapHomeWalkLeg? {
+        guard !routeOpen, let selectedID, let center else { return nil }
+        guard let pin = pins.first(where: { $0.id == selectedID }) else { return nil }
+        guard let meters = pin.distanceMeters, let minutes = RoamMapHomePinRow.walkMinutes(meters) else { return nil }
+        let origin = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
+        return RoamMapHomeWalkLeg(from: origin, to: pin.coordinate, minutes: minutes)
+    }
+}
+
+/// P45 minutes chip on the map: walk symbol + "8 min walk" on the system material. The place card already speaks
+/// the same minutes, so VoiceOver skips the chip.
+struct RoamMapHomeWalkChip: View {
+    let minutes: Int
+
+    var body: some View {
+        Label {
+            Text("nativeR2.mapHome.walkMinutes \(minutes)")
+        } icon: {
+            Image(systemName: "figure.walk")
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(.regularMaterial, in: Capsule())
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("roam.mapHome.walkChip")
     }
 }
