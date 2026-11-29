@@ -163971,7 +163971,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ledger entry"
+            "value": "Score entry"
           }
         },
         "zh-Hans": {
@@ -164005,7 +164005,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choose a ledger entry"
+            "value": "Choose a score entry"
           }
         },
         "zh-Hans": {
@@ -164107,7 +164107,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent. The server will review it."
+            "value": "Sent. We'll review it."
           }
         },
         "zh-Hans": {
@@ -285969,7 +285969,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Balance ledger"
+            "value": "Balance history"
           }
         },
         "zh-Hans": {
@@ -308741,7 +308741,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appeal a ledger entry"
+            "value": "Appeal this entry"
           }
         },
         "zh-Hans": {
