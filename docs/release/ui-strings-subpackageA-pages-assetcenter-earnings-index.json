@@ -187,7 +187,7 @@
     {
       "key": "wallet.earnings.stages.retry",
       "table": "WalletEarningsOverview",
-      "en": "Try again",
+      "en": "Retry",
       "zh-Hans": "重试",
       "accessibilityIdentifier": "wallet.earnings.stages.retry"
     },

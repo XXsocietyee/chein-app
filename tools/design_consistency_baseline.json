@@ -390,21 +390,6 @@
     "App/TopicBrowserView.swift": {
       "manual paging": 1
     },
-    "Resources/ClubParticipationTrend.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/CreatorIntroExamples.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/FreeExploreBundleLaunch.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/InvoiceLaunchUI.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/NativeBlacklist.xcstrings": {
-      "retry word": 1
-    },
     "Resources/NativeChannelManagement.xcstrings": {
       "retry word": 1
     },
@@ -424,9 +409,6 @@
       "retry word": 1
     },
     "Resources/ProjectNodeTemplateCreation.xcstrings": {
-      "retry word": 1
-    },
-    "Resources/WalletEarningsOverview.xcstrings": {
       "retry word": 1
     }
   }

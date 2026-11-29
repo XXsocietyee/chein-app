@@ -2698,11 +2698,21 @@ Keys, zh copy, identifiers and actions unchanged; English wording only.
 
 `retry word` baseline 24 → 19; `Localizable.xcstrings` clean.
 
+### Batch 3a — 6 single-key catalogs
+
+| Where · level | Before | Now |
+|---|---|---|
+| `ClubParticipationTrend` `club.trend.retry` · C | Try again | Retry |
+| `CreatorIntroExamples` `creatorIntro.retry` · B | Try again | Retry (`test_template_intro_page_ready` OK; its manifest pins the Localizable twin 重试示例, unchanged) |
+| `FreeExploreBundleLaunch` `retry`, `InvoiceLaunchUI` `retry` · C | Try again | Retry |
+| `NativeBlacklist` `blacklist.retry` · C | Try again | Retry |
+| `WalletEarningsOverview` `wallet.earnings.stages.retry` · C | Try again | Retry (+ `docs/release/ui-strings-…-earnings-index.json`) |
+
+`retry word` baseline 19 → 13.
+
 ### Not done (next run)
-- **retry word** batch 3: 13 single-key catalogs (ClubParticipationTrend, CreatorIntroExamples, FreeExploreBundleLaunch,
-  InvoiceLaunchUI, NativeBlacklist, NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory,
-  NativeFriendMetadata, PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation, WalletEarningsOverview) and the 6
-  verbatim pairs (ActivityHostCancelView ×2, BundlePayResultView, CooperationContextualViews, CooperationInviteDetailView,
-  GameplayPresetSection); then baseline `retry word` 0. Split ≤ 10 files per push.
+- **retry word** batch 3b: NativeChannelManagement, NativeChannelProgress, NativeFriendDirectory, NativeFriendMetadata,
+  PlayFullStory, PlayRecovery, ProjectNodeTemplateCreation; batch 3c: the 6 verbatim pairs (ActivityHostCancelView ×2,
+  BundlePayResultView, CooperationContextualViews, CooperationInviteDetailView, GameplayPresetSection); then 0.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
