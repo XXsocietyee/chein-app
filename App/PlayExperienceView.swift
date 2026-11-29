@@ -675,6 +675,7 @@ struct PlayThemeMusicKey: Equatable {
                                     if let title = card.title { Text(verbatim: title).cyText(.cardTitle) }
                                     Text(verbatim: card.text).cyText(.body)
                                 }
+                                    .accessibilityElement(children: .combine)
                                 .accessibilityIdentifier("playx.evidence.\(card.id)")
                             }
                         }

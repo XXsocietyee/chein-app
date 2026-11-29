@@ -1167,6 +1167,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (eba6d6ff8) + merged `ui/combined-r7` (15b76d486; mp-states receipt conflict taken from combined; a11y-dt / mp-nav one-line edits in `RoamNearbyParityExtras` and `RoamMapHomePlaceNote` kept). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 19 (d17064009): roam rows #591, #620, #630, #631 all ✓, no `→ roam` hand-off. B lane head a3a694c23 (B half done).
 - Re-scan (OWNER GOAL P0/P1): no empty-action buttons, no `Color(red:)` / `.font(.system(size:))` / `.tracking`, no TODO/FIXME in roam views; the `testtube` example notes show only for offline samples. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
+## Round 3 continue (113) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (4ce8d53ab) + merged `ui/combined-r7` (80f25aa02; mp-states receipt conflict taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 19 (d17064009, no `→ roam` row). B lane head a3a694c23 (B half done).
+- Coverage re-check: every `.wxml` under `pages/roam` and `subpackageRoam` has a row in this receipt. Gates: a11y lint PASS, ratchet 46/46 new 0, design consistency PASS. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

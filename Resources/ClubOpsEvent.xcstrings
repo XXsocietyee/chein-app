@@ -1121,34 +1121,34 @@
         }
       }
     },
-    "clubOpsEvent.series.seriesID %lld": {
+    "clubOpsEvent.series.seriesID %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Series #%lld"
+            "value": "Series #%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系列 #%lld"
+            "value": "系列 #%@"
           }
         }
       }
     },
-    "clubOpsEvent.series.topicID %lld": {
+    "clubOpsEvent.series.topicID %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Topic #%lld"
+            "value": "Topic #%@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主题 #%lld"
+            "value": "主题 #%@"
           }
         }
       }
