@@ -252991,6 +252991,22 @@
         }
       }
     },
+    "square.xcx.lifecycle.PUBLISHED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Published"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发布"
+          }
+        }
+      }
+    },
     "square.xcx.lifecycle.REMOVED": {
       "localizations": {
         "en": {
@@ -254862,13 +254878,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Refresh server drafts"
+            "value": "Refresh cloud drafts"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "刷新服务器草稿"
+            "value": "刷新云端草稿"
           }
         }
       }
