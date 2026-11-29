@@ -430,6 +430,23 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 广场 · 新建帖文 composer signed out (`SquareCloudComposerView`, sheet from 广场 toolbar and own profile) — code read, no sweep fixture (level B) | MP `pages/square/components/cy/post-compose/index.js:576` publish runs `app.ensureLoginFor('post', …)` → global sign-in | `ContentUnavailableView` 登录后才能发帖 with the invented line 这一页不会替你发出去 and no button: a dead end inside a sheet | lock glyph + 登录后，你的帖文会发布到广场。 (Once you sign in, your post goes to the square.) + `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `square.cloud.signIn`): closes the sheet, then opens the root sign-in sheet (`signInFromSheet`, as `TicketPassSheet`); hidden when root sign-in is unavailable |
 | 广场 toolbar 发帖 for a guest (`SquareBrowserView`, id `social.compose`) — code read (level B) | same `ensureLoginFor('post')`: tapping 发帖 as a guest opens sign-in | button disabled for guests (no way to learn why or sign in) | enabled when root sign-in is available; a guest's tap opens the root sign-in sheet (`compose(signedIn:)`), a member's tap opens the workspace / composer as before |
 
+### Run 11-29 ~05:40 UTC
+
+Rebased onto `origin/mp/r3-states` (69abac174). Open rows at start: none (no coordinator row for mp-states after 00:55; latest sweep still d70797fe2, mp-states sheets unchanged; `k60-states-r3.md` has no `→ states` rows). Scanned for signed-out states with no action: 同城定向 lobby (flag on) already has 登录; the legacy `OrientLobbyTeamsView` signed-out body is QA-only (`nativeR2.cityOrientation` = false), left. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 集章册 · 收到的章 metadata page signed out (`RoamReceivedStampMetadataDestination` in `App/RoamReceivedStampMetadataView.swift`, the album's inline 收到的 tab and the pushed 收到的章 page) — code read, no sweep fixture (level C) | MP global 登录 (cy-empty no-permission · cta 登录), as on the album's 收到的章 section | `CYEmptyState` 请先登录 with no button: a dead end | the album section's `RoamReceivedStampSignedOutState` (now internal, `subtitle` optional): `ContentUnavailableView` + `.borderedProminent` 登录 opening the root sign-in sheet (hidden with no host), id `roam.receivedMetadata.signedOut` |
+
+## Run 11-29 ~05:50 (A lane, sweep d70797fe2)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after 00:55; latest sweep still d70797fe2; `k60-states-r3.md` has no `→ states` rows; B receipt half done, no overlap). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 玩法详情 signed out (`MemberTemplateDetailView`, pushed from 我的节点玩法 / 发布 · 我的项目 / club story) — code read, no sweep fixture (level B) | MP global cy-empty no-permission · 登录 (session expired on a member read) | `ContentUnavailableView` 登录后查看这份玩法 with a warning triangle plus a 重试 row: retry fails again while signed out, no way to sign in | lock glyph, same title, `.borderedProminent` `.controlSize(.large)` 登录 (`mp.common.signIn`, id `memberTemplate.signIn`) via `RootSignIn.signedOutAction` (sign-in sheet over the page, 我的 tab fallback, nil → no button); no retry for this case. The view is `.id`-keyed on the reader scope, so it reloads after sign-in. Failure / not-configured unchanged |
+| 官方活动详情 · 参与 section for a guest (`OfficialEventDetailView`) from the entries that pass no `onLogin` (广场 upcoming `SessionSquareBrowserView`, player gap `PlayerGapViews`) — code read (level B) | MP official-detail guests see 登录后查看我的进度 with the global 登录 | the line showed with no button: a dead end | `onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)`: the `.bordered` 登录 (id `OfficialDetailID.leaf("signIn")` = `official.detail.signIn`) now shows for every entry that can sign in; hosts with `onLogin` keep theirs |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

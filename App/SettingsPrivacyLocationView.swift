@@ -186,11 +186,7 @@ import SwiftUI
         List {
             switch controller.phase {
             case .idle, .loading:
-<<<<<<< HEAD
-                CYSkeleton(variant: .row, label: "mpd.common.loading").accessibilityIdentifier("member.media.loading") // k60 #24, P42
-=======
-                ProgressView("mpd.common.loading").frame(maxWidth: .infinity).accessibilityIdentifier("member.media.loading").listRowBackground(Color.clear) // P10
->>>>>>> origin/ui/combined-r7
+                CYSkeleton(variant: .row, label: "mpd.common.loading").accessibilityIdentifier("member.media.loading").listRowBackground(Color.clear) // k60 #24, P42
             case .signedOut: mediaState("member.media.signedOut", systemImage: "person.crop.circle")
             case .unavailable: mediaState("member.media.unavailable", systemImage: "nosign")
             case .denied: mediaState("member.media.denied", systemImage: "lock")
