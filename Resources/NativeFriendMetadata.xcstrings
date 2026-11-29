@@ -534,13 +534,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load current settings. Refresh to try again."
+            "value": "Couldn't load current settings. Refresh to try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取当前设置，请刷新重试。"
+            "value": "当前设置加载失败，请刷新重试。"
           }
         }
       }

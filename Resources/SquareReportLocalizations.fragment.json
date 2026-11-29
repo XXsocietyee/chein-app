@@ -356,13 +356,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Unable to load reporting information. Try again."
+          "value": "Couldn't load report details. Try again."
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "无法读取举报信息，请重试。"
+          "value": "举报信息加载失败，请重试。"
         }
       }
     }

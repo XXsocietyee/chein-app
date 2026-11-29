@@ -177,7 +177,10 @@ import SwiftUI
     var body: some View {
         Form {
             Section { Text(locale.pick("这里列出你提交过的欢迎语修改和结果。查看不会重新保存；当前欢迎语可能已被之后的修改替换。", "These are the welcome message changes you submitted and their results. Viewing them doesn't save again; the current message may have changed since.")) }
-            if busy { ProgressView(locale.pick("正在读取保存记录…", "Loading your saves…")) }
+            if busy {
+                CYSkeleton(variant: .row, labelText: Text(verbatim: locale.pick("正在读取保存记录…", "Loading your saves…")))
+                    .listRowBackground(Color.clear)
+            }
             if let message { Text(verbatim: message) }
             if active, phase == .active, visit.isCurrent, visit.service?.canRecover(identity: identity) == true, loadedIdentity == identity {
                 ForEach(rows) { ClubWelcomeNoteOriginalRow(value: $0) }
