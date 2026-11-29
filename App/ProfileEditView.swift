@@ -727,7 +727,10 @@ struct ProfileEditView: View {
                         ProfileMediaUploadRows(model: model, dependencies: avatarDependencies, kind: .contactQR)
                     }.disabled(!model.canBeginTextEdit)
                     Section("context.preferences.title") {
-                        LabeledContent("context.preferences.selected", value: selectedPreferences.map { String($0.count) } ?? "—")
+                        LabeledContent("context.preferences.selected") {
+                            Text(verbatim: selectedPreferences.map { String($0.count) } ?? "—")
+                                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: selectedPreferences.map { String($0.count) }))
+                        }
                         // A3-09 (gerenziliao.wxml 路线偏好): the chosen preferences as chips; ids without a loaded name are skipped.
                         let named = (selectedPreferences ?? []).compactMap { preferenceNames[$0] }
                         if !named.isEmpty {
