@@ -872,6 +872,17 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - MP sections / order unchanged, no new strings. #14 stays with the A half (note above).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (76) — merge `ui/combined-r7`; k60-states `→ roam` #14 (middle row)
+
+- Merged `origin/ui/combined-r7` (one conflict, `App/RoamHistoryViews.swift:42`: kept this lane's `CYSkeleton(.row)` history loader and added ds-consistency's `.listRowBackground(Color.clear)` from run 67). Brief unchanged for mp-roam since 00:55; sweep 8b103a0d8 (`mp-roam/sheet-zh-Hans.jpg`): map home + 开始漫游 peek row, stamp album art, City sticker dates (11.28 · 老街 / 留于 2026-11-26), official routes all read correctly; no new finding. B lane (`mp/r3-roam-b`, run 03:10) reports its half done and did not take #14.
+
+| k60 row → native | Gap | Fix | Level |
+|---|---|---|---|
+| #14 附近 Nearby teams (`subpackageRoam/nearby`) → `App/NearbyMapDiscoveryView.swift` `NearbyMapDiscoveryStatusView.status(.loading)` | the places / events map-layer reads showed a centred `ProgressView` with the MP words (P42: lists load as a skeleton); `CYSkeleton` takes only default-table keys | `nearby.map.poisLoading` (正在读取地点与商家… / Loading places and merchants…) and `nearby.map.eventsLoading` (正在读取附近活动与自由探索主题… / Loading nearby activities and free-exploration themes…) copied into `Localizable` with the same zh-Hans + en; each loading layer → `CYSkeleton(variant: .row, label:)`; when both layers load at once only the places skeleton draws (one placeholder over the list, both words still in the table). MP sections, order and the failed / unavailable states unchanged. | B · Crafted |
+
+- All seven k60-states `→ roam` rows are now done (#2, #10, #13, #14 A; #16–#18 B).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0 · check_nearby_team_module OK. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -879,7 +890,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
   P2-7 rest (MP toast copy + error mapping done continue 51; `/api/roam/checkin` from 点亮: the MP posts it when the player taps a *built-in* map POI (`bindpoitap`); native needs MapKit feature
   selection (`MapSelection<MapFeature>`, iOS 18) beside the existing pin selection plus a `.checkin` capability (`productionEnabled` false today) — compiled pass).
 
-- k60-states `→ roam` #14 nearby map layer loader (middle row; A next run unless B takes it).
+- k60-states `→ roam` #14 nearby map layer loader: done (continue 76).
 - my-teams lobby (K50, continue 70): already-joined teams 已加入 / 进入队伍 — done (continue 71); needs a compiled check by the integrator.
 - citystamp end-to-end MP flow (camera only shoots → write step note → mailbox send creates + exchanges): the live write step still has no
   `RoamStampExchangeCoordinator` (never instantiated), so the citystamp camera (`showsCaption: true`) keeps its caption + exchange. Needs an
