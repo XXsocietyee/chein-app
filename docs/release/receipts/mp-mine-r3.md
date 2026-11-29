@@ -982,3 +982,19 @@ Merged `origin/ui/combined-r7` (clean). Coordinator sweep 11-29 02:15 (build d70
 A half: only the two blocked rows remain (`CharacterCardReadbackView` byte pin, `pass-unlock` rest, gated).
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+## Continue 68 (11-29, hourly run): k60-states hand-off rows (P42 loading), A half
+
+Merged `origin/ui/combined-r7` (fast-forward, nothing to merge). Brief: no new mp-mine coordinator row since 02:15 (closed in continue 67). New input: `origin/mp/r3-k60-states:docs/release/receipts/k60-states-r3.md` batch 1 hands 9 rows `→ mine`, all **P42 page loaders** (a spinner where the page should load with its own redacted row shapes). The k60 lane's shared fix F1 makes `CYSkeleton(variant:label:)` draw each variant's redacted geometry, so screens move to `CYSkeleton` and get the right shapes when F1 merges. Split at the start of this run (15:45 rule): **A half = k60 #5, #15, #19, #20, #24; B half = #27 favorites, #28 coupons, #29 wallet ledgers, #30 order lifecycle** (→ `mp/r3-mine-b`).
+
+| k60 row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| #5 我的 stamps section | `subpackageMember/components/cy/profile` (成就 → 收集册) | `App/PassportView.swift` stamps `case .loading` | B | **Fixed.** `ProgressView` → `CYSkeleton(variant: .card, label: "cy.state.loading")`; id `passport.stamps.loading` and the offline / failed rows unchanged. |
+| #15 个人主页 posts | `cy/profile` 帖文 tab | `App/ProfileAuthorPostsSection.swift` first load | B | **Fixed.** `ProgressView("social.loading")` → `CYSkeleton(variant: .feedCard, label: "social.loading")` plus a new id `profile.posts.loading`. The in-place refresh `ProgressView` (`profile.postsRefresh.refreshing`) stays: it is an inline busy state over loaded posts (P10). |
+| #19 票夹 | `subpackageMember/signup` | `App/TicketWalletView.swift` | B | **Fixed.** Page loader → `CYSkeleton(variant: .ticket, label: "ticketWallet.loading")`, id `ticketWallet.loading`. Label is now the shared 加载中… / Loading… key (pinned by `test_w2_04_ticket_wallet`), because `CYSkeleton` reads the default table; `mpfresh.ticketWallet.loading` no longer has an App caller. |
+| #20 票详情 | `subpackageMember/signup` detail | `App/TicketWalletDetailView.swift` | B | **Fixed.** → `CYSkeleton(variant: .detail, label: "ticketWallet.loading")`, id `ticketWallet.detail.loading`. |
+| #24 设置: 隐私与定位 media review, 帖子治理 | `pages/shezhi` subpages | `App/SettingsPrivacyLocationView.swift`, `App/SettingsPostGovernanceView.swift` | C | **Fixed.** Both page loaders → `CYSkeleton(variant: .row, label: "mpd.common.loading")`; ids `member.media.loading` / `settings.postGov.loading` unchanged (the explicit `accessibilityLabel` was dropped: the skeleton's label is the VoiceOver text). **Checked, no change:** `SettingsAboutView.swift:133` is the inline player-code value under the QR card, not a page loader, so its small `ProgressView` stays (P10 inline busy). |
+
+A half: the k60 rows are done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated by `MPCommerceGate.purchasesEnabled = false`). Half done for this run.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.

@@ -373752,7 +373752,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A submit receipt arrived. Refresh the square to check it. The receipt is not a new post id."
+            "value": "Your post was received. Refresh Square to check that it’s there."
           }
         },
         "zh-Hans": {
@@ -373769,7 +373769,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It was not sent"
+            "value": "Your post wasn’t sent"
           }
         },
         "zh-Hans": {
@@ -373803,7 +373803,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to publish"
+            "value": "Sign in to post"
           }
         },
         "zh-Hans": {
@@ -373820,7 +373820,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Once you sign in, your post goes to the square."
+            "value": "Once you sign in, your post goes to Square."
           }
         },
         "zh-Hans": {
@@ -373888,7 +373888,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The offline example does not submit a square post"
+            "value": "Posts can’t be sent to Square while you’re offline."
           }
         },
         "zh-Hans": {
@@ -374211,7 +374211,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The last result is still unchecked, so nothing new is sent."
+            "value": "Your last post isn’t confirmed yet, so this one wasn’t sent."
           }
         },
         "zh-Hans": {
@@ -374228,7 +374228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "It cannot be submitted yet"
+            "value": "This post can’t be sent yet"
           }
         },
         "zh-Hans": {
@@ -374245,7 +374245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is unknown. Check this one. Do not send it again."
+            "value": "We don’t know yet if your post went through. Check the result before sending it again."
           }
         },
         "zh-Hans": {
@@ -374279,7 +374279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The delete did not stick. Try again"
+            "value": "Couldn’t delete. Try again."
           }
         },
         "zh-Hans": {
@@ -374328,9 +374328,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only %lld drafts"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld draft"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld drafts"
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -374347,7 +374359,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activity “%@” is not part of this submit"
+            "value": "The activity “%@” won’t be attached to this post."
           }
         },
         "zh-Hans": {
@@ -374364,7 +374376,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is still unchecked. Request %@"
+            "value": "We haven’t confirmed the result yet. Request %@"
           }
         },
         "zh-Hans": {
@@ -374381,7 +374393,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Still unknown after the check. Request %@"
+            "value": "Still not confirmed. Request %@"
           }
         },
         "zh-Hans": {
