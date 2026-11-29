@@ -208,7 +208,11 @@ import SwiftUI
             StampAlbumContinuationRetry(retry: read).frame(maxWidth: .infinity)
         }
         if presentation.loading {
-            ProgressView(LocalizedStringKey(pager.stamps.isEmpty ? "roam.stamps.loading" : "stampAlbum.loadingNext")).frame(maxWidth: .infinity)
+            if pager.stamps.isEmpty {
+                CYSkeleton(variant: .card, label: "roam.stamps.loading")
+            } else {
+                ProgressView(LocalizedStringKey("stampAlbum.loadingNext")).frame(maxWidth: .infinity)
+            }
         }
         if pager.hasMore && !presentation.loading && pager.loaded {
             Button("roam.experience.loadMore", action: read)
