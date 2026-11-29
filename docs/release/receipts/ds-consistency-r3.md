@@ -2991,3 +2991,28 @@ zh copy unchanged. No test or gate pins these values (grep of `Tests/`, `tools/`
   `registration.hostResv.*`, `playkit.*` Submit Arrangement / Reveal Directly) → sentence case.
 - Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
   switch colour (owner).
+
+## Continue run 80 (2026-11-29, merged combined-r7, already up to date)
+
+No new sweep since **8b103a0d8** (02:51Z). Took the run 79 Not done word scan (Title Case buttons per screen).
+
+### Title Case labels → sentence case (1 file: `Resources/Localizable.xcstrings`, en only)
+Each family's other keys already read sentence case (e.g. 42 of 46 `playkit.kind.*`, `reportAppeal.title.*`,
+`registration.hostResv.title` "Host reservation", `gap.club.director.rowTitle` "Activity director"); the odd ones move
+to the house form.
+
+| Keys | Before → now |
+|---|---|
+| `gap.club.director.*` (11) | Chapter Release, Live Events, Preparation Overview, Role Assignment, Targeted Broadcast, Team Progress, Session Tools, Assign Leader, Notify Session Members, Edit & Resubmit, Roster & Verification → sentence case |
+| `playkit.kind.imageGuess / jigsaw / scratchCard / trueFalse` | Image Guess, Jigsaw Puzzle, Scratch Card, True or False → Image guess, Jigsaw puzzle, Scratch card, True or false |
+| `playkit.jigsaw.submit`, `playkit.scratch.revealDirect` | Submit Arrangement, Reveal Directly → Submit arrangement, Reveal directly |
+| `registration.hostResv.cancel / deadline / request` | Cancel Request, Payment Deadline, Request Host → Cancel request, Payment deadline, Request host |
+| `reportAppeal.backToEdit / checkLater / confirmSubmit / reasonLabel` | Back to Edit, Check Later, Confirm Submit, Appeal Reason → Back to edit, Check later, Confirm and submit, Appeal reason |
+
+zh-Hans unchanged (checked key by key). No fragment, tool, Swift literal or test holds these values (grep).
+Kept: `playkit.media.openSettings` "Open Settings" (app name), `playkit.d20.roll` "Roll D20" (die name).
+
+### Not done (next run)
+- Next word scan: Title Case labels in the remaining player catalogs (`Resources/*.xcstrings` other than Localizable).
+- Simulator look at the next sweep (run 70 list); Retry prominence (run 46, coordinator); manual paging 18 (Swift);
+  switch colour (owner).

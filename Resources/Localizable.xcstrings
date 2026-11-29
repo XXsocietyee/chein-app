@@ -78975,7 +78975,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chapter Release"
+            "value": "Chapter release"
           }
         },
         "zh-Hans": {
@@ -78992,7 +78992,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live Events"
+            "value": "Live events"
           }
         },
         "zh-Hans": {
@@ -79009,7 +79009,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparation Overview"
+            "value": "Preparation overview"
           }
         },
         "zh-Hans": {
@@ -79026,7 +79026,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Edit & Resubmit"
+            "value": "Edit & resubmit"
           }
         },
         "zh-Hans": {
@@ -79043,7 +79043,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Role Assignment"
+            "value": "Role assignment"
           }
         },
         "zh-Hans": {
@@ -79060,7 +79060,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Targeted Broadcast"
+            "value": "Targeted broadcast"
           }
         },
         "zh-Hans": {
@@ -79077,7 +79077,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team Progress"
+            "value": "Team progress"
           }
         },
         "zh-Hans": {
@@ -180273,7 +180273,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit Arrangement"
+            "value": "Submit arrangement"
           }
         },
         "zh-Hans": {
@@ -180594,7 +180594,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Image Guess"
+            "value": "Image guess"
           }
         },
         "zh-Hans": {
@@ -180610,7 +180610,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jigsaw Puzzle"
+            "value": "Jigsaw puzzle"
           }
         },
         "zh-Hans": {
@@ -180830,7 +180830,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scratch Card"
+            "value": "Scratch card"
           }
         },
         "zh-Hans": {
@@ -180965,7 +180965,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "True or False"
+            "value": "True or false"
           }
         },
         "zh-Hans": {
@@ -182765,7 +182765,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reveal Directly"
+            "value": "Reveal directly"
           }
         },
         "zh-Hans": {
@@ -223373,7 +223373,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancel Request"
+            "value": "Cancel request"
           }
         },
         "zh-Hans": {
@@ -223390,7 +223390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment Deadline"
+            "value": "Payment deadline"
           }
         },
         "zh-Hans": {
@@ -223407,7 +223407,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request Host"
+            "value": "Request host"
           }
         },
         "zh-Hans": {
@@ -224566,7 +224566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Back to Edit"
+            "value": "Back to edit"
           }
         },
         "zh-Hans": {
@@ -224583,7 +224583,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check Later"
+            "value": "Check later"
           }
         },
         "zh-Hans": {
@@ -224617,7 +224617,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm Submit"
+            "value": "Confirm and submit"
           }
         },
         "zh-Hans": {
@@ -224668,7 +224668,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appeal Reason"
+            "value": "Appeal reason"
           }
         },
         "zh-Hans": {
@@ -303370,7 +303370,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session Tools"
+            "value": "Session tools"
           }
         },
         "zh-Hans": {
@@ -303387,7 +303387,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roster & Verification"
+            "value": "Roster & verification"
           }
         },
         "zh-Hans": {
@@ -303404,7 +303404,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Assign Leader"
+            "value": "Assign leader"
           }
         },
         "zh-Hans": {
@@ -303421,7 +303421,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Notify Session Members"
+            "value": "Notify session members"
           }
         },
         "zh-Hans": {
