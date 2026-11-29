@@ -26,7 +26,7 @@ import UserNotifications
         // Re-read to handle a permission changed outside this screen.
         guard await center.notificationSettings().authorizationStatus == .notDetermined else { return }
         guard await CYPermissionSystemPrompt.precede(.notification) else { return }
-        _ = try await center.requestAuthorization(options: [.alert, .sound, .badge])
+        _ = try await center.requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings])
     }
     func openSettingsFromUserAction() async throws {
         guard let url = URL(string: UIApplication.openNotificationSettingsURLString),

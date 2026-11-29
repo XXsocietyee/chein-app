@@ -116,7 +116,7 @@ enum IMInviteReminderPrimerOutcome: Equatable {
     }
 
     func request() async -> IMInviteReminderPermission {
-        do { _ = try await center.requestAuthorization(options: [.alert, .sound, .badge]) }
+        do { _ = try await center.requestAuthorization(options: [.alert, .sound, .badge, .providesAppNotificationSettings]) }
         catch { return .unknown }
         return await current()
     }
