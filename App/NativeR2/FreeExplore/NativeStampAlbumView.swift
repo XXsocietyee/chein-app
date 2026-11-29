@@ -13,6 +13,9 @@ import SwiftUI
     @StateObject private var presentation: RoamAlbumReadPresentation
     /// MP `cy-tabs` 我的 / 收到的 (scene-roam-stamp-album): an inline segmented tab, not a push.
     @State private var tab: AlbumTab = .mine
+    /// P49: the column minimum scales with the tile (88 pt + gutter), so at accessibility sizes the grid drops
+    /// to 2 then 1 column instead of overlapping tiles in fixed 96 pt columns.
+    @ScaledMetric(relativeTo: .body) private var cellMinimum: CGFloat = 96
 
     private enum AlbumTab: Hashable { case mine, received }
 
@@ -216,7 +219,7 @@ import SwiftUI
     }
 
     private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 16, alignment: .top)], alignment: .center, spacing: 20) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: cellMinimum), spacing: 16, alignment: .top)], alignment: .center, spacing: 20) {
             ForEach(Array(stamps.enumerated()), id: \.element.id) { index, stamp in
                 NavigationLink {
                     RoamStampDetailView(stamp: stamp, offline: offline, readOnlyScope: album.readOnlyScope,

@@ -197,7 +197,7 @@ enum ProfileParticipantDisplay {
 }
 
 /// Signed out / expired on pages/address: one state with the 登录 action inside it (MP cy-empty no-permission + 登录).
-@MainActor private struct ProfileParticipantsSignInState: View {
+@MainActor struct ProfileParticipantsSignInState: View {
     let identifier: String
     @Environment(\.rootSignIn) private var rootSignIn
     var body: some View {

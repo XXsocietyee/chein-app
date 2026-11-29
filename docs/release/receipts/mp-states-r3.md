@@ -328,6 +328,18 @@ Skipped `CouponManagementView` signed out (merchant-facing publish list, out of 
 
 **Half done (run 11-28 ~23:10):** the one new row is closed. Run stopped per the collision-fix rule.
 
+## Run 11-28 ~23:40 (A lane, sweep 6778563ac)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none (P1-9 is K50-R1). No coordinator row for mp-states after 17:30. Looked at
+`docs/sweeps/latest/mp-states/sheet-en.jpg` (build 6778563ac): every tile renders real content with one action; nothing new. Only
+`cursor-k50-p01..03` exist (no new `lane-layout` row here); no `cursor-k60-a*` receipt yet. Next page without a row (scan of signed-out states without 登录):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 常用参与人 · 参与人详情 signed out + loading (`ParticipantManagementDetailView`, pushed from 我的 · 常用参与人) — code read, no sweep fixture (level C) | `pages/addressinfo/addressinfo.wxml:3,12` cy-access-gate kind="login" (登录 first); cy-skeleton loading-label 正在读取参与人信息 | `CYEmptyState` 请先登录 · auth.expired with no button (a dead end on a pushed page); loader read the generic 正在加载资料 | the list page's `ProfileParticipantsSignInState` (now internal, reused): `ContentUnavailableView` with `.borderedProminent` 登录 opening the root sign-in sheet over the page (hidden when no host), id `participant.detail.signIn.action`; loader `participant.form.loadingFirst` 正在读取参与人信息 / Loading participant details… (the same key the form uses). Other states unchanged |
+
+**Half done (run 11-28 ~23:40):** the one new row is closed; gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Run stopped per the collision-fix rule.
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |

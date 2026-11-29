@@ -141,6 +141,9 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   avatar fallback a sized `Image(systemName: "person.crop.circle.fill")` (`.resizable()` on it or the 2 lines after) in
                   player App/: a missing face is the MP default `/images/d_profile.png` everywhere
                   (`MPAsset.AvatarDefault.dProfile`, as `MPAvatar` / `CYAvatarView` / square), never a grey glyph
+  badge art       a procedural `ClubBadgeArt(` outside App/ClubKit/ in player App/: a member's badge / medal is drawn
+                  by its own server art through `ObjectBadgeTileArtwork` (MP `image` / `medalImg`, MP default art,
+                  `cyLockedArt`), the same tile on the badge wall, Me records, passport and profile medal rows
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -284,6 +287,14 @@ AVATAR_FALLBACK = 'avatar fallback'
 # the roam NPC drew a grey `person.crop.circle.fill` disc in the same slot. A small Label icon (unsized glyph) is a
 # list symbol, not a face, and is not flagged.
 AVATAR_GLYPH = re.compile(r'Image\(systemName:\s*"person\.crop\.circle\.fill"\)')
+BADGE_ART = 'badge art'
+# One collection object (ADA audit §3 "Badge identity": star medal on the wall vs orange hexagon on the profile;
+# ds-consistency run 58): the wall, Me records and passport draw a badge / medal with `ObjectBadgeTileArtwork`
+# (server art, MP default, `cyLockedArt`), while the profile "My earned medals" rows drew a procedural
+# `ClubBadgeArt` hexagon and the profile badge list a tinted SF Symbol for the same `ProfileMedal`. The procedural
+# club art stays inside App/ClubKit (club-defined badges without server art).
+BADGE_ART_CALL = re.compile(r'(?<![\w.])ClubBadgeArt\(')
+BADGE_ART_HOME = 'App/ClubKit/'
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -433,7 +444,8 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK)
+         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK,
+         BADGE_ART)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -855,6 +867,10 @@ def scan_file(rel, text):
     for index, (number, code) in enumerate(lines):
         if AVATAR_GLYPH.search(code) and any('.resizable()' in near for _, near in lines[index:index + 3]):
             hits.append((number, AVATAR_FALLBACK, code.strip()))
+    if not rel.startswith(BADGE_ART_HOME):
+        for number, code in lines:
+            if BADGE_ART_CALL.search(code):
+                hits.append((number, BADGE_ART, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):

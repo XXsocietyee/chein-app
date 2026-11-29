@@ -254,7 +254,9 @@ import QuestifyCore
                     Text("orientScore.settled \(total)").font(.body.weight(.medium))
                     Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
                 case .unknown?:
+                    // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
                     Text(verbatim: OrientScorePage.unknownDisplay).font(.body.weight(.medium))
+                        .accessibilityLabel(Text("growth.unknownValue"))
                 case .absent?:
                     EmptyView()
                 case nil:
