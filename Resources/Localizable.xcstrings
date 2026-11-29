@@ -32688,6 +32688,23 @@
         }
       }
     },
+    "club.refund.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund not completed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款没有完成"
+          }
+        }
+      }
+    },
     "club.refund.title": {
       "localizations": {
         "en": {
@@ -32700,6 +32717,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "清退退款"
+          }
+        }
+      }
+    },
+    "club.refund.unknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund result pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款结果待确认"
           }
         }
       }
@@ -88385,7 +88419,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some layers failed; current cursor and loaded items are retained."
+            "value": "Some map layers didn't load. What's already on the map stays."
           }
         },
         "zh-Hans": {
@@ -237996,13 +238030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This footprint can't be opened right now"
+            "value": "This footprint can't be opened"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条足迹暂时打不开"
+            "value": "这条足迹无法打开"
           }
         }
       }
@@ -260257,13 +260291,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Correct text answer"
+            "value": "Correct answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正确文字答案"
+            "value": "正确答案"
           }
         }
       }
@@ -320815,6 +320849,23 @@
         }
       }
     },
+    "clubR8b.badges.createUnknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Creation result not confirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建结果未确认"
+          }
+        }
+      }
+    },
     "club.enroll.refreshing": {
       "extractionState": "manual",
       "localizations": {
@@ -368596,7 +368647,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Max characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
@@ -368885,7 +368936,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tries limit (1–10)"
+            "value": "Attempt limit (1–10)"
           }
         },
         "zh-Hans": {
@@ -369378,7 +369429,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Most characters"
+            "value": "Character limit"
           }
         },
         "zh-Hans": {
@@ -369780,6 +369831,542 @@
         }
       }
     },
+    "mpr3.baoming.participants.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Participant details aren't up to date"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "参与人信息暂未更新"
+          }
+        }
+      }
+    },
+    "coopflow.submit.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认提交"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send invitation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送邀约"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送中…"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sentTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协作邀请已发送"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sentLead %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to “%@”. Once they accept, they can lead groups."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发给「%@」，对方接受后即可带团。"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sentTake %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent to “%@”. Once they accept, they can take it on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发给「%@」，对方接受后即可承接。"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sentLeadGeneric": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once they accept, they can lead groups."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方接受后即可带团。"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.sentTakeGeneric": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Once they accept, they can take it on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方接受后即可承接。"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.awaitingPill": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for them to confirm"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待对方确认"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation wasn't sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请没发出去"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.failedRetry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The invitation couldn't be delivered. You can try again right away."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协作邀请未能送达，可以直接重试。"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.unknownTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation result pending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请结果待确认"
+          }
+        }
+      }
+    },
+    "im.list.refreshKeptFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't refresh. Showing your earlier messages."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没刷新成功，显示的是之前的消息"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.timer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 more seconds at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时多给 30 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.typingTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 more seconds to type at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时打字多给 15 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shakeTime": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 more seconds for the ball at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时弹球多给 5 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.moreTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 more tries at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时多 2 次机会"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.unlimitedTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited tries at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时次数不限"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.quiet %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少坚持 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shout %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shout %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Shout %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少喊 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.countdown %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wait %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Wait %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少等 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.compassHold %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold steady %lld fewer second at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Hold steady %lld fewer seconds at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时对准后少稳 %lld 秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.shakeGoal %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fewer hit at low HP"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld fewer hits at low HP"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时少撞 %lld 次"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.reaction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "150 ms more reaction time at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时反应达标线放宽 150 毫秒"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.compassTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15° more direction tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时方向误差多放 15°"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.stopwatchTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double the stopwatch tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时停表误差放宽一倍"
+          }
+        }
+      }
+    },
+    "templateAuthor.relaxPick.estimateTolerance": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double the guess tolerance at low HP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "血量低时猜数字误差放宽一倍"
+          }
+        }
+      }
+    },
     "playerJourney.parity.countdown.activity %lld": {
       "localizations": {
         "en": {
@@ -369892,6 +370479,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回"
+          }
+        }
+      }
+    },
+    "im.card.navigate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get directions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导航过去"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.text": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What year was this bridge built?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：这座桥建于哪一年？"
+          }
+        }
+      }
+    },
+    "templateAuthor.prompt.questionName.choice": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. What does the pattern on the stone tablet stand for?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：石碑上的图案象征什么？"
           }
         }
       }

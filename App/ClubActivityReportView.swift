@@ -161,7 +161,7 @@ import SwiftUI
                     } actions: {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }
+                    }.controlSize(.large)
                 }
             }
             if !flow.loading && flow.failure == nil && flow.choices.isEmpty {
@@ -171,7 +171,7 @@ import SwiftUI
                     } actions: {
                         Button("club.activityReport.retry") { Task { await flow.load() } }
                             .buttonStyle(.borderedProminent)
-                    }
+                    }.controlSize(.large)
                 }
             }
             if !flow.choices.isEmpty {

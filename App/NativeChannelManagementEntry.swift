@@ -44,7 +44,7 @@ import SwiftUI
                     Button { reopen() } label: { Text("refresh", tableName: "NativeChannelManagement") }
                         .disabled(scenePhase != .active)
                         .accessibilityIdentifier("ncm.launch.retry")
-                }
+                }.controlSize(.large)
             }
             else { ProgressView() }
         }

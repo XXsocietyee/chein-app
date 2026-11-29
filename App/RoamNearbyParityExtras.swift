@@ -294,7 +294,7 @@ struct RoamPlaceExtrasSection: View {
                             Button { onRetryReviews() } label: { Text(verbatim: c.t("重试", "Retry")) }
                                 .buttonStyle(.bordered)
                         }
-                    }
+                    }.controlSize(.large)
                     .accessibilityIdentifier("roam.place.reviewsFailed")
                 } else if extras.reviewsLoaded {
                     Text(verbatim: c.t("还没有评价。完成挑战后来写第一条。", "No reviews yet. Finish the challenge and write the first one."))

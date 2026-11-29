@@ -160,7 +160,7 @@ public struct ActivityPublishGapOrganizerAndPOISection: View {
                     } actions: {
                         Button(LocalizedStringKey(AccountPublishRemainingCopy.retryLoad), action: onRetryOrganizer)
                             .buttonStyle(.bordered)
-                    }
+                    }.controlSize(.large)
                 } else if let organizerName, !organizerName.isEmpty {
                     LabeledContent(AccountPublishRemainingCopy.organizerInfoTitle, value: organizerName)
                 }

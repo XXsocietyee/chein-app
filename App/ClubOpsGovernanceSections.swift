@@ -375,7 +375,7 @@ struct ClubOpsGovernanceDeniedNote: View {
                 Button { dismiss() } label: { ClubOpsGovernanceCopy.text("clubOpsGov.back") }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("clubOpsGov.denied.back")
-            }
+            }.controlSize(.large)
             .accessibilityIdentifier("clubOpsGov.denied." + operation.rawValue)
         }
     }

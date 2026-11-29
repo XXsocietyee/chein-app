@@ -30,6 +30,8 @@ enum MessagingCardTap {
     static func isSignup(_ message: MessagingMessage) -> Bool {
         message.card?.kind == .signup
     }
+    /// True when a transcript tap on this card opens Maps (the MP 导航过去 foot).
+    static func opensMaps(_ message: MessagingMessage) -> Bool { mapItem(message) != nil }
     static func mapItem(_ message: MessagingMessage) -> MKMapItem? {
         guard let card = message.card, card.kind == .location,
               let latitude = card.latitude, let longitude = card.longitude else { return nil }

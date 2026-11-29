@@ -498,6 +498,7 @@ private struct ParticipationCoverPlaceholder: View {
     @State private var generation = UUID()
     /// Participation id for the existing merchantapply editor. Nil until 去修改 is tapped with an id.
     @State private var merchantApplyID: Int?
+    @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         List {
             if loading { ProgressView("playerJourney.parity.detailLoading") }
@@ -586,6 +587,11 @@ private struct ParticipationCoverPlaceholder: View {
                 if !detail.sourceCanCancel() {
                     Section { lifecycleLink(detail) }
                 }
+                // a11y-dt r3: at accessibility sizes up to four full-width buttons pinned to the bottom covered a third of
+                // the screen. Only 开始游戏 stays pinned; 取消参与 / 去修改 / 联系客服 close the page in MP footer order.
+                if typeSize.isAccessibilitySize {
+                    Section { footerSecondaryActions(detail) }
+                }
             }
         }.cyGroupedSurface().cyPageTitle("playerJourney.detail")
         // Source mycanyuinfo: 开始游戏 is the one filled action, pinned to the bottom of the page.
@@ -603,26 +609,8 @@ private struct ParticipationCoverPlaceholder: View {
                         }
                     }
                     .buttonStyle(.cyPrimary).controlSize(.large).frame(maxWidth: .infinity)
-                    // MP footer order: 开始游戏 → 取消参与 (canCancel) → 去修改 → 联系客服 (showContactService).
-                    if detail.sourceCanCancel() {
-                        lifecycleLink(detail).buttonStyle(.cySecondary(fullWidth: true))
-                    }
-                    if detail.needsModification {
-                        if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
-                            Button("participation.editMerchantApply") {
-                                guard id > 0 else { return }
-                                merchantApplyID = id
-                            }
-                            .buttonStyle(.cySecondary(fullWidth: true))
-                            .accessibilityIdentifier("playerJourney.modify")
-                        }
-                    }
-                    if detail.showsContactService() {
-                        NavigationLink { ParticipationSupportView() } label: {
-                            Label("participationSupport.title", systemImage: "message")
-                        }
-                        .buttonStyle(.cySecondary(fullWidth: true))
-                        .accessibilityIdentifier("playerJourney.support")
+                    if !typeSize.isAccessibilitySize {
+                        footerSecondaryActions(detail)
                     }
                 }
                 .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.sm)
@@ -649,6 +637,29 @@ private struct ParticipationCoverPlaceholder: View {
         }
         .refreshable { await load() }
         .onDisappear { generation = UUID() }
+    }
+    /// MP footer order after 开始游戏: 取消参与 (canCancel) → 去修改 → 联系客服 (showContactService).
+    @ViewBuilder private func footerSecondaryActions(_ detail: ParticipationDetail) -> some View {
+        if detail.sourceCanCancel() {
+            lifecycleLink(detail).buttonStyle(.cySecondary(fullWidth: true))
+        }
+        if detail.needsModification {
+            if PlayerLaunch.merchantCenterEnabled { // Lane G: merchant apply editor hidden in Release
+                Button("participation.editMerchantApply") {
+                    guard id > 0 else { return }
+                    merchantApplyID = id
+                }
+                .buttonStyle(.cySecondary(fullWidth: true))
+                .accessibilityIdentifier("playerJourney.modify")
+            }
+        }
+        if detail.showsContactService() {
+            NavigationLink { ParticipationSupportView() } label: {
+                Label("participationSupport.title", systemImage: "message")
+            }
+            .buttonStyle(.cySecondary(fullWidth: true))
+            .accessibilityIdentifier("playerJourney.support")
+        }
     }
     /// 取消参与 (bottom bar) or 订单进度 (row); both open the reviewed order lifecycle page.
     private func lifecycleLink(_ detail: ParticipationDetail) -> some View {
@@ -732,7 +743,7 @@ private struct PlayerJourneyCount: View {
 private struct PlayerJourneyLogin: View {
     var key: LocalizedStringKey = "playerJourney.login"
     let signIn: () -> Void
-    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) } }
+    var body: some View { ContentUnavailableView { Label(key, systemImage: "lock") } actions: { Button("auth.signIn", action: signIn) }.controlSize(.large) }
 }
 private struct PlayerJourneyIssue: View {
     let key: String

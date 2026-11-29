@@ -108,7 +108,7 @@ struct TeamPageStateView: View {
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("teamPage.state.action")
             }
-        }
+        }.controlSize(.large)
     }
     private var handler: (() -> Void)? {
         switch state.action {

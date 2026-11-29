@@ -85,7 +85,7 @@ import SwiftUI
                 } actions: {
                     Button(copy.text("p31.channel.refresh")) { Task { await open() } }
                         .buttonStyle(.bordered)
-                }
+                }.controlSize(.large)
             }
         }
         .task { await open() }

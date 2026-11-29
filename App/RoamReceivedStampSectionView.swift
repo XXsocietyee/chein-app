@@ -23,7 +23,7 @@ import SwiftUI
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("roam.receivedStamp.signIn")
             }
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("roam.receivedStamp.signInRequired")
     }
 }

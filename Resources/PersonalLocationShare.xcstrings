@@ -1062,7 +1062,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The selection policy is available, but the dedicated capture purpose or endpoints are not approved. Sharing cannot start."
+            "value": "Sharing options are ready, but location sharing isn't turned on for this app yet. Sharing can't start."
           }
         },
         "zh-Hans": {
@@ -1078,7 +1078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Approved location-sharing reads are not configured for this session."
+            "value": "Location sharing can't be checked for this sign-in yet."
           }
         },
         "zh-Hans": {
@@ -1142,7 +1142,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request journal cannot be read safely. New sharing is blocked until the journal is repaired."
+            "value": "Your earlier sharing requests can't be read safely on this device. New sharing is paused until they can be checked."
           }
         },
         "zh-Hans": {
@@ -1366,7 +1366,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The read endpoint is not approved. No network read was sent."
+            "value": "Location sharing isn't available yet, so nothing was checked."
           }
         },
         "zh-Hans": {
@@ -1382,7 +1382,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The write endpoint is not approved. No location-sharing write was sent."
+            "value": "Location sharing isn't available yet, so your location wasn't shared."
           }
         },
         "zh-Hans": {
@@ -1414,7 +1414,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dedicated capture is not enabled. Test or simulated locations cannot be sent to the live service."
+            "value": "Location sharing isn't turned on yet. Test or simulated locations are never shared."
           }
         },
         "zh-Hans": {
@@ -1462,7 +1462,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The dedicated purpose description for personal sharing is not approved or does not match the installed app. Capture is blocked."
+            "value": "This version of the app isn't approved to share your location. Sharing is paused."
           }
         },
         "zh-Hans": {
@@ -1628,7 +1628,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original requests could not be verified. This does not mean none are pending. New sharing is blocked; current server lists cannot replace original-request recovery. Retry reading the journal."
+            "value": "Your earlier sharing requests couldn't be checked, so some may still be pending. New sharing is paused until they're checked. Try again."
           }
         }
       }
@@ -1964,7 +1964,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original-request journal has been read again. Collection won't resume automatically and creation won't be replayed."
+            "value": "Your earlier sharing requests were checked again. Sharing won't restart on its own, and no request is sent again."
           }
         }
       }
@@ -1996,7 +1996,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A valid signed-in session, independent endpoint approval, and an approved policy are required. No location permission is requested or location sent by default. Each disclosure must still be confirmed before sharing."
+            "value": "You need to be signed in, and location sharing must be available in your area. Nothing is shared and no location permission is asked for until you confirm each item."
           }
         }
       }

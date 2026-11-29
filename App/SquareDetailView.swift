@@ -958,7 +958,7 @@ struct SquareDetailIssueView: View {
                     Button("square.detail.back", action: back).buttonStyle(.bordered)
                         .accessibilityIdentifier("square.detail.back")
                 }
-            }
+            }.controlSize(.large)
         }
     }
 }

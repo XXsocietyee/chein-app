@@ -16,9 +16,12 @@ struct CoopFlowRequestPreview: View {
     private let cancelsAcceptedCooperation: Bool
     private enum Outcome: Equatable { case idle, sending, sent, failed(String?), unknown }
     @State private var outcome: Outcome = .idle
+    /// MP coop/invite js:938 「已发给「name」」: the recipient the invite review was opened for.
+    private let recipientName: String?
     init(operation: CoopFlowMutation, invitationContext: CoopFlowInvitationContext? = nil,
          currentSession: CoopFlowSession? = nil, cancelsAcceptedCooperation: Bool = false) {
         self.operation = operation
+        recipientName = invitationContext?.recipientName
         self.cancelsAcceptedCooperation = cancelsAcceptedCooperation
         review = try? CoopFlowRequestReviewContext(operation: operation, invitationContext: invitationContext,
                                                   currentSession: currentSession)
@@ -28,25 +31,39 @@ struct CoopFlowRequestPreview: View {
         Section {
             switch outcome {
             case .sent:
-                Label("coopflow.submit.sent", systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
-                    .accessibilityIdentifier("coopflow.submit.sent")
+                if let invitation = sentInvitation {
+                    CoopInviteSendResultTitle(kind: .sent, detail: sentDetail(invitation))
+                        .accessibilityIdentifier("coopflow.submit.sent")
+                } else {
+                    Label("coopflow.submit.sent", systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
+                        .accessibilityIdentifier("coopflow.submit.sent")
+                }
                 Button("coopflow.submit.done") {
                     // flows-g2 108: a sent invite ends on 协作列表 · 我发出的 when the list pushed the invite page.
                     if case .invite = operation, let reportInviteSent { reportInviteSent() } else { dismiss() }
                 }
             case .unknown:
-                Label("coopflow.submit.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText)
-                    .accessibilityIdentifier("coopflow.submit.unknown")
+                if sentInvitation != nil {
+                    CoopInviteSendResultTitle(kind: .unknown, detail: Text("coopflow.submit.unknown"))
+                        .accessibilityIdentifier("coopflow.submit.unknown")
+                } else {
+                    Label("coopflow.submit.unknown", systemImage: "questionmark.circle").foregroundStyle(CYColor.warningText)
+                        .accessibilityIdentifier("coopflow.submit.unknown")
+                }
             default:
                 if review != nil, write?.coordinator(for: operation, cancelsAcceptedCooperation: cancelsAcceptedCooperation) != nil {
                     Button { Task { await submit() } } label: {
-                        HStack { Text("coopflow.submit"); if outcome == .sending { Spacer(); ProgressView() } }
+                        HStack { submitLabel; if outcome == .sending { Spacer(); ProgressView() } }
                     }
                     .disabled(outcome == .sending)
                     .accessibilityIdentifier("coopflow.submit")
                     if case .failed(let message) = outcome {
-                        Group { if let message { Text(verbatim: message) } else { Text("coopflow.submit.failed") } }
-                            .cyText(.meta).foregroundStyle(CYColor.dangerText)
+                        if sentInvitation != nil {
+                            CoopInviteSendResultTitle(kind: .failed, detail: failedDetail(message))
+                        } else {
+                            Group { if let message { Text(verbatim: message) } else { Text("coopflow.submit.failed") } }
+                                .cyText(.meta).foregroundStyle(CYColor.dangerText)
+                        }
                     }
                     // MC7-31-9 (MP coop/invite wxml:157 `goEditTopic`): a rejected send offers the topic editor
                     // (`pages/publish/fabu/index?id=&scope=`), so the owner can fix price/content and send again.
@@ -63,6 +80,34 @@ struct CoopFlowRequestPreview: View {
                 }
             }
         }
+    }
+    /// MP coop/invite wxml:158 「发送邀约」/「发送中…」 for invites; other reviewed actions read 确认提交.
+    @ViewBuilder private var submitLabel: some View {
+        if sentInvitation != nil {
+            let key: LocalizedStringKey = outcome == .sending ? "mpr3.coop.invite.sending" : "mpr3.coop.invite.send"
+            Text(key)
+        } else {
+            Text("coopflow.submit.confirm")
+        }
+    }
+    private var sentInvitation: CoopFlowInvitation? {
+        if case .invite(let draft) = operation { return draft }
+        return nil
+    }
+    /// MP js:936-939: 已发给「name」，对方接受后即可带团 (club) / 承接 (merchant).
+    private func sentDetail(_ invitation: CoopFlowInvitation) -> Text {
+        let club = invitation.kind == .club
+        guard let name = recipientName, !name.isEmpty else {
+            let generic: LocalizedStringKey = club ? "mpr3.coop.invite.sentLeadGeneric" : "mpr3.coop.invite.sentTakeGeneric"
+            return Text(generic)
+        }
+        let named: LocalizedStringKey = club ? "mpr3.coop.invite.sentLead \(name)" : "mpr3.coop.invite.sentTake \(name)"
+        return Text(named)
+    }
+    /// MP js:956-958: the server reason, or 协作邀请未能送达，可以直接重试。
+    private func failedDetail(_ message: String?) -> Text {
+        if let message, !message.isEmpty { return Text(verbatim: message) }
+        return Text("mpr3.coop.invite.failedRetry")
     }
     private func submit() async {
         guard outcome != .sending, let coordinator = write?.coordinator(for: operation, cancelsAcceptedCooperation: cancelsAcceptedCooperation) else { return }
@@ -799,5 +844,44 @@ struct CoopFlowSupplyManagementView: View {
             CoopFlowSafetyNotice()
         }.navigationTitle("coopflow.supply").navigationBarTitleDisplayMode(.inline)
         .cyDomainScreen(.merchant)
+    }
+}
+
+/// MP coop/invite resultSheet (js:930-958): one title per outcome over the MP sub line.
+/// Native keeps it inline in the review's submit section (no auto-dismissing panel), C · Utility.
+struct CoopInviteSendResultTitle: View {
+    enum Kind { case sent, failed, unknown }
+    let kind: Kind
+    let detail: Text
+    private var titleKey: LocalizedStringKey {
+        switch kind {
+        case .sent: return "mpr3.coop.invite.sentTitle"
+        case .failed: return "mpr3.coop.invite.failedTitle"
+        case .unknown: return "mpr3.coop.invite.unknownTitle"
+        }
+    }
+    private var symbol: String {
+        switch kind {
+        case .sent: return "checkmark.circle.fill"
+        case .failed: return "exclamationmark.circle.fill"
+        case .unknown: return "questionmark.circle"
+        }
+    }
+    private var tint: Color {
+        switch kind {
+        case .sent: return CYColor.successText
+        case .failed: return CYColor.dangerText
+        case .unknown: return CYColor.warningText
+        }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Label(titleKey, systemImage: symbol).font(.headline).foregroundStyle(tint)
+            detail.cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            if kind == .sent {
+                Text("mpr3.coop.invite.awaitingPill").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 }

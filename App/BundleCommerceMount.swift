@@ -272,7 +272,7 @@ enum BundleCommerceFailure {
                             .buttonStyle(.borderedProminent)
                             .ifLet(primaryIdentifier) { $0.accessibilityIdentifier($1) }
                     }
-                }
+                }.controlSize(.large)
                 .accessibilityIdentifier(identifier)
             }
         }

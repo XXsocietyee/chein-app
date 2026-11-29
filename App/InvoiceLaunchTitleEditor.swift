@@ -45,16 +45,6 @@ import SwiftUI
     var body: some View {
         Form {
             InvoiceLaunchStateSection(model: model, sessionTitle: "u9cde.invoice.login.titles", onSignIn: onSignIn, loadFailedKey: "titlesLoadFailed")
-            if saveLocked, !model.unresolved {
-                // R7-MEM-14-1: shown only when the shared state section is not already stating it.
-                // Source 保存结果未确认 · 确认前请勿重复保存. The request number is never shown (FIN-15-2).
-                Section {
-                    invoiceText("write.save.unknown").font(.body)
-                    invoiceText("write.save.unknown.sub")
-                        .font(.footnote).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("invoice.title.pendingRequest")
-                }
-            }
             Section {
                 Picker(selection: $type) {
                     invoiceText("COMPANY").tag("COMPANY")
@@ -76,6 +66,16 @@ import SwiftUI
                 Toggle(isOn: $isDefault) { invoiceText("setDefault") }
             }
             .disabled(!model.allows(.saveTitle) || saveLocked)
+            if saveLocked, !model.unresolved {
+                // MP address-save-state sits after the form (K50 invoice-title-edit). R7-MEM-14-1: shown only when the shared state section is not already stating it.
+                // Source 保存结果未确认 · 确认前请勿重复保存. The request number is never shown (FIN-15-2).
+                Section {
+                    invoiceText("write.save.unknown").font(.body)
+                    invoiceText("write.save.unknown.sub")
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("invoice.title.pendingRequest")
+                }
+            }
             if invalid { Label { invoiceText("notSaved") } icon: { Image(systemName: "exclamationmark.circle") }.foregroundStyle(CYColor.dangerText) }
             // A server refusal keeps the form and says why: 发票抬头未保存 · reason (FIN-15-3).
             if let notice = model.writeNotice, notice.action == .saveTitle, notice.kind != .unknown {

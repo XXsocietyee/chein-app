@@ -26,6 +26,23 @@ Branch `mp/r3-journey-b` from `origin/mp/r3-journey`. Works the open rows of `do
 - "游玩工具 本局用时 / 当前得分 values …" — built by the A lane 11-28 (`ef1eaae4a`); its leftovers are the B row above.
 - "同行者榜: the orient-scoring board …" — built by the A lane 11-28 (`35bafd57b`). B pushed a duplicate (`b43576325`) before re-fetching; it was dropped in the next merge (A side kept, as the coordinator did at 15:35). B now re-fetches `origin/mp/r3-journey` before each row.
 
+
+## K50 page parity (coordinator re-plan 11-29 00:40 UTC), B half
+
+The 14 MP pages in this area (`docs/mp-pages/` on `ui/combined-r7`) in path order: play/circle · play/index · play/merchant · play/poi-challenge · playkit/index · Journey landing · Journey promo | **Journey report · Journey seats · Journey settle · Tools anniversary · Tools exploration-export · Tools exploration-goals · Tools monthly-recap** (B half, worked bottom-up). The A receipt had no `K50 …` row yet, so nothing was skipped. Each spec was read section by section against the native view and the MP wxml.
+
+| K50 row | Native view | Spec check | Result |
+|---|---|---|---|
+| K50 `subpackageTools/monthly-recap`: gap → fixed | `App/RoamPassportToolsViews.swift` `RoamMonthlyRecapView`, `RoamRecapWeekChart` | month nav · error + 重试 · 正在读取当月记录… · counts hidden when all 0 (R11 F-5) · kind chips · 每周 bars (highest labelled, tap shows others, no legend) · rows · 这一类本月没有记录 · 读取下一页 ✓ | **gap**: MP `.mr-bar` has rounded top corners only (`8rpx 8rpx 0 0`); native `BarMark`s were square. **fixed**: `.clipShape(UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4))` on the bar mark. Level B. |
+| K50 `subpackageTools/exploration-goals`: done | `App/RoamPassportPrivateToolsViews.swift` `RoamExplorationGoalsView` | 选中的目标 (收起 / 取消此目标) · 新目标 form (时间段, 开始 / 结束（不含）, 创建目标 / 先不定) · create failure stays in the form with no 重试 (issue hidden while `creating` for invalid draft / rejection) · 以原操作重试 for pending · 我的目标 N · empty state (`ContentUnavailableView`, V3-28) · 读取更多 ✓ | no gap. Level C. |
+| K50 `subpackageTools/exploration-export`: done | `App/RoamExplorationExportView.swift` | error + 重试 · 开始 / 结束（不含）· 准备导出 · progress + 正在读取下一块… · 0 records → 这个范围内没有记录 with no file card (`phase == .complete && expected == 0`) · file card 分享 / 保存到手机 · 重新选择范围 ✓ | no gap. Level C. |
+| K50 `subpackageTools/anniversary`: done | `App/RoamPassportToolsViews.swift` `RoamAnniversaryView` | 那年今日 · 换一天 · error + 重试 · loading (labelled loader, mp-states rule) · memory cards + 查看当前路线 · 这一天还没有回忆 · 读取更多 ✓ | no gap. Level B. |
+| K50 `subpackageJourney/pages/settle`: done | `App/JourneyReportViews.swift` `JourneySettleView` | 1 总览 (trophy + glow, 已通关, topic, 本关名次, 分数 / 节点 / 辅助完成 / 开局 only when present) · R4 完局优惠卡 only with a server offer · 2 排行榜 (全体 / 队内) · 3 评价 (stars → tags → inline error) · 谢谢 centred pop + 去分享 · share card · footer 看排行榜 / 完成 ✓ (A rows 16, 38, 113, 122, 127, 137, 140, 150) | no gap. Level A (celebration). |
+| K50 `subpackageJourney/pages/seats`: done | `App/JourneyLandingViews.swift` `JourneySeatsView` | 1 主题头 (cover → name) + 以谁身份游玩 · 编辑 → profile · 2 一起玩的人 N/M + 邀请 + seats, hidden for a one-person ticket · 3 怎么玩 only with ≥ 2 seats; one server choice = full-width card with no radio (`multi: selectable && tiles.count > 1`) · 去起点 · invited list 撤回 ✓ (A rows 15, 124) | no gap. Level B. |
+| K50 `subpackageJourney/pages/report`: done | `App/JourneyReportViews.swift` `JourneyReportView` | 本局战报 / 主题记录 title · loading + state CTA · eyebrow · 完成节点 / 用时 / 解谜分 · 名次 / 提示扣减 / 主题背包 / 本局回忆 / 同行席位 → seats · 节点 list with photo preview · 结算 → settle · 分享 · 刷新结果 · rank sheet · memory timeline (这一局还没有回忆) ✓ (A row 14) | no gap. Level B. |
+
+**B half of the K50 list done** (11-29 ~01:xx UTC run, after merging `origin/mp/r3-journey` `600fb37cb`). The A half (circle, play index, play merchant, poi-challenge, playkit index, landing, promo) is left to the A lane.
+
 ## Gates
 
 - 11-28 (联系主办 row): `generate_project` ok · `check_scaffold` PASS · `check_a11y_lint` PASS 0 new · `contract_ratchet --check` 52 failing, baseline 52, **new 0** · `check_design_consistency` PASS · `check_missing_string_keys` missing 0.
@@ -62,3 +79,4 @@ Open rows of the A receipt in file order: J-18 club-lead bar · stopwatch 再来
 
 
 **B lane, 11-28 ~23:5x UTC run (after the 23:40 sweep):** the sweep added two mp-journey findings that are not rows in the A receipt yet. Split bottom-up: **B took P3** (d2 play map paused panel tinted by the lake → `.presentationBackground(.regularMaterial)` on the run sheet, row above); **P2 settle gap is left for the A lane** (first half). Other open A rows unchanged (J-18 waits for the coordinator; hero 3D card face is story-flow). B half done: run stopped.
+- 11-29 ~01:xx (K50 B half, monthly-recap bar corners): `generate_project` ok · `check_scaffold` ok · `check_a11y_lint` PASS 0 new · `contract_ratchet --check` 46 / 46, **new 0** · `check_design_consistency` PASS · no new strings.

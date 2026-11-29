@@ -72,7 +72,7 @@ import SwiftUI
                     Button("action.reload") { Task { await load() } }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOpsEvent.retry")
-                }
+                }.controlSize(.large)
             }
         }
         .navigationTitle(Text("clubOpsEvent.title", tableName: "ClubOpsEvent"))
@@ -102,7 +102,7 @@ import SwiftUI
             Button("action.back") { dismiss() }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("clubOpsEvent.denied.back")
-        }
+        }.controlSize(.large)
         .accessibilityIdentifier("clubOpsEvent.denied")
     }
     @ViewBuilder private func section(_ section: ClubOpsEventSection, model: ClubOpsEventAccess) -> some View {
@@ -167,7 +167,7 @@ import SwiftUI
                         .buttonStyle(.borderedProminent)
                         .accessibilityIdentifier("clubOpsEvent.publishTopic")
                     }
-                }
+                }.controlSize(.large)
             }
         case .series:
             // mp-club r3 (MP event-ops wxml:121-170): the 日期清单 card lists the series inline —

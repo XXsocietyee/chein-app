@@ -908,3 +908,42 @@ New principles P48 / P49 (c63fb8b89). P49 names My badges and the Me trophy shel
 Half split at run start: 1 `CharacterCardReadbackView` byte pin · 2 `pass-unlock` rest (`purchasesEnabled = false`) | 3 P2-5c (backend / legal). **A half = rows 1–2, both still blocked**; no code change.
 
 Gates: no Swift touched; generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**. **Half done**.
+
+## Continue 63 (11-29, hourly run): K50 page parity, A half part 1
+
+Merged `origin/ui/combined-r7` (202 files, clean). The 00:40 re-plan moves the K50 rows for each lane's own MP pages to the lanes. `docs/mp-pages/` has 30 mp-mine specs (`pages/member/index` + 29 `subpackageMember/*`). Neither this receipt nor `mp-mine-b-r3.md` had a K50 row yet, so the split is by half in file order: **A = rows 1–15** (`pages/member/index` … `market/library`), B = rows 16–30 (`market/membership` … `tixianjilu`). The 01:20-sweep rows are not mp-mine. The earlier A-half rows (`CharacterCardReadbackView` byte pin, `pass-unlock` rest) are still blocked.
+
+| K50 page | Native file | MP sections (spec + wxml) | Level | Result |
+|---|---|---|---|---|
+| K50 `pages/member/index/index` | `App/AccountView.swift` (profile component) | ✓ identity → 好友/关注/粉丝 → [开始探索][票夹][···] → 项目/帖文/成就/关于 (rows continue 1–62) | B | **done** (no new gap) |
+| K50 `subpackageMember/appeal-mine/index` | `App/MemberScoreAppealListView.swift` | ✓ login state → 账号信誉 row (sheet 正常/受限) → loading / 申诉记录加载失败+重试 / 还没有申诉记录 → chips 全部/处理中/已有结论 → per-tab empty → rows (title · tag · sub) → 已经到底了 | C | **done** (matches wxml order and copy) |
+| K50 `subpackageMember/character/index` | `App/CharacterCardReadbackView.swift` | ✓ (earlier `character` row) | B | **done**, except the refresh-section position (byte pin, A-half row 1) |
+| K50 `subpackageMember/complaint/index` | `App/ProfileComplaintPreparationView.swift` | login / denied / loading / 可投诉活动加载失败 / 暂无可投诉的活动 / form (活动 · 类型 · 内容 500 · 联系方式 · 提交投诉) → 我的处理进展 + 刷新进展 | C | **gap → fixed.** The MP shows 我的处理进展 only when `!readAccess` (wxml:85), so it is hidden on the 登录后发起投诉与查看进展 and 当前身份不能发起投诉 states. Native drew the progress section under those states too (with its own "unavailable" line). It is now hidden for `.signIn` / `.denied`; a topics read failure still shows it, as the MP does. Kept: the app's one-line footer 仅限已报名并支付的活动… (pinned by `AcceptComplaintFlowTests` as the fixture marker). |
+| K50 `subpackageMember/coupon-qr/index` | `App/CouponCodeView.swift` | ✓ notmine 这张券不在你的券包里 · 返回 → missing-param 返回 → 还没到可用时间 · {start} 起可用 · 重新获取 → live code (name, Ns 后自动刷新, 刷新二维码) → 核销状态暂未更新 → result card (name, description, 有效期至 on expired only) → 已核销 + time / 该券已过期 / 该券已失效 | B | **done** (earlier `coupon-qr` row + mp-states poll line) |
+| K50 `subpackageMember/coupon-wallet/index` | `App/AccountCollectionCouponsView.swift` | spec empty (page wraps the wallet component; rows continue 1–2) | B | **done** |
+| K50 `subpackageMember/coupon/coupon` | `CouponManagementView` | publisher-scoped | — | **deferred-merchant** (continue 1 row) |
+| K50 `subpackageMember/free-explore/index` | `App/FreeExplore*` | pass benefits page (reserve / swap / reviews are merchant-facing) | B | **done** in the `mp-journey-r3` receipt (continue 1 note); no mp-mine change |
+| K50 `subpackageMember/invoice-titles/index` | `App/InvoiceLaunchTitlesView.swift` | login / 发票功能暂未开放 → 上次保存结果未确认 → loading / 发票抬头加载失败 / 还没有发票抬头 → rows (name, line, 编辑, delete) → footer 新增发票抬头 | C | **gap → fixed.** The MP puts the unconfirmed-save warning first (wxml:13), above the loading / error / empty states; native drew the empty `ContentUnavailableView` above it. Moved the warning above the empty state; rows, footer and identifiers unchanged. `test_subpackage_member_invoice_titles_index.py` OK. |
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+Next run: K50 rows 9–11, 13–15 (`invoice-apply`, `invoice-detail`, `invoice-title-edit`, `invoice`, `market/gift`, `market/library`).
+
+## Continue 64 (11-29, half-hourly run): K50 page parity, A half part 2
+
+Merged `origin/ui/combined-r7` (38 files, clean). Brief (handoff-r2 fdd94996a): the 00:55 and 01:30 sweeps have no mp-mine row, and there is no [mp-mine] Contract cleanup row. The earlier A-half rows (`CharacterCardReadbackView` byte pin, `pass-unlock` rest) are still blocked.
+
+| K50 page | Native file | MP sections (spec + wxml) | Level | Result |
+|---|---|---|---|---|
+| K50 `subpackageMember/invoice-apply/index` | `App/InvoiceLaunchApplyView.swift` | login / 发票功能暂未开放 / skeleton / 开票信息加载失败 → 发票抬头 row (or 还没有发票抬头 · 新增抬头) → groups 开票单位 · name / 暂不可申请 + 全选本单位 → checkbox rows (name · amount) → 暂无可开票订单 → 开票金额 (已选订单 N 笔, 总计) → bottom bar (未确认 / 50 笔上限 / 申请未提交 notice + 提交申请) → sheet 选择发票抬头 + 管理发票抬头 | C | **done** (order, copy and states match) |
+| K50 `subpackageMember/invoice-detail/index` | `App/InvoiceLaunchDetailView.swift` | states → state notice (撤回结果未确认 / 开具中 / 已开具 / 驳回 + 原因 / 暂停 / 已撤回) → 发票信息 (抬头, 类型, 税号, 开票单位, 发票号 + 开具时间 when issued) → 包含订单 + 开票金额 → 撤回申请 / 重新申请 / 刷新 / 联系客服 | C | **done** |
+| K50 `subpackageMember/invoice-title-edit/index` | `App/InvoiceLaunchTitleEditor.swift` | states → form (抬头类型* 单位/个人, 抬头名称* 100, 税号* 20 for COMPANY, 设为默认) → `address-save-state` (保存结果未确认 / 发票抬头未保存) → 保存 | C | **gap → fixed.** The MP puts the unconfirmed-save notice after the form (wxml `address-save-state`, below `.add`); native drew it above the form. Moved it under the form, before the refusal notice; id `invoice.title.pendingRequest` unchanged. 保存 stays the nav-bar confirmation action (NAT-6). |
+| K50 `subpackageMember/invoice/index` | `App/InvoiceLaunchHistoryView.swift`, `Resources/InvoiceLaunchUI.xcstrings` | states → chip tabs → recovery banners → list states → card (发票申请 · status → 单位/个人 tag + tax (only with a type) → title → 申请于 → issuer · N 笔订单 → 开票金额 + 撤回申请 / 查看详情) → footer 管理抬头 / 申请开票 | C | **gap → fixed.** The card head lacked the MP 发票申请 label (new key `historyCardKind`: 发票申请 / "Invoice application", status now trails it), and the 单位/个人 + tax line sat under the title and showed 个人抬头 even with no type. It now comes before the title and only when `titleType` is set, as `wx:if="{{item.titleType}}"`. |
+| K50 `subpackageMember/market/gift/index` | `App/PassMarketViews.swift`, `App/MPParityKit.swift` | missing → hero (gift / check, title) → 返回 / 领取 / 查看, code mode input + 兑换 | B | **done** (earlier rows 141, 145). Still open from row 145: the 兑换码 guest path (Core `ChannelRedeemSource.status(token:)`). |
+| K50 `subpackageMember/market/library/index` | `App/PassMembershipViews.swift` | kinds tabs → skeleton / error + 重试 / 这一类还没有主题 → cards (cover, ¥0 可玩, city, title, data, tags) | B | **done** (earlier rows 81, 147) |
+
+A half of K50 (rows 1–15) is done. Remaining A-half rows: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (gated), 兑换码 guest path (Core).
+
+Gates: generate_project no change, check_scaffold (scope line, no failure), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS.
+
+Next run: no Not done row is open in the A half. Re-scan the `docs/sweeps/latest/mp-mine` sheets when a new mp-mine sweep lands; otherwise pick a `subpackageMember` component page with no row (B half rows 16–30 belong to `mp/r3-mine-b`).

@@ -163,7 +163,7 @@ private struct OwnerDraftFailureView: View {
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(retryIdentifier)
             }
-        }
+        }.controlSize(.large)
     }
 }
 

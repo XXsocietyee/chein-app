@@ -92,6 +92,8 @@ final class HomeSearchTabParityTests: XCTestCase {
             HomeIndexParityPresentation.fixedActionBanners.map { $0.title(locale: enLocale) },
             ["Join events with friends", "Become a club host", "Become a merchant"]
         )
+        XCTAssertEqual(HomeIndexParityPresentation.fixedActionBanners[0].actionTitle(locale: enLocale), "Find events")
+        XCTAssertEqual(HomeIndexParityPresentation.fixedActionBanners[0].actionTitle(locale: Locale(identifier: "zh-Hans")), "去报名")
         XCTAssertEqual(HomeIndexParityPresentation.noMoreFooterCopy(locale: enLocale), "· No more items ·")
         XCTAssertEqual(HomeIndexParityPresentation.continuationSectionTitle(locale: enLocale), "Continue")
         XCTAssertEqual(cards[0].kind.badgeTitle(locale: enLocale), "Game")
@@ -478,5 +480,15 @@ final class HomeSearchTabParityTests: XCTestCase {
         XCTAssertNil(citySwitch.selectedCity)
         XCTAssertTrue(citySwitch.isNationwide)
         XCTAssertEqual(citySwitch.displayLabel(), "全国")
+    }
+
+    /// Sweep 11-29 00:30 (`d2-home`): the 去报名 action opens the activity list, so English never says "Sign up"
+    /// (which reads as account sign-up to a signed-in player).
+    func testActivityBannerActionReadsAsBrowsingEventsInEnglish() {
+        let banner = HomeIndexParityPresentation.fixedActionBanners[0]
+        XCTAssertEqual(banner.id, "activity_list")
+        XCTAssertEqual(banner.actionTitle(locale: Locale(identifier: "en")), "Find events")
+        XCTAssertEqual(banner.actionTitle(locale: Locale(identifier: "zh-Hans")), "去报名")
+        XCTAssertEqual(banner.title(locale: Locale(identifier: "en")), "Join events with friends")
     }
 }
