@@ -467,7 +467,7 @@ private struct ClubDetailLeaderboardMemberOpen: Hashable, Identifiable {
     @ViewBuilder private var rows: some View {
         switch model.phase {
         case .idle, .loading:
-            ProgressView { Text("club.loading") }.frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "club.loading")
         case .failed:
             ContentUnavailableView {
                 Label("clubR8.lb.failed", systemImage: "exclamationmark.triangle")
