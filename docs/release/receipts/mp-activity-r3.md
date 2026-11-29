@@ -741,6 +741,7 @@ Fetched; rebased onto `origin/mp/r3-activity` (d3e5a25fb) and merged `origin/ui/
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** (`check_square_governance.py` needs the Flutter audit tree, not in the cloud)
 - Eighty-first session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` missing 0 / chinese 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · square local-media + square-journey-chat suites OK (28)
 - Eightieth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_reward_coupon_selector` OK (5)
 - Eightieth session, area re-scan (membership, pass library, report progress): scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
