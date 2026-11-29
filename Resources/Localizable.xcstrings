@@ -228014,6 +228014,23 @@
         }
       }
     },
+    "roam.chapters.empty.browse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Browse topics on Home"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去首页看看主题"
+          }
+        }
+      }
+    },
     "roam.chapters.hint": {
       "extractionState": "manual",
       "localizations": {
