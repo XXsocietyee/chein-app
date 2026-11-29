@@ -147865,7 +147865,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow an alert and sound on this device for the exact service time shown. No push token is sent. Delivery depends on iPhone settings. If the service changes while this app is closed, the reminder may be outdated; reopening the app checks the time again."
+            "value": "Your iPhone will show an alert with sound at the service time shown. The reminder stays on this device. Delivery depends on your iPhone settings. If the time changes while the app is closed, the reminder may be out of date; opening the app checks the time again."
           }
         },
         "zh-Hans": {
@@ -151438,7 +151438,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This record is no longer held in memory. Go back and explicitly reload under the current account."
+            "value": "This record was cleared. Go back and load your records again."
           }
         },
         "zh-Hans": {
@@ -151455,7 +151455,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server returned no retained records for this account."
+            "value": "No NPC chats are saved for this account."
           }
         },
         "zh-Hans": {
@@ -151489,7 +151489,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned data could not be safely shown as this account’s records."
+            "value": "These records couldn’t be shown. Try again."
           }
         },
         "zh-Hans": {
@@ -151506,7 +151506,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not approve this read."
+            "value": "Couldn’t open your records. Try again later."
           }
         },
         "zh-Hans": {
@@ -151540,7 +151540,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account, session, or read authorization changed. The old response was discarded."
+            "value": "Your account or sign-in changed, so these records were cleared. Load them again."
           }
         },
         "zh-Hans": {
@@ -151557,7 +151557,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The returned records exceed this viewer’s size limit. No partial result is shown."
+            "value": "There are too many records to show here."
           }
         },
         "zh-Hans": {
@@ -151591,7 +151591,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading NPC chat records is not currently independently approved for this account and service. Reload is unavailable."
+            "value": "NPC chat records can’t be viewed for this account right now."
           }
         },
         "zh-Hans": {
@@ -151625,7 +151625,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading all AI chats on your account…"
+            "value": "Loading your NPC chats…"
           }
         },
         "zh-Hans": {
@@ -151642,7 +151642,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No loaded questions or replies match this search."
+            "value": "No questions or replies match your search."
           }
         },
         "zh-Hans": {
@@ -151659,7 +151659,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No question text was returned."
+            "value": "No question text."
           }
         },
         "zh-Hans": {
@@ -151676,7 +151676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No reply text was returned."
+            "value": "No reply text."
           }
         },
         "zh-Hans": {
@@ -151693,7 +151693,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Policy returned by the server"
+            "value": "How long chats are kept"
           }
         },
         "zh-Hans": {
@@ -151710,7 +151710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not return a retention-policy description."
+            "value": "No retention details are available."
           }
         },
         "zh-Hans": {
@@ -151744,7 +151744,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Records returned"
+            "value": "Records"
           }
         },
         "zh-Hans": {
@@ -151812,7 +151812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded NPC reply"
+            "value": "NPC reply"
           }
         },
         "zh-Hans": {
@@ -151829,7 +151829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reported retention limit (days)"
+            "value": "Kept for (days)"
           }
         },
         "zh-Hans": {
@@ -151880,7 +151880,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shown exactly as returned. A missing time zone or numeric timestamp unit is not inferred."
+            "value": "Times are shown as recorded."
           }
         },
         "zh-Hans": {
@@ -151897,7 +151897,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No time value was returned."
+            "value": "No time recorded."
           }
         },
         "zh-Hans": {
