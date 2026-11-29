@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An inviter can only be bound once. Check the code before confirming."
+            "value": "You can add an inviter only once. Check the code before confirming."
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review binding"
+            "value": "Review inviter"
           }
         },
         "zh-Hans": {
@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind inviter"
+            "value": "Add inviter"
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind this inviter"
+            "value": "Add this inviter"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not bind. The code may not exist, or you may already have an inviter. Binding is one-time; retrying will not change this."
+            "value": "Couldn’t add the inviter. The code may not exist, or you may already have one. An inviter can be added only once, so retrying won’t help."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result is uncertain. Do not submit again; this attempt is locked to your account."
+            "value": "The result isn’t confirmed yet. Don’t submit again; this request is tied to your account."
           }
         },
         "zh-Hans": {

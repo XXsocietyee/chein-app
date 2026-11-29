@@ -4,6 +4,6 @@ import XCTest
 final class AcceptTopicPreviewFlowTests: XCTestCase {
     func testTopicPreviewFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "topic-preview", markers: ["discovery.topicPreview.content", "topicTemplate.use", "topicTemplate.use.unavailable"], en: "Route template", zh: "主题模板")
+        XCUIAcceptSmoke.cover(self, fixture: "topic-preview", markers: ["discovery.topicPreview.content", "topicTemplate.use"], en: "Route template", zh: "主题模板")
     }
 }

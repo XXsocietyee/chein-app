@@ -18,19 +18,19 @@ import SwiftUI
                 // ConversationHost filters payloads with canDisplay until the same-response
                 // metadata is ready; keep the ORIGINAL failed-read recovery controls reachable.
                 if !coordinator.historyReady {
-                    ProgressView { Text("source.required", tableName: "NativeChannelMessage") }
-                        .cyText(.bodyCompact).padding(.horizontal, Theme.Space.pageX)
+                    CYSkeleton(variant: .conversation, labelText: Text("source.required", tableName: "NativeChannelMessage"))
+                        .padding(.horizontal, Theme.Space.pageX)
                 }
                 originalContent()
             }
             else if !coordinator.isCurrent {
                 // Not yet activated (first frame) or retired while backgrounded.
-                ProgressView { Text("source.required", tableName: "NativeChannelMessage") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .conversation, labelText: Text("source.required", tableName: "NativeChannelMessage"))
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
             else {
-                ContentUnavailableView { Label("d7.channelChat.unavailable", systemImage: "bubble.left") }
-                    .frame(maxHeight: .infinity)
+                RouteUnavailableState(identifier: "channel.chat.unavailable", title: Text("d7.channelChat.unavailable"))
             }
             NativeChannelMessageRecoveryView(coordinator: coordinator)
         }

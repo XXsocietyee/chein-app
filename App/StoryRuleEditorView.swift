@@ -38,7 +38,7 @@ import QuestifyCore
                     .cyText(.bodyMedium)
                 Spacer()
                 if model.showTopSeg {
-                    Picker("", selection: Binding(
+                    Picker("storyRule.a11y.matchMode", selection: Binding(
                         get: { model.topSegValue },
                         set: { model.onTopMode($0) }
                     )) {
@@ -46,6 +46,7 @@ import QuestifyCore
                         Text("storyRule.matchAny").tag("OR")
                     }
                     .cyAdaptiveSegmented()
+                    .labelsHidden()
                     .frame(maxWidth: 180)
                 }
             }
@@ -103,7 +104,7 @@ import QuestifyCore
         VStack(alignment: .leading, spacing: 6) {
             switch row.type {
             case "groupSeg":
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.matchMode", selection: Binding(
                     get: { row.mode ?? "AND" },
                     set: { model.onGroupMode(path: row.path, mode: $0) }
                 )) {
@@ -111,6 +112,7 @@ import QuestifyCore
                     Text("storyRule.matchAny").tag("OR")
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
                 .padding(.leading, 16)
 
             case "groupAdd":
@@ -201,7 +203,7 @@ import QuestifyCore
     private func rowInlineEditor(path: String, editor: StoryRuleRowEditor) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let neg = editor.neg {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.negation", selection: Binding(
                     get: { neg.value },
                     set: { model.onNegate(path: path, value: $0) }
                 )) {
@@ -210,10 +212,11 @@ import QuestifyCore
                     }
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let names = editor.names {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.target", selection: Binding(
                     get: { names.value },
                     set: { model.onPickName(path: path, key: $0) }
                 )) {
@@ -222,6 +225,7 @@ import QuestifyCore
                     }
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
             } else if let renameLabel = editor.renameLabel {
                 Button {
                     model.openRename(path: path)
@@ -237,7 +241,7 @@ import QuestifyCore
             }
 
             if let cmp = editor.cmp {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.comparison", selection: Binding(
                     get: { cmp.value },
                     set: { model.onCompare(path: path, cmpIndex: $0) }
                 )) {
@@ -246,10 +250,11 @@ import QuestifyCore
                     }
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let result = editor.result {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.checkResult", selection: Binding(
                     get: { result.value },
                     set: { model.onResult(path: path, resultIndex: $0) }
                 )) {
@@ -258,10 +263,11 @@ import QuestifyCore
                     }
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let varOp = editor.varOp {
-                Picker("", selection: Binding(
+                Picker("storyRule.a11y.change", selection: Binding(
                     get: { varOp.value },
                     set: { model.onVarOp(path: path, opIndex: $0) }
                 )) {
@@ -270,6 +276,7 @@ import QuestifyCore
                     }
                 }
                 .cyAdaptiveSegmented()
+                .labelsHidden()
             }
 
             if let amount = editor.amount {

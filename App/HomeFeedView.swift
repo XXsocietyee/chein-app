@@ -551,9 +551,10 @@ struct HomeFeedShelfCard: View {
     @Environment(\.timeZone) private var timeZone
     var body: some View {
         let date = QuestifyCardText.date(item.startDate, sourceTimeZone: sourceTimeZone, locale: locale, displayTimeZone: timeZone)
-        // Currency + 起/From come from the shared price key; unknown price shows an em dash, never 0.
-        let price = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
-            .map { appLocalized("activity.pinned.price \($0)", locale: locale) } ?? "—"
+        // Currency + 起/From come from the shared price key; an unknown price is left out of the line
+        // (MP `metaParts` only pushes known parts), never 0 and never a placeholder dash.
+        let price: String? = HomeFeedMoney.display(item.amount, currencyCode: item.currencyCode, locale: locale)
+            .map { appLocalized("activity.pinned.price \($0)", locale: locale) }
         let line = railMeta ?? [QuestifyCardText.metaLine(date: date, place: item.place), price].compactMap { $0 }.joined(separator: " · ")
         // P-019: the App Store shelf lockup — cover, then title and one meta line in system type, no scrim or shadow.
         // mp-home r3 (continue 11): MP `v3-reco-card` reads club → tag row (Beta 试玩 · category · status) → title →
@@ -576,6 +577,7 @@ struct HomeFeedShelfLockup: View {
     /// MP 编辑精选 club + tag row, drawn above the title (nil on the other rails).
     var facts: AnyView? = nil
     @ScaledMetric(relativeTo: .body) private var shelfWidth: CGFloat = 260
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
@@ -597,6 +599,7 @@ struct HomeFeedShelfLockup: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(style == .shelf ? 2 : nil)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(meta, locale: locale))
             }
         }
         .frame(width: style == .shelf ? shelfWidth : nil, alignment: .leading)
@@ -862,10 +865,11 @@ struct HomeTodayCard: View {
         }
     }
 
-    /// time · place, em dash when the time is unknown (never a fake value).
+    /// time · place; an unknown time is left out (never a fake value or a placeholder dash).
     /// mp-home r3 (sweep wave-today-club): the eyebrow already says 今天, so a same-day start shows the time only.
-    private func meta(_ c: HomeTodayCandidate) -> String {
-        [timeText(c) ?? "—", placeText(c)].compactMap { $0 }.joined(separator: " · ")
+    private func meta(_ c: HomeTodayCandidate) -> String? {
+        let line = [timeText(c), placeText(c)].compactMap { $0 }.joined(separator: " · ")
+        return line.isEmpty ? nil : line
     }
 
     private func timeText(_ c: HomeTodayCandidate) -> String? {
@@ -907,7 +911,9 @@ struct HomeTodayCard: View {
     private func facts(_ c: Content) -> some View {
         if c.timeText != nil || c.placeText != nil {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Label(c.timeText ?? "—", systemImage: "clock")
+                if let time = c.timeText {
+                    Label(time, systemImage: "clock")
+                }
                 if let place = c.placeText {
                     Label(place, systemImage: "mappin.and.ellipse")
                 }
@@ -1051,7 +1057,7 @@ struct HomeFeedOpenPlaceInMaps: ViewModifier {
 }
 
 /// Owner decision 9 (11-24): money reads with two decimals through the shared `MoneyDisplay` (¥12.50). Unknown or
-/// negative stays nil (the card says "—", never 0).
+/// negative stays nil (the card leaves the price out, never 0).
 enum HomeFeedMoney {
     static func plain(_ value: Decimal?) -> String? {
         guard let value, value >= 0 else { return nil }

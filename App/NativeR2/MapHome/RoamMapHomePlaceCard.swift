@@ -50,7 +50,7 @@ import QuestifyCore
                         // MP rpc__row: rating first, then distance.
                         if rating != nil || ratingFailed {
                             Label {
-                                Text(verbatim: rating ?? "—").monospacedDigit()
+                                Text(verbatim: rating ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: rating)).monospacedDigit()
                             } icon: {
                                 Image(systemName: "star.fill").foregroundStyle(CYColor.ratingStar)
                             }

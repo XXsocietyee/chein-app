@@ -58,7 +58,7 @@ private struct DiscoveryCoverUnavailable: View {
     }
 }
 
-/// First load shows a system spinner; a refresh over loaded rows shows the quiet sync line.
+/// First load shows the P42 card skeleton with the MP loading words; a refresh over loaded rows shows the quiet sync line.
 struct DiscoveryTemplateSyncingRow: View {
     let hasLoadedRows: Bool
     var body: some View {
@@ -69,8 +69,9 @@ struct DiscoveryTemplateSyncingRow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.updatesFrequently)
         } else {
-            ProgressView { Text("discovery.loading") }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .card, label: "discovery.loading")
+                .accessibilityIdentifier("discovery.topics.loading")
+                .listRowBackground(Color.clear)
         }
     }
 }

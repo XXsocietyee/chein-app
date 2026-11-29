@@ -91,9 +91,9 @@ struct SettingsView: View {
                     Button { Task { await refreshAccountProfile() } } label: {
                         Label {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(verbatim: SettingsAccountProfileClient.deniedCopy)
+                                Text("settings.home.denied")
                                     .foregroundStyle(.primary)
-                                Text(verbatim: SettingsAccountProfileClient.deniedRetry)
+                                Text("settings.home.deniedRetry")
                                     .font(.subheadline).foregroundStyle(.secondary)
                             }
                         } icon: {

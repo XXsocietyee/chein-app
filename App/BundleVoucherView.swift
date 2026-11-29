@@ -14,8 +14,8 @@ import SwiftUI
             switch model.state {
             case .idle, .loading:
                 Section {
-                    ProgressView { text("bundle.voucher.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .ticket)
+                        .accessibilityLabel(text("bundle.voucher.loading"))
                 }
                 .listRowBackground(Color.clear)
             case .unavailable:

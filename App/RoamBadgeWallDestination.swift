@@ -13,7 +13,7 @@ import SwiftUI
             #endif
         } else { SessionRoamBadgeWallDestination(roamReader: roamReader) }
     }
-    private var changed: some View { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.badgeWall.changed") }
+    private var changed: some View { RouteUnavailableState(identifier: "roam.badgeWall.changed", title: Text("roam.badgeWall.changed")) }
 }
 @MainActor private struct SessionRoamBadgeWallDestination: View {
     @EnvironmentObject private var session: AppSession
@@ -23,7 +23,7 @@ import SwiftUI
             RoamBadgeWallOwnedView(roam: roamReader, profile: session.profileReader,
                 media: session.makeObjectCardImageLoader(),
                 currentOwner: .init(roam: roamReader, profile: session.profileReader))
-        } else { CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.badgeWall.changed") }
+        } else { RouteUnavailableState(identifier: "roam.badgeWall.changed", title: Text("roam.badgeWall.changed")) }
     }
     /// design-r2-roam (P8/P16): the finish report holds the just-finished walk's local-history reader
     /// (`RoamFinishedHistoryReader`). It may open the badge wall when it still speaks for the session's own roam
@@ -46,8 +46,7 @@ import SwiftUI
         if currentOwner == reader.origin, reader.isCurrent {
             ObjectBadgeWallView(reader: reader, media: media)
         } else {
-            CYEmptyState(systemImage: "person.crop.circle.badge.exclamationmark", "roam.badgeWall.changed")
-                .accessibilityIdentifier("roam.badgeWall.changed")
+            RouteUnavailableState(identifier: "roam.badgeWall.changed", title: Text("roam.badgeWall.changed"))
         }
     }
 }

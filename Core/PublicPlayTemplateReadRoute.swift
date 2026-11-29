@@ -58,7 +58,9 @@ public enum PublicPlayTemplateReadRoute {
             let name = String(rest[..<endName])
             let afterName = rest[rest.index(after: endName)...]
             guard afterName.hasPrefix("\r\n\r\n"), allowed.contains(name), fields[name] == nil else { return false }
-            fields[name] = String(afterName.dropFirst(4))
+            // core-green r3: "\r\n" is ONE Swift Character, so drop by the separator's Character count;
+            // dropFirst(4) also ate the value (same bug as db3a2af14 in the ticket-wallet parser).
+            fields[name] = String(afterName.dropFirst("\r\n\r\n".count))
         }
         guard required.isSubset(of: Set(fields.keys)), valid(fields), let url = request.url,
               let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary),

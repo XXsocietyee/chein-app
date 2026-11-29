@@ -143,15 +143,17 @@ struct NPCChatDataPresentation: Identifiable {
                 if coordinator.phase == .loading {
                     Section {
                         // MP npc-chat wxml:24 visible 正在读取你账号下的全部 AI 对话… (aria-role status).
-                        ProgressView { Text("npcData.loading") }
-                            .frame(maxWidth: .infinity)
+                        CYSkeleton(variant: .row, label: "npcData.loading")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("npcData.loading")
                     }
                 }
                 if let value = coordinator.data {
                     Section {
-                        CYListRow("npcData.retentionDays", trailing: .value(value.retentionDays.map { String($0) } ?? "—")) {
-                            CYRowIcon(systemImage: "calendar")
+                        if let days = value.retentionDays {
+                            CYListRow("npcData.retentionDays", trailing: .value(String(days))) {
+                                CYRowIcon(systemImage: "calendar")
+                            }
                         }
                         if let policy = value.retentionPolicy, !policy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(verbatim: policy)

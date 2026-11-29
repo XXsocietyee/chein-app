@@ -65,8 +65,8 @@ import SwiftUI
             switch phase {
             case .loading:
                 Section {
-                    ProgressView { Text("orientLobby.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .row, label: "orientLobby.loading")
+                        .listRowBackground(Color.clear)
                 }
             case .signedOut:
                 // mp-states r3: MP pages/team/join guests hit ensureLoginFor (登录 before any team read or write).
@@ -255,8 +255,8 @@ import SwiftUI
                 content(detail)
             } else if model.running || !readDone {
                 Section {
-                    ProgressView { Text("team.loading") }
-                        .frame(maxWidth: .infinity)
+                    CYSkeleton(variant: .card, label: "team.loading")
+                        .listRowBackground(Color.clear)
                 }
             } else {
                 ContentUnavailableView {

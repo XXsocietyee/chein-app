@@ -53,6 +53,8 @@ import SwiftUI
                 } label: { Label("context.ai.generate", systemImage: "sparkles") }
                 .disabled(input == nil || !model.flow.canGenerate).accessibilityIdentifier("club.context.ai.generate")
             }
+            Text("context.ai.dataNotice").font(.footnote).foregroundStyle(.secondary)
+                .accessibilityIdentifier("club.context.ai.dataNotice")
             if let failure = model.flow.failure {
                 Label { Text(LocalizedStringKey("context.ai.error." + String(describing: failure))) } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText) }
             }

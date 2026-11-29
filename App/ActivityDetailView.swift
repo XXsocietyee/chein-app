@@ -290,8 +290,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     requiredClubSelection?.id == selection.id && selection.mayRemainOpen(access: access, in: gateScope)
                 })
             } else {
-                ContentUnavailableView("activity.requiredClub.changed", systemImage: "arrow.clockwise")
-                    .accessibilityIdentifier("activity.requiredClub.stale")
+                RouteUnavailableState(identifier: "activity.requiredClub.stale", title: Text("activity.requiredClub.changed"))
             }
         }
         .onChange(of: peopleProfile?.reader.identity) { _, _ in
@@ -307,7 +306,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     .id(selection)
                     .cyPushedChrome(domain: .player)
             } else {
-                ContentUnavailableView("social.changed", systemImage: "person.crop.circle.badge.exclamationmark")
+                RouteUnavailableState(identifier: "activity.people.changed", title: Text("social.changed"))
             }
         }
         .cySheet(isPresented: $showsReview) {
@@ -877,7 +876,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     var body: some View {
         Section {
             LabeledContent {
-                Text(verbatim: facts.categoryText ?? "—")
+                Text(verbatim: facts.categoryText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: facts.categoryText))
             } label: { factLabel("activityParity.header.category", systemImage: "tag") }
             .font(.body)
             .accessibilityIdentifier("activity.detail.category")

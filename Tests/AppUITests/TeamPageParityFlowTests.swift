@@ -76,7 +76,7 @@ final class TeamPageParityFlowTests: XCTestCase {
         let open = app.buttons["teamReform.invite.open"]; reveal(open); open.tap()
         for id in ["sf-1", "sf-2", "sf-3"] { let row = app.buttons["teamReform.invite.friend.\(id)"]; reveal(row); row.tap() }
         let fourth = app.buttons["teamReform.invite.friend.sf-4"]; reveal(fourth); fourth.tap()
-        reveal(app.staticTexts["You have reached the number the server allows for one invitation."])
+        reveal(app.staticTexts["You’ve reached the most people you can invite at once."])
         let review = app.buttons["teamReform.invite.reviewAction"]; reveal(review); review.tap()
         XCTAssertEqual(app.staticTexts["teamReform.invite.reviewCount"].label, "3")
         let send = app.buttons["teamReform.invite.send"]; reveal(send); send.tap()
