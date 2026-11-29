@@ -112,9 +112,18 @@ import UIKit
         VStack {
             ZStack {
                 if let url = phase.imageURL {
-                    AsyncImage(url: url) { image in
-                        image.resizable().interpolation(.none).scaledToFit().padding()
-                    } placeholder: { ProgressView() }
+                    // mp-states r3: a failed code image falls back to the qrcode glyph instead of an endless spinner.
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image {
+                            image.resizable().interpolation(.none).scaledToFit().padding()
+                        } else if phase.error != nil {
+                            Image(systemName: "qrcode")
+                                .font(.largeTitle).imageScale(.large)
+                                .foregroundStyle(.tertiary)
+                        } else {
+                            ProgressView()
+                        }
+                    }
                     .accessibilityLabel(Text("settingsNative.about.playerCode"))
                 } else {
                     Image(systemName: "qrcode")
