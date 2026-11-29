@@ -7,7 +7,7 @@ PAIRS = {
  'objects.login': ('Sign in to view your object cards', '登录后查看你的物件卡'),
  'objects.disabled': ('Object cards aren\'t available right now', '物件卡暂不可用'),
  'objects.limit': ('Showing up to the latest 40 cards per category', '每个分类最多显示最新40张物件卡'),
- 'objects.loading': ('Loading', '加载中'), 'objects.failed': ('Could not load your cards', '无法加载物件卡'),
+ 'objects.loading': ('Loading', '加载中'), 'objects.failed': ("Couldn't load your cards", '无法加载物件卡'),
  'objects.filterFailed': ('Could not change the filter. Your previous cards are still shown.', '切换分类失败，仍显示上次加载的物件卡'),
  'objects.retry': ('Retry', '重试'), 'objects.total': ('Total in this category', '此分类总数'),
  'objects.empty': ('No cards in this category', '此分类暂无物件卡'),
