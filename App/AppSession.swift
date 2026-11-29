@@ -7078,7 +7078,7 @@ final class AppSession: ObservableObject {
     private var retainedComplianceService: AccountComplianceService?
     var retainedMarketing: MerchantMarketingCoordinator?
     var retainedDoorQueue: DoorReferralQueue?
-    var retainedDoorCoordinator: DoorEntryCoordinator?
+    var retainedDoorCoordinator: DoorEntryCoordinator?; var guestDoorResend: DoorIntent? // mp-nav r3: see resendGuestDoor
     private var doorEpoch = UUID()
     private var entryObservedStamp: UInt64 = 0
     private var entryObservedAccountID: Int?
@@ -7209,7 +7209,7 @@ final class AppSession: ObservableObject {
         }
         nativeEntry = NativeEntryPresentation(intent: PlayerLaunch.gate(intent)) // Lane G: hidden merchant/coop links open home
     }
-    func dismissNativeEntry() { retainedDoorCoordinator?.cancel(); nativeEntry = nil }
+    func dismissNativeEntry() { guestDoorResend = nil; retainedDoorCoordinator?.cancel(); nativeEntry = nil }
     private func synchronizeAccountMarketingEntry() {
         synchronizePrivateHome()
         synchronizeOwnerDraftBrowser()
@@ -7249,9 +7249,10 @@ final class AppSession: ObservableObject {
             let oldAccount = entryObservedAccountID
             entryObservedStamp = gate.currentStamp; entryObservedAccountID = account?.id; entryObservedToken = token; entryObservedRole = account?.effectiveRole
             doorEpoch = UUID(); retainedCompliance?.invalidate(); retainedMarketing?.sessionChanged()
-            if restorationFinished, let entry = nativeEntry, case .door = entry.intent { dismissNativeEntry() }
+            if restorationFinished, let entry = nativeEntry, case .door(let door) = entry.intent { dismissNativeEntry(); holdGuestDoor(door, oldAccount: oldAccount) }
             // Guest invitation survives initial login; an existing account's route cannot jump accounts.
             if oldAccount != nil, oldAccount != account?.id { dismissNativeEntry() }
+            resendGuestDoor(oldAccount: oldAccount)
         }
         retainedDoorCoordinator?.updateSession(doorReferralSession)
     }

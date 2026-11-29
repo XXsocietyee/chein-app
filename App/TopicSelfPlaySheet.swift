@@ -87,7 +87,6 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                 if let explanation = model.flow.paymentExplanation {
                     Section { Text(verbatim: explanation).accessibilityIdentifier("contextSelfPlay.payment.unknown") }
                 }
-                if model.flow.phase == .creating { ProgressView("contextSelfPlay.creating") }
                 if let id = model.flow.registrationID {
                     Section {
                         LabeledContent("contextSelfPlay.order", value: String(id))
@@ -122,8 +121,9 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                                 Text("contextSelfPlay.onePerson").font(.caption).foregroundStyle(.secondary)
                             }
                             .accessibilityElement(children: .combine)
-                            Button(action: { model.flow.prepare() }) {
-                                Text("contextSelfPlay.review").frame(maxWidth: .infinity)
+                            // MP self-play-checkout onPay: 支付 creates the order from this page (no second preview sheet).
+                            Button(action: pay) {
+                                CYBusyLabel(busy: model.flow.phase == .creating) { Text("contextSelfPlay.pay").frame(maxWidth: .infinity) }
                             }
                             .buttonStyle(.borderedProminent)
                             .controlSize(.large)
@@ -146,21 +146,6 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("action.done") { model.flow.leave(); dismiss() } } }
             .task { await model.flow.open() }
             .onDisappear { model.flow.leave() }
-            .cySheet(item: Binding(get: { model.flow.review }, set: { if $0 == nil { model.flow.cancelReview() } })) { review in Group {
-                NavigationStack {
-                    Form {
-                        Text(verbatim: model.flow.topic.name).cyText(.sectionTitle)
-                            .fixedSize(horizontal: false, vertical: true)
-                        TopicPrice(value: review.price, label: "topic.selfPlayPrice")
-                        Text(verbatim: review.intent.realName); Text(verbatim: review.intent.phone)
-                        Text("contextSelfPlay.consentReview"); Text("contextSelfPlay.paymentNotice")
-                        Link("contextSelfPlay.noticeLink", destination: review.document.officialURL)
-                        Button("contextSelfPlay.confirm") { Task { await model.flow.confirm(review) } }.accessibilityIdentifier("contextSelfPlay.confirm")
-                        Button("action.cancel", role: .cancel) { model.flow.cancelReview() }
-                    }.navigationTitle("contextSelfPlay.review").navigationBarTitleDisplayMode(.inline)
-                }
-                .presentationDragIndicator(.visible)
-            }.cySheet() }
             .cySheet(item: Binding(get: { model.flow.paymentReview }, set: { if $0 == nil { model.flow.cancelPaymentReview() } })) { review in Group {
                 TopicSelfPlayPaymentReviewSheet(review: review, confirm: { consent in Task { await model.flow.confirmExistingPayment(review, consented: consent) } }, cancel: model.flow.cancelPaymentReview)
             }.cySheet() }
@@ -168,6 +153,10 @@ private enum TopicRevealDestination: Hashable, Identifiable { case wallet, play;
                 PaymentProviderReturnSheet(flow: result) { model.flow.closeResult($0) }
             }
         }
+    }
+    private func pay() {
+        guard model.flow.prepare(), let review = model.flow.review else { return }
+        Task { await model.flow.confirm(review) }
     }
     /// 7 明细: line price and 合计 (no currency symbol is inferred, same as TopicPrice).
     private var billSection: some View {
