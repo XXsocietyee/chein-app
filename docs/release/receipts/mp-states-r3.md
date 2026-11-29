@@ -775,3 +775,5 @@ Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open
 
 For other lanes:
 - **mp-club:** the same page still shows internal text: the raw pending request id (`原请求` `LabeledContent` with `pendingRequestID`), 政策版本 numbers, and the 原请求… outcome / rejection sentences (`CLUB_DEFAULT_VERSION_EXHAUSTED`). Rewrite in player words or hide (OWNER GOAL P1).
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
