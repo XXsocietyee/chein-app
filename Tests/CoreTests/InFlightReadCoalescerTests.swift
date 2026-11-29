@@ -139,6 +139,9 @@ final class InFlightReadCoalescerTests: XCTestCase {
                 return 8
             }
         }
+        // Resume only after the second caller has joined; otherwise the first read can finish first
+        // and the second legitimately starts its own (flaked under the parallel full-suite run).
+        while reads.waiterCount("k") < 2 { await Task.yield() }
         pause.resume()
         let left = try await first.value
         let right = try await second.value
