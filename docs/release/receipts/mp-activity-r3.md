@@ -875,6 +875,18 @@ Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/c
 |---|---|---|---|
 | `pages/activity/detail` 票种 card (`index.wxml:85` ticket head + ticket__meta) | `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | name · price → 场次时间 · 余票 · window ✓ (unchanged) | A ticket without a server price printed a bare "—" as the headline price. It now reads 价格待确认 / "Price unavailable" (catalog `activity.priceUnknown`, the same words as the activity list and order cards) in secondary subheadline; known prices and 免费 unchanged. Matches `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` (`label == "Price unavailable"`), which the dash could not satisfy. Identifier `activity.ticket.price.<id>` kept. Level B; unbuilt here |
 
+<<<<<<< HEAD
+=======
+### Session (11-29 run after 9596cd904, Square governance confirm sheet)
+Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/combined-r7` (already up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last brief note 15:00 is for k60 Core tests). `k60-states-r3.md` (batch 19, #606–#635) has no `→ activity` row; hand-offs there go to publish / mine. Not done rows are blocked or documented keeps. Area re-scan: remaining "—" on the activity detail facts (分类, 集合点 unconfirmed) are the MP's own `|| '—'` (`scene-play-activity-detail/index.wxml:34,36`), kept. Next hit (OWNER GOAL 03:45 P0/P1, engineering text a player reads): the 动态 governance confirm sheet (Square / post detail → 社区治理, mounted when community writes are approved).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `pages/square/*` governance confirm (native-only review step before an appeal / mark read / preference / comment approve / delete write) | `App/SquareGovernanceViews.swift` `reviewDetails` + catalog `square.gov.reviewWarning` | n/a (no MP page; actions and order unchanged) ✓ | The sheet printed 账号 `#<accountID>`, each target as `#<id>` / `#<post> / #<comment>`, and 预期版本 with `-1` when the comment had no version. Now each action is named as a headline; 申请复核 shows the player's own reason as a `LabeledContent` (需要复核的事实); 标为已读 shows the notice in words (`square.gov.notice.*`); preference rows are label → 已开启/已关闭 pairs; 删除我的评论 keeps its warning in secondary. The warning line no longer asks to check "the account, target" (zh 请核对下面的更改。…, en "Check the change below. …"). Writes, confirm/cancel and ids unchanged. Pin updated with the copy: `docs/square-journey-chat/packets/native-square-governance-new/Resources/SquareGovernanceLocalizations.fragment.json` (the packet fragment mirrors the catalog row). Unbuilt here |
+
+Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslated · a11y PASS (0 new) · design consistency PASS · contract_ratchet first pass 48 / baseline 46 / new 2 (both the `square.gov.reviewWarning` packet pin), pin updated, `test_square_journey_chat_integration` + `test_square_structure` OK (18 tests) → **new 0**
+
+>>>>>>> origin/ui/combined-r7
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
