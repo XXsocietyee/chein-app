@@ -1,11 +1,11 @@
 {
   "topicPreview.title": {
     "zh-Hans": "主题模板预览",
-    "en": "Topic Template Preview"
+    "en": "Topic template preview"
   },
   "topicPreview.viewDetail": {
     "zh-Hans": "查看详情",
-    "en": "View Details"
+    "en": "View details"
   },
   "topicPreview.useTemplate": {
     "zh-Hans": "用这个模板",
@@ -41,7 +41,7 @@
   },
   "registration.childAge.title": {
     "zh-Hans": "儿童年龄",
-    "en": "Child Age"
+    "en": "Child age"
   },
   "registration.childAge.placeholder": {
     "zh-Hans": "请选择",
@@ -65,7 +65,7 @@
   },
   "registration.hostResv.title": {
     "zh-Hans": "主持预约",
-    "en": "Host Reservation"
+    "en": "Host reservation"
   },
   "registration.hostResv.status": {
     "zh-Hans": "状态",
@@ -85,11 +85,11 @@
   },
   "official.leaderboard.title": {
     "zh-Hans": "赛事榜单",
-    "en": "Event Leaderboard"
+    "en": "Event leaderboard"
   },
   "topicPricing.perTicket.title": {
     "zh-Hans": "分票种定价",
-    "en": "Per-Ticket Pricing"
+    "en": "Per-ticket pricing"
   },
   "topicPricing.extra.title": {
     "zh-Hans": "售卖与结算状态",
@@ -281,7 +281,7 @@
   },
   "citystamp.messageTitle": {
     "zh-Hans": "留给你的一句",
-    "en": "A Note for You"
+    "en": "A note for you"
   },
   "citystamp.tapToReveal": {
     "zh-Hans": "点按揭开",
@@ -329,7 +329,7 @@
   },
   "bundle.receipt.title": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "bundle.receipt.orderNo": {
     "zh-Hans": "订单号",
@@ -345,7 +345,7 @@
   },
   "bundle.units.title": {
     "zh-Hans": "套票权益",
-    "en": "Bundle Units"
+    "en": "Bundle units"
   },
   "bundle.unit.reserve": {
     "zh-Hans": "预约",
@@ -357,7 +357,7 @@
   },
   "bundle.exitCases.title": {
     "zh-Hans": "售后记录",
-    "en": "After-Sales Records"
+    "en": "After-sales records"
   },
   "orientScore.board.title": {
     "zh-Hans": "本场榜单",
@@ -369,11 +369,11 @@
   },
   "orientScore.board.mineSection": {
     "zh-Hans": "本人名次",
-    "en": "My Rank"
+    "en": "My rank"
   },
   "orientScore.board.allSection": {
     "zh-Hans": "全部成绩",
-    "en": "All Ranks"
+    "en": "All scores"
   },
   "orientScore.appeal.singleEntry": {
     "zh-Hans": "申诉这一条计分",
@@ -457,7 +457,7 @@
   },
   "passOrder.refund.reasonTitle": {
     "zh-Hans": "退款原因",
-    "en": "Refund Reason"
+    "en": "Refund reason"
   },
   "passOrder.actionGated": {
     "zh-Hans": "通行证订单取消与退款当前版本暂未开放。",
@@ -529,7 +529,7 @@
   },
   "participation.freeExploreBundle": {
     "zh-Hans": "自由探索权益",
-    "en": "Free-Explore Bundle"
+    "en": "Free-explore bundle"
   },
   "participation.editMerchantApply": {
     "zh-Hans": "去修改",
@@ -557,7 +557,7 @@
   },
   "roamHistory.title": {
     "zh-Hans": "漫游记录",
-    "en": "Roam History"
+    "en": "Roam history"
   },
   "orientScore.syncTasks.confirmTitle": {
     "zh-Hans": "确认同步本场任务？",

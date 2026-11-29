@@ -63,7 +63,7 @@ enum BundlePayResultPresentation: Equatable {
         switch presentation {
         case .processing: return copy.t("返回", "Back")
         case .success: return copy.t("查看订单", "View order")
-        case .failed: return copy.t("重试", "Try again")
+        case .failed: return copy.t("重试", "Retry")
         }
     }
     private var resolvedSecondary: String? {

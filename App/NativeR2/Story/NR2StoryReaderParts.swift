@@ -56,7 +56,8 @@ import SwiftUI
                 Button { openCard?() } label: { NR2CastAvatar(member: member, size: 32) }
                     .buttonStyle(.plain)
                     .disabled(openCard == nil)
-                    .accessibilityLabel(Text(verbatim: member.name))
+                    .accessibilityRepresentation { Text(verbatim: member.name) }
+                    .accessibilityHidden(!(name ?? "").isEmpty)
             } else if name != nil {
                 Image(systemName: "person.crop.circle")
                     .font(.title2).foregroundStyle(.secondary)
@@ -74,6 +75,11 @@ import SwiftUI
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityActions {
+            if let openCard, member != nil {
+                Button("play.nr2.reader.viewRole", action: openCard)
+            }
+        }
         .contextMenu {
             if let openCard, member != nil {
                 Button("play.nr2.reader.viewRole", systemImage: "person.text.rectangle", action: openCard)

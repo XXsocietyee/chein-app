@@ -230,7 +230,8 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                 } footer: { Text("club.inviteFeedback.readOnly") }
                 Section {
                     if model.phase == .loading {
-                        CYLoadingState("club.loading")
+                        CYSkeleton(variant: .row, label: "club.loading")
+                            .listRowBackground(Color.clear)
                             .accessibilityIdentifier("club.inviteFeedback.loading")
                     }
                     if model.phase == .failed {
@@ -352,7 +353,7 @@ struct ClubInvitationFeedbackDetailRoute: Identifiable, Equatable {
                                 }.listRowBackground(Color.clear)
                             }
                         } else {
-                            CYLoadingState("club.loading")
+                            CYSkeleton(variant: .detail, label: "club.loading")
                                 .accessibilityIdentifier("club.inviteFeedback.detail.loading").listRowBackground(Color.clear)
                         }
                         if current {

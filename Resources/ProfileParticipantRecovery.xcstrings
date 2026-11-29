@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry original participant creation"
+            "value": "Save participant again"
           }
         },
         "zh-Hans": {
@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original save is still uncertain. Retry uses the same request ID and frozen details, never a new participant request."
+            "value": "We couldn't confirm this participant was saved. Trying again uses the same details and won't add a second participant."
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Request ID"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry original save"
+            "value": "Try saving again"
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completion requires the authoritative participant returned by this original request. Leaving this page clears the local retry details; a similar list row does not prove the request succeeded."
+            "value": "It's saved once the server confirms this participant. Leaving this page clears these details. A similar name in the list doesn't mean it was saved."
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current-state reading is unavailable. The original result remains uncertain; no request has been replayed."
+            "value": "We can't check right now. It's still unconfirmed, and nothing was sent again."
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inspect uncertain participant save"
+            "value": "Check unconfirmed participant"
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Safety checks are unavailable. Try again later. No new request was sent by this action."
+            "value": "We can't check right now. Try again later. Nothing was sent."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An earlier operation is still unresolved. Inspecting current data does not clear that operation."
+            "value": "Your last change isn't confirmed yet. Checking doesn't cancel it."
           }
         },
         "zh-Hans": {
@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "There's no unresolved operation available to inspect in this session."
+            "value": "Nothing to check right now."
           }
         },
         "zh-Hans": {
@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A current-result check is already in progress."
+            "value": "Checking…"
           }
         },
         "zh-Hans": {

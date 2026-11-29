@@ -90,7 +90,7 @@ import SwiftUI
                 ForEach(Array(list.enumerated()), id: \.offset) { _, merchant in
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: merchant.merchantName ?? "—")
+                            Text(verbatim: merchant.merchantName ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: merchant.merchantName))
                             if let summary = merchant.qualificationSummary {
                                 Text(verbatim: summary).font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -140,7 +140,7 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: 0) {
                         Text(verbatim: copy.t("合计", "Total")).font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: CYSpacing.xs) {
-                            Text(verbatim: priceText ?? "—").font(.headline.monospacedDigit()).foregroundStyle(.primary)
+                            Text(verbatim: priceText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: priceText)).font(.headline.monospacedDigit()).foregroundStyle(.primary)
                             Image(systemName: "chevron.up").font(.caption.weight(.semibold))
                         }
                     }
@@ -192,7 +192,7 @@ struct BundleIncludedRow: View {
     var body: some View {
         Label {
             VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: item.name ?? "—")
+                Text(verbatim: item.name ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: item.name))
                 let stores = item.stores.compactMap(\.merchantName).filter { !$0.isEmpty }
                 if !stores.isEmpty {
                     Text(verbatim: stores.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)

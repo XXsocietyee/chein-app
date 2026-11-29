@@ -246,8 +246,7 @@ import SwiftUI
     private var draftsPage: some View {
         List {
             if draftsLoading {
-                ProgressView { Text("square.compose.loadingDrafts") }
-                    .frame(maxWidth: .infinity)
+                CYSkeleton(variant: .row, label: "square.compose.loadingDrafts")
                     .accessibilityIdentifier("square.cloud.drafts.loading").listRowBackground(Color.clear)
             } else if drafts.isEmpty {
                 ContentUnavailableView {

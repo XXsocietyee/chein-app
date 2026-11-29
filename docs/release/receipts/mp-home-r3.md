@@ -741,7 +741,124 @@ Merged `origin/ui/combined-r7` into `mp/r3-home`. Gates: generate_project OK · 
 |---|---|---|
 | `pages/play/index` 我的游玩记录 (records list + per-run card) → `App/TopicThemeRecordsView.swift` `TopicThemeRecordsView` / `TopicThemeCardView` | First page and the run card were centred `ProgressView`s. P42: the page's own shape. | **Fixed** — list first load is `CYSkeleton(variant: .row, label: "topicXcx.records.loading")` (id `topic.records.loading`); run card is `CYSkeleton(variant: .card, label: "topicXcx.records.cardLoading")` (id `topic.records.cardLoading`), both `.listRowBackground(Color.clear)`, redacted, no motion, VoiceOver reads the existing loading words. Failed / empty / loaded branches unchanged. |
 
+## Round 3 continue (69) — search map loaders (P42)
+
+Rebased onto `origin/mp/r3-home` (continue 68). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `SearchMapExplorerView` hash re-pinned in `test_global_search_category_recovery` with a one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 name other lanes); sweep still build 8b103a0d8 (continue 67); k60-states `→ home` rows closed (continue 66); every K50 page in the area has a row. Re-scan of Home-reachable pages for P42 spinners: the search map's node / merchant detail pages and the explorer's area read still drew spinners. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap` node detail / merchant detail → `App/SearchMapDetailViews.swift` `SearchMapCityDetailView`, `SearchMapMerchantDetailView` | Whole page was a centred `ProgressView("searchMap.loading")`. | **Fixed** — `CYSkeleton(variant: .detail, label: "searchMap.loading")` top-aligned under the inline title, id `searchMap.loading` (the UI test id). Issue / loaded branches unchanged. |
+| `pages/searchmap` area read → `App/SearchMapExplorerView.swift` list loading row | Spinner row with the P10 words (正在查看附近… / map). | **Fixed** — `CYSkeleton(variant: .row)` with the same words as the VoiceOver label, `.listRowBackground(Color.clear)`, id `searchMap.loading` kept. Refresh / pagination inline spinners stay (k60: inline OK). |
+
+## Round 3 continue (70) — P41 search map: zero results with filters on
+
+Merged `origin/ui/combined-r7` (one conflict in `Tests/ContractChecks/test_global_search_category_recovery.py`: kept both re-pin comments, pinned the merged `SearchMapExplorerView.swift`). No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8 (continue 67); k60-states `→ home` rows closed (continue 66); every K50 page in the area has a row. Re-scan of Home-reachable pages against P41 ("every filtered list with zero items: show the active filters with a Clear filters button"): the search map (首页 map button → `pages/searchmap`) showed only 没有找到匹配的地点 when the 筛选 sheet (category / date / price / city tag-role) had narrowed an area to nothing. The MP has `resetFilter` only inside the filter popup. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap` 筛选 → empty list (`resetFilter`) → `App/SearchMapExplorerView.swift` `cityContent` empty state | Zero results with active filters was a dead end: the player had to reopen 筛选, tap 重置, then 搜索此区域. | **Fixed** — when category, date, price, city tag or role is set, the `ContentUnavailableView` adds 当前筛选条件下没有结果… / "Nothing here matches your filters…" and one `.bordered` large 清除筛选 / Clear filters (state-action size) (id `searchMap.empty.clearFilters`). It does the same reset as the sheet's 重置 (keyword and sort kept) and re-searches the area once the filter invalidations have run (`.task(id: clearedFiltersRequest)`). No filters → unchanged. Keys `searchMap.clearFilters`, `searchMap.filteredEmpty` en + zh-Hans (catalog + `docs/search-map-localizations.json`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `SearchMapExplorerView` re-pinned with a one-line reason) · design consistency PASS (state action size: `.controlSize(.large)`). |
+
+## Round 3 continue (71) — placeholders as data on 首页 shelf and Today cards (OWNER GOAL P0)
+
+Rebased onto `origin/mp/r3-home` (continue 70; already contains `origin/ui/combined-r7`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS · `test_native_design_motion` 13 OK. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8; every K50 page in the area has a row (`pages/topic/catalog` is a redirect-only page with no content). Re-scan for "placeholders shown as data" (OWNER GOAL P0 "wrong or missing number"). Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` rail cards (`_buildRecoHero` `metaParts`: only known parts pushed) → `App/HomeFeedView.swift` `HomeFeedShelfCard` | A card with no price read "date · place · —". | **Fixed** — the price part is left out when unknown (never 0, never "—"); a card with nothing known hides the meta line (`HomeFeedShelfLockup` already skips an empty line). `test_native_design_motion` pin updated with a one-line reason. |
+| 首页 Today card (native P2 wave) → `HomeFeedView.swift` Today `meta(_:)` / `facts(_:)` | Unknown start time rendered "— · place" and a clock row with "—". | **Fixed** — time row/part only when known; place row alone otherwise; no line at all when neither is known. |
+
+## Round 3 continue (72) — 首页 pull to refresh keeps content in place (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 71; already contains `origin/ui/combined-r7`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8; k60-states `→ home` rows closed; every K50 page in the area has a row. Re-scan of Home: localization keys (en + zh-Hans) clean, no Chinese-only literals on player paths, no empty-action buttons, activity detail's two host-cancel sheets sit on exclusive layouts. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` `onPullDownRefresh` (rails keep their cards, `正在更新…`) → `App/HomeFeedModel.swift` `reload` | Pull to refresh called `invalidate()`: every rail and the stream emptied, the page flashed back to skeletons and the scroll position jumped; the per-rail 正在更新… line (which needs loaded items) could never show. | **Fixed** — `reload` keeps the loaded rails and first page on screen, re-reads the three rails and page 1 under a new generation, and replaces each in place when it lands (`refreshFirstPage` builds a fresh `HomeFeedPagination`). A changed query still starts from an empty stream; a stale viewer still returns without a request (`testNewViewerReloadClearsLoadedRowsBeforeNewResponse`). Scroll pagination waits for the refresh of the same page generation. New test `HomeFeedReturnModelTests.testPullToRefreshKeepsLoadedContentUntilFreshPageLands`. |
+
+## Round 3 continue (73) — 首页 AI card: dead button and AX clipping (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 72). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8. The `fix/1128c-ai-showcase` branch has not moved since 11-28 13:24, so the Home card is edited here. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` 编辑精选 head (AI card, owner 11-28 12:25) → `App/HomeAIShowcaseCard.swift` `SessionHomeAIShowcase` | 开始 guide did nothing when the guide branch could not start and no root tab bar was installed (dead button). | **Fixed** — the button is drawn only when `guideAvailable(link:canSwitchTab:)` is true; 用 AI 创作 stays. |
+| same, today row (今日 · weather · °C) | One `HStack` of three labels; at AX sizes it clipped. | **Fixed** — `AnyLayout` stacks it vertically at accessibility sizes (same pattern as `ParticipationParityViews`). |
+| same, nearby NPC row | 和 {name} 聊聊 sat trailing beside the text and squeezed the name/line in en and at AX sizes. | **Fixed** — the bordered button sits under the NPC line, leading aligned. |
+
+## Round 3 continue (74) — k60-states → home row #168 (Discovery home states)
+
+Merged `origin/ui/combined-r7` (up to date). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8. k60-states `→ home` rows: #1, #9, #169 closed earlier; #168 taken now. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index` template home (fixture `discovery`) → `App/DiscoveryHomeView.swift` | Banner and template-home loaders were centred `ProgressView` spinners (P42); the 没有玩法 empty state had no action (P41); a refresh with content showed the spinner above the sections. | **Fixed** — both loaders are `CYSkeleton(variant: .card, label: "discovery.loading")` with `.listRowBackground(Color.clear)`, the template skeleton shows only on first read (no value yet); the empty state gets one secondary `CYStateActionButton` 重试 (`action.retry`, kit size) that re-reads the home. Not-configured state left as is (`RouteUnavailableState` has no `title:` on combined yet, F11). |
+| same page → 路线 entry → `App/TopicBrowserView.swift` (MP topic list) | First read was a centred `topic.loading` spinner (P42). | **Fixed** — `CYSkeleton(variant: .feedCard, label: "topic.loading")` (same card shape as the list); the load-more spinner at the end stays (allowed). |
+
+## Round 3 continue (75) — activity list search with no results (P41)
+
+On `origin/mp/r3-home` (continue 74; `ui/combined-r7` already merged). No coordinator item for mp-home after the 00:55 section; sweep still build 8b103a0d8; k60-states `→ home` rows #1, #9, #168, #169 all closed. Every K50 page in the area has a row, so this re-scans Home-reachable pages. Activity detail fact rows checked against `scene-play-activity-detail/index.wxml:34-37`: the MP also shows 「—」 for an unknown 分类 / 集合点, so no change there. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/activity/list/index` (首页 banner 和朋友报名活动) → `App/OfficialEventsBrowserView.swift` | A search with no results showed the title and hint but no way out except clearing the field by hand (P41: no-results needs a next step). | **Fixed** — the search empty state adds one secondary `CYStateActionButton` 清除搜索 / Clear search (`official.list.clearSearch`, en + zh-Hans) that clears the keyword and shows the tab's full list again. Tab empty states (no search) stay title-only as in MP `EMPTY_COPY`. |
+
+## Round 3 continue (76) — activity detail review rows: placeholder as data (OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 75; `ui/combined-r7` already merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS · `test_activity_reviews` + `test_activity_detail_page_ready` OK. No coordinator item for mp-home after the 00:55 section (01:30 → 04:50 name other lanes); sweep still build 8b103a0d8 (`mp-home/sheet-en.jpg` re-checked: nothing new); k60-states `→ home` rows #1, #9, #168, #169 closed; `cursor-k50-p03.md` lane-layout rows are `pages/activity/*` (mp-activity) and the activity-list title is already 活动列表没能打开. Re-scan of Home-reachable detail pages for "—" shown as data. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:113` `activity-comment__stars` (`wx:for="{{item.rating}}"`) → `App/ActivityReviewsSection.swift` `ActivityReviewCard` | A review with no rating printed a bare "—" where the stars go; the MP draws no stars. | **Fixed** — the stars row (id `activity.reviews.rating.N`) is drawn only when the review has a rating; no row otherwise. |
+| same, `activity-comment__head` (name · time) | Name and date shared one `HStack`; at AX sizes the name squeezed word by word. | **Fixed** — `AnyLayout` stacks name over date at accessibility sizes (spacer only in the row layout), same pattern as continue 73. |
+
+## Round 3 continue (77) — search map stale selection had no way back (k60-states H1, OWNER GOAL P0)
+
+On `origin/mp/r3-home` (continue 76; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 after the `test_global_search_category_recovery` SearchMapExplorerView re-pin (one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8. k60-states H1 hand-off names `→ home: SearchMapExplorerView:198,227` (`mapLayers.changed`). Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` selected-marker card → 查看活动详情 / 查看关联主题 / public layer 查看详情 → `App/SearchMapExplorerView.swift` both `.navigationDestination` else branches | When the area or reader changed before the push landed, the pushed page was a bare `ContentUnavailableView` (页面内容已变化，请返回后重新打开) with no button: the copy says go back but offers nothing (dead end). | **Fixed** — both branches use `MemberMissingLinkState(title: "mapLayers.changed", identifier: "mapLayers.staleSelection")`: same words and id, the shared `CYStateLayout` with 返回 / Back (`mapLayers.staleSelection.back`) that pops the page. `RouteUnavailableState(title:)` is not on `ui/combined-r7` yet, so the existing state with a title was used. `.relatedTopic` with no topic id cannot be pushed (`openLayerActivity` guard). |
+
+## Round 3 continue (78) — topic session picker: MP session rows (P-18/P-30)
+
+On `origin/mp/r3-home` (continue 77; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8; k60-states `→ home` rows #1, #9, #168, #169 and H1 closed. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/components/cy/session-picker/index.js` `sessionRows` / `isWindow` / `singleDayText` (topic 查看场次 sheet) → `Core/TopicSessionSelection.swift` `TopicSessionSelectionResolution`, `App/TopicSessionSelectionView.swift` | Native listed every `activityList` row in server order, including the activity the publisher auto-creates for the whole topic window (starts 00:00, spans days), so players saw a fake "session" next to the real ones, and a multi-day window could make a one-session topic read as 选择场次. | **Fixed** — `sessionRows` drops activities spanning more than 24 h when real sessions exist (keeps it when it is the only row), sorts by start (undated last, ties in server order); `resolve` and the flow snapshot use those rows, so 选择票种 / 选择场次 follows the real count. A remaining window row reads 随时可玩 · 至 12月31日 / "Play any time · until Dec 31" instead of 00:00 start/end lines (key `topic.sessionSelection.anyTime %@` en + zh-Hans, id `topic.sessionSelection.anyTime.N`). Test `TopicSessionSelectionTests.testSessionRowsDropTheTopicWindowAndSortByStart`. Not ported: the MP's in-sheet per-session ticket read + 下一步 · 去结算 footer (native pushes the session's registration sheet, where the ticket is chosen; R7-PC-B1-13). |
+
+## Round 3 continue (79) — search map: VoiceOver never reads "em dash" as a value
+
+On `origin/mp/r3-home` (continue 78; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 after the `test_global_search_category_recovery` SearchMapFilterSheet re-pin (one-line reason) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8 (`zh-Hans-wave-today-club.jpg`, `zh-Hans-rep3-activity-detail.jpg` re-checked: the faint logo and the faded hero title are the launch fade / `cyHeroTitleRise` caught mid-animation, sweep timing). k60-states `→ home` rows #1, #9, #168, #169 and H1 closed. Level B (Crafted).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` offline bar (cached clock) → `App/SearchMapOfflineBanner.swift` `spokenCache`; 筛选 价格 最低 / 最高 → `App/SearchMapFilterSheet.swift` | With no cached clock / an empty price field, the VoiceOver value was the literal "—", read aloud as "em dash" (placeholder as data, OWNER GOAL P0 / a11y). | **Fixed** — the value is empty when unknown (VoiceOver reads the label and hint only; the field's own "text field" trait says it is empty). Visible UI unchanged. |
+
+## Round 3 continue (80) — route preview loading: skeleton, not a spinner (k60-states #262)
+
+On `origin/mp/r3-home` (continue 79; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8 (`mp-home/sheet-zh-Hans.jpg`, `sheet-en.jpg`, covered earlier). k60-states `→ home` row #262 was the one still open; #9 (filter 品类) closed in continue 66. Level B (Crafted).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/searchmap/index` 去这里 / route preview → `App/SearchRoutePreviewView.swift` | While the walking route loaded, the page showed a lone `ProgressView` where the route map and steps go (k60-states #262, P42). | **Fixed** — `CYSkeleton(variant: .mapCard, label: "searchMap.loading")` (id `searchMap.route.loading`): the map-card shape with the loading words for VoiceOver; error (`SearchMapIssue` + retry) and loaded states unchanged. |
+
+## Round 3 continue (81) — topic stat bar: open hours read as a range
+
+On `origin/mp/r3-home` (continue 80; `ui/combined-r7` merged, up to date). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. No coordinator item for mp-home after the 00:55 section (brief last updated 04:50, other lanes); sweep still build 8b103a0d8 (covered earlier). k60-states `→ home` rows #1, #9, #168, #169, #262 and H1 all closed; no new `→ home` rows. Re-scan of Home-reachable pages for bare spinners and "—" as data: none left outside MP-pinned cases (topic duration em dash per `pages/topic/index`). Level B (Crafted).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/topic/index` stat row 营业时间 → `App/TopicXcxSections.swift` `TopicXcxStatBar` `open` tile | The open-hours tile joined start and end with a hyphen-minus ("09:00-18:00"), which reads as a minus sign and is not a range mark in either language. | **Fixed** — en dash ("09:00–18:00"), the range mark used in zh-Hans and en; label, id `topic.statBar` and layout unchanged. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 80): route preview first load shows the map-card skeleton, then the route map + steps (en + zh-Hans, AX5, dark).
+- Needs a simulator pass (continue 76): activity detail review without a rating shows name, date and text with no stars row; AX5 stacks name over date (en + zh-Hans).
+- Needs a simulator pass (continue 75): activity list, search 灯笼 with no results shows 清除搜索 / Clear search; tap shows the 进行中 list again (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 74): `discovery` fixture first read shows card skeletons, then the shelves; empty home shows 重试; 路线 sheet first read shows feed-card skeletons (en + zh-Hans).
+- Needs a simulator pass (continue 73): 首页 AI card at AX5 (today row stacked, NPC chat under the line) en + zh-Hans.
+- Needs a simulator pass (continue 72): `d2-home` pull to refresh keeps the rails and stream, shows 正在更新… under 附近活动 / 即将上线 and 编辑精选, then the new cards (en + zh-Hans); AppUnit `HomeFeedReturnModelTests` + `NormalHomeRuntimeRecoveryTests`.
+- Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 66): `d2-home` first read shows the page skeleton (banner, rail cards, stream cards) then content; rails load with two shelf skeletons; searchmap filter 品类 loading row (en + zh-Hans, AX5, dark).
@@ -833,8 +950,13 @@ Merged `origin/ui/combined-r7` into `mp/r3-home`. Gates: generate_project OK · 
 - Needs a simulator pass (continue 64): `d2-search` first frame shows the 类别 skeleton (never a missing section), then six capsules (zh + en).
 - Needs a simulator pass (continue 63): en signed-in keyword search shows unified rows as "Topic · City topic" (no Chinese labels).
 
+- Needs a simulator pass (continue 70): searchmap with a date/price filter and no results shows the filtered-empty line + 清除筛选; tapping it reloads the area unfiltered (en + zh-Hans, AX5).
+- Needs a simulator pass (continue 69): search map node / merchant detail and the area read show redacted shapes on first load (en + zh-Hans, AX5).
+
 ## For other lanes
+- mp-publish: `App/DiscoveryTemplateBrowserView.swift:196` stale topic push shows a bare `Text("social.changed")` (unstyled sentence, k60 H1 pattern); use `MemberMissingLinkState(title: "social.changed", identifier: ...)` like `SearchMapExplorerView` (continue 77).
 - ds-consistency: in the 01:51 sweep (d70797fe2) the `d2-home-offline` Retry still renders small although its `ContentUnavailableView` has `.controlSize(.large)` (run 61). Other states inside a List row may show the same; mp-home put the size on the button itself (continue 65).
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.
 - en-layout / publish lanes: other 类别/品类 keys still read "Groups" in en: `mapActivity.categories` (品类), `playkitAuthor.categories`, `projectEdit.categoriesTitle`; likely "Categories".
 - mp-states: the 07:05 `d2-home-empty` next-step item is done on `mp/r3-home` (continue 30); `r3-roam-routes-empty` stays yours / mp-roam.
+- Needs a simulator pass (continue 78): topic with a window activity + two sessions shows only the two sessions sorted by start under 日期; window-only topic shows 选择票种 with 随时可玩 · 至 … (en + zh-Hans).

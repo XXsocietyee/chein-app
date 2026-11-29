@@ -31,6 +31,28 @@ import XCTest
             return .init(items: number == 1 ? Array(repeating: item, count: query.pageSize) : [], number: number, size: query.pageSize)
         }
     }
+    /// mp-home r3 continue 72: pull to refresh keeps the loaded rails and stream on screen until the new page lands.
+    func testPullToRefreshKeepsLoadedContentUntilFreshPageLands() async throws {
+        let model = HomeFeedModel(), reader = Reader()
+        await model.resume(reader: reader, query: .init())
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertNotNil(model.sections[.nearby])
+        let started = expectation(description: "Refresh page held")
+        reader.hold = true; reader.onHeld = { started.fulfill() }
+        let task = Task { await model.reload(reader: reader, query: .init()) }
+        await fulfillment(of: [started], timeout: 2)
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertNotNil(model.sections[.nearby])
+        XCTAssertTrue(model.loading)
+        let fresh = try reader.pageValue()
+        reader.held?.resume(returning: fresh)
+        await task.value
+        XCTAssertEqual(model.pagination.items.count, 1)
+        XCTAssertEqual(model.pagination.nextPage, 2)
+        XCTAssertEqual(reader.requests.last?.1, 1)
+        XCTAssertFalse(model.loading)
+        XCTAssertFalse(model.pageFailed)
+    }
     func testCancelledResumeCannotClearCurrentSnapshot() async {
         let model = HomeFeedModel(), reader = Reader()
         await model.resume(reader: reader, query: .init())

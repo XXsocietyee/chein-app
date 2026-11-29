@@ -372,7 +372,7 @@ private struct TeamHomeRow: View {
             commandWriter?.adopt(key: key, requestID: requestID)
             let permit = model.captureRun()
             Task { await model.run(permit: permit) { _ = await commandWriter?.query(key: key) } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.query) }
+        } label: { Text("team.recovery.query") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.query")
         Button {
             guard fields["action"] != nil else { return }
@@ -387,16 +387,16 @@ private struct TeamHomeRow: View {
                     _ = await commandWriter?.submit(key: key, path: "api/team/command", fields: fields)
                 }
             } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.retry) }
+        } label: { Text("team.recovery.retry") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.retry")
         Button {
             guard fields["action"] != nil else { return }
             commandWriter?.adopt(key: key, requestID: requestID)
             let permit = model.captureRun()
             Task { await model.run(permit: permit) { _ = await commandWriter?.cancel(key: key, fields: fields) } }
-        } label: { Text(verbatim: TeamCommandRecoveryCopy.abort) }
+        } label: { Text("team.recovery.abort") }
             .disabled(model.running).accessibilityIdentifier("team.recovery.abort")
-        Text(verbatim: TeamCommandRecoveryCopy.abortNote)
+        Text("team.recovery.abortNote")
             .font(.footnote).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityIdentifier("team.recovery.abortNote")

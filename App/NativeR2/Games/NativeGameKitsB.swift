@@ -135,7 +135,7 @@ extension PlayKitScreen {
                                 .buttonStyle(.bordered)
                         } }
                     } else {
-                        ProgressView("playkit.hidden.scenePending").frame(maxWidth: .infinity, minHeight: 200)
+                        CYSkeleton(variant: .card, label: "playkit.hidden.scenePending").listRowBackground(Color.clear)
                     }
                 }
                 .id(childReset)

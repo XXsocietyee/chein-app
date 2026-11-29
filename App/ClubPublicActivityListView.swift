@@ -253,9 +253,7 @@ import SwiftUI
         String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), table: "ClubPublicTopics", locale: locale))
     }
     private var activityLoading: some View {
-        ProgressView { Text("club.loading") }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
+        CYSkeleton(variant: .row, label: "club.loading")
             .accessibilityIdentifier("club.publicTopics.loading")
     }
     private var unavailableState: some View {

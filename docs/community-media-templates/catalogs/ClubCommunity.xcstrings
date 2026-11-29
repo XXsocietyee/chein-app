@@ -551,7 +551,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Create comment"
+            "value": "Post comment"
           }
         },
         "zh-Hans": {
@@ -619,7 +619,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This switches the current like state. Do not retry if the result is unknown."
+            "value": "This likes or unlikes the post. If we can’t confirm it, refresh before tapping again."
           }
         },
         "zh-Hans": {
@@ -636,7 +636,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the exact target before deleting."
+            "value": "Make sure this is the one you want to delete."
           }
         },
         "zh-Hans": {
@@ -772,7 +772,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Result unknown. This target is locked; do not retry."
+            "value": "We couldn’t confirm this. It won’t be sent again; refresh to check."
           }
         },
         "zh-Hans": {
@@ -789,7 +789,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action unavailable or evidence changed. Refresh and review again."
+            "value": "This isn’t available, or the post changed. Refresh and try again."
           }
         },
         "zh-Hans": {

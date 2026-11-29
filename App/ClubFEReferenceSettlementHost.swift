@@ -86,7 +86,7 @@ enum ClubFEReferenceMoneyWriteGate {
             Group {
                 switch phase {
                 case .loading:
-                    Section { CYLoadingState() }
+                    Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
                 case .failed:
                     Section {
                         // CLB-r9-native-03: system failure state.

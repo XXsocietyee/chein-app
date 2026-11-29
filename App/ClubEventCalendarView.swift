@@ -92,7 +92,7 @@ import SwiftUI
             .cyAdaptiveSegmented()
             .accessibilityIdentifier("club.calendar.mode")
             if model.loading {
-                CYLoadingState(messageIdentifier: "club.calendar.loading").listRowBackground(Color.clear)
+                CYSkeleton(variant: .row).listRowBackground(Color.clear).accessibilityIdentifier("club.calendar.loading")
             }
             if let failure = model.failure {
                 ContentUnavailableView {
@@ -177,6 +177,7 @@ import SwiftUI
                     .font(.headline)
                     .monospacedDigit()
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityLabel(Text(verbatim: spokenMonth))
                     .accessibilityIdentifier("club.calendar.month")
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
@@ -198,6 +199,8 @@ import SwiftUI
                     Text(verbatim: cell.day.id)
                         .font(.headline)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(Text(verbatim: spokenDay(cell.day)))
+                        .accessibilityAddTraits(.isHeader)
                     ForEach(cell.events) { event in eventRow(event, showDate: false) }
                 }
             } else {
@@ -230,7 +233,7 @@ import SwiftUI
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(Text("club.calendar.day \(cell.day.id) \(cell.events.count)"))
+                        .accessibilityLabel(Text(verbatim: spokenDay(cell.day) + ", ") + Text("club.calendar.dayCount \(cell.events.count)"))
                         .accessibilityAddTraits(selected ? .isSelected : [])
                         .accessibilityIdentifier("club.calendar.day.\(cell.day.id)")
                     }
@@ -240,6 +243,7 @@ import SwiftUI
                         .font(.headline)
                         .monospacedDigit()
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel(Text(verbatim: spokenDay(selectedDay)))
                         .accessibilityAddTraits(.isHeader)
                     let events = snapshot.events.filter { $0.startDay == selectedDay }
                     if events.isEmpty {
@@ -272,6 +276,24 @@ import SwiftUI
                 ForEach(snapshot.undated) { event in eventRow(event, showDate: false) }
             }
         }
+    }
+    /// VoiceOver reads the visible MP "2026-11" / "2026-11-29" as numbers with dashes; speak the written date instead.
+    private var spokenCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        return calendar
+    }
+    private var spokenMonth: String {
+        let calendar = spokenCalendar
+        guard let date = calendar.date(from: DateComponents(year: month.year, month: month.month, day: 1)) else { return month.key }
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).year().month(.wide)
+        return date.formatted(style)
+    }
+    private func spokenDay(_ day: ClubEventDay) -> String {
+        let calendar = spokenCalendar
+        guard let date = calendar.date(from: DateComponents(year: day.year, month: day.month, day: day.day)) else { return day.id }
+        let style = Date.FormatStyle(date: .long, time: .omitted, locale: locale, calendar: calendar, timeZone: calendar.timeZone)
+        return date.formatted(style)
     }
     @ViewBuilder private func eventRow(_ event: ClubCalendarEvent, showDate: Bool) -> some View {
         if governance.topicDestination != nil {

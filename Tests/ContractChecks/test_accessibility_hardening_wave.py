@@ -71,8 +71,10 @@ class FPA3ClubChannelMessaging(unittest.TestCase):
         top = s[s.index('private var channelTopBar'):s.index('"club.channel.muteButton"')]
         self.assertIn('Text(channel.name)', top)
         self.assertNotIn('.lineLimit(1)\n                            .truncationMode(.tail)', top)
-        # mp-club r3 pass 39: the name is the centred `.principal` title now, so it wraps centred.
-        self.assertIn('.cyWrapText(alignment: .center)', top)
+        # mp-club r3 pass 39: the name is the centred `.principal` title. a11y-dt r3 run 77: the nav bar has a fixed
+        # height, so the name takes two lines (one at AX sizes, capped at xxxLarge) and long-press opens the Large Content Viewer.
+        self.assertIn('.lineLimit(composerTypeSize.isAccessibilitySize ? 1 : 2)', top)
+        self.assertIn('.accessibilityShowsLargeContentViewer()', top)
 
 
 class FPA4ActivityDetail(unittest.TestCase):

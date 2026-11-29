@@ -32,7 +32,7 @@ import SwiftUI
                                     Text(resultKey(row))
                                 } label: {
                                     VStack(alignment: .leading, spacing: 4) {
-                                        Text(verbatim: row.event ?? "—").font(.headline)
+                                        Text(verbatim: row.event ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: row.event)).font(.headline)
                                         HStack(spacing: 4) {
                                             Text(row.channel == "wx" ? LocalizedStringKey("d7.deliveryLog.channel.wx") : LocalizedStringKey("d7.deliveryLog.channel.push"))
                                             Text(verbatim: "·").accessibilityHidden(true)

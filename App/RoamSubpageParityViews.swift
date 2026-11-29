@@ -88,6 +88,7 @@ struct RoamRunCardTitle: View {
 /// RunCard date (M/D/YY), 公里 / 探店 / 用时, medal marks and `{n} 枚邮票`.
 struct RoamRunCardParityMeta: View {
     let record: RoamHistoryRecord
+    @ScaledMetric(relativeTo: .footnote) private var medalTile: CGFloat = 26
     var body: some View {
         let card = RoamRunCardPresentation(record)
         VStack(alignment: .leading, spacing: 8) {
@@ -98,13 +99,20 @@ struct RoamRunCardParityMeta: View {
             }
             if !card.medals.isEmpty || card.stamps > 0 {
                 Divider().overlay(CYColor.borderSubtle)
+                // MP rc__badges: each medal is a filled star in a small elevated tile (status-warning ink), then the plain
+                // tertiary `{n} 枚邮票` label with no icon.
                 HStack(spacing: 8) {
                     ForEach(Array(card.medals.enumerated()), id: \.offset) { _, medal in
-                        Image(systemName: "hexagon.fill").foregroundStyle(CYNight.lantern).accessibilityLabel(Text(verbatim: medal))
+                        Image(systemName: "star.fill")
+                            .font(.footnote)
+                            .foregroundStyle(CYColor.warningText)
+                            .frame(width: medalTile, height: medalTile)
+                            .background(CYColor.bgElevated, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
+                            .accessibilityLabel(Text(verbatim: medal))
                     }
                     if card.stamps > 0 {
-                        Label { Text("roamSub.w208.history.stamps \(card.stamps)") } icon: { Image(systemName: "star.fill").foregroundStyle(CYNight.lantern) }
-                            .font(.caption).foregroundStyle(CYColor.textSecondary)
+                        Text("roamSub.w208.history.stamps \(card.stamps)")
+                            .cyText(.caption).foregroundStyle(CYColor.textTertiary)
                     }
                 }
             }
@@ -642,7 +650,7 @@ struct RoamPOIMissingView: View {
     @ViewBuilder private var photoSquare: some View {
         let shape = RoundedRectangle(cornerRadius: CYRadius.inner, style: .continuous)
         if let raw = draft?.pictureURL, let url = URL(string: raw), url.scheme == "https" {
-            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { ProgressView() }
+            AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { CYColor.skeletonBase }
                 .frame(width: 64, height: 64).clipShape(shape)
                 .accessibilityHidden(true)
         } else {

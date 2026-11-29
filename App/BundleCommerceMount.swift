@@ -259,7 +259,10 @@ enum BundleCommerceFailure {
     var body: some View {
         Group {
             if phase == .loading {
-                ProgressView { Text("cy.state.loading") }
+                // k60-states r3 F14 (P42): the shared bundle status host loads with the page skeleton, not a spinner.
+                CYSkeleton(variant: .row, label: "cy.state.loading")
+                    .padding()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .accessibilityIdentifier("bundle.commerce.loading")
             } else {
                 ContentUnavailableView {

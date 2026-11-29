@@ -75,12 +75,19 @@ public struct ClubGapCoopPoolSection: View {
     private var content: some View {
         switch state {
         case .idle, .loading:
-            CYLoadingState()
+            CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
         case .permission(let reason):
             ContentUnavailableView("club.coopPool.permissionTitle", systemImage: "lock", description: Text(verbatim: reason))
         case .error(let reason):
-            // The former empty state took `onRetry` without an action title, so it drew no button; pull to refresh retries.
-            ContentUnavailableView(ClubCoopPoolCopy.loadFailed, systemImage: "exclamationmark.triangle", description: Text(verbatim: reason))
+            ContentUnavailableView {
+                Label { Text(verbatim: ClubCoopPoolCopy.loadFailed) } icon: { Image(systemName: "exclamationmark.triangle") }
+            } description: {
+                Text(verbatim: reason)
+            } actions: { CYStateActions {
+                Button(action: onRetry) { Text("messaging.retry") }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("club.coopPool.retry")
+            } }
         case .ready(let items):
             if items.isEmpty {
                 ContentUnavailableView(ClubCoopPoolCopy.emptyTitle, systemImage: "tray")

@@ -38,8 +38,210 @@ Lane `k60-contracts-d`, branch `mp/r3-k60-contracts-d` (from `origin/ui/combined
 
 No Core model change was needed in this slice: every field the fixtures carry was already decoded.
 
+## Slice 2 (11-29): reward-pledge fulfilment + lifecycle, noncash reads, topic cover selection, 21 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/reward-pledge/fulfilment/preview` | POST JSON `awardId` | `K60RewardPledgeContractTests.testFulfilmentPreviewIsJSONPostWithAwardIDOnly` | request shape only |
+| `/api/reward-pledge/fulfilment/redeem` | POST JSON `awardId, confirm` | `K60RewardPledgeContractTests.testFulfilmentRedeemIsJSONPostWithAwardIDAndExplicitConfirm` | request shape only |
+| `/api/reward-pledge/fulfilment/awards` | GET (no query) | `K60RewardPledgeContractTests.testFulfilmentStoreAwardsIsBareGetAndDecodesAwardRows` | pinned (request shape + `RewardPledgeAwardRow.decodeList`) |
+| `/api/reward-pledge/fulfilment/resolve` | POST JSON `code` (trimmed) | `K60RewardPledgeContractTests.testFulfilmentResolveIsJSONPostWithTrimmedCodeOnly` | request shape only |
+| `/api/reward-pledge/ops/{op}/{key}` | GET, op in draft/submit/confirm/hold/withdraw/expire/return | `K60RewardPledgeContractTests.testOpsReceiptIsBareGetWithOpAndKeyInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/submit` | POST, no body | `K60RewardPledgeContractTests.testPledgeSubmitIsBarePostWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/confirm` | POST, no body | `K60RewardPledgeContractTests.testPledgeConfirmIsBarePostWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}` | GET (no query) | `K60RewardPledgeContractTests.testPledgeReadIsBareGetWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/{pledgeId}/freeze` | POST JSON `ruleVersion` | `K60RewardPledgeContractTests.testPledgeFreezeIsJSONPostWithRuleVersionOnly` | request shape only |
+| `/api/reward-pledge/{pledgeId}/stats` | GET (no query) | `K60RewardPledgeContractTests.testPledgeStatsIsBareGetWithPledgeIDInPath` | request shape only |
+| `/api/reward-pledge/versions/{versionId}/hold` | POST, no body | `K60RewardPledgeContractTests.testVersionHoldIsBarePostWithVersionIDInPath` | request shape only |
+| `/api/reward-pledge/versions/{versionId}/withdraw` | POST, no body | `K60RewardPledgeContractTests.testVersionWithdrawIsBarePostWithVersionIDInPath` | request shape only |
+| `/api/reward-pledge/awards/{awardId}/return-to-pool` | POST, no body | `K60RewardPledgeContractTests.testAwardReturnToPoolIsBarePostWithAwardIDInPath` | request shape only |
+| `/api/reward-pledge/review/{versionId}` | GET (no query) | `K60RewardPledgeContractTests.testReviewVersionIsBareGetWithVersionIDInPath` | request shape only |
+| `/api/rewards/noncash/cases/{caseId}` | GET (no query) | `K60RewardPledgeContractTests.testNoncashCaseReadIsBareGetWithCaseIDInPath` | request shape only |
+| `/api/rewards/noncash` | GET (no query) | `K60RewardPledgeContractTests.testNoncashListIsBareGetAndDecodesAwardRows` | pinned (request shape + `RewardPledgeAwardRow.decodeList`) |
+| `/api/rewards/noncash/{awardId}` | GET (no query; `/` refused) | `K60RewardPledgeContractTests.testNoncashDetailIsBareGetWithAwardIDInPath` | request shape only |
+| `/api/rewards/noncash/versions/{versionId}` | GET `branch=THEME, subjectId` | `K60RewardPledgeContractTests.testNoncashOfferIsGetWithBranchAndSubjectQuery` | request shape only |
+| `/api/rewards/noncash/subjects/{subjectId}` | GET (no query) | `K60RewardPledgeContractTests.testNoncashSubjectCatalogIsBareGetWithSubjectIDInPath` | request shape only |
+| `/api/topic/cover/selection` | POST JSON `topicId, expectedConfigVersion, expectedSelectionVersion, expectedContentSlotId, requestId, assetId, sourceVersion, contentHash` | `K60TopicCoverContractTests.testSelectionIsJSONPostWithCASFieldsAndDecodesReceipt` | pinned (author-only approval seam) |
+| `/api/topic/cover/selection/status` | POST JSON, same 8 fields | `K60TopicCoverContractTests.testSelectionStatusIsJSONPostWithSameCASFieldsAndDecodesReceipt` | pinned (author-only approval seam) |
+
+No Core model change: `RewardPledgeAwardRow` already decodes every award field (including numeric `historyId`), and the cover receipt decoder is exact-key. `api/reward-pledge/drafts` is left for the next run (needs a `CouponDefinition` fixture).
+
+## Slice 3 (11-29): workshop owned package, paid installed text, paid professional targets/operations, owned list/detail, reward-pledge drafts, 11 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/workshop/owned/package` | POST form `claim_id` (no query, `no-store`) | `K60WorkshopContractTests.testOwnedPackageIsFormPostWithClaimIDAndDecodesFrozenTerms` | pinned (separate read approval; decodes `claimId, checkedAt, availability, packageInfo{versionLabel, validUntil, termsVersion, commercialUse, adaptation, translation, allowedRegions, theme/merchant/runLimit, requiredBindingCount}`) |
+| `/api/workshop/owned/list` | POST form, empty body (no query) | `K60WorkshopContractTests.testOwnedListIsFormPostWithEmptyBodyAndDecodesClaims` | pinned (decodes `availability, hasMore`, item `claimId, acquiredAt, validUntil, storedStatus, status, publicationStatus`) |
+| `/api/workshop/owned/detail` | POST form `claim_id` | `K60WorkshopContractTests.testOwnedDetailIsFormPostWithClaimIDAndDecodesItem` | pinned (decodes `checkedAt`, item incl. `publicationStatus=RETIRED`) |
+| `/api/workshop/v2/purchased/installed-text/detail` | POST form `license_id, request_id` | `K60WorkshopContractTests.testInstalledTextDetailIsFormPostWithLicenseAndRequestIDAndDecodesMemberText` | pinned (body-read approval; decodes member text `title, questionName, questionAnswer, hint1, hint2, answerReveal` bound to the install receipt) |
+| `/api/workshop/purchased/professional-targets/list` | POST JSON `licenseId, beforeTopicId` | `K60WorkshopContractTests.testProfessionalTargetsListIsJSONPostWithLicenseAndDecodesTargets` | pinned (decodes `topicId, name, productType, routeConfigVersion, mode, ownerModeFingerprint`, page `hasMore/nextBeforeTopicId`) |
+| `/api/workshop/purchased/professional-targets/detail` | POST JSON `licenseId, topicId` | `K60WorkshopContractTests.testProfessionalTargetDetailIsJSONPostWithLicenseAndTopicAndDecodesTarget` | pinned |
+| `/api/workshop/purchased/professional-operations/status` | POST JSON `requestId` | `K60WorkshopContractTests.testProfessionalOperationStatusIsJSONPostWithRequestIDOnlyAndDecodesCreation` | pinned (decodes `state, safeToReplace, commandHash, createdAt, rejectionCode, creation{templateId, targetTopicId, state}`) |
+| `/api/workshop/purchased/professional-operations/history` | POST JSON `licenseId, beforeOperationKey` | `K60WorkshopContractTests.testProfessionalOperationHistoryIsJSONPostWithLicenseAndCursorAndDecodesReferences` | pinned (decodes `operationKey, commandHash, command`, `scannedCount`) |
+| `/api/workshop/purchased/professional-operations/submit` | POST JSON, the 15 command fields (`schema … confirmedMode`), via the mutation transport only | `K60WorkshopContractTests.testProfessionalOperationSubmitIsJSONPostWithFullCommandThroughMutationTransport` | pinned (write approval + one-shot confirmation; recording transport, nothing sent) |
+| `/api/workshop/purchased/professional-operations/cancel` | POST JSON, same command body | `K60WorkshopContractTests.testProfessionalOperationCancelIsJSONPostWithSameCommandAndDecodesCancelled` | pinned (recording transport) |
+| `/api/reward-pledge/drafts` | POST JSON `requestId, couponId, supplyRef, terms, quantity, serviceStart, serviceEnd, redeemStart, redeemEnd, rewardKind=NON_CASH` | `K60RewardPledgeContractTests.testPledgeDraftIsJSONPostWithCouponSupplyAndWindowFromCoupon` | request shape only (merchant pledge write; window copied from the coupon) |
+
+No Core model change: the workshop decoders are exact-key and already keep every field these fixtures carry (the MP has no workshop page; specs come from the Core contracts). Fixtures reuse the module's synthetic `WorkshopPackageTestData`, `WorkshopPaidTextFixture` and `WorkshopProfessionalFixture`.
+
+## Slice 4 (11-29): workshop v2 purchased + install, creator pending-packages + public-theme-use, video bounty, 20 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/workshop/v2/purchased/list` | POST form, empty body or `before_order_line_id` (no query, `no-store`) | `K60WorkshopContractTests.testPurchasedV2ListIsFormPostWithOptionalCursorAndDecodesLicenseTerms` | pinned (decodes `checkedAt, hasMore, nextBeforeOrderLineId`, item `licenseId, moduleId, purchasedVersionId, acquiredAt, termsVersion, status, commercialUse, adaptation, translation, allowedRegions, theme/merchant/runLimit`) |
+| `/api/workshop/v2/purchased/detail` | POST form `license_id` | `K60WorkshopContractTests.testPurchasedV2DetailIsFormPostWithLicenseIDAndDecodesItem` | pinned (decodes `contentHash, termsHash`; bare license keeps `checkedAt` as em dash) |
+| `/api/workshop/v2/purchased/install/targets` | POST form `license_id, before_draft_id` | `K60WorkshopContractTests.testInstallTargetsIsFormPostWithLicenseAndDraftCursorAndDecodesMemberTemplates` | pinned (decodes `targetDraftId, targetRevision, businessType, targetPayloadHash, title`) |
+| `/api/workshop/v2/purchased/install/history` | POST form `license_id, before_command_key` | `K60WorkshopContractTests.testInstallHistoryIsFormPostWithLicenseAndCommandCursorAndDecodesOutcomes` | pinned (decodes outcome `requestId, state, ownedDraftId, installedAt, holdDeadline`, command `planningRegion, targetDraftId`) |
+| `/api/workshop/v2/purchased/install/status` | POST form `request_id` only | `K60WorkshopContractTests.testInstallStatusIsFormPostWithRequestIDOnlyAndDecodesReservedHold` | pinned (RESERVED: no draft id, no installedAt) |
+| `/api/workshop/v2/purchased/install/submit` | POST JSON, 13 command fields (`schema … commercialUse`), mutation seam only | `K60WorkshopContractTests.testInstallSubmitIsJSONPostWithFullCommandThroughMutationTransport` | pinned (one-shot confirmation; recording transport, nothing sent) |
+| `/api/workshop/creator/pending-packages/author` | POST JSON, 21 command fields (`requestId … acquisition`), mutation seam only | `K60WorkshopCreatorContractTests.testPendingAuthorIsJSONPostWithTwentyOneCommandFieldsThroughMutationSeam` | pinned (decodes metadata `targetId, revision, sourceTemplateId, moduleId, termsVersion, createdAt`; proposal only, no listing) |
+| `/api/workshop/creator/pending-packages/list` | POST JSON `sourceTemplateId` (+ optional `afterTargetId`) | `K60WorkshopCreatorContractTests.testPendingListIsJSONPostWithSourceTemplateAndCursorAndDecodesProposals` | pinned (decodes `hasMore, nextCursor`, item `versionId, offerVersion`, expiry window) |
+| `/api/workshop/creator/pending-packages/detail` | POST JSON `sourceTemplateId, targetId, expectedRevision` | `K60WorkshopCreatorContractTests.testPendingDetailIsJSONPostWithTargetAndRevisionAndDecodesOfferTerms` | pinned (decodes `termsDocument, omittedPlanningMetadata, textFields, proposedOffer.seller`) |
+| `/api/workshop/creator/public-theme-use/preview` | POST JSON `sourceTemplateId` only | `K60WorkshopCreatorContractTests.testConsentPreviewIsJSONPostWithSourceTemplateIDOnlyAndDecodesPackageText` | pinned (decodes `templateHash, disclosureVersion, omittedPlanningMetadata`, text fields incl. `merchantGuide, questionAnswer`) |
+| `/api/workshop/creator/public-theme-use/status` | POST JSON `requestId` only | `K60WorkshopCreatorContractTests.testConsentStatusIsJSONPostWithRequestIDOnlyAndDecodesRecordedReceipt` | pinned (decodes receipt `offerVersion, termsVersion, declaredAt, consentReference{scope, creatorMemberId, moduleId}`) |
+| `/api/workshop/creator/public-theme-use/declare` | POST JSON, 13 fields incl. the 3 acknowledgements, mutation seam only | `K60WorkshopCreatorContractTests.testConsentDeclareIsJSONPostWithThirteenFieldsAndThreeAcknowledgementsThroughMutationSeam` | pinned (recording transport, nothing sent) |
+| `/api/video-bounty/submission/mine` | GET, no query | `K60VideoBountyContractTests.testSubmissionMineIsBareGetAndProjectsMPRowFields` | pinned (MP row: platform→title, `status, url, window` "统计至" day, `note` only when REJECTED, `canAppeal, canCancel`) |
+| `/api/video-bounty/accrual/mine` | GET, no query | `K60VideoBountyContractTests.testAccrualMineIsBareGetAndProjectsAmountViewsAndGroupViews` | pinned (MP row `amount, views, groupViews`; record only, no payout) |
+| `/api/video-bounty/campaign/list` | GET, no query | `K60VideoBountyContractTests.testCampaignListIsBareGetAndProjectsKeyTitleDescriptionWindow` | pinned |
+| `/api/video-bounty/submission/{id}/attribution` | GET, no query | `K60VideoBountyContractTests.testSubmissionAttributionIsBareGetWithIDInPathAndShowsBoundCounts` | pinned (BOUND + confirmed shows counts and amounts) |
+| `/api/video-bounty/campaign/{id}/attribution` | GET `topicId` | `K60VideoBountyContractTests.testCampaignAttributionIsGetWithTopicIDQueryAndKeepsUnconfirmedCountsAsDash` | pinned (unconfirmed: em dash, never 0) |
+| `/api/video-bounty/submission` | POST JSON `campaignKey, topicId, platform, sourceUrl, originGroupKey, requestId` | `K60VideoBountyContractTests.testSubmissionIsJSONPostWithCampaignTopicPlatformURLGroupAndRequestID` | pinned (trimmed URL, blank group → null, saved `vbsub-` request id) |
+| `/api/video-bounty/submission/{id}/appeal` | POST JSON `note, requestId` | `K60VideoBountyContractTests.testAppealIsJSONPostWithTrimmedNoteAndRequestIDOnly` | pinned |
+| `/api/video-bounty/submission/{id}/cancel` | POST JSON `requestId` only | `K60VideoBountyContractTests.testCancelIsJSONPostWithRequestIDOnly` | pinned |
+
+No Core model change: the workshop and creator decoders are exact-key and keep every field these fixtures carry. The MP video-bounty view (`subpackageA/utils/video-bounty-view.js`) derives `title` from the platform, which `VideoBountySubmissionFact.platform` keeps, so nothing the MP page shows is dropped. Fixtures reuse the module's synthetic `WorkshopPurchasedTestData`, `WorkshopCreatorPendingCoreTests` and `WorkshopCreatorConsentTests` data.
+
+## Slice 5 (11-29): gameplay presets and official routes, 5 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/preset/gameplay/list` | GET, no query | `K60PresetContractTests.testGameplayListIsBareGetAndDecodesCatalogAndRequiredFields` | pinned (decodes `catalogVersion`, preset `presetKey, version, sourceMark, title, purpose, category, authorTodos, templateSource, requiredFields{key, kind, label, maxLength, min, max}`) |
+| `/api/preset/gameplay/info` | GET `presetKey` | `K60PresetContractTests.testGameplayInfoIsGetWithPresetKeyAndDecodesWrappedPreset` | pinned (wrapped `preset`, field `name` fallback, `items`) |
+| `/api/preset/gameplay/draft` | POST JSON `requestId, presetKey, inputs` | `K60PresetContractTests.testGameplayDraftIsJSONPostWithRequestPresetInputsAndDecodesReceipt` (+ `testGameplayDraftWithMoneyKeyIsNotSent`) | pinned (decodes `draftId, writeReceipt.state, authorTodos`; a money key is refused before sending) |
+| `/api/preset/route/list` | GET, no query | `K60PresetContractTests.testOfficialRouteListIsBareGetAndDecodesMPRowFields` | pinned (MP `official-routes` row `id, name, cover, metaText` = city · km · duration; nameless rows dropped) |
+| `/api/preset/route/info` | GET `id` | `K60PresetContractTests.testOfficialRouteInfoIsGetWithIDAndDecodesOrderedNodes` | pinned (MP `official-route` node `order, name, address, stayText, img`, lat/lng only when both present) |
+
+No Core model change: every field the two MP route pages show is decoded.
+
+## Slice 6 (11-29): publish home, publisher identity, products and points, 7 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/publish/home` | POST JSON `{}` (empty body, no query) | `K60PublishContractTests.testPublishHomeIsEmptyJSONPostAndDecodesRoleQuotaAndPermission` | pinned (decodes `role, quota.themesRemaining, permission.canSimplePublish, permission.canProPublish`) |
+| `/api/publisher/identity/status` | POST JSON `{}` (empty body, no query) | `K60PublishContractTests.testIdentityStatusIsEmptyJSONPostAndDecodesRegisteredBoolean` | pinned (decodes `registered`) |
+| `/api/publisher/identity/status` | POST JSON `{}` (registration-service sender) | `K60PublishContractTests.testIdentityStatusThroughRegistrationServiceDecodesFalse` | pinned (decodes `registered`) |
+| `/api/publisher/identity` | POST JSON `realName, idCard, consent, source` | `K60PublishContractTests.testIdentityRegisterIsJSONPostWithFourFieldsAfterStatusPreflight` | pinned (write: request shape only; status preflight first) |
+| `/api/product/list` | POST multipart `sort_type, keyword` (`merchant_id` when given) | `K60ProductPointsContractTests.testProductListIsMultipartPostWithSortTypeKeywordAndDecodesTable` | pinned (decodes `rows[].id, productName, price, originalPrice, stock, unit, pic; total`) |
+| `/api/product/list` | POST multipart `sort_type` (default) | `K60ProductPointsContractTests.testProductListDefaultSendsOnlySortType` | pinned (decodes `rows, total`) |
+| `/api/product/info` | POST multipart `id` | `K60ProductPointsContractTests.testProductInfoIsMultipartPostWithIDAndDecodesSkuList` | pinned (decodes `id, productName, price, originalPrice, albumPics, detailHtml, skuList[].id, skuName, price, stock`) |
+| `/api/points/list` | POST multipart (no fields) | `K60ProductPointsContractTests.testPointsListIsEmptyMultipartPostAndDecodesBareLedgerRows` | pinned (decodes `id, currentPoints, changePoints, afterPoints, changeType, eventType, eventId, changeReason, createTime`) |
+| `/api/points/list` | POST urlencoded (empty body; `MemberRound2Service`, no App caller) | `K60ProductPointsContractTests.testMemberRoundTwoPointsListIsEmptyURLEncodedPost` | pinned (request shape; reply `.ok`) |
+| `/api/points/result_list` | POST multipart (no fields) | `K60ProductPointsContractTests.testPointsResultListIsEmptyMultipartPostAndDecodesListedRules` | pinned (decodes `id, eventType, title, description, value, pointsNum, status, delFlag`) |
+
+No Core model change: the MP points-history row (`reason, timeText, deltaText, afterText`) maps to `changeReason, createTime, changePoints, afterPoints`, all decoded. Extra senders not pinned: `ProjectEditHTTPService.preflight` (publish home), `PublishingAuxiliaryService.identityAlreadyRegistered` and `MerchantOnboardingService` (identity).
+
+## Slice 7 (11-29): public catalog, rank, role, unified search, club stats, 10 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/public-catalog/city/list` | POST form (empty body) | `K60PublicCatalogContractTests.testCityListIsEmptyFormPostAndDecodesCities` | pinned (decodes `cityCode, cityName`) |
+| `/api/public-catalog/filters` | POST form `locale` | `K60PublicCatalogContractTests.testFiltersIsFormPostAndDecodesCityOptions` | pinned (decodes `cityCode, cityName`) |
+| `/api/public-catalog/ids` | POST form `ids, locale` | `K60PublicCatalogContractTests.testIdsIsFormPostWithIdsAndDecodesCards` | pinned (decodes `id, name, priceState, priceFrom`) |
+| `/api/public-catalog/info` | POST form `id, locale` | `K60PublicCatalogContractTests.testInfoIsFormPostWithIDAndDecodesEveryCardField` | pinned (decodes `id, canonicalPath, cityCode, cityName, name, subtitle, summary, imgUrl, productType, chapterNames, priceFrom, priceState, priceUnit, saleState, freeSelfPlay, groupEligible, schoolEligible, requestedLocale, actualLocale, translationState, revision.state`) |
+| `/api/public-catalog/list` | POST JSON `locale, sort, product_type?, pageNum, pageSize` | `K60PublicCatalogContractTests.testLibraryListIsJSONPostWithPagingAndDecodesMPLibraryRow` | pinned, App sender `PlatformPass.publicLibrary` (decodes `id, name, imgUrl, productType, cityName, totalTime, passCovered`); second sender `PWaveReader.themeCatalog(.list)` form `city_code, locale, sort` pinned by `testReaderListIsFormPostAndDecodesCards` |
+| `/api/public-catalog/map` | POST form `city_code` | `K60PublicCatalogContractTests.testMapIsFormPostWithCityCodeAndDecodesCityCards` | pinned (decodes `id, name, cityCode, cityName`) |
+| `/api/rank/list` | GET `scope, scopeId, period` | `K60RankRoleSearchContractTests.testRankListIsGetWithScopeScopeIdPeriodAndDecodesScopedBoard` | pinned, App sender `JourneyLoopSource.rank` (decodes `scope, scopeId, period, periodStart, periodEnd, scoreBasis, entries[rank, memberId, nickname, avatar, score], me, coverage[rankedMembers, unverifiedRuns, unattributedRuns]`); other senders `PWaveReader` quest board, `PlayRoamRound2Service` |
+| `/api/role/info` | POST, no body | `K60RankRoleSearchContractTests.testRoleInfoIsBodylessPostAndDecodesRoleClubsAndPermission` | pinned (decodes `role, isClubLeader, ownedClubs, permission.maxThemes, canPublishCoupon, canRedeemCoupon, canBranch, canGameMechanic, canOpenAsNode, canDesignMedal, canCreateGroup, withdrawable`) |
+| `/api/search/unified` | GET `keyword, types, city_code, pageNum, pageSize` | `K60RankRoleSearchContractTests.testUnifiedSearchIsGetWithMPQueryAndDecodesTypedRows` | pinned, App sender `MapSearchPlayerService.unifiedSearch` (decodes `total, rows[type, id, name, title, addressName, topicId]`); second sender `PlayerContentRound2Service.searchUnified` (form POST) not pinned here |
+| `/api/stats/club` | POST JSON `clubId` | `K60RankRoleSearchContractTests.testClubStatsIsJSONPostWithClubIdAfterAccessAndDecodesOverview` | pinned (decodes `clubId, topicCount, participants, completed, overallRate, topics[topicId, name, participants, completed, completionRate]`) |
+
+No Core model change: the MP library row (`id, title, free, city, data, tags`) is fully decoded by `PlatformPassLibraryCard.catalog`.
+
+## Slice 8 (11-29): channel progress, progress privacy and project paths, 10 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/progress/meter` | GET `activity_id, channel_id, subject_id, subject_type, topic_id` | `K60ChannelProgressContractTests.testMeterIsGetWithFiveMemberQueryFieldsAndDecodesMeter` | pinned (decodes `visible, subjectId, topicId, activityId, required, done, percent, completed, asOf, revision, visibility.aggregate/detail, currentNodeId, completedNodeIds`) |
+| `/api/progress/requests/{id}` | GET (no query, no body) | `K60ChannelProgressContractTests.testRequestReceiptIsBareGetOnRequestIDPathAndDecodesAppliedReceipt`, `testRequestReceiptNotFoundIsNil` | pinned (decodes `requestId, status, replayed, revision, appliesTo`; 404 `PROGRESS_REQUEST_NOT_FOUND` -> nil) |
+| `/api/progress/requests` | GET `request_id` | `K60ChannelProgressContractTests.testPrivacyReceiptIsGetWithRequestIDQueryAndDecodesChannelReceipt` | pinned via `NativeProgressPrivacyService.receipt` (decodes `actor_id, request_id, scope_type, scope_id, payload_hash, outcome, applied_revision`) |
+| `/api/privacy/progress` (GET) | GET `channel_id` | `K60ChannelProgressContractTests.testChannelPrivacyReadIsGetWithChannelIDAndDecodesScopes`, `testChannelPrivacyReadWithoutChannelIsNotSent` | pinned via App sender `NativeChannelProgressService.privacy` (decodes `aggregate_scope (FRIEND->SELF), detail_scope, photo_scope, leaderboard_scope, revision, updated_at, verified_at, applies_to, effective`); other sender `NativeProgressPrivacyService` USER target, bare GET: `testUserPrivacyReadIsBareGetAndDecodesSettingsSnapshot` |
+| `/api/privacy/progress` (POST) | POST JSON `aggregate_scope, detail_scope, photo_scope, leaderboard_scope, expected_revision, request_id` | `K60ChannelProgressContractTests.testChannelPrivacySaveIsJSONPostWithSnakeCaseCommandAndDecodesReceipt` | pinned request shape via App sender `NativeChannelProgressService.save` (decodes `request_id, status, replayed, revision`); other sender USER target JSON `request_id, aggregate_scope, expected_updated_at`: `testUserPrivacyWriteIsJSONPostWithAggregateOnlyBodyAndDecodesReceipt` |
+| `/api/project/my` | POST multipart `type, state, ownerType, pageNum, pageSize` | `K60ProjectContractTests.testMyProjectsCreatorReadIsMultipartPostAndDecodesCardFields`, `testMyProjectsPublishingReadIsMultipartPostWithPageSizeAndDecodesRows` | pinned via `CreatorContentService.projects` + `PublishingService.read(.projects)` (decodes `id, bizType, title, cover, projectTypeText, state, stateText, publishStatus, signupCount(Fact), viewCount(Fact), clubId, acceptStatusText, startTime, endTime, addressName, latitude, longitude, pendingVerifyCount, total`); `MerchantService.projects`/`MerchantContentService .projects` add `scope=MERCHANT` (not re-pinned) |
+| `/api/project/home` | POST JSON `topicId, scope` | `K60ProjectContractTests.testProjectHomeMerchantWorkspaceIsJSONPostWithTopicAndScopeAndDecodesHome`, `testProjectHomeCircleHostIsJSONPostWithEmptyScopeAndDecodesThemeFacts` | pinned via `MerchantContentService.load(.project)` (`scope=MERCHANT`; decodes `topic.name/city, host.recruit.nodeFilled/nodeTotal/pendingCount, host.players.paidCount, join.registration.addressName`) and `PlayerGapService.circleHostTopic` (`scope=""`; decodes `circleThemeCode, circleReviewedAt`) |
+| `/api/project/players` | POST JSON `topicId, scope` | `K60ProjectContractTests.testProjectPlayersIsJSONPostWithTopicAndScopeAndDecodesSanitizedRoster` | pinned via `MerchantContentService.loadOrdinaryMerchantParticipants` (decodes `rows.name/ticketName/state/phone(withheld), summary.paidCount/arrivedCount/pendingCount/refundedCount, contactVisible, contactHint`) |
+| `/api/project/state-requests/context` | POST JSON `kind, resourceId` | `K60ProjectContractTests.testStateContextIsJSONPostWithKindAndResourceAndDecodesContext` | pinned via `PublishingService.prepareProject` (decodes `protocolVersion, kind, resourceId, title, online, baselineHash`) |
+| `/api/project/state-requests/submit` | POST JSON `protocolVersion, requestId, payloadSHA256, payloadBase64Chunks` | `K60ProjectContractTests.testStateSubmitIsJSONPostWithChunkedOriginalCommandShape` | pinned request shape via `PublishingService.submit` journal seam (payload `originalPath, resourceId, baselineHash, expectedOnline, fields`; receipt `state, applied`) |
+| `/api/project/state-requests/read` | POST JSON `protocolVersion, requestId, payloadSHA256, originalPath, resourceId, baselineHash, expectedOnline` | `K60ProjectContractTests.testStateReadIsJSONPostWithOriginalIdentityAndDecodesReceipt` | pinned via `PublishingService.readStateOutcome` (decodes `protocolVersion, requestId, originalPath, kind, resourceId, state, originalResult.applied`) |
+
+No Core model change. `docs/mp-pages` lists these routes without field detail, so field pins follow the Core decoders and existing synthetic fixtures (`NativeChannelProgressFixtures`, `MerchantContentFixtureData`).
+
+## Slice 9 (11-29): team, 22 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/team/my` | POST JSON `{}` | `K60TeamContractTests.testMyTeamsIsJSONPostWithEmptyObjectAndDecodesOwnedRows` | pinned (decodes `id/teamId, title, status, joinedCount, maxMembers, ownerType, ownerId, expireTime, joinMode, inviteCode` trimmed, `leaderMemberId`) |
+| `/api/team/info` | POST JSON `teamId` or trimmed `inviteCode` | `K60TeamContractTests.testInfoIsJSONPostWithTeamIDOnlyAndDecodesTeamMembersAndViewerFacts`, `testInfoByInviteCodeSendsTrimmedCodeOnly` | pinned (team, `joined, leader`, members `memberId, memberName, role, avatar`) |
+| `/api/team/kick` | POST JSON `memberId, teamId` | `K60TeamContractTests.testKickIsJSONPostWithMemberAndTeamID` | pinned (through `TeamCoordinator` + `TeamHTTPService` lease path) |
+| `/api/team/quit` | POST JSON `teamId` | `K60TeamContractTests.testQuitIsJSONPostWithTeamIDOnly` | pinned |
+| `/api/team/disband` | POST JSON `teamId` | `K60TeamContractTests.testDisbandIsJSONPostWithTeamIDOnly` | pinned |
+| `/api/team/join` | POST JSON `inviteCode` (trimmed) | `K60TeamContractTests.testJoinIsJSONPostWithTrimmedInviteCodeOnly` | pinned (reply `data.id` → `postJoinDetailID`) |
+| `/api/team/join-mode` | POST JSON `joinMode, teamId` | `K60TeamContractTests.testJoinModeIsJSONPostWithJoinModeAndTeamIDAndKeepsServerMode` | pinned (server `data.joinMode` kept) |
+| `/api/team/create` | POST JSON `ownerType=2, ownerId, maxMembers` (+`joinMode=1` invite-only) | `K60TeamContractTests.testCreateContractCarriesOwnerTypeOwnerIDSizeAndOptionalJoinMode` | request shape only (`TeamWriteContract`; size outside 2…4 refused) |
+| `/api/team/command` | POST JSON in MP order `<payload>, targetId, action, requestId` | `K60TeamContractTests.testCommandIsJSONPostInMPFieldOrderAndDecodesRejectedReceiptMessage` | pinned (receipt `state, errorCode, message`) |
+| `/api/team/command/query` | POST JSON `requestId` only | `K60TeamContractTests.testCommandQueryIsJSONPostWithSavedRequestIDOnly` | pinned (UNKNOWN keeps id, APPLIED clears it) |
+| `/api/team/command/cancel` | POST JSON original fields + `requestId` (sorted) | `K60TeamContractTests.testCommandCancelIsJSONPostWithOriginalFieldsPlusRequestID` | pinned (CANCELLED) |
+| `/api/team/applications` | POST JSON `teamId` | `K60TeamContractTests.testApplicationsGapClientIsJSONPostWithTeamIDAndDecodesServerApplicantRow`, `testApplicationsGapClientStillDecodesLegacyApplicantKeys`, `testApplicationsNearbyReaderIsJSONPostWithTeamIDAndDecodesApplicant` | pinned; **Core fix** (see below) |
+| `/api/team/handle` | POST JSON `approved, memberId, teamId` | `K60TeamContractTests.testHandleIsJSONPostWithApprovedMemberAndTeamID` | pinned (`AccountPublishRound4Client` + `NearbyTeamRequest` builder; the nearby adapter sends handle as `api/team/command action=handle`) |
+| `/api/team/nearby` | GET `lat, lng, radius` | `K60TeamContractTests.testNearbyIsGetWithLatLngRadiusAndDecodesTeamCard` | pinned (decodes every MP nearby card field: leader, avatars, address, product, distance, counts, viewer status, ticket, expiry) |
+| `/api/team/my-applications` | POST, no body | `K60TeamContractTests.testMyApplicationsIsBodylessPostAndDecodesStatusRows` | pinned (`teamId, title, leaderName, applyStatus, applyExpireTime, activityName, leaderAvatar, joinedCount, maxMembers`) |
+| `/api/team/apply` | POST JSON `teamId` (+ trimmed `message`) | `K60TeamContractTests.testApplyIsJSONPostWithTeamIDAndDecodesServerExpiry` | pinned (`NearbyTeamHTTPWriteAdapter`; server `applyExpireTime` kept) |
+| `/api/team/withdraw` | POST JSON `teamId` | `K60TeamContractTests.testWithdrawIsJSONPostWithTeamIDOnly` | request shape only (`NearbyTeamRequest.action`; adapter path covered by `NearbyTeamHTTPWriteTests`) |
+| `/api/team/invite-qrcode` | POST JSON `teamId` | `K60TeamContractTests.testInviteQRCodeIsJSONPostWithTeamIDAndDecodesReadyImageAndCode` | pinned (READY → image + trimmed code; otherwise code only) |
+| `/api/team/trail/state` | GET `activityId` | `K60TeamContractTests.testTrailStateIsGetWithActivityIDAndDecodesConsentFlags` | pinned (`available, share, decided`) |
+| `/api/team/trail/consent` | POST JSON `activityId` (string), `share` | `K60TeamContractTests.testTrailConsentIsJSONPostWithStringActivityIDAndShare` | pinned |
+| `/api/team/trail/sync` | POST JSON `activityId, pts, done` (+`finished`) | `K60TeamContractTests.testTrailSyncIsJSONPostWithPointsDoneAndDecodesTeams` | pinned (teams `key, name, avatar, done, pts`) |
+| `/api/team/report` | POST JSON `reason` (trimmed), `teamId` | `K60TeamContractTests.testReportIsJSONPostWithTeamIDAndTrimmedReason` | pinned (`TeamOrientBoardHTTPAccess`) |
+
+**Core fix (additive):** `TeamApplicantItem` (decoder behind `AccountPublishGapClient.teamApplications`) used synthesized keys `id, userID, nickname, avatarURL, message`, but the server row (the one `NearbyApplicant` reads and the MP team-detail applicant list shows) is `memberId, memberName, memberAvatar, applyMessage`, so a real reply failed to decode as a whole. It now reads the server keys first and still accepts the old keys; ids may be numbers or strings. The app's live applicant sheet maps `NearbyApplicant` and is unchanged.
+
+## Slice 10 (11-29): user profile + address, account deregistration + SMS + session, user social + ledgers, welcome screen, 28 paths
+
+| path | method / params | test | status |
+|---|---|---|---|
+| `/api/user/address/action` | POST multipart `fullName, mobilePhone, isDefault` + `requestId` (create) / `id, province, detailAddress` (edit) | `K60UserProfileContractTests.testAddressActionCreateIsMultipartPostWithFormFieldsRequestIDAndDecodesCreatedRow`, `testAddressActionEditKeepsIDAndHiddenAddressMetadataWithoutRequestID` | pinned (created row `id, fullName, mobilePhone, isDefault`; edit sends no `requestId`) |
+| `/api/user/address/delete` | POST multipart `id` | `K60UserProfileContractTests.testAddressDeleteIsMultipartPostWithIDOnly` | pinned (envelope-only reply) |
+| `/api/user/address/list` | POST, no body | `K60UserProfileContractTests.testAddressListIsBodylessPostAndDecodesRowsAndTotal` | pinned (`rows[id, fullName, mobilePhone, province, detailAddress, isDefault]`, `total`; int/string `isDefault`) |
+| `/api/user/address/info` | POST multipart `id` | `K60UserProfileContractTests.testAddressInfoIsMultipartPostWithIDAndDecodesParticipant` | pinned |
+| `/api/user/info` | POST form-urlencoded `member_id` | `K60UserProfileContractTests.testUserInfoIsFormPostWithMemberIDAndDecodesEditableProfile` | pinned (`nickname, introduction, avatar, wechat, casePics, caseIntroducton, sysCategoryList[id, categoryName]`, masked `phone`) |
+| `/api/user/update` | POST JSON `name, introduction, avatar, wechat, casePics, tagIds` | `K60UserProfileContractTests.testUserUpdateIsJSONPostWithMPKeysAndKeepsPreservedFields` | pinned (unedited fields kept from the read; nickname trimmed) |
+| `/api/user/nickname/check` | POST multipart `nickname` (normalized) | `K60UserProfileContractTests.testNicknameCheckIsMultipartPostWithNormalizedNicknameAndDecodesTaken` | pinned (`NICKNAME_TAKEN` → taken) |
+| `/api/user/nickname/suggest` | POST multipart `baseName, cursor` | `K60UserProfileContractTests.testNicknameSuggestIsMultipartPostWithBaseNameCursorAndDecodesNextSuggestion` | pinned (`nickname`, next `cursor`) |
+| `/api/user/profile/review` | GET, no query/body | `K60UserProfileContractTests.testProfileReviewIsBodylessGetWithoutQueryAndDecodesRejectedAvatar` | pinned (`available, currentVersion, avatar{versionNo, state, live}`) |
+| `/api/user/deregister/status` | GET, no query/body | `K60AccountContractTests.testDeregisterStatusIsBodylessGetAndDecodesPendingDate` | pinned (`status, executeAfter, blockers`) |
+| `/api/user/deregister/precheck` | POST form, no body | `K60AccountContractTests.testDeregisterPrecheckIsBodylessFormPostAndDecodesBlockersAndMethod` | pinned (`status, blockers, verificationMethod`) |
+| `/api/user/deregister/apply` | POST form `requestId, smscode` | `K60AccountContractTests.testDeregisterApplyIsFormPostWithRequestIDAndSMSCodeAndDecodesPending` | pinned (PENDING + `executeAfter`; journal keeps the request id) |
+| `/api/user/deregister/cancel` | POST, no body, between two status GETs | `K60AccountContractTests.testDeregisterCancelIsBodylessPostBetweenTwoStatusReads` | pinned (CANCELLED confirmed; cancel journal cleared) |
+| `/api/user/deregister/result` | no sender | `K60AccountContractTests.testDeregisterResultStaysOutOfTheReviewedCatalogAndIsNeverOffered` | catalog pin (no mark; `offersResultRoute` false) |
+| `/api/sms/send` | POST multipart `phone` (login, no auth); POST form `phone` (deregister) | `K60AccountContractTests.testSMSSendForLoginIsAnonymousMultipartPostWithPhoneOnly`, `testSMSSendForDeregisterIsFormPostWithBoundPhoneOnly` | pinned (envelope-only reply) |
+| `/api/user/sms/send` | re-pointed → POST form `/api/sms/send` `phone` | `K60AccountContractTests.testUserSMSSendIsRepointedToProductionSMSSendFormWithPhoneOnly` | request shape only (`RePoint10Routes`; no transport sender) |
+| `/api/userInfo` | POST, no body, `Authorization` | `K60AccountContractTests.testUserInfoIsBearerPostWithoutBodyAndDecodesAppUser` | pinned (`appUser` `userId, nickName, avatar, userType, role, point, levelId`) |
+| `/api/user/setInviter` | POST multipart `inviter_id` | `K60AccountContractTests.testSetInviterIsMultipartPostWithInviterIDOnly` | pinned (envelope-only reply) |
+| `/api/welcome-screen/get` | POST JSON `guild_id, guild_kind` | `K60AccountContractTests.testWelcomeScreenGetIsJSONPostWithGuildKindAndIDAndDecodesSignposts` | pinned (`viewer_id, guild_id, entry_channel_id, guild_kind, version, title, description`, signposts `channel_id, label, emoji`) |
+| `/api/user/follow/action` | POST form `follow_member_id, follow` (1/0) | `K60UserSocialLedgerContractTests.testFollowActionIsFormPostWithFollowMemberIDAndFollowFlag` | pinned (`data.follow`, `msg`) |
+| `/api/user/public-info` | POST multipart `member_id`, no token/cookies | `K60UserSocialLedgerContractTests.testPublicInfoIsMultipartPostWithMemberIDAndDecodesProfileHeader` | pinned (profile header, counts, `isFollow`, interests, `casePics`, join date, role) |
+| `/api/user/invite_list` | POST multipart `pageNum, pageSize=100` | `K60UserSocialLedgerContractTests.testInviteListIsMultipartPostWithPageAndDecodesMembersAndRewardScan` | pinned (members `id, nickname, avatar, createTime`, total; reward scan via points list) |
+| `/api/user/points/list` | POST multipart `pageNum, pageSize` | `K60UserSocialLedgerContractTests.testPointsListIsMultipartPostWithPageAndDecodesLedgerRows` | pinned (`currentPoints, changePoints, afterPoints, changeType, eventType, eventId, changeReason, createTime`) |
+| `/api/user/points/statistics` | POST, no body | `K60UserSocialLedgerContractTests.testPointsStatisticsIsBodylessPostAndDecodesWeekRank` | pinned (`weekPoints, rankPercentage, totalUsers, userRank`) |
+| `/api/user/balance/list` | POST multipart `pageNum, pageSize` (+`eventType`) | `K60UserSocialLedgerContractTests.testBalanceListIsMultipartPostWithPageAndEventTypeAndDecodesIncomeRows` | pinned (read only; `changeBalance, afterBalance, changeType, eventType, eventId, changeReason, createTime, currency`) |
+| `/api/user/player-code` | POST JSON `{}` | `K60UserSocialLedgerContractTests.testPlayerCodeIsEmptyJSONPostAndDecodesHTTPSQRCodeOnly` | pinned (https `data.qr` only; `data:` URI refused) |
+| `/api/user/list` | POST multipart `user_type=0` (+ trimmed `keyword`) | `K60UserSocialLedgerContractTests.testUserListIsMultipartPostWithUserTypeAndTrimmedKeywordAndDecodesCollaborators` | pinned (rows `id, nickname, followNum`) |
+| `/api/ugc/block` | re-pointed → POST form `/api/im/block` `target_member_id` | `K60UserSocialLedgerContractTests.testUgcBlockIsRepointedToImBlockFormPostWithTargetMemberID` | catalog pin (no Core sender) |
+
+`api/user/address` and `api/user/deregister` are catalog prefixes whose children are pinned above. No Core model change: every field the MP pages (`addressinfo`, `address`, `gerenziliao`, member pages) show was already decoded. Note for the owner of `AccountPublishLaneAContractTests.testCollaboratorListPinsPageNumPageSizeAndKeyword`: its name says `pageNum, pageSize`, but the real `api/user/list` builder sends only `user_type` and `keyword`.
+
 ## Not done yet (next runs)
 
-- **Have a Core sender, existing tests but no literal pin:** `api/topic/cover/selection`, `api/topic/cover/selection/status` (`OwnedTopicCoverClient`), `api/workshop/owned/package`, `api/workshop/v2/purchased/installed-text/detail`, `api/workshop/purchased/professional-operations/{submit,status,cancel,history}`, `api/workshop/purchased/professional-targets/{list,detail}`, `api/play/city-orientation/answer`, `api/video-bounty/accrual` (offline queue catalog), `api/reward-pledge/fulfilment/{preview,redeem,awards,resolve}`, `api/reward-pledge/ops/{op}/{key}`.
-- **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}`, `api/workshop/owned/{list,detail}`, `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}`, `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
-- **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~420 p–z literals (play, topic, roam, team, template, registration, platform-pass, video-bounty, verify, pay, wallet, withdrawal…). They are re-checked domain by domain after the untested list is empty.
+- **Have a Core sender, existing tests but no literal pin:** `api/play/city-orientation/answer` (needs the two-issuance approved transport), `api/video-bounty/accrual` (offline queue catalog).
+- **Team leftovers:** `api/team/original-request` (sender `NativeFriendTeamInviteService`, already pinned by `NativeFriendTeamInviteRecoveryTests`; K60 row next run). `api/team`, `api/team/{}`, `api/team/pool/requests` are catalog prefixes whose children are pinned.
+- **Catalog only (no Core sender found):** `api/play/achievements`, `api/play/check/{bargain,momentum,rest}`, `api/play/journey/call`, `api/play/route-action`, `api/support/tickets{,/list,/detail}`, `api/topic/cover`, `api/topic/edit-requests/resume-post-processing`, `api/workshop/creator/{pending-packages,public-theme-use}` (bare catalog prefixes; children pinned in slice 4), `api/workshop/purchased/{list,detail,install,installed-text/detail,professional-operations,professional-targets}` (legacy v1 catalog keys; the v2 senders are pinned in slice 4), `api/registration/scan_qr_code{,_chapter}` (merchant redemption: deferred-merchant).
+- **Already literal-pinned by older Core tests, not yet in a K60 receipt:** the remaining ~366 p–z literals (play, topic, roam, team, template, registration, platform-pass, verify, pay, wallet, withdrawal, rewards, referral, space, sms, ugc, welcome-screen…). They are re-checked domain by domain after the untested list is empty.

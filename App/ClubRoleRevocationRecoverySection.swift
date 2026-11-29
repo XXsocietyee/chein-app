@@ -15,29 +15,29 @@ struct ClubRoleRevocationRecoverySection: View {
     @State private var refresh: UInt64 = 0
     @State private var generation: UInt64 = 0
     private struct Trigger: Hashable { let context: ClubGovernanceReadContext; let visible: Bool; let active: Bool; let refresh: UInt64 }
+    /// MP `pages/club/roles` has no history block; it shows only when this scope can read saved changes.
+    private var configured: Bool { access.identity == context.identity && recovery?.canRead(scope: context.scope, identity: context.identity) == true }
     private var readable: Bool { visible && scenePhase == .active && access.identity == context.identity && access.authorizationGeneration == context.authorizationGeneration && recovery?.canRead(scope: context.scope, identity: context.identity) == true }
     var body: some View {
         Section {
-            Text("roleRevoke.history.notice", tableName: "ClubRoleRevocation").cyText(.bodyCompact).foregroundStyle(.secondary)
-            if readable {
+            if configured {
                 if busy { ProgressView().accessibilityLabel(Text("roleRevoke.loading", tableName: "ClubRoleRevocation")) }
                 if issue { Text("roleRevoke.unavailable", tableName: "ClubRoleRevocation") }
                 if displayedContext == context {
                     ForEach(history) { item in
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(verbatim: "#\(item.entry.assignmentID) · #\(item.entry.targetMemberID)")
-                            Text(verbatim: item.entry.roleCode)
+                            ClubRoleHistoryCopy.member(item.entry.targetMemberID)
+                            ClubRoleHistoryCopy.role(item.entry.roleCode).foregroundStyle(.secondary)
                             Text(LocalizedStringKey(item.entry.outcome == "NOT_SENT" ? "roleRevoke.notSent" : item.receipt?.state == "APPLIED" ? "roleRevoke.applied" : "roleRevoke.unknown"), tableName: "ClubRoleRevocation")
-                            Text(verbatim: item.entry.requestID).cyText(.meta).textSelection(.enabled)
-                            if let audit = item.receipt?.auditId { Text(verbatim: "Audit #\(audit)").cyText(.meta) }
+                            ClubRoleHistoryCopy.reference(item.entry.requestID)
                             if let ms = item.receipt?.appliedAt { Text(Date(timeIntervalSince1970: Double(ms) / 1000), style: .date).cyText(.meta) }
                         }.privacySensitive().accessibilityIdentifier("club.roleRevoke.history.\(item.id)")
                     }
                 }
                 Button { refresh &+= 1 } label: { Text("roleRevoke.reconcile", tableName: "ClubRoleRevocation") }
                     .disabled(busy).accessibilityIdentifier("club.roleRevoke.reconcile")
-            } else { Text("roleRevoke.unconfigured", tableName: "ClubRoleRevocation").foregroundStyle(.secondary) }
-        } header: { Text("roleRevoke.history", tableName: "ClubRoleRevocation") }
+            }
+        } header: { if configured { Text("roleRevoke.history", tableName: "ClubRoleRevocation") } }
         .onAppear { visible = true }
         .onDisappear { visible = false; generation &+= 1; history = []; displayedContext = nil }
         .onChange(of: context) { _, _ in generation &+= 1; history = []; displayedContext = nil }
