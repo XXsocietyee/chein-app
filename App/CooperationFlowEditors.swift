@@ -61,8 +61,15 @@ struct CoopFlowRequestPreview: View {
                         if sentInvitation != nil {
                             CoopInviteSendResultTitle(kind: .failed, detail: failedDetail(message))
                         } else {
-                            Group { if let message { Text(verbatim: message) } else { Text("coopflow.submit.failed") } }
-                                .cyText(.meta).foregroundStyle(CYColor.dangerText)
+                            // MP coop/invite-detail wxml:38 cy-inline-error title 这个操作没完成 over the action error.
+                            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                                Label("mpr3.coop.detail.actionFailed", systemImage: "exclamationmark.circle")
+                                    .cyText(.bodyMedium).foregroundStyle(CYColor.dangerText)
+                                Group { if let message { Text(verbatim: message) } else { Text("coopflow.submit.failed") } }
+                                    .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityElement(children: .combine)
                         }
                     }
                     // MC7-31-9 (MP coop/invite wxml:157 `goEditTopic`): a rejected send offers the topic editor

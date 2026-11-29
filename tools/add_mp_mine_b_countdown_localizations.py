@@ -23,6 +23,12 @@ PLAIN = {
     'playerJourney.parity.detail.goneBack': ('Back', '返回'),
 }
 
+# K50 orient-score: the unconfirmed appeal / dispute line. en was the placeholder "—"; zh is the MP wxml:109 copy.
+CATALOG_ONLY = {
+    'orientScore.review.unknown': ('Your last step is still being confirmed. Check back later for the result.',
+                                   '上一步还在确认中，稍后回来看结果'),
+}
+
 
 def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
@@ -50,6 +56,13 @@ def main():
     # Same entries in the catalog and the W204 participation fragment (test_w2_04 compares them).
     write(ROOT / 'Resources/Localizable.xcstrings', new)
     write(ROOT / 'Resources/W204ParticipationLocalizations.fragment.json', new)
+    path = ROOT / 'Resources/Localizable.xcstrings'
+    catalog = json.loads(path.read_text(encoding='utf-8'))
+    for key, (en, zh) in CATALOG_ONLY.items():
+        entry = catalog['strings'][key]
+        entry['localizations']['en'] = unit(en)
+        entry['localizations']['zh-Hans'] = unit(zh)
+    path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(new)} mp-mine B countdown strings written')
 
 

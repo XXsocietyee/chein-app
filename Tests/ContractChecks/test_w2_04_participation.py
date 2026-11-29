@@ -23,7 +23,8 @@ class ParticipationParityChecks(unittest.TestCase):
         self.assertNotIn('.pickerStyle(.menu)', history)
         self.assertIn('rows.filter { filter.matches($0) }', history)
         self.assertIn('LocalizedStringKey(filter.emptyTitleKey)', history)
-        self.assertIn('LocalizedStringKey(filter.emptyDetailKey)', history)
+        # mp-states r3: MP mycanyu.wxml cy-empty is title only; the invented sub line was removed on purpose.
+        self.assertNotIn('LocalizedStringKey(filter.emptyDetailKey)', history)
 
     def test_refresh_snapshot_is_silent_but_unauthorized_still_clears(self):
         history = self.journey.split('@MainActor struct ParticipationHistoryView: View {', 1)[1].split('private struct ParticipationRow: View {', 1)[0]
