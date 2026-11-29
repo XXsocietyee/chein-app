@@ -758,7 +758,17 @@ Merged `origin/ui/combined-r7` (one conflict in `Tests/ContractChecks/test_globa
 |---|---|---|
 | `pages/searchmap` 筛选 → empty list (`resetFilter`) → `App/SearchMapExplorerView.swift` `cityContent` empty state | Zero results with active filters was a dead end: the player had to reopen 筛选, tap 重置, then 搜索此区域. | **Fixed** — when category, date, price, city tag or role is set, the `ContentUnavailableView` adds 当前筛选条件下没有结果… / "Nothing here matches your filters…" and one `.bordered` large 清除筛选 / Clear filters (state-action size) (id `searchMap.empty.clearFilters`). It does the same reset as the sheet's 重置 (keyword and sort kept) and re-searches the area once the filter invalidations have run (`.task(id: clearedFiltersRequest)`). No filters → unchanged. Keys `searchMap.clearFilters`, `searchMap.filteredEmpty` en + zh-Hans (catalog + `docs/search-map-localizations.json`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46; `SearchMapExplorerView` re-pinned with a one-line reason) · design consistency PASS (state action size: `.controlSize(.large)`). |
 
+## Round 3 continue (71) — placeholders as data on 首页 shelf and Today cards (OWNER GOAL P0)
+
+Rebased onto `origin/mp/r3-home` (continue 70; already contains `origin/ui/combined-r7`). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS · `test_native_design_motion` 13 OK. No coordinator item for mp-home after the 00:55 section (01:30 / 02:15 / 03:12 / 04:50 name other lanes); sweep still build 8b103a0d8; every K50 page in the area has a row (`pages/topic/catalog` is a redirect-only page with no content). Re-scan for "placeholders shown as data" (OWNER GOAL P0 "wrong or missing number"). Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` rail cards (`_buildRecoHero` `metaParts`: only known parts pushed) → `App/HomeFeedView.swift` `HomeFeedShelfCard` | A card with no price read "date · place · —". | **Fixed** — the price part is left out when unknown (never 0, never "—"); a card with nothing known hides the meta line (`HomeFeedShelfLockup` already skips an empty line). `test_native_design_motion` pin updated with a one-line reason. |
+| 首页 Today card (native P2 wave) → `HomeFeedView.swift` Today `meta(_:)` / `facts(_:)` | Unknown start time rendered "— · place" and a clock row with "—". | **Fixed** — time row/part only when known; place row alone otherwise; no line at all when neither is known. |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 71): `d2-home` rail cards with no price show date · place only; `wave-today-club` with no start time shows the place row only (en + zh-Hans).
 - Needs a simulator pass (continue 68): topic → 我的游玩记录 first load shows three redacted rows, the run card shows two card blocks (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 67): topic detail first read shows the detail skeleton (cover, title, lines) then the page (en + zh-Hans, AX5, dark).
 - Needs a simulator pass (continue 66): `d2-home` first read shows the page skeleton (banner, rail cards, stream cards) then content; rails load with two shelf skeletons; searchmap filter 品类 loading row (en + zh-Hans, AX5, dark).
