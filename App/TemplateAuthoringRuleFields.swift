@@ -29,7 +29,7 @@ import SwiftUI
                         Image(systemName: "\(index + 1).circle.fill")
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
-                        TextField("templateRules.prompt", text: model.ruleStep(row.id), axis: .vertical)
+                        TextField(text: model.ruleStep(row.id), prompt: Text("templateRules.stepPrompt \(index + 1)"), axis: .vertical) { Text("templateRules.prompt") }
                             .id(InputIdentity(rowID: row.id, rejectionRevision: model.ruleInputRevisions[row.id]))
                             .lineLimit(1...6)
                             .accessibilityIdentifier("templateRules.input.\(index)")
