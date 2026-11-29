@@ -222,7 +222,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载物件卡"
+            "value": "物件卡加载失败"
           }
         }
       }

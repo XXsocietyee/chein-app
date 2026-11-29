@@ -253,8 +253,8 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                     .accessibilityIdentifier("roam.receivedMetadata.record")
                 }
                 if presentation.loading { CYSkeleton(label: "roam.loading") }
-                if pager.loaded && pager.hasMore && !presentation.loading {
-                    Button("roam.experience.loadMore", action: more)
+                if pager.loaded && pager.hasMore && !presentation.loading && pager.error == nil {
+                    CYLoadMoreRow("roam.experience.loadMore", action: more)
                         .background { RoamReceivedStampAccessibilityAnchor(id: "roam.receivedMetadata.more", action: more) }
                         .accessibilityIdentifier("roam.receivedMetadata.more")
                 }

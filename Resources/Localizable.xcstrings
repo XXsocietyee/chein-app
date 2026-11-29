@@ -63980,7 +63980,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载日志"
+            "value": "日志加载失败"
           }
         }
       }
@@ -68922,7 +68922,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载身份组"
+            "value": "身份组加载失败"
           }
         }
       }
@@ -69925,7 +69925,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载成员。"
+            "value": "成员加载失败。"
           }
         }
       }
@@ -152636,7 +152636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载物件卡"
+            "value": "物件卡加载失败"
           }
         }
       }
@@ -165192,7 +165192,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载草稿，请检查网络后重试。"
+            "value": "草稿加载失败，请检查网络后重试。"
           }
         }
       }
@@ -253723,13 +253723,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load reporting information. Try again."
+            "value": "Couldn't load report details. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法读取举报信息，请重试。"
+            "value": "举报信息加载失败，请重试。"
           }
         }
       }
@@ -254614,6 +254614,22 @@
         }
       }
     },
+    "squareWorkspace.editingSaved": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editing a saved post"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在编辑已保存的动态"
+          }
+        }
+      }
+    },
     "squareWorkspace.existingMedia": {
       "localizations": {
         "en": {
@@ -255298,6 +255314,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改历史"
+          }
+        }
+      }
+    },
+    "squareWorkspace.revisions.empty": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No earlier versions yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无修改记录"
+          }
+        }
+      }
+    },
+    "squareWorkspace.revisions.version %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 版"
           }
         }
       }
@@ -280285,6 +280333,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已截止"
+          }
+        }
+      }
+    },
+    "topicXcx.cta.selfPlayNotOnSale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not on sale yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未开售"
           }
         }
       }

@@ -239,9 +239,8 @@ struct RoamAlbumReadOwner: Hashable {
                 if presentation.loading {
                     CYSkeleton(label: pager.stamps.isEmpty ? "roam.loading" : "stampAlbum.loadingNext")
                 }
-                if pager.hasMore && !presentation.loading && pager.loaded {
-                    Button("roam.experience.loadMore", action: read)
-                        .buttonStyle(CYPillButtonStyle(style: .secondary))
+                if pager.hasMore && !presentation.loading && pager.loaded && pager.error == nil {
+                    CYLoadMoreRow("roam.experience.loadMore", action: read)
                         .accessibilityIdentifier("roam.experience.album.more")
                 }
                 } else { RoamStampReadOnlyUnavailable() }

@@ -1638,7 +1638,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法加载当前设置，未做任何更改。"
+            "value": "当前设置加载失败，未做任何更改。"
           }
         },
         "en": {

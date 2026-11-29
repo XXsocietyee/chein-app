@@ -948,3 +948,11 @@ Merged `origin/ui/combined-r7` (clean).
 | `pages/club/series` create form · 原创建结果 recovery (level C) — k60 #470 | `App/ClubSeriesOriginalResultSection.swift:39` (in `ClubGovernanceCommandForm` `Form`) | Unchanged | **Fixed (P42).** Bare, unlabelled `ProgressView()` → `CYSkeleton(.row)` on a clear row with new words `seriesOriginal.loading` 正在核对原请求… / "Checking the original request…" (en + zh-Hans) |
 | `pages/club/roles` 角色分配记录 / 撤销记录 (level C) — k60 #470 | `App/ClubRoleAssignmentRecoverySection.swift:24`, `App/ClubRoleRevocationRecoverySection.swift:24` (in `ClubGovernanceViews` `List`) | Unchanged | **Fixed (P42).** Labelled spinner → `CYSkeleton(.row)` with the same `roleAssign.loading` / `roleRevoke.loading` words on a clear row |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 50).
+
+## Pass 98: no new sweep (latest still 8b103a0d8); no new coordinator finding; no Not done rows; k60-states list unchanged for club (ends #470, closed in pass 97); batch 15 "`Club*` ops sections" re-scan (P42)
+Merged `origin/ui/combined-r7` (one conflict in `mp-states-r3.md`, another lane's receipt: kept both rows).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/manage` 入会欢迎语 · 保存记录 (level C) | `App/ClubWelcomeNoteEditor.swift:180` (`ClubWelcomeNoteOriginalHistory` form) | Unchanged (note, rows, 刷新) | **Fixed (P42).** Every read clears the rows first, so the labelled `ProgressView` was always a first-read page loader → `CYSkeleton(.row, labelText:)` with the same words on a clear row |
+| Scan, no change | `ClubEnrollmentView:103` (refresh over a loaded roster, MP wxml:18), `ClubReadScreen:113` (tab 正在更新 capsule), `ClubOperationsViews:582` (submit status), `ClubActionPanel`, `ClubOwnerRefundPanel` (in-action busy) | — | Kept: these are refresh / in-flight indicators over loaded content, not first-read loaders |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS (page spinner 50).

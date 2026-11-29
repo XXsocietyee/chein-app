@@ -273,6 +273,9 @@ struct TopicXcxActionBar: View {
     var openEditor: (() -> Void)? = nil
     /// `via=session`: the bar opens the session picker before self-play.
     var preferSession = false
+    /// mp-home r3 (release-readiness 14): false when this build cannot sell the pass; the bar then shows no price and
+    /// says 暂未开售 instead of a buy button that only opens the "unavailable" sheet.
+    var selfPlayOnSale = true
     var openTickets: (() -> Void)? = nil
     var shareURL: URL? = nil
     var shareTitle: String? = nil
@@ -299,7 +302,7 @@ struct TopicXcxActionBar: View {
             case .locked, .closed:
                 EmptyView()
             case .selfPlay(let price):
-                priceText(price).cyText(.numericTitle).foregroundStyle(.primary)
+                if selfPlayOnSale { priceText(price).cyText(.numericTitle).foregroundStyle(.primary) }
                 // mp-home r3 (MP topic/index.wxml:339): 查看场次 only when the topic has sessions (activityList).
                 if topic.activities?.isEmpty == false {
                 Button(action: openSessions) {
@@ -378,6 +381,7 @@ struct TopicXcxActionBar: View {
                         Text("topicXcx.cta.closed").frame(maxWidth: .infinity).foregroundStyle(.secondary)
                             .accessibilityIdentifier("topic.cta.closed")
                     case .selfPlay:
+                        if selfPlayOnSale {
                         Button(action: openSelfPlay) {
                             Text("topicXcx.cta.selfPlayNoPrice").frame(minWidth: 132)
                         }.buttonStyle(.borderedProminent).disabled(!topic.canOfferPurchase)
@@ -385,6 +389,10 @@ struct TopicXcxActionBar: View {
                             .accessibilityAddTraits(.isButton)
                             .pageTemplateReadingOrder(1)
                             .accessibilityIdentifier("topic.cta.selfPlay")
+                        } else {
+                            Text("topicXcx.cta.selfPlayNotOnSale").frame(maxWidth: .infinity).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("topic.cta.selfPlayNotOnSale")
+                        }
                     case .signUp:
                         Button(action: openSessions) { Text("topicXcx.cta.signUp").frame(minWidth: 132) }.buttonStyle(.borderedProminent)
                             .modifier(TopicBarHeroSource(sheet: .sessions, namespace: heroNamespace))
