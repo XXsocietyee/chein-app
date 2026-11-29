@@ -120,13 +120,20 @@ enum NativeFreeExploreBundleState: Equatable {
         .listStyle(.insetGrouped)
     }
 
+    /// MP `voucherView.merchantName || '合作商家'`: an unnamed store reads as a partner store, never a bare dash.
+    private func storeName(_ raw: String?) -> Text {
+        let name = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if name.isEmpty { return Text("nativeR2.freeExplore.bundle.store.unnamed") }
+        return Text(verbatim: name)
+    }
+
     private func storeRow(_ store: FreeExploreLaunchCatalog.Item.Store) -> some View {
         LabeledContent {
             Text(LocalizedStringKey(store.available ? "nativeR2.freeExplore.bundle.store.available" : "freeBundle.catalog.storeClosed"))
         } label: {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: store.merchantName ?? "—")
+                    storeName(store.merchantName)
                     if let end = store.validEnd, !end.isEmpty {
                         Text(verbatim: appLocalized("nativeR2.freeExplore.bundle.validEnd", locale: locale) + " " + LocaleDisplay.civil(end, locale: locale))
                             .font(.footnote)

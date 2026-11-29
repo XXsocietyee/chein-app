@@ -374488,6 +374488,23 @@
           }
         }
       }
+    },
+    "nativeR2.freeExplore.bundle.store.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Partner store"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作商家"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
