@@ -142,9 +142,8 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
-                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-                else if model.state.pagination.hasMore {
-                    Button("accountCollection.loadMore") { Task { await loadMore() } }
+                } else if model.state.pagination.hasMore {
+                    CYLoadMoreRow("accountCollection.loadMore", isLoading: model.state.isLoadingMore) { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.favorites.loadMore")
                 } else if !model.state.visibleRows(scope: key.scope).isEmpty {
                     Text("member.favorites.topicsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
@@ -364,9 +363,8 @@ private struct AccountCollectionFavoriteCard: View {
                 }
                 if let issue = model.state.moreIssue {
                     AccountCollectionIssueView(issue: issue, retry: { Task { await loadMore() } })
-                } else if model.state.isLoadingMore { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
-                else if model.state.pagination.hasMore {
-                    Button("accountCollection.loadMore") { Task { await loadMore() } }
+                } else if model.state.pagination.hasMore {
+                    CYLoadMoreRow("accountCollection.loadMore", isLoading: model.state.isLoadingMore) { Task { await loadMore() } }
                         .accessibilityIdentifier("accountCollection.posts.loadMore")
                 } else if !model.state.visibleRows(scope: key.scope).isEmpty {
                     Text("member.favorites.postsEnd", tableName: "MemberProfile").font(.footnote).foregroundStyle(.secondary)
