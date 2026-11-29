@@ -1186,3 +1186,16 @@ Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contrac
 ## Continue 85 (11-29, half-hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `7609ec260`); `origin/ui/combined-r7` (`0b449b080`) and `origin/mp/r3-mine-b` (`0a4cc45ea`) already merged. Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `9e474445b` (batch 9, #274 done above); no `→ mine` row in `k60-contracts` or combined receipts. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change, gates not re-run. **Half done.**
+
+## Continue 86 (11-29, hourly run): k60-states batch 10 hand-off rows, A half
+
+Merged `origin/ui/combined-r7` (`be7df0d03`) and `origin/mp/r3-mine-b` (`fe280cd5e`, run 23: #209 / #249 on `CYSkeleton(labelText:)`, done (B lane)). Brief tip still `8f1f0021b` (04:50 merge notes): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 10 (`6cb75ec46`) hands 4 rows `→ mine`: #306, #319, #331, #332. Split at run start (15:45 rule): **A half = #306 私域主页, #319 指南 host; B half = #331 我的勋章, #332 我的项目** (→ `mp/r3-mine-b`).
+
+| k60 row | Page | Native file | Level | Result |
+|---|---|---|---|---|
+| #306 私域主页 | Me → 私域主页 (pushed form) | `App/PrivateHomeView.swift:42` | C | **Fixed.** First read (`phase == .loading && home == nil`) shows `CYSkeleton(variant: .row, label: "privateHome.phase.loading")` with a clear row instead of the bare phase text; every other phase keeps the phase line. Id `privateHome.phase` kept on both branches (no test reads it). |
+| #319 指南 host + article | Me → 指南 / 指南文章 (pushed) | `App/ProfileGuideHost.swift:22,42` | B | **Fixed.** Both full-page `ProgressView("social.loading")` → `CYSkeleton(variant: .row, label: "social.loading")` top-aligned with padding, the same F4 form as `SocialAccountComponents.swift:88`. Sign-in / changed states unchanged; `ProfileGuideReadTests` and `test_social_guide_templates.py` read the reader / factory wiring, not the loader. |
+
+Compile check: `CYSkeleton(variant:label:)` matches `App/DesignSystem/CYSkeleton.swift:27`; the new `if … { } else { }` sits inside the existing `Section` body; `Phase.loading` exists (`Core/PrivateHomeCoordinator.swift:6`). No closures added; no `//` before a closing brace.
+
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. A half of batch 10 done; #331 / #332 are the B half; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
