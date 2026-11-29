@@ -455,6 +455,16 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 |---|---|---|---|
 | 设置 · 帖文处置与申诉 sheet (`SettingsPostGovernanceSheet` in `App/SettingsPostGovernanceView.swift`, from 设置) — code read, no sweep fixture (level C) | MP `pages/shezhi/components/post-governance/index.wxml:3-6`: intro 复核前的处置不是最终结论 → loading 正在加载… → login 登录后查看处置记录 (global 登录) → cy-inline-error 处置记录暂未取回 · 重试 → empty 暂无处置记录。 | signed out: `ContentUnavailableView` 登录后查看处置记录 with no button (dead end); failure: the 重试 button sat as a loose row under the error view | signed out: `.borderedProminent` 登录 (`mp.common.signIn`, id `settings.postGov.signIn`) in the state's `CYStateActions`: closes the sheet, then opens the root sign-in (same hand-off as `ParticipantFormView.signInFromSheet`), hidden when root sign-in is unavailable; failure: `.bordered` 重试 moved into the state's actions (one state view, kit size). MP order (intro, loading, login, error, empty, list) unchanged |
 
+## Run 11-29 ~07:40 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows; B receipt: empty B half at ~07:10). Next pages without a row (signed-out dead ends found by scanning `ContentUnavailableView("…signIn…")` with no action):
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 优惠券 player list signed out (`CouponManagementView`, `coupon/coupon` via `MPReviewedPageScreen`) — code read, no sweep fixture (level B) | `subpackageMember/coupon/coupon.wxml:3` `cy-access-gate kind="login"` (global 登录) | `ContentUnavailableView` 请登录后管理优惠券 with no button (dead end) | `.borderedProminent` 登录 (`mp.common.signIn`, id `couponManagement.signIn`) inside it via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`; hidden when no sign-in path exists |
+| 编辑资料 signed out (`ProfileEditView`, pushed from 我的 / `pages/gerenziliao`) — code read (level B) | `pages/gerenziliao/gerenziliao.wxml:3` `cy-access-gate kind="login"` | `ContentUnavailableView` profile.edit.signIn with no button | same 登录 action (id `profile.edit.signIn`) |
+| 俱乐部 · 入会申请 signed out (`ClubManagementView`, from 俱乐部详情 · 管理) — code read (level C) | `pages/club/join-requests/index.wxml:5` `cy-access-gate kind="club"` (guest → 登录 first) | `ContentUnavailableView` club.management.signin with no button | same 登录 action (id `club.management.signIn`) |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
