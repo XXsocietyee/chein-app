@@ -692,6 +692,13 @@ Merged `origin/ui/combined-r7` (conflict in `ClubStatsOverviewView.swift`: kept 
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 Kept as spinners: in-place busy/submit indicators (`ClubActionPanel`, `ClubHomeView` join, governance form submit, enroll expanded-team detail), which are action progress, not page loads.
 
+## Pass 71: sweep 03:12 UTC (build 8b103a0d8, `docs/sweeps/latest/mp-club/sheet-en.jpg` frame 5 Find clubs); no new coordinator finding; no Not done rows
+Merged `origin/ui/combined-r7` (086823036). Conflicts: club loaders (`ClubActivityReportView`, `ClubEnrollmentView`, `ClubLeadProgressView`) keep pass 70's `CYSkeleton` with ds-consistency's `.listRowBackground(Color.clear)`; other lanes' files and `Localizable.xcstrings` taken from combined (no club-only keys). Core failure list `docs/release/core-test-failures-1129.md` belongs to core-green (club pins there are money-switch tests, not club screens).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/talent/list` 查找俱乐部 / `pages/club/*` tag line (level · tags · 免费加入 · 主题数) | `App/ClubTabParityViews.swift` `ClubTabTagLine` (Find clubs + club tab rows) | Unchanged (MP tag order) | **gap → fixed (P0 layout, P52).** The single wrapping `Text` broke right after a separator, so en rows read "★ L2 Steady · Fixture type ·" with "Free to join" alone below. The line now uses `ViewThatFits`: all tags on one line → level + tags over free-to-join + topic count → one tag per line (AX sizes), so a " · " never ends a line. Same id `clubTab.tags.<id>`, combined for VoiceOver |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
