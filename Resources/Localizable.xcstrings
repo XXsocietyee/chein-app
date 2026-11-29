@@ -331545,24 +331545,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submit"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "确认提交"
-          }
-        }
-      }
-    },
-    "club.topic.genericOps.confirmTitle": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Confirm: "
+            "value": "Confirm"
           }
         },
         "zh-Hans": {
