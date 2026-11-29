@@ -1,4 +1,7 @@
 import SwiftUI
+#if canImport(QuestifyCore)
+import QuestifyCore
+#endif
 
 // MARK: - Shared loading / offline / toast chrome (UI-10)
 // Revolut pattern: calm skeletons, a quiet inline offline banner, a short bottom toast.
@@ -187,25 +190,40 @@ public struct CYInlineError: View {
         .accessibilityElement(children: onRetry == nil ? .combine : .contain)
     }
 
+    /// mp-states r3: a retryable load failure while the device has no path reads as offline (MP `cy-offline-banner`
+    /// signal): secondary `wifi.slash` plus 当前离线，联网后再试一次 under the caller's own message. Validation errors
+    /// (no retry) keep the red look.
+    private var showsOffline: Bool {
+        onRetry != nil && !SharedNetworkReachabilityState.shared.isOnline
+    }
+
     /// Native r2: a `Label(exclamationmark.circle)` footnote in the system red, no tinted box.
     private var errorLabel: some View {
         Label {
-            Group {
-                if let text {
-                    text
-                } else if let verbatim {
-                    Text(verbatim: verbatim)
-                } else if let message {
-                    Text(message)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Group {
+                    if let text {
+                        text
+                    } else if let verbatim {
+                        Text(verbatim: verbatim)
+                    } else if let message {
+                        Text(message)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if showsOffline {
+                    Text("cy.error.offlineDetail")
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
         } icon: {
-            Image(systemName: "exclamationmark.circle")
+            Image(systemName: showsOffline ? "wifi.slash" : "exclamationmark.circle")
+                .accessibilityHidden(true)
         }
         .font(.footnote)
-        .foregroundStyle(CYColor.dangerText)
+        .foregroundStyle(showsOffline ? CYColor.textSecondary : CYColor.dangerText)
     }
 
     /// A retry title from another strings table (`retryText`) wins over the `Localizable` key.
@@ -272,25 +290,38 @@ struct CYSectionFailure<Message: View, Actions: View>: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// mp-states r3: a section that failed while the device has no path takes the offline look too (MP
+    /// `cy-offline-banner` signal), without each caller threading reachability through its phase.
+    private var showsOffline: Bool {
+        offline || !SharedNetworkReachabilityState.shared.isOnline
+    }
+
+    /// The caller's `sub` line wins; offline with no `sub` adds 当前离线，联网后再试一次.
+    private var detailText: Text? {
+        if let detail { return detail }
+        if showsOffline { return Text("cy.error.offlineDetail") }
+        return nil
+    }
+
     private var failureLabel: some View {
         Label {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 message()
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                if let detail {
-                    detail
+                if let detailText {
+                    detailText
                         .foregroundStyle(CYColor.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         } icon: {
-            Image(systemName: offline ? "wifi.slash" : "exclamationmark.circle")
+            Image(systemName: showsOffline ? "wifi.slash" : "exclamationmark.circle")
                 .accessibilityHidden(true)
         }
         .font(.footnote)
-        .foregroundStyle(offline ? CYColor.textSecondary : CYColor.dangerText)
+        .foregroundStyle(showsOffline ? CYColor.textSecondary : CYColor.dangerText)
     }
 
     private var retry: some View {
