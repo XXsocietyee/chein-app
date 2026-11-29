@@ -98,10 +98,10 @@ struct ParticipationScheduleBadge: View {
 struct ParticipationIssueView: View {
     let issue: ParticipationLoadIssue
     let retry: () -> Void
-    /// mp-states r3: an expired session offers 登录 (MP cy-access-gate login), never a 重试 that cannot succeed.
-    var signIn: (() -> Void)? = nil
     /// K50 mycanyuinfo: MP `missing-param` 链接已失效 · 返回. Nil keeps 重试 (a root with nothing to go back to).
     var back: (() -> Void)? = nil
+    /// mp-states r3: an expired session offers 登录 (MP cy-access-gate login), never a 重试 that cannot succeed.
+    var signIn: (() -> Void)? = nil
     var body: some View {
         let kind: CYStateKind = {
             switch issue.kind {
