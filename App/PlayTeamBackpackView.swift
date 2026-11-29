@@ -271,7 +271,15 @@ import SwiftUI
                     session: offlineWriteSession.session
                 )
                 if let issue = flow.issue { issueText(issue) }
-                if flow.loading { ProgressView("playTeam.help.loading") }
+                if flow.loading {
+                    if flow.rows.isEmpty && flow.content.isEmpty {
+                        CYSkeleton(variant: .row, label: "playTeam.help.loading")
+                            .listRowBackground(Color.clear)
+                            .accessibilityIdentifier("playTeam.help.loading")
+                    } else {
+                        ProgressView("playTeam.help.loading")
+                    }
+                }
             }
             .navigationTitle(Text("playTeam.hint"))
             .navigationBarTitleDisplayMode(.inline)
