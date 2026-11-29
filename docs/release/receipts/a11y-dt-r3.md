@@ -1293,7 +1293,17 @@ Merged `origin/ui/combined-r7` (it carried a stale conflict block in this receip
 | other hits | `CameraKits` (icon-only prev/next + frame count), `ClubGapReferenceSettlementView` (merchant settlement, out of scope), `ClubGapRound4Views` (club admin voucher row, short labels) | — | No squeeze or out of scope. No change | Checked |
 | `Menu` / `Picker` beside a title scan (2 hits) | `ExternalGameImportView` (44 pt icon circles), `StoryRuleEditorView` (`cyAdaptiveSegmented` turns into a menu at AX sizes) | — | Clean. No change | Checked |
 
+## Run 87 (2026-11-29)
+Merged `origin/ui/combined-r7`. Sweep index is still build 8b103a0d8 (already read), no new coordinator a11y-dt finding. Worked the run 86 Not done item: `.toolbar` `.principal` custom title views (scripted scan of player files, 6 hits read).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| 发布 / 编辑 sheets (EditorKit sheet header: eyebrow + title) | `EditorKitSheet.swift` (`EditorSheetNavigationTitle`) | ✓ (eyebrow above title kept) | The principal slot has the bar's fixed height, so eyebrow + a two-line headline was clipped top and bottom at AX sizes. Capped at xxxLarge like the system inline title, one line each at accessibility sizes, Large Content Viewer on long-press; VoiceOver reads eyebrow + title as one header (the header trait was on the title only). Level C | Done |
+| `pages/im` 频道 › 历史消息 title | `NativeChannelHistoryView.swift` (principal `VStack`) | ✓ (历史消息 + conversation name kept) | Same clipping: one line each, capped at xxxLarge, Large Content Viewer. Level B | Done |
+| other hits | `MessagingHistoryView` (run 77), `ClubChannelMessagingView` (run 77), `CityOrientationTeamLobbyView` (`cyAdaptiveSegmented` turns into a menu at AX sizes), `CooperationDirectoryViews` (merchant, hidden zero-size title) | — | Clean or out of scope. No change | Checked |
+
 ## Not done (next run starts here)
+- Run 87 finished the `.principal` title scan (2 capped). Next: pages in the area without a row; candidate: `.safeAreaInset(edge: .top)` headers that hold text (they push content down at AX5; check they scroll or cap).
 - Run 86 finished the `Spacer` + bordered button row scan (2 stacked). Next: pages in the area without a row; the `Menu` / `Picker` beside a title scan is clean too; candidate: `.toolbar` `.principal` custom title views without `cyWrapText`.
 - Run 85 finished `TopicDetailView` sections (2 stacked), club tabs (clean) and the fixed chip-row scan (3 wrapped) and the trailing-value column scan (2 stacked) and the small-button-beside-text scan (2 fixed). Next: pages in the area without a row; candidate: `HStack` rows with a `.controlSize(.regular)` / `.borderedProminent` button and a `Spacer` beside a title (`Spacer()` + `Button` within 4 lines, not in a toolbar).
 - Run 84 finished the glyph-only selection list scan (3 fixed), the expand / collapse value scan (clean) and the `Toggle`-inside-`HStack` scan (no player hits; toggles sit in `Form` / `List` rows, which wrap at AX sizes). Next: pages in the area without a row; candidate: `TextField` with only a placeholder and no label inside `Form` (VoiceOver drops the placeholder once text is typed).
