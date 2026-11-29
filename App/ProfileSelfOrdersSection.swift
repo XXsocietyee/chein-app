@@ -52,7 +52,12 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
         Group {
             if reader.isCurrentContext {
                 Section("profile.selfOrders.title") {
-                    if model.isLoading || model.loadedScope == nil { ProgressView("profile.loading") }
+                    // mp-mine r3 (k60 #274): first read (nothing on screen) is the kit ticket skeleton; a reload above
+                    // kept rows stays the inline spinner (P10).
+                    if model.rows == nil && (model.isLoading || model.loadedScope == nil) && model.issue == nil {
+                        CYSkeleton(variant: .ticket, label: "profile.loading")
+                            .listRowBackground(Color.clear)
+                    } else if model.isLoading || model.loadedScope == nil { ProgressView("profile.loading") }
                     // mp-states r3: MP profile index.wxml:177 cy-error 订单加载失败 · 重试 — with nothing on screen the failure
                     // is one state with 重试 inside; over stale rows it stays a line above them.
                     if model.issue == .readFailed && model.rows == nil {
