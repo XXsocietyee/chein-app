@@ -376890,6 +376890,23 @@
           }
         }
       }
+    },
+    "playx.signInRequired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again to continue this journey."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新登录后继续旅程。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
