@@ -211,7 +211,7 @@ extension EnvironmentValues {
                     .frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(Text("myProject.more"))
+            .accessibilityLabel(Text("a11y.label.moreFor \(project.title)"))
             .accessibilityIdentifier("myProject.more.\(project.id)")
         }
     }

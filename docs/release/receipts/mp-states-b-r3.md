@@ -248,6 +248,14 @@ Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 last c
 8b103a0d8. `k60-states-r3.md` `→ states` #431 already closed by the A lane.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-29 ~19:50 UTC (thirtieth B run, split by half)
+
+Merged `origin/mp/r3-states` (15b26bf0f, fast-forward). A receipt open rows at start: none ("Not done" = None; P1-9 is Cursor
+K50-R1); the A lane's 19:10 UTC run closed its own new row (paid professional sheet states). Brief: no coordinator row for
+mp-states after the 03:12 sweep (handoff-r2 last changed 14:57 UTC); latest sweep still 8b103a0d8. `k60-states-r3.md`
+`→ states` #431 already closed by the A lane.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
