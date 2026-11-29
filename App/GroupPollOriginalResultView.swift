@@ -52,6 +52,7 @@ import SwiftUI
     @StateObject private var model: GroupPollOriginalResultModel
     @State private var readTask: Task<Void, Never>?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.locale) private var locale
     init(owner: GroupPollCoordinator, reference: GroupPollReference, current: @escaping () -> Bool) {
         _model = StateObject(wrappedValue: GroupPollOriginalResultModel(owner: owner, reference: reference, current: current))
     }
@@ -112,7 +113,7 @@ import SwiftUI
             statusChip(poll)
             if let date = poll.deadlineAt?.value {
                 LabeledContent {
-                    Text(verbatim: date.formatted(.dateTime))
+                    Text(verbatim: LocaleDisplay.dayTime(date, locale: locale))
                 } label: {
                     Label("poll.deadline", systemImage: "calendar")
                 }

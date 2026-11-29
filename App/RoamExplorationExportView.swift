@@ -155,6 +155,7 @@ private struct RoamExportFileSaveLink: View {
     /// The save currently presented. Its own view owns the callback; a later save does not inherit it.
     @State private var saveTicket: RoamExportSaveTicket?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
     init(tools: any RoamPrivateToolsServing, isConfigured: Bool) {
         self.tools = tools
         self.isConfigured = isConfigured
@@ -345,10 +346,15 @@ private struct RoamExportFileSaveLink: View {
     }
     @ViewBuilder private var progress: some View {
         Section {
-            HStack(alignment: .firstTextBaseline) {
+            // a11y-dt r3: at accessibility sizes the read count goes under the percent instead of squeezing it, and
+            // VoiceOver says "Read 3 of 10" instead of "3 slash 10".
+            (typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.xs))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                 Text(verbatim: "\(model.percent)%").cyText(.pageTitle).monospacedDigit()
-                Spacer()
+                if !typeSize.isAccessibilitySize { Spacer() }
                 Text("roam.export.readCount \(model.read) \(model.expected)").cyText(.meta).foregroundStyle(.secondary).monospacedDigit()
+                    .accessibilityLabel(Text("roam.export.readCount.a11y \(model.read) \(model.expected)"))
             }.accessibilityElement(children: .combine).accessibilityIdentifier("roam.export.progress")
             ProgressView(value: Double(model.percent), total: 100).accessibilityLabel(Text("roam.export.title"))
         }
@@ -366,7 +372,7 @@ private struct RoamExportFileSaveLink: View {
                             Text(verbatim: file.fileName).cyText(.meta).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }
-                    } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold) }
+                    } icon: { Text(verbatim: "JSONL").cyText(.caption, weight: .bold).accessibilityHidden(true) }
                 }.accessibilityIdentifier("roam.export.file")
                 CYPillButton("roam.export.share") {
                     if owner.active, let lease = model.deliveryLease, model.fileForDelivery(foreground: scenePhase == .active) != nil {

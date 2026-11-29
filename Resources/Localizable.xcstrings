@@ -34218,6 +34218,23 @@
         }
       }
     },
+    "club.statsOverview.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the dashboard"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据看板加载失败"
+          }
+        }
+      }
+    },
     "club.statsOverview.noParticipants": {
       "localizations": {
         "en": {
@@ -87195,7 +87212,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rerolling uses one luck point.."
+            "value": "Rerolling uses one luck point."
           }
         },
         "zh-Hans": {
@@ -228614,6 +228631,23 @@
         }
       }
     },
+    "roam.export.readCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取 %1$lld 条，共 %2$lld 条"
+          }
+        }
+      }
+    },
     "roam.export.readNext": {
       "extractionState": "manual",
       "localizations": {
@@ -348453,6 +348487,23 @@
         }
       }
     },
+    "mpr3.coop.invite.receiptPending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invitation result still unconfirmed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请结果仍待确认"
+          }
+        }
+      }
+    },
     "mpr3.coop.invite.topicsRefreshing": {
       "extractionState": "manual",
       "localizations": {
@@ -348466,6 +348517,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在刷新主题…"
+          }
+        }
+      }
+    },
+    "mpr3.coop.invite.targetsRefreshing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refreshing partners…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在刷新合作对象…"
           }
         }
       }

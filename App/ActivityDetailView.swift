@@ -879,11 +879,14 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             .font(.body)
             .accessibilityIdentifier("activity.detail.category")
             if let onOpenLocation {
-                Button(action: onOpenLocation) { meetingPointRow.foregroundStyle(.primary) }
+                // Sweep 23:19 zh rep3-activity-detail: the list button tinted the label and icon too; the label reads like
+                // the other facts and only the place carries the link tint.
+                Button(action: onOpenLocation) { meetingPointRow(linksPlace: true).contentShape(.rect) }
+                    .buttonStyle(.plain)
                     .accessibilityHint(Text("activity.meetingPoint.openMaps"))
                     .accessibilityIdentifier("activity.detail.meetingPoint")
             } else {
-                meetingPointRow
+                meetingPointRow(linksPlace: false)
                     .accessibilityIdentifier("activity.detail.meetingPoint")
             }
             if let mapPoint {
@@ -899,15 +902,20 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
     }
 
-    private var meetingPointRow: some View {
+    private func meetingPointRow(linksPlace: Bool) -> some View {
         LabeledContent {
-            switch facts.meetingPoint {
-            case .named(let place): Text(verbatim: place)
-            case .mapOnly: Text("activityParity.header.meetingPointOnMap")
-            case .unconfirmed: Text(verbatim: "—")
-            }
+            meetingPointValue
+                .foregroundStyle(linksPlace ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
         } label: { factLabel("activityParity.header.meetingPoint", systemImage: "mappin.and.ellipse") }
         .font(.body)
+    }
+
+    @ViewBuilder private var meetingPointValue: some View {
+        switch facts.meetingPoint {
+        case .named(let place): Text(verbatim: place)
+        case .mapOnly: Text("activityParity.header.meetingPointOnMap")
+        case .unconfirmed: Text(verbatim: "—")
+        }
     }
 
     /// P28: each MP fact reads as a leading SF Symbol + label, the system `Label` row style.
