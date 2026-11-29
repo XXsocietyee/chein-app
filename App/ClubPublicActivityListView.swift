@@ -187,13 +187,6 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .refreshable { await refresh() }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("club.refresh", systemImage: "arrow.clockwise") { Task { await refresh() } }
-                    .disabled(model.loading || scope == nil || !visible || scenePhase != .active)
-                    .accessibilityIdentifier("club.publicTopics.refresh")
-            }
-        }
         .navigationDestination(item: $destination) { target in
             if current(target) {
                 VStack(spacing: 0) {

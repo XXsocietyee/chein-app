@@ -64,7 +64,6 @@ import SwiftUI
         .navigationBarTitleDisplayMode(.inline)
         .cyHideTabBar()
         .accessibilityIdentifier("club.publicRoster.root")
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { Button("club.refresh", systemImage: "arrow.clockwise") { Task { await load() } }.disabled(loading) } }
         .refreshable { await load() }
         .task(id: key) { active = true; await load() }
         .onChange(of: scenePhase) { _, phase in
@@ -100,8 +99,6 @@ import SwiftUI
                         }
                     }
                     .accessibilityIdentifier("club.publicRoster.sort")
-                } footer: {
-                    Text("club.detail.leaderboard.reset")
                 }
             }
             if loading { rosterLoading }

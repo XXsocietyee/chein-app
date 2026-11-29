@@ -333,7 +333,7 @@ private struct G6Avatar: View {
     }
 
     private var placeholder: some View {
-        Image(systemName: "person.crop.circle.fill").resizable().accessibilityHidden(true).scaledToFit().foregroundStyle(CYColor.textTertiary)
+        MPAsset.AvatarDefault.dProfile.resizable().scaledToFill().accessibilityHidden(true)
     }
 }
 

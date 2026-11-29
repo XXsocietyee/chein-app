@@ -1151,7 +1151,11 @@ enum WalletIncomeSegment: Hashable {
                             }
                         }
                         if let date = item.createTime { Text(verbatim: LocaleDisplay.civil(date, locale: locale)).font(.footnote).foregroundStyle(.secondary) }
-                        if let account = item.maskedAccount { Text(verbatim: account).font(.footnote).foregroundStyle(.secondary) }
+                        // a11y-dt r3: "•••• 1234" was read as four bullets; speak "Account ending in 1, 2, 3, 4".
+                        if let account = item.maskedAccount {
+                            Text(verbatim: account).font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityLabel(WalletMaskedAccountSpeech.label(account))
+                        }
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("wallet.withdrawal.\(item.id)")
                 }
                 if let total = page.total, total > page.rows.count { Text("wallet.sourceLimited") }
@@ -1179,6 +1183,19 @@ enum WalletIncomeSegment: Hashable {
             .cyDomainScreen(.player)
     }
     private func load() async { await model.load(reader) { try await $0.withdrawals(token: $1) } }
+}
+
+/// a11y-dt r3: VoiceOver text for a masked account (`•••• 1234` → "Account ending in 1 2 3 4"; `••••` → "Account number hidden").
+enum WalletMaskedAccountSpeech {
+    static func tail(_ masked: String) -> String {
+        let digits = masked.filter { $0 != "•" && $0 != " " }
+        return digits.map { String($0) }.joined(separator: " ")
+    }
+    static func label(_ masked: String) -> Text {
+        let spoken = tail(masked)
+        if spoken.isEmpty { return Text("a11y.label.accountHidden") }
+        return Text("a11y.label.accountEnding \(spoken)")
+    }
 }
 
 @MainActor struct WalletPointsTasksView: View {

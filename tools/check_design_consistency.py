@@ -138,6 +138,9 @@ fixtures included; there is no Swift compiler in the lanes' cloud sessions):
   locked look     `.opacity(` / `.grayscale(` / `.saturation(` driven by a `locked` / `unlocked` flag anywhere in player
                   App/ outside the `cyLockedArt` definition: one locked badge / medal look (ADA "one collection
                   object"); the wall drew it twice (0.30) and the detail at 0.45 in colour -> `.cyLockedArt(locked)`
+  avatar fallback a sized `Image(systemName: "person.crop.circle.fill")` (`.resizable()` on it or the 2 lines after) in
+                  player App/: a missing face is the MP default `/images/d_profile.png` everywhere
+                  (`MPAsset.AvatarDefault.dProfile`, as `MPAvatar` / `CYAvatarView` / square), never a grey glyph
   accent hue      a raw `.purple` / `.pink` / `.yellow` / `.teal` / `.indigo` / `.mint` / `.cyan` / `.brown`
                   foreground outside App/DesignSystem and the effect surfaces: a second accent next to the one
                   brand voice (OWNER RULE 3). Use `CYColor.brand`, a semantic token, `ratingStar` or the medal tiers
@@ -275,6 +278,12 @@ LOCKED_LOOK = 'locked look'
 # on the foil medal). Every locked art goes through `cyLockedArt(_:)` (App/DesignSystem/CYCollectible.swift).
 LOCKED_LOOK_PATTERN = re.compile(r'\.(?:opacity|grayscale|saturation)\([^)]*\b(?:is)?(?:[uU]n)?[lL]ocked\b[^)]*\?')
 LOCKED_LOOK_HOME = 'App/DesignSystem/CYCollectible.swift'
+AVATAR_FALLBACK = 'avatar fallback'
+# One avatar fallback (ds-consistency run 57): `MPAvatar`, `CYAvatarView`, square and settings show the MP default face
+# `/images/d_profile.png` for a missing avatar, while ticket registrants, check-in, chat history, explore face piles and
+# the roam NPC drew a grey `person.crop.circle.fill` disc in the same slot. A small Label icon (unsized glyph) is a
+# list symbol, not a face, and is not flagged.
+AVATAR_GLYPH = re.compile(r'Image\(systemName:\s*"person\.crop\.circle\.fill"\)')
 SHRINK_WORDS = 'shrink words'
 # One type system (brief 01:40 "fix truncation by stacking, never by shrinking type"; OWNER RULE 2): on a clean
 # (level B / C) page a label / title / button word keeps its Dynamic Type size and wraps or stacks. A
@@ -424,7 +433,7 @@ KINDS = (RAW_FONT, TRACKING, ROOT_TITLE, PUSHED_LARGE, TITLE_MODE, HIDDEN_NAV, C
          ALL_CAPS, GRID_LINK, FIXED_SURFACE, DARK_BACKING, LOCALE_MONEY, REFRESH_NO_PULL, SECTION_SPACING, DUPLICATE_TYPE,
          UNDECLARED_STATE, UNTYPED_HAPTIC, HEADER_FONT, EFFECT_ON_CLEAN, RAW_COUNT,
          MANUAL_PAGING, RATING_HUE, STATUS_HUE, ERROR_TEXT_HUE, WARNING_HUE, SEMANTIC_HUE,
-         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK)
+         ACCENT_HUE, CARD_SHADOW, SHRINK_WORDS, RAW_ACCENT, LOCKED_LOOK, AVATAR_FALLBACK)
 
 # The five player tab roots (Core/RootTab.swift, QuestifyApp root TabView) and the files that own their title.
 # 漫游 is the full-screen map home: its chrome is allowed in the baseline instead.
@@ -843,6 +852,9 @@ def scan_file(rel, text):
         for number, code in lines:
             if LOCKED_LOOK_PATTERN.search(code):
                 hits.append((number, LOCKED_LOOK, code.strip()))
+    for index, (number, code) in enumerate(lines):
+        if AVATAR_GLYPH.search(code) and any('.resizable()' in near for _, near in lines[index:index + 3]):
+            hits.append((number, AVATAR_FALLBACK, code.strip()))
     if not effect_surface(rel):
         for number, code in lines:
             if SHADOW_CALL.search(code):
