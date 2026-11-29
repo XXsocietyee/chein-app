@@ -79,7 +79,9 @@ and `#Preview { ... }` blocks; comments are ignored) and counts, per file:
                   spinner". Use `CYSkeleton(variant:label:)` with `.listRowBackground(Color.clear)` (k60-states r3).
                   Load-more / refresh / busy / submit indicators (P10) are not page loaders and are exempt.
                   Also a host / entry view whose loading branch is only a bare spinner (`} else { ProgressView() }`,
-                  F18); a spinner swapped into a button label is a busy state and is exempt.
+                  F18); a spinner swapped into a button label is a busy state and is exempt. The `else` branch right after
+                  a `CYSkeleton` first-load branch (skeleton within 6 lines above or below, an `else` between) is the inline
+                  reload over loaded rows (P10), exempt.
                   Also the row form `HStack { ProgressView(); Text("k.loading") }` right after a `case .loading:` /
                   `Section {` / `isLoading` line (F20).
   busy swap       a button label that swaps its title for a bare `ProgressView()` while the action runs
@@ -299,6 +301,9 @@ PAGE_SPINNER_HSTACK_WORDS = re.compile(r'"[\w.]*[Ll]oading[\w.]*"')
 PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
                                  r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
                                  r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
+# Run 98: the P42/P10 pair — `if firstLoad { CYSkeleton(...) } else if busy { ProgressView { Text(k) } }` — is correct: the
+# skeleton is the page loader and the `else` spinner is the inline reload over loaded rows (P10), not a page spinner.
+PAGE_SPINNER_RELOAD_ELSE = re.compile(r'^\s*(?:\}\s*)?else\b')
 BUSY_SWAP = 'busy swap'
 # One busy-button pattern: `CYBusyLabel` keeps the title beside a small spinner; a label never becomes a bare spinner.
 BUSY_SWAP_ONE_LINE = re.compile(r'\{\s*ProgressView\(\)(?:\s*\.controlSize\([^)]*\))?\s*\}\s*else\s*\{')
@@ -1066,7 +1071,20 @@ def scan_file(rel, text):
                 if PAGE_SPINNER_PAGE.search(code) or PAGE_SPINNER_PAGE.search(nxt) or PAGE_SPINNER_BEFORE.search(before) \
                         or PAGE_SPINNER_SECTION.match(code) or PAGE_SPINNER_SAME_LINE.search(head):
                     window = ' '.join(c for _, c in lines[max(0, index - 4):index + 2])
-                    if not PAGE_SPINNER_EXEMPT.search(window):
+                    reload = False
+                    for back in range(index - 1, max(-1, index - 7), -1):
+                        if 'CYSkeleton(' in lines[back][1]:
+                            between = [c for _, c in lines[back + 1:index]] + [head]
+                            reload = any(PAGE_SPINNER_RELOAD_ELSE.match(c) or '} else' in c for c in between)
+                            break
+                    for ahead in range(index + 1, min(len(lines), index + 7)):
+                        if reload:
+                            break
+                        if 'CYSkeleton(' in lines[ahead][1]:
+                            between = [c for _, c in lines[index + 1:ahead + 1]]
+                            reload = any(PAGE_SPINNER_RELOAD_ELSE.match(c) or '} else' in c for c in between)
+                            break
+                    if not PAGE_SPINNER_EXEMPT.search(window) and not reload:
                         hits.append((number, PAGE_SPINNER, code.strip()))
             if PAGE_SPINNER_HSTACK.search(code) and not PAGE_SPINNER_LOADER.search(code):
                 body = [c for _, c in lines[index:index + 4]]
