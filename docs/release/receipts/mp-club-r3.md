@@ -1039,3 +1039,15 @@ Merged `origin/ui/combined-r7` (other lanes' receipts taken from combined; club 
 | `pages/club/topic-detail` director 通用操作 teams line (level C) | `App/ClubTopicDirectorOpsSections.swift:161` | Unchanged | **Fixed (P0, wrong number).** Same for team IDs ("队伍 1,005"); key `club.topic.genericOps.team` `%lld` → `%@`, `id.description` |
 | Scan, no change | `ClubRoleHistoryCopy.member` (already `String(id)` / `%@`), generic-ops ledger lines (`String.init` / `%@`) | — | Already plain digits |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
+## Pass 109: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); Not done rows unchanged (重复方式 inline form, `/api/club/name-check`); OWNER GOAL P0 scan: raw server dates shown as text
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/enroll` 团摘要 报名截止 (level C) | `App/ClubEnrollmentView.swift:381` | Unchanged (已付款, 可退款, 报名截止, per-session money) | **Fixed (P0, wrong format).** The deadline printed the server civil text verbatim (`2026-10-10 12:30`) in both languages. Now `LocaleDisplay.civil(deadline, locale:)`, the same formatter the club activity rows use: zh keeps `2026-10-10 12:30`, en reads "Oct 10, 2026 at 12:30 PM" |
+| `pages/club/topic-detail` 报名参与者 · 按参与日期 trend rows (level C) | `App/ClubParticipationTrendSection.swift:111` | Unchanged (date, 报名人数, error + 重试, empty) | **Fixed (P0, wrong format).** `participateDate` was shown raw (`2026-11-27`) in English; now `LocaleDisplay.civil` (en "Nov 27, 2026", zh unchanged; unparsable text stays as sent, so sparse/odd server dates are never dropped) |
+| `pages/club/settlement` 个人资金 · 投诉期 可提现日期 (level C) | `App/ClubPersonalFundsStagesSection.swift:40` | Unchanged | **Fixed (P0, wrong format).** `availableDate` (`2026-10-08`) shown raw → `LocaleDisplay.civil` (en "Oct 8, 2026") |
+| `pages/club/session-start` 选择主题 开始 / 结束日期 (level C) | `App/ClubSessionQuickStartView.swift:243,246` | Unchanged | **Fixed (P0, wrong format).** Raw server dates → `LocaleDisplay.civil` |
+| `pages/club/terminal-session` 活动列表 date + VoiceOver label (level C) | `App/ClubTerminalSessionView.swift:353` `activityDate` | Unchanged | **Fixed (P0, wrong format).** Raw `startDate` → `LocaleDisplay.civil` (row text and spoken label share it) |
+| Scan, no change | `ClubEditionsShareSection:78`, `ClubActivityListContent:142`, `ClubNextActivityCard:91`, `ClubManagedProjectsSection:35`, `ClubEnrollmentView:265` | — | Already locale-formatted (`LocaleDisplay.civil` / `ClubR4Date.day`). Kept raw on purpose: `ClubContextualViews:76` / `ClubInvitationFeedbackView:418` (labelled 服务器时间, the exact server value), `ClubTopicDetailRows:46` (server `timeText` display string) |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.

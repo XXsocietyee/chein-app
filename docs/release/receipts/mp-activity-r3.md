@@ -884,6 +884,13 @@ Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/c
 
 Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslated · a11y PASS (0 new) · design consistency PASS · contract_ratchet first pass 48 / baseline 46 / new 2 (both the `square.gov.reviewWarning` packet pin), pin updated, `test_square_journey_chat_integration` + `test_square_structure` OK (18 tests) → **new 0**
 
+### Session (11-29 run after 477791439, k60-states #647)
+Fetched; checked out `origin/mp/r3-activity` (477791439) and merged `origin/ui/combined-r7` (92a6b3daf, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last notes 12:40 / 15:00 are for k60 Core tests). Not done rows are blocked or documented keeps. `k60-states-r3.md` batch 20 hands two new rows to activity, in neither receipt: split by half, **A takes #647; B lane: #661 (`SquarePostLocalMediaPresentation:194` inline "正在读取所选图片" → catalog key) is yours.**
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #647: 套餐订单状态 empty (`subpackagePass` bundle order, pushed page) | `App/BundleOrderStatusView.swift:105` | banner → order body → empty ✓ (unchanged) | With no order and no receipt banner the pushed page showed a bare `ContentUnavailableView` (inline `Cloud03Copy.line` words) with no way forward. Now `RouteUnavailableState(identifier: "bundle.order.empty", title: Text("cloud03.order.empty"))` (existing catalog key: 还没有可显示的订单 / "No order to show") with the shared 返回 / Back action; `.listRowBackground(Color.clear)` kept. Level C; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -905,6 +912,7 @@ Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslat
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-29 run after 477791439 (#647): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - 11-29 run after 5d31b8c66 (ticket price): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure` OK (10)
 - 11-29 run after 71016e9ba (bundle transfer): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Hundredth session (#588): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
