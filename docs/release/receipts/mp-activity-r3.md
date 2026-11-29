@@ -703,6 +703,8 @@ Fetched; `origin/mp/r3-activity` (d7b4fb1c0) current, `origin/ui/combined-r7` al
 | MP page → native | Files | Sections | Optimizations |
 |---|---|---|---|
 | k60-states #260: 选择奖励 / 优惠券选择 sheet (MP `couponForm` picker) | `App/RewardCouponSelector.swift` `.loading` | MP order 优惠券 / 体验卡 tabs → 不发奖励 → loading / error + 重试 / empty / list ✓ | P42: the page loader `CYLoadingState` is a `.ticket` `CYSkeleton` with the same words `rewardCoupon.loading` as its VoiceOver label, `.listRowBackground(Color.clear)`, id `rewardCoupon.loading` kept. Level C; unbuilt here |
+| Area re-scan (P42): 会员卡 / 我的卡包 (`subpackagePass` membership + library) first load | `App/PassMembershipViews.swift` `.loading` ×2 | MP order unchanged ✓ (pass card → library row → plans → 购买前须知; library tabs → list) | Membership: the full-page centred `CYLoadingState` is an inset-grouped List with a `.card` skeleton (pass card) and a `.row` skeleton (library row), the same geometry as the ready List; id `membership.loading` kept. Library: `.ticket` `CYSkeleton` under the tabs, id `passLibrary.loading` kept. VoiceOver reads the default 加载中… / Loading… as before. Level C; unbuilt here |
+| Area re-scan (P42): 举报进度 (`pages/square` report progress) first load | `App/SquareReportProgressView.swift` | sections unchanged ✓ | First load with no records is a `.row` `CYSkeleton` (clear row background) instead of a centred spinner; refresh over kept rows stays quiet (R7-MEM-28-1). Level C; unbuilt here |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -725,6 +727,7 @@ Fetched; `origin/mp/r3-activity` (d7b4fb1c0) current, `origin/ui/combined-r7` al
 
 ## Gates
 - Eightieth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_reward_coupon_selector` OK (5)
+- Eightieth session, area re-scan (membership, pass library, report progress): scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-ninth session: `generate_project` ok · a11y PASS (0 new) · design consistency PASS · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · 14 registration contract suites OK (63 + 6 suites)
 - Seventy-eighth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Seventy-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
