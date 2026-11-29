@@ -69,7 +69,7 @@ struct DiscoveryTemplateDetailView: View {
                 CYSkeleton(variant: .detail, label: "discovery.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let error = detail.error {
-                DiscoveryErrorView(error: error, failureTitle: "discovery.play.openFailed") { Task { await reload() } }
+                DiscoveryErrorView(error: error, failureTitle: "discovery.play.openFailed", showsBackOnRefusal: true) { Task { await reload() } }
             } else if let read = detail.value {
                 let item = read.template
                 let parity = read.extras != nil ? DiscoveryPlayTemplateDetailPresentation(read, ownScope: false) : nil
@@ -378,7 +378,7 @@ struct DiscoveryTopicTemplatePreview: View {
                 CYSkeleton(variant: .detail, label: "discovery.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else if let error = detail.error {
-                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed") { Task { await detail.load() } }
+                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
             } else if let item = detail.value {
                 List {
                     // B78 topic-detail (owner V-24): same chrome as the play detail — head, 应用 + share, 详情 / 能力.
@@ -899,7 +899,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
                 ContentUnavailableView("discovery.templateSessionChanged", systemImage: "person.crop.circle.badge.exclamationmark",
                                        description: Text("discovery.templateReopen"))
             } else if let error = detail.error, detail.value == nil {
-                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed") { Task { await detail.load() } }
+                DiscoveryErrorView(error: error, failureTitle: "discovery.topicTemplate.openFailed", showsBackOnRefusal: true) { Task { await detail.load() } }
             } else if let item = detail.value {
                 TopicTemplateDeckPreviewView(preview: Self.previewData(item, readonly: readonly),
                                              onViewDetail: { showsDetail = true },
