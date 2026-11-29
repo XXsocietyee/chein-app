@@ -70,15 +70,15 @@ enum BundleCommerceEntry: String, CaseIterable, Identifiable {
 
     func title(_ locale: Locale) -> String {
         switch self {
-        case .shelf: return ChannelCopy.text("套餐", "Shelf", locale: locale)
+        case .shelf: return ChannelCopy.text("套餐", "Bundles", locale: locale)
         case .orderStatus: return ChannelCopy.text("订单状态", "Order status", locale: locale)
         case .voucher: return ChannelCopy.text("核销码", "Voucher", locale: locale)
-        case .refundQuote: return ChannelCopy.text("可退金额", "Refund quote", locale: locale)
+        case .refundQuote: return ChannelCopy.text("可退金额", "Refund amount", locale: locale)
         case .cancel: return ChannelCopy.text("取消预约", "Cancel reservation", locale: locale)
         case .exitSwap: return ChannelCopy.text("更换商家", "Swap merchant", locale: locale)
         case .transfer: return ChannelCopy.text("转赠", "Transfer", locale: locale)
         case .review: return ChannelCopy.text("评价", "Reviews", locale: locale)
-        case .renewal: return ChannelCopy.text("续期意向", "Renewal intent", locale: locale)
+        case .renewal: return ChannelCopy.text("续期意向", "Renewal plans", locale: locale)
         case .appeal: return ChannelCopy.text("申诉", "Appeal", locale: locale)
         }
     }

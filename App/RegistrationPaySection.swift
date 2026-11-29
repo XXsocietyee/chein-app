@@ -162,6 +162,11 @@ extension EnvironmentValues {
 
     private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
+    /// Player copy from `Localizable` (`registration.pay.r3.*`), worded as the MP baoming page says it.
+    private func s(_ key: String) -> String {
+        appLocalized(String.LocalizationValue(stringLiteral: key), locale: locale)
+    }
+
     var body: some View {
         let _ = viewModel.revision
         if showsPaySection {
@@ -175,15 +180,15 @@ extension EnvironmentValues {
                     .foregroundStyle(CYColor.textSecondary)
                     .accessibilityIdentifier("registration.pay.closed")
                     .accessibilityLabel(Text("paymentReadiness.closed", tableName: "PayoutReceiver"))
-                    .accessibilityHint(Text(verbatim: c.t("支付开关未开启", "Payment switch is closed")))
+                    .accessibilityHint(Text(verbatim: s("registration.pay.r3.closed")))
                 } else {
-                    LabeledContent(c.t("待支付金额", "Amount due")) {
+                    LabeledContent(s("registration.pay.r3.amountDue")) {
                         Text(verbatim: amountText)
                             .monospacedDigit()
                             .foregroundStyle(CYColor.textPrimary)
                     }
                     .accessibilityElement(children: .combine)
-                    .accessibilityLabel(Text(verbatim: c.t("待支付金额", "Amount due")))
+                    .accessibilityLabel(Text(verbatim: s("registration.pay.r3.amountDue")))
                     .accessibilityValue(amountSpoken)
                     .accessibilityHint(Text(verbatim: payOnceHint))
                     // One "Pay with" row: the picker when Alipay is offered (below), otherwise this read-only row.
@@ -232,10 +237,9 @@ extension EnvironmentValues {
                     }
                 }
             } header: {
-                Text(c.t("订单支付", "Order payment"))
+                Text(verbatim: s("registration.pay.r3.header"))
             } footer: {
-                Text(c.t("单次发起支付，不自动重试；如需重建订单请重新确认报名。",
-                         "Payment runs once with no automatic retry. Rebuild the order manually if it expires."))
+                Text(verbatim: s("registration.pay.r3.footer"))
             }
             .task(id: registrationID) {
                 if readiness == nil, !isUSDOrder, let readinessReader {
@@ -360,15 +364,14 @@ extension EnvironmentValues {
         let method = shownPayMethod
         guard let total = RegistrationUIMoney.display(payableAmount, locale: locale,
                                                       currencyCode: payCurrency ?? RegistrationUIMoney.yuanCurrencyCode) else {
-            return c.t("立即支付", "Pay now")
+            return s("registration.pay.r3.payNow")
         }
         let title = method.payTitle(amount: total)
         return c.t(title.zh, title.en)
     }
 
     private var payOnceHint: String {
-        c.t("单次发起支付，不自动重试；如需重建订单请重新确认报名。",
-            "Payment runs once with no automatic retry. Rebuild the order manually if it expires.")
+        s("registration.pay.r3.hint")
     }
 
     private var canTapPay: Bool {
@@ -385,7 +388,7 @@ extension EnvironmentValues {
         switch viewModel.model.outcome {
         case .idle:
             if let readiness = shownReadiness, !readiness.ready, !isUSDOrder {
-                Text(verbatim: readiness.message ?? c.t("支付服务暂不可用", "Payment service unavailable"))
+                Text(verbatim: readiness.message ?? s("registration.pay.r3.unavailable"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.notReady")
@@ -400,7 +403,7 @@ extension EnvironmentValues {
         case .paying:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text(c.t("正在请求支付参数…", "Requesting payment…"))
+                Text(verbatim: s("registration.pay.r3.starting"))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.submitting")
@@ -420,7 +423,7 @@ extension EnvironmentValues {
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.expired")
                 if let onExpiredRebuild {
-                    CYPillButton(verbatim: c.t("重新确认并下单", "Place a new order"), style: .secondary) {
+                    CYPillButton(verbatim: s("registration.pay.r3.newOrder"), style: .secondary) {
                         onExpiredRebuild()
                     }
                     .accessibilityIdentifier("registration.pay.rebuild")
@@ -435,13 +438,12 @@ extension EnvironmentValues {
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/pay") { row }
             }
         case .unauthorized:
-            Text(c.t("登录状态已过期，请重新登录", "Your session expired. Sign in again."))
+            Text(verbatim: s("registration.pay.r3.sessionExpired"))
                 .cyText(.body)
                 .foregroundStyle(CYColor.warningText)
         case .outcomeUnknown(let message):
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: message ?? c.t("支付结果未明，已锁定不自动重试，请查单确认。",
-                                          "Payment outcome unknown. Auto-retry is disabled; check order status."))
+                Text(verbatim: message ?? s("registration.pay.r3.unknown"))
                     .cyText(.body)
                     .foregroundStyle(CYColor.warningText)
                     .accessibilityIdentifier("registration.pay.unknown")
@@ -452,14 +454,14 @@ extension EnvironmentValues {
 
     private func blockedCopy(_ reason: RegistrationPayBlockReason) -> String {
         switch reason {
-        case .moneyPaymentsClosed: return c.t("支付开关未开启", "Payment switch is closed")
-        case .signedOut: return c.t("请先登录后再支付", "Sign in before paying")
-        case .notReady: return c.t("支付服务未就绪，请先检查支付准备度", "Payment service is not ready")
-        case .quoteUnavailable: return c.t("请先获取最新价格明细", "Refresh quote before paying")
-        case .quoteStale: return c.t("报价已过期，请刷新价格后重试", "Quote expired; refresh price")
-        case .missingConsent: return c.t("请先勾选并记录报名信息提供同意", "Confirm data-sharing consent first")
-        case .invalidRegistrationID: return c.t("报名单号无效", "Invalid registration ID")
-        case .alreadyAttempted: return c.t("本单已发起过支付，禁止自动重试", "Already attempted; auto-retry blocked")
+        case .moneyPaymentsClosed: return s("registration.pay.r3.closed")
+        case .signedOut: return s("registration.pay.r3.signedOut")
+        case .notReady: return s("registration.pay.r3.unavailable")
+        case .quoteUnavailable: return s("registration.pay.r3.quoteUnavailable")
+        case .quoteStale: return s("registration.pay.r3.quoteStale")
+        case .missingConsent: return s("registration.pay.r3.consent")
+        case .invalidRegistrationID: return s("registration.pay.r3.invalidRegistration")
+        case .alreadyAttempted: return s("registration.pay.r3.pending")
         }
     }
 }

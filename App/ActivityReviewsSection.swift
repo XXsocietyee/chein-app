@@ -1,11 +1,21 @@
 import SwiftUI
 
 /// Reads only the loaded detail snapshot; no extra fetch, author route or write action.
-struct ActivityReviewsSection: View {
+/// mp-home r3: MP `activity-review-head` puts 写评价 beside the score, above the list; the host passes that row in as
+/// `writeEntry` (and the note under the reviews as `footer`), so the write entry sits before the reviews, not after them.
+struct ActivityReviewsSection<WriteEntry: View, Footer: View>: View {
     let reviews: ActivityReviews
+    let writeEntry: WriteEntry
+    let footer: Footer
+
+    init(reviews: ActivityReviews, @ViewBuilder writeEntry: () -> WriteEntry, @ViewBuilder footer: () -> Footer) {
+        self.reviews = reviews
+        self.writeEntry = writeEntry()
+        self.footer = footer()
+    }
 
     var body: some View {
-        Section("activity.reviews.title") {
+        Section {
             // System rows: average and total as label/value rows, then one row per review.
             Group {
                 if !reviews.hasConfirmedNoReviews {
@@ -28,7 +38,11 @@ struct ActivityReviewsSection: View {
                             .accessibilityIdentifier("activity.reviews.countUnknown")
                     }
                 }
-                if reviews.preview.isEmpty {
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            writeEntry
+            if reviews.preview.isEmpty {
+                Group {
                     if reviews.hasConfirmedNoReviews {
                         Text("activity.reviews.empty")
                             .accessibilityIdentifier("activity.reviews.empty")
@@ -37,14 +51,24 @@ struct ActivityReviewsSection: View {
                             .accessibilityIdentifier("activity.reviews.previewUnavailable")
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
-            .fixedSize(horizontal: false, vertical: true)
             ForEach(Array(reviews.preview.enumerated()), id: \.offset) { index, review in
                 UGCBlockedFilterContainer(authorName: review.authorName) {
                     ActivityReviewCard(review: review, index: index)
                 }
             }
+        } header: {
+            Text("activity.reviews.title")
+        } footer: {
+            footer
         }
+    }
+}
+
+extension ActivityReviewsSection where WriteEntry == EmptyView, Footer == EmptyView {
+    init(reviews: ActivityReviews) {
+        self.init(reviews: reviews, writeEntry: { EmptyView() }, footer: { EmptyView() })
     }
 }
 

@@ -1215,6 +1215,10 @@ Run 81, second part: fixed `.presentationDetents([.height(N)])` peek sheets on p
 | city orientation run peek, `CYPlayerKit` fit sheet, city shield sheet | `CityOrientationRunView`, `DesignSystem/CYPlayerKit`, `CityKit/CityPropertySheet` | ✓ | Already scaled (`@ScaledMetric`) or fitted to the measured content height. No change. | Checked |
 | city property sheet (420 pt), place-gone line (200 pt), nearby teams peek (64 pt) | `CityKit/CityPropertySheet`, `MPGap/PlayRoam/NearbyAndHistoryGapViews` | ✓ | 420 pt with a large detent fits the property header at AX5; the 200 pt sheet holds one wrapping line; the 64 pt nearby peek is the MP minimized bar (title only, drag up to read). No change. | Checked |
 
+<<<<<<< HEAD
+## Not done (next run starts here)
+- Run 81 finished the equal-width helper-row scan (3 fixed) and the fixed peek-detent scan (4 fixed). Next: `.frame(minHeight:/maxHeight:)` caps on scrolling text panels at AX sizes, `safeAreaInset(edge: .bottom)` action bars whose buttons sit side by side (stack at AX sizes), then pages in the area without a row.
+=======
 
 Run 81, third part: bottom action bars (`safeAreaInset(edge: .bottom)`, `MPBottomBar`, `CYFooterBar`) with side-by-side buttons and no AX switch (1 hit).
 
@@ -1290,6 +1294,7 @@ Twin run, same half hour. Worked the run 83 Not done item: custom tab / segment 
 - Run 83 finished the hidden-label control scan (clean) and the glyph-only state scan (3 fixed + 2 contrast). Next: pages in the area without a row; candidates are custom tab bars outside `CYTabs` missing `.isSelected`. (Square card like / comment counters in `SquareComponents` / `SquareXcxPostCard` checked: read-only labels that speak "n likes" / "n comments"; clean.)
 - Run 82 finished the bottom action bar scan (self-play pay row fixed; journey report done by the twin run) and the `maxHeight` cap scan (clean). `.bottomBar` toolbar items checked (system-managed). Bottom overlay scan done (27 hits, 1 fixed). Top overlay scan done (clean). Next: pages in the area without a row (e.g. `TopicDetailView` sections, `ClubDetailView` tabs at AX5), then `Toggle` rows with long labels inside `HStack`.
 - Run 81 finished the equal-width helper-row scan (3 fixed), the fixed peek-detent scan (4 fixed), the bottom action bar scan (1 fixed) and the `.frame(maxHeight: N)` scan (19 player hits, all images / art / key frames; clean). Next: pages in the area without a row; candidates are toolbar `Menu`s whose only state is an icon change (accessibility value, like the run 77 friend filter), and `Toggle`-like custom buttons missing `.isSelected` / `.isToggle`.
+>>>>>>> origin/ui/combined-r7
 - Run 80 finished the multi-column grid scan (4 fixed) and the `stat(...)` helper rows (5 stacked at AX sizes). Next: other equal-width `HStack` rows whose cells are not named `stat` (`metric`, `tile`, `pill` helpers with `frame(maxWidth: .infinity)`) in files with no AX switch, then pages in the area without a row. `NativeGalleryScreens` (gallery, internal) skipped.
 - Run 79 did the play-kit fixed tile scan (both bingo grids go to one column at AX sizes) and the initial avatar scan (clean). Next: other multi-column `LazyVGrid`/`Grid` with `.flexible()` columns and text cells at AX sizes (count 2 grids, `GridItem(.adaptive(minimum:))` with small minimums), then pages in the area without a row.
 - Run 78 did the fixed-frame text scan (hangman tile fixed; everything else is images). Next: pages in the area without a row; candidates are other play-kit tiles with fixed sizes (`PlayKitQuestionForms`, `PlayKitDecisionProgressViews`) at AX sizes, and `@ScaledMetric`-less avatar initials.

@@ -20,13 +20,23 @@ import SwiftUI
           if navigation.isCurrentPackageVisit(route) {
             switch browser.phase {
             case .idle, .loading: CYSkeleton(variant: .formSection, labelText: packageText("loading")).accessibilityIdentifier("workshopOwned.package.loading").listRowBackground(Color.clear)
-            case .unavailable: packageText("unavailable").fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("workshopOwned.package.unavailable")
-            case .failed, .invalidated:
-                packageText(browser.issue == .staleSession ? "sessionChanged" : "error").fixedSize(horizontal: false, vertical: true)
-                if browser.phase != .invalidated {
-                    Button { navigation.schedulePackage(presentation, claimId: claimId) } label: { Text("action.retry") }
-                        .buttonStyle(.bordered).controlSize(.large)
+            case .unavailable:
+                ContentUnavailableView {
+                    Label { packageText("unavailable") } icon: { Image(systemName: "shippingbox") }
                 }
+                .accessibilityIdentifier("workshopOwned.package.unavailable")
+                .listRowBackground(Color.clear)
+            case .failed, .invalidated:
+                ContentUnavailableView {
+                    Label { packageText(browser.issue == .staleSession ? "sessionChanged" : "error") } icon: { Image(systemName: browser.issue == .staleSession ? "person.crop.circle.badge.exclamationmark" : "exclamationmark.triangle") }
+                } actions: {
+                    if browser.phase != .invalidated {
+                        Button { navigation.schedulePackage(presentation, claimId: claimId) } label: { Text("action.retry") }
+                            .buttonStyle(.bordered).controlSize(.large)
+                            .accessibilityIdentifier("workshopOwned.package.retry")
+                    }
+                }
+                .listRowBackground(Color.clear)
             case .ready:
                 if let value = browser.value, value.claimId == claimId, let info = value.packageInfo {
                     Section {
