@@ -23,6 +23,8 @@ enum CYPassCardPick {
     var onOpenWallet: () -> Void
     var lifecycleCoordinator: OrderLifecycleCoordinator? = nil
     var makeTeamCoordinator: (() -> TeamCoordinator)? = nil
+    /// mp-nav r3: chein://ticket/<id> (event-countdown widget) leads with that wallet ticket until the player swipes.
+    var focusTicketID: Int? = nil
 
     @Environment(\.locale) private var locale
     @Environment(\.scenePhase) private var scenePhase
@@ -195,6 +197,7 @@ enum CYPassCardPick {
 
     private func current(in snapshot: TicketWalletSnapshot) -> TicketWalletTicket? {
         if let selectedID, let t = snapshot.tickets.first(where: { $0.id == selectedID }) { return t }
+        if let focusTicketID, let t = snapshot.tickets.first(where: { $0.id == focusTicketID }) { return t }
         return CYPassCardPick.index(in: snapshot.tickets).map { snapshot.tickets[$0] }
     }
 
