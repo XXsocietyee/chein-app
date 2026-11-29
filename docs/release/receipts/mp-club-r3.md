@@ -699,6 +699,16 @@ Merged `origin/ui/combined-r7` (086823036). Conflicts: club loaders (`ClubActivi
 | `pages/talent/list` 查找俱乐部 / `pages/club/*` tag line (level · tags · 免费加入 · 主题数) | `App/ClubTabParityViews.swift` `ClubTabTagLine` (Find clubs + club tab rows) | Unchanged (MP tag order) | **gap → fixed (P0 layout, P52).** The single wrapping `Text` broke right after a separator, so en rows read "★ L2 Steady · Fixture type ·" with "Free to join" alone below. The line now uses `ViewThatFits`: all tags on one line → level + tags over free-to-join + topic count → one tag per line (AX sizes), so a " · " never ends a line. Same id `clubTab.tags.<id>`, combined for VoiceOver |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 72: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; k60-states `→ club` rows 55, 57, 58, 59 (P42 loading)
+Merged `origin/ui/combined-r7` (052f5c7b9, clean).
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/topic-story` first load (level C) — k60-states row 55 | `App/ClubGovernanceViews.swift:2609` | Unchanged (signed-out → loading → 失败 + 重试 → story) | **Fixed (P42).** `CYLoadingState` spinner → `CYSkeleton(.detail)` with 正在加载主题故事 words; id `club.story.loading` kept |
+| `pages/club/event-ops` first load (`state === 'loading'`; level C) — row 57 | `App/ClubOpsEventView.swift:48,55` | Unchanged (denied / 链接已失效 / failure overlays keep their order) | **Fixed (P42).** The centred `ProgressView` overlay over an empty list is now a `CYSkeleton(.formSection)` row inside the List on a clear row; id `clubOpsEvent.loading` kept |
+| `pages/club/badges` list load + 颁给谁？ member sheet (`state` / `membersState === 'loading'`; level C) — row 58 | `App/ClubBadgeManagementView.swift:22,80,193` | Unchanged | **Fixed (P42).** First load and the 颁给谁？ member list use `CYSkeleton(.row)`; a refresh over a loaded list keeps the in-place spinner. 2 new keys `club.badges.loading` (正在读取勋章… / Loading badges…), `club.badges.membersLoading` (正在读取成员名单… / Loading members…), same words as the ClubBadge table |
+| `pages/club/join-requests` first load (`state === 'loading'`; level C) — row 59 | `App/ClubManagementView.swift:70` | Unchanged (正在加载入会申请 words) | **Fixed (P42).** `CYSkeleton(.row)` on a clear row; `:200` / `:426` stay (action progress, not page loads) |
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

@@ -2606,7 +2606,7 @@ struct ClubGovernanceEventView: View {
             if identity?.isSignedIn != true || identity != access.identity {
                 Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
             } else if loading {
-                CYLoadingState("club.story.loading")
+                CYSkeleton(variant: .detail, label: "club.story.loading")
                     .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
             } else if let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.

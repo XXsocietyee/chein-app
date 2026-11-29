@@ -46,14 +46,17 @@ import SwiftUI
     var body: some View {
         List {
             // CLB-event-ops-04 (parity r2): a utility page; inline bar title, no hero or decorative art.
-            if !loading, !isDenied, failure == nil, (scope.clubID ?? 0) > 0, loadedKey == key, let model {
+            if loading {
+                // mp-club r3 pass 72 (k60-states row 57, P42): the page's own skeleton in the list, not a centred spinner.
+                CYSkeleton(variant: .formSection, label: "cy.state.loading")
+                    .accessibilityIdentifier("clubOpsEvent.loading").listRowBackground(Color.clear)
+            } else if !isDenied, failure == nil, (scope.clubID ?? 0) > 0, loadedKey == key, let model {
                 ForEach(model.sections, id: \.self) { section in self.section(section, model: model) }
             }
         }
         .overlay {
             if loading {
-                ProgressView { Text("cy.state.loading") }
-                    .accessibilityIdentifier("clubOpsEvent.loading")
+                EmptyView()
             } else if isDenied {
                 denied
             } else if (scope.clubID ?? 0) <= 0 {

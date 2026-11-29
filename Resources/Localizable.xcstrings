@@ -345786,6 +345786,40 @@
         }
       }
     },
+    "club.badges.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading badges…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取勋章…"
+          }
+        }
+      }
+    },
+    "club.badges.membersLoading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading members…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取成员名单…"
+          }
+        }
+      }
+    },
     "activityR3.official.detail.collective.tipAbsent": {
       "extractionState": "manual",
       "localizations": {
