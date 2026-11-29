@@ -228614,6 +228614,23 @@
         }
       }
     },
+    "roam.export.readCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已读取 %1$lld 条，共 %2$lld 条"
+          }
+        }
+      }
+    },
     "roam.export.readNext": {
       "extractionState": "manual",
       "localizations": {
