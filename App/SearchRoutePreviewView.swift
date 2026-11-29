@@ -67,7 +67,13 @@ import Observation
                     }
                 }
                 else { CYSkeleton(variant: .mapCard, label: "searchMap.loading").accessibilityIdentifier("searchMap.route.loading") }
-                Text("searchMap.routeBoundary").font(.footnote).foregroundStyle(.secondary)
+                // mp-home r3 (OWNER GOAL P1, no dead or contradicting copy): the preview-only note shows only when this page
+                // really has no live walk and no map-app hand-off; with 步行导航 or 在地图中打开 above, it would contradict them.
+                if !Self.offersNavigation(walkingAvailable: walkingFactory?.available == true && navigationReference != nil,
+                                          externalMaps: makeExternalMaps != nil) {
+                    Text("searchMap.routeBoundary").font(.footnote).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("searchMap.route.previewOnly")
+                }
             }.padding()
         }
             .navigationTitle(Text(verbatim: name))
@@ -79,6 +85,9 @@ import Observation
                 await load(owner)
             }
             .onDisappear { loader.disappear() }
+    }
+    nonisolated static func offersNavigation(walkingAvailable: Bool, externalMaps: Bool) -> Bool {
+        walkingAvailable || externalMaps
     }
     private func load(_ owner: SearchRoutePreviewLoader.Owner) async {
         await loader.load(owner) {

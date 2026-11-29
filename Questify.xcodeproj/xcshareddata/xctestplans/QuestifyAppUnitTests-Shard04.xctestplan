@@ -600,6 +600,7 @@
         "SearchMapDatePresetDraftTests",
         "SearchMapPaginationPresentationTests",
         "SearchMapViewportPresentationTests",
+        "SearchRoutePreviewNoteTests",
         "SessionExpiryPresentationAppTests",
         "SessionMessagingHomeReaderLifetimeTests",
         "SessionRestorationRetryAppTests",
