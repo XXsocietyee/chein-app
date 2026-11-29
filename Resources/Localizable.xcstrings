@@ -162579,13 +162579,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No open teams for this run yet"
+            "value": "No teams recruiting for this run yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本场暂时没有可加入的队伍"
+            "value": "本场暂无招募中的队伍"
           }
         }
       }
