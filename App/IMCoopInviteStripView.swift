@@ -67,9 +67,9 @@ import SwiftUI
     @ViewBuilder private var content: some View {
         switch phase {
         case .loading:
-            ProgressView { Text(verbatim: copy("正在加载合作邀请", "Loading invites")) }
+            // P42: the strip's first load is redacted invite rows, not a spinner; VoiceOver keeps the loading words.
+            CYSkeleton(variant: .row, label: LocalizedStringKey(copy("正在加载合作邀请", "Loading invites")))
                 .accessibilityIdentifier("im.coopStrip.loading")
-                .frame(maxWidth: .infinity, alignment: .leading)
         case .failed(let issue):
             failureRow(issue)
         case .ready(let cards) where cards.isEmpty:
