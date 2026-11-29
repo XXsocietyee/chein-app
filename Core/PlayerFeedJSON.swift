@@ -107,6 +107,11 @@ public final class InFlightReadCoalescer<Value>: @unchecked Sendable {
         lock.withLock { slots[key] != nil }
     }
 
+    /// Callers currently sharing the read for `key` (tests use it to order a join deterministically).
+    func waiterCount(_ key: String) -> Int {
+        lock.withLock { slots[key]?.waiters ?? 0 }
+    }
+
     /// A read whose every waiter was cancelled is retired: its shared task is cancelled and the key
     /// is freed, so a later (fresh-lifetime) caller dispatches its own read instead of adopting the
     /// held, retired response. Regression from 82a8c6126, which made cancelled reads join-able.
