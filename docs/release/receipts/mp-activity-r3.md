@@ -591,6 +591,13 @@ Merged `origin/ui/combined-r7` (clean; brings `k60-contracts`). No newer sweep t
 | k60-states #23 i18n: `pages/square/detail` author section (我的广场) | `App/SquareDetailView.swift` `CreativeSquareAuthorDeleteSection`; 5 catalog keys `square.authorDelete.{title,empty,failed,missing,delete}` (reuses `square.retry`, `cy.state.loading`) | sections unchanged ✓ | the section's seven inline `locale.pick(zh, en)` strings now come from the string catalog (one localization path, OWNER RULE 2), its first load is a `CYSkeleton(.row)` (P42), and the unused `locale` environment is gone |
 | k60-states note: official events read host (`pages/activity/list` official tab, official detail) | `App/OfficialEventComponents.swift` read screen (`isShowingLoad` + spinner `.overlay` removed) | sections unchanged ✓ | the first-load branch drew `Color.clear` under a centred `ProgressView` overlay; it now draws `CYSkeleton(.row, "official.loading")` in place, top-leading (P42). Refresh was already separate (`refreshing` keeps the cards with one 正在更新… line), so no split was needed beyond moving the loader into the branch |
 
+## Sixty-seventh session (11-29 hourly)
+Merged `origin/ui/combined-r7` (180f01696; `Localizable.xcstrings` three-way key merge, `SquareDetailView` kept the `CYSkeleton` first load plus combined-r7's `.listRowBackground(Color.clear)`). Sweep 8b103a0d8 (02:51) `mp-activity/sheet-{zh-Hans,en}.jpg`: Square and Passes clean; en `t5-baoming` row titles still blue (build predates 908deaa8a); zh `t5-baoming` tile is blank (sweep timing, same as the coordinator's launch-frame note). Not done rows are blocked or documented keeps except the k60-states #22 i18n row, taken here.
+
+| MP page → native | Files | Sections | Optimizations |
+|---|---|---|---|
+| k60-states #22 i18n: `pages/square/index` cloud feed pieces (`components/cy/post-card` route map + activity block, `cy/post-actions`, `post-compose` activity picker, `activity-picker` cleared list, author menu) | `App/SquareCloudFeedViews.swift`; 37 catalog keys `square.cloud.*` (also in `docs/port/strings/mp-activity-r3-square.json`); reuses `square.retry`, `square.edit`, `square.report`, `fixr3.square.follow`, `square.xcx.play.completed`, `action.close`, `cy.kit.offline.title` | sections unchanged ✓ | every inline `copy(zh, en)` / `locale.pick` pair in the file (40) now comes from the string catalog (one localization path, OWNER RULE 2): `Text("key")` for views, `appLocalized(key, locale:)` for the `String` titles of the action list and author menu, format keys `square.cloud.delete.named %@` / `square.cloud.completed.doneCleared %@` for the two interpolated lines; the state helpers take `LocalizedStringKey`. Same words in both languages; identifiers unchanged. `SquareCloudComposerView.swift` (57 pairs) is the remaining half. Unbuilt here, recheck in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -600,7 +607,7 @@ Merged `origin/ui/combined-r7` (clean; brings `k60-contracts`). No newer sweep t
 - P32 still open on pass / bundle buy (purchases gated off by `MPCommerceGate`, no pay step to label). (Order-detail re-pay now has the Pay with row via `OrderRepaySection`, from `fix/1128b-team-reg`.)
 - Owner check 05:35: no simulator here, so `t5-baoming-paying` / `t5-baoming-paid` are unseen until the next coordinator sweep; backend `/api/registration/pay/app` APP-param shape is the backend lane's check.
 - Attendance (player): organizer 联系与签到配置 form (duty phones, window, public-confirm switch, scan, recovery 查询原结果 / 原请求重试 / 终止 / 确认归档) lives in `OfficialOrganizerConsoleView`, not in this section.
-- k60-states #22 i18n: `SquareCloudFeedViews` / `SquareCloudComposerView` inline `copy(zh,en)` strings still need catalog keys.
+- k60-states #22 i18n: `SquareCloudFeedViews` done (67th session); `SquareCloudComposerView` inline `copy(zh,en)` strings (57) still need catalog keys.
 - Square completion card: 探店 (`shopText`) has no backend field. Refused team reads have no server message in `TeamFailure`, so 邀请已失效 is the fixed fallback copy.
 - Official detail: native 参与情况 section kept (contract-pinned, holds signup action).
 - Baoming: native manual name/phone entry kept only when no saved participant is selected (MP requires creating one in the popup first).
@@ -611,6 +618,7 @@ Merged `origin/ui/combined-r7` (clean; brings `k60-contracts`). No newer sweep t
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Sixty-seventh session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0
 - Sixty-sixth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square + activity/official detail contract suites OK (16; second item adds 5 catalog keys, `check_en_strings` blocking 0; `test_square_workspace` fails identically without the change: missing `flutter_source`)
 - Sixty-fifth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · square contract suites OK (12; `test_square_workspace` fails identically on the base)
 - Sixty-fourth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (11)
