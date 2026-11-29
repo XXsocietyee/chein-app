@@ -1021,7 +1021,16 @@ On `origin/mp/r3-home` (continue 102) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/index/index` `sec-hero` swiper (`autoplay interval="5500"`) → `App/HomeSearchTabParityViews.swift` `heroBanner` | (1) At large Dynamic Type a slide whose title wraps into the stacked layout is taller than the others; the `LazyHStack` centred the shorter slides vertically, so their tops jumped while paging. (2) The autoplay task was keyed only on the banner count, so after a manual swipe the timer could advance the page a moment later (the MP swiper restarts its interval after a touch). | **Fixed** — `LazyHStack(alignment: .top)`; autoplay `.task` keyed on count + current slide, so every page change (manual or auto) restarts the 5.5 s wait. Reduce Motion / VoiceOver pause unchanged; ids unchanged. Level B. Needs a simulator pass at AX5 (en). |
 
+## Round 3 continue (104) — 首页 city picker: visible affordance and current city checked
+
+On `origin/mp/r3-home` (continue 103) with `origin/ui/combined-r7` merged (receipt conflicts only in `mp-roam-r3.md` / `mp-states-r3.md`: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8; no new `→ home` rows (mp-states 20:40 run, release-readiness run 17). OWNER GOAL order re-scan of the Home area: every literal localization key in the 首页 / topic / activity / search / guide views exists in its catalog with en + zh-Hans (dynamic families `mpfresh.home.sectionFailed.*`, `topic.availability.*`, `topicXcx.cta.locked.*` 1/2/7, `topicXcx.weekday.*`, `searchMap.kind.*` complete); no `AsyncImage` with a silent spinner, no empty button actions, no `onTapGesture` without a Button in the area; owner-only topic menu items (转正, 移交给俱乐部) are hidden when their action is missing. Fresh look at `sheet-en.jpg`:
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index` greeting row city (`cy-dropdown range="{{manualCityOptions}}"`, `onTapHomeCity`) → `App/HomeSearchTabParityViews.swift` `cityControl` | `en-d2-home.jpg`: "Shanghai" with a location arrow reads as plain metadata next to 玩家, so nothing says it opens the 20-city menu, while the 更多玩法 row right under it carries a ⌄; inside the menu the current city was not marked (MP dropdown highlights the selected item). | **Fixed** — trailing `chevron.down` (caption2 bold, hidden from VoiceOver, same as the 更多玩法 chevron) inside the menu label; the menu marks the shown city with the system checkmark (`isCurrentCity`: both spellings go through `cityText`, so a read of "Shanghai" checks 上海 and the reverse; nationwide / empty marks none). Order, 使用当前位置 first, ids and a11y label/value unchanged. Level B. Needs a simulator pass (en + zh-Hans, AX5). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 104): `d2-home` city row shows Shanghai ⌄ / 上海 ⌄; the menu checks the current city (en + zh-Hans, AX5 wrap).
 - Needs a simulator pass (continue 102): searchmap node → 路线预览 with walking available shows no preview-only note; the offline fixture shows 仅预览路线，不含实时导航 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 100): information detail unknown state shows 返回 and pops (en + zh-Hans).
 - Needs a simulator pass (continue 99): topic 评价 average stars and route stop photos grow at AX sizes (en + zh-Hans), default size unchanged.

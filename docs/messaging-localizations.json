@@ -231,7 +231,7 @@
   },
   {
     "key": "messaging.history.emptyHint",
-    "en": "No messages were returned for this conversation.",
+    "en": "No messages yet.",
     "zh-Hans": "此会话暂无消息记录。"
   },
   {
