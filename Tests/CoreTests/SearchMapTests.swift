@@ -400,6 +400,6 @@ final class SearchMapTests: XCTestCase {
         do { _ = try await reader.search(.init(keyword: "x", categoryID: 7)); XCTFail() } catch { XCTAssertEqual(error as? APIError, .unauthorized) }
         XCTAssertEqual(expired, [context])
         let guest = SearchMapSessionReader(service: try service(t), currentContext: { .init(guestEpoch: 1) }, onUnauthorized: { _ in XCTFail() })
-        let partial = try await guest.search(.init(keyword: "x")); XCTAssertEqual(partial.gatedKinds, [.club,.merchant])
+        let partial = try await guest.search(.init(keyword: "x")); XCTAssertEqual(partial.gatedKinds, [.merchant]) // 7d8d5e6db: guests search clubs (MP club/list @Anonymous)
     }
 }
