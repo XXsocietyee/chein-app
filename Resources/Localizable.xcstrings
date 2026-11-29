@@ -356433,6 +356433,23 @@
         }
       }
     },
+    "mpPublish.d20.attr.valueSpoken %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting value %1$lld, maximum %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开局值 %1$lld，最大值 %2$lld"
+          }
+        }
+      }
+    },
     "mpPublish.d20.attr.min": {
       "extractionState": "manual",
       "localizations": {
