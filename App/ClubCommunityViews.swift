@@ -388,10 +388,16 @@ struct ClubCommunityFeedView: View {
                 Section {
                     // P10 / MP cy-skeleton loading-label 正在加载帖文. A refresh of a feed already on screen
                     // (pages/talent/list `feedState === 'refreshing'`) says 正在更新帖文 and keeps the rows below.
-                    CYSkeleton(variant: .feedCard,
-                               label: model.refreshing ? "club.community.updating" : "club.community.loading")
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier(model.refreshing ? "club.community.updating" : "club.community.loading")
+                    // A refresh keeps the posts on screen, so it shows the 正在更新帖文 line, not placeholder cards.
+                    if model.refreshing {
+                        ProgressView { Text("club.community.updating") }
+                            .frame(maxWidth: .infinity)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("club.community.updating")
+                    } else {
+                        CYSkeleton(variant: .feedCard, label: "club.community.loading")
+                            .accessibilityIdentifier("club.community.loading")
+                    }
                 }
             }
             if guestSignIn != nil, model.snapshot == nil, !model.loading {

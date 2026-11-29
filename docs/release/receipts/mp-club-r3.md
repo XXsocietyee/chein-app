@@ -674,6 +674,13 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 | `pages/talent/list` (俱乐部 tab; cy-skeleton while 正在确认同城范围 / 正在加载帖文; level B) — k60-states row 4 | `App/ClubHomeView.swift` locality, `App/ClubCommunityViews.swift` feed + post-detail + two list pages | Loading words unchanged (MP copy) | **Fixed (P42).** Page loaders are now `CYSkeleton` with the page's own loading words (`.row` for locality / lists, `.feedCard` for the feed; 正在更新帖文 kept on refresh) instead of a bare `ProgressView`. They pick up the redacted row shapes when k60-states F1 lands in `CYSkeleton`; same ids. The load-more row at the end of the feed stays a spinner (pagination, not a page loader). `ClubComponents.swift:144` avatar ring `Color.white.opacity(0.08)` (invisible in light) → `CYColor.borderSubtle` |
 | `pages/club/detail` (本团贡献榜, 群聊入口, 成员 · 本周, 成员与活动概况 loading) — k60-states row 25 | `App/ClubDetailR8Mounts.swift:470`, `App/ClubChatEntryView.swift:78`, `App/ClubPublicRosterView.swift:127`, `App/ClubStatsOverviewView.swift:101` | Same | **Fixed (P42)**, same pattern (`.card` for the stats dashboard). `ClubComponents.swift:314` `.frame(height: 30)` is the decorative voice waveform (`accessibilityHidden`, no text inside), so it stays at AX5 |
 
+## Pass 69b (twin run): club feed refresh line
+| MP page | Native view | Fix |
+|---|---|---|
+| `pages/talent/list` + `club/detail` 帖文, `feedState === 'refreshing'` (正在更新帖文 above the rows still on screen) | `App/ClubCommunityViews.swift` `ClubCommunityFeedView` | **Fixed.** Pass 69 drew placeholder post cards for a refresh too, so skeleton cards sat above the real posts. A refresh now shows the labelled 正在更新帖文 line again; only the first load (no posts yet) uses `CYSkeleton(.feedCard)`. Identifiers `club.community.updating` / `.loading` kept |
+
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.
