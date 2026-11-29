@@ -1090,13 +1090,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account cannot view this order."
+            "value": "Your current identity can’t view this order."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号无权查看此订单"
+            "value": "当前身份不能查看此订单"
           }
         }
       }
@@ -1106,13 +1106,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This order link isn't valid."
+            "value": "This link is no longer valid."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "订单链接无效"
+            "value": "链接已失效"
           }
         }
       }

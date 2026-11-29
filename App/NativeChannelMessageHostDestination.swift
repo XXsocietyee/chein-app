@@ -38,8 +38,9 @@ import SwiftUI
                     historyRouteIsActive: { routeIsPresented.wrappedValue && scenePhase == .active && flow.isCurrent },
                     mentionAction: flow.canOpenMentionTargets ? { mentionsPresented = true } : nil)
             } else if loading {
-                ProgressView { Text("source.required", tableName: "NativeChannelMessage") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .conversation, labelText: Text("source.required", tableName: "NativeChannelMessage"))
+                    .padding(.horizontal, Theme.Space.pageX)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             } else {
                 ContentUnavailableView {
                     Label("d7.channelChat.openFailed", systemImage: "bubble.left")
@@ -52,7 +53,7 @@ import SwiftUI
         .cySheet(isPresented:$mentionsPresented) {
             if let flow,flow.canOpenMentionTargets,let targets=flow.mentionTargets {
                 NavigationStack { NativeChannelMentionEntry(source:targets,original:flow.originalDraftReference,canApply:{ flow.canPrepareMentions },apply:flow.prepareOriginalMentions) }
-            } else { ContentUnavailableView { Label("d7.channelChat.mentionsUnavailable", systemImage: "at") } }
+            } else { RouteUnavailableState(identifier: "channel.mentions.unavailable", title: Text("d7.channelChat.mentionsUnavailable")) }
         }
         .onAppear { resume() }
         .onChange(of: session.contentDetailRevision) { _, _ in close(); resume() }

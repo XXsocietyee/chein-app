@@ -77,7 +77,9 @@ final class SignedInContentDetailTests: XCTestCase {
     }
     func testActivityMalformedAndUnauthorizedEnvelopeStayErrors() async throws {
         let wire = DetailWire(), service = ActivityService(configuration: try APIConfiguration(baseURL: base), transport: wire)
-        for json in [#"{"code":"200","data":{"id":21,"name":"Wrong"}}"#, #"{"code":200,"data":[]}"#, #"{"code":200,"data":null}"#, #"{"code":500,"data":{"id":21,"name":"Wrong"}}"#] {
+        // core-green r3: `api/activity/info` reads `code` as an Int or a numeric string (ActivityService.DetailEnvelope,
+        // with R7-PC-C1-1; the MP compares `res.code == 200` loosely), so the string-code case now uses a wrong id and must still fail.
+        for json in [#"{"code":"200","data":{"id":22,"name":"Wrong"}}"#, #"{"code":200,"data":[]}"#, #"{"code":200,"data":null}"#, #"{"code":500,"data":{"id":21,"name":"Wrong"}}"#] {
             wire.json = json
             do { _ = try await service.detail(id: 21); XCTFail(json) } catch {}
         }
@@ -110,9 +112,13 @@ final class SignedInContentDetailTests: XCTestCase {
         var expired = 0
         let reader = TopicSessionReader(service: TopicService(configuration: try APIConfiguration(baseURL: base), transport: wire),
             currentSession: { current }, onUnauthorized: { _ in expired += 1 })
-        do { _ = try await reader.topicDetail(id: 31); XCTFail() }
-        catch { XCTAssertEqual(error as? APIError, .unauthorized) }
-        XCTAssertTrue(wire.requests.isEmpty)
+        // core-green r3: topic detail is the public MP read `api/topic/info-to-user` (Core/TopicReading.swift
+        // topicDetailDocument: "A guest passes a nil token"), so a guest now dispatches it. The safety part stays:
+        // the guest request carries no token and a guest failure never expires a session.
+        do { _ = try await reader.topicDetail(id: 31); XCTFail("empty body accepted") } catch {}
+        XCTAssertEqual(wire.requests.count, 1)
+        XCTAssertNil(wire.requests.first?.value(forHTTPHeaderField: "Authorization"))
+        XCTAssertEqual(expired, 0)
         current = try TopicReadSession(accountID: 7, epoch: 1, token: "synthetic", role: "player", viewerRevision: 1)
         wire.pause = true
         let started = expectation(description: "Suspended signed-in detail"); wire.onPaused = { started.fulfill() }

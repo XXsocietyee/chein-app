@@ -149,9 +149,10 @@ class NativeDesignMotionGuards(unittest.TestCase):
 
     def test_source_price_and_read_only_disclosures_remain(self):
         home = app("HomeFeedView.swift")
-        # Unknown price renders an em dash (never 0 or a derived currency); the amount helper lives in QuestifyImageEntityCard.
+        # mp-home r3 continue 71: an unknown price is left out of the shelf line like the MP `metaParts` (never 0, never a "—" placeholder).
         card = app("QuestifyImageEntityCard.swift")
-        self.assertIn('?? "—"', home)
+        self.assertIn('let price: String? = HomeFeedMoney.display(', home)
+        self.assertNotIn('?? "0"', home)
         self.assertIn("guard let value, value >= 0 else { return nil }", card)
         self.assertNotIn(".currency(code:", home)
         self.assertNotIn(".currency(code:", card)

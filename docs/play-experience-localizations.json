@@ -991,6 +991,10 @@
     "en": "Photograph the sign",
     "zh-Hans": "拍摄路牌"
   },
+  "playx.prefab.walk.progress": {
+    "en": "Walking animation progress",
+    "zh-Hans": "步行动画进度"
+  },
   "playx.prefab.walk.start": {
     "en": "Continue walking animation",
     "zh-Hans": "继续步行动画"

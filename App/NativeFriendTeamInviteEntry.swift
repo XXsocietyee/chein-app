@@ -18,11 +18,19 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
+    /// k60-states #147 (P42): nothing on screen yet, so the first load is a row skeleton, not a spinner.
+    private static func firstLoad(_ flow: NativeFriendTeamInviteFlow) -> Bool {
+        flow.items.isEmpty && flow.offers.isEmpty && flow.reviewContext == nil && flow.receipt == nil
+    }
     var body: some View {
         Group {
             if let flow {
                 List {
-                    if flow.busy { CYLoadingState().listRowBackground(Color.clear) }
+                    if flow.busy && Self.firstLoad(flow) {
+                        CYSkeleton(variant: .row, label: "team.loading").listRowBackground(Color.clear)
+                    } else if flow.busy {
+                        CYLoadingState().listRowBackground(Color.clear)
+                    }
                     if let issue = flow.issue {
                         Section { Label { Text(nativeFriendInviteIssueKey(issue)) } icon: { Image(systemName: "info.circle").foregroundStyle(.secondary) } }
                     }

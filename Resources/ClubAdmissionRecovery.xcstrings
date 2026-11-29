@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check original request"
+            "value": "Check application status"
           }
         },
         "zh-Hans": {
@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The original request was applied. Current membership has not been checked."
+            "value": "Your request went through. Check your membership below."
           }
         },
         "zh-Hans": {

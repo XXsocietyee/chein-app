@@ -3,7 +3,7 @@
   {"key": "cloud21.mapPublic.load", "en": "Load", "zh-Hans": "加载"},
   {"key": "cloud21.mapPublic.next", "en": "Next", "zh-Hans": "下一页"},
   {"key": "cloud21.mapPublic.detail", "en": "Detail", "zh-Hans": "详情"},
-  {"key": "cloud21.mapPublic.return", "en": "Return", "zh-Hans": "返回"},
+  {"key": "cloud21.mapPublic.return", "en": "Back", "zh-Hans": "返回"},
   {"key": "cloud21.mapPublic.minLat", "en": "Minimum latitude", "zh-Hans": "最小纬度"},
   {"key": "cloud21.mapPublic.maxLat", "en": "Maximum latitude", "zh-Hans": "最大纬度"},
   {"key": "cloud21.mapPublic.minLng", "en": "Minimum longitude", "zh-Hans": "最小经度"},

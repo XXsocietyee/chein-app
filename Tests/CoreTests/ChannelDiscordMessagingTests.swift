@@ -1294,4 +1294,17 @@ final class ChannelSafetyFailClosedTests: XCTestCase {
         let hex = String(repeating: "ab", count: 16)
         XCTAssertEqual(CoreClubChannelSafetyService.stableIdempotencyID(for: hex), hex)
     }
+
+    // mp-club r3: ban rows read 封禁原因：<sentence> (MP club/governance), never "CODE: text".
+    func testBanReasonLineDropsCodeAndFollowsLocale() {
+        let en = Locale(identifier: "en")
+        let zh = Locale(identifier: "zh-Hans")
+        let legacy = "HARASSMENT: " + ChannelBanReasonCopy.legacyDefaultSentence
+        XCTAssertEqual(ChannelBanReasonCopy.line(code: "VIOLATION", text: legacy, locale: zh), "封禁原因：违反频道安全规则，已被管理员封禁")
+        XCTAssertEqual(ChannelBanReasonCopy.line(code: "VIOLATION", text: legacy, locale: en), "Reason: " + ChannelBanReasonCopy.legacyDefaultSentence)
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "SPAM", text: "SPAM: Repeated spam flooding", locale: en), "Repeated spam flooding")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "HARASSMENT", text: "", locale: zh), "骚扰或辱骂")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "X", text: "平台风控封禁", locale: zh), "平台风控封禁")
+        XCTAssertEqual(ChannelBanReasonCopy.reason(code: "X", text: "Note: keep calm", locale: en), "Note: keep calm")
+    }
 }

@@ -3,20 +3,32 @@ import SwiftUI
 /// Localized rendering of source official-inbox/official-mine facts. Unknown values keep
 /// the source's explicit "待确认" wording; nothing is inferred.
 enum OfficialPrivateFactsText {
-    static func window(_ value: OfficialServiceWindow) -> Text {
+    static func window(_ value: OfficialServiceWindow, locale: Locale = .current) -> Text {
         switch value {
         case .unbounded: return Text("official.w206.window.unbounded")
-        case let .range(start, end): return Text("official.w206.window.range \(bound(start)) \(bound(end))")
+        case let .range(start, end):
+            return Text("official.w206.window.range \(bound(start, locale: locale)) \(bound(end, locale: locale))")
         }
     }
-    private static func bound(_ value: OfficialServiceWindow.Bound) -> Text {
+    private static func bound(_ value: OfficialServiceWindow.Bound, locale: Locale) -> Text {
         switch value {
         case .open: return Text("official.w206.window.open")
         case let .time(month, day, hour, minute):
-            let clock = String(format: "%02d:%02d", hour, minute)
+            let clock = wallClock(hour: hour, minute: minute, locale: locale)
             return Text("official.w206.window.time \(month) \(day) \(clock)")
         case .text(let text): return Text(verbatim: text)
         }
+    }
+    /// The server's Beijing wall-clock hour and minute in the locale's clock: `14:00` (zh) / `2:00 PM` (en-US).
+    /// Printed in UTC from UTC components, so the wall time is never shifted.
+    private static func wallClock(hour: Int, minute: Int, locale: Locale) -> String {
+        let utc = TimeZone(secondsFromGMT: 0) ?? .current
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = utc
+        guard let value = calendar.date(from: DateComponents(year: 2001, month: 1, day: 1, hour: hour, minute: minute)) else {
+            return String(format: "%02d:%02d", hour, minute)
+        }
+        return LocaleDisplay.time(value, locale: locale, timeZone: utc)
     }
     static func broadcastLine(_ facts: OfficialPublishedBroadcastFacts) -> Text {
         let mode: Text

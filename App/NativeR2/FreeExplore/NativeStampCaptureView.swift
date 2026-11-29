@@ -60,7 +60,7 @@ import UIKit
             if let album, target.isCurrent(reader: album.reader) {
                 RoamCreatedStampView(target: target, album: album)
             } else {
-                ContentUnavailableView("roam.createdStamp.changed", systemImage: "person.crop.circle.badge.exclamationmark")
+                RouteUnavailableState(identifier: "roam.createdStamp.changed", title: Text("roam.createdStamp.changed"))
             }
         }
         .cyFullScreenCover(isPresented: $showingCamera) {

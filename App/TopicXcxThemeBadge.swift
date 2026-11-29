@@ -34,6 +34,7 @@ struct TopicXcxThemeBadgeCell: View {
         .accessibilityLabel(Text("topicXcx.badge.label"))
         .accessibilityValue(Text(verbatim: Self.medalName(topic) ?? ""))
         .accessibilityHint(Text("topicXcx.badge.hint"))
+        .accessibilityAddTraits(.isButton)
         .accessibilityIdentifier("topic.themeBadge")
         .cySheet(isPresented: $showingDetail) {
             TopicXcxThemeBadgeDetail(topic: topic, seed: seed)

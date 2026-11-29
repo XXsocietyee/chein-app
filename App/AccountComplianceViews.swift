@@ -590,7 +590,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }
                     .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.sendSMS")
                 if model.state.error == DeregistrationBoundPhone.missingMessage {
-                    Text(verbatim: DeregistrationBoundPhone.missingMessage).font(.subheadline).foregroundStyle(CYColor.dangerText)
+                    Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")
                 } else if let notice = model.state.smsNotice, model.state.smsSent {
                     Text(verbatim: notice).font(.subheadline).foregroundStyle(.secondary)
@@ -941,8 +941,7 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
                 }.disabled(!agreed || busy).accessibilityIdentifier("compliance.scope.confirm")
             } else { Text("compliance.legalMissing") }
             if busy {
-                ProgressView { Text("compliance.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "compliance.loading").listRowBackground(Color.clear)
             }
             if let errorKey { Text(LocalizedStringKey(errorKey)) }
         }

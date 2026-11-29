@@ -95,9 +95,17 @@ struct CityFairnessView: View {
         }
     }
 
+    /// Page loader: the page's loading words over a detail skeleton (k60-states row 223, P42), as the evidence page does.
     private var loadingBlock: some View {
-        ProgressView { Text("fairness.loading", tableName: table) }
-            .frame(maxWidth: .infinity)
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("fairness.loading", tableName: table)
+                .cyText(.body)
+                .foregroundStyle(palette.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            CYSkeleton(variant: .detail).accessibilityHidden(true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 
     private func ratioBlock(_ page: CityFairnessPage) -> some View {

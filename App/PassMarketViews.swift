@@ -239,6 +239,7 @@ struct PassMarketView: View {
                     CYSkeleton(variant: .card, label: "cy.state.loading")
                         .accessibilityIdentifier("passMarket.loading").listRowBackground(Color.clear)
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
                 ContentUnavailableView {
                     Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -1100,9 +1101,13 @@ struct PassOrderDetailView: View {
                     CYSkeleton(variant: .detail, label: "cy.state.loading") // k60 #89, P42
                         .accessibilityIdentifier("passOrder.loading")
                 }
+                .listRowBackground(Color.clear)
             case .failed(let message):
+                // mp-states r3 (MP market/pass-order wxml:11 cy-error 加载失败 · 重试): the MP title, the server reason under it.
                 ContentUnavailableView {
-                    Label { message.map { Text(verbatim: $0) } ?? Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                    Label { Text("mp.common.loadFailed") } icon: { Image(systemName: "exclamationmark.triangle") }
+                } description: {
+                    if let message, !message.isEmpty { Text(verbatim: message) }
                 } actions: {
                     Button(action: onRetry) { Text("action.retry") }
                         .buttonStyle(.bordered).controlSize(.large)

@@ -68,8 +68,8 @@ import SwiftUI
             )
         } footer: {
             text(
-                "提交后将进入审核，审核结果以服务器为准；提交不代表已退款或已核销。",
-                "Your appeal will be submitted for review. The outcome is decided by the server; submitting does not refund or redeem anything."
+                "提交后将进入审核，结果以审核为准；提交不代表已退款或已核销。",
+                "Your appeal goes to review. Submitting it doesn't refund or redeem anything by itself."
             )
         }
         .disabled(locked)
@@ -103,7 +103,7 @@ import SwiftUI
         case .blocked(let code):
             VStack(alignment: .leading, spacing: CYSpacing.sm) {
                 Cloud03Note(
-                    text: text("服务器未接受这次申诉。", "The server did not accept this appeal."),
+                    text: text("这次申诉未被受理。", "This appeal wasn't accepted."),
                     symbol: "exclamationmark.triangle",
                     tone: .danger
                 )

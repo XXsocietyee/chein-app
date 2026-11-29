@@ -9,10 +9,11 @@ import SwiftUI
     var body: some View {
         Group {
             if let flow { NativeChannelCheckinView(flow: flow, current: current, reminderDate: reminderDate) }
-            else if attempted { ContentUnavailableView("d7.checkin.unavailable", systemImage: "calendar.badge.checkmark") }
+            else if attempted { RouteUnavailableState(identifier: "channel.checkin.unavailable", title: Text("d7.checkin.unavailable")) }
             else {
-                ProgressView { Text("d7.channelActivity.loading") }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                    .padding(.horizontal)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
         }.task { guard !attempted else { return }; attempted = true; if current() { flow = makeFlow() } }
     }
@@ -159,8 +160,8 @@ import SwiftUI
     @ViewBuilder private var notice: some View {
         switch flow.phase {
         case .reading:
-            ProgressView { Text("d7.channelActivity.loading") }
-                .frame(maxWidth: .infinity)
+            CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                .listRowBackground(Color.clear)
         case .submitting:
             ProgressView("d7.checkin.submitting")
                 .frame(maxWidth: .infinity)
@@ -206,8 +207,8 @@ import SwiftUI
             if !available { Section { ContentUnavailableView("d7.checkinRank.unavailable", systemImage: "list.number") } }
             else {
                 if busy {
-                    ProgressView { Text("d7.channelActivity.loading") }
-                        .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                    CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
+                        .listRowBackground(Color.clear)
                 }
                 if failed { Section { ContentUnavailableView("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle") } }
                 if let page {

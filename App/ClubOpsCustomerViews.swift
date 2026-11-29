@@ -28,8 +28,8 @@ struct ClubOpsFailureSection: View {
                         .accessibilityIdentifier("club.gov.error")
                 }
             } actions: { CYStateActions {
-                if let back = copy.backTitle {
-                    Button { dismiss() } label: { Text(verbatim: locale.pick(back, "Back")) }
+                if copy.backTitle != nil {
+                    Button { dismiss() } label: { Text("action.back") }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("clubOps.failure.back")
                 } else if let key = copy.retryKey {

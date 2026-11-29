@@ -100,12 +100,12 @@ import SwiftUI
                     TextField("searchMap.minimum", text: $minimum).keyboardType(.decimalPad)
                         .accessibilityIdentifier("searchMap.filter.min")
                         .accessibilityLabel(Text("searchMap.minimum"))
-                        .accessibilityValue(Text(verbatim: minimum.isEmpty ? "—" : minimum))
+                        .accessibilityValue(Text(verbatim: minimum))
                         .accessibilityHint(Text("searchMap.price"))
                     TextField("searchMap.maximum", text: $maximum).keyboardType(.decimalPad)
                         .accessibilityIdentifier("searchMap.filter.max")
                         .accessibilityLabel(Text("searchMap.maximum"))
-                        .accessibilityValue(Text(verbatim: maximum.isEmpty ? "—" : maximum))
+                        .accessibilityValue(Text(verbatim: maximum))
                         .accessibilityHint(Text("searchMap.price"))
                 }
                 if applyCityOptions != nil {

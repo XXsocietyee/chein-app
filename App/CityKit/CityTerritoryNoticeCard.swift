@@ -13,14 +13,26 @@ import QuestifyCore
     static let shared = CityDeepLinks()
     /// The territory whose property sheet should open on the map.
     @Published private(set) var pendingProperty: String?
+    /// mp-nav r3: the pending link asks for the shield step (the 开护盾 notification action), not the property sheet.
+    private(set) var pendingShield = false
 
-    func openProperty(_ territoryId: String) { pendingProperty = territoryId }
+    func openProperty(_ territoryId: String, shield: Bool = false) {
+        pendingShield = shield
+        pendingProperty = territoryId
+    }
 
     /// Hands the pending territory to the root once and clears it.
     func consume() -> String? {
         let id = pendingProperty
         pendingProperty = nil
         return id
+    }
+
+    /// Whether the territory just consumed asked for the shield step; cleared on read.
+    func consumeShield() -> Bool {
+        let shield = pendingShield
+        pendingShield = false
+        return shield
     }
 }
 

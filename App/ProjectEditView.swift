@@ -46,7 +46,7 @@ import SwiftUI
     private var visit: UUID?
     private var leftBeforeInitialLoad = false
     var ownsVisit: Bool { visit.map(coordinator.ownsEditorVisit) == true }
-    private var loadedSnapshot = false
+    private(set) var loadedSnapshot = false
     private var loadedSession: ProjectEditSession?
     private var generation = 0
     private var autosave: Task<Void, Never>?
@@ -604,7 +604,12 @@ import SwiftUI
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
-            if model.busy {
+            if model.busy && !model.loadedSnapshot {
+                Section {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectEdit.loading")
+                }
+                .listRowBackground(Color.clear)
+            } else if model.busy {
                 Section {
                     ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("projectEdit.loading")
                 }
@@ -844,7 +849,7 @@ import SwiftUI
                 activeEditorModal = nil
                 model.review(intent: model.coordinator.canSubmitServerDraft ? .submitServerDraft : .ordinary)
             }
-            Button(MerchantCloseCopy.text("再改改", "Keep Editing", locale), role: .cancel) { activeEditorModal = nil }
+            Button(MerchantCloseCopy.text("再改改", "Keep editing", locale), role: .cancel) { activeEditorModal = nil }
         }
     }
     /// H-08b: AI safety precheck first (degrades to pass), then the existing review step.
