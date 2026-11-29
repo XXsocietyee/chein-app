@@ -79,7 +79,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在读取地点…"
+          "value": "正在加载地点…"
         }
       }
     }
@@ -147,7 +147,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在读取邮票…"
+          "value": "正在加载邮票…"
         }
       }
     }
@@ -929,7 +929,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在读取主题…"
+          "value": "正在加载主题…"
         }
       }
     }
@@ -1184,7 +1184,7 @@
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "正在读取活动…"
+          "value": "正在加载活动…"
         }
       }
     }
