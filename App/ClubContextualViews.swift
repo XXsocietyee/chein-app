@@ -30,6 +30,7 @@ struct ClubOperatingRulesView: View {
                             Text(LocalizedStringKey("context.rules." + section.0 + "." + row + ".body"))
                                 .foregroundStyle(.secondary)
                         }
+                            .accessibilityElement(children: .combine)
                     }
                 } header: {
                     Text(LocalizedStringKey("context.rules." + section.0))
