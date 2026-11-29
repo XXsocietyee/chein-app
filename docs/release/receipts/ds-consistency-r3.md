@@ -3265,3 +3265,28 @@ Remove role ↔ 撤销角色 / 撤销身份 (two club screens, each reads its ow
 - → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
 - Next word scan: Done / Close / Back / OK (完成 / 关闭 / 返回 / 确定) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
+
+### Run 89 (2026-11-29): Done / Close / Back / OK / Confirm word scan
+Merged combined-r7 (receipt conflicts → combined side; `ClubComponents` / `ClubDirectoryView` → combined side, `clubID:` before `name:`).
+No new sweep (still build 8b103a0d8). Scan of every non-merchant `Resources/*.xcstrings` label whose en is Done / Close / Back / OK /
+Got it / Dismiss / Confirm or whose zh is 完成 / 关闭 / 返回 / 确定 / 好 / 知道了 / 确认. House pairs: **Close ↔ 关闭** (53), **Done ↔ 完成** (41),
+**Back ↔ 返回** (35), **Confirm ↔ 确认** (30), **Got it ↔ 知道了** (12), **Go back ↔ 返回上一页** (5), **OK ↔ 好** (4), **Back to home ↔ 返回首页**;
+status **Done ↔ 已完成** (15, all section headers / row states / a11y values, none a button). Odd ones out:
+| Key (used at) | Before → now |
+|---|---|
+| `cityNeutral.confirmNow` / `cityOnsite.confirmNow` (`CityNeutralTaskView:55`, `CityOnsiteTaskView:65`, confirm button) | zh 确认这一次请求 → **确认** (en Confirm; request jargon) |
+| `cityNeutral.confirmTitle` / `cityOnsite.confirmTitle` (`CityNeutralTaskView:57`, `CityOnsiteTaskView:67`, sheet nav title) | zh 确认无费用任务操作 → **确认** (en Confirm) |
+| `official.broadcast.recover.confirm` (`OfficialPrivateViews:355`, dialog button under "Restore the original delivery") | zh 确定 → **恢复** (en Restore; + `docs/port/strings/fix-r9-player-content.json` mirror) |
+
+Kept: `publishModes.wizard.back` Back ↔ 上一步 (wizard step idiom), `playkit.accusation.collapse` Close ↔ 收起 (collapses a clue),
+`playkit.blind.ready` Done ↔ 好 (game countdown word), `square.gov.enabled/.disabled` 开启 / 关闭 (pair), `member.unlike.confirm` 确定
+(MP `wx.showModal` default), `club.topic.genericOps.confirmTitle` 确认 + action name, statuses ↔ 已完成. Unused keys (`cityArrival.confirm*`,
+`roam.w208.entry.close`) left alone. `playStoreDay.mask.close` 关闭面板 is in `PlayStoreDayMerchantView` (merchant, out of scope).
+Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_design_consistency` PASS; `contract_ratchet --check` 46 / 46, **new 0**.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出 (cancellationAction).
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- Next word scan: Edit / Retry / Refresh / Next (编辑 / 重试 / 刷新 / 下一步) labels.
+- Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
