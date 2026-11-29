@@ -392,7 +392,7 @@ Merged `origin/ui/combined-r7`. Open rows at start: none. Coordinator 00:30 item
 |---|---|---|---|
 | 俱乐部 · 成员 / 贡献榜 roster signed out (`ClubPublicRosterView`, pushed from 俱乐部详情 查看成员 / 贡献榜) — code read, no sweep fixture (level B) | `pages/club/detail/index.wxml:22-23` signed out = cy-empty no-permission 登录后查看俱乐部 · cta 登录 | the page is pushed while signed in; after a sign-out / account change it showed `ContentUnavailableView` 请登录后继续 with no button: a dead end on a pushed page | same title with a `.borderedProminent` 登录 (`mp.common.signIn`, id `club.publicRoster.signIn`) via `RootSignIn.signedOutAction(fallback:)` (sign-in sheet over the page, else 我的; nil → no button). The 未授权 `lock` gate is unchanged |
 
-Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
+Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS). Follow-up (run 02:10, merged head): the sign-in gate needed `.controlSize(.large)` for the design-consistency "state action size" rule (it failed 1 > 0 after the merge); added.
 
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
