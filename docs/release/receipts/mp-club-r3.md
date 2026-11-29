@@ -774,6 +774,21 @@ Branch already contains `origin/ui/combined-r7` (452279df3).
 | 通知会话 — row 158 | — | — | Still **Not done (waits on k60 F9 labelText init)** |
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 80: no new sweep (latest still 8b103a0d8); no new coordinator finding for mp-club; pass 78/79 Not done row 158 + new k60-states `→ club` rows 181-189 and H1 `ClubTerminalSessionView:272`
+Merged `origin/ui/combined-r7` (already up to date). Took k60-states F9 (`CYSkeleton(variant:labelText:)`) + F12 (`.conversation`) byte-identical from `origin/mp/r3-k60-states` `App/DesignSystem/CYSkeleton.swift` (additive; merges clean), which unblocks row 158.
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| 通知会话 — rows 158/189 | `App/NativeChannelNotificationConversationView.swift:25` | Unchanged | **Fixed (P42).** First load → `CYSkeleton(.formSection, labelText:)` with the page's own tabled words (the page is a preference form, so form geometry rather than chat bubbles) on a clear row |
+| 频道审计记录 — row 181 | `App/NativeChannelAuditEntry.swift:55` | Unchanged | **Fixed (P42).** → `CYSkeleton(.row, label: "cy.state.loading")` on a clear row |
+| 频道禁言 / 管理记录 — row 182 | `App/NativeChannelModerationEntry.swift:129` | Unchanged | **Fixed (P42).** Full-page spinner → top-aligned `CYSkeleton(.row)` with the page inset |
+| 消息上下文 — row 183 | `App/NativeChannelMessageContextView.swift:83` | Unchanged | **Fixed (F12).** → `CYSkeleton(.conversation)` on a clear row |
+| 频道聊天 entry — row 184 | `App/NativeChannelMessageEntry.swift:21,28,32` | Unchanged | **Fixed.** Both loaders → `CYSkeleton(.conversation, labelText: 正在加载频道消息…)`; the no-action unavailable state → `RouteUnavailableState(identifier: "channel.chat.unavailable", title:)` (返回 / Back) |
+| 频道聊天 host + @提及 — row 185 | `App/NativeChannelMessageHostDestination.swift:41,55` | Unchanged | **Fixed.** Loader → `.conversation` skeleton; the mentions sheet's dead end → `RouteUnavailableState(identifier: "channel.mentions.unavailable", title:)` (返回 dismisses the sheet) |
+| 我的频道状态 — row 186 | `App/NativeChannelPersonalStateEntry.swift:74` | Unchanged | **Fixed (P42).** → top-aligned `CYSkeleton(.row, label: "d7.channelActivity.loading")` |
+| 我的进度记录 — row 187 | `App/NativeChannelProgressOwnHistoryView.swift:67` | Unchanged | **Fixed (P42)** loader → `CYSkeleton(.row)` on a clear row. `:28,:33` hidden / empty history kept (owner's choice / no progress yet, no MP action; pull-to-refresh present), as row 153 |
+| 俱乐部活动结束 terminal — H1 | `App/ClubTerminalSessionView.swift:265,272` | Unchanged | **Fixed.** Loader → `CYSkeleton(.row, label: "club.terminal.loading")`; 页面内容已变化 dead end → `RouteUnavailableState(identifier: "club.terminal.changed", title:)` (the refresh button is hidden in that state, so 返回 is now the visible way out) |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

@@ -262,14 +262,14 @@ extension EnvironmentValues {
     var body: some View {
         List {
             if flow.loading {
-                ProgressView { Text("club.terminal.loading") }
-                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .row, label: "club.terminal.loading")
+                    .listRowBackground(Color.clear)
             }
             if let failure = flow.failure {
                 ContentUnavailableView(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle").listRowBackground(Color.clear)
             }
             if !flow.isCurrent {
-                ContentUnavailableView("club.terminal.changed", systemImage: "arrow.triangle.2.circlepath").listRowBackground(Color.clear)
+                RouteUnavailableState(identifier: "club.terminal.changed", title: Text("club.terminal.changed")).listRowBackground(Color.clear)
             }
             if flow.isCurrent {
                 if flow.activities.isEmpty, !flow.loading {
