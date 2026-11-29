@@ -768,6 +768,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 - A-half open rows unchanged (P2-7 POI tap, citystamp coordinator, P21 mini bar: compiled pass; P1-22: owner value). **A half done**, stopped per the 15:45 collision rule.
 
+## Round 3 continue (67) — merge `ui/combined-r7`; P49 stamp album grid at AX sizes
+
+- Merged `origin/ui/combined-r7`. Brief: 23:40 sweep (build 6778563ac) "no regressions on Roam (AX5)"; no new mp-roam finding. New principle **P49** (badge collection) names the stamp album.
+- | `subpackageRoam/components/cy/scene-roam-stamp-album` 我的 grid → `App/NativeR2/FreeExplore/NativeStampAlbumView.swift` `grid` | MP sections unchanged (tabs → 共 N 枚 one header line → grid → 还没收到 dashed cell → album-mini) | **Fixed (P49):** the `LazyVGrid` adaptive minimum was a fixed 96 pt while the tile diameter is `@ScaledMetric` 88 pt, so at accessibility sizes the tiles were wider than their columns and overlapped. The minimum is now `@ScaledMetric` 96 pt, so the grid drops to 2 then 1 column at AX sizes. The count already is one header line (P49); locked = the MP dashed 还没收到 cell. Level B. Screenshot: `docs/sweeps/latest/mp-roam/*-e2-stamp-album.jpg` (default size; no AX album fixture). |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
