@@ -94,6 +94,14 @@ B half of batch 7 done.
 
 B half of batch 8 done.
 
+## k60-states `→ publish` row 296, B half (A receipt "k60-states `→ publish` rows 278 + 296": A took 278, left 296; 11-29 ~13:10 UTC run)
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states 296 · 项目编辑 host (owned project) | `ProjectRemoteEditorDestination` (`App/ProjectOwnedContentViews.swift:146`) → new `ProjectRemoteUnavailableState` | **Fixed (OWNER GOAL P0, dead end).** The stale / signed-out branch was a bare `ContentUnavailableView("projectRemote.stale")` with no action, and a signed-out player landed on the same "selection expired" text. Now: signed out → 登录后编辑这个项目 / Sign in to edit this project with a `.borderedProminent` 登录 (`rootSignIn.signedOutAction(fallback: rootTabSwitch)`, id `projectRemote.signIn`); stale → player copy 这个项目已不在这里打开，请返回我的项目重新进入。/ This project isn't open here anymore. Go back to My projects and open it again. with a `.bordered` 返回 when pushed or presented (id `projectRemote.stale.back`). Outer id `projectRemote.stale` kept. Engineering copy ("owned-content selection") removed. New key `projectRemote.signedOut` (en + zh-Hans). | C | No MP page (app-side editor host). No Swift compiler here; not run on a simulator. |
+
+B half of batch 9 done.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
