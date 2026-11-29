@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A missing list row does not confirm deletion. Tap Check result to confirm the change went through."
+            "value": "A project missing from the list may not be deleted yet. Tap Check result to see if the change went through."
           }
         },
         "zh-Hans": {
@@ -11819,7 +11819,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Replacement invitation read back as PENDING, application %lld."
+            "value": "Replacement invite sent and waiting for a reply (application %lld)."
           }
         },
         "zh-Hans": {
@@ -13905,7 +13905,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling"
+            "value": "Canceling"
           }
         },
         "zh-Hans": {
@@ -32716,7 +32716,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling, the cash refund and points returned are tracked separately. Refunds follow the policy shown when you bought."
+            "value": "Canceling, the cash refund and returned points are tracked separately. Refunds follow the policy shown when you bought."
           }
         },
         "zh-Hans": {
@@ -37683,7 +37683,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Application accepted. Sign in again before checking or cancelling it."
+            "value": "Application accepted. Sign in again to check or cancel it."
           }
         },
         "zh-Hans": {
@@ -40046,7 +40046,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling an event"
+            "value": "Canceling an event"
           }
         },
         "zh-Hans": {
@@ -142061,7 +142061,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "After cancelling, this submission no longer takes part in the bounty."
+            "value": "After you cancel, this submission no longer takes part in the bounty."
           }
         },
         "zh-Hans": {
@@ -157516,7 +157516,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rewards follow the event’s server-side rules. This page does not confirm fulfillment."
+            "value": "Rewards follow the event’s rules. This page doesn’t mean a reward has been given."
           }
         },
         "zh-Hans": {
@@ -162062,7 +162062,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cancelling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision."
+            "value": "Canceling doesn't mean cash or points have been refunded. Amounts, eligibility and payout timing depend on the latest refund decision."
           }
         },
         "zh-Hans": {
@@ -218131,7 +218131,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "People have paid to join, so refunds come first before it can be cancelled."
+            "value": "People have paid to join, so refund them before you cancel it."
           }
         },
         "zh-Hans": {
@@ -294196,7 +294196,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirming submits it for publishing; cancelling does not publish it"
+            "value": "Confirming submits it for publishing; canceling does not publish it"
           }
         },
         "zh-Hans": {
@@ -329254,7 +329254,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your account returns to normal use immediately after cancelling."
+            "value": "Your account returns to normal use as soon as you cancel."
           }
         },
         "zh-Hans": {
@@ -344492,7 +344492,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The meet-up is already confirmed. Cancelling won't confirm it again."
+            "value": "The meet-up is already confirmed. Canceling won't confirm it again."
           }
         },
         "zh-Hans": {
