@@ -519,6 +519,15 @@ Merged `origin/ui/combined-r7` (clean, e1e314682). Open rows at start: none (no 
 | 俱乐部结算 · 个人资金阶段 (`ClubPersonalFundsStagesSection`, club settlement) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a hand-made `HStack` (grey text + `Spacer` + borderless 重试) | `CYSectionFailure` with 重试 beside it (id `clubSettlement.funds.retry` kept) |
 | 提现 · 余额卡 (`WithdrawalSupportLandingView` balance card, 钱包 · 提现说明) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试 | a failed balance read was a bare `wallet.failed` line with a loose secondary pill 重试 under it | failed → one `CYSectionFailure` row with the borderless 重试 beside it (same disabled rule); the not-configured `wallet.unavailable` line keeps its pill unchanged; no new keys; `test_withdrawal_support_binding` / `test_bank_withdrawal_contracts` OK |
 
+## Run 11-29 ~14:40 UTC (A lane, sweep 8b103a0d8)
+
+Branch up to date with `origin/ui/combined-r7`. Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no `→ states` rows in `k60-states-r3.md`; B half done at 13:51, no overlap). Scan: section failures drawn as bare text + a loose retry (files with a `.retry` identifier and no shared state component). Next pages without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 我的 · 项目 tab · 我的项目 preview (`ProfileSelfProjectsSection`, Me → 项目; MP `subpackageMember/components/cy/profile/index.wxml` 我的项目 block) — code read, no sweep fixture for the failure (level B) | MP cy-inline-error 加载失败 · 重试 | a failed read was a bare issue line, a separate grey "kept rows" footnote and a loose 重试 row under it (three list rows) | one `CYSectionFailure` row: warning glyph + the issue sentence (id `profile.selfProjects.issue` kept), the kept-rows note as its footnote, borderless 重试 beside it (id `profile.selfProjects.retry` kept; no retry when the issue is sign-in). `ProfileSelfProjectsFlowTests` ids unchanged; no new keys |
+| 俱乐部 · 参与趋势 (`ClubParticipationTrendSection`, club admin) — code read, no sweep fixture (level C) | MP cy-inline-error 加载失败 · 重试; cy-error denied = back only | a hand-made `VStack` (message, raw server line, 44 pt 重试) that offered 重试 even for denied / signed-out / not-configured, where retrying cannot change anything | one `CYSectionFailure` (server line as its footnote); 重试 only for retryable failures (`ClubParticipationTrendSection.retryable`); ids `club.trend.failure` / `club.trend.retry` kept; no new keys |
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
