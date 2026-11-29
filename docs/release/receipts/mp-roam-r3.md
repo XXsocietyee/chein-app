@@ -1086,6 +1086,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Re-scan against the principles: P40 / P45 / P46 / P47 had no roam receipt row. Took P47 (route page = line + numbers + actions) on `subpackageRoam/official-route` → `App/E1OfficialRouteParts.swift` `OfficialRouteDetailContent`. MP sections kept in MP order (title = name, subtitle `metaText`, cover, 节点（N）, stop rows); the subtitle is now the city as a meta line plus `OfficialRouteNumbersStrip`: 距离 / Distance · 用时 / Duration · 站点 / Stops in `.numericTitle` numerals (same values as MP `metaText`: 公里 in zh, miles for US English; blank values drop out), `ViewThatFits` stacks the columns at AX sizes. Identifier `officialRoute.detail.numbers`; existing keys `share.card.stat.*` only, no new strings. `OfficialRouteMeta.distance` factored out; the list card meta line is unchanged. Fixture `r3-roam-route`. Not added (not in the MP): a drawn route map and a Start button (MP js: 「按这条路线开始」暂未接). **done**.
 - No Swift build here; integrator compiles.
 
+## Round 3 continue (100) — P45 pin place card
+
+- Base `origin/mp/r3-roam` (c87c10994). Brief re-read (handoff-r2, last section 11-29 15:00 Core-test note, no new roam finding); coordinator roam findings all closed (21:30 smallest-detent row and 00:55 sticker dates fixed earlier). B lane took P46 (b0895c325) and left P45 to A.
+- | `subpackageRoam/components/roam-place-card` (`rpc`) → `App/NativeR2/MapHome/RoamMapHomePlaceCard.swift` | MP order: `rpc__hero` photo with the name → `rpc__addr` address → `rpc__row` rating · distance → `rpc__acts` 导航 (main) · 分享. Native had the name + facts **above** the photo, the address only in 详细信息, and 分享 as a fourth bordered button. | **Fixed (P45, level B/A map):** photo / activity cover first; then name, a kind chip (`roam.mapHome.card.kind`, `.fill.tertiary` capsule), the MP address line, and the fact line rating · distance · walking minutes (`nativeR2.mapHome.walkMinutes`, same ≤3 km / 80 m-per-minute rule as the 附近 rows via `RoamMapHomePinRow.walkMinutes`; no dangling dot when there is no distance). Share moved to a toolbar `ShareLink` icon next to close (same id `roam.mapHome.card.share`, same POI-only rule), so the action row is one `.borderedProminent` state action + 导航 (+ 查看详情). No new strings. Not added: dotted walking line + minutes chip on the map (needs the map view to read the selected pin's route — compiled pass). Screenshot: next sweep `d2-roam` pin card. **done** |
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46/46 new 0 · design consistency PASS. No Swift build here; integrator compiles.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1110,7 +1116,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
 - k60 batch 11: #333–#335 done (continue 95); #336 arrival-evidence skeleton and #342 HUD pill wrap done (continue 97).
 - k60 batch 12: #385 #386 #388 #392 #393 done (continue 98).
-- P47 official route numerals strip done (continue 99). P45 (pin place card: photo → name → kind → fact line → one action) and P46 (team lobby: faces + ready + one Start) are the next principle passes in this area.
+- P47 official route numerals strip done (continue 99). P45 pin place card done (continue 100; map walking line left for a compiled pass). P46 team lobby: B lane (b0895c325). Next principle passes: P40 / P48 where they fit roam pages.
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.
