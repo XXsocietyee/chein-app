@@ -21,7 +21,7 @@ private func ncmPermissionText(_ key: String) -> Text { Text(LocalizedStringKey(
                     Form {
                         if model.busy {
                             ProgressView { Text("cy.state.loading") }
-                                .frame(maxWidth: .infinity)
+                                .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                         }
                         NativeChannelManagementIssueView(issue: localIssue ?? model.issue)
                         Section {

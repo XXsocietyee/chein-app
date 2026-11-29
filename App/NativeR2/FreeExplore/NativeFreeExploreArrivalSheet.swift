@@ -49,7 +49,7 @@ import SwiftUI
                     }
                     statusSection
                 } else if model.phase == .loading || model.phase == .submitting {
-                    ProgressView("playx.loading").frame(maxWidth: .infinity)
+                    ProgressView("playx.loading").frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 } else {
                     ContentUnavailableView("playFree.store.unavailable", systemImage: "storefront").listRowBackground(Color.clear)
                 }

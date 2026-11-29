@@ -95,7 +95,7 @@ import SwiftUI
                 // Mini `cy-skeleton type="list"`: a calm centred spinner until rows arrive.
                 // MP invite-detail wxml:26 loading-label 正在加载协作详情.
                 ProgressView(LocalizedStringKey(detailScreen ? "mpr3.coop.detail.loading" : "cooperation.loading")).frame(maxWidth: .infinity, minHeight: 160)
-                    .accessibilityIdentifier("cooperation.loading")
+                    .accessibilityIdentifier("cooperation.loading").listRowBackground(Color.clear)
             }
         }
         .cyGroupedSurface()

@@ -31,7 +31,7 @@ import SwiftUI
         List {
             if loading {
                 ProgressView { Text("memberTemplate.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if let failure {
                 Section {

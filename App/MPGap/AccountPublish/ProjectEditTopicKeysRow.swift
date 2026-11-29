@@ -184,6 +184,7 @@ import QuestifyCore
     @ObservedObject var model: ProjectEditModel
     @ObservedObject var store: ProjectEditTopicKeysStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var expanded: String?
     @State private var editName = ""
     @State private var adding: ProjectEditTopicKeys.Kind?
@@ -317,7 +318,11 @@ import QuestifyCore
             }
             if !readOnly && store.state != .failed {
                 if adding == kind {
-                    HStack {
+                    // At accessibility sizes the 添加 button goes under the field so the name field keeps the row width.
+                    let addLayout = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
+                        : AnyLayout(HStackLayout())
+                    addLayout {
                         TextField(text: Binding(get: { addName }, set: { addName = $0; issue = ProjectEditTopicKeys.nameIssue($0, taken: rows(kind).map(\.name), kind: kind); issueKind = kind })) {
                             Text("mpPublish.keys.name")
                         }
