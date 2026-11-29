@@ -1152,6 +1152,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (6e16fd862) + merged `ui/combined-r7` (47f86a147; mp-publish / mp-states receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 17 (f11786d0d, #551 done in continue 108). B lane head 8bb6468b6 (B half done).
 - Re-scan: every MP page and component under `pages/roam` + `subpackageRoam` has a row (A or B). Roam views have no missing catalog keys, no en/zh-Hans gaps in roam/nearby/team keys, no English-only or Chinese-only literals on player screens (`CityNodeRedeemView` is merchant 核销; `RoamReceivedStampSectionView` has no caller). Open A-half rows unchanged and all need a compiled pass (P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; P1-22 owner value). **A half done**, no code change this run.
 
+## Round 3 continue (110) — merge `ui/combined-r7`; ds-consistency hand-off `roam.poi.action.favorite`
+
+- Base `origin/mp/r3-roam` (4d494a71d) + merged `ui/combined-r7` (acc8cbab0; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 18 (74131556b) has no new `→ roam` rows.
+- **Fixed (ds-consistency `→ mp-roam`, open since run 91):** 地点详情 favorite toggle `roam.poi.action.favorite` read 收藏此据点 / Add to favorites. MP `scene-roam-poi-detail.wxml:48` labels it 收藏 (aria 取消收藏 when saved), and the house pair is 收藏 / Save, 取消收藏 / Remove from saved. Now 收藏 / Save; `roam.poi.action.unfavorite` en Remove from favorites → Remove from saved (zh 取消收藏 unchanged). Catalog only; identifier `roam.poi.favorite` unchanged; no test pins the old words.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
