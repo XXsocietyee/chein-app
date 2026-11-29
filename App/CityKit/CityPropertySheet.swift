@@ -23,6 +23,8 @@ struct CitySheetHost: View {
 
     @State private var detent: PresentationDetent = .height(CityTokens.propertyDetent)
     @State private var fittedHeight: CGFloat = 280
+    /// a11y-dt: the "place is gone" line grows with Dynamic Type, so its one detent grows too (no clipping at AX sizes).
+    @ScaledMetric(relativeTo: .body) private var goneDetent: CGFloat = 200
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
@@ -62,7 +64,7 @@ struct CitySheetHost: View {
                 }
             } else {
                 CityEmptyLine(symbol: "mappin.slash", text: ChannelCopy.text("这个地点已经不在地图上了。", "This place is no longer on the map.", locale: .current))
-                    .padding().presentationDetents([.height(200)])
+                    .padding().presentationDetents([.height(goneDetent)])
             }
         }
         .presentationDragIndicator(.visible)

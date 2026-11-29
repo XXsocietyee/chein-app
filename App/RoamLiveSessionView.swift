@@ -676,6 +676,8 @@ import QuestifyCore
         .overlay(alignment: .top) {
             if revealToastShown {
                 CYRevealToast(percent: RoamLiveCoveragePresentation(controller: owner).percentage)
+                    // a11y-dt: one-line toast over the live map; capped so it stays on screen at AX sizes.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                     .padding(.top, CYSpacing.sm)
                     .transition(reduceMotion ? .opacity : .cyRevealToast)
             }

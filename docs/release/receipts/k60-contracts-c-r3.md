@@ -599,3 +599,7 @@ Merchant screens are out of scope for round 3 (owner 11-28: merchant tasks are n
 ## Next slices
 
 Non-merchant g–o: none left (slice 13). Open only if the owner wants them: an injectable transport for `ModInstallationService`, `ModOwnedReportService` and `WorkshopCommerceService`, then pin those routes. Merchant rows above when merchant work starts.
+
+## Re-scan 11-29 (after merging `ui/combined-r7` @ `346d9d83c`)
+
+Every g–o `/api/` literal in `Core/` was compared again with the tests and receipts: 475 literals, and no new non-merchant path is unpinned. The 24 leftover scan hits are prefix or interpolation fragments (`api/im/\(path)`, `official/v2/{events,parties,organizer-invites}/\(id)/…`, `orient/scoring/session/{}`) that already have concrete rows above, plus the `mod-commerce`, `mod-installation` and `mod-owned-report` routes, which stay not pinnable because they have no injectable transport. No test file was added this run. Gates: scaffold ok, a11y 0 new, contract ratchet new 0, design consistency PASS.

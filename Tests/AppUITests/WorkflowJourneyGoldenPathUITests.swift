@@ -180,7 +180,7 @@ final class WorkflowJourneyGoldenPathUITests: XCTestCase {
         let catalogError = any("externalGame.catalog.error", library)
         XCTAssertTrue(catalogError.waitForExistence(timeout: 8), library.debugDescription)
         XCTAssertTrue(
-            catalogError.label == "The catalog did not load." || catalogError.label == "目录没有加载出来。",
+            catalogError.label == "Couldn't load the games." || catalogError.label == "目录没有加载出来。",
             catalogError.label
         )
         XCTAssertFalse(any("externalGame.catalog.empty", library).exists)
@@ -190,7 +190,7 @@ final class WorkflowJourneyGoldenPathUITests: XCTestCase {
         let submissionError = any("externalGame.submissions.error", library)
         XCTAssertTrue(submissionError.waitForExistence(timeout: 8), library.debugDescription)
         XCTAssertTrue(
-            submissionError.label == "Submissions did not load." || submissionError.label == "提交列表没有加载出来。",
+            submissionError.label == "Couldn't load your submissions." || submissionError.label == "提交列表没有加载出来。",
             submissionError.label
         )
         XCTAssertFalse(any("externalGame.submissions.empty", library).exists)

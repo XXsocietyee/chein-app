@@ -475,6 +475,9 @@
     "App/CommunityTrustPlayerViews.swift": {
       "page spinner": 2
     },
+    "App/ContextualPickers.swift": {
+      "page spinner": 2
+    },
     "App/CooperationComponents.swift": {
       "page spinner": 1
     },
@@ -736,6 +739,9 @@
     },
     "App/PlayerGapViews.swift": {
       "page spinner": 3
+    },
+    "App/PlayerJourneyViews.swift": {
+      "page spinner": 1
     },
     "App/PlayerParityBViews.swift": {
       "page spinner": 3

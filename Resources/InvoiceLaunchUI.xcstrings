@@ -694,7 +694,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load"
+            "value": "Couldn't load"
           }
         },
         "zh-Hans": {

@@ -801,6 +801,14 @@ Fetched; checked out `origin/mp/r3-activity` (c24a998ae, already contains `origi
 | k60-states #444: 自由探索套票读取 (`subpackagePass` free-explore bundle read entry), account changed | `App/FreeExploreBundleReadEntry.swift` | stale → bundle page → loading → legacy → error + 恢复 ✓ (unchanged) | The `.stale` pushed page was a `CYEmptyState` with no action (dead end); now F11 `RouteUnavailableState(identifier: "freeExploreBundle.read.stale", title: Text("stale", tableName: "FreeExploreBundleLaunch"))`, same words plus 返回 / Back. Level C; unbuilt here |
 | k60-states #413 / F21: 卡券申诉 (`subpackagePass` appeal) `.loginRequired` | `App/BundleAppealView.swift` | sections unchanged ✓ | The private `CYStateLayout` + `Cloud03Note` fallback is now the shared `CYSignInRequiredState(identifier: "bundleAppeal.signIn", title: …"bundle.appeal.signIn")`: same words, 登录 opens the root sheet over the page, else the 我的 tab, else no button (the old fallback was a note with no way forward). Action id is now `bundleAppeal.signIn.action`. Level C; unbuilt here |
 
+## Ninety-fourth session (11-29 hourly, Square like colour)
+Fetched; checked out `origin/mp/r3-activity` (5e67cbfa0) and merged `origin/ui/combined-r7` (fast-forward). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30. `k60-states-r3.md` (6525f9095): every `→ activity` row (#407, #413, #422, #425, #432, #444) is in this receipt; B lane (bd1324224) half done, nothing new to mark. Not done rows are blocked or documented keeps. Area re-scan (OWNER RULE 2, one look per concept): a liked post was a brand-coloured heart in the feed but red on the detail page, in comments and in the shared `CYSocialCountLabel`.
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| `pages/square/index` feed card like (MP `components/cy/post-card` `.post-card__action--like.is-on` = `--cy-color-status-danger`, count text same colour) | `App/SquareXcxPostCard.swift` (`counters`) | heart · count → comment · count → share ✓ (unchanged) | Liked heart was `CYColor.brand` with a grey count; now heart and count are red together, the same as the detail page (`.tint(.red)`), comment likes and the club feed's `CYSocialCountLabel`. Unliked stays secondary. Screenshot `zh-Hans-d2-square` (liked rows) to recheck. Level B; unbuilt here |
+| `pages/square/detail` comment like (MP `.comment-like.is-on`) | `App/SquareDetailView.swift` (comment row) | unchanged ✓ | Comment like count now animates like the post like: `.monospacedDigit()` + `.numericText()` (`.opacity` under Reduce Motion). Level B; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -821,6 +829,7 @@ Fetched; checked out `origin/mp/r3-activity` (c24a998ae, already contains `origi
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Ninety-fourth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Ninety-second session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · host cancel ack + activity detail contract suites OK
 - Ninety-first session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · host cancel + activity detail + official event contract suites OK

@@ -17,7 +17,7 @@
   {
     "key": "profile.loading",
     "en": "Loading…",
-    "zh-Hans": "正在加载…"
+    "zh-Hans": "加载中…"
   },
   {
     "key": "profile.loadFailed",

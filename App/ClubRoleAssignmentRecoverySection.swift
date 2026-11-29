@@ -21,7 +21,7 @@ struct ClubRoleAssignmentRecoverySection: View {
     var body: some View {
         Section {
             if configured {
-                if busy { ProgressView().accessibilityLabel(Text("roleAssign.loading", tableName: "ClubRoleAssignment")) }
+                if busy { CYSkeleton(variant: .row, labelText: Text("roleAssign.loading", tableName: "ClubRoleAssignment")).listRowBackground(Color.clear) }
                 if issue { Text("roleAssign.unavailable", tableName: "ClubRoleAssignment") }
                 if displayedContext == context {
                     ForEach(history) { item in

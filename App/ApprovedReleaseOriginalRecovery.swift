@@ -204,7 +204,8 @@ enum ApprovedReleaseOriginalRecoveryText: String, CaseIterable {
                 if !reader.isCurrent {
                     Section { Text(text(.unavailable)).accessibilityIdentifier("approvedRelease.recovery.denied") }
                 } else if !reader.loaded {
-                    Section { ProgressView(text(.loading)).accessibilityIdentifier("approvedRelease.recovery.loading") }
+                    Section { CYSkeleton(variant: .row, labelText: Text(verbatim: text(.loading))).accessibilityIdentifier("approvedRelease.recovery.loading") }
+                        .listRowBackground(Color.clear)
                 } else if reader.state == .unavailable {
                     Section {
                         Text(text(reader.storageIssue == .damaged ? .storageDamaged : reader.storageIssue == .unreadable ? .storageUnreadable : .storageUnavailable))
