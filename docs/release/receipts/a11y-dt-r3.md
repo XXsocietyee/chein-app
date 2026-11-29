@@ -1215,8 +1215,15 @@ Run 81, second part: fixed `.presentationDetents([.height(N)])` peek sheets on p
 | city orientation run peek, `CYPlayerKit` fit sheet, city shield sheet | `CityOrientationRunView`, `DesignSystem/CYPlayerKit`, `CityKit/CityPropertySheet` | ✓ | Already scaled (`@ScaledMetric`) or fitted to the measured content height. No change. | Checked |
 | city property sheet (420 pt), place-gone line (200 pt), nearby teams peek (64 pt) | `CityKit/CityPropertySheet`, `MPGap/PlayRoam/NearbyAndHistoryGapViews` | ✓ | 420 pt with a large detent fits the property header at AX5; the 200 pt sheet holds one wrapping line; the 64 pt nearby peek is the MP minimized bar (title only, drag up to read). No change. | Checked |
 
+
+Run 81, third part: bottom action bars (`safeAreaInset(edge: .bottom)`, `MPBottomBar`, `CYFooterBar`) with side-by-side buttons and no AX switch (1 hit).
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` 战报 (journey report) bottom bar | `JourneyReportViews.swift` (`JourneyReportView`) | ✓ (mp-journey owns order; 结算 + 分享 kept) | Wrap-up and Share pills shared one row, so at AX5 each label wrapped inside a half-width capsule. They stack at accessibility sizes (same order). | Done |
+
 ## Not done (next run starts here)
-- Run 81 finished the equal-width helper-row scan (3 fixed) and the fixed peek-detent scan (4 fixed). Next: `.frame(minHeight:/maxHeight:)` caps on scrolling text panels at AX sizes, `safeAreaInset(edge: .bottom)` action bars whose buttons sit side by side (stack at AX sizes), then pages in the area without a row.
+- Run 81 finished the equal-width helper-row scan (3 fixed), the fixed peek-detent scan (4 fixed) and the bottom action bar scan (1 fixed). Next: `.frame(maxHeight:)` caps on scrolling/multi-line text panels at AX sizes, then pages in the area without a row.
 - Run 80 finished the multi-column grid scan (4 fixed) and the `stat(...)` helper rows (5 stacked at AX sizes). Next: other equal-width `HStack` rows whose cells are not named `stat` (`metric`, `tile`, `pill` helpers with `frame(maxWidth: .infinity)`) in files with no AX switch, then pages in the area without a row. `NativeGalleryScreens` (gallery, internal) skipped.
 - Run 79 did the play-kit fixed tile scan (both bingo grids go to one column at AX sizes) and the initial avatar scan (clean). Next: other multi-column `LazyVGrid`/`Grid` with `.flexible()` columns and text cells at AX sizes (count 2 grids, `GridItem(.adaptive(minimum:))` with small minimums), then pages in the area without a row.
 - Run 78 did the fixed-frame text scan (hangman tile fixed; everything else is images). Next: pages in the area without a row; candidates are other play-kit tiles with fixed sizes (`PlayKitQuestionForms`, `PlayKitDecisionProgressViews`) at AX sizes, and `@ScaledMetric`-less avatar initials.
