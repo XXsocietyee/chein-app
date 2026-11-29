@@ -43,7 +43,8 @@ import SwiftUI
                 filterPicker("publishModes.owner", selection: $owner, options: Self.ownerFilters)
             }.disabled(busy)
             if busy {
-                Section { CYLoadingState() }
+                // k60-states row 76: page loader = kit skeleton rows (P42), clear row background.
+                Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) }
             }
             if failed {
                 ContentUnavailableView {

@@ -323,6 +323,23 @@
           }
         }
       }
+    },
+    "busy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing, please wait"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在处理，请稍候"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

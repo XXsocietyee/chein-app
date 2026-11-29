@@ -355,6 +355,8 @@ struct DiscoveryTopicTemplatePreview: View {
     @ScaledMetric(relativeTo: .caption) private var stopMark: CGFloat = 16
     /// The stop index grows with body text. `.label` is a catalog role, not a system text style.
     @ScaledMetric(relativeTo: .body) private var stopIndex: CGFloat = 32
+    /// 通关勋章 art grows with the medal name.
+    @ScaledMetric(relativeTo: .headline) private var medalArt: CGFloat = 56
     /// R7-PC-A8-2 (MP topic-detail js:281 `previewNode`): a node image opens the full-screen gallery over all node images.
     @State private var nodeGallery: NodeGallerySelection?
     private struct NodeGallerySelection: Identifiable { let id = UUID(); let snapshot: MediaGallerySnapshot }
@@ -553,9 +555,12 @@ struct DiscoveryTopicTemplatePreview: View {
         }
         let free = item.mode == "FREE_EXPLORE"
         Section {
-            if !free {
+            // K50 topic-detail (MP index.js:190 `stats`): each card only when its fact exists; no 章节 card for 0 chapters.
+            if !free && (!item.chapters.isEmpty || Self.fmtSecMinutes(item.totalTime) > 0) {
                 HStack(alignment: .top) {
-                    topicStat(Text(verbatim: String(item.chapters.count)), label: "discovery.templateDetail.stat.chapters")
+                    if !item.chapters.isEmpty {
+                        topicStat(Text(verbatim: String(item.chapters.count)), label: "discovery.templateDetail.stat.chapters")
+                    }
                     // MP `fmtSec`: 0 rounded minutes is `''`, and an empty string is not a card.
                     if Self.fmtSecMinutes(item.totalTime) > 0 {
                         topicStat(TopicXcxDurationText(seconds: item.totalTime), label: "discovery.templateDetail.stat.totalTime")
@@ -608,15 +613,25 @@ struct DiscoveryTopicTemplatePreview: View {
         }
         if let medal = item.finishMedalName {
             Section {
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: medal).font(.headline)
-                    Text("u10.template.medalHint").font(.subheadline).foregroundStyle(.secondary)
+                HStack(spacing: CYSpacing.md) {
+                    // K50 topic-detail (MP index.wxml `td-medal-img`): the medal art, when the topic has one.
+                    if let medalImage = item.finishMedalImg, QuestifyCardArtwork.safeURL(medalImage) != nil {
+                        DiscoveryArtwork(source: medalImage, height: medalArt)
+                            .frame(width: medalArt, height: medalArt)
+                            .clipShape(.rect(cornerRadius: CYRadius.inner))
+                            .accessibilityHidden(true)
+                    }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                        Text(verbatim: medal).font(.headline)
+                        Text("u10.template.medalHint").font(.subheadline).foregroundStyle(.secondary)
+                    }
                 }.accessibilityElement(children: .combine)
             } header: { TemplateXbSectionTitle(title: "u10.template.medal", systemImage: "star", art: MPAsset.FeatureIcon.star) }
                 .discoveryCardRow()
                 .accessibilityIdentifier("discovery.topicDetail.medal")
         }
-        if let coverRef = nonempty(item.imgUrl), TopicTemplateAdoptionFactory.attributionIsLive {
+        // K50 topic-detail (MP index.js:211, L06-054): a bundled topic cover is not the server image, so its credit is not read.
+        if TemplateShelfArt.topicCover(item.name) == nil, let coverRef = nonempty(item.imgUrl), TopicTemplateAdoptionFactory.attributionIsLive {
             Section { TopicTemplateNodeCredit(reference: coverRef) }
                 .discoveryCardRow()
                 .accessibilityIdentifier("discovery.topicDetail.coverCredit")
@@ -694,14 +709,25 @@ struct DiscoveryTopicTemplatePreview: View {
                         .accessibilityIdentifier("template.cap.empty")
                 }
             }
-            if item.chapters.count > 1 && !stops.isEmpty {
+            // K50 topic-detail (MP index.js:65 `buildStopGroups`): free exploration where every chapter is one stop
+            // is one flat group with no chapter heads (the stop already carries the chapter name).
+            let flatFree = free && item.chapters.allSatisfy { $0.nodes.isEmpty }
+            if item.chapters.count > 1 && !stops.isEmpty && !flatFree {
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
                     let groupStops = stops.filter { $0.chapterID == chapter.id }
                     if !groupStops.isEmpty {
                         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            DiscoveryTitle(text: chapter.name ?? "", fallback: "discovery.publicChapter")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                            // MP `cap-ch__hd`: chapter number (unless the name already starts with 第…) + name.
+                            HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
+                                if !TopicXcxFacts.hidesGeneratedChapterOrdinal(chapter.name ?? "") {
+                                    Text("u10.template.chapterNo \(index + 1)")
+                                }
+                                DiscoveryTitle(text: chapter.name ?? "", fallback: "discovery.publicChapter")
+                            }
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityAddTraits(.isHeader)
                             ForEach(groupStops, id: \.number) { stopRow($0) }
                         }
                     }

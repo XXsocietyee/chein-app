@@ -195,6 +195,7 @@ struct ClubManagedProjectPermissions: Equatable {
                         meta(project)
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
+                            .accessibilityLabel(metaSpoken(project))
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "chevron.forward")
@@ -252,6 +253,13 @@ struct ClubManagedProjectPermissions: Equatable {
         let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
         let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text(verbatim: "—")
         return time + Text(verbatim: " · ") + count
+    }
+
+    /// VoiceOver for the meta line: a missing sign-up count is spoken "Unknown" / "未知", not "dash".
+    private func metaSpoken(_ project: ClubManagedProjectRow) -> Text {
+        let time: Text = project.nextSessionText.map { Text(verbatim: $0) } ?? Text("club.topic.noSessions")
+        let count: Text = project.signupCount.map { Text("club.projects.signups \($0)") } ?? Text("growth.unknownValue")
+        return time + Text(verbatim: ", ") + count
     }
 
     @ViewBuilder private func sessionPicker(_ picker: SessionPicker) -> some View {

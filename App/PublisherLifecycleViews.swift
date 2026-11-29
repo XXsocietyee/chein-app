@@ -471,12 +471,14 @@ import SwiftUI
                             .listRowBackground(Color.clear)
                     case .error:
                         // MP cy-error 合作信息加载失败 (partner/index.wxml:9).
-                        Label(text("publisherPricing.partnerInfoFailed"), systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.secondary).accessibilityIdentifier("publisher.partner.error")
                         // PC-B-5-1: the error state offers recovery (MP 重新加载), not a dead end.
-                        Button { Task { await load(readKey) } } label: { Text("topic.retry") }
-                            .buttonStyle(.bordered).controlSize(.large)
-                            .accessibilityIdentifier("publisher.partner.retry")
+                        // ds-consistency r3 run 69: the kit section failure look.
+                        CYSectionFailure {
+                            Text(text("publisherPricing.partnerInfoFailed")).accessibilityIdentifier("publisher.partner.error")
+                        } actions: {
+                            Button { Task { await load(readKey) } } label: { Text("topic.retry") }
+                                .accessibilityIdentifier("publisher.partner.retry")
+                        }
                     case .unknown:
                         Text(verbatim: TopicPricingXcx.unknownMoney).foregroundStyle(.secondary)
                             .accessibilityIdentifier("publisher.partner.unknown")

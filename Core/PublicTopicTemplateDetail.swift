@@ -22,6 +22,8 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
     /// Trimmed server `finishMedalName`. Nil means the 通关勋章 block stays hidden.
     /// The topic title and `finishMedalImg` are not a name.
     public let finishMedalName: String?
+    /// K50 topic-detail (MP index.wxml `td-medal-img`): trimmed `finishMedalImg`, drawn beside the medal name only.
+    public let finishMedalImg: String?
     public let viewerIsMerchant: Bool
     public let viewerIsPublisher: Bool
     public let chapters: [PublicTemplateChapter]
@@ -32,7 +34,7 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
     public let isOfficial: Bool
     enum CodingKeys: String, CodingKey {
         case id, name, subtitle, description, imgUrl, totalTime, totalMileage, locationCount, templateCount
-        case templateStatus, version, mode, addressName, playerPromise, author, finishMedalName
+        case templateStatus, version, mode, addressName, playerPromise, author, finishMedalName, finishMedalImg
         case viewerIsMerchant, viewerIsPublisher, chapters, games, contentDelivery, isOfficial
     }
     public init(from decoder: Decoder) throws {
@@ -54,6 +56,9 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
         playerPromise = try c.decodeIfPresent(String.self, forKey: .playerPromise)
         author = try c.decodeIfPresent(String.self, forKey: .author)
         finishMedalName = Self.completionMedalName(c)
+        let medalImage = ((try? c.decodeIfPresent(String.self, forKey: .finishMedalImg)) ?? nil)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        finishMedalImg = (medalImage?.isEmpty ?? true) ? nil : medalImage
         let merchantViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsMerchant) ?? false
         let publisherViewer = try c.decodeIfPresent(Bool.self, forKey: .viewerIsPublisher) ?? false
         viewerIsMerchant = merchantViewer

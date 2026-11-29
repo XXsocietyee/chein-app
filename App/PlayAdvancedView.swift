@@ -96,14 +96,15 @@ import SwiftUI
                     HStack(spacing: CYSpacing.xl) {
                         let phase = state.status.lowercased()
                         if PlayAdvancedStatusWord.known.contains(phase) { PlayRuntimePhaseText(phase: phase) }
-                        else { Text(verbatim: state.status.isEmpty ? "—" : state.status) }
+                        else if state.status.isEmpty { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
+                        else { Text(verbatim: state.status) }
                         if let score = state.score { Text("playx.advanced.scoreLine \(score)").monospacedDigit() }
                     }
                     .cyText(.body)
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("playx.advanced.summary")
                     if state.deadlineAt != nil {
-                        LabeledContent("playx.advanced.remaining") { Text(verbatim: "—") }
+                        LabeledContent("playx.advanced.remaining") { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
                     }
                     if state.readyForBase {
                         CYPillButton("playx.advanced.continue") {

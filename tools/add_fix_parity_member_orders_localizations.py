@@ -12,7 +12,7 @@ S = {
     'profile.orderExit.cancelSignup': ('Cancel sign-up', '取消报名'),
     'profile.orderExit.viaSupport': ('To cancel or get a refund, contact support.', '如需取消或退款，请联系客服'),
     # FIN-16-5: payment is gated in this release.
-    'profile.orders.payElsewhere': ('Complete payment in the mini-program', '请在小程序完成支付'),
+    'profile.orders.payElsewhere': ('Payment isn’t available in the app right now', 'App 内暂不支持支付'),
     # FIN-18-3: MP points-history empty copy.
     'wallet.points.empty.all': ('No points records yet', '还没有积分记录'),
     # FIN-16-3: a failed pull keeps the page (MP toast 刷新失败，稍后再试).

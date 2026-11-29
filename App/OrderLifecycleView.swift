@@ -76,7 +76,8 @@ import SwiftUI
                 // mp-states r3 (MP scene-member-order-detail wxml:12-13): 订单暂不可查看 · why · 登录.
                 signedOutState.listRowBackground(Color.clear)
             } else if coordinator.isLoading {
-                ProgressView { Text("orderLifecycle.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+                CYSkeleton(variant: .detail, label: "orderLifecycle.loading")
+                    .accessibilityIdentifier("orderLifecycle.loading").listRowBackground(Color.clear)
             }
             else if let detail = coordinator.detail, detail.id == id {
                 acceptedDetail(detail)

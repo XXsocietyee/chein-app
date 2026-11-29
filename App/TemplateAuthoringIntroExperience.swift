@@ -143,18 +143,16 @@ import Combine
             } else {
                 switch controller.visiblePhase {
                 case .idle,.loading:
-                    // P10: say what is loading (MP shows its skeleton cards here).
-                    ProgressView { Text("creatorIntro.loading",tableName:"CreatorIntroExamples") }
-                        .frame(maxWidth:.infinity,minHeight:150)
+                    // P10 + k60-states row 74: MP shows skeleton cards here; the kit skeleton says what is loading.
+                    CYSkeleton(variant:.card,labelText:Text("creatorIntro.loading",tableName:"CreatorIntroExamples"))
+                        .accessibilityIdentifier("creatorIntro.loading")
                 case .failed:
-                    VStack(alignment:.leading,spacing:8) {
-                        Label { Text("creatorIntro.failed",tableName:"CreatorIntroExamples") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .font(.footnote).foregroundStyle(CYColor.dangerText)
+                    CYSectionFailure {
+                        Text("creatorIntro.failed",tableName:"CreatorIntroExamples")
+                    } actions: {
                         Button(action:{ controller.load(permit) }) { Text("creatorIntro.retry",tableName:"CreatorIntroExamples") }
-                            .buttonStyle(.bordered)
                             .accessibilityIdentifier("creatorIntro.retry")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 // C-I3 (MP x-fix4 A-4): no examples draws nothing, no 「暂无」 sentence.
                 case .empty,.ready: EmptyView()
                 case .unavailable: EmptyView()

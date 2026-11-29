@@ -19,12 +19,18 @@ public enum CYSkeletonVariant: Sendable, Hashable {
 /// mode and has no motion (Reduce Motion safe). The page's loading words stay as the VoiceOver label.
 public struct CYSkeleton: View {
     private let variant: CYSkeletonVariant
-    private let label: LocalizedStringKey
+    private let label: Text
 
     /// `label` is the page's own loading words (default 加载中…); read by VoiceOver for the whole placeholder.
     public init(variant: CYSkeletonVariant = .row, label: LocalizedStringKey = "accountCollection.loading") {
         self.variant = variant
-        self.label = label
+        self.label = Text(label)
+    }
+
+    /// k60-states r3: for pages whose loading words live in their own string table (e.g. `InvoiceLaunchUI`).
+    public init(variant: CYSkeletonVariant = .row, labelText: Text) {
+        self.variant = variant
+        self.label = labelText
     }
 
     public var body: some View {
@@ -34,7 +40,7 @@ public struct CYSkeleton: View {
             .redacted(reason: .placeholder)
             .allowsHitTesting(false)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(label))
+            .accessibilityLabel(label)
             .accessibilityAddTraits(.updatesFrequently)
     }
 }

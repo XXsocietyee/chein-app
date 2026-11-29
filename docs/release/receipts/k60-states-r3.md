@@ -31,6 +31,10 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F3 | Shared profile read host `ProfileReadScreen.loadingView` was a full-page `ProgressView(label)` | badges, and the other 4 `ProfileReadScreen` pages | `CYSkeleton(variant: .row, label:)`, top-aligned, identifier `<prefix>.loading` unchanged |
 | F4 | Shared social read host (`SocialAccountComponents` read screen) loaded with `ProgressView { social.loading }` | public profile, guides, invites (3 hosts) | `CYSkeleton(variant: .row, label: "social.loading")` |
 | F5 | Shared club read host `ClubReadScreen` drew **`Color.clear`** (a blank page) on first load | club tab list, club members, and every `ClubReadScreen` page | `CYSkeleton(variant: .row, label: "club.loading")`; the in-place refresh capsule is unchanged |
+| F6 | Shared official-event read host `OfficialReadScreen` drew `Color.clear` and overlaid a centred `ProgressView { official.loading }` on first load (batch-1 Not done) | 官方活动 list, 我发布的, 邀约 inbox, broadcast stats, and every `OfficialReadScreen` page (6 hosts) | `App/OfficialEventComponents.swift`: first load is `CYSkeleton(variant: .card, label: "official.loading")` in place, identifier `official.loading`; the overlay is gone. A pull on loaded cards already kept the cards and showed the 正在更新… line (PC-C-3-2), so no split was needed |
+| F7 | "Page not available" for a route the app can't open was four copies of a bare `CYEmptyState("mp.route.unavailable")` / `ContentUnavailableView` with **no action** — a dead end after a deep link | every `MPReviewedPageScreen` / `MPParityRoute` fallback (bad id, unbound page), subscribe-message taps, Settings club-create without a context | new `RouteUnavailableState` (`App/MemberMissingLinkState.swift`) on `CYStateLayout`: same words, 返回 / Back (`action.back`) whenever the page was pushed or presented (`isPresented`), no dead button on a tab root; identifier `mp.route.unavailable` kept |
+| F8 | Shared club governance read host `ClubGovernanceReadView` loaded with `CYLoadingState` (a spinner) | 44 call sites: club apply status, topic overview / story, governance cases + bans, roles, notify, enroll host, … | `CYSkeleton(variant: .row, label: "club.loading")`, identifier `club.gov.loading` kept (XCUI `ClubGovernanceFlowTests`) |
+| F9 (batch 3) | Shared invoice state host `InvoiceLaunchStateSection` (`App/InvoiceLaunchPresentation.swift`) drew a centred `ProgressView { invoiceText("loading") }` on first read | 我的发票, 开票申请, 发票抬头 + editor, 发票详情 (5 pages, `subpackageMember/invoice*`) | `CYSkeleton(variant: .row, labelText: invoiceText("loading"))` with a clear row, identifier `invoice.loading`. New `CYSkeleton(variant:labelText:)` init in `App/DesignSystem/CYSkeleton.swift` so pages whose loading words live in their own string table (`InvoiceLaunchUI`) keep their words as the VoiceOver label |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -73,6 +77,103 @@ Columns: Loaded · Loading (P42) · Empty (P41, with action) · Error + Retry ·
 | 30 | 订单 Orders + lifecycle | `ProfileOrdersView`, `OrderLifecycleView` | ✓ | ✗ `OrderLifecycleView.swift:79` (history load-more `ProfileOrdersView.swift:203` OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** |
 | 31 | 徽章 My badges | `ProfileBadgesView` → `ProfileReadScreen` | ✓ | fixed (F3) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
+## Matrix — batch 2 (deep links, official events, club admin, journey/play, roam tools, member pages; 30)
+
+Same columns. Routes are the `MPReviewedPageScreen` / `MPParityRoute` page paths (deep links, notification `page`
+payloads, universal links land here, P1-1). Merchant-only pages skipped.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 32 | 官方活动 list `pages/activity/list/index` | `OfficialEventsBrowserView` → `OfficialReadScreen` | ✓ | fixed (F6) | ✓ | ✓ | ✓ | ✓ onLogin | ✓ | ✓ | ✓ | — |
+| 33 | 官方活动详情 `pages/activity/official-detail/index` | `OfficialEventDetailView` | ✓ | fixed (F6; `:128` is the collective progress bar, OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 34 | 邀约 `pages/activity/official-inbox/index` | `OfficialInboxView` | ✓ | fixed (F6) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 35 | 我发布的 `pages/activity/official-mine/index` | `OfficialPublishedView` | ✓ | fixed (F6); stats line text-only OK | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 36 | 队伍详情 `pages/team/detail/index` | `TeamDetailView` (`TeamHomeView.swift`) | ✓ | ✗ `TeamHomeView.swift:31,132` `ProgressView { team.loading }` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ activity**: `CYSkeleton(.row, label:)` |
+| 37 | 加入队伍 `pages/team/join/index` | `TeamInvitationEntryView` | ✓ | busy label only (`:112`, P10 ✓) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 38 | 游戏 `pages/play/index` (+ retired `play/circle`) | `SessionPlayRuntimeView` → `PlayExperienceView` | ✓ | ✓ `CYSkeleton` (`PlayExperienceView.swift:144,558`) | ✓ | ✓ `PlayExperienceIssueView` | ✓ | ✓ | ✓ | ✓ | ✓ | — (level A) |
+| 39 | 玩法攻略 `subpackageA/pages/infomation` | `SocialPlayGuideView` → `SocialReadScreen` | ✓ | ✓ (F4) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 40 | 攻略详情 `…/infomationdetail` | `SocialInformationView` | ✓ | ✓ (F4) | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 41 | 成长中心 `subpackageP3/pages/growthcenter` | `GrowthCenterView` | ✓ | ✗ `:69` `ProgressView { growth.loading }` | ✓ | ✓ | ✓ | ✓ | ⚠ `:182,185,267,384` fixed heights (bars/art — check AX5 labels) | ✓ | ✓ | **→ mine**: `.merchantMetric` skeleton |
+| 42 | 排行榜 `…/growthcenter/leaderboard` | `GrowthLeaderboardView` | ✓ | ✗ `:37` | ✓ | ✓ | ✓ | ✓ | ⚠ `:242` `.lineLimit(1)` name | ✓ | ✓ | **→ mine** |
+| 43 | 徽章墙 `subpackageP3/pages/badge-wall` | `ObjectBadgeWallView` → `ProfileReadScreen` | ✓ | ✓ (F3) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 44 | 物件卡 `subpackageP3/pages/object-cards` | `SessionObjectCardsView` → `ObjectCardsView` | ✓ | ✗ `ObjectCardViews.swift:73` (`:322` detail busy OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.card` skeleton |
+| 45 | 拍印章 `subpackageP3/pages/stamp-camera` / 城市贴纸 `subpackageRoam/citystamp` | `SessionRoamMediaViews` | ✓ | n/a (camera) | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — (level A) |
+| 46 | 足迹分享 `subpackageRoam/session?shareToken` | `RoamSharedFootprintView` | ✓ | ✓ `CYSkeleton` (`RoamSubpageParityViews.swift:251`) | ✓ | ✓ | ✓ | n/a public | ✓ | ⚠ `:815` raw colour on the route art | ✓ | **→ roam** (check dark) |
+| 47 | 城市券码 `subpackageRoam/citynode-code` | `RoamCityVoucherCodeView` | ✓ | ✓ `:837` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 48 | 官方路线 list + detail `subpackageRoam/official-routes`, `official-route` | `OfficialRouteViews` | ✓ | ✗ `:21` list, `:95` detail | ✓ | ✓ | ✓ own notice | ✓ | ✓ | ✓ | ✓ | **→ roam**: `.routeTimeline` / `.detail` |
+| 49 | 点位详情 `subpackageRoam/poi-detail` | `RoamPOIDetailHost` → `RoamItemDetailView` | ✓ | ✗ same as #13 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ roam** (one fix covers #13 + #49) |
+| 50 | 点位挑战 `pages/play/poi-challenge` | `ChallengePOIPageLink` | ✓ | ✓ `CYSkeleton` (`ChallengePOIView.swift:39,383`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 51 | 我的队伍 `subpackageRoam/my-teams` (orient lobby) | `OrientLobbyTeamsView` | ✓ | ✓ `:31` | ✓ | ✓ | ✓ | ✗ `:33` `CYEmptyState("orientLobby.signIn")` has no 登录 action (dead end) | ✓ | ✓ | ✓ | **→ roam**: pass `actionTitle: "auth.signIn"` + the host's `openSignIn` |
+| 52 | 漫游胶囊 / 探索目标 `subpackageTools/capsule`, `exploration-goals` | `RoamPassportPrivateToolsViews` | ✓ | capsule ✓ `CYSkeleton` (`RoamPassportPrivateToolsViews.swift:525`); ✗ goals `:676` `ProgressView { roam.private.loading }` | ✓ | ✓ `RoamPrivateIssueView` + retry | ✓ | ✓ `.signInRequired` | ✓ | ✓ | ✓ | **→ roam** (goals `:676` → `CYSkeleton(.row)`) |
+| 53 | 聊天 `subpackageB/pages/im/chat` | `MessagingHistoryView` | ✓ | ✗ `ChatHistoryLoading` (`:908`) is `ProgressView` for the first page (`:166,183`); load-earlier `:321` OK | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ nav**: first page → `CYSkeleton(.row)`; keep the spinner for load-earlier |
+| 54 | 定价 `pages/topic/pricing` (owner) | `PublisherPricingView` | ✓ | ✗ `PublisherLifecycleViews.swift:86,465` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ⚠ `Text(verbatim: text("publisherPricing…"))` lookup helper — fine if catalog-backed | **→ publish** |
+| 55 | 俱乐部治理 / 角色 / 通知 / 申请状态 / 话题概览 `pages/club/{governance,roles,notify,apply,topic-detail}` | `ClubGovernanceReadView` (+ `ClubReadScreen`) | ✓ | fixed (F8, F5); ✗ `ClubGovernanceViews.swift:677` answer sheet, `:2608` topic story `CYLoadingState` | ✓ | ✓ | ✓ | ✓ `club.gov.signedOut` | ✓ | ✓ | ✓ | **→ club** (story `:2608` → `CYSkeleton(.detail)`) |
+| 56 | 俱乐部报名管理 `pages/club/enroll` | `ClubEnrollmentView` | ✓ | ✗ `:109` list, `:350` detail (`:103` busy OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ club** |
+| 57 | 活动运营 `pages/club/event-ops` | `ClubOpsEventView` | ✓ | ✗ `:55` `cy.state.loading` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ club** |
+| 58 | 俱乐部徽章 `pages/club/badges` | `ClubBadgeManagementView` | ✓ | ✗ `:22,80,193` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ club** |
+| 59 | 入会申请 `pages/club/join-requests` | `ClubManagementView(joinRequestsOnly:)` | ✓ | ✗ `:70` (`:200,426` busy OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ club** |
+| 60 | 排行 / 结算 `subpackageJourney/pages/report`, `settle` | `JourneyReportHost`, `JourneySettleHost` | ✓ | ✓ `CYLoadingStateView` rows (F2) | ✓ | ✓ `CYStateLayout(.failure)` | ✓ | ✓ | ✓ | ✓ | ✓ | — (settle layout gap is the 02:15 sweep P48, journey lane) |
+| 61 | 座位 / 落地页 `subpackageJourney/pages/seats`, `landing` | `JourneySeatsHost` (`JourneyLandingViews`) | ✓ | ✓ F2 | ✓ link expired + action | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 62 | 通行证商城 `subpackageMember/market/passes` | `PassMarketHost` | ✓ | ✗ `PassMarketViews.swift:239` `ProgressView { cy.state.loading }` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.card` skeleton |
+| 63 | 会员 `subpackageMember/market/membership` | `PassMembershipHost` | ✓ | ✗ `:107` `CYLoadingState` as page loader | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** |
+| 64 | 我参与的 `subpackageMember/mycanyu` / 角色卡 | `SessionPlayerJourneyView` (`PlayerJourneyViews`) | ✓ | ✓ list `:329`; ✗ free-explore bundle `:201,261` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ journey** |
+| 65 | 我的举报 / 申诉 `subpackageMember/report-mine`, `appeal-mine` | `SquareReportProgressView`, `MemberScoreAppealListView` | ✓ | ✗ `SquareReportProgressView.swift:105` `CYLoadingState`, `MemberScoreAppealListView.swift:130` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** |
+| 66 | 邀请记录 `subpackageMember/myinvite` | `SocialInviteHistoryView` | ✓ | ✗ `:34` (batch 1 #29 too); `:74` load-more OK | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine** |
+| 67 | 提现记录 `subpackageMember/tixianjilu` | `WithdrawalHistoryView` | ✓ | ✓ `CYSkeleton` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — (payout stays off) |
+| 68 | 漫游记录 `subpackageRoam/history` (signed out) | `MPReviewedPageScreen` | n/a | n/a | n/a | n/a | ✓ | ✓ 登录 action when a sign-in host exists | ✓ | ✓ | ✓ | — |
+| 69 | Unknown / bad-id deep link (any page) | `RouteUnavailableState` | n/a | n/a | fixed (F7, 返回) | n/a | ✓ | n/a | ✓ | ✓ | ✓ | — |
+
+## Matrix — batch 3 (publish wizard, invoices, points, orderinfo, coupons / redeem, member market, roam tools, Settings subpages; 36)
+
+Same columns. `busy` = a submit/working indicator inside a form or button (P10, allowed).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 70 | 发布活动 `pages/publish/activity` | `SessionActivityPublishingDestination` → `ActivityPublishingWizardView` | ✓ | n/a (form; busy only) | n/a | ✓ validation + retry | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 71 | 简单发布 / 协作 `pages/publish/simple` | `SessionPublishingModesView` → `PublishingModesViews` | ✓ | ✗ `PublishingModesViews.swift:1194` `ProgressView { publishModes.collaborator.loading }`, `:1196` `CYLoadingState()` as the list's page loader | ✓ | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: both → `CYSkeleton(.row, label:)` |
+| 72 | 快速发布 (simple page owner) | `QuickPublishSimplePageOwner` | ✓ | ✗ `:42` `HStack { ProgressView(); Text("wp06.publish.loading") }` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `CYSkeleton(.formSection, labelText: Text("wp06.publish.loading", tableName:))` |
+| 73 | 话题编辑 `pages/publish/fabu`, `topicadd` | `ProjectEditView` | ✓ | ✗ `:609` `ProgressView { cy.state.loading }` section | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `.formSection` skeleton on first read only (keep save busy) |
+| 74 | 模板引导 `pages/publish/template-intro` | `TemplateAuthoringIntroExperience` | ✓ | ✗ `:147` `ProgressView` with `minHeight: 150` (MP shows skeleton cards) | ✓ | ✓ `CYSectionFailure` + retry | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish**: `CYSkeleton(.card, labelText: Text("creatorIntro.loading", tableName: "CreatorIntroExamples"))` |
+| 75 | 模板编辑 `pages/publish/temp?id` | `SessionOwnedTemplateConfigurationView` | ✓ | ✓ `CYSkeleton` (`:21`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 76 | 我的发布管理 | `PublishingManagementViews` | ✓ | ✗ `:46` `Section { CYLoadingState() }` page loader; `:218` identity status row is in-section (P10 OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ publish** |
+| 77 | 发布者身份 | `PublisherIdentityRegistrationView` | ✓ | busy `:136` OK | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ `:137` `Text(verbatim: zh ? "正在处理，请稍候" : "Processing, please wait")` (not catalog, ignores in-app language) | **→ publish**: catalog key in `PublisherIdentityRegistration` table |
+| 78 | 我的发票 `subpackageMember/invoice` | `InvoiceLaunchHistoryView` | ✓ | fixed (F9) | ✓ | ✓ | ✓ | ✓ 微信登录 → 登录 | ✓ | ✓ | ✓ | — |
+| 79 | 开票申请 `subpackageMember/invoice-apply` | `InvoiceLaunchApplyView` | ✓ | fixed (F9) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 80 | 发票抬头 + 编辑 `subpackageMember/invoice-titles` | `InvoiceLaunchTitlesView`, `InvoiceLaunchTitleEditor` | ✓ | fixed (F9) | ✓ 暂无抬头 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 81 | 发票详情 | `InvoiceLaunchDetailView` | ✓ | ✓ (`:22` + F9) | n/a | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 82 | 积分明细 `subpackageMember/points-history` | `PassMarketPointsBridge` → `WalletLedgerView(.assetPoints)` | ✓ | ✓ (mine lane moved the wallet ledgers to `CYSkeleton`) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 83 | 订单详情 `subpackageMember/orderinfo` | `SessionOwnedOrderDetailView` → `OrderLifecycleView` | ✓ | ✓ (skeleton now; `:331` is the pay-attempt status) | ✓ | ✓ | ✓ | ✓ sign-in sheet | ✓ | ✓ | ✓ | — |
+| 84 | 券码 `subpackageMember/coupon-qr` | `CouponCodeView` | ✓ | ✗ `:120` (review) and `:160` (loading) `ProgressView { couponCode.loading }` | ✓ 二维码未加载 | ✓ 刷新 | ✓ | ✓ | ✓ | ✓ (`:282,286` black logo on a white disc = QR card art, must stay scannable — OK) | ✓ | **→ mine**: `CYSkeleton(.ticket, label: "couponCode.loading")` |
+| 85 | 优惠券包 `subpackageMember/coupon-wallet` | `AccountCollectionCouponsView` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — (batch 1 #28 closed) |
+| 86 | 渠道兑换 (sheet) | `ChannelRedeemSheet` | ✓ | busy / result `CYLoadingState` (action result, P10 OK) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 87 | 套票兑换结果 `subpackagePass/*` redeem | `BundleRedeemResultView` | ✓ | ✗ `:38` `ProgressView { catalog("bundle.redeem.loading") }` | ✓ | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ activity**: `CYSkeleton(.ticket, labelText: Text(verbatim: catalog(...)))` |
+| 88 | 通行证详情 `subpackageMember/market/pass` | `PassMarketViews` (detail) | ✓ | ✗ `:683` full-page `ProgressView { cy.state.loading }`; `:801` quote busy OK | ✓ 商品不存在 + 返回 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.detail` skeleton |
+| 89 | 通行证订单 `subpackageMember/market/pass-order` | `PassMarketViews` (order) | ✓ | ✗ `:1097` | ✓ missing-param + 返回 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.detail` |
+| 90 | 礼物 / 兑换码 `subpackageMember/market/gift` | `PassMarketViews` (gift, platform code) | ✓ | busy `:1046,1404` OK | ✓ missing-link | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 91 | 卡库 `subpackageMember/market/library` | `PassMembershipViews` (library) | ✓ | ✗ `:449` `CYLoadingState(messageIdentifier: "passLibrary.loading")` page loader | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.card` |
+| 92 | 纪念日 `subpackageTools/anniversary` | `RoamAnniversaryView` | ✓ | ✗ `RoamPassportToolsViews.swift:259` | ✓ | ✓ | ✓ | ✓ | ⚠ `:381` fixed height (art frame) | ✓ | ✓ | **→ roam**: `.detail` |
+| 93 | 月度回顾 `subpackageTools/monthly-recap` | `RoamMonthlyRecapView` | ✓ | ✗ `RoamPassportToolsViews.swift:784` `ProgressView("roam.tools.recap.loading")` | ✓ all-zero month | ✓ | ✓ | ✓ | ⚠ `:758,771,833` fixed heights (share hero art) — check AX5 | ✓ | ✓ | **→ roam**: `.merchantMetric` |
+| 94 | 探索导出 `subpackageTools/exploration-export` | `RoamExplorationExportView` | ✓ | ✓ determinate export progress + `CYSkeleton` (`:401`); `:344` preparing is an action | ✓ 无记录 | ✓ | ✓ | ✓ | ✓ AX stack | ✓ | ✓ | — |
+| 95 | 参与人信息 `pages/address/address` | `ProfileParticipantsView` | ✓ | ✗ `:246` full-page `ProgressView("participant.form.loadingFirst")`, `:379` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.row` |
+| 96 | 参与人表单 `pages/addressinfo/addressinfo` | `ParticipantFormView` | ✓ | ✗ `:406` first read; `:403,515,552` saving / read-back busy OK | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.formSection` |
+| 97 | 营销消息与优惠券 `pages/shezhi/marketing` (+ 注销 / 隐私 compliance) | `AccountComplianceSheet` (`AccountComplianceViews`) | ✓ | ✗ `:296` first status read is a `ProgressView`; `:942` busy OK; `:1002` is the step indicator | ✓ | ✓ | ✓ own notice | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.formSection` when `status == nil` |
+| 98 | 关于 `pages/shezhi/about` | `SettingsAboutView` | ✓ | ✗ `:133` still a spinner (batch 1 #24 remainder) | ✓ | ✓ | ✓ | n/a | ✓ | ✓ | ✓ | **→ mine** |
+| 99 | 个人资料 `pages/gerenziliao` | `ProfileEditView` | ✓ | ✗ `:666` first read `Label { profile.edit.loadingFirst } icon: { ProgressView() }`, `:780` `CYLoadingState`; `:754` saving OK | ✓ | ✓ 重新加载 | ✓ | ✓ | ⚠ `:806,935,977` fixed heights (avatar / cover art) | ✓ | ✓ | **→ mine**: `.formSection` on first read |
+| 100 | 提示音设置 | `SettingsSupportSections` | ✓ | ✗ `:111` `ProgressView("settingsNative.loading")` | n/a | ✓ 重试 | ✓ | ✓ | ✓ | ✓ | ✓ | **→ mine**: `.row` |
+| 101 | 协议 / 隐私政策 `pages/agreement` | `SettingsLegalDocumentView` | ✓ | ✗ `:32` `ProgressView("mpd.common.loading").padding(.vertical, 40)` | ✓ missing + unknown | ✓ | ✓ | n/a public | ✓ | ✓ | ✓ | **→ mine**: `.detail` |
+| 102 | 订阅消息落地 (any subscribe-message `page`) | `SubscribeMessageTapScreens` | ✓ routes to the owning screen | (owner screen) | (owner) | (owner) | ✓ | ✓ | ✓ | ✓ | ✓ | — (no own states; F7 covers an unbound page) |
+| 103 | 漫游护照记录 (server history) | `RoamPassportHistoryView` | ✓ | ✓ `:122,236` are refresh / load-more under the kept list | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 104 | 城市任务历史 | `CityTaskHistoryView` | ✓ | ✓ `CYSkeleton` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| 105 | 私信列表 (IM inbox rows) | `IMInboxViews` | ✓ | (host #21) | ✓ | ✓ | ✓ | ✓ | ✓ name stacks at ≥ xxLarge, 44 pt avatar at AX | ✓ | ✓ | — |
+
+## Re-check of earlier hand-offs (this run, by file)
+
+Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
+load-more or busy): #1 Home (`HomeFeedPageSkeleton`), #3, #5, #10, #11, #12, #13 + #49, #14, #16, #17 (`RoamStampViews`),
+#18, #19, #20, #21, #22 feed (`SquareBrowserView`), #23, #24 privacy + post governance, #25 R8 mounts, #27, #28, #29, #30, #36, #53, #54, #56.
+Still open: #22 route card (`SquareCloudFeedViews.swift:56`), #24 about (= #98), #41, #42, #44, #48, #51 (sign-in
+action), #52 goals (`:676`), #55 story, #57, #58, #59, #62, #63, #64, #65.
+
 ## For the area lanes — recipe
 
 Page loader → skeleton (one line, same words, same identifier):
@@ -82,6 +183,9 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
-- `OfficialEventComponents.swift:151` (official events read host) overlays a spinner for both first load and refresh;
-  needs splitting before it can take the skeleton → **activity** (or next k60-states run if still open).
-- Batch 2: deep links (`mp-nav` route table), club subpages, journey/play screens, roam tools, publish wizard, inbox/notices.
+- `CYLoadingState` as a page loader is now in 6 screen rows (#55, #63, #65, #71, #76, #91). Next run: add a
+  `check_design_consistency` kind for a top-level `CYLoadingState()` in a List section (baseline the current hits) so
+  new ones are caught.
+- Batch 4: club admin remainder (finance, tasks, polls), journey tools (`subpackageTools/*` other than capsule / goals /
+  export / anniversary / recap), square composer, team chat, notification permission + delivery log, account security
+  (phone change, linked accounts), language / region switch, onboarding pages.

@@ -46,7 +46,7 @@ import SwiftUI
     private var visit: UUID?
     private var leftBeforeInitialLoad = false
     var ownsVisit: Bool { visit.map(coordinator.ownsEditorVisit) == true }
-    private var loadedSnapshot = false
+    private(set) var loadedSnapshot = false
     private var loadedSession: ProjectEditSession?
     private var generation = 0
     private var autosave: Task<Void, Never>?
@@ -604,7 +604,12 @@ import SwiftUI
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
-            if model.busy {
+            if model.busy && !model.loadedSnapshot {
+                Section {
+                    CYSkeleton(variant: .formSection, label: "cy.state.loading").accessibilityIdentifier("projectEdit.loading")
+                }
+                .listRowBackground(Color.clear)
+            } else if model.busy {
                 Section {
                     ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("projectEdit.loading")
                 }

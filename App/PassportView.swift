@@ -88,17 +88,17 @@ struct PassportBadge: Identifiable, Equatable {
                 CYSkeleton(variant: .card, label: "cy.state.loading") // k60 #5, P42: stamp-shaped placeholder, not a spinner
                     .accessibilityIdentifier("passport.stamps.loading")
             case .offline:
-                HStack {
-                    Label("cy.state.offline.title", systemImage: "wifi.slash")
-                    Spacer(minLength: 8)
-                    Button("cy.state.offline.retry") { Task { await loadStamps() } }.buttonStyle(.borderless)
+                CYSectionFailure(offline: true) {
+                    Text("cy.state.offline.title")
+                } actions: {
+                    Button("cy.state.offline.retry") { Task { await loadStamps() } }
                 }
                 .accessibilityIdentifier("passport.stamps.offline")
             case .failed:
-                HStack {
-                    Label("roam.experience.readFailed", systemImage: "exclamationmark.circle")
-                    Spacer(minLength: 8)
-                    Button("cy.state.offline.retry") { Task { await loadStamps() } }.buttonStyle(.borderless)
+                CYSectionFailure {
+                    Text("roam.experience.readFailed")
+                } actions: {
+                    Button("cy.state.offline.retry") { Task { await loadStamps() } }
                 }
                 .accessibilityIdentifier("passport.stamps.error")
             case .ready:

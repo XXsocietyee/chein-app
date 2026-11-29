@@ -596,6 +596,8 @@ struct ProfileEditView: View {
     }
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @StateObject private var model: ProfileEditModel
     @StateObject private var currentReviewNotice: ProfileCurrentReviewNoticeOwner
     let nicknameReader: (any ProfileNicknameAvailabilityReading)?
@@ -642,7 +644,16 @@ struct ProfileEditView: View {
     private var editorForm: some View {
         Form {
             if model.coordinator.identity == nil {
-                ContentUnavailableView("profile.edit.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
+                // mp-states r3: MP gerenziliao.wxml:3 cy-access-gate kind="login" = the global 登录, not a dead end.
+                ContentUnavailableView {
+                    Label("profile.edit.signIn", systemImage: "person.crop.circle.badge.exclamationmark")
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .accessibilityIdentifier("profile.edit.signIn")
+                    }
+                } }
                     .listRowBackground(Color.clear)
             } else if !model.coordinator.isConfigured {
                 ContentUnavailableView("profile.edit.unavailable", systemImage: "network.slash")
