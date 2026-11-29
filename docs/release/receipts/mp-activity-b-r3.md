@@ -151,3 +151,9 @@ Merged `origin/mp/r3-activity` (14b68a225) and `origin/ui/combined-r7` (e2377b66
 
 B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged, all documented keeps, or blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
 - B run 11-29 (after A 89th–90th): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
+
+## Run 11-29 (hourly, after A's 91st–92nd sessions)
+Merged `origin/mp/r3-activity` (c24a998ae, fast-forward; it already contains `origin/ui/combined-r7` 80f23f52d). The 04:50 merge note stays resolved (`App/SquareCloudComposerView.swift` uses A's `appLocalized("square.compose.*")` keys). `k60-states-r3.md` (48cd820d1, batch 13 #396–#432) hands five rows to activity (#407, #413, #422, #425 and #432). A's 91st session (283c693b5) and 92nd session (c24a998ae) already took all five, so B does not duplicate them. The latest sweep is still 8b103a0d8 (02:51), with no new mp-activity finding. The brief's 12:40 and 15:00 notes are for k60 Core tests.
+
+B half done for this run: the B half of the A Not done list (bottom-up: Coop, Baoming, Official detail, Square completion card, Attendance, Owner check 05:35) is unchanged. Every row is a documented keep or is blocked on a simulator sweep, a backend field or the deposit payment client. Nothing actionable, so the run stops here.
+- B run 11-29 (after A 91st–92nd): receipt only, no code change. `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

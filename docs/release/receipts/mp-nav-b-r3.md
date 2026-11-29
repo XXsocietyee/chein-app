@@ -149,3 +149,8 @@ Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consist
 Merged `origin/mp/r3-nav` (37d090085, clean; A row (19) Home city locate → 去设置) and `origin/ui/combined-r7` b6ae01e17 (clean; K60 Core contract tests and an activity build fix, none in the nav area). Brief re-read through the 11-29 12:40 "Core tests must compile" section: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358 all done; no new ones. No other receipt in combined-r7 hands a row to nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
 
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.
+
+## Run 11-30 ~00:xx UTC (hourly)
+Merged `origin/mp/r3-nav` (4aed3df94, clean; A rows (20) door scan entry, (21) attendance directions GCJ-02, (22) share-tracking query items); `origin/ui/combined-r7` 80f23f52d already contained. Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358 all done; no new ones; no other receipt hands a row to nav. Open rows in `mp-nav-r3.md`, file order: only (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator). B half empty.
+
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Docs only. **Half done.** Run stopped.

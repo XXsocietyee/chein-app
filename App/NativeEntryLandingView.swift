@@ -13,7 +13,7 @@ import SwiftUI
         Group {
             if let queue = session.doorReferralQueue {
                 DoorInviterSheet(session: session.doorReferralSession, queue: queue, enabled: true)
-            } else { ContentUnavailableView("door.disabled", systemImage: "lock") }
+            } else { RouteUnavailableState(identifier: "door.disabled", title: Text("door.disabled")) }
         }.id(session.sessionRevision)
     }
 }
@@ -153,7 +153,7 @@ import SwiftUI
                 }
             }
         case nil:
-            ProgressView("door.resolving").frame(maxWidth: .infinity, maxHeight: .infinity)
+            CYSkeleton(variant: .detail, label: "door.resolving").frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
     }
 }
