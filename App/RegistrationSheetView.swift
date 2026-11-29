@@ -278,6 +278,10 @@ struct RegistrationSheetView: View {
                                      kind: .failure) { Task { await flow.loadParticipants() } }
                     }
                 }
+                if flow.participantsStale {
+                    // MP baoming.wxml:289-291 cy-inline-error 参与人信息暂未更新 + 重试 above the kept rows.
+                    CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
+                }
                 ForEach(flow.participants, id: \.id) { row in
                     Button {
                         showingParticipantSheet = false
@@ -810,6 +814,10 @@ struct RegistrationSheetView: View {
                 }
                 .disabled(!flow.canEdit)
                 .accessibilityIdentifier("registration.form.participantPicker")
+                if flow.participantsStale {
+                    // MP baoming.wxml:41-43 cy-inline-error 参与人信息暂未更新 + 重试: the shown rows stay usable.
+                    CYInlineError("mpr3.baoming.participants.stale", retryTitle: "action.retry") { Task { await flow.loadParticipants() } }
+                }
             }
             if let participantReader, let participantCoordinator,
                participantReader.identity != nil, participantReader.identity == participantCoordinator.identity {
