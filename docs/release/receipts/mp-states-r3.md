@@ -536,6 +536,23 @@ Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (n
 
 - **mp-journey (共同方案 · 题组, `App/PlaySharedPlanR5HostView.swift`):** the loaded 题组 page still shows internal wording as player copy (原服务器骰点, 原身份或回执合同尚未确认，不能提交检定, 只重放已保存的原请求与原编号…, 重试同一原请求). mp-states only rewrote the unavailable state; the play copy and whether the 共同方案 link should hide when `playSharedPlanLifecycle` returns nil (Release) belong to the journey lane.
 
+## Run 11-29 ~12:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows). Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 订单中心 failure states (`OrderCenterEntryView`, from 设置 · 发票 / 订单中心 and the `order-center-entry` deep link) — code read, fixture `DesignFixtureRegistry` order-center shows the loaded summary (level B) | `subpackageMember/components/cy/order-center-entry/index.js` `onEntryAction`: 登录后查看订单 · 登录; 当前身份不能查看此订单 · 返回; 链接已失效 · 返回; 未找到订单 / 订单暂未加载成功 / 订单信息暂不可用 · 重试 | every failure showed 重试, so a guest retried into the same 登录后查看订单 and a forbidden / bad link retried forever; forbidden read 当前账号无权查看此订单, bad link 订单链接无效 | `failureAction(_:)` in the state: signed out → `.borderedProminent` 登录 (`mp.common.signIn`, root sign-in or the 我的 tab, id `orderCenter.signIn`); forbidden / bad link → `.bordered` 返回 (`common.back`, dismiss, id `orderCenter.back`); others keep 重试. Titles now MP copy: 当前身份不能查看此订单 / Your current identity can’t view this order., 链接已失效 / This link is no longer valid. |
+| 漫游私密工具 signed out (`RoamPrivateIssueView`, shared by 漫游导出 / 时光胶囊 / 护照私密工具, pushed from 漫游历史 · 护照工具) — code read, no sweep fixture (level C) | MP require-login: a guest reaching a private roam tool is sent to the global 登录 | 需要登录 line with no action (retry is hidden for `.signInRequired`), a dead end | `.borderless` 登录 (`mp.common.signIn`, root sign-in or the 我的 tab, id `roam.private.signIn`) next to the existing 知道了; other issues unchanged |
+
+## Run 11-29 ~13:10 (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (already up to date). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` has no `→ states` rows). Re-scanned the MP `cy-error` / `cy-empty` titles of player pages with no receipt row: 优惠券, 发票 (apply / title edit / detail), 我的队伍, 券码, 主题库, promo, 挑战 are already MP copy with the MP action. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 参与详情, deep-linked (`SessionParticipationDetailHost` → `ParticipationDetailView`, MP `subpackageMember/mycanyuinfo?id=` → `scene-member-participation-detail`) — code read, no sweep fixture (level B) | `scene-member-participation-detail/index.wxml:10-14` behind the global login gate: a guest is sent to 登录 | a guest (or expired session) opening the link got 需要登录 (`playerJourney.login`) with no button: `ParticipationIssueView` only shows 登录 when a sign-in is passed, and the detail never passed one (dead end) | `ParticipationDetailView(signIn:)`; the deep-link host passes `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (root sign-in sheet, else the 我的 tab), so the state shows `.borderedProminent` 登录. The in-sheet detail from 我的参与 is unchanged (signed-in list; it has 关闭) |
+
 ## Gates
 
 Every push ran, on the merged head: `python3 tools/generate_project.py` (no project diff), `python3 tools/check_scaffold.py`
