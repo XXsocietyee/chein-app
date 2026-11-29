@@ -28,6 +28,13 @@ import SwiftUI
                 if model.phase == "unknown" { Text("playx.unknown.body"); Button("playx.reconcile") { Task { await model.load() } } }
                 if !model.canCapture { Text("playx.device.disabled") }
             }
+            if !loaded, model.phase == "idle" || model.phase == "loading" {
+                Section {
+                    CYSkeleton(variant: .detail, label: "playx.loading")
+                        .accessibilityIdentifier("playx.prefab.loading")
+                        .listRowBackground(Color.clear)
+                }
+            }
             if loaded {
                 Section {
                     Text(LocalizedStringKey("templateAuthor.prefab.scene." + scene.story.scene.rawValue)).cyText(.sheetTitle)

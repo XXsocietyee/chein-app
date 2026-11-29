@@ -288,6 +288,15 @@ extension EnvironmentValues {
         self.sessionRevision = sessionRevision; self.metadataReader = metadataReader
         self.onSavedDraft = onSavedDraft; self.canReturnSavedDraft = canReturnSavedDraft
     }
+    /// mp-publish r3: the server receipt state as player copy (no raw NOT_FOUND / RUNNING codes).
+    static func receiptStateKey(_ state: String) -> String {
+        switch state {
+        case "COMMITTED": return "templateAuthor.receipt.state.done"
+        case "REJECTED": return "templateAuthor.receipt.state.rejected"
+        case "NOT_FOUND": return "templateAuthor.receipt.state.notFound"
+        default: return "templateAuthor.receipt.state.running"
+        }
+    }
     private var outline: EditorOutline {
         EditorOutline(current: outlineCurrent, errors: EditorOutline.errors(forIssues: model.draft.publishIssues))
     }
@@ -366,14 +375,17 @@ extension EnvironmentValues {
                     Text(verbatim: "Request: " + request.requestId).textSelection(.enabled)
                     #endif
                     if let receipt = model.coordinator.pending?.serverReceipt {
-                        Text(verbatim: receipt.state)
-                        Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "保存/提审回执不等于审核通过、上架或媒体检查完成。" : "A save or review-submission receipt does not mean approval, listing, or completed media checks.")
+                        Text(LocalizedStringKey(Self.receiptStateKey(receipt.state)))
+                            .accessibilityIdentifier("templateEditor.receiptState")
+                        Text("templateAuthor.receipt.note")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                     Button {
                         Task { await model.readOriginalRequest(session: session, identity: identity, requestID: request.requestId) }
                     } label: {
                         Label {
-                            Text(verbatim: locale.language.languageCode?.identifier == "zh" ? "查询原请求结果" : "Read original request result")
+                            Text("templateAuthor.receipt.check")
                         } icon: { Image(systemName: "arrow.clockwise") }
                     }
                     .disabled(!model.coordinator.canReadOriginalRequest || model.busy)

@@ -35,6 +35,7 @@ struct PassCheckoutPass: Identifiable, Equatable {
 @MainActor struct MPPassExploreCard: View {
     @Environment(\.mpParity) private var bindings
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var card: PassStoreCard?
     @State private var read = false
 
@@ -56,12 +57,17 @@ struct PassCheckoutPass: Identifiable, Equatable {
     }
 
     private func content(_ card: PassStoreCard) -> some View {
-        HStack(alignment: .center, spacing: CYSpacing.lg) {
+        // a11y-dt: at accessibility sizes the price + 去看看 column goes under the title instead of squeezing it.
+        let cardLayout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.lg))
+        return cardLayout {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 Text(verbatim: card.title).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
                 Text(verbatim: card.meta).cyText(.meta).foregroundStyle(CYColor.textSecondary)
                 if !card.covers.isEmpty {
-                    HStack(spacing: CYSpacing.xs) {
+                    // a11y-dt: up to three cover capsules wrap instead of squeezing each name to "…" at large sizes.
+                    TemplateChipFlow(spacing: CYSpacing.xs) {
                         ForEach(card.covers.prefix(3), id: \.self) { cover in
                             Text(verbatim: cover).cyText(.caption).foregroundStyle(CYColor.textPrimary).lineLimit(1)
                                 .padding(.horizontal, CYSpacing.sm).padding(.vertical, CYSpacing.xxs)
@@ -70,8 +76,8 @@ struct PassCheckoutPass: Identifiable, Equatable {
                     }
                 }
             }
-            Spacer(minLength: CYSpacing.sm)
-            VStack(alignment: .trailing, spacing: CYSpacing.xs) {
+            if !typeSize.isAccessibilitySize { Spacer(minLength: CYSpacing.sm) }
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: CYSpacing.xs) {
                 Text(verbatim: LocaleDisplay.yuanAmounts(in: card.priceText, locale: locale)).cyText(.sectionTitle).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                 Text("mp.pass.store.go").cyText(.label).foregroundStyle(CYColor.textInverse)
                     .padding(.horizontal, CYSpacing.md).padding(.vertical, CYSpacing.xs)

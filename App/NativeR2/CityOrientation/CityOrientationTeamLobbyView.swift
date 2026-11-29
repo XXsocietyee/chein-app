@@ -145,6 +145,7 @@ import SwiftUI
         (typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
             : AnyLayout(HStackLayout(alignment: .center, spacing: CYSpacing.md))) {
+            facePile(team)
             VStack(alignment: .leading, spacing: 2) {
                 Group {
                     if let name = team.name ?? team.title, !name.isEmpty { Text(verbatim: name) } else { Text("orientLobby.unnamed \(team.teamID)") }
@@ -184,6 +185,15 @@ import SwiftUI
             .fixedSize()
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// MP `mt-av` face pile (`avatarsOf([t.leaderAvatar], t.joinedCount)`), P46 faces first: the leader's avatar,
+    /// then "+n" for the other joined members (no stock faces). Hidden from VoiceOver: the leader and n/max lines say it.
+    private func facePile(_ team: OrientSessionTeam) -> some View {
+        let leader = CYFacePile.Person(id: "leader.\(team.teamID)", name: team.leaderName ?? "",
+                                       url: team.leaderAvatar.flatMap(URL.init(string:)))
+        return CYFacePile(people: [leader], total: max(team.joinedCount ?? 1, 1), size: .sm)
+            .accessibilityHidden(true)
     }
 
     private func membersText(_ team: OrientSessionTeam) -> String {

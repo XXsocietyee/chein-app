@@ -326,3 +326,7 @@ Gates: generate_project no change, check_scaffold ran clean, a11y lint 0 new, de
 ## Run 25 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 90, `4832778b8`, fast-forward; includes combined `1821d32e7`). Brief tip still `b9bd8f468` (12:40 section is for k60-* lanes only): no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `cac67613c` (batch 11, no `→ mine` row); every earlier `→ mine` B-half row (#267, #252, #264, #209, #331, #332) is closed. The A receipt has no open B-half row: the only open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest, and P2-5c stays blocked (backend + legal). No code change, so gates were not re-run. **Half done.**
+
+## Run 26 (11-29, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 92, `3b385ed94`) and `origin/ui/combined-r7` (`b6ae01e17`, clean merge). Brief tip still `b9bd8f468`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip `10f16248c` (batch 12, #363–#395) hands rows only to journey and roam: no `→ mine` row; every earlier `→ mine` row is closed. The A receipt has no open B-half row (open rows are A's blocked `CharacterCardReadbackView` byte pin and `pass-unlock` rest; P2-5c stays blocked on backend + legal). No code change, so gates were not re-run. **Half done.**

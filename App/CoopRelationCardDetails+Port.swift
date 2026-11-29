@@ -18,7 +18,8 @@ struct CoopRelationCardDetails: View {
                     .font(.footnote).accessibilityIdentifier("cooprelation.hours")
             }
             if !row.venueTags.isEmpty {
-                HStack(spacing: 8) {
+                // a11y-dt: tags wrap onto new lines (long English, accessibility sizes) instead of running off the card.
+                TemplateChipFlow(spacing: 8) {
                     ForEach(Array(row.venueTags.enumerated()), id: \.offset) { item in
                         title(item.element).cyText(.meta)
                             .padding(.horizontal, 8).padding(.vertical, 2)
