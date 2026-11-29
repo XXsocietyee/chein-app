@@ -62198,6 +62198,23 @@
         }
       }
     },
+    "cy.error.offlineDetail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You’re offline. Connect, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前离线，联网后再试一次"
+          }
+        }
+      }
+    },
     "cy.kit.offline.body": {
       "extractionState": "manual",
       "localizations": {
