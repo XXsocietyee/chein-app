@@ -95,6 +95,8 @@ extension WalletScreen where Value == WithdrawalBalance {
 }
 @MainActor private struct WalletIssueView: View {
     @Environment(\.locale) private var locale
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var format: WalletFormatting { .init(locale: locale) }
     let reader: WalletCommerceReader
     var requiresLogin = false
@@ -112,6 +114,9 @@ extension WalletScreen where Value == WithdrawalBalance {
             : reader.isConfigured ? (deniedKey ?? "wallet.unavailable") : "wallet.unavailable"
     }
     private var canRetry: Bool { reader.isConfigured && reader.scope != nil && !requiresLogin && !unavailable }
+    /// mp-mine r3 (F21 pattern): signed out or expired is not a dead end; one 登录 opens root sign-in (or the Me tab).
+    private var needsSignIn: Bool { reader.scope == nil || requiresLogin }
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
     /// mp-states r3: the one state pattern — ContentUnavailableView, one bordered 重试. Copy unchanged.
     var body: some View {
         ContentUnavailableView {
@@ -122,6 +127,10 @@ extension WalletScreen where Value == WithdrawalBalance {
             if canRetry {
                 Button("wallet.retry", action: retry)
                     .buttonStyle(.bordered)
+            } else if needsSignIn, let signIn = signInAction {
+                Button(action: signIn) { Text("mp.common.signIn") }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("wallet.signIn")
             }
         } }
     }

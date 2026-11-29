@@ -414,6 +414,7 @@ struct RoamPlaceExtrasSection: View {
                         }
                         .buttonStyle(.borderless)
                         .accessibilityLabel(Text(verbatim: c.t("复制资料链接", "Copy source link")))
+                        .accessibilityValue(Text(verbatim: c.t("来源 \(index + 1)", "Source \(index + 1)")))
                     }
                 }
             }
