@@ -80,7 +80,8 @@ struct HomeHeroHeaderSectionView: View {
     private var heroBanner: some View {
         VStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 0) {
+                // Top-aligned: at large Dynamic Type a slide whose title wraps is taller, and the others must not float.
+                LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(actionBanners) { banner in
                         Button {
                             onSelectBanner?(banner)
@@ -104,8 +105,9 @@ struct HomeHeroHeaderSectionView: View {
             if actionBanners.count > 1 { bannerDots }
         }
         .onAppear { if currentBannerID == nil { currentBannerID = actionBanners.first?.id } }
-        // MP `autoplay="{{!reducedMotion}}" interval="5500"`; also paused while VoiceOver reads the page.
-        .task(id: actionBanners.count) {
+        // MP `autoplay="{{!reducedMotion}}" interval="5500"`; also paused while VoiceOver reads the page. Keyed on the
+        // current slide too, so a manual swipe restarts the 5.5 s wait (MP swiper) instead of jumping right after it.
+        .task(id: "\(actionBanners.count)|\(currentBannerID ?? "")") {
             guard !reduceMotion, !voiceOverEnabled, actionBanners.count > 1 else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(5500))
@@ -199,14 +201,25 @@ struct HomeHeroHeaderSectionView: View {
                     Button {
                         onSelectCity(city, false)
                     } label: {
-                        Text(verbatim: cityText(city))
+                        // The system menu checkmark marks the city the page shows (either spelling of the read).
+                        if isCurrentCity(city) {
+                            Label(cityText(city), systemImage: "checkmark")
+                        } else {
+                            Text(verbatim: cityText(city))
+                        }
                     }
                 }
             } label: {
-                Label {
-                    Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
-                } icon: {
-                    Image(systemName: "location.fill")
+                // Same affordance as the 更多玩法 row below: the trailing chevron says the city opens a menu.
+                HStack(spacing: 4) {
+                    Label {
+                        Text(verbatim: cityText(HomeIndexParityPresentation.citySelectorLabel(selectedCity: selectedCity, isNationwide: isNationwide, locale: locale)))
+                    } icon: {
+                        Image(systemName: "location.fill")
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.caption2.weight(.bold))
+                        .accessibilityHidden(true)
                 }
                 .foregroundStyle(.secondary)
                 .frame(minHeight: CYSpacing.minTouchTarget)
@@ -223,6 +236,14 @@ struct HomeHeroHeaderSectionView: View {
             .foregroundStyle(.secondary)
             .accessibilityIdentifier("homeIndex.hero.city")
         }
+    }
+
+    /// True when `city` (a menu option) is the city the row shows; both sides go through `cityText`, so 上海 matches Shanghai.
+    private func isCurrentCity(_ city: String) -> Bool {
+        guard !isNationwide, let selectedCity else { return false }
+        let trimmed = selectedCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return false }
+        return cityText(trimmed) == cityText(city)
     }
 
     /// City names in the interface language: the read (or a roam area label) may carry either spelling, so the Chinese UI
