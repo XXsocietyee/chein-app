@@ -472,8 +472,8 @@
     "zh-Hans": "故事流存在缺失或重复的节点引用。"
   },
   "projectEdit.validation.media": {
-    "en": "An image block needs a reference.",
-    "zh-Hans": "图片块需要填写引用。"
+    "en": "Add an image to this image block.",
+    "zh-Hans": "请为图片块添加图片。"
   },
   "projectEdit.validation.coordinates": {
     "en": "Each stop needs usable nonzero coordinates.",

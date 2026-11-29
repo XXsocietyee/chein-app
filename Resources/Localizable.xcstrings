@@ -212485,13 +212485,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An image block needs a reference."
+            "value": "Add an image to this image block."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "图片块需要填写引用。"
+            "value": "请为图片块添加图片。"
           }
         }
       }
@@ -277355,13 +277355,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ticket types are shown for reference only. No ticket-to-activity mapping is provided, so a ticket cannot be used to start sign-up."
+            "value": "Ticket types are for reference. Choose a session below to register."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "票种仅供参考。当前没有票种与活动的映射，无法用票种直接报名。"
+            "value": "票种仅供参考，请在下方选择场次报名。"
           }
         }
       }
