@@ -853,3 +853,11 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator
 | 我的 · 主页 · 俱乐部帖子缩略图 (`OwnProfileClubPostsSection` in `App/MPGap/AccountPublish/AccountPublishR8Mounts.swift`) — code read (level B) | MP post images: a failed image keeps the row readable | (P0) failed thumbnails = endless spinners | failure = system `photo` glyph (`.secondary`) on `CYColor.bgSurfaceSubtle`; loading / loaded unchanged |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+## Run 11-29 ~21:40 UTC, half-hour twin (A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed). The `AsyncImage` scan is closed: every remaining player image either has a failure branch (`phase.error` / `.failure`) or a non-spinner placeholder. Next scan: page-refresh indicators with no words. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 俱乐部详情 / 成员 / 发现俱乐部 / 我创建的 refresh (`ClubReadScreen` overlay, used by `ClubDetailView`, `ClubMembersView`, `ClubDirectoryView` ×2) — code read (level C) | MP cy-refresh-float status text while the loaded page stays (`club/enroll` 正在更新报名名册…, `join-requests` 正在更新入会申请…) | a wordless spinner capsule floated over the kept content on every non-tab club read (VoiceOver: nothing) | `ProgressView { 正在更新… / Updating… }` (new key `club.read.updating`) in the same material capsule; the club tab keeps 正在更新俱乐部; identifier `<prefix>.updating` now on both |
