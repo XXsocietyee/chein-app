@@ -444,7 +444,7 @@ private struct ProfileOrderRow: View {
                         meta(Text(verbatim: location), mp: MPAsset.FeatureIcon.dOrderIcon2)
                     }
                 }
-                // FIN-16-5: 待付款 with payment held behind the release switch says where to pay instead of staying silent.
+                // FIN-16-5: 待付款 with payment held behind the release switch says payment is unavailable (no steering, 3.1.1).
                 if historyState == .pendingPayment, !ReleaseMoneyWriteSwitch.paymentEnabled {
                     meta(Text("profile.orders.payElsewhere"), "info.circle").accessibilityIdentifier("profile.orderRow.payElsewhere")
                 }
