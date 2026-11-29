@@ -48,15 +48,22 @@ import SwiftUI
             if coordinator.pins.failed {
                 Section {
                     if coordinator.pins.rows.isEmpty {
+                        // mp-states r3: nothing loaded, so the reload lives inside the one system state.
                         ContentUnavailableView {
                             Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle") }
-                        }
+                        } actions: { CYStateActions {
+                            Button(copy.text("p23.reload")) { reload() }
+                                .buttonStyle(.bordered)
+                                .disabled(!coordinator.pins.isCurrent || phase != .active)
+                                .accessibilityLabel(Text(verbatim: copy.text("p23.reload")))
+                        } }
+                        .listRowBackground(Color.clear)
                     } else {
                         Label { Text("load.failed", tableName: "NativeChannelMessage") } icon: { Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
+                        Button(copy.text("p23.reload")) { reload() }
+                            .disabled(!coordinator.pins.isCurrent || phase != .active)
+                            .accessibilityLabel(Text(verbatim: copy.text("p23.reload")))
                     }
-                    Button(copy.text("p23.reload")) { reload() }
-                        .disabled(!coordinator.pins.isCurrent || phase != .active)
-                        .accessibilityLabel(Text(verbatim: copy.text("p23.reload")))
                 }
             }
             NativeChannelMessageRecoveryView(coordinator: coordinator)

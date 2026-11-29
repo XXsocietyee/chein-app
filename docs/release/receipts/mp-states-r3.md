@@ -594,6 +594,7 @@ Rebased onto `origin/mp/r3-states` (combined-r7 already merged). Open rows at st
 | Screen | MP state | Before | After (level) |
 |---|---|---|---|
 | 探索完成 (`ExploreCompletionView` in `App/ExploreCompletionView.swift`, from an order's 查看完成情况) — code read, no sweep fixture (level C) | MP global cy-error 加载失败 · 重试; denied = cy-error with back only | the whole page's failure was a Section with a bare text line (the server sentence, or 无权查看 / 加载失败) and an unstyled 重试; a 403 still offered 重试, which re-reads the same denial | 403 → one `CYEmptyState` (`ContentUnavailableView`) `exploreCompletion.denied`, lock glyph, `kind: .failure`, no retry (system back leaves); other failures → `CYEmptyState` `exploreCompletion.failed` with the server sentence as the description and 重试 inside it (id `exploreCompletion.retry` kept, rendered-presentation ticket captured as before). No new keys; `test_explore_completion_read` 14/14 |
+| 频道 · 置顶消息 (`NativeChannelMessagePinsView`, from a channel chat · 置顶) — code read, no sweep fixture (level C) | MP cy-error 加载失败 · 重试 | with no pins loaded, the failure was a `ContentUnavailableView` with no action and the 重新读取置顶 button as a loose row under it | nothing loaded → 重新读取置顶 is a `.bordered` button inside the state (`CYStateActions`, same disabled rule and label); a failed refresh over loaded pins keeps the inline warning row + reload, as the search / revision pages already do |
 
 ## Gates
 
