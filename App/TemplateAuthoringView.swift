@@ -686,7 +686,8 @@ struct TemplateAuthoringField: View {
         "description": "templateAuthor.prompt.description", "requiredMaterials": "templateAuthor.prompt.requiredMaterials",
         "hint1": "templateAuthor.prompt.hint1", "hint2": "templateAuthor.prompt.hint2",
         "answerReveal": "templateAuthor.prompt.answerReveal", "feedbackText": "templateAuthor.prompt.feedbackText",
-        "medalName": "templateAuthor.prompt.medalName"
+        "medalName": "templateAuthor.prompt.medalName",
+        "beatText": "templateAuthor.prompt.beatText", "beatTag": "templateAuthor.prompt.beatTag"
     ]
     static let units: [String: EditorUnit] = [
         "xp": .points, "seconds": .seconds, "holdSeconds": .seconds, "durationSeconds": .seconds,

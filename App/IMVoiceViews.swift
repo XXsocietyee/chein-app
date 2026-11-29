@@ -269,7 +269,7 @@ import SwiftUI
             }
             if loading {
                 ProgressView { Text("d7.imCompose.loading") }
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
             if failed {
                 Label("d7.imVoice.playFailed", systemImage: "exclamationmark.circle")

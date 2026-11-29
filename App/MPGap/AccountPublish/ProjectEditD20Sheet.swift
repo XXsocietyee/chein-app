@@ -156,6 +156,8 @@ import SwiftUI
     @ViewBuilder private func attributeRow(_ attribute: ProjectEditD20Rules.Attribute) -> some View {
         let summary = LabeledContent(attribute.label) {
             Text("mpPublish.d20.attr.value \(attribute.initial) \(attribute.max)")
+                .monospacedDigit()
+                .accessibilityLabel(Text("mpPublish.d20.attr.valueSpoken \(attribute.initial) \(attribute.max)"))
         }
         if attributesLocked {
             summary

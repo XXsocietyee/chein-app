@@ -2444,3 +2444,45 @@ span, `test_global_search_category_recovery` CURRENT_VIEW_SHA256.
 - Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
 - manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
 - **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+
+## Continue run 67 (2026-11-29, merged combined-r7)
+
+Merge clean (42 files). Sweep is still **d70797fe2** (01:51Z), so the run 64–66 looks (state actions large, `¥128.50`,
+channel sender face) wait for the next sweep. Run 63 page states were verified on that sweep (run 66), so the run 66
+Not done row "Loading rows" is next.
+
+### Batch 1 — one look for a page-level loading row (no white row card)
+
+Seen in `mp-states/sheet-en.jpg` (d70797fe2) next to the verified states: the ticket wallet's error / guest states sit on
+the grouped page, but its loading row (`TicketWalletView.swift:45`, a centred `ProgressView` as a direct `List` row)
+still drew a white inset row card, so the same page switched look between loading and failed. Same cause as run 63:
+a direct `List` / `Form` row gets the row card.
+
+| Where (MP → native) · level | Change |
+|---|---|
+| 112 page-level loaders that are a direct `List` / `Form` row (not inside a `Section`, `ForEach`, stack or overlay), 82 player files: centred `ProgressView { MP loading words }.frame(maxWidth: .infinity)` (90), `CYLoadingState` (19), `CYLoadingStateView` (2) — ticket wallet, wallet ledgers / income analysis, workshop library / package / license, club enroll / ops / roster, growth, team, free-explore bundle, publishing collaborators, passes, coupons, favourites … · B/C | `.listRowBackground(Color.clear)` appended to the loader's modifier chain: the spinner and its MP loading words sit on the page like the page's empty / error / signed-out states |
+
+Not changed: bare inline `ProgressView()` status rows among other Form rows (e.g. `WorkshopPaidInstallView` submitting
+/ paging spinners, not centred, not the page's loader) and loaders inside a `Section` (section-level, keep the card,
+same rule as states). MP sections / loading words / identifiers / order unchanged; background only.
+
+New checker kind **loading card** (the `state card` parser, parameterised): `ProgressView` (not `ProgressView(value:`,
+a meter) centred with `.frame(maxWidth: .infinity)`, or `CYLoadingState` / `CYLoadingStateView`, as a direct `List` /
+`Form` row with no `.listRowBackground` in its chain. Baseline 0, nothing allowed. Self-test: the pre-fix tree fails at
+112 sites in 82 files (e.g. `TicketWalletView.swift:45`).
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (loading card 0, state card 0, state action size 0, manual paging 18, 189 allowed),
+`contract_ratchet --check` 46 failing, baseline 46, **new 0** after the same three byte-hash re-pins as run 66, one-line
+reason each (only the appended `.listRowBackground(Color.clear)` changed the span): `test_activity_publishing_wizard`
+SUFFIX_SHA, `test_club_leaderboard_member_navigation` customers span, `test_workshop_protected_text_lifecycle`
+`WorkshopPaidInstalledTextView` hash.
+
+### Not done (next run)
+- Simulator look at the next sweep: ticket wallet loading on the page (no card); state actions large on `mp-states`
+  (run 66); `en-e4-wallet-balance` `¥128.50` (run 65); channel chat sender face `d4-channel-chat` (run 64).
+- 首页 `d2-home-failed` 编辑精选 inline "Retry" is a section-level row button (not a `ContentUnavailableView`); still a
+  small pill — check against the kit once the page states read right.
+- Open for the coordinator (run 46 row): Retry prominence — `.bordered` (kit) vs `.borderedProminent` (首页 offline).
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).

@@ -15,15 +15,15 @@ import FoundationNetworking
         func send(_ request: URLRequest) async throws -> (Data, Int) { requests.append(request); return (reply, 200) }
     }
 
-    private let hash = String(repeating: "a", count: 64)
+    private let fixtureHash = String(repeating: "a", count: 64)
 
     private func context() throws -> RuntimeDependencyContext {
         .init(market: .china, baseURL: URL(string: "https://friend.test/")!, role: "player",
               session: try .init(accountID: 2, epoch: 1, namespace: "k60-friend", token: "test-token", role: "player"))
     }
 
-    private func endpoint(_ c: RuntimeDependencyContext, _ paths: Set<String>) -> OperationEndpointApproval {
-        .init(baseURL: c.baseURL, namespace: c.session.namespace, accountID: c.session.accountID, paths: paths)
+    private func endpoint(_ c: RuntimeDependencyContext, _ paths: Set<String>) throws -> OperationEndpointApproval {
+        try .init(baseURL: c.baseURL, namespace: c.session.namespace, accountID: c.session.accountID, paths: paths)
     }
 
     private func queryNames(_ request: URLRequest) -> Set<String> {
@@ -174,14 +174,14 @@ import FoundationNetworking
 
     func testMetadataReceiptIsGetWithActionTargetRequestIDAndDecodesCurrent() async throws {
         let c = try context(), t = Recorder(), requestID = UUID()
-        t.reply = envelope("{\"viewer_id\":2,\"request_id\":\"\(requestID.uuidString)\",\"action\":\"remark\",\"target_id\":9,\"outcome\":\"APPLIED\",\"reason\":null,\"payload_hash\":\"\(hash)\",\"current\":{\"viewer_id\":2,\"peer_id\":9,\"friend_version\":3,\"version\":2,\"remark\":null,\"group_id\":null,\"starred\":0,\"notification_effect\":\"ORIGINAL_POLICY\"}}")
+        t.reply = envelope("{\"viewer_id\":2,\"request_id\":\"\(requestID.uuidString)\",\"action\":\"remark\",\"target_id\":9,\"outcome\":\"APPLIED\",\"reason\":null,\"payload_hash\":\"\(fixtureHash)\",\"current\":{\"viewer_id\":2,\"peer_id\":9,\"friend_version\":3,\"version\":2,\"remark\":null,\"group_id\":null,\"starred\":0,\"notification_effect\":\"ORIGINAL_POLICY\"}}")
         let receipt = try await metadataService(c, t).receipt(action: .remark, targetID: 9, requestID: requestID)
         let request = try XCTUnwrap(t.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")
         XCTAssertEqual(request.url?.path, "/api/friend/metadata/receipt")
         XCTAssertEqual(queryNames(request), ["action", "target_id", "request_id"])
         XCTAssertEqual(receipt.outcome, "APPLIED")
-        XCTAssertEqual(receipt.payloadHash, hash)
+        XCTAssertEqual(receipt.payloadHash, fixtureHash)
         XCTAssertEqual(receipt.current?.version, 2)
         XCTAssertNil(receipt.current?.remark)
         XCTAssertNil(receipt.current?.progressScope)
@@ -194,7 +194,7 @@ import FoundationNetworking
         let spec = try XCTUnwrap(BackendIdempotentWriteRouteCatalog.idempotencySupport(for: "POST", path: "/api/friend/metadata/settle"))
         XCTAssertEqual(spec.mechanism, .jsonBodyKey("request_id"))
         do {
-            _ = try await metadataService(c, t).settle(action: .remark, targetID: 9, requestID: UUID(), payloadHash: hash)
+            _ = try await metadataService(c, t).settle(action: .remark, targetID: 9, requestID: UUID(), payloadHash: fixtureHash)
             XCTFail("settle has no formal writer")
         } catch { XCTAssertEqual(error as? NativeFriendFailure, .notSent) }
         XCTAssertTrue(t.requests.isEmpty)
@@ -216,7 +216,7 @@ import FoundationNetworking
         let friend = NativeFriendItem(peerID: 9, nickname: "阿青", state: .friend, version: 4, message: "", expiresAtMS: 0)
         let service = try NativeFriendProgressService(context: c, approval: a, friend: friend, currentApproval: { a }, transport: t,
                                                       current: { c }, relationshipCurrent: { true })
-        t.reply = envelope("{\"viewer_id\":2,\"peer_id\":9,\"friend_version\":4,\"visible\":true,\"items\":[{\"id\":\"topic-12\",\"title\":\"West Lake Night Walk\",\"topicID\":12,\"activityID\":0,\"meter\":{\"visible\":true,\"subjectId\":9,\"topicId\":12,\"activityId\":0,\"required\":8,\"done\":3,\"percent\":37,\"completed\":false,\"asOf\":\"2026-11-28T10:00:00Z\",\"revision\":\"\(hash)\",\"visibility\":{\"aggregate\":\"FRIEND\",\"detail\":\"SELF\"}}}]}")
+        t.reply = envelope("{\"viewer_id\":2,\"peer_id\":9,\"friend_version\":4,\"visible\":true,\"items\":[{\"id\":\"topic-12\",\"title\":\"West Lake Night Walk\",\"topicID\":12,\"activityID\":0,\"meter\":{\"visible\":true,\"subjectId\":9,\"topicId\":12,\"activityId\":0,\"required\":8,\"done\":3,\"percent\":37,\"completed\":false,\"asOf\":\"2026-11-28T10:00:00Z\",\"revision\":\"\(fixtureHash)\",\"visibility\":{\"aggregate\":\"FRIEND\",\"detail\":\"SELF\"}}}]}")
         let projection = try await service.friendProgressIndex()
         let request = try XCTUnwrap(t.requests.first)
         XCTAssertEqual(request.httpMethod, "GET")

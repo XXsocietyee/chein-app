@@ -15,7 +15,7 @@ import SwiftUI
     var body: some View {
         List {
             Section { Text(verbatim: topicName).font(.subheadline).foregroundStyle(.secondary) }
-            if loading && rows.isEmpty { ProgressView { Text("topicXcx.records.loading") }.frame(maxWidth: .infinity) }
+            if loading && rows.isEmpty { ProgressView { Text("topicXcx.records.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else if failed && rows.isEmpty {
                 ContentUnavailableView {
                     Label { Text("topicXcx.records.failed").accessibilityIdentifier("topic.records.failed") } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -129,7 +129,7 @@ import SwiftUI
                         .buttonStyle(.bordered)
                 } }.listRowBackground(Color.clear)
             } else {
-                ProgressView { Text("topicXcx.records.cardLoading") }.frame(maxWidth: .infinity)
+                ProgressView { Text("topicXcx.records.cardLoading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
         }
         .task(id: reader.scope) { await load() }

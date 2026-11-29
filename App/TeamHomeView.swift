@@ -31,7 +31,7 @@ extension EnvironmentValues {
                 ProgressView { Text("team.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("team.loading")
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
             }
             else if model.coordinator.hasCurrentTeamsRead && model.coordinator.messageKey == nil && model.coordinator.currentTeams.isEmpty {
                 ContentUnavailableView {
@@ -132,7 +132,7 @@ private struct TeamHomeRow: View {
                 ProgressView { Text(LocalizedStringKey(TeamPagePresentation.loadingKey(pageKind, hasDetail: model.coordinator.detail != nil))) }
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("team.loading")
+                    .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
             }
             if !model.running, let state = TeamPagePresentation.blockingState(kind: pageKind, messageKey: model.coordinator.messageKey,
                                                                             hasDetail: model.coordinator.detail != nil, legacyTeamID: legacyTeamID,

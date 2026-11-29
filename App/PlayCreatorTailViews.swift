@@ -233,7 +233,7 @@ func tailSpokenText(_ value: String) -> Text {
             List {
                 if let flow { content(flow) }
                 else if service == nil { CYEmptyState(systemImage: "lock", "audit.unavailable", tableName: tailTable) }
-                else { CYLoadingStateView(rows: 2) }
+                else { CYLoadingStateView(rows: 2).listRowBackground(Color.clear) }
             }
             .listStyle(.insetGrouped)
             .navigationTitle(Text("audit.title", tableName: tailTable))

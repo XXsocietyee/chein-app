@@ -677,9 +677,9 @@ struct ClubGovernanceReadView: View {
                 ProgressView { Text("club.story.answer.loading") }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("club.gov.loading")
+                .accessibilityIdentifier("club.gov.loading").listRowBackground(Color.clear)
             } else if loading {
-                CYLoadingState("club.loading", messageIdentifier: "club.gov.loading")
+                CYLoadingState("club.loading", messageIdentifier: "club.gov.loading").listRowBackground(Color.clear)
             }
             if operation == .occurrenceStatus, let readback = occurrenceCancellationReturn.readback,
                readback.source.live(context: readContext, access: access) {
@@ -2607,7 +2607,7 @@ struct ClubGovernanceEventView: View {
                 Text("club.gov.signedOut").accessibilityIdentifier("club.story.signedOut")
             } else if loading {
                 CYLoadingState("club.story.loading")
-                    .accessibilityIdentifier("club.story.loading")
+                    .accessibilityIdentifier("club.story.loading").listRowBackground(Color.clear)
             } else if let failure {
                 // CLB-topic-story-07: one failure state with its own 重试; pull-to-refresh covers the rest.
                 ContentUnavailableView {

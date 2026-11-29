@@ -36,8 +36,12 @@ import SwiftUI
             if !reader.isAuthenticated { TicketWalletIssueView(issue: .login, signIn: rootSignIn.signedOutAction(fallback: rootTabSwitch)) }
             else if !reader.isConfigured { TicketWalletIssueView(issue: .notConfigured) }
             else if model.isLoading || model.loadedOwner != key {
+<<<<<<< HEAD
                 CYSkeleton(variant: .detail, label: "ticketWallet.loading") // k60 #20, P42
                     .accessibilityIdentifier("ticketWallet.detail.loading")
+=======
+                ProgressView { Text("ticketWallet.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
+>>>>>>> origin/ui/combined-r7
             }
             else if let issue = model.issue(owner: key) {
                 TicketWalletIssueView(issue: issue, retry: { schedule(offeredPresentation) })

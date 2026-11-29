@@ -13,29 +13,126 @@ public enum CYSkeletonVariant: Sendable, Hashable {
     case ticket
 }
 
-/// mp-states r3: the ONE loading pattern on every screen — a system `ProgressView` whose label carries the MP loading
-/// words (cy-empty kind="loading" / cy-loading-mask 加载中 → 加载中… / Loading…), centred in the space the content
-/// will take. `variant` is kept for call sites; it no longer draws a redacted shape of its own.
+/// k60-states r3 (P42): loading is the page's own skeleton, never a spinner, logo or lone icon. Each variant draws
+/// the layout it stands in for (rows with an avatar circle, a cover card, a metric grid, a timeline…) with system
+/// `.redacted(reason: .placeholder)` text and semantic fill shapes, so it scales with Dynamic Type, follows dark
+/// mode and has no motion (Reduce Motion safe). The page's loading words stay as the VoiceOver label.
 public struct CYSkeleton: View {
     private let variant: CYSkeletonVariant
     private let label: LocalizedStringKey
 
-    /// `label` is the page's own loading words (default 加载中…); shown on screen and read by VoiceOver.
+    /// `label` is the page's own loading words (default 加载中…); read by VoiceOver for the whole placeholder.
     public init(variant: CYSkeletonVariant = .row, label: LocalizedStringKey = "accountCollection.loading") {
         self.variant = variant
         self.label = label
     }
 
     public var body: some View {
-        ProgressView {
-            Text(label)
+        CYSkeletonShapes(variant: variant)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, CYSpacing.sm)
+            .redacted(reason: .placeholder)
+            .allowsHitTesting(false)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(label))
+            .accessibilityAddTraits(.updatesFrequently)
+    }
+}
+
+/// The placeholder geometry per variant. Text lines carry the real text styles so heights follow Dynamic Type.
+struct CYSkeletonShapes: View {
+    let variant: CYSkeletonVariant
+    @ScaledMetric(relativeTo: .body) private var avatar: CGFloat = 40
+
+    var body: some View {
+        switch variant {
+        case .row, .formSection:
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                ForEach(0..<3, id: \.self) { _ in rowLine }
+            }
+        case .card, .feedCard, .mapCard, .ticket:
+            VStack(alignment: .leading, spacing: CYSpacing.lg) {
+                ForEach(0..<2, id: \.self) { _ in cardBlock }
+            }
+        case .merchantMetric:
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: CYSpacing.md), GridItem(.flexible(), spacing: CYSpacing.md)], spacing: CYSpacing.md) {
+                ForEach(0..<4, id: \.self) { _ in metricBlock }
+            }
+        case .routeTimeline:
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                ForEach(0..<4, id: \.self) { _ in timelineLine }
+            }
+        case .detail:
+            VStack(alignment: .leading, spacing: CYSpacing.md) {
+                cover
+                line(.title2, "Placeholder title text")
+                line(.subheadline, "Placeholder detail line text here")
+                line(.body, "Placeholder body text that fills the line")
+                line(.body, "Placeholder body text")
+            }
         }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, CYSpacing.lg)
+    }
+
+    private var rowLine: some View {
+        HStack(alignment: .center, spacing: CYSpacing.md) {
+            Circle()
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .frame(width: avatar, height: avatar)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                line(.headline, "Placeholder title")
+                line(.subheadline, "Placeholder subtitle text")
+            }
+        }
+    }
+
+    private var cardBlock: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            cover
+            line(.headline, "Placeholder card title")
+            line(.footnote, "Placeholder meta line")
+        }
+    }
+
+    private var metricBlock: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            line(.title2, "0000")
+            line(.footnote, "Placeholder")
+        }
+        .padding(CYSpacing.md)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
+    }
+
+    private var timelineLine: some View {
+        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.md) {
+            Circle()
+                .fill(Color(uiColor: .tertiarySystemFill))
+                .frame(width: CYSpacing.md, height: CYSpacing.md)
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                line(.subheadline, "Placeholder stop name")
+                line(.caption, "Placeholder time")
+            }
+        }
+    }
+
+    private var cover: some View {
+        RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous)
+            .fill(Color(uiColor: .tertiarySystemFill))
+            .aspectRatio(16.0 / 9.0, contentMode: .fit)
+            .frame(maxWidth: .infinity)
+    }
+
+    private func line(_ font: Font, _ placeholder: String) -> some View {
+        Text(verbatim: placeholder)
+            .font(font)
+            .lineLimit(1)
     }
 }
 
 #Preview("Skeleton") {
-    CYSkeleton()
-        .padding(CYSpacing.lg)
+    VStack {
+        CYSkeleton()
+        CYSkeleton(variant: .card)
+    }
+    .padding(CYSpacing.lg)
 }
