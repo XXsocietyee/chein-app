@@ -371,6 +371,16 @@ Merged `origin/ui/combined-r7`. Open rows at start: the two 00:30 coordinator it
 
 **Half done (run 11-29 ~01:10):** row 1 closed; row 2 is the B half. Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
 
+## Run 11-29 ~01:40 (A lane, sweep 7261f0bc4)
+
+Merged `origin/ui/combined-r7`. Open rows at start: none. Coordinator 00:30 items: row 1 (Home hero) closed in the 01:10 run, row 2 (Messages signed out: picker + search hidden) closed **(B lane)** `f944d2ad6`; the 00:55 correction is en-layout's. Sweep 7261f0bc4 `mp-states/sheet-en.jpg` checked: pre-dates both fixes; the 票夹 signed-out "+" is 去探索 (works for guests), left as is. No `lane-layout` rows for states in `cursor-k50-*` / `cursor-k60-a*`.
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 俱乐部 · 成员 / 贡献榜 roster signed out (`ClubPublicRosterView`, pushed from 俱乐部详情 查看成员 / 贡献榜) — code read, no sweep fixture (level B) | `pages/club/detail/index.wxml:22-23` signed out = cy-empty no-permission 登录后查看俱乐部 · cta 登录 | the page is pushed while signed in; after a sign-out / account change it showed `ContentUnavailableView` 请登录后继续 with no button: a dead end on a pushed page | same title with a `.borderedProminent` 登录 (`mp.common.signIn`, id `club.publicRoster.signIn`) via `RootSignIn.signedOutAction(fallback:)` (sign-in sheet over the page, else 我的; nil → no button). The 未授权 `lock` gate is unchanged |
+
+Gates PASS (scaffold, a11y 0 new, ratchet 46 = baseline / new 0, design consistency PASS).
+
 ## Contract cleanup (brief 20:40 UTC, rows owned by mp-states)
 
 | Path | Caller | Done |
@@ -380,6 +390,8 @@ Merged `origin/ui/combined-r7`. Open rows at start: the two 00:30 coordinator it
 | `/api/im/ingame/resolve`, `/api/im/ingame/summary` | `App/ReviewedPlayerWriteLeases.swift` route lease, `App/SessionInGameChannels.swift` reader | **Dropped** (no MP feature): lease removed, `inGameChannelReader` is always unconfigured (`service: nil`), so game screens hide the channel entry. The feature enum and `Core/InGameChannels.swift` service type stay (unreferenced at runtime). |
 
 ## For other lanes
+
+- **mp-club:** MP `pages/club/detail/index.wxml:253` (round 12 k2, owner 11-05): guests also see 成员 and 贡献榜 (public projection). Native only links the roster when a signed-in `publicRoster` authorization exists (`App/ClubDetailView.swift:296,339`), so guests never reach it. Check whether the public projection read works signed out and open the links for guests.
 
 - **coordinator (sweep script, 17:30 P2):** `e4-tickets-error` / `e4-tickets-guest` zh tiles were captured during the iOS launch-screen crossfade (page title visible under the logo). Wait for the first content frame per fixture before the screenshot.
 - **mp-states-b (half split, run 11-28 ~18:10):** of the three 17:30 mp-states rows, the A lane took the first two; the third (P2 search 灯笼: brand logo over the suggested chips in `d2-search-empty`) is the B half.
