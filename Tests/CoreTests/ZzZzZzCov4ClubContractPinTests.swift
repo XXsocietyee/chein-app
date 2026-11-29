@@ -269,7 +269,7 @@ final class ZzZzZzCov4ClubContractPinTests: XCTestCase {
         XCTAssertFalse(ReleaseMoneyWriteSwitch.withdrawalEnabled)
         XCTAssertFalse(ReleaseMoneyWriteSwitch.refundEnabled)
         XCTAssertFalse(PlayerContentMPContract.moneyEnabled)
-        XCTAssertFalse(PlayerContentMPContract.pricingGrantEnabled)
+        XCTAssertTrue(PlayerContentMPContract.pricingGrantEnabled) // aac860d1c R7-PC-B4-1: pricing confirm is not money
         XCTAssertFalse(PlatformPass.moneyEnabled)
         XCTAssertFalse(PlatformPass.writesReachable)
         XCTAssertTrue(PayoutReceiverRoute.receiverBind.isPayout)
@@ -283,12 +283,11 @@ final class ZzZzZzCov4ClubContractPinTests: XCTestCase {
             requestID: "r1", quoteSign: "s", sourceClubID: 3, sourceChannelCode: "EAST")) { error in
             XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .moneyDisabled)
         }
-        XCTAssertThrowsError(try PlayerContentMPContract.pricingConfirm(
+        // aac860d1c: pricing confirm builds its request (no money moves); the money writes above still refuse.
+        XCTAssertNoThrow(try PlayerContentMPContract.pricingConfirm(
             baseURL: base, topicID: 6, scope: "mine", guidedPrice: 10,
             ticketPrices: [PlayerContentMPContract.TicketPrice(ticketID: 2, price: 3)],
-            leadCost: nil, teamSize: 4, selfPrice: nil)) { error in
-            XCTAssertEqual(error as? PlayerContentMPContract.Refusal, .pricingGrantDisabled)
-        }
+            leadCost: nil, teamSize: 4, selfPrice: nil))
         XCTAssertThrowsError(try Adapt5HighRiskWriteSupplement.refuseRegistrationPay(id: "1")) { error in
             XCTAssertEqual(error as? Adapt5PayRefusal, .blocked)
         }
