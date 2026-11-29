@@ -713,6 +713,14 @@ Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consi
 Merged `origin/ui/combined-r7` (452279df3). Re-read `mp-club/sheet-en.jpg` and `sheet-zh-Hans.jpg`: badges, channel chat, channels, declined detail (重新申请 bottom bar; the locked 通过审核后可看成员名单 row stays, MP wxml:280-283 for every non-member of a 需审核 club, pass 19), Find clubs, enrollment roster, members, stamp album, member-side posts: no new visible issue. Level-B motion on Find clubs / owned / club tab already in place (`cyHeroSource` → `cyHeroDestination` zoom, `numericText` member count). No code change this pass.
 Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 
+## Pass 74: no new sweep (latest still 8b103a0d8, handled in passes 70/71); no new coordinator finding for mp-club; no Not done rows; OWNER GOAL P0/P1 scan of club files (raw codes, English-only copy)
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Fix |
+|---|---|---|---|
+| `pages/club/governance` ban rows (wxml:53 `封禁原因：{{activeBan.banReason}}`; level C) → channel roster 封禁名单（管理员） | `App/ClubChannelMessagingView.swift` ban row; new `Core/ChannelDiscordMessaging.swift` `ChannelBanReasonCopy` | Unchanged (nickname · 平台/俱乐部封禁 tag → reason → 解除封禁) | **gap → fixed (P0 copy).** The row drew `"\(reasonCode): \(reasonText)"`; server rows have no `reasonCode` (read defaults to `VIOLATION`) and the channel ban wrote `HARASSMENT: Banned by club administrator…` into `reason`, so zh admins saw "VIOLATION: HARASSMENT: Banned by club administrator for violating channel safety rules". Now the row reads 封禁原因：<sentence> / "Reason: <sentence>" like the MP: a leading machine code is stripped, the legacy English default shows in the reader's language, an empty reason falls back to a localized label for the code. New channel bans send the default sentence in the admin's language. Test `testBanReasonLineDropsCodeAndFollowsLocale` |
+| `pages/club/detail` 帖文 video card (level B) | `App/ClubComponents.swift:358` `E3VideoCard` | Unchanged | **Fixed (a11y copy).** VoiceOver label was `Text(verbatim: "Play")` in both languages; now `messaging.video.play` (播放视频 / Play video), an existing key |
+Gates: generate OK, scaffold PASS, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+
 ## For other lanes
 - mp-mine: sweep 620ee83b0 `d4-badges` (我的徽章, `ObjectBadgeWallView` / `App/PlayRewardBadgeViews.swift:81`) still shows a toolbar ↻ refresh; the club pages use pull-to-refresh only (OWNER RULE 2, one pattern).
 - mp-home / coordinator: `5e2a0a57f` (17:23) made design fixtures run without `AppSession`; the three fixtures that quit in the 18:15 sweep (d4-badges, d4-stamps/e2-stamp-album, e4-tickets) all touch that path, but no earlier clean sweep covered them, so this is a lead, not a cause. Please attach the simulator crash log to the next sweep so the owning lane can fix the exact line.

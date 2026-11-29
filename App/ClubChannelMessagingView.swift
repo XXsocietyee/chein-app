@@ -1213,7 +1213,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                     _ = await coordinator.banMember(
                                                         target: member,
                                                         reasonCode: "HARASSMENT",
-                                                        reasonText: "Banned by club administrator for violating channel safety rules",
+                                                        reasonText: ChannelBanReasonCopy.defaultSentence(locale: locale),
                                                         activeChannelID: activeChannelID,
                                                         locale: locale
                                                     )
@@ -1237,7 +1237,7 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 .font(.caption)
                                                 .foregroundStyle(CYColor.dangerText)
                                         }
-                                        Text(verbatim: "\(ban.reasonCode): \(ban.reasonText)")
+                                        Text(verbatim: ChannelBanReasonCopy.line(code: ban.reasonCode, text: ban.reasonText, locale: locale))
                                             .font(.caption)
                                             .foregroundStyle(.secondary)
                                     }
