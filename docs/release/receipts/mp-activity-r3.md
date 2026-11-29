@@ -756,6 +756,13 @@ Fetched; checked out `origin/mp/r3-activity` (2e97a5dad) and merged `origin/ui/c
 |---|---|---|---|
 | 套票 申诉 (`subpackagePass` voucher appeal: 商家忘记核销) | `App/BundleAppealView.swift`, `Resources/BundleCommerce.xcstrings` | reason picker → note → evidence count → review footer → status → submit / recovery ✓ (unchanged) | The 14 inline `W8Text.t(zh, en)` pairs are 19 `bundle.appeal.*` catalog keys (en + zh-Hans, same words; the evidence count is a `%1$lld/%2$lld` format). P0 raw code: the 未被受理 state no longer prints the bare server code under the note. The 暂未开放 state used a `wifi.slash` (offline) glyph; now `clock`, since it is not a connection problem. Redundant `accessibilityLabel`s that repeated the button text were dropped. Level C; unbuilt here |
 
+## Eighty-eighth session (11-29 hourly, P1 pay-step jargon)
+Fetched; checked out `origin/mp/r3-activity` (49c250fa7) and merged `origin/ui/combined-r7` (already up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief after 01:30 (12:40 note is for k60 Core tests). `k60-states-r3.md` (cac67613c, batch 11 #333–#362) has no new `→ activity` row (#327 / #345–#350 are `—`). Not done rows are blocked or documented keeps. Area re-scan (OWNER GOAL 03:45 P1, copy a player reads on the payment step, a level-A surface): the 订单支付 section spoke engineering ("Payment switch is closed", "Already attempted; auto-retry blocked", "Invalid registration ID", "Refresh quote before paying", footer "Payment runs once with no automatic retry. Rebuild the order manually if it expires.").
+
+| MP page → item | Native file | MP sections | Change |
+|---|---|---|---|
+| `pages/activity/baoming/baoming` 支付 step (pay section, blocked / unknown / readiness copy) | `App/RegistrationPaySection.swift`, `App/RegistrationStripePaySection.swift`, `App/DesignFixtures/RegistrationAppPayFixtures.swift`, `Resources/Localizable.xcstrings`, `docs/port/strings/mp-activity-r3-baoming.json` | amount due → Pay with → status → method rows → pay button ✓ (unchanged order) | 17 inline `c.t(zh, en)` pairs are `registration.pay.r3.*` catalog keys (en + zh-Hans), worded from the MP `baoming.js`: unknown result 请勿重复支付，稍后到订单中查看结果 (`:1993`), already attempted 这笔付款还在确认中，请勿重复支付 (`:2004`), consent 请同意向主办方提供报名信息 (`:1690`), readiness 支付服务暂不可用，请稍后重试 (`:2039`), in-flight 正在发起支付… (`:1518`). Closed / quote / registration-id / signed-out reasons are plain player sentences ("Online payment isn't available right now.", "The price has changed. Refresh it and try again." …). The non-MP footer is now the ticket-to-wallet + don't-pay-twice note; the a11y hint is "Pay only once.". Stripe `closed` / `unknown` share the same keys. Level A (payment); unbuilt here, recheck `t5-baoming*` in a sweep |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -776,6 +783,7 @@ Fetched; checked out `origin/mp/r3-activity` (2e97a5dad) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Eighty-eighth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0** · registration pay contract suites OK (15)
 - Eighty-seventh session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · missing string keys 0 · `check_en_strings` blocking 0 · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-sixth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - Eighty-fifth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
