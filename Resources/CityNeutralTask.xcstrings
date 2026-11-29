@@ -602,7 +602,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "尚未读取任务。"
+            "value": "正在加载题目…"
           }
         },
         "en": {
