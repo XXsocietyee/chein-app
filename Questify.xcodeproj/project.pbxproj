@@ -7585,6 +7585,16 @@
 			"isa" = "PBXBuildFile";
 			"fileRef" = "0DFEB973317556F28D8D97C1";
 		};
+		"AFA8AF5AB531B9E8F39B3377" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/MPGap/AccountPublish/TemplateAuthoringOutcomeFeedbackSection.swift";
+			"sourceTree" = "<group>";
+		};
+		"E9AD60A209723AA0979D8659" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AFA8AF5AB531B9E8F39B3377";
+		};
 		"4A3E6D29BFA6867258015052" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -45511,6 +45521,7 @@
 				"F1577DC01852348C9CCE8FD0",
 				"4C63C348796472DC57156939",
 				"0DFEB973317556F28D8D97C1",
+				"AFA8AF5AB531B9E8F39B3377",
 				"4A3E6D29BFA6867258015052",
 				"ABCB83189A36BA0DF3697663",
 				"693C7125CA15A29EEAC33408",
@@ -51286,6 +51297,7 @@
 				"5B79BF35C8E67671F9707AE1",
 				"80930751E9C27912164B062D",
 				"8677B3D15B14BEA7CC0EB52E",
+				"E9AD60A209723AA0979D8659",
 				"1FD53310E9EB2298C17AC7CF",
 				"C39C243EF526F69D1909A8D3",
 				"6BBB9A6EAFE4D79CC310E31B",

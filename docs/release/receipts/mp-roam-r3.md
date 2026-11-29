@@ -813,6 +813,16 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
+## Round 3 continue (72) — merge `ui/combined-r7`; P50 paused header on the live 走起 sheet
+
+- Merged `origin/ui/combined-r7` (d70797fe2). Brief unchanged since 01:30 (no mp-roam finding); latest sweep is still b787844f1 (reviewed in continue 71). All roam MP pages and components have rows (A half done, B half by `mp/r3-roam-b`). Re-checked the continue-71 lobby code against the real types (`makeTeamCoordinator`, `hasCurrentTeamsRead`, `OwnedTeam.id: Int`, `TeamStatus.ended/.disbanded`, `TeamLookup.id(Int)`) and keys (`nearby.enter` 进入队伍 / Open team, `nearby.status.joined` 已加入 / Joined): consistent.
+
+| MP page → native | Difference | Fix | Level |
+|---|---|---|---|
+| `pages/roam/index` 走起 live session pbar/pcard (P50, design-principles 11-29) → `App/RoamLiveSessionView.swift` `hud` | Sheet already matches P50 (system sheet background with grabber, hero distance → 用时 / 地盘 row, large 暂停, then 继续 + 结束 as two buttons). Gap: paused, the header read 已暂停 in footnote grey and the status tag repeated 已暂停 beside it, so the pause did not change the panel title. | Paused → header 已暂停 / Paused in `.headline` primary with the header trait; the trailing status tag (行走中 / 原地停留中, bounce on new ground) now shows only while walking, so no phase is said twice. Identifiers, controller calls and copy unchanged; no new strings. | A · live session / no fixture shot |
+
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -833,5 +843,6 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - For a11y-dt: `a11y-roam-ax5` is a hand-built mock of the legacy browser (large title, filled ⋯ circle); now that `d2-roam` mounts the real map home (continue 46), mount `RoamMapHomeFixture()` with `.environment(\.dynamicTypeSize, .accessibility5)` instead.
 - Entry peek `.login`: 401 part done in continue (16); the no-deployment `.login` fixture state stays (not reachable by players).
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
+- Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.

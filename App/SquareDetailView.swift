@@ -280,12 +280,12 @@ import SwiftUI
         } message: { _ in
             Text("square.xcx.delete.commentIrreversible")
         }
-        .confirmationDialog(Text("square.xcx.delete.postConfirm"), isPresented: $legacyDeleteConfirm, titleVisibility: .visible) {
+        .confirmationDialog(Text(legacyPostDeleteTitle), isPresented: $legacyDeleteConfirm, titleVisibility: .visible) {
             Button("square.xcx.delete.postConfirm", role: .destructive) {
                 if let postID = post?.id { Task { await deleteLegacyPost(postID) } }
             }
         } message: {
-            Text("square.xcx.delete.postIrreversible")
+            Text(legacyPostDeleteMessage)
         }
         .task(id: key) { await reload() }
         .refreshable { await reload() }
@@ -435,12 +435,38 @@ import SwiftUI
         default: break
         }
     }
+    /// MP `club.post.delete` (danger-actions.js:66-77): the title names the post by its excerpt; the
+    /// body lists both consequences, the same as `SquareDeletionConfirmView` on the v2 path.
+    private var legacyPostDeleteTitle: String {
+        if let excerpt = SquareDeletionConfirmView.excerpt(post?.contents) {
+            return appLocalized("square.xcx.delete.postTitle \(excerpt)", locale: locale)
+        }
+        return appLocalized("square.xcx.delete.postTitleImageOnly", locale: locale)
+    }
+    private var legacyPostDeleteMessage: String {
+        appLocalized("square.xcx.delete.postCascade", locale: locale) + "\n" + appLocalized("square.xcx.delete.postIrreversible", locale: locale)
+    }
+    /// MP cy-post-actions (Figma 347:737): two grouped cards, reversible (编辑) then disposal (删除 / 举报).
+    /// Native `Menu` sections draw the same split; 屏蔽 (App Store UGC safety) closes the disposal group.
     private func postMenu(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
         Menu {
-            if post.memberID == actions.identity.accountID {
-                if workspace != nil || contentGeneration != .communityV1 {
+            if post.memberID == actions.identity.accountID, workspace != nil || contentGeneration != .communityV1 {
+                Section {
                     Button("square.edit", systemImage: "pencil") { if workspace != nil { showsWorkspaceEdit = true } else { editor = .init(purpose: .editPost, target: .post(post.id), text: post.contents ?? "") } }
                 }
+            }
+            Section {
+                postDisposalItems(post, actions: actions)
+            }
+        } label: {
+            Label("social.actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        }
+        .accessibilityLabel(Text("social.actions"))
+        .accessibilityIdentifier("social.post.actions")
+    }
+    @ViewBuilder
+    private func postDisposalItems(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {
+            if post.memberID == actions.identity.accountID {
                 if let target = SquareDeletionTarget(post: post), deletion?.isAllowed(target) == true {
                     Button("square.xcx.delete.post", systemImage: "trash", role: .destructive) { deletion?.prepare(target) }
                         .accessibilityIdentifier("square.delete.postEntry")
@@ -467,11 +493,6 @@ import SwiftUI
                     .accessibilityLabel(Text("square.block"))
                     .accessibilityIdentifier("square.block.postEntry")
             }
-        } label: {
-            Label("social.actions", systemImage: "ellipsis.circle").labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
-        }
-        .accessibilityLabel(Text("social.actions"))
-        .accessibilityIdentifier("social.post.actions")
     }
     @ViewBuilder private func commentRow(_ comment: SquareComment) -> some View {
         if comment.lifecycle == "DELETED" {

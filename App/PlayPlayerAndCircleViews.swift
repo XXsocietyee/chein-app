@@ -387,10 +387,9 @@ import SwiftUI
     private func reviewText(_ value: String?) -> Text {
         guard let value, value.count >= 10 else { return Text("playx.circle.review.pending") }
         let day = String(value.prefix(10))
-        let parser = DateFormatter()
-        parser.calendar = Calendar(identifier: .gregorian)
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withFullDate]
+        parser.timeZone = TimeZone.current
         guard let date = parser.date(from: day) else { return Text("playx.circle.review.pending") }
         let age = max(0, Int(Date().timeIntervalSince(date) / 86_400))
         let remaining = max(0, 30 - age)

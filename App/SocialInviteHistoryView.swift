@@ -72,11 +72,9 @@ import SwiftUI
                 }
                 if !model.loading && model.pagination.members.isEmpty && model.error == nil { ProfileInviteHistoryEmptyView() }
                 if model.loading { ProgressView { Text("social.loading") }.frame(maxWidth: .infinity) }
-                if let error = model.error, !model.pagination.members.isEmpty {
-                    // MP myinvite: the failure copy stays where 加载更多 sits; the button below is that same entry.
-                    ProfileInviteHistoryIssueView(error: error)
-                }
                 if model.pagination.continuationInvalid { Label("social.invites.continuationInvalid", systemImage: "exclamationmark.triangle").foregroundStyle(CYColor.dangerText) }
+                // K50 myinvite (MP scene-member-invite-history wxml:57-59): a next-page failure is one row where 加载更多
+                // sat, 没加载出来 · 重试, which reads the same page again (no second error card above it).
                 if !model.loading && model.pagination.hasMore && (model.error == nil || !model.pagination.members.isEmpty) {
                     samePageEntry(permit: permit, failed: model.error != nil)
                 }
@@ -110,7 +108,7 @@ import SwiftUI
     }
     /// Next-page failure keeps the 加载更多 entry and reads that same page again.
     private func samePageEntry(permit: SocialInviteHistoryModel.LoadPermit?, failed: Bool) -> some View {
-        let title: LocalizedStringKey = failed ? "action.retry" : "wallet.loadMore"
+        let title: LocalizedStringKey = failed ? "social.invites.moreFailed" : "wallet.loadMore"
         return Button { model.start(reader, permit: permit, reset: false) } label: { Text(title) }
             .accessibilityIdentifier("social.invites.more")
     }

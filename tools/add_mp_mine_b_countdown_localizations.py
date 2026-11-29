@@ -29,6 +29,11 @@ CATALOG_ONLY = {
                                    '上一步还在确认中，稍后回来看结果'),
 }
 
+# K50 myinvite: the next-page failure row (MP scene-member-invite-history wxml:59 `没加载出来 · 重试`). New key, catalog only.
+CATALOG_NEW = {
+    'social.invites.moreFailed': ("Didn't load · Retry", '没加载出来 · 重试'),
+}
+
 
 def unit(value):
     return {'stringUnit': {'state': 'translated', 'value': value}}
@@ -62,6 +67,8 @@ def main():
         entry = catalog['strings'][key]
         entry['localizations']['en'] = unit(en)
         entry['localizations']['zh-Hans'] = unit(zh)
+    for key, (en, zh) in CATALOG_NEW.items():
+        catalog['strings'][key] = {'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
     path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
     print(f'{len(new)} mp-mine B countdown strings written')
 

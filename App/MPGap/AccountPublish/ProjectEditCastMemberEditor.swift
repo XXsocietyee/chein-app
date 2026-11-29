@@ -361,7 +361,8 @@ struct ProjectEditCastMemberEditor: View {
 
     @ViewBuilder private var colorSection: some View {
         Section {
-            HStack(spacing: CYSpacing.md) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: CYSpacing.minTouchTarget), spacing: CYSpacing.xs)],
+                      alignment: .leading, spacing: CYSpacing.xs) {
                 ForEach(Array(ProjectEditCastConfig.colors.enumerated()), id: \.offset) { index, hex in
                     Button {
                         member.colorHex = hex
@@ -442,7 +443,9 @@ struct ProjectEditCastMemberEditor: View {
     private func endingRow(_ band: LocalizedStringKey, placeholder: LocalizedStringKey, text: Binding<String>) -> some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(band).font(.subheadline).foregroundStyle(.secondary)
+                .accessibilityHidden(true)
             TextField(placeholder, text: text, axis: .vertical)
+                .accessibilityLabel(Text(band))
                 .onChange(of: text.wrappedValue) { _, value in
                     if value.count > ProjectEditCastConfig.endingLineMax { text.wrappedValue = String(value.prefix(ProjectEditCastConfig.endingLineMax)) }
                 }

@@ -139,15 +139,12 @@ struct PlayThemeMusicKey: Equatable {
                 if NativeR2Flags.cityOrientation { cityOrientationNative } else { orientationContent.cyThemeLook(themeFacts?.look) }
             } else if model.snapshot == nil {
                 if model.phase == .loading {
-                    // design-r2-play P10: the first frame says what is happening, not a bare skeleton. The words sit
-                    // beside the skeleton leaf, which keeps its own identifier.
-                    VStack(alignment: .leading, spacing: 0) {
-                        Label("designR2Play.run.loading", systemImage: "hourglass")
-                            .font(.headline).foregroundStyle(.secondary)
-                            .padding([.horizontal, .top], CYSpacing.lg)
-                        CYSkeleton().padding(CYSpacing.lg).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    // design-r2-play P10: the first frame says what is happening. One loading indicator (P42): the
+                    // page's own words sit in the skeleton's spinner label, never a second line above it.
+                    CYSkeleton(label: "designR2Play.run.loading")
+                        .padding(CYSpacing.lg)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         .accessibilityIdentifier("playMode.loading")
-                    }
                 } else {
                     VStack(spacing: CYSpacing.md) {
                         if model.available, let pass = PlayEmptyKind.failure(model.issue) {
@@ -557,9 +554,8 @@ struct PlayThemeMusicKey: Equatable {
                 }
                 if !model.available { Text("playx.disabled").accessibilityIdentifier("playx.disabled") }
                 if model.phase == .loading {
-                    // design-r2-play P10: words before content; the skeleton leaf keeps its identifier.
-                    Text("designR2Play.run.loading").foregroundStyle(.secondary)
-                    CYSkeleton().accessibilityIdentifier("playx.loading")
+                    // design-r2-play P10 + P42: one indicator carrying the page's words; the leaf keeps its identifier.
+                    CYSkeleton(label: "designR2Play.run.loading").accessibilityIdentifier("playx.loading")
                 }
                 if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
                 if native, model.snapshot == nil, model.available, model.issue != nil, model.phase != .loading {

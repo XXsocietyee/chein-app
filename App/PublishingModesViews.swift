@@ -241,6 +241,13 @@ extension QuickPublishingView {
     @State private var message = ""
     private var acknowledged: Bool { submission.outcome == .acknowledged }
     private var uncertain: Bool { submission.outcome == .unknown || submission.lockUnavailable }
+    /// MP cy-inline-error 活动尚未发布 (activity/index.wxml:270): the submit stopped, so the failure gets a warning haptic.
+    private var submitFailed: Bool {
+        switch submission.outcome {
+        case .some(.notSent), .some(.rejected): return true
+        default: return false
+        }
+    }
     private var coverEditable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && review == nil && !localReview && picker == nil && timeRange.presentation == nil && (service == nil || service?.currentSession == account) }
     private var editable: Bool { !busy && !acknowledged && !uncertain && !identityRegistration.open && !templateSelection.open && !cover.isOpen }
     private var requiresIdentity: Bool {
@@ -274,6 +281,8 @@ extension QuickPublishingView {
         }
         // Design pass me (P7): the publish completion is a moment: a success haptic with the result sheet.
         .sensoryFeedback(.success, trigger: showResultSheet, condition: CYHapticTransition.isOn)
+        // Next-round item 2 (motion and feedback): a stopped submit warns once, like the MP inline error appearing.
+        .cyHaptic(.warning, trigger: submitFailed, where: CYHapticTransition.turnedOn)
         .sheet(isPresented: $showResultSheet) {
             PlayCloseResultSheet(
                 title: MerchantCloseCopy.text("活动已提交发布", "Activity Submitted", locale),
