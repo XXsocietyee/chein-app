@@ -806,9 +806,6 @@
     "App/RoamExplorationExportView.swift": {
       "page spinner": 1
     },
-    "App/RoamLocationSettingsDestination.swift": {
-      "page spinner": 1
-    },
     "App/RoamPassportPrivateToolsViews.swift": {
       "manual paging": 2,
       "page spinner": 1
