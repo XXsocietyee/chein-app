@@ -1167,14 +1167,17 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (eba6d6ff8) + merged `ui/combined-r7` (15b76d486; mp-states receipt conflict taken from combined; a11y-dt / mp-nav one-line edits in `RoamNearbyParityExtras` and `RoamMapHomePlaceNote` kept). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 19 (d17064009): roam rows #591, #620, #630, #631 all ✓, no `→ roam` hand-off. B lane head a3a694c23 (B half done).
 - Re-scan (OWNER GOAL P0/P1): no empty-action buttons, no `Color(red:)` / `.font(.system(size:))` / `.tracking`, no TODO/FIXME in roam views; the `testtube` example notes show only for offline samples. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
-<<<<<<< HEAD
-=======
 ## Round 3 continue (113) — merge `ui/combined-r7`; no new roam input; A half done
 
 - Base `origin/mp/r3-roam` (4ce8d53ab) + merged `ui/combined-r7` (80f25aa02; mp-states receipt conflict taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 19 (d17064009, no `→ roam` row). B lane head a3a694c23 (B half done).
 - Coverage re-check: every `.wxml` under `pages/roam` and `subpackageRoam` has a row in this receipt. Gates: a11y lint PASS, ratchet 46/46 new 0, design consistency PASS. Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (114) — merge `ui/combined-r7`; zh follows en-layout's plain roam copy
+
+- Base `origin/mp/r3-roam` (10f6a2981) + merged `ui/combined-r7` (a0ed12c5c; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 20 (8d6e1a18e) still lists #551 → roam as open; it was fixed in continue 108 (`NearbyRecruitingSection` one-line empty) and is now in combined (603ff253e). B lane head 6ec11f161 (B half done).
+- | en-layout run 93 rewrote three roam en strings in plain words; zh kept the engineering wording | `roam.tools.recap.detail.shanghai` 时间按上海时区显示。本条记录来自服务端。→ 时间按北京时间显示。 · `roam.serverHistory.changed` 账号或读取权限已变化，请返回重新打开。→ 账号已变化，请返回后重新打开此页。 · `roam.receivedMetadata.retired` 这次读取已结束。重新读取会建立新的只读页面。→ 此页已过期，重新打开可查看最新内容。 Catalog only; keys unchanged; no test pins the old words. **done** |
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
