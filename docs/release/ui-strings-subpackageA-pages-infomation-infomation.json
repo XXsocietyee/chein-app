@@ -116,7 +116,7 @@
     {
       "key": "social.loading",
       "en": "Loading…",
-      "zh-Hans": "正在加载…"
+      "zh-Hans": "加载中…"
     },
     {
       "key": "social.failed",
@@ -183,7 +183,7 @@
     {
       "key": "discovery.loading",
       "en": "Loading…",
-      "zh-Hans": "正在加载…"
+      "zh-Hans": "加载中…"
     }
   ],
   "accessibilityIdentifiers": [
