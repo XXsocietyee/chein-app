@@ -38,7 +38,13 @@ import SwiftUI
                     }
                     .accessibilityElement(children: .combine)
                 }
-                if flow.busy {
+                if flow.busy && flow.detail == nil {
+                    // mp-mine r3 (P42): the first detail read (status, note, score not on screen yet) is the row skeleton;
+                    // a pull-to-refresh over a loaded detail keeps the inline spinner (P10).
+                    CYSkeleton(variant: .row, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))
+                        .accessibilityIdentifier("score.detail.loading")
+                        .listRowBackground(Color.clear)
+                } else if flow.busy {
                     ProgressView { Text("score.detail.loading", tableName: "MemberScoreAppealList") }
                         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
                 }

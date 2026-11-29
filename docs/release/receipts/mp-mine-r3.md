@@ -1309,3 +1309,14 @@ Rebased on `origin/mp/r3-mine` (tip `ea4c0ae9b`, continue 97) and merged `origin
 Compile check: `CYLoadMoreRow(_:isLoading:action:)` matches `App/DesignSystem/CYLoadMoreRow.swift:12` (same call as `NativeChannelMentionEntry.swift:31`); the new `@State private var loadingMore` and the `loadMore()` method sit beside `pages` / `reload()` in the `@MainActor` sheet struct; `Task { await reload(); loadingMore = false }` is the existing `Task { await reload() }` shape. No `//` before a closing brace. No test reads `settings.postGov.more`.
 
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS (manual paging 18 → 17). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`), the 收藏 load-more rows (UI tests tap the button). **Half done.**
+
+## Continue 99 (11-29, hourly run): score appeal detail first-read skeleton
+
+Rebased on `origin/mp/r3-mine` (tip `157c9bdfa`, continue 98); merged `origin/ui/combined-r7` (`9e51ea661`, clean) and `origin/mp/r3-mine-b` (`ae664f38e`, run 29: **收藏 topics / posts load-more → `CYLoadMoreRow`, UI tests scroll instead of tapping — done (B lane)**, closes the continue 98 Not done row). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 16 (`a6bb80a04`) hands no `→ mine` row and lists every earlier mine row closed (#420, #460, #477 re-checked).
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| MP `subpackageMember` score appeal → 申诉详情 (Me → 积分申诉 → detail, pushed) | `App/MemberScoreAppealDetailView.swift:41` | C | **Fixed.** The first detail read (status chip, resolution note, score not on screen yet) showed a bare `ProgressView` row under the summary (P42). Now `flow.busy && flow.detail == nil` → `CYSkeleton(variant: .row, labelText: Text("score.detail.loading", tableName: "MemberScoreAppealList"))`, id `score.detail.loading`, clear row background; a pull-to-refresh over a loaded detail keeps the inline spinner (P10). Same words, same table. |
+
+Compile check: `CYSkeleton(variant:labelText:)` matches `App/DesignSystem/CYSkeleton.swift:33`; `flow.detail` is `MemberScoreAppealDetail?` and `flow.busy` is `Bool` (`Core/MemberScoreAppealReadCoordinator.swift:36,42`); plain `if / else if` inside the existing `if let flow` block. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Every k60 `→ mine` row closed; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
