@@ -1154,32 +1154,21 @@ private struct ChatEarlierFailure: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            Label("messaging.earlierFailed", systemImage: "wifi.exclamationmark")
-                .font(.headline)
-                .foregroundStyle(.primary)
-            detail
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+        CYSectionFailure(detail: detail) {
+            Text("messaging.earlierFailed")
+        } actions: {
             Button(action: retry) {
                 Text("messaging.retry")
             }
-            .buttonStyle(.bordered)
             .accessibilityIdentifier("messaging.history.earlier")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(CYSpacing.md)
-        .background(.background.secondary, in: .rect(cornerRadius: CYRadius.inner))
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("messaging.history.earlierError")
     }
 
-    @ViewBuilder private var detail: some View {
+    private var detail: Text {
         if let message = issue.message {
-            Text(verbatim: message)
-        } else {
-            Text(LocalizedStringKey(issue.detailKey))
+            return Text(verbatim: message)
         }
+        return Text(LocalizedStringKey(issue.detailKey))
     }
 }

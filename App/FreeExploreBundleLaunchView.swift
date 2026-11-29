@@ -65,12 +65,16 @@ import SwiftUI
                     .accessibilityIdentifier("freeBundle.empty")
             case .error(.load):
                 Section {
-                    Label { errorText } icon: { Image(systemName: "exclamationmark.triangle") }.accessibilityIdentifier("freeBundle.error")
                     // R7-MEM-7-2 (MP R11 F-7): with the bundle ledger switched off a refresh cannot change anything, so 刷新 is hidden.
-                    if !ledgerOff {
-                        Button { Task { await model.load() } } label: { text("retry") }
-                            .disabled(model.busy).accessibilityIdentifier("freeBundle.reload")
+                    CYSectionFailure {
+                        errorText
+                    } actions: {
+                        if !ledgerOff {
+                            Button { Task { await model.load() } } label: { text("retry") }
+                                .disabled(model.busy).accessibilityIdentifier("freeBundle.reload")
+                        }
                     }
+                    .accessibilityIdentifier("freeBundle.error")
                 }
             case .unknown:
                 if model.state == .outcomeUnknown {

@@ -249,11 +249,11 @@ import SwiftUI
                 .frame(maxWidth: .infinity)
                 .accessibilityIdentifier("member.card.loading")
         case .failed(let signedOut) where failureOffline && !signedOut:
-            VStack(alignment: .leading, spacing: 8) {
-                Label { Text("cy.state.offline.title") } icon: { Image(systemName: "wifi.slash") }
-                    .foregroundStyle(.secondary)
+            // ds-consistency r3 run 69: the kit offline section look (secondary wifi.slash footnote, borderless retry).
+            CYSectionFailure(offline: true) {
+                Text("cy.state.offline.title")
+            } actions: {
                 Button { Task { await load() } } label: { Text("cy.state.offline.retry") }
-                    .buttonStyle(.bordered)
             }
             .accessibilityIdentifier("member.card.offline")
         case .failed(let signedOut):
@@ -635,7 +635,8 @@ enum MemberBalanceDisplay {
     static func text(_ raw: String, locale: Locale) -> String {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: ",", with: "")
         guard let value = Decimal(string: trimmed, locale: Locale(identifier: "en_US_POSIX")) else { return raw }
-        return value.formatted(.currency(code: "CNY").locale(locale).precision(.fractionLength(2)))
+        // Shared money policy (owner decision 9, US r2): narrow `¥` in every locale, so en never reads `CN¥` beside the ledger's `¥`.
+        return LocaleDisplay.money(value, locale: locale)
     }
 }
 

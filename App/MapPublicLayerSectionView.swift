@@ -254,16 +254,13 @@ import SwiftUI
             ProgressView("mapPublicLayers.loading")
                 .accessibilityIdentifier("mapPublicLayers.loading")
         } else if coordinator.canRetry {
-            HStack(spacing: 12) {
-                Label("mapPublicLayers.failedRetainedCursor", systemImage: "exclamationmark.triangle")
-                    .cyText(.meta)
-                    .foregroundStyle(.secondary)
-                Spacer()
+            // ds-consistency r3 run 69: a failed next page is the kit section failure (rows above stay).
+            CYSectionFailure {
+                Text("mapPublicLayers.failedRetainedCursor")
+            } actions: {
                 Button("mapPublicLayers.retry") {
                     coordinator.retryFailedPage()
                 }
-                .buttonStyle(.borderedProminent)
-                .frame(minHeight: 44)
                 .accessibilityIdentifier("mapPublicLayers.retry")
             }
         } else if coordinator.canLoadNextPage {

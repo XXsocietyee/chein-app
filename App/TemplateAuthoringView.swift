@@ -687,7 +687,8 @@ struct TemplateAuthoringField: View {
         "hint1": "templateAuthor.prompt.hint1", "hint2": "templateAuthor.prompt.hint2",
         "answerReveal": "templateAuthor.prompt.answerReveal", "feedbackText": "templateAuthor.prompt.feedbackText",
         "medalName": "templateAuthor.prompt.medalName",
-        "beatText": "templateAuthor.prompt.beatText", "beatTag": "templateAuthor.prompt.beatTag"
+        "beatText": "templateAuthor.prompt.beatText", "beatTag": "templateAuthor.prompt.beatTag",
+        "audioDuration": "templateAuthor.prompt.audioDuration"
     ]
     static let units: [String: EditorUnit] = [
         "xp": .points, "seconds": .seconds, "holdSeconds": .seconds, "durationSeconds": .seconds,
@@ -715,8 +716,9 @@ struct TemplateAuthoringField: View {
     private func numberBody(_ unit: EditorUnit) -> some View {
         LabeledContent {
             HStack(spacing: 6) {
-                TextField(LocalizedStringKey(labelKey), text: $text)
+                TextField(LocalizedStringKey(promptKey ?? labelKey), text: $text)
                     .lineLimit(1...1).accessibilityIdentifier(accessibilityID ?? "templateAuthor.field." + key)
+                    .accessibilityLabel(Text(LocalizedStringKey(labelKey)))
                     .keyboardType(.numbersAndPunctuation)
                     .multilineTextAlignment(.trailing)
                     .monospacedDigit()

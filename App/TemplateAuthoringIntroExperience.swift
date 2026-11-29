@@ -147,14 +147,12 @@ import Combine
                     ProgressView { Text("creatorIntro.loading",tableName:"CreatorIntroExamples") }
                         .frame(maxWidth:.infinity,minHeight:150)
                 case .failed:
-                    VStack(alignment:.leading,spacing:8) {
-                        Label { Text("creatorIntro.failed",tableName:"CreatorIntroExamples") } icon: { Image(systemName: "exclamationmark.triangle") }
-                            .font(.footnote).foregroundStyle(CYColor.dangerText)
+                    CYSectionFailure {
+                        Text("creatorIntro.failed",tableName:"CreatorIntroExamples")
+                    } actions: {
                         Button(action:{ controller.load(permit) }) { Text("creatorIntro.retry",tableName:"CreatorIntroExamples") }
-                            .buttonStyle(.bordered)
                             .accessibilityIdentifier("creatorIntro.retry")
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 // C-I3 (MP x-fix4 A-4): no examples draws nothing, no 「暂无」 sentence.
                 case .empty,.ready: EmptyView()
                 case .unavailable: EmptyView()
