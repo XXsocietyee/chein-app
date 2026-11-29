@@ -1056,3 +1056,11 @@ Merged `origin/ui/combined-r7` (clean). Brief: no new mp-mine coordinator row af
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, design consistency PASS, contract ratchet 46 failing / baseline 46 / **new 0**.
 
 No test or contract check pins the old spinners (`grep` over `Tests`, `tools`). A half: these six done; still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 73 (11-29, half-hourly run): no new input, half done
+
+Rebased on `origin/mp/r3-mine` (tip `0ed2ae786`); `origin/ui/combined-r7` has nothing new. Brief: no mp-mine coordinator row after 02:15 (closed in continue 67), no [mp-mine] Contract cleanup row, latest sweep still build 8b103a0d8 (checked in continue 70). `k60-states-r3.md` (tip `a2c07809f`) has no `→ mine` row beyond batch 3; batch 4 is not posted yet. Batch 3 A half (#84, #88, #89, #91, #95, #96) closed in continue 72; B half (#97–#101) belongs to `mp/r3-mine-b` (not done there yet, so not marked here). Other rows that name mine screens (#87 bundle redeem → activity, #92 / #93 roam tools → roam) belong to other lanes.
+
+Compile check on continue 72 (no Swift compiler in the cloud): every new call uses `CYSkeleton(variant:label:)` with a variant that exists (`App/DesignSystem/CYSkeleton.swift:5-13`, `:25`); the new `List { … }` / `Form { … }` wrappers are whole switch-branch bodies, so the `return List` rule doesn't apply.
+
+Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done**: no code change this run (15:45 rule).
