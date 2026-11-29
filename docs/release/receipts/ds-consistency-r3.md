@@ -3351,5 +3351,24 @@ Gates: `generate_project`, `check_scaffold`, `check_a11y_lint` (0 new), `check_d
 - → mp-journey: `play.nr2.reader.viewRole` sentence case.
 - → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
 - → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
-- Next word scan: Add / Create / New (添加 / 创建 / 新建) labels.
+
+### Run 91b (2026-11-29): Add / Create / New word scan
+Scan of every non-merchant label whose en starts with Add / Create / New or whose zh starts with 添加 / 创建 / 新建 / 新增.
+House pairs: **Add ↔ 添加** (the large majority), **Create ↔ 创建**, **New draft ↔ 新建草稿**, **Created ↔ 创建时间** (row labels),
+**Create poll ↔ 发起投票** / **New chat ↔ 发起聊天** (WeChat 发起 idiom). Odd ones out (Title Case on player labels):
+| Key (used at) | Before → now |
+|---|---|
+| `projectRuntimeEndings.add` (`ProjectRuntimeEndingsSheet:56`) | en Add Ending → **Add ending** (+ `mp-r3-publish-b.json` mirror) |
+| `gap.publish.addPrologue` (pair of `fixr8.fabu.addPrologue` Add prologue) | en Add Prologue → **Add prologue** (+ `gap-g2-ops.json` mirror) |
+
+Kept: `activity.calendar.add` Add to Calendar (the iOS system phrase), `d7.channelMembers.add` Add ↔ 加好友 (compact row button),
+`club.player.createIntroTitle` 建一个俱乐部, `poll.create` 发起投票, `topicReveal.addToWallet` 放进票夹 (each reads its own screen).
+Gates: `check_a11y_lint` 0 new, `contract_ratchet --check` new 0, `check_design_consistency` PASS.
+
+### Not done (next run)
+- → creator/author lane: `nativeAttribute.event.*` Title Case event names; `zeroHP.copy.031` en Cancel vs MP 退出; `creatorIntro.retry` 重试示例.
+- → mp-journey: `play.nr2.reader.viewRole` sentence case.
+- → mp-roam: `roam.poi.action.favorite` 收藏此据点 / Add to favorites vs the house Save ↔ 收藏 pair.
+- → mp-club: `club.topic.genericOps.confirmTitle` Text concatenation (`ClubTopicGenericOpsSheet:208`); its button `confirmSubmit` 确认提交 repeats the 确认 title.
+- Next word scan: Search / Filter / Sort (搜索 / 筛选 / 排序) labels.
 - Simulator look at the next sweep; Retry prominence (run 46, coordinator); manual paging 18 (Swift); switch colour (owner).
