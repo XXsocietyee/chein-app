@@ -100,13 +100,17 @@ public enum TemplateCreatorSchema {
         case .timeWindow:
             return [t("openFrom", 5, true, "20:00", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"), t("openTo", 5, true, "23:00", pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$"), t("eyebrow", 32), t("title", 32), t("subscribeTmplId", 64)]
         case .blindTaste:
-            return [t("title", 64, true), t("steps", 120), t("hint", 60), xp(), id("answerKey"), a("options", [id("key"), t("label", 32, true)], 2, 6, identity: "key", count: 2)]
+            // MP temp/index.wxml:927-934 (标题 · 步骤说明 · 旁白 · 选项与正确答案, TemplateBlindOptionEditor).
+            return [t("title", 64, true).mp(prompt: "creator.mp.blindTaste.title.prompt"), t("steps", 120).mp(label: "creator.mp.blindTaste.steps", prompt: "creator.mp.blindTaste.steps.prompt"),
+                    t("hint", 60).mp(label: "creator.mp.blindTaste.hint", prompt: "creator.mp.blindTaste.hint.prompt"), xp(), id("answerKey"),
+                    a("options", [id("key").mp(prompt: "creator.mp.blindTaste.key.prompt"), t("label", 32, true).mp(prompt: "creator.mp.qa.option.prompt")], 2, 6, identity: "key", count: 2)]
         case .silentOrder: return [t("title", 64, true), t("rule", 200), n("limitSeconds", 0, 3600, 0)]
         case .diyName: return [t("title", 64, true), n("maxLength", 2, 40, 16), s("suggestions", 0, 6, 40)]
         case .musicCorner: return [t("title", 64, true), t("trackName", 40), media("audioUrl"), n("durationSeconds", 0, 3600, 0)]
         // MP temp/index.wxml:150-156 (目标步数 · 小标题).
         case .steps: return [n("goal", 100, 100000, 6000), t("eyebrow", 32).mp(label: "creator.mp.steps.eyebrow", prompt: "creator.mp.steps.eyebrow.prompt"), xp()]
-        case .dailySign: return [t("signer", 16), t("sealText", 8), .init("poems", .poems, .array([]))]
+        // MP temp/index.wxml:958-972 (开场签 first, then 开场签落款; 印文 is not on the MP card and stays last).
+        case .dailySign: return [Field("poems", .poems, .array([]), labelKey: "creator.mp.dailySign.poems"), t("signer", 16).mp(label: "creator.mp.dailySign.signer", prompt: "creator.mp.dailySign.signer.prompt"), t("sealText", 8)]
         case .slowTask: return [t("title", 64, true), t("startLabel", 24), t("waitHint", 60), t("unlockLabel", 24), t("unlockText", 200, true), n("waitDays", 1, 7, 1), xp()]
         // MP temp/index.wxml:158-174 (题干 · 单位 · 量程下限/上限 · 正确答案 · 容差 · 揭晓文字).
         case .estimate: return [t("title", 64, true).mp(label: "creator.mp.estimate.title", prompt: "creator.mp.estimate.title.prompt"), t("unit", 8).mp(prompt: "creator.mp.estimate.unit.prompt"),

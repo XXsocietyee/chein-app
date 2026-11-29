@@ -119,4 +119,19 @@ final class TemplateCreatorMPCopyTests: XCTestCase {
         XCTAssertEqual(field(.typeIn, "terminalSkin")?.labelKey, "creator.mp.typeIn.terminalSkin")
         XCTAssertEqual(field(.typeIn, "caseSensitive")?.labelKey, "creator.field.caseSensitive")
     }
+
+    /// MP temp/index.wxml:927-972 (闭眼盲品 · 今日城市签); wire keys unchanged, 开场签 before 开场签落款.
+    func testBlindTasteAndDailySignUseMPCopy() throws {
+        XCTAssertEqual(field(.blindTaste, "title")?.promptKey, "creator.mp.blindTaste.title.prompt")
+        XCTAssertEqual(field(.blindTaste, "steps")?.labelKey, "creator.mp.blindTaste.steps")
+        XCTAssertEqual(field(.blindTaste, "hint")?.labelKey, "creator.mp.blindTaste.hint")
+        let options = try XCTUnwrap(field(.blindTaste, "options"))
+        guard case .rows(let option, _, _, _) = options.kind else { return XCTFail("options are rows") }
+        XCTAssertEqual(option.map(\.id), ["key", "label"])
+        XCTAssertEqual(option.first { $0.id == "key" }?.promptKey, "creator.mp.blindTaste.key.prompt")
+        XCTAssertEqual(TemplateCreatorSchema.fields(.dailySign).map(\.id), ["poems", "signer", "sealText"])
+        XCTAssertEqual(field(.dailySign, "poems")?.labelKey, "creator.mp.dailySign.poems")
+        XCTAssertEqual(field(.dailySign, "signer")?.promptKey, "creator.mp.dailySign.signer.prompt")
+        XCTAssertEqual(field(.dailySign, "sealText")?.labelKey, "creator.field.sealText")
+    }
 }
