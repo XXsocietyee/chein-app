@@ -899,7 +899,11 @@ private struct ChatHistoryLoading: View {
     var fills = true
     var body: some View {
         if fills {
-            row.frame(maxHeight: .infinity, alignment: .top)
+            // k60-states row 53 (P42): the first page shows redacted message rows, not a spinner.
+            CYSkeleton(variant: .row, label: labelKey)
+                .padding()
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .accessibilityIdentifier(identifier)
         } else {
             row
         }
