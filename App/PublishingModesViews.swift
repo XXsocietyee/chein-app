@@ -678,6 +678,15 @@ extension QuickPublishingView {
             }
         }
     }
+    /// MP `cy-inline-error` above the footer (activity/index.wxml:270): title 活动尚未发布, the reason, 重试 runs submit again.
+    @ViewBuilder private func submitFailure(reason: String) -> some View {
+        Text(verbatim: PlayAreaPopupCopy.text("活动尚未发布", "Activity not published yet", locale: locale))
+            .font(.headline)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("publishModes.activity.submitError.title")
+        CYInlineError(verbatim: reason, retryTitle: "cy.state.offline.retry", onRetry: editable ? { Task { await prepare() } } : nil)
+            .accessibilityIdentifier("publishModes.activity.submitError")
+    }
     @ViewBuilder private var submissionResult: some View {
         if let outcome = submission.outcome {
             Section {
@@ -686,10 +695,10 @@ extension QuickPublishingView {
                     Text("publishModes.acknowledged")
                 case .unknown:
                     Text("publishModes.unknown")
-                case .notSent: Text("publishModes.notSent")
+                case .notSent:
+                    submitFailure(reason: appLocalized("publishModes.notSent", locale: locale))
                 case .rejected(let reason):
-                    Text("publishModes.rejected")
-                    if !reason.isEmpty { Text(verbatim: reason) }
+                    submitFailure(reason: reason.isEmpty ? appLocalized("publishModes.rejected", locale: locale) : reason)
                 }
                 if submission.canReadReceipt {
                     Button(chinese ? "查看本次创建结果" : "Read this creation request's outcome") { Task { await submission.readReceipt() } }
