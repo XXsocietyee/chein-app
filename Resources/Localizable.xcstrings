@@ -75363,7 +75363,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This play is verified by “%@”. Sign up for an activity to try it."
+            "value": "This play is verified by “%@.” Sign up for an activity to try it."
           }
         },
         "zh-Hans": {
@@ -75380,7 +75380,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This play is verified by “Other”. Sign up for an activity to try it."
+            "value": "This play is verified by “Other.” Sign up for an activity to try it."
           }
         },
         "zh-Hans": {
@@ -79398,7 +79398,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No results for “%@”."
+            "value": "No results for “%@.”"
           }
         },
         "zh-Hans": {
@@ -353646,7 +353646,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The answer is \"%1$@\". You picked \"%2$@\"."
+            "value": "The answer is “%1$@.” You picked “%2$@.”"
           }
         },
         "zh-Hans": {
@@ -355011,7 +355011,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This square holds “%@”. It lights up once you finish it."
+            "value": "This square holds “%@.” It lights up once you finish it."
           }
         },
         "zh-Hans": {
@@ -360107,7 +360107,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can switch to WeChat Pay under “Pay with”."
+            "value": "You can switch to WeChat Pay under “Pay with.”"
           }
         },
         "zh-Hans": {
@@ -370731,7 +370731,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent to “%@”. Once they accept, they can lead groups."
+            "value": "Sent to “%@.” Once they accept, they can lead groups."
           }
         },
         "zh-Hans": {
@@ -370748,7 +370748,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent to “%@”. Once they accept, they can take it on."
+            "value": "Sent to “%@.” Once they accept, they can take it on."
           }
         },
         "zh-Hans": {

@@ -789,7 +789,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent to “%@”. Once they accept, they can lead groups."
+            "value": "Sent to “%@.” Once they accept, they can lead groups."
           }
         },
         "zh-Hans": {
@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sent to “%@”. Once they accept, they can take it on."
+            "value": "Sent to “%@.” Once they accept, they can take it on."
           }
         },
         "zh-Hans": {

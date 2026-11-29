@@ -2031,7 +2031,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The answer is \"%1$@\". You picked \"%2$@\"."
+          "value": "The answer is “%1$@.” You picked “%2$@.”"
         }
       },
       "zh-Hans": {
@@ -3357,7 +3357,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "This square holds “%@”. It lights up once you finish it."
+          "value": "This square holds “%@.” It lights up once you finish it."
         }
       },
       "zh-Hans": {
