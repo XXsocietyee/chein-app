@@ -30,7 +30,8 @@ import SwiftUI
                     }
                     PublisherLifecycleProjectLinks(resource: resource, context: context,
                         isOwner: authority.ownerAccountID == session.publishingSession?.accountID,
-                        beta: authority.beta, selectedEligibleClubID: selectedClub)
+                        beta: authority.beta, selectedEligibleClubID: selectedClub,
+                        selectedClubName: selectedClub.flatMap { clubNames[$0] })
                     if resource.kind == .topic { PublisherXPBudgetSection(topicID: resource.value, client: context.client) }
                 } else if failed { Text("publisher.host.unavailable") }
                 else { CYSkeleton() }

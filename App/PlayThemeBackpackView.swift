@@ -292,6 +292,7 @@ import SwiftUI
                         }
                         Text(verbatim: plan.teamCountText).cyText(.caption).foregroundStyle(.secondary)
                     }
+                        .accessibilityElement(children: .combine)
                 }
             }
         }

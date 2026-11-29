@@ -806,7 +806,9 @@ struct PassDetailView: View {
     @ViewBuilder private var barContent: some View {
         switch state.buy {
         case .loading:
-            ProgressView().frame(minHeight: 44).accessibilityIdentifier("passDetail.quoteLoading")
+            ProgressView { Text("mp.pass.buy.quotePending") }
+                .frame(minHeight: 44)
+                .accessibilityIdentifier("passDetail.quoteLoading")
         case .unavailable(let reason):
             (reason.map { Text(verbatim: $0) } ?? Text("mp.pass.buy.unavailable"))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
