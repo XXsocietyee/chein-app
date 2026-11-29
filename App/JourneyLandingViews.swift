@@ -82,6 +82,7 @@ struct JourneyModeTilesView: View {
     /// Lobby tiles (seats page) are informational only: no radio, no selection.
     var selectable = true
     @Namespace private var ring
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @QuestifyReduceMotion private var reduceMotion
 
     private var activeTile: JourneyModeTile? { tiles.first { $0.key == active } }
@@ -90,7 +91,8 @@ struct JourneyModeTilesView: View {
         VStack(alignment: .leading, spacing: CYSpacing.md) {
             // N-r11-3: a plain system section heading.
             Text("mp.journey.howToPlay").font(.headline).accessibilityAddTraits(.isHeader)
-            HStack(spacing: CYSpacing.md) {
+            let tileLayout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.md)) : AnyLayout(HStackLayout(spacing: CYSpacing.md))
+            tileLayout {
                 ForEach(Array(tiles.enumerated()), id: \.element.id) { index, tile in
                     tileView(tile, multi: selectable && tiles.count > 1).cyStaggerAppear(index)
                 }
@@ -121,39 +123,47 @@ struct JourneyModeTilesView: View {
         .cyAnimation(value: active)
     }
 
-    private func tileView(_ tile: JourneyModeTile, multi: Bool) -> some View {
+    /// Lobby tiles (not selectable) are plain information, not disabled buttons, so VoiceOver does not say "dimmed, button".
+    @ViewBuilder private func tileView(_ tile: JourneyModeTile, multi: Bool) -> some View {
         let on = tile.key == active
-        return Button {
-            guard multi, tile.key != active else { return }
-            active = tile.key
-        } label: {
-            VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                HStack {
-                    Image(systemName: tile.symbol).font(CYTypography.cardTitle)
-                    Spacer()
-                    if multi {
-                        ZStack {
-                            Circle().strokeBorder(CYColor.borderStrong, lineWidth: 2).frame(width: 22, height: 22)
-                            if on { Circle().fill(CYColor.selection).frame(width: 12, height: 12).matchedGeometryEffect(id: "dot", in: ring) }
-                        }
-                        .accessibilityHidden(true)
-                    }
-                }
-                tile.nameText.cyText(.sectionTitle)
-                if let sub = tile.subText { sub.cyText(.meta).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
-            }
-            .foregroundStyle(tile.available ? CYColor.textPrimary : CYColor.textTertiary)
-            .padding(CYSpacing.lg)
-            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
-            .background(CYNight.ink1, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
-                .strokeBorder(on && multi ? CYColor.selection : CYColor.borderSubtle, lineWidth: on && multi ? 2 : 1))
+        if multi {
+            Button {
+                guard tile.key != active else { return }
+                active = tile.key
+            } label: { tileLabel(tile, multi: multi, on: on) }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? [.isSelected] : [])
+            .accessibilityIdentifier("journey.mode.\(tile.key)")
+            .cyHaptic(.impactLight, trigger: on)
+        } else {
+            tileLabel(tile, multi: multi, on: on)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("journey.mode.\(tile.key)")
         }
-        .buttonStyle(.plain)
-        .disabled(!multi)
-        .accessibilityAddTraits(multi && on ? [.isSelected] : [])
-        .accessibilityIdentifier("journey.mode.\(tile.key)")
-        .cyHaptic(.impactLight, trigger: on)
+    }
+
+    private func tileLabel(_ tile: JourneyModeTile, multi: Bool, on: Bool) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            HStack {
+                Image(systemName: tile.symbol).font(CYTypography.cardTitle).accessibilityHidden(true)
+                Spacer()
+                if multi {
+                    ZStack {
+                        Circle().strokeBorder(CYColor.borderStrong, lineWidth: 2).frame(width: 22, height: 22)
+                        if on { Circle().fill(CYColor.selection).frame(width: 12, height: 12).matchedGeometryEffect(id: "dot", in: ring) }
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            tile.nameText.cyText(.sectionTitle)
+            if let sub = tile.subText { sub.cyText(.meta).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true) }
+        }
+        .foregroundStyle(tile.available ? CYColor.textPrimary : CYColor.textTertiary)
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+        .background(CYNight.ink1, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous)
+            .strokeBorder(on && multi ? CYColor.selection : CYColor.borderSubtle, lineWidth: on && multi ? 2 : 1))
     }
 }
 
