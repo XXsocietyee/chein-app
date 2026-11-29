@@ -28060,19 +28060,19 @@
         }
       }
     },
-    "club.memberNumber %lld": {
+    "club.memberNumber %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Member %lld"
+            "value": "Member %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用户 %lld"
+            "value": "用户 %@"
           }
         }
       }
@@ -318942,19 +318942,19 @@
         }
       }
     },
-    "club.topic.genericOps.team %lld": {
+    "club.topic.genericOps.team %@": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team %lld"
+            "value": "Team %@"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "队伍 %lld"
+            "value": "队伍 %@"
           }
         }
       }
