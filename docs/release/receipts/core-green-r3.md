@@ -156,3 +156,27 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 3 Core changes and 9 new/extended test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 10 (11-29)
+
+No failing tests to work on. `docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed, and the newest Mac result is still the 12:40 UTC note (19297 passed, 0 failed on `e1e314682`).
+
+I merged `origin/ui/combined-r7` (`9e51ea661`) cleanly and pushed. Since run 9 it changes Core in two places, each checked against its test:
+- **`PublicContentShareLink.roamSession(shareToken:)` (mp-nav r3 23):** returns `https://www.chengyinhub.com/subpackageRoam/session/index?shareToken=<32 lowercase hex>`, or nil for any other token. It reuses `reviewedPage`, which keeps the URL only when `UniversalLinkParser` reads back the same `MiniProgramPageLink`. The `subpackageRoam/session/index` rule allows `shareToken` (MiniProgramPageLink.swift:110).
+- **`RoamShareSnapshotPublisher.link(token:)`:** now tries the https link first and falls back to `chein://mp/…` only when that returns nil. No Core or App unit test pins the old `chein://` form; `App/RoamShareLinkRow.swift` is the only caller.
+
+The new `testRoamFootprintShareIsTheMiniProgramSessionLinkThatRoutesBack` traces correctly. It also adds 3 new Core test files that no Mac run has covered yet: K60 ClubGovernance (22 tests), OrientSession (6) and PlayExperience (19). I read all 47 tests against Core without a compiler and found no problems. That covered:
+- **Compile:** protocol conformance of the recorders (`HTTPTransport`, `ClubGovernanceOfflineTransport`), labels, `try`/`await`, `@MainActor` and internal access, and the 03:10, 12:40 and 15:00 UTC traps. The raw-string splices at OrientSession:55 and PlayExperience:228 are correct.
+- **Runtime:** expected values traced against the production code, including:
+  - the governance read and write bodies (ban days 7/30/90 only, a 14-day ban throws, a `likes` sort throws)
+  - the orient session GET and form posts, plus the `.currentC6` gate
+  - the play multipart and JSON bodies
+  - the manifest REVISION checks, the 520 → `.pending` receipt and the 409 help refusal
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | no failures in the newest run (19297/0); 2 Core changes, 1 extended test file and 3 new K60 test files reviewed, no problems found | — | — |
+
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.

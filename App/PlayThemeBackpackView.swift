@@ -428,6 +428,8 @@ import SwiftUI
                                         Text(verbatim: itemName(item.name) + " · " + String(discardQuantities[item.id] ?? 0) + " / " + String(quantity))
                                     }
                                     .disabled(actions.facts?.canDiscardOwned != true || !reviewIsCurrent(choice, actions: actions))
+                                    .accessibilityLabel(Text(verbatim: itemName(item.name)))
+                                    .accessibilityValue(Text("a11y.value.ofTotal \(discardQuantities[item.id] ?? 0) \(quantity)"))
                                     .accessibilityIdentifier("playx.backpack.claim.discard.\(item.id)")
                                 }
                             }

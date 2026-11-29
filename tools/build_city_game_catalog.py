@@ -15,7 +15,7 @@ STRINGS = {
     'cityGame.value.unavailable': ('Not published', '未公布'),
     'cityGame.phase.disabled': ('Unavailable', '未开放'),
     'cityGame.phase.ready': ('Ready', '可操作'),
-    'cityGame.phase.loading': ('Loading board…', '正在读取棋盘…'),
+    'cityGame.phase.loading': ('Loading board…', '正在加载棋盘…'),
     'cityGame.phase.unavailable': ('Board state is unavailable', '棋盘状态暂不可用'),
     'cityGame.phase.quoting': ('Getting the price…', '正在获取报价…'),
     'cityGame.phase.review': ('Review before confirming', '确认前请核对'),

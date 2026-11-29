@@ -89,6 +89,7 @@ struct PostGovernanceRow: Identifiable, Equatable {
     @State private var phase: Phase = .loading
     @State private var snapshot: SquareGovernanceSnapshot?
     @State private var pages = 1
+    @State private var loadingMore = false
     @State private var editingID: Int?
     @State private var reason = ""
     @State private var submitting = false
@@ -181,8 +182,9 @@ struct PostGovernanceRow: Identifiable, Equatable {
                 ContentUnavailableView("mpd.postGov.empty", systemImage: "checkmark.shield").accessibilityIdentifier("settings.postGov.empty")
             } else {
                 ForEach(rows) { row in rowView(row) }
-                if (snapshot?.enforcements.count ?? 0) >= pages * 30 {
-                    Button("mpd.postGov.more") { pages += 1; Task { await reload() } }
+                if loadingMore || (snapshot?.enforcements.count ?? 0) >= pages * 30 {
+                    // mp-mine r3: MP pg-more 加载更多 / 加载中… on the shared paging row (loads when it scrolls in).
+                    CYLoadMoreRow("mpd.postGov.more", isLoading: loadingMore) { loadMore() }
                         .accessibilityIdentifier("settings.postGov.more")
                 }
             }
@@ -275,6 +277,16 @@ struct PostGovernanceRow: Identifiable, Equatable {
                     Text("mpd.postGov.liveDisabled").font(.footnote).foregroundStyle(.secondary)
                 }
             }
+        }
+    }
+
+    /// MP `loadMore()`: one next-page read at a time.
+    private func loadMore() {
+        guard !loadingMore else { return }
+        loadingMore = true; pages += 1
+        Task {
+            await reload()
+            loadingMore = false
         }
     }
 
