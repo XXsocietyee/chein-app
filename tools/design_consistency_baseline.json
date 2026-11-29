@@ -499,6 +499,9 @@
     "App/FreeExplorationViews.swift": {
       "page spinner": 1
     },
+    "App/FreeExplorationVisitConfigView.swift": {
+      "page spinner": 1
+    },
     "App/FreeExploreBundleLaunchView.swift": {
       "page spinner": 2
     },
@@ -698,6 +701,9 @@
     "App/OrientScoreView.swift": {
       "page spinner": 1
     },
+    "App/OwnMediaApprovedLinkCopyButton.swift": {
+      "page spinner": 1
+    },
     "App/ParticipantFormView.swift": {
       "page spinner": 1
     },
@@ -743,6 +749,9 @@
     "App/ProfileWeeklyPointsSection.swift": {
       "page spinner": 1
     },
+    "App/ProjectCategoryPicker.swift": {
+      "page spinner": 1
+    },
     "App/ProjectEditFlowParity.swift": {
       "page spinner": 1
     },
@@ -750,6 +759,9 @@
       "page spinner": 1
     },
     "App/ProjectInitialStateCarryPicker.swift": {
+      "page spinner": 1
+    },
+    "App/ProjectNodePlacePicker.swift": {
       "page spinner": 1
     },
     "App/ProjectStoryTemplateView.swift": {
@@ -780,6 +792,9 @@
       "manual paging": 1
     },
     "App/RoamExplorationExportView.swift": {
+      "page spinner": 1
+    },
+    "App/RoamLocationSettingsDestination.swift": {
       "page spinner": 1
     },
     "App/RoamPassportPrivateToolsViews.swift": {
@@ -855,6 +870,9 @@
       "page spinner": 1
     },
     "App/TemplateAuthoringIntroExperience.swift": {
+      "page spinner": 1
+    },
+    "App/TemplateAuthoringMetadataSelectors.swift": {
       "page spinner": 1
     },
     "App/TemplateAuthoringMineView.swift": {

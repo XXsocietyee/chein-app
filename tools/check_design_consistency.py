@@ -281,7 +281,8 @@ PAGE_SPINNER_PAGE = re.compile(r'\.listRowBackground\(\s*Color\.clear|\.frame\(m
 PAGE_SPINNER_BEFORE = re.compile(r'case\s+(?:\.idle\s*,\s*)?\.loading\b|^\s*Section\s*\{\s*$|isLoading|\bloading\s*\{|firstLoad|initialLoad')
 PAGE_SPINNER_SECTION = re.compile(r'^\s*Section\s*\{\s*CYLoadingState')
 # F17 (k60-states r3): a first-load guard on the SAME line as the loader (`if model.isLoading || model.loadedScope == nil { ProgressView(...) }`).
-PAGE_SPINNER_SAME_LINE = re.compile(r'\bif\b[^{]*(?:isLoading|firstLoad|initialLoad|![\w.]*[Ll]oaded\b|loadedScope\s*==\s*nil)[^{]*\{\s*$')
+PAGE_SPINNER_SAME_LINE = re.compile(r'\bif\b[^{]*(?:isLoading|firstLoad|initialLoad|![\w.]*[Ll]oaded\b|loadedScope\s*==\s*nil)[^{]*\{\s*$'
+                                    r'|\bcase\s+(?:\.idle\s*,\s*)?\.loading\b[^:]*:\s*$')
 PAGE_SPINNER_EXEMPT = re.compile(r'[Mm]ore\b|[Mm]ore[A-Z(."]|[Ee]arlier|[Oo]lder|[Pp]aging|[Nn]extPage|[Rr]efresh|ToolbarItem|'
                                  r'controlSize\(\.(?:small|mini)|[Ss]aving|[Ss]ubmit|[Ss]ending|[Uu]pload|[Qq]uote|[Pp]aying|'
                                  r'[Ww]orking|[Cc]hecking|[Rr]esolving|[Dd]eleting|[Rr]emoving|[Gg]enerating|\.opening\b|[Pp]aginat|AsyncImage|[Ii]mageLoading')
