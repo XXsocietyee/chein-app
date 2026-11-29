@@ -2122,6 +2122,44 @@ Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0
 - Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
 - Friend directory / blacklist rows have no avatar at all (Label glyph); owning lane adds `MPAvatar` if the MP shows faces.
 
+## Continue run 60 (2026-11-29, rebased on the twin run 59)
+
+Twin run 59 (device date) landed first; rebased onto it. Sweep is still build 6778563ac (23:19Z), so run 57 / 58 looks wait for the next sweep. No new
+coordinator row for this lane (23:40 sweep: mp-journey, a11y-dt). Run 58 Not done rows still blocked (manual paging
+needs a Swift compiler; switch colour waits on the owner). Checked the ADA §3 "Background" row: the stamp album
+(`mp-roam/en-e2-stamp-album.jpg`) is now on the grouped grey page, nothing to do. Next scan in the area: ADA §3
+**"Role / level: one LevelLabel"**.
+
+### Batch 1 — one level string, `Lv.N`, in both languages
+
+MP: `Lv.{{growthLevel}}` (cy/profile wxml:69), `Lv.{{item.levelId}}` (talent list), `Lv.{{post.memberLevelId}}`
+(square), `Lv.{{nextLevel}}` (growth). The app printed "Lv.3" (Me, profile, square, club roster), "Lv3" (attributes,
+city territory chip / upgrade row, level-up moment) and, in en only, "Level 3 → 4" on the level-up line.
+
+| MP page → native view | Level | Before → after |
+|---|---|---|
+| member growth → `MemberAttributesSection.swift:60,82` | B | `Lv3` → `CYLevelText.text` (`Lv.3`) |
+| cy/profile → `MemberHomeHeader.swift:242`, `SocialPublicProfileView.swift:146` | B | own `"Lv.\(n)"` → `CYLevelText.text` (same text) |
+| city territory → `CityMonopolyTerritorySection.swift:171,183,262`, `RoamTerritoryView.swift:228`, `CityKit/CityTokens.swift:48` | B | `Lv3` → `Lv.3` |
+| level-up moment → `CYPlayerKit.swift` `CYLevelUpView` | A | numeral `Lv3` → `Lv.3`; line en "Level 3 → 4" / zh "Lv3 → Lv4" → `Lv.3 → Lv.4` both (`DesignR1.xcstrings`) |
+
+Catalog keys already `Lv.%lld` (club.memberLevel, growth.level.value, square.levelBadge, square.xcx.level) unchanged.
+New checker kind **level text**: a string literal containing `Lv\(` / `Lv.\(` in player App/ outside
+`CYLevelText` (`App/DesignSystem/CYPlayerKit.swift`). Self-test: pre-fix `MemberAttributesSection` (60, 82),
+`MemberHomeHeader` (242) and `CityMonopolyTerritorySection` (171, 183, 262) fail. Server text such as the
+attribute unlock name ("Lv30 地图剪影", `CityMonopolyTests`) is data and is not touched.
+
+Gates: `generate_project` PASS, `check_scaffold` PASS, `check_a11y_lint` PASS (0 new), `check_typography_lint` PASS,
+`check_design_consistency` PASS (level text 0, badge art 0, avatar fallback 0, manual paging 18), `contract_ratchet --check`
+46 failing, baseline 46, **new 0**.
+
+### Not done (next run)
+- manual paging debt (18): tests-first sites only (run 43 list); leave for a lane that can run Swift.
+- **One switch colour = MP green** (run 49 row): waiting on the coordinator / owner (green over brand).
+- Simulator look at the next sweep: run 57 faces, run 58 medal art (`e4-self-medals`), run 60 `Lv.` on Me / profile.
+- Roam finish / check-in times in the app language (twin run 59).
+- Unmounted readiness sections still carry zh-only / English-only verbatim status words; delete or localize if mounted.
+
 ## Allowed (kept on purpose, reasons in the baseline)
 - Procedural art sized from its own frame: `CYAlbum`, `CYBadgeCraft`, `CYCityBoard`, `CYCollectible`, `CYCoverArt`,
   `CYMedalStack`, `CYSignature`, `CYStarBloom`, celebration medal glyph, chapter numeral, verdict glyph, wordmark, map pin.
