@@ -447,14 +447,19 @@ import SwiftUI
     private var isClub: Bool { row.type == "club" }
     @Environment(\.topicLineupClubDestination) private var clubDestination
     @Environment(\.topicLineupMerchantDestination) private var merchantDestination
+    @Environment(\.dismiss) private var dismiss
     var body: some View {
         List {
             if topicID <= 0 || row.partnerID <= 0 || !["club", "merchant"].contains(row.type) {
                 // Source invalid-link state.
+                // MP cy-empty 合作链接已失效 with cta 返回上一页 (partner/index.wxml:7-8).
                 VStack(alignment: .leading, spacing: 4) {
                     Text(text("publisherPricing.thisPartnerLinkIsNoLonger")).font(.headline).accessibilityAddTraits(.isHeader)
                     Text(text("publisherPricing.goBackAndOpenItAgain")).foregroundStyle(.secondary)
                 }.accessibilityIdentifier("publisher.partner.invalid")
+                Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
+                    .buttonStyle(.bordered).controlSize(.large)
+                    .accessibilityIdentifier("publisher.partner.invalid.back")
             } else {
                 Section {
                     // pages/topic/pricing/partner/index phase (TopicPricingXcx.partnerPreviewPhase).
@@ -469,7 +474,7 @@ import SwiftUI
                         // PC-B-5-1: the error state offers recovery (MP 重新加载), not a dead end.
                         // ds-consistency r3 run 69: the kit section failure look.
                         CYSectionFailure {
-                            Text("cooperation.failure").accessibilityIdentifier("publisher.partner.error")
+                            Text(text("publisherPricing.partnerInfoFailed")).accessibilityIdentifier("publisher.partner.error")
                         } actions: {
                             Button { Task { await load(readKey) } } label: { Text("topic.retry") }
                                 .accessibilityIdentifier("publisher.partner.retry")
@@ -479,19 +484,30 @@ import SwiftUI
                             .accessibilityIdentifier("publisher.partner.unknown")
                     case .empty(let inspection), .ready(let inspection):
                         let profile = inspection.profile.object ?? [:]
-                        // MP pr-name-row: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
-                        partnerNameRow(profile["name"]?.text ?? "—")
-                        if let description = profile["description"]?.text, !description.isEmpty { Text(description).foregroundStyle(.secondary) }
+                        let name = trimmed(profile["name"]?.text)
+                        let description = trimmed(profile["description"]?.text)
                         let rows = profileRows(profile)
-                        if rows.isEmpty { Text(text("publisherPricing.noProfileYet")).foregroundStyle(.secondary) }
-                        ForEach(rows, id: \.0) { key, value in
-                            // R7-PC-B5-2: MP address row opens the place in the map app.
-                            if key == text("publisherPricing.address"), let url = HomeFeedMapsLink.url(for: value) {
-                                Link(destination: url) { LabeledContent(key, value: value) }
-                                    .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
-                                    .accessibilityIdentifier("publisher.partner.address")
-                            } else {
-                                LabeledContent(key, value: value)
+                        if name.isEmpty && description.isEmpty && rows.isEmpty {
+                            // MP cy-empty 缺少合作方信息 with cta 返回上一页 (partner/index.wxml:22-23): no name and no detail items.
+                            Text(text("publisherPricing.partnerDetailsMissing")).font(.headline)
+                                .accessibilityIdentifier("publisher.partner.missing")
+                            Button { dismiss() } label: { Text(text("publisherPricing.goBack")) }
+                                .buttonStyle(.bordered).controlSize(.large)
+                                .accessibilityIdentifier("publisher.partner.missing.back")
+                        } else {
+                            // MP pr-name-row only when there is a name: name with 查看 beside it, before the profile rows (partner/index.wxml:25-32).
+                            if !name.isEmpty { partnerNameRow(name) }
+                            if !description.isEmpty { Text(description).foregroundStyle(.secondary) }
+                            if description.isEmpty && rows.isEmpty { Text(text("publisherPricing.noProfileYet")).foregroundStyle(.secondary) }
+                            ForEach(rows, id: \.0) { key, value in
+                                // R7-PC-B5-2: MP address row opens the place in the map app.
+                                if key == text("publisherPricing.address"), let url = HomeFeedMapsLink.url(for: value) {
+                                    Link(destination: url) { LabeledContent(key, value: value) }
+                                        .accessibilityHint(Text("accountCollection.coupon.openInMaps"))
+                                        .accessibilityIdentifier("publisher.partner.address")
+                                } else {
+                                    LabeledContent(key, value: value)
+                                }
                             }
                         }
                     }
@@ -588,6 +604,10 @@ import SwiftUI
     private func partnerMoney(_ raw: String?, prefix: String, suffix: String) -> String {
         let value = TopicPricingXcx.partnerMoneyText(raw)
         return value == TopicPricingXcx.unknownMoney ? value : prefix + value + suffix
+    }
+    private func trimmed(_ value: String?) -> String {
+        let text = (value ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return text == "null" ? "" : text
     }
     private var zh: Bool { locale.language.languageCode?.identifier == "zh" }
     private func text(_ key: String) -> String { appLocalized(String.LocalizationValue(key), locale: locale) }

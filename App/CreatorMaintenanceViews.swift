@@ -165,7 +165,7 @@ import QuestifyCore
         }
         Section {
             switch model.feedbackPhase {
-            case .idle, .loading: ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+            case .idle, .loading: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             case .failed(let failure): CreatorStudioIssueView(failure: failure) { Task { await model.reloadFeedback() } }
             case .loaded:
                 if model.topicID == nil { ContentUnavailableView("creatorStudio.issue.noTopics", systemImage: "square.stack.3d.up.slash") }
@@ -192,10 +192,17 @@ import QuestifyCore
     @ViewBuilder private var ticketSections: some View {
         Section {
             switch model.ticketsPhase {
-            case .idle, .loading: ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity)
+            case .idle, .loading: CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear)
             case .failed(let failure): CreatorStudioIssueView(failure: failure) { Task { await model.reloadTickets() } }
             case .loaded:
-                if model.tickets.isEmpty { ContentUnavailableView("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver") }
+                if model.tickets.isEmpty {
+                    ContentUnavailableView {
+                        Label("creatorStudio.tickets.empty", systemImage: "wrench.and.screwdriver")
+                    } actions: {
+                        CYStateActionButton(style: .secondary, action: { Task { await model.reloadTickets() } }) { Text("action.reload") }
+                            .accessibilityIdentifier("creatorStudio.tickets.empty.reload")
+                    }
+                }
                 ForEach(model.tickets) { ticket in
                     NavigationLink { CreatorTicketDetailView(model: model, ticketID: ticket.ticketId) } label: {
                         VStack(alignment: .leading, spacing: 4) {
@@ -331,7 +338,7 @@ struct CreatorStudioWriteIssueText: View {
 
     var body: some View {
         List {
-            if loading && ticket == nil { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
+            if loading && ticket == nil { CYSkeleton(variant: .detail, label: "cy.state.loading").listRowBackground(Color.clear) }
             else if let ticket { content(ticket) }
             else { CreatorStudioIssueView(failure: failure) { Task { await load() } } }
         }

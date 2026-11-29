@@ -31,7 +31,10 @@ import SwiftUI
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     var body: some View {
         List {
-            if loading {
+            if loading && detail == nil {
+                CYSkeleton(variant: .detail, label: "memberTemplate.loading") // k60 #118, P42
+                    .listRowBackground(Color.clear)
+            } else if loading {
                 ProgressView { Text("memberTemplate.loading") }
                     .frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
