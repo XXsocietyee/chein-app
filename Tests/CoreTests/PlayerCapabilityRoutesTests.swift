@@ -335,6 +335,12 @@ final class PlayerCapabilityRoutesTests: XCTestCase {
         XCTAssertEqual(stub.last.httpMethod, "GET")
         XCTAssertNil(stub.last.value(forHTTPHeaderField: "Authorization"))
         XCTAssertEqual(guestPage.items.first?.title, "城墙")
+        XCTAssertEqual(guestPage.items.first?.detail, "城市主题")
+        XCTAssertEqual(guestPage.items.first?.fallbackKey, "searchMap.unified.fallback.topic")
+        stub.replies["api/search/unified"] = (#"{"code":200,"data":{"rows":[{"type":"topic","id":"4","name":"外滩","addressName":"黄浦"},{"type":"activity","id":"5","name":"夜跑","topicId":9},{"type":"activity","id":"6","name":"读书会"}],"total":3}}"#, 200)
+        let detailPage = try await service.unifiedSearch(keyword: "城", types: ["topic", "activity"], cityCode: "", page: 1)
+        XCTAssertEqual(detailPage.items.map(\.detail), ["黄浦", "关联主题节点", "活动地点待公布"])
+        XCTAssertEqual(detailPage.items.map(\.fallbackKey), [nil, "searchMap.unified.fallback.topicNode", "searchMap.unified.fallback.place"])
         stub.replies["api/search/unified"] = (#"{"code":200,"data":{"rows":[{"type":"post","id":"3"}],"total":1}}"#, 200)
         do { _ = try await service.unifiedSearch(keyword: "城", types: ["topic"], cityCode: "", page: 1); XCTFail() }
         catch { XCTAssertEqual(error as? PlayerCapabilityFailure, .malformed) }
