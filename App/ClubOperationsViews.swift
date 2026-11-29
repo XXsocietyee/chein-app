@@ -211,7 +211,11 @@ struct ClubOperationsWorkspaceView: View {
         Form {
             // CLB-r9-create-01 (MP create wxml:12-15): the create check reads 正在确认创建资格 while it runs.
             if loading {
-                if target == .create {
+                if target == .create, snapshot == nil {
+                    // mp-club r3 pass 100 (P42): the first create check is the shared skeleton with the same words.
+                    CYSkeleton(variant: .formSection, label: "club.ops.create.checking")
+                        .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)
+                } else if target == .create {
                     ProgressView { Text("club.ops.create.checking") }
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("club.ops.loading").listRowBackground(Color.clear)

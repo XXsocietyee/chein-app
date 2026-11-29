@@ -27,6 +27,12 @@ class TopicSelfPlayNotOnSaleTests(unittest.TestCase):
         self.assertIn('if value.selfPlay == 1 && selfPlayOnSale(value) {', view)
         self.assertIn('selfPlayOnSale: selfPlayOnSale(value)', view)
 
+    def test_browser_and_uninjected_details_do_not_sell(self):
+        # release-readiness r3 run 15: the topic browser passes the gate; square/message details (no destination) hide it.
+        self.assertIn('selfPlayOffered: { _ in session.topicSelfPlayOnSale }', self.read('App/SessionTopicBrowserView.swift'))
+        self.assertIn('selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered)', self.read('App/TopicBrowserView.swift'))
+        self.assertIn('selfPlayOffered?(value) ?? (selfPlayDestination != nil)', self.read('App/TopicDetailView.swift'))
+
     def test_bar_hides_price_and_buy_button(self):
         bar = self.read('App/TopicXcxSections.swift').split('struct TopicXcxActionBar', 1)[1].split('enum TopicBarSheet', 1)[0]
         self.assertIn('if selfPlayOnSale { priceText(price)', bar)
