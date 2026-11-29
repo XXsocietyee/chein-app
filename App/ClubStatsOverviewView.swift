@@ -90,27 +90,36 @@ import SwiftUI
               viewerRevision: governance.viewerRevision, authorizationGeneration: governance.access.authorizationGeneration,
               accessIdentity: ObjectIdentifier(governance.access))
     }
-    private var reloadTitle: LocalizedStringKey {
-        model.failure == nil ? LocalizedStringKey("club.gov.refresh") : LocalizedStringKey("action.retry")
-    }
     var body: some View {
         let expected = context
         let _ = model.bind(expected)
         let permit = model.permit(in: expected)
+        // mp-club r3 pass 62 (OWNER RULE 2, one refresh pattern): the page refreshes by pull, as the MP club page;
+        // retry lives in the error state only.
         List {
             if model.loading || permit == nil {
                 ProgressView { Text("club.loading") }
                     .frame(maxWidth: .infinity)
                     .accessibilityIdentifier("club.statsOverview.loading")
             }
-            if permit != nil, let failure = model.failure {
+            if let permit, let failure = model.failure {
+                // MP club/detail wxml:431 cy-error: 数据看板加载失败, the reason, and 重新加载 inside the error state.
                 ContentUnavailableView {
                     Label {
-                        Text(LocalizedStringKey(failure.localizationKey))
+                        Text("club.statsOverview.loadFailed")
                             .accessibilityIdentifier("club.statsOverview.error")
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
+                } description: {
+                    Text(LocalizedStringKey(failure.localizationKey))
+                } actions: {
+                    Button("action.reload") {
+                        Task { await model.load(permit, access: governance.access) }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(model.loading)
+                    .accessibilityIdentifier("club.statsOverview.reload")
                 }
             }
             if let overview = model.accepted(expected, access: governance.access) {
@@ -137,16 +146,6 @@ import SwiftUI
                     }
                 }
             }
-            Section {
-                Button {
-                    guard let permit else { return }
-                    Task { await model.load(permit, access: governance.access) }
-                } label: {
-                    Label(reloadTitle, systemImage: "arrow.clockwise")
-                }
-                .disabled(model.loading || permit == nil)
-                .accessibilityIdentifier("club.statsOverview.reload")
-            }
         }
         .cyPageTitle("club.statsOverview.title")
         .task(id: expected) {
@@ -168,11 +167,6 @@ import SwiftUI
                 metric("club.statsOverview.completed", systemImage: "checkmark.circle") { count(overview.completed) }
                 metric("club.statsOverview.rate", systemImage: "percent") { rate(overview.completion) }
             }.accessibilityIdentifier("club.statsOverview.summary")
-        } footer: {
-            VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text("club.statsOverview.scope")
-                Text("club.statsOverview.rateScope")
-            }
         }
     }
     private func projectCard(_ project: ClubStatsProject) -> some View {
