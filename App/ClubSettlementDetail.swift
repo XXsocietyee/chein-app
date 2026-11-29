@@ -289,13 +289,15 @@ import UIKit
     let sourceIsCurrent: () -> Bool
     @StateObject private var model = ClubSettlementDetailReadModel()
     @Environment(\.locale) private var locale
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var context: ClubSettlementDetailReadModel.Context { ClubSettlementDetailReadModel.context(target: target, identity: identity, access: access) }
     var body: some View {
         let expected = context
         let _ = model.bind(expected)
         List {
-            if model.loading { ProgressView("club.loading").accessibilityIdentifier("club.settlementDetail.loading") }
-            if let failure = model.failure { Text(LocalizedStringKey(failure.localizationKey)).accessibilityIdentifier("club.settlementDetail.failure") }
+            stateRows(expected)
             if sourceIsCurrent(), let row = model.accepted(expected, access: access) {
                 Section {
                     Text(verbatim: row.name).font(.headline)
@@ -324,13 +326,11 @@ import UIKit
                     Text("club.settlementDetail.disclaimer").font(.footnote).foregroundStyle(.secondary)
                 }
             } else if sourceIsCurrent(), model.acceptedMissing(expected, access: access) {
-                Text("club.settlementDetail.missing").accessibilityIdentifier("club.settlementDetail.missing")
+                missingState
             }
-            if model.failure != .forbidden {
-                Button(LocalizedStringKey(model.failure == nil ? "club.gov.refresh" : "action.retry")) {
-                    guard sourceIsCurrent(), let permit = model.permit(in: expected) else { return }
-                    Task { await model.load(permit, target: target, access: access, current: sourceIsCurrent) }
-                }.disabled(model.loading || model.permit(in: expected) == nil).accessibilityIdentifier("club.settlementDetail.reload")
+            if model.failure == nil, !model.loading {
+                Button("club.gov.refresh") { reload(expected) }
+                    .disabled(model.permit(in: expected) == nil).accessibilityIdentifier("club.settlementDetail.reload")
             }
         }
         .navigationTitle("club.settlementDetail.title").navigationBarTitleDisplayMode(.inline)
@@ -339,5 +339,79 @@ import UIKit
             await model.load(permit, target: target, access: access, current: sourceIsCurrent)
         }
         .onDisappear { model.leave(expected) }
+    }
+
+    /// mp-states r3: MP `pages/club/settlement` states (cy-skeleton list · cy-error 结算数据暂不可用 + sub + 重新加载 ·
+    /// cy-empty missing 返回). Before: a "Loading clubs…" spinner row, a bare failure line and a loose 重试 row.
+    @ViewBuilder private func stateRows(_ expected: ClubSettlementDetailReadModel.Context) -> some View {
+        if let failure = model.failure {
+            failureState(failure, expected: expected)
+                .accessibilityIdentifier("club.settlementDetail.failure")
+        } else if model.loading {
+            CYSkeleton(variant: .detail, label: "club.settlementDetail.loading")
+                .listRowBackground(Color.clear)
+                .accessibilityIdentifier("club.settlementDetail.loading")
+        }
+    }
+
+    @ViewBuilder private func failureState(_ failure: ClubGovernanceFailure, expected: ClubSettlementDetailReadModel.Context) -> some View {
+        switch failure {
+        case .signedOut:
+            ContentUnavailableView {
+                Label("club.gov.signedOut", systemImage: "person.crop.circle.badge.exclamationmark")
+            } actions: { CYStateActions {
+                if let signIn = signInAction {
+                    Button("mp.common.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("club.settlementDetail.signIn")
+                }
+            } }
+        case .forbidden:
+            ContentUnavailableView("club.gov.denied", systemImage: "lock")
+        case .notConfigured, .targetChanged, .staleReview:
+            ContentUnavailableView {
+                Label(LocalizedStringKey(failure.localizationKey), systemImage: "exclamationmark.triangle")
+            } actions: { CYStateActions {
+                Button("common.back") { dismiss() }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("club.settlementDetail.back")
+            } }
+        default:
+            ContentUnavailableView {
+                Label("club.settlementDetail.unavailable", systemImage: "exclamationmark.triangle")
+            } description: {
+                failureDetail(failure)
+            } actions: { CYStateActions {
+                Button("mp.common.reload") { reload(expected) }
+                    .buttonStyle(.bordered)
+                    .disabled(model.loading || model.permit(in: expected) == nil)
+                    .accessibilityIdentifier("club.settlementDetail.retry")
+            } }
+        }
+    }
+
+    private func failureDetail(_ failure: ClubGovernanceFailure) -> Text {
+        if let message = failure.message, !message.isEmpty { return Text(verbatim: message) }
+        return Text(LocalizedStringKey(failure.localizationKey))
+    }
+
+    private var missingState: some View {
+        ContentUnavailableView {
+            Label("club.settlementDetail.missingTitle", systemImage: "doc.text.magnifyingglass")
+        } description: {
+            Text("club.settlementDetail.missing")
+        } actions: { CYStateActions {
+            Button("common.back") { dismiss() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("club.settlementDetail.back")
+        } }
+        .accessibilityIdentifier("club.settlementDetail.missing")
+    }
+
+    private var signInAction: (() -> Void)? { rootSignIn.signedOutAction(fallback: rootTabSwitch) }
+
+    private func reload(_ expected: ClubSettlementDetailReadModel.Context) {
+        guard sourceIsCurrent(), let permit = model.permit(in: expected) else { return }
+        Task { await model.load(permit, target: target, access: access, current: sourceIsCurrent) }
     }
 }

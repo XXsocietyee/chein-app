@@ -34161,6 +34161,22 @@
         }
       }
     },
+    "club.settlementDetail.loading": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading settlement details…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载结算详情…"
+          }
+        }
+      }
+    },
     "club.settlementDetail.missing": {
       "localizations": {
         "en": {
@@ -34173,6 +34189,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "这条结算记录不存在或已不可见。"
+          }
+        }
+      }
+    },
+    "club.settlementDetail.missingTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement record not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到这条结算记录"
           }
         }
       }
@@ -34365,6 +34397,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "结算详情"
+          }
+        }
+      }
+    },
+    "club.settlementDetail.unavailable": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement data isn’t available right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算数据暂不可用"
           }
         }
       }

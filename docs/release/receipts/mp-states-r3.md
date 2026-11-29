@@ -708,3 +708,11 @@ over all 315 App files changed vs `origin/ui/combined-r7` gives the same per-fil
 in both (the grammar already flags most SwiftUI files; no file gained an error from this lane).
 No Swift compiler here: every edit mirrors an existing call pattern (`ProgressView { Text(…) }`,
 `ContentUnavailableView { Label … } description: { … } actions: { … }`).
+
+## Run 11-29 ~16:10 UTC (A lane, sweep 8b103a0d8)
+
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; `k60-states-r3.md` `→ states` #431 closed last run; B half empty since 14:51). Scan: page-level failures drawn as a bare text row + a loose retry button. Next page without a row:
+
+| Screen | MP state | Before | After (level) |
+|---|---|---|---|
+| 俱乐部结算 · 结算详情 (`ClubSettlementDetail` in `App/ClubSettlementDetail.swift`, pushed from 俱乐部管理 · 结算) — code read, no sweep fixture (level C) | `pages/club/settlement/index.wxml:21-25` cy-skeleton list · cy-error load-failure 结算数据暂不可用 · sub · 重新加载 · cy-empty missing-param · 返回 | loading = `ProgressView` labelled 正在加载俱乐部… (the club-list words); failure = a bare grey line (e.g. 请求未能完成) with a separate 重试 row; signed out = 请登录后继续 with a 重试 that cannot help; missing = a bare sentence; 刷新 row shown in every state | loading `CYSkeleton(variant: .detail, label: "club.settlementDetail.loading")` 正在加载结算详情… / Loading settlement details… (clear row bg); read failure → `ContentUnavailableView` 结算数据暂不可用 / Settlement data isn’t available right now (new key `club.settlementDetail.unavailable`; the `clubOps.*` table is pinned by `test_club_ops_customer`), server sentence else the generic line as description, `.bordered` 重新加载 (`mp.common.reload`, id `club.settlementDetail.retry`); signed out → `.borderedProminent` 登录 via root sign-in (id `club.settlementDetail.signIn`); forbidden → lock state, no button; not configured / record changed → `.bordered` 返回; missing → `ContentUnavailableView` 没有找到这条结算记录 / Settlement record not found + the existing sentence + 返回 (MP cy-empty cta). 刷新 row only on the loaded page. Read admission / return-owner code untouched (`test_club_settlement_return_owner`, `test_club_ops_customer`). |
