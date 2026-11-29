@@ -157,7 +157,7 @@ enum ClubOwnerStageNow {
                 if model.phase == .loading {
                     ProgressView { Text("club.leadProgress.loading") }
                         .frame(maxWidth: .infinity)
-                        .accessibilityIdentifier("club.leadProgress.loading")
+                        .accessibilityIdentifier("club.leadProgress.loading").listRowBackground(Color.clear)
                 }
                 if model.phase == .failed {
                     ContentUnavailableView {

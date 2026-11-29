@@ -50,7 +50,7 @@ import SwiftUI
                         }
                     }
                 }
-                if model.state == .loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity) }
+                if model.state == .loading { ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 if model.state == .unavailable {
                     ContentUnavailableView {
                         Label("d7.deliveryLog.failed", systemImage: "exclamationmark.triangle")
@@ -60,10 +60,10 @@ import SwiftUI
                     } }.listRowBackground(Color.clear)
                 }
             } else if model?.state == .idle {
-                CYLoadingState()
+                CYLoadingState().listRowBackground(Color.clear)
             } else if attempted {
                 ContentUnavailableView("d7.deliveryLog.unavailable", systemImage: "list.bullet.rectangle").listRowBackground(Color.clear)
-            } else { CYLoadingState() }
+            } else { CYLoadingState().listRowBackground(Color.clear) }
         }
         .listStyle(.insetGrouped)
         .navigationTitle(Text("d7.deliveryLog.title")).navigationBarTitleDisplayMode(.inline).privacySensitive()

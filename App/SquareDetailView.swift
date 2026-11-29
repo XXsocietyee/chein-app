@@ -64,10 +64,10 @@ import SwiftUI
             if let deletion { SquareDeletionStatusView(coordinator: deletion) { Task { await verifyDeletion() } } }
             if reader.showsOfflineExampleNote { Text("square.offlineExample").font(.caption).foregroundStyle(.secondary) }
             if !reader.isConfigured { SquareIssueView(error: APIError.notConfigured) }
-            else if loadedKey != key { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity) }
+            else if loadedKey != key { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
             else {
                 // P10: the loading state says what loads (MP shows the detail skeleton here).
-                if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity) }
+                if detailLoading { ProgressView { Text("mpr3.square.detail.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear) }
                 if legacyDeleted {
                     // MP deleteDone 回执: the post is gone and the page falls to 这条帖文暂不可用 with a way back.
                     Label("square.xcx.delete.postDone", systemImage: "checkmark.circle").foregroundStyle(.secondary)

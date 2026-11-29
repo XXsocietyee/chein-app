@@ -68,7 +68,7 @@ extension RootTabSwitch {
                 // P10 (MP aria 正在加载积分/足迹/徽章): the skeleton says what is loading.
                 ProgressView { Text("growth.loading") }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, CYSpacing.sm).accessibilityIdentifier("growth.loading")
+                    .padding(.vertical, CYSpacing.sm).accessibilityIdentifier("growth.loading").listRowBackground(Color.clear)
             }
             else if let issue = model.issue(key: key) { GrowthCenterIssueView(issue: issue, retry: reload) }
             else if let overview = model.value(key: key) {

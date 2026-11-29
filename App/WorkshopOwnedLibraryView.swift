@@ -52,7 +52,7 @@ private struct WorkshopOwnedUnavailableView: View {
             WorkshopOwnedScopeSection()
             switch browser.phase {
             case .idle, .loading:
-                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.loading")
+                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.loading").listRowBackground(Color.clear)
             case .notEnabled: WorkshopOwnedUnavailableView()
             case .empty:
                 ContentUnavailableView {
@@ -131,7 +131,7 @@ private struct WorkshopOwnedUnavailableView: View {
           if navigation.isCurrentDetailVisit(routeID: routeID, visitID: visitID) {
             WorkshopOwnedScopeSection()
             if browser.detailLoading {
-                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.detailLoading")
+                ProgressView { workshopText("loading") }.frame(maxWidth: .infinity).accessibilityIdentifier("workshopOwned.detailLoading").listRowBackground(Color.clear)
             } else if let response = browser.detail {
                 if response.metadata.availability == .notEnabled { WorkshopOwnedUnavailableView() }
                 else if let item = response.item, item.claimId == claimId {
