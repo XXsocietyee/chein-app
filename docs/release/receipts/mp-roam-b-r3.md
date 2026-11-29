@@ -109,3 +109,4 @@ Run 11-29 ~11:10 UTC: merged `origin/mp/r3-roam` (9687c7b05, A continue 89–90:
 Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
 
 Run 11-29 ~12:10 UTC: merged `origin/mp/r3-roam` (5c83fbcd1, A continue 91–92: k60 #281 roam share save busy label; re-scan). Brief unchanged (handoff-r2 8f1f0021b, last section 04:50); sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 9 (9e474445b): its only new `→ roam` row, #281, was done by A (continue 91). A receipt open rows unchanged (① P1-22 owner value / P2-7 map POI tap, ② citystamp write step, ③ P21 mini bar: compiled pass, A half; ④–⑥ closed). **B half done**, no code change this run.
+Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · design consistency PASS · contract_ratchet 46 / baseline 46, new 0. No Swift build here.
