@@ -330,7 +330,7 @@ struct MessagingHistoryView: View {
                                     Label("messaging.earlier", systemImage: "clock.arrow.circlepath")
                                     Spacer(minLength: 8)
                                     if let earlierValue {
-                                        Text(verbatim: earlierValue).font(.subheadline).foregroundStyle(.secondary)
+                                        Text(verbatim: earlierValue).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: earlierValue)).font(.subheadline).foregroundStyle(.secondary)
                                     }
                                 }
                                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -670,7 +670,7 @@ private struct MessagingBubble: View {
                     Text("messaging.system").font(.headline).foregroundStyle(.primary)
                     Spacer(minLength: 4)
                     let stamp = ChatDisplay.stamp(message.createdAt)
-                    Text(verbatim: stamp).font(.caption).foregroundStyle(.secondary)
+                    Text(verbatim: stamp).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: stamp)).font(.caption).foregroundStyle(.secondary)
                 }
                 MessagingMessageContent(message: message, inTranscript: !answersInline).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)

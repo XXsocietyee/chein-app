@@ -1135,7 +1135,18 @@ Branch up to date with `origin/design/r3-a11y` (run 74) and `origin/ui/combined-
 | member 好友 list + detail | `NativeFriendDirectoryView.swift` | ✓ (mp-mine owns order) | Section header "Friends · —" (count unknown), a nameless row and the nameless detail title read "dash"; now spoken "Unknown" via `PageTemplateVoiceOver.spoken`. Rows already combine name + remark + starred glyph label. | Done |
 | `subpackageP3/pages/stamp-camera/index` | `RoamStampCameraView.swift` (caption counter) | ✓ (mp-roam owns order) | Caption counter "12/30" read "12 slash 30"; now "12 of 30" (`a11y.value.ofTotalText`). Capture button, denied/issue states and the created seal were already labelled with 44 pt targets. | Done |
 
+### Run 76 (11-29)
+
+Branch up to date with `origin/design/r3-a11y` (run 75) and `origin/ui/combined-r7`. No new coordinator a11y-dt finding. Worked the run 75 "pages without a row" list.
+
+| MP page | Native file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageB/pages/im/chat` 聊天 | `MessagingHistoryView.swift` | ✓ (mp-activity owns order) | Earlier-failure value and the per-message timestamp show "—" when unknown and VoiceOver read "dash"; both now speak "Unknown" (`PageTemplateVoiceOver.spoken(optional:)`). Visible text unchanged. | Done |
+| message detail | `MessagingMessageDetailView.swift` | ✓ (mp-activity owns order) | Created-at and fact rows (`playerFactOrDash`) read "dash" when blank; now "Unknown". Card icon tile already hidden, drops at AX sizes. | Done |
+| member score appeal detail | `MemberScoreAppealDetailView.swift` | ✓ (mp-mine owns order) | Blank title read "dash"; now "Unknown". | Done |
+
 ## Not done (next run starts here)
+- Run 76 did chat history, message detail, appeal detail (dash reads). Next: `ClubChannelMessagingView` (no dash/slash hits; check AX layout and icon buttons), `Text` inside `.frame(height: N)` containers, friend directory filter accessibility value. Chat history principal title at AX sizes shows only the avatar; check it still speaks the conversation name.
 - Run 75 finished the run 74 page list (Messaging home, club calendar, friend directory, stamp camera). Next: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then remaining area pages without a row (`MessagingHistoryView`, `MessagingMessageDetailView`, `ClubChannelMessagingView`). The friend directory filter menu icon only changes fill when a filter is on; consider an accessibility value ("Filter on") with a new catalog key.
 - Run 74 did the long-press / swipe / context-menu scan (clean) and the `minimumScaleFactor` scan (2 fixed). Fixed-width label column scan (`Text` + `.frame(width: N)`): only internal `*SectionView` audit screens hit (SevenDayLaunch, PublishTopicModeration, GrowthAndLeaderboardParity), out of scope. Next idea: `Text` inside `.frame(height: N)` containers (multi-line, not on the same line), then pages in the area without a row (`MessagingHomeView`, `ClubEventCalendarView`, `NativeFriendDirectoryView`, `RoamStampCameraView`).
 - Re-read `a11y-badges-ax5` (run 60b: glyph drops at AX sizes so "Unlocked" no longer hyphenates) on the first sweep that contains run 60b.
