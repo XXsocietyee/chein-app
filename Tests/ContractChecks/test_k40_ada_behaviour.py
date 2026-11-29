@@ -24,7 +24,9 @@ class K40AdaBehaviour(unittest.TestCase):
         self.assertIn("model.streamPlaceholder == .loading", view)
         self.assertIn("model.streamPlaceholder == .empty", view)
         self.assertIn("model.streamPlaceholder != .loading", view)
-        self.assertIn('ProgressView("homeFeed.loading")', view)
+        # P42 (mp-home r3 continue 60): the loading branch draws redacted stream cards, still labelled homeFeed.loading.
+        self.assertIn("HomeFeedStreamSkeleton()", view)
+        self.assertIn('accessibilityLabel(Text("homeFeed.loading"))', view)
         self.assertIn('accessibilityIdentifier("homeFeed.empty")', view)
         # The empty view is the settled branch, not the branch that runs before the page arrives.
         loading_at = view.index("model.streamPlaceholder == .loading")

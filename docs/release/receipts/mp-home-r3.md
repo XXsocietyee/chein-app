@@ -671,6 +671,15 @@ Merged `origin/ui/combined-r7` (clean). Sheets: offline 重试, search 灯笼 gr
 |---|---|---|
 | `pages/index/index.wxml:18-31` `sec-hero` swiper, `utils/index/home-action-banner.js` (和朋友报名活动 → `/pages/activity/list/index`, built for every visitor; no signed-in branch) → `Core/HomeSearchTabParity.swift` `ActionBanner.actionTitle`, `App/HomeSearchTabParityViews.swift` `heroBanner` (`en-d2-home.jpg`) | The banner is not an account sign-up: the MP shows it to everyone and it opens the event list. The en action label "Sign up" made it read as one, so a signed-in player looked like they were being asked to create an account. Hiding the slide for signed-in players would drop an MP section (OWNER RULE). | **Fixed** — en action reads **Browse events** (zh 去报名 unchanged; title "Join events with friends" unchanged). Slide order, route and ids kept. Test `HomeSearchTabParityTests.testActivityBannerActionReadsAsBrowsingEventsInEnglish`. |
 
+## Round 3 continue (61) — 首页 stream skeleton (P42) (sweep 00:14, build beb1e5567)
+
+Twin of continue 60 (same sweep); rebased onto it. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Sweep 00:14 (build beb1e5567, `mp-home/sheet-zh-Hans.jpg`, `sheet-en.jpg`) predates continue 59; d2-home, offline 重试, d2-search, search 灯笼 rows + 没有更多了 / 重新搜索, the ended activity with its map snippet and wave-today-club read clean. No coordinator item for mp-home after the 21:30 section (00:30 names mp-club / mp-states; the Home hero item is answered in continue 60). Area pages all have rows, so this run took the "Next round" items 2 (feedback) and 3 (states, P42) on `pages/index`. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index.wxml` feed tabs 主题 / 活动 → `App/HomeFeedView.swift` `streamSection` picker | No selection haptic, unlike the search scope chips. | **Not changed (by contract)** — `test_native_design_motion` keeps `HomeFeedView` free of `sensoryFeedback` (content animation is local, no refresh-success haptic); left as it is. |
+| `pages/index/index.wxml` stream first-page loading → `HomeFeedView` `streamSection` loading branch | A centred `ProgressView` 正在加载… under the tabs (P42: loading is the page's own skeleton). | **Fixed** — new `HomeFeedStreamSkeleton`: two redacted stream cards (cover in `.fill.tertiary` at the card's height and `CYRadius.hero`, title, price · time line), no shimmer (Reduce Motion safe), hit-testing off, VoiceOver reads 正在加载 / Loading (`homeFeed.loading`), id `homeFeed.stream.loading` kept. Same branch order (loading before empty). `test_k40_ada_behaviour` assertion re-pinned from the spinner to the skeleton with a one-line reason. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 60): en `d2-home` hero reads "Join events with friends · Browse events" on one row (iPhone 17, default size; AX5 stacks).
 - Needs a simulator pass (continue 59): `rep3-activity-detail` 集合点 row — primary label, tinted place, whole row taps to Maps (en + zh-Hans, light/dark, AX5).
@@ -751,6 +760,8 @@ Merged `origin/ui/combined-r7` (clean). Sheets: offline 重试, search 灯笼 gr
 - Needs a simulator pass (continue 56): `d2-search-results` first search shows three redacted rows (en + zh-Hans, AX5), refresh with rows shows only the footnote.
 
 - Needs a simulator pass (continue 58): `d2-search-results` chip strip spacing tight above the result card (en + zh-Hans, AX5).
+
+- Needs a simulator pass (continue 61): 首页 stream first load shows two skeleton cards under 主题 / 活动 (en + zh-Hans, AX5), then the cards.
 
 ## For other lanes
 - mp-states: the 00:30 "signed-in user sees the Sign up hero" item on `d2-home` is answered on `mp/r3-home` (continue 60). The MP shows 和朋友报名活动 to every visitor and it opens the activity list, so the slide stays; the en label is now "Browse events". Please do not hide the slide for signed-in players.

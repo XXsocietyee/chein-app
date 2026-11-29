@@ -242,8 +242,8 @@ import UIKit
             if model.pageFailed { retry(Text(LocalizedStringKey("mpfresh.home.streamFailed." + (kind == .topics ? "topics" : "activities") + (model.pagination.items.isEmpty ? ".first" : ".more")), tableName: "MpFresh"), id: "page") { model.schedule(.page, reader: reader, permit: permit) } }
             // ADA 1128 gap 4: empty is only a settled page with no rows. Until that page arrives, say what is happening.
             if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
-                ProgressView("homeFeed.loading")
-                    .frame(maxWidth: .infinity)
+                // P42: the first page loads as the stream's own card shapes, not a centred spinner.
+                HomeFeedStreamSkeleton()
                     .accessibilityIdentifier("homeFeed.stream.loading")
             } else if model.streamPlaceholder == .empty {
                 // Source empty titles: 暂时没有主题 / 暂时没有活动. The keyword hint stays only after a search.
@@ -1065,5 +1065,32 @@ enum HomeFeedMoney {
     static func display(_ value: Decimal?, currencyCode: String?, locale: Locale) -> String? {
         guard let value, value >= 0 else { return nil }
         return LocaleDisplay.money(value, currencyCode: currencyCode, locale: locale)
+    }
+}
+
+/// mp-home r3 (P42; MP `pages/index` stream loading): two redacted stream cards (cover, title, price · time line)
+/// in place of a centred spinner. The picker above stays live; nothing shimmers (Reduce Motion safe).
+struct HomeFeedStreamSkeleton: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.lg) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: CYSpacing.sm) {
+                    RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous)
+                        .fill(.fill.tertiary)
+                        .frame(height: dynamicTypeSize.isAccessibilitySize ? 300 : 260)
+                    Text(verbatim: "Placeholder topic name")
+                        .font(.headline)
+                    Text(verbatim: "Placeholder price and time line")
+                        .font(.subheadline)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .redacted(reason: .placeholder)
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("homeFeed.loading"))
+        .accessibilityAddTraits(.updatesFrequently)
     }
 }
