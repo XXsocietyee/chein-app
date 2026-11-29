@@ -537,6 +537,7 @@ import SwiftUI
                             Text(verbatim: fragment.name).font(.headline)
                             if let text = fragment.text, !text.isEmpty { Text(verbatim: text) }
                         }
+                            .accessibilityElement(children: .combine)
                     }
                     if let castConfig {
                         CastEndingSection(config: castConfig, result: CastEndingResult(raw: castEnding))

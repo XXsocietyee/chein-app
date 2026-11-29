@@ -690,6 +690,8 @@ import SwiftUI
 /// Use for selected eligible club or current topic beta action. No arbitrary identity editor.
 @MainActor struct PublisherOwnershipReviewView: View {
     let action: PublisherLifecycleAction; let coordinator: PublisherLifecycleCoordinator
+    /// Name from the host's club picker; the MP names the club, never its id.
+    var clubName: String? = nil
     @State private var review: PublisherLifecycleReview?; @State private var message = ""; @State private var busy = false
     @State private var generation = UUID()
     @State private var visible = false
@@ -699,8 +701,10 @@ import SwiftUI
     private var zh: Bool { locale.language.languageCode?.identifier == "zh" }
     var body: some View {
         Form {
-            if case .transfer(let topic, let club) = action {
-                Text("#\(topic) → #\(club)")
+            if case .transfer(_, let club) = action {
+                LabeledContent(zh ? "承接俱乐部" : "Receiving club") {
+                    Text(verbatim: clubName ?? (zh ? "俱乐部 \(club)" : "Club \(club)"))
+                }
                 Text(zh ? "为俱乐部复制新草稿，原主题下架；发起人保留内容所有权，俱乐部只能组织带队。" : "Create a new club draft and take the original topic offline. The initiator retains content ownership; the club organizes only.")
             } else { Text(zh ? "永久移除 Beta 标识，无法撤销。" : "Permanently remove the Beta designation. This cannot be undone.") }
             Button(zh ? "刷新并审阅" : "Refresh and review") { beginPrepare() }.disabled(busy)
