@@ -35041,6 +35041,7 @@
       }
     },
     "club.story.collapse": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35051,7 +35052,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "收起"
+            "value": "收起 ▴"
           }
         }
       }
@@ -35073,6 +35074,7 @@
       }
     },
     "club.story.expand": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -35083,7 +35085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "展开全文"
+            "value": "展开全文 ▾"
           }
         }
       }
@@ -383981,6 +383983,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "玩法"
+          }
+        }
+      }
+    },
+    "club.story.chapterPlaysTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chapter gameplay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本章玩法"
+          }
+        }
+      }
+    },
+    "club.story.playCount %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个"
+          }
+        }
+      }
+    },
+    "club.story.expand.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read full story"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开本章剧情全文"
+          }
+        }
+      }
+    },
+    "club.story.collapse.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapse story"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起本章剧情"
           }
         }
       }

@@ -23,6 +23,13 @@ S = {
     'discovery.template.nodes': ('Stops', '节点'),
     'discovery.template.previewCount %lld': ('%lld previews', '%lld 个预览'),
     'discovery.templateDetail.untitled': ('Game', '玩法'),
+    # MP pages/club/topic-story/index.wxml:82-88: toggle arrows (English unchanged) and the split plays header.
+    'club.story.expand': ('Read full story', '展开全文 ▾'),
+    'club.story.collapse': ('Collapse story', '收起 ▴'),
+    'club.story.expand.a11y': ('Read full story', '展开本章剧情全文'),
+    'club.story.collapse.a11y': ('Collapse story', '收起本章剧情'),
+    'club.story.chapterPlaysTitle': ('Chapter gameplay', '本章玩法'),
+    'club.story.playCount %lld': ('%lld', '%lld 个'),
     'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 

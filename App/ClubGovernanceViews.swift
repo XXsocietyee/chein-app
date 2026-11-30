@@ -2795,6 +2795,8 @@ struct ClubGovernanceEventView: View {
                     .accessibilityIdentifier("club.story.description")
                 Button(LocalizedStringKey(storyExpanded ? "club.story.collapse" : "club.story.expand")) { storyExpanded.toggle() }
                     .accessibilityIdentifier("club.story.expand")
+                    // MP aria-label 收起本章剧情 / 展开本章剧情全文 (the visible arrows are not read).
+                    .accessibilityLabel(Text(LocalizedStringKey(storyExpanded ? "club.story.collapse.a11y" : "club.story.expand.a11y")))
             } else { Text("club.story.noStory").foregroundStyle(.secondary) }
         } header: {
             VStack(alignment: .leading) { Text("club.story.chapterStory"); ClubStoryChapterTitle(chapter: chapter) }
@@ -2846,7 +2848,15 @@ struct ClubGovernanceEventView: View {
                     .buttonStyle(.borderless)
                 }.id("\(mediaScope).play.\(play.id)")
             }
-        } header: { Text("club.story.chapterPlays \(chapter.gameplay.count)") }
+        } header: {
+            // MP topic-story wxml:85-88: the title 本章玩法 with the count 「N 个」 on the trailing side.
+            HStack {
+                Text("club.story.chapterPlaysTitle")
+                Spacer(minLength: 0)
+                Text("club.story.playCount \(chapter.gameplay.count)")
+            }
+            .accessibilityElement(children: .combine)
+        }
     }
     private func templateSelection(_ play: ClubStoryGameplay) -> ClubStoryTemplateSelection? {
         guard sourceIsCurrent, let snapshot else { return nil }
