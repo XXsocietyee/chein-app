@@ -56,6 +56,7 @@ struct ClubOperatingRulesView: View {
     @State private var revision = 0
     @State private var serverDate: String?
     @State private var readFailed = false
+    @Environment(\.locale) private var locale
     init(activityID: Int, original: String, owner: ClubOpsTimeCoordinator?, onReadback: @escaping () -> Void) {
         self.activityID = activityID; self.original = original; self.owner = owner; self.onReadback = onReadback
         _date = State(initialValue: ClubOpsTimeRequest.date(original) ?? Date())
@@ -132,7 +133,8 @@ struct ClubOperatingRulesView: View {
             }
             .disabled(owner?.canSave != true)
         } message: { pending in
-            Text(verbatim: pending.startDate)
+            // mp-club r3 pass 111: the confirm shows the new start in the reader's locale, without server seconds.
+            Text(verbatim: LocaleDisplay.civil(pending.startDate, locale: locale))
         }
         .onChange(of: owner?.service.session) { _, _ in review = nil; captured = nil; serverDate = nil; revision += 1 }
         .cyHaptic(.success, trigger: state, where: Self.acknowledged)

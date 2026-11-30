@@ -1484,7 +1484,56 @@ selection mark with its own value, `MerchantR1Kit` is deferred-merchant). 4 file
 | follow button (friends / followers / club members) | `ClubComponents.swift` (`E3FollowButton`) | ✓ | checkmark / mutual arrows / clock hidden; the title (Following / Mutual / Requested) carries the state | Done |
 | map public layer item cards | `MapPublicLayerSectionView.swift` | ✓ | type symbol + trailing chevron hidden; the card already reads the type title and status chip | Done |
 
+### Run 103 (11-29)
+Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 102 Not done
+candidate: `LabeledContent` pairs inside combined `VStack` rows (scripted scan of `LabeledContent` followed by `.accessibilityLabel` /
+`.accessibilityValue` / `.combine`, 60 hits): clean, every explicit label / value replaces rather than repeats (privacy consent, project
+evidence, member attributes, wallet income sources). Follow-on: pages without a row (`PlayHUD`, `PlayHelpLadderPanel`, `NativeStampAlbumView`,
+`ClubPublicActivityListView`, `MessagingComponents`, `LoginView`): one real gap, then the same gap in catalog strings whose en value is
+"%lld/%lld" or "%lld / %lld" (VoiceOver reads "slash" / "斜杠", or "3/6" as a date). 9 player files now speak "3 of 6" / "3，共 6".
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/play` HUD 下一站 card | `PlayHUD.swift` (`PlayHUDNextStopCard.spoken`) | ✓ | combined label read "Clues 3 slash 6" → `playHUD.a11y.clues` ("Clues: 3 of 6" / "线索 3，共 6"). Checked: arrow 44 pt scaled + hidden, clock position spoken, Reduce Motion on arrow; hint / team / backpack labelled; help ladder receipt toggle has expanded value. Level A | Done |
+| `pages/playkit` image guess clue count | `PlayKitNewGameForms.swift`, `NativeR2/Games/NativeGameKitsC.swift` | ✓ | "Clues 2/5" → "Clues revealed: 2 of 5" | Done |
+| team / theme backpack load | `PlayTeamBackpackView.swift`, `PlayThemeBackpackView.swift` | ✓ | "3 / 8 slots" → "3 of 8 slots used" | Done |
+| `pages/playkit` preference calibration | `PlayPreferenceViews.swift` | ✓ | "Calibration 2 / 6" → "Calibration, step 2 of 6" | Done |
+| `pages/square` play-share card subtitle | `SquareXcxPostCard.swift` | ✓ | "In progress · 3/6 done" → "In progress, 3 of 6 done" | Done |
+| team pool hints / skips (row, board, hint text) | `TeamPoolHintSection.swift` | ✓ | "Hints 2/3", "Skips 1/2" → "Hints left: 2 of 3", "Skips left: 1 of 2" (3 sites + the use-hint button hint) | Done |
+| `subpackageJourney` post-game feedback counter | `JourneyFeedbackSheet.swift` | ✓ | "120 / 500" → "120 of 500 characters" | Done |
+| nearby teams "mine" member count | `NearbyTeamMapViews.swift` | ✓ | "3/5 joined" → "3 of 5 joined" | Done |
+| Pages audited, no change | `PlayHelpLadderPanel.swift`, `NativeR2/FreeExplore/NativeStampAlbumView.swift`, `ClubPublicActivityListView.swift`, `MessagingComponents.swift`, `LoginView.swift` | ✓ | glyphs hidden or `Label` icons, chevrons hidden, rows 44 pt with `contentShape`, brand mark labelled once, no fixed text sizes | Done |
+
+### Run 104 (11-30)
+Rebased onto `origin/design/r3-a11y`, merged `origin/ui/combined-r7` (11 other lanes' receipts conflicted on appended runs; kept both sides). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 103 Not done list: the remaining player "n/N" counters. Each visible text is unchanged (MP copy); VoiceOver now gets a spoken "n of N" label (7 new Localizable keys, 1 new BundleCommerce key, 2 reused).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| nearby teams, leader card | `NearbyTeamViews.swift` | ✓ | "You lead · 3/5 joined" → "You lead, 3 of 5 joined, room for 2 more" | Done |
+| publish crop (multi-image) | `MiniCropView.swift` | ✓ | progress label → "Crop, image 2 of 3"; the nav title copy stays (system-read) | Done |
+| ticket pass sheet pager | `TicketPassSheet.swift` | ✓ | "Swipe to switch · 2/4" → "…, ticket 2 of 4" | Done |
+| `pages/play` team lead bar | `MPGap/PlayRoam/PlayLeadBar.swift` | ✓ | arrived "3/5 on site" → "3 of 5 on site"; ended "finished 4/6" → "4 of 6 stops" | Done |
+| `pages/team/detail` orient summary | `TeamOrientBoardView.swift` | ✓ | "4/6" → "4 of 6" | Done |
+| channel chain joined | `NativeChannelChainView.swift` | ✓ | limited "3 / 10" value → `a11y.value.ofTotal` | Done |
+| club host apply cert photos header | `ClubHostCertImagesSection.swift` | ✓ | "(2/9)" → "2 of 9 added" | Done |
+| director broadcast length | `PlayDirectorBroadcastForm.swift` | ✓ | "120/200" → `mp.feedback.count.a11y` ("120 of 200 characters") | Done |
+| bundle appeal evidence count | `BundleAppealView.swift` | ✓ | "Evidence attached 1/3" → "Evidence attached: 1 of 3" | Done |
+| `ClubGapApplyCertImagesSection` | `MPGap/Club/ClubGapRound4Views.swift` | — | no caller; not edited | Skipped |
+
+### Run 105 (11-30)
+Merged `origin/ui/combined-r7` (11 other lanes' receipts conflicted; took combined's version of those files, this lane does not own them). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 104 Not done item: month/day "n/n" dates. The visible text is unchanged (MP copy); in en VoiceOver read "12/5" as "12 slash 5", now it hears "December 5" (zh already read 12月5日, now the same date style). New helper `PageTemplateVoiceOver.monthDay(month:day:)` (wide month + day, UTC so the wall date never shifts); 2 new Localizable keys.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/member` 票夹 card tag (未开始) | `TicketWalletView.swift` (`TicketWalletCardTag`) | ✓ | "Starts 12/5" → spoken "Starts December 5" (`ticketWallet.tag.startsOn.a11y`) | Done |
+| `subpackageRoam` session list route name (date fallback) | `RoamSubpageParityViews.swift` (`RoamSessionRouteNameText`) | ✓ | "City roam footprints, 12/5" → "…, December 5" (`roamSub.w208.session.route.date.a11y`) | Done |
+| `pages/im` inbox row time (older than a week) | `IMInboxViews.swift` (`IMInboxTimeLabel`) | ✓ | "12/5" → "December 5" | Done |
+| chat history / channel history date divider | `IMInboxViews.swift` (`IMChatDividerLabel`, used by `MessagingHistoryView`, `NativeChannelHistoryView`) | ✓ | "12/5 2:00 PM" → "December 5 2:00 PM" | Done |
+
 ## Not done (next run starts here)
+- Run 105 finished the month/day spoken dates (ticket tag, roam route name, IM row time, chat divider). Left: `OfficialPrivateFactsText.window` (Text concatenation "12/5 2:00 PM (Beijing time)" — needs a parallel spoken builder), `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
+- Run 104 finished the player "n/N" counter list (9 fixed). Left, lower priority: month/day "%lld/%lld" dates read as dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`); `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
+- Run 103 did the `LabeledContent` scan (clean) and 9 files of the "n/N" catalog-string scan. Left from that scan (player, no spoken form yet): `NearbyTeamViews:442` leader line, `MiniCropView:127/245` crop progress, `TicketPassSheet:117` pager position, `PlayLeadBar:66` arrived, `TeamOrientBoardView:84` summary, `NativeChannelChainView:94` chain slots, `ClubHostCertImagesSection:62` / `ClubGapRound4Views:96` cert photo count, `PlayDirectorBroadcastForm:120` length, `BundleAppealView:67` evidence; month/day "%lld/%lld" dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`) read as dates, lower priority.
 - Run 102 finished the leading-glyph-in-text-button scan (4 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), (the `Toggle` leading-glyph scan is clean: the one hit is a `Label` icon in merchant).
 - Run 101 finished the non-ternary glyph-in-`.combine` scan (3 fixed). Next: pages in the area without a row; the trailing-chevron-in-button scan is done too (9 fixed). Candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and leading decorative SF Symbols inside text `Button` labels that are not `Label`s (read before the title).
 - Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.

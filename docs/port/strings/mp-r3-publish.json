@@ -6708,5 +6708,22 @@
         }
       }
     }
+  },
+  "templateMetadata.categoriesSelected %lld": {
+    "extractionState": "manual",
+    "localizations": {
+      "en": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "%lld selected"
+        }
+      },
+      "zh-Hans": {
+        "stringUnit": {
+          "state": "translated",
+          "value": "已选 %lld 项"
+        }
+      }
+    }
   }
 }

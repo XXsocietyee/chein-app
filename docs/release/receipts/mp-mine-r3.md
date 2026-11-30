@@ -1419,3 +1419,31 @@ Rebased on `origin/mp/r3-mine` (tip `2efd9a1f0`, continue 108); merged `origin/u
 
 Compile check: `CYStateLayout(kind:title:detail:primary:primaryIdentifier:)` (`App/DesignSystem/CYStateKit.swift:125`), same call shape as `RouteUnavailableState` (`App/MemberMissingLinkState.swift:33`); `\.dismiss` / `\.isPresented` environment; no `//` before a closing brace. #688 (`MyProjectMutationViews` 已完成 catalog key) is the B half.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. `test_personal_location_share_checker_parser.py` has 1 failure that is pre-existing on the base (`personalLocationShare.loadingEligibility` missing from the rendered set; unrelated to this change, both `unavailable.*` keys still rendered). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 110 (11-29, half-hourly run): compliance unknown state read three times by VoiceOver
+
+Rebased on `origin/mp/r3-mine` (tip `7735dfa3c`, continue 109); merged `origin/ui/combined-r7` (`f8864fbf2`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; Me-area files changed upstream are a11y-dt chevron `accessibilityHidden` lines in Settings / Account, no conflict). `origin/mp/r3-mine-b` has nothing new (`098950609`, run 34). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `cf5666d2a` (batch 21): #667 fixed in continue 109; #688 (`MyProjectMutationViews` 已完成 chip, label = value = hint) stays the B half. Re-scan this run: Me-area views whose `accessibilityHint` repeats the `accessibilityLabel`.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 设置 → 注销账号 (account compliance), unknown result state | `App/AccountComplianceViews.swift:665` | C | **Fixed (P0 a11y).** The unknown state set label 状态未知, value "—" and hint 状态未知 on the same `Text`, so VoiceOver read "状态未知, —, 状态未知". The overrides are removed; the `Text` reads itself once. Identifier `compliance.unknown` kept (Core tests pin the key in Core, not the view modifiers). |
+| Same scan, other hits | `App/MyProjectMutationViews.swift:40/53/63` | — | Left for the B half (#688 is the same file). |
+
+Compile check: only removed modifiers from a `Text` in a `switch` case; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 111 (11-30, hourly run): orient-score entry issue copy (k60 #705)
+
+Rebased on `origin/mp/r3-mine` (tip `f60fabae9`, continue 110); merged `origin/ui/combined-r7` (`02224f2da`; only other lanes' receipts conflicted, took combined) and `origin/mp/r3-mine-b` (run 35: #688 fixed, so the `MyProjectMutationViews` hand-off from continue 110 is closed **(B lane)**). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 22 (`f91d671c1`) closes #667 and hands one new row `→ mine`: #705 (copy-only). Split at run start (15:45 rule): one open row → A half.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 参与详情 (`subpackageMember` mycanyuinfo) → 定向成绩 entry, unavailable state, k60 #705 | `App/OrphanScreenMounts.swift:95-103`; `Resources/OrphanMounts.xcstrings` | C | **Fixed.** The MP cy-error line and its retry used inline `CoreLoopCopy.t(zh, en)`: now table keys `orphanMount.orientScore.entry.issue` (角色卡与成绩入口暂不可用 / Character card and score are unavailable right now) and `orphanMount.orientScore.entry.retry` (重新加载 / Reload) in the same `OrphanMounts` table as the entry title, same words. The now-unused `locale` environment property is removed. Identifiers `playerJourney.orientScore.entry.issue/retry` unchanged; no test or contract pins the old literals. |
+
+Compile check: `Text(_ key: LocalizedStringKey, tableName:)` is the same form as the entry label two lines below (`Text("orphanMount.orientScore.entry", tableName: "OrphanMounts")`); `locale` had no other use in the struct; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 112 (11-30, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `0ccafaaf1`, continue 111); merged `origin/ui/combined-r7` (`832872ef5`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift file changed upstream). `origin/mp/r3-mine-b` has nothing new (`7e1b12cc0`, run 35). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22): #705 fixed in continue 111, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): accessibility hint equal to label (0 hits), `.font(.system(size:))` / `.tracking` / `.kerning` (0 hits), `ContentUnavailableView` error states without an action: `MemberTemplateDetailView:68` has 重试 below it, the others are list empty states (no action in the MP either). `MemberIdentityAvatarView:160` literal `用户头像` is a catalog key with en "User avatar". No code change.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

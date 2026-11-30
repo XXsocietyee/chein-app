@@ -165,6 +165,7 @@ import SwiftUI
     let original: ProjectThemeAudioPresentation.Presentation
     let close: () -> Void
     @StateObject private var model: ProjectStoryAudioAuthorModel
+    @Environment(\.rootSignIn) private var rootSignIn
     init(original: ProjectThemeAudioPresentation.Presentation, picker: (any ProjectStoryAudioSelecting)? = nil,
          apply: @escaping (ProjectThemeAudioPresentation.Presentation) -> Void, close: @escaping () -> Void) {
         self.original = original; self.close = close
@@ -236,7 +237,27 @@ import SwiftUI
         if flow.unresolvedUploadCount > 0 && !flow.hasUnstoredReceipt { Text("projectStoryAudio.unknown") }
         if flow.state == .localSaveFailed { Text("projectStoryAudio.localFailed") }
         if flow.state == .failed { Text("projectStoryAudio.failed") }
-        if flow.state == .unauthorized { Text("projectStoryAudio.unauthorized") }
+        if flow.state == .unauthorized {
+            Section {
+                Text("projectStoryAudio.unauthorized")
+                if rootSignIn.isAvailable {
+                    Button { signInFromSheet() } label: { Text("mp.common.signIn") }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("projectThemeAudio.signIn")
+                }
+            }
+        }
         if flow.state == .uploading { CYLoadingState(messageIdentifier: "projectStoryAudio.uploading") }
+    }
+    /// k60-states #701 (F21 in a sheet, as #622): close this sheet first, then open the root sign-in sheet over
+    /// the project editor, so the player is never left on a text-only 请重新登录 line.
+    private func signInFromSheet() {
+        let signIn = rootSignIn
+        model.close()
+        close()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn()
+        }
     }
 }

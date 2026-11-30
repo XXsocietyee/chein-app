@@ -3726,3 +3726,36 @@ Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, han
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+
+### Run 108 (2026-11-29): merge + re-scan, no gate-flagged file left in the lane
+Merged combined-r7 (clean, 26 App files from area / mp-states lanes). No new sweep (still build 8b103a0d8), no new coordinator finding for this lane.
+The merged App diff adds no raw font / tracking / raw colour / `.foregroundColor` / gradient / shadow / raw radius / bare `ProgressView()`.
+Shared kit reviewed: mp-states changed `App/DesignSystem/CYSharedStates.swift` so `CYInlineError` (retryable) and `CYSectionFailure` take the offline
+look (`wifi.slash`, secondary colour, `cy.error.offlineDetail`, key present in `Localizable.xcstrings`) when `SharedNetworkReachabilityState.shared.isOnline`
+is false — the same rule `CYStates.swift:165` already uses, so one offline pattern across the three state views. Note: the flag is a plain locked Bool,
+not observed, so the look updates on the next render (retry / phase change), not the instant the path changes; acceptable for a failure label, no edit.
+Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, handed to mp-roam / mp-nav in run 100), `check_a11y_lint` 0 new,
+`check_scaffold` exit 0, `contract_ratchet --check` 46 / 46 new 0.
+
+### Not done (next run)
+- 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+
+### Run 109 (2026-11-30): merge + re-scan, no gate-flagged file left in the lane
+Merged combined-r7 (clean, 50 commits, 16 App files from area / k60 lanes plus new K60 Core contract tests). No new sweep (still build 8b103a0d8),
+brief unchanged since 11-29 15:00, no new coordinator finding for this lane. The merged App diff adds no raw font / tracking / raw colour /
+`.foregroundColor` / gradient / shadow / raw radius / bare `ProgressView()`.
+Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, handed to mp-roam / mp-nav in run 100), `check_a11y_lint` 0 new,
+`check_scaffold` exit 0, `contract_ratchet --check` 46 / 46 new 0.
+
+### Not done (next run)
+- 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
+
+### Run 110 (2026-11-30): merge + re-scan, no gate-flagged file left in the lane
+Merged combined-r7 (clean, 22 App files from area lanes, incl. `WorkshopPaid*`). No new sweep (still build 8b103a0d8), brief unchanged since
+11-29 15:00, no new coordinator finding for this lane. The merged App diff adds no raw font / tracking / raw colour / `.foregroundColor` /
+gradient / shadow / raw radius / bare `ProgressView()`.
+Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, handed to mp-roam / mp-nav in run 100), self-test 51 PASS,
+`check_a11y_lint` 0 new, `check_scaffold` exit 0, `contract_ratchet --check` 46 / 46 new 0.
+
+### Not done (next run)
+- 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).

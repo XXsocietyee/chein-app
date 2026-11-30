@@ -47,6 +47,21 @@ struct ClubOperationsEntryButton: View {
     @State private var pendingWelcomeReturn: ClubWelcomeNoteConfirmedReturn?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var entryTypeSize
+    @Environment(\.rootSignIn) private var rootSignIn
+    /// mp-states r3 (MP create wxml:20 · 登录): the root sign-in sheet cannot open over this sheet, so 登录 inside it
+    /// closes the create / manage sheet first and opens the sign-in sheet once it is gone.
+    private var sheetSignIn: RootSignIn {
+        guard rootSignIn.isAvailable else { return rootSignIn }
+        let signIn = rootSignIn
+        let close = $visit
+        return RootSignIn { resume in
+            close.wrappedValue = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                signIn(then: resume)
+            }
+        }
+    }
     var body: some View {
         Button {
             guard visit == nil else { return }
@@ -83,6 +98,7 @@ struct ClubOperationsEntryButton: View {
                             pendingWelcomeReturn = result
                         })
                 }.id(opened.id)
+                .environment(\.rootSignIn, sheetSignIn)
             }.cySheet(detents: [.large])
             }
             .onChange(of: identity) { _, _ in visit?.retire(); lastVisit?.retire(); pendingReturn = nil; pendingWelcomeReturn = nil; visit = nil }

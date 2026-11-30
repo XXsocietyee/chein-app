@@ -29,7 +29,9 @@ struct IMInboxTimeLabel: View {
         case .clock(let value)?: Text(verbatim: value)
         case .yesterday?: Text("im.time.yesterday")
         case .weekday(let day)?: Text(Self.weekdayKey(day))
-        case .monthDay(let month, let day)?: Text("im.time.monthDay \(month) \(day)")
+        case .monthDay(let month, let day)?:
+            Text("im.time.monthDay \(month) \(day)")
+                .accessibilityLabel(Text(verbatim: PageTemplateVoiceOver.monthDay(month: month, day: day)))
         case nil: EmptyView()
         }
     }
@@ -53,7 +55,9 @@ struct IMChatDividerLabel: View {
         switch divider {
         case .today(let clock): Text(verbatim: clock)
         case .yesterday(let clock): Text("im.time.yesterdayAt \(clock)")
-        case .date(let month, let day, let clock): Text("im.time.monthDayAt \(month) \(day) \(clock)")
+        case .date(let month, let day, let clock):
+            Text("im.time.monthDayAt \(month) \(day) \(clock)")
+                .accessibilityLabel(Text(verbatim: PageTemplateVoiceOver.monthDay(month: month, day: day) + " " + clock))
         }
     }
 }

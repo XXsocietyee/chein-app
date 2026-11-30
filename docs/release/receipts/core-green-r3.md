@@ -306,3 +306,48 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 1 Core change and 6 new K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 16 (11-29)
+
+`docs/release/core-test-failures-1129.md` has no new failure list: it is still the 04:03 UTC list, which runs 1–3 closed. The newest Mac result is still the 12:40 UTC note: 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`02224f2da`) cleanly. It changes no Core production code since run 15. It adds 7 Core test files and extends 3 more, and no Mac run has covered any of them yet:
+- New: K60 ChannelManagement, ChannelMemberState, CityAcquisitionQuote, CityOriginalReceipt, FundPreflight, SupportTicket, TopicAttributeAuthor.
+- Extended: K60 Play (check bargain/momentum/rest catalog pin), TopicWrite (v2 update) and Workshop (legacy purchased v1 pin).
+
+I read them against Core without a compiler.
+- **Compile:** labels, `try`/`await` (including the throwing `APIConfiguration`, `OperationEndpointApproval`, `PlayExperienceSession`, `NativeChannelManagement*` and `CityAcquisitionApproval` inits), `@MainActor` isolation, access level and protocol conformance all check out. None of the 03:10, 12:40 or 15:00 UTC traps is present, and no helper name collides.
+- **Runtime:** every expected path, query, body, version step, receipt and route mark traces right, except for one test, which would have failed:
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| K60FundPreflightContractTests.testPreflightIsPostJSONWithAmountAndBankFieldsAndDecodesTheChallenge | The test expected the server's raw masks `****1234` / `***5678`. The app deliberately re-masks them through `BankWithdrawalDraft.mask` (`Core/BankWithdrawalContracts.swift:30-33, 107-108`), so a player sees only the last 4 digits in the app's own `•••• 1234` form, the same form `WalletCommerceTests:192` already pins | (b) test updated to `•••• 1234` / `•••• 5678`. It still asserts that only the last 4 digits show (`10ed6e0d0`) | `Tests/CoreTests/K60FundPreflightContractTests.swift` |
+
+Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 17 (11-30)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. No newer Mac failure list exists: the brief's newest result is still 19297 passed, 0 failed on `e1e314682` (12:40 UTC).
+
+I merged `origin/ui/combined-r7` (`c1a3890ab`) cleanly. It changes no Core production code since run 16. It adds 4 Core test files and extends 2 more, and no Mac run has covered any of them yet:
+- New: K60 ChannelGovernanceReceipt, CircleThemeOfferCard, PlayDepth, RoamNodeWalking.
+- Extended: K60 CityAcquisitionQuote (titles, QUOTE/CONFIRM command, `allowsWrite` approval) and CityGameLoop (action receipt GET).
+
+I read each test against the Core code it drives, without a compiler.
+- **Compile:** labels, `try`/`await`, `@MainActor` isolation, access level (internal `submit`/`original`/`payloadHash` through `@testable`), throwing inits and protocol conformance all check out. None of the 03:10, 12:40 or 15:00 UTC traps is present.
+- **Runtime:** every expected path, query, body key set, receipt state and error traces right. The cases I checked closely:
+  - Moderation receipt: only `NOT_FOUND` + `retry_with_original_request: true` re-sends the journaled bytes. `PENDING` and a false flag stay `unknown` and send no second POST.
+  - Report receipt: a different `body_digest` stays `unknown`.
+  - Circle card: `recordedMerchantCount: 2` leaves only the `NEXT_PICK` stage.
+  - City acquisition: a read-only approval refuses the CONFIRM in the transport before any send. In the titles ledger, `pointsBefore - pointsAfter` must equal `pointCost`.
+  - Node detail: `RoamNodeDetail` turns the half-width `?` into `？`, as the test expects. A 410 maps to `nodeUnavailable` and `节点不存在` to `nodeNotFound`.
+  - Walking target: only WGS84 is accepted, the revision must name the node, `monotonicDeadline` is 4000 + 120, and a merchant reference sends nothing.
+  - Video-bounty accrual: it is in `moneyOrCashSensitiveMarkers`, so it is never auto-replayed.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | No failures in the newest run (19297/0). No Core production change. 4 new and 2 extended K60 test files reviewed, no problems found | — | — |
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
