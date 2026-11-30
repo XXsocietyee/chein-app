@@ -90,6 +90,16 @@ S = {
     'playkit.random.pick': ('This one', '就这张'),
     'playkit.random.backToDeck': ('Back to the deck', '回到牌堆'),
     'playkit.random.backToDeck.a11y': ('Close the details', '收起详情'),
+    # playkit-qa/index.wxml:64-97 evidence table
+    'playkit.qa.rules': ('Rules', '规则'),
+    'playkit.qa.rule %@ %@': ('Rule %1$@: %2$@', '规则 %1$@：%2$@'),
+    'playkit.qa.rule.hot %@ %@': ("Rule %1$@: %2$@, not met", '规则 %1$@：%2$@，没对上'),
+    'playkit.qa.restoreAll': ('Restore all', '全部恢复'),
+    'playkit.qa.pickRow %@': ('Pick this row: %@', '选这一行：%@'),
+    'playkit.qa.strike': ('Tap to strike out', '点一下划掉'),
+    'playkit.qa.unstrike': ('Struck out, tap to restore', '已划掉，点一下恢复'),
+    'playkit.qa.struck': ('Struck out', '已划掉'),
+    'playkit.qa.cellEmpty': ('empty', '空'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 
