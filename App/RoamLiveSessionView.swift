@@ -91,6 +91,8 @@ import QuestifyCore
     @State private var locationPrimingAllowed = false
     /// ROAM-2: pages/roam `openCheckinView` after a confirmed visit → 城市贴纸 / 今日城市签.
     @State private var checkin: RoamCheckinTarget?
+    /// The last place visit that failed (MP `_sendCheckin` / `_discoverRoamPoi` toasts are per operation).
+    @State private var visitFailure: RoamVisitFailureCopy.Failure?
     /// MP 主题半屏 (`openTopicView`): a registered shop carrying a topic.
     @State private var topicShop: RoamLiveTopicShop?
     @State private var revealTick = 0
@@ -1008,6 +1010,9 @@ import QuestifyCore
                     Task {
                         let before = owner.actionConfirmed(place, shop: false)
                         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
+                        if let failed = owner.error, !owner.actionConfirmed(place, shop: shop) {
+                            visitFailure = .init(shop: shop, errorID: String(reflecting: failed), gap: owner.gapMeters(place, shop: shop))
+                        } else { visitFailure = nil }
                         if owner.actionConfirmed(place, shop: shop) {
                             checkin = RoamCheckinTarget(place: place.name.isEmpty ? nil : place.name, at: Date())
                         }
@@ -1019,12 +1024,17 @@ import QuestifyCore
                 }
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
-                    Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary)
+                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places keep the walk-closer line (MP 靠近后可确认地点).
+                    if shop { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                    else { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                 }
             }
         }
     }
     private func errorText(_ error: Error) -> LocalizedStringKey {
+        if let failure = visitFailure, failure.errorID == String(reflecting: error) {
+            return RoamVisitFailureCopy.text(error, failure: failure)
+        }
         if error as? RoamLiveFailure == .locationQuality { return "roam.live.locationQuality" }
         if error as? RoamLiveFailure == .outOfRange { return "roam.live.outOfRange" }
         if error as? RoamLiveFailure == .journalUnavailable { return "roam.live.storageError" }
@@ -1789,5 +1799,33 @@ struct RoamLiveIdleDetector: Equatable {
     func isIdle(at now: Date) -> Bool {
         guard anchor != nil, let since else { return false }
         return now.timeIntervalSince(since) >= Self.holdSeconds
+    }
+}
+
+/// MP pages/roam `_sendCheckin` (shop 打卡) and `_discoverRoamPoi` (确认到点) failure toasts, keyed by the failure kind.
+enum RoamVisitFailureCopy {
+    struct Failure: Equatable { let shop: Bool; let errorID: String; let gap: Int? }
+    static func text(_ error: Error, failure: Failure) -> LocalizedStringKey {
+        let live = error as? RoamLiveFailure
+        let network = error is URLError
+        let unknown: Bool = {
+            if live == .unresolvedVisit { return true }
+            if case .httpStatus? = error as? APIError { return true }
+            return false
+        }()
+        if failure.shop {
+            if live == .outOfRange, let gap = failure.gap, gap > 0 { return "roam.g1.checkin.gap \(gap)" }
+            if network { return "roam.g1.checkin.net" }
+            if live == .recoveryRequired { return "roam.g1.checkin.noSession" }
+            if unknown { return "roam.g1.checkin.unknown" }
+            if live == .locationQuality { return "roam.live.locationQuality" }
+            return "roam.g1.checkin.failed"
+        }
+        if network { return "roam.g1.discover.net" }
+        if live == .recoveryRequired { return "roam.g1.discover.noSession" }
+        if unknown { return "roam.g1.discover.unknown" }
+        if live == .outOfRange { return "roam.g1.discover.near" }
+        if live == .locationQuality { return "roam.live.locationQuality" }
+        return "roam.g1.discover.failed"
     }
 }

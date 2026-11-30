@@ -56,6 +56,22 @@ S = {
     'nearby.g1.reject.confirm': ('Reject application', '拒绝申请'),
     # G1R-CODE-1: MP citynode-code missing state = cy-empty kind="missing-param" default title + 返回
     'roamSub.w208.voucher.missing': ('This link has expired', '链接已失效'),
+    # G1R-ROAM-3: MP pages/roam startVisit / _sendCheckin / _discoverRoamPoi copy
+    'roam.g1.checkin.far %lld': ('%lld m to go before you can check in', '还差 %lld 米才能打卡'),
+    'roam.g1.checkin.gap %lld': ('%lld m to go. Walk closer, then check in.', '还差 %lld 米，走近后再打卡'),
+    'roam.g1.checkin.net': ("The check-in didn't send: no network. This stop isn't recorded yet. Walk closer and try again once you're back online.", '打卡没送出去，网络不通。这一站还没记上，恢复网络后走近再试。'),
+    'roam.g1.checkin.noSession': ("This roam hasn't started recording yet. Walk a little on the map first, then come back to check in.", '这次漫游还没正式开始记录。先在地图上走一小段，再回来打卡。'),
+    'roam.g1.checkin.unknown': ("The service responded unexpectedly, so the check-in result isn't confirmed. Reopen later to check, and don't submit again yet.", '服务响应异常，打卡结果待确认。请稍后重新进入查看，暂请勿重复提交。'),
+    'roam.g1.checkin.failed': ("This check-in isn't confirmed yet. Walk a little closer and try again.", '这次打卡还没有确认成功，走近一点再试。'),
+    'roam.g1.discover.net': ("The confirmation didn't send. You can retry once the network is back.", '确认没有送出去，网络恢复后可以重试。'),
+    'roam.g1.discover.noSession': ('Move a little first to start this roam record, then confirm the place.', '先移动一小段，建立本次漫游记录后再确认地点。'),
+    'roam.g1.discover.unknown': ("The service responded unexpectedly, so the result isn't confirmed. Reopen later to check, and don't submit again yet.", '服务响应异常，确认结果待确认。请稍后重新进入查看，暂请勿重复提交。'),
+    'roam.g1.discover.near': ('Get closer to confirm the place.', '靠近后可确认地点'),
+    'roam.g1.discover.failed': ("Can't confirm this arrival right now. Stay where you are and try again.", '暂时无法确认这次到点，可以保持当前位置后重试。'),
+    # G1R-ROAM-4: MP clear-cache half sheet title (ph1) and settle recovery cy-error sub / retry
+    'roamTools.clearCache.confirmTitle': ('Clear local cache', '清空本机缓存'),
+    'roam.live.recoveryHint': ("The result wasn't saved. Try again.", '结果未保存，请重试'),
+    'roam.live.recover': ('Confirm roam result', '确认漫游结果'),
 }
 
 
