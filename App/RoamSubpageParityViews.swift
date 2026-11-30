@@ -205,7 +205,9 @@ struct RoamSessionRouteNameText: View {
         case .zone(let zone): Text(verbatim: zone)
         case .places(let first, let count): Text("roamSub.w208.session.route.places \(first) \(count)")
         case .place(let place): Text("roamSub.w208.session.route.place \(place)")
-        case .date(let month, let day): Text("roamSub.w208.session.route.date \(month) \(day)")
+        case .date(let month, let day):
+            Text("roamSub.w208.session.route.date \(month) \(day)")
+                .accessibilityLabel(Text("roamSub.w208.session.route.date.a11y \(PageTemplateVoiceOver.monthDay(month: month, day: day))"))
         case .generic: Text("roamSub.w208.session.route.generic")
         }
     }

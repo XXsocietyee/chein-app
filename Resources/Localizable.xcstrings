@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "ticketWallet.tag.startsOn.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@开始"
+          }
+        }
+      }
+    },
+    "roamSub.w208.session.route.date.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City roam footprints, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@城市漫游足迹"
+          }
+        }
+      }
+    },
     "club.host.cert.title.a11y %lld %lld": {
       "extractionState": "manual",
       "localizations": {
