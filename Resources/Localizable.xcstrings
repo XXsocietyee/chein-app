@@ -133151,7 +133151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load this conversation successfully before sending."
+            "value": "Wait for this conversation to load before sending."
           }
         },
         "zh-Hans": {
@@ -236569,7 +236569,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t refresh. These are the last successfully loaded activities for this account."
+            "value": "Couldn’t refresh. Showing the activities from your last refresh."
           }
         },
         "zh-Hans": {
