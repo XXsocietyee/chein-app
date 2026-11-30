@@ -13,6 +13,8 @@ Ready in the tree:
   that says "unset" is out of date), strict ATS, in-app account deletion, Sign in with Apple next to WeChat.
 - Guest browse: a returning guest now opens on the tabs (first run keeps the welcome); writes ask for sign-in. Fixed `411925bb7`.
 - 3.1.1: an unpaid self-play pass order no longer offers WeChat/Alipay re-pay in the app. Fixed `61f8b913e`.
+- Location purpose string and priming card lead with the MP wording 「用于确定首页城市、到点打卡判定与漫游足迹记录」 (`ccefa8722`).
+- Version is 1.0.0 (2); privacy manifest types all verified as collected (none trimmed); `chein://` stays registered for the widget; native QR scanner exists. See `docs/parity-g2/launch.md` Round 2.
 
 Blockers, most likely rejection or no-launch first:
 

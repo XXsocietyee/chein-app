@@ -76,8 +76,36 @@ changed or what this lane found.
 
 Nothing found in `App/Play*`, `App/Roam*`, `App/Template*`, `App/Journey*`, `App/Team*`, `App/GrowthCenter*`, `App/ObjectCard*`, badge or stamp views in this pass. The crash scan found no runtime `try!`/`fatalError` there.
 
+## Round 2 (2026-11-30 21:00, owner: "work from the docs")
+
+### launch-readiness.md §5 owner to-do, items without an owner-only credential
+
+| # | item | result | commit |
+|---|---|---|---|
+| 4 | Version 1.0 | Already `MARKETING_VERSION = 1.0.0`, `CURRENT_PROJECT_VERSION = 2` in `Config/Base.xcconfig:6-7` (Lane T `177fcaf04`; `tools/bump_version.py` reads it back). `version-scheme.md` noted. The next upload raises the build (`--apply --marketing 1.0.0 --build 3`); that is the owner's upload step | `ccefa8722` (doc) |
+| 5 | Trim privacy manifest (User ID, Purchase History, Email, Physical Address) | Checked in code, none trimmed. User ID: account id in `Core/AnalyticsEventClient.swift` `actorScope member:<id>`. Purchase History: registration orders created in the app (`Core/RegistrationContracts.swift`). Physical Address: participant edit sends `province`/`detailAddress` (`Core/ParticipantForm.swift:48`). Email: the registration wire carries `email` (`Core/RegistrationContracts.swift:233`) and the MP sends `userInfo.email` (`pages/activity/baoming/baoming.js:1454`); the fail-closed `Tests/ContractChecks/test_privacy_manifest_contract.py` pins it. A trial removal failed that check, so it was reverted rather than weakening the check. The 11-08 "over-declaration" list is out of date | — |
+| 8 | Location-permission wording | The MP has its own wording, `app.json` `permission.scope.userLocation.desc` 「用于确定首页城市、到点打卡判定与漫游足迹记录」. It now leads `NSLocationWhenInUseUsageDescription` (zh verbatim + en) and the priming card. The background and nearby-sharing disclosure that follows stays. `test_app_store_privacy_launch_contracts`, `test_wp11_session_location` and `test_runtime_dependency_wiring` pass. `check_personal_location_share.py` has the same 3 failures before and after | `ccefa8722` |
+| 9 | Register `chein://` | Already registered (`Config/Info.plist` `CFBundleURLTypes` `chein`). Neither the MP, nor the backend, nor a website emits `chein://` (grep of `XXsocietyee/chengyin`: 0 hits). The app's own widget and Live Activity emit it (`Core/QuestWidgetBoard.swift:110-122`, `chein://ticket/<id>`, `chein://mp/...`), and a widget URL needs a scheme the app owns. **Keep registered**; no change | — |
+| 10 | Club-event Today card needs a backend start-date field | The MP home (`pages/index/index`) has no Today card. The app card (`App/HomeFeedView.swift:22`) has no ticket or club-event source wired, so it shows "Start a roam". **Proposed default:** keep it unwired (no MP counterpart, no backend field requested). Wiring the ticket wallet later is optional | — |
+| 12 | Camera QR scanner | Now built: `App/NativeQRScanner.swift` (also `CityOrientationPunchSheet`, `CameraKits`). The MP scans with `wx.scanCode` on 8 pages (club detail, official detail/organizer, event attendance, playkit scan, POI detail, participation detail, profile). **Proposed default:** ship the native scanner for the same entries. The to-do is out of date | — |
+
+`docs/release/app-store-pack.md` §2: PROPOSED values added where public evidence exists: support phone 15229020419 and copyright `西安吾令文化传媒有限公司` (both from the MP privacy and agreement texts, already in `Core/SettingsSourceLegalCatalog.swift`). Privacy, support and terms URLs: no hosted page exists, so none is invented. ICP number: none. Commit `d6ce9efd1`.
+
+### Remaining non-OK rows: why each stays open
+
+| row | why it cannot be closed in this repo |
+|---|---|
+| #6 report coverage | Owner decision (no report entry on 5 screens). Changing it would add buttons the MP does not have |
+| #7 square/profile block | MP removed 屏蔽 there too (CU-M-43). IM block meets 1.2 |
+| #9, #10 IAP | Needs App Store Connect products and server Apple-transaction verification (owner console + backend) |
+| #12 group passes / redeem codes | Owner decision 11-29 (real-world seats, review notes) |
+| #13 WeChat pay/login | Owner values: AppID, merchant ID, SDK binary |
+| #17 universal links | AASA must be hosted on `www.chengyinhub.com` (backend deploy) and associated domains enabled on the App ID (console) |
+| #18 push | No backend device-token endpoint; APNs key is a credential |
+| #25 background `audio` | The MP declares the same `requiredBackgroundModes` (`app.json`: location, audio), and the owner kept it (r3 #6). Owner decides between a background narration player and removing the mode |
+
 ## Counts
 
 OK 15 · BUG 3 (all fixed: #11, #22, #24) · PARTIAL 2 (#6 → GATED-owner, #20 → fixed) · MISSING 0 · GATED-owner 7 (#6, #7 partly, #9/#10 IAP, #12, #13, #17, #25) · BLOCKED-backend 2 (#17 AASA hosting, #18 push).
 
-STATUS: PARTIAL - launch-scope audit done, 3 bugs fixed (guest launch, self-play pass re-pay, stale preflight); IAP, WeChat pay/login, AASA, push and report-coverage remain owner/backend decisions.
+STATUS: PARTIAL - audit done; 3 bugs fixed, MP location wording adopted, owner to-dos #4/#5/#9/#10/#12 resolved or proposed, app-store-pack PROPOSED values added; remaining rows need owner console/credentials or backend (IAP, WeChat values, AASA, push, report coverage, background audio).
