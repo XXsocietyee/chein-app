@@ -383797,6 +383797,54 @@
           }
         }
       }
+    },
+    "topic.reviews.verified": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed on foot"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已实走通关"
+          }
+        }
+      }
+    },
+    "topic.reviews.spoiler.cta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Contains spoilers · Tap to show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含剧透 · 点击展开"
+          }
+        }
+      }
+    },
+    "topic.reviews.spoiler.a11y": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Review contains spoilers, tap to show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含剧透评价，点此展开查看"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

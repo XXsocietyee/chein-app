@@ -75,6 +75,8 @@ private struct TopicReviewCard: View {
     @ScaledMetric(relativeTo: .footnote) private var starSize: CGFloat = 12
     let review: TopicReview
     let index: Int
+    /// MP wave2 `revealCommentSpoiler`: a spoiler review stays veiled until tapped.
+    @State private var spoilerRevealed = false
 
     private var reviewReportTarget: UGCSafetyReportTarget {
         .topic(id: max(1, safetySubjectID ?? 1))
@@ -97,6 +99,13 @@ private struct TopicReviewCard: View {
                     }
                     .font(.headline)
                     .accessibilityIdentifier("topic.reviews.author.\(index)")
+                    // MP wave2 index.wxml `rev-verified`: 已实走通关 beside the author.
+                    if review.verified {
+                        Text("topic.reviews.verified")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .accessibilityIdentifier("topic.reviews.verified.\(index)")
+                    }
                     if let date = review.createTime {
                         Text(verbatim: LocaleDisplay.civil(date, locale: locale))
                             .font(.footnote)
@@ -110,18 +119,50 @@ private struct TopicReviewCard: View {
                 }
             }
             // MP item-desc is empty when there is no text; no placeholder sentence as data.
-            if let contents = review.contents {
-                Text(verbatim: contents)
-                    .textSelection(.enabled)
-                    .accessibilityIdentifier("topic.reviews.text.\(index)")
+            // MP wave2 `rev-dims` / `rev-tags`: server dimensions and tags, else the inline markers.
+            if !review.dimensions.isEmpty || !review.tags.isEmpty {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 6) { chips }
+                    VStack(alignment: .leading, spacing: 4) { chips }
+                }
+                .accessibilityIdentifier("topic.reviews.chips.\(index)")
+            }
+            // MP item-desc is the decorated text (markers removed); a spoiler is veiled behind 含剧透 · 点击展开.
+            if let contents = review.displayText {
+                if review.isSpoiler && !spoilerRevealed {
+                    Button { spoilerRevealed = true } label: {
+                        ZStack {
+                            Text(verbatim: contents).lineLimit(2).blur(radius: 6).accessibilityHidden(true)
+                            Text("topic.reviews.spoiler.cta").font(.subheadline.weight(.semibold))
+                        }
+                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("topic.reviews.spoiler.a11y"))
+                    .accessibilityIdentifier("topic.reviews.spoiler.\(index)")
+                } else {
+                    Text(verbatim: contents)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("topic.reviews.text.\(index)")
+                }
             }
             UGCReviewSafetyFooter(
                 target: reviewReportTarget,
-                subjectTitle: review.contents,
+                subjectTitle: review.displayText,
                 authorName: review.authorName
             )
         }
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    @ViewBuilder private var chips: some View {
+        ForEach(Array((review.dimensions + review.tags).enumerated()), id: \.offset) { _, chip in
+            Text(verbatim: chip)
+                .font(.caption)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Color.secondary.opacity(0.12)))
+        }
     }
 
     private func stars(_ rating: Int) -> some View {

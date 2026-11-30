@@ -97,6 +97,25 @@ final class TopicReviewsTests: XCTestCase {
         XCTAssertFalse(detail.isOwner)
         XCTAssertEqual(detail.reviews.preview[0].contents, "Public review")
         XCTAssertEqual(Set(Mirror(reflecting: detail.reviews.preview[0]).children.compactMap(\.label)),
-                       Set(["authorName", "createTime", "rating", "contents"]))
+                       Set(["authorName", "createTime", "rating", "contents", "displayText", "isSpoiler", "verified", "dimensions", "tags"]))
+    }
+
+    /// MP wave2 pages/topic/utils/review-view.js decorateComment.
+    func testWave2ReviewMarkersAreStrippedAndSpoilerFolded() throws {
+        let reviews = try decode(#", "commentList":[{"contents":"[剧透][氛围5/玩法4/实景3]【标签：烧脑，适合夜游】结局反转很好"},{"contents":"[剧透]raw","displayContent":"服务端正文","spoiler":true,"verifiedPlayer":true,"dimensions":{"氛围":5,"玩法":0},"tags":["治愈"]},{"contents":"普通评价"}]"#)
+        let inline = reviews.preview[0]
+        XCTAssertEqual(inline.displayText, "结局反转很好")
+        XCTAssertTrue(inline.isSpoiler)
+        XCTAssertEqual(inline.dimensions, ["氛围 5", "玩法 4", "实景 3"])
+        XCTAssertEqual(inline.tags, ["烧脑", "适合夜游"])
+        XCTAssertFalse(inline.verified)
+        let server = reviews.preview[1]
+        XCTAssertEqual(server.displayText, "服务端正文")
+        XCTAssertTrue(server.isSpoiler)
+        XCTAssertTrue(server.verified)
+        XCTAssertEqual(server.dimensions, ["氛围 5"])
+        XCTAssertEqual(server.tags, ["治愈"])
+        XCTAssertFalse(reviews.preview[2].isSpoiler)
+        XCTAssertEqual(reviews.preview[2].displayText, "普通评价")
     }
 }
