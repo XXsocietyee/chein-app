@@ -55,6 +55,14 @@ import XCTest
         let b = f.replacing(f.row(2), ["createTime": .string("2026-10-11 09:00:00")])
         XCTAssertEqual(try f.snapshot(sent: [b, a]).invitationTimeText, "10-11 09:00")
         XCTAssertNil(try f.snapshot().invitationTimeText)
+        // MP wave2 006afb51: January of the next year beats December.
+        let dec = f.replacing(f.row(3), ["createTime": .string("2026-12-30 20:00:00")])
+        let jan = f.replacing(f.row(4), ["createTime": .string("2027-01-02 08:00:00")])
+        XCTAssertEqual(try f.snapshot(sent: [dec, jan]).invitationTimeText, "01-02 08:00")
+    }
+    func testYearlessInvitationLabelsWrappingJanuaryShowNothing() {
+        XCTAssertNil(ClubLeadProgressSnapshot.latestInvitationLabel(["12-30 20:00", "01-02 08:00"]))
+        XCTAssertEqual(ClubLeadProgressSnapshot.latestInvitationLabel(["09-12 10:30", "10-11 09:00"]), "10-11 09:00")
     }
     func testWrongTopicsOrMalformedInvitationPayloadFailInsteadOfStage() {
         let f = LeadFixture()
