@@ -76,6 +76,7 @@ S = {
     'playScore.dim.BONUS': ('Bonus', '奖励'),
     'playScore.dim.PENALTY': ('Penalty', '处罚'),
     'playScore.dim.ADJUSTMENT': ('Adjustment', '调整'),
+    'playTools.character': ('My character', '我的角色'),
 }
 
 

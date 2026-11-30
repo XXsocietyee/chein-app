@@ -110,3 +110,18 @@ import SwiftUI
         }
     }
 }
+
+/// MP 游玩工具 我的角色 (`hudChar.state === 'ok'`, `openCharOverlay` → GET /api/play/character): the run's character card.
+/// The host gives the topic and the activity (nil outside an activity). Nil hides the row.
+typealias PlayCharacterDestination = (_ topicID: Int, _ activityID: Int?) -> AnyView
+
+private struct PlayCharacterDestinationKey: EnvironmentKey {
+    static let defaultValue: PlayCharacterDestination? = nil
+}
+
+extension EnvironmentValues {
+    var playCharacterDestination: PlayCharacterDestination? {
+        get { self[PlayCharacterDestinationKey.self] }
+        set { self[PlayCharacterDestinationKey.self] = newValue }
+    }
+}

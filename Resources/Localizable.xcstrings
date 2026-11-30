@@ -384783,6 +384783,23 @@
           }
         }
       }
+    },
+    "playTools.character": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My character"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的角色"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -31,6 +31,8 @@ public struct PlayToolsAndLeadSheetView: View {
     public var openCastBill: (() -> Void)? = nil
     /// MP 游玩工具 各站奖励 (`topicId && !isPreview`, `openJourneyRewards` → GET /api/play/journey/backpack). Nil hides the row.
     public var rewardsDestination: (() -> AnyView)? = nil
+    /// MP 游玩工具 我的角色 (after 本局读数, before 本局用时). Nil hides the row.
+    var characterDestination: (() -> AnyView)? = nil
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -200,6 +202,12 @@ public struct PlayToolsAndLeadSheetView: View {
                         } icon: { Image(systemName: "info.circle") }
                         .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("playTools.stats")
+                    }
+                }
+                if let characterDestination {
+                    Section {
+                        NavigationLink { characterDestination() } label: { Label("playTools.character", systemImage: "person.crop.square") }
+                            .accessibilityIdentifier("playTools.character")
                     }
                 }
                 if scoreDestination != nil || boardDestination != nil {

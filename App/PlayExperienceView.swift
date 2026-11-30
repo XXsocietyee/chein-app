@@ -82,6 +82,7 @@ struct PlayThemeMusicKey: Equatable {
     @State private var sessionStatsOff = false
     @Environment(\.playToolsSessionStatsLoader) private var sessionStatsLoader
     @Environment(\.playScoreScreenLoader) private var scoreScreenLoader
+    @Environment(\.playCharacterDestination) private var characterDestination
     @Environment(\.playOrientBoardLoader) private var orientBoardLoader
     @AppStorage(PlatformBGMPreference.storageKey) private var playBGMOn = PlatformBGMPreference.defaultValue
     @StateObject private var musicLifetime = PlayBackgroundMusicLifetime()
@@ -831,6 +832,17 @@ struct PlayThemeMusicKey: Equatable {
     }
     /// PLAY-6a: lead actions already sit in `PlayLeadSection` on the page, so the sheet carries stats + preferences.
     private var playToolsSheet: some View {
+        var sheet = playToolsSheetBase
+        // MP 我的角色: only when the route carries visible attributes (`loadHudCharacter`, a d20 theme).
+        if let destination = characterDestination, let result = model.snapshot?.result, let topicID = result.topicID, topicID > 0,
+           !(model.snapshot?.route?.attributes ?? []).isEmpty {
+            var activityID: Int?
+            if case .activity(let id) = model.scope { activityID = id }
+            sheet.characterDestination = { destination(topicID, activityID) }
+        }
+        return sheet
+    }
+    private var playToolsSheetBase: PlayToolsAndLeadSheetView {
         PlayToolsAndLeadSheetView(
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
             // MP 本局读数: 已完成 counts finished stations (`doneCount`), 还有游戏 the unfinished game stations.
