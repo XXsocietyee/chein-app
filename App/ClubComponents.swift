@@ -391,8 +391,9 @@ struct E3VideoCard: View {
         ZStack {
             CYIMCoverArt(seed: seed, systemImage: "film.fill", symbolSize: 44)
             // native-a r3: media controls on a dark system material (as Photos / TV), not a hand-tinted black disc.
+            // a11y-dt r3: thick (not ultra-thin) glass keeps the white glyph at 3:1 over bright generated covers.
             Image(systemName: "play.fill").accessibilityLabel(Text("messaging.video.play")).font(.title3).foregroundStyle(.white)
-                .frame(width: 52, height: 52).background(.ultraThinMaterial, in: Circle())
+                .frame(width: 52, height: 52).background(.thickMaterial, in: Circle())
                 .environment(\.colorScheme, .dark)
         }
         .frame(width: 240, height: 150)

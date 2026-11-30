@@ -42,7 +42,9 @@ import XCTest
     private func launch(rules: String, story: String) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-template-authoring", "--template-author-local-probe",
-                               "--uitesting-reset-language", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                               "--uitesting-reset-language", "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               // 剧情故事 lives in the folded 高级设置 group (MP editor-layout.js); open it for this flow.
+                               "-cy_temp_editor_advanced_open", "YES"]
         app.launchEnvironment["--template-author-rules-raw"] = rules
         app.launchEnvironment["--template-author-story-raw"] = story
         app.launchEnvironment["--template-author-story-text"] = legacySummary

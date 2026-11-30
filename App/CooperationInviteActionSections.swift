@@ -193,7 +193,7 @@ struct CooperationInviteTermsText: View {
         case .traffic: Text("cooperation.terms.traffic")
         case .share(let rate): Text("cooperation.detail.terms.share \(rate.map(cooperationInviteNumber) ?? "?")")
         case .fixed(let fee): Text("cooperation.detail.terms.fixed \(fee.map(cooperationInviteMoney) ?? "?")")
-        case .unknown: Text(verbatim: "—")
+        case .unknown: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }

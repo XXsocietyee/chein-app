@@ -311,7 +311,7 @@ private struct PassportRollingCount: View {
     }
 
     private var countLabel: Text {
-        guard let stampCount else { return Text(verbatim: "—") }
+        guard let stampCount else { return PageTemplateVoiceOver.spoken(optional: nil) }
         if thumbnails != nil { return Text("passport.stamps.collected \(max(0, stampCount))") }
         return Text("passport.stamps.count \(PassportStampGrid.earnedSlots(stampCount)) \(PassportStampGrid.slots)")
     }
@@ -429,7 +429,7 @@ private struct PassportRollingCount: View {
     }
 
     private var badgeCountValue: Text {
-        guard let badges else { return Text(verbatim: "—") }
+        guard let badges else { return PageTemplateVoiceOver.spoken(optional: nil) }
         let collected = badgeCollected ?? badges.count
         guard let badgeTotal else { return Text(collected, format: .number) }
         return Text("passport.stamps.count \(collected) \(badgeTotal)")
