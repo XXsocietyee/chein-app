@@ -73,6 +73,11 @@ S = {
     'playerTeam.status.fallback_completed': ('Completed with the fallback', '已保底完成'),
     # pages/play/utils/play-accuracy.js:8
     'playx.device.lowAccuracy': ('Location accuracy too low · you can scan instead', '定位精度不足 · 可扫码完成'),
+    # pages/play/utils/r5-player-runtime.js:22
+    '原结算费用尚未满足': ("Cost not met, awaiting a verdict", '费用不足，待判定'),
+    'sharedPlanR5.result.undecided': ('Awaiting a verdict', '待判定'),
+    # pages/play/utils/play-menu-share.js:11 share fallback title
+    'medalScreen.shareFallback': ('Come to Chein and explore the city', '来城瘾，走一段城市探索'),
 }
 
 

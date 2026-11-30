@@ -100,7 +100,8 @@ import SwiftUI
             if let outcome = model.outcome, let result = outcome.outcome {
                 Text(result == "PASS" ? "sharedPlanR5.result.pass" : "sharedPlanR5.result.fail")
                 if let reply = outcome.reply, !reply.isEmpty { Text(reply) }
-            } else if model.outcome?.status == "BLOCKED_COST" { Text("原结算费用尚未满足") }
+            } else if model.outcome?.status == "BLOCKED_COST" { Text("原结算费用尚未满足") } // MP r5-player-runtime.js:22 费用不足，待判定
+            else if model.outcome != nil { Text("sharedPlanR5.result.undecided") } // MP r5-player-runtime.js:22 待判定
             CYScreenOfflineWriteBanner(
                 routes: ["/api/play/advanced/action"],
                 session: offlineWriteSession.session

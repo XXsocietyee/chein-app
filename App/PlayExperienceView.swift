@@ -1071,7 +1071,7 @@ struct PlayThemeMusicKey: Equatable {
         let earned = medals.isEmpty ? nil : appLocalized("medalScreen.earned \(medals.count)", locale: locale)
         CityOrientationFinishSummaryView(
             model: model, titleKey: key, subtitle: [topic, earned].compactMap { $0 }.joined(separator: " · "),
-            medals: medals, shareText: appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
+            medals: medals, shareText: (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
             shareURL: Self.finishShareURL(snapshot), walkedMeters: cityLocation.walkedMeters, reportDestination: cityReportDestination,
             scoreDestination: (snapshot?.result.allDone ?? false) || sessionStatsOff ? nil : orientScoreDestination?(),
             scoreRank: finishScoreRank,
@@ -1270,7 +1270,7 @@ struct PlayThemeMusicKey: Equatable {
             CYStoryStat(key: "medalScreen.stat.nodes", value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: "book"),
         ].filter { $0.value != nil }
         CYMedalScreen(items: shown, title: title, subtitle: subtitle, stats: stats,
-                      shareText: appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
+                      shareText: (topic.map { appLocalized("medalScreen.shareText \($0)", locale: locale) } ?? appLocalized("medalScreen.shareFallback", locale: locale)) /* MP play-menu-share.js:11 */,
                       shareURL: Self.finishShareURL(snapshot),
                       secondaryTitle: "medalScreen.records",
                       onClose: { finishScreen = false })

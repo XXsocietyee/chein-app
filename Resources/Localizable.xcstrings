@@ -291152,13 +291152,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The cost to settle isn't met yet"
+            "value": "Cost not met, awaiting a verdict"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算所需费用尚未满足"
+            "value": "费用不足，待判定"
           }
         }
       }
@@ -384338,6 +384338,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "返回地图"
+          }
+        }
+      }
+    },
+    "sharedPlanR5.result.undecided": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Awaiting a verdict"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待判定"
+          }
+        }
+      }
+    },
+    "medalScreen.shareFallback": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Come to Chein and explore the city"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来城瘾，走一段城市探索"
           }
         }
       }
