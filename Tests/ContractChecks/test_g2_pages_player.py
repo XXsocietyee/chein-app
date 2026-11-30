@@ -169,6 +169,16 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertCopy({'registration.form.title': '结算'})
         self.assertNotIn('Text("profile.complaint.pageSubtitle")', read('App/ProfileComplaintPreparationView.swift'))
 
+    # report-mine quiet re-read on return; im/list 收件箱 unread badge.
+    def test_report_mine_quiet_and_inbox_badge(self):
+        mine = read('App/SquareReportProgressView.swift')
+        self.assertIn('if flow?.isCurrent == true, let read = readIntent() { load(read) } else { start() }', mine)
+        self.assertIn('.onDisappear { visible = false; if selection == nil { retire() } }', mine)
+        home = read('App/MessagingHomeView.swift')
+        self.assertIn('.onPreferenceChange(MessagingInboxUnreadKey.self) { inboxUnread = $0 }', home)
+        self.assertIn('row.muted == true ? sum : sum + max(0, row.unread ?? 0)', home)
+        self.assertCopy({'im.list.box.inboxBadge %lld': '收件箱 %lld'})
+
 
 if __name__ == '__main__':
     unittest.main()

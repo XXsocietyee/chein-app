@@ -383950,6 +383950,23 @@
           }
         }
       }
+    },
+    "im.list.box.inboxBadge %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbox %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收件箱 %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
