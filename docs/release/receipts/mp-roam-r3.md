@@ -1241,6 +1241,13 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**, no code change this run.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
+## Round 3 continue (124) — k60-states batch 25 `→ roam` #800 passport track tile
+
+- Base `origin/mp/r3-roam` (c3db703b2) + merged `ui/combined-r7` (fbdc2f827; mp-nav / mp-states receipt conflicts taken from combined). Brief unchanged (handoff-r2 fceaa6afd). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 25 (88fd3fa5f): one new `→ roam` row (#800, low). Its "still open #551 → roam" is stale: done in continue 108 (`NearbyRecruitingSection` one-line note).
+- | `pages/roam/index` 漫游护照 漫游记录 tile (wxml :186–205, `latestTrackThumb`) → `App/RoamPassportTileThumbnail.swift` `RoamPassportTrackShape` | k60 #800: the newest-walk track drew a white stroke on a fixed `Color.black` square in both themes, inside the passport card on the roam home list (not the map surface), so in light mode it was the one black block in a light card. | **Fixed:** track on `CYColor.bgSurfaceSubtle` with a `.primary` stroke and end dot; follows light/dark like the stamp tile beside it; shape, sizes and a11y-hidden unchanged; no new strings. **done** |
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

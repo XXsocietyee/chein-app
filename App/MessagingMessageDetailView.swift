@@ -140,6 +140,7 @@ struct MessagingMessageDetailView: View {
                                 case .topic(let id): selectedTopicID = id
                                 case .activity(let id): selectedPage = MessagingDetailPage(path: "pages/activity/detail/index", id: id)
                                 case .squarePost(let id): selectedPage = MessagingDetailPage(path: "pages/square/detail/index", id: id)
+                                case .couponWallet: selectedPage = MessagingDetailPage(path: "subpackageMember/coupon-wallet/index", id: 0)
                                 case .review(let result): selectedReview = result
                                 case .unsupported: break
                                 }
