@@ -7,7 +7,10 @@ import Combine
     private var issues: [TemplateCreatorIssue] { model.draft.advanced.creatorIssues(family) }
     private var usesHotspotPlacement: Bool { family == .hiddenObject && TemplateHotspotPlacement(model.draft.advanced).isSupported && TemplateHotspotPlacement(model.draft.advanced).sceneURL != nil }
     private var usesPredictionPlan: Bool { family == .predict && TemplatePredictionPlan(model.draft.advanced).isSupported }
-    private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) } }
+    /// MP `editor-layout.js` `answerRuleRows`: 奖励分 / 次数上限 / 次数用完后 are edited in the editor's 高级设置 group
+    /// (`TemplateAuthoringAnswerRuleFields`), so this page leaves them out.
+    private var answerRuleFieldIDs: [String] { TemplateCreatorAnswerRules.fieldIDs(family, advanced: model.draft.advanced) }
+    private var configurationFields: [TemplateCreatorField] { TemplateCreatorSchema.fields(family).filter { (!usesHotspotPlacement || $0.id != "hotspots") && (!usesPredictionPlan || !TemplatePredictionPlan.managedFields.contains($0.id)) && !answerRuleFieldIDs.contains($0.id) } }
     var body: some View {
         Form {
             Section {
@@ -47,7 +50,7 @@ import Combine
     }
 }
 
-@MainActor private struct TemplateCreatorFieldsView: View {
+@MainActor struct TemplateCreatorFieldsView: View {
     @ObservedObject var model: TemplateAuthoringModel
     let family: TemplateCreatorFamily
     let fields: [TemplateCreatorField]

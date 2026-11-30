@@ -1148,3 +1148,10 @@ Re-scan, system entry points without a row:
 - Spotlight (`CSSearchableItemActionType`), Home-screen quick actions (`UIApplicationShortcutItem`) and Handoff: none in the app and none in the MP, so no edge is owed (OWNER RULE: no sections the MP lacks). Universal links arrive only through `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` (App/QuestifyApp.swift:922), rows (16) / (20) / (22). No change.
 - Sign-in sheet legal links (App/LoginView.swift:299-324): 用户协议 / 隐私政策 push inside the sheet's stack to `SettingsLegalDocumentView` / `PrivacyProtectionView` (same as Settings), so no broken legal link (OWNER GOAL P1). No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
+
+## Run 11-30 ~06:xx UTC (half-hourly, A lane): merged combined-r7 04ed58d12 (clean)
+Fetched. The branch was at `origin/mp/r3-nav` 603209e5c; merged `origin/ui/combined-r7` 04ed58d12 (clean, 60 files: K60 Core contract tests and other lanes; `App/RoamHomeTabsView.swift` one-line mp-roam change, not a nav edge). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows #358 / #458 / #469 done; no new ones. `mp-nav-b`: half done, nothing in progress. (34) still open on the mp-roam side.
+Re-scan, MP leave-the-page APIs without a row:
+- `wx.navigateToMiniProgram` / `openEmbeddedMiniProgram` / `navigateBackMiniProgram`: only named in the `utils/single-page-mode.js:16` guard list, no caller, so no edge is owed.
+- `wx.makePhoneCall`, `wx.openSetting`, `wx.scanCode` callers outside merchant: rows (18), (19), (33) and the 11-29 scan note cover every one. No change.
+Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.

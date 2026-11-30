@@ -46,6 +46,15 @@ final class DesignR1ClubKitTests: XCTestCase {
         XCTAssertEqual(typed.others, ["苏州"])
     }
 
+    func testCityPickerShowsHotCitiesInTheUILanguageButStoresChinese() {
+        let english = Locale(identifier: "en")
+        XCTAssertEqual(ClubCreateCityCatalog.displayName("上海", english), "Shanghai")
+        XCTAssertEqual(ClubCreateCityCatalog.displayName("上海", Locale(identifier: "zh-Hans")), "上海")
+        XCTAssertEqual(ClubCreateCityCatalog.displayName("苏州", english), "苏州")
+        let search = ClubCreateCityCatalog.filtered(current: nil, query: "hang", locale: english)
+        XCTAssertEqual(search.others, ["杭州"])
+    }
+
     func testBadgeCategoryPicksTheShapeFamily() {
         XCTAssertEqual(ClubBadgeCategory.resolve("俱乐部勋章"), .club)
         XCTAssertEqual(ClubBadgeCategory.resolve("城市探索"), .explore)
