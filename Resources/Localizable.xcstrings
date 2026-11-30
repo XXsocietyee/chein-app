@@ -84048,13 +84048,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mute conversation"
+            "value": "Mute"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开启免打扰"
+            "value": "免打扰"
           }
         }
       }
@@ -84082,13 +84082,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mark as read"
+            "value": "Mark read"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "标记已读"
+            "value": "标已读"
           }
         }
       }
@@ -84303,13 +84303,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unmute conversation"
+            "value": "Unmute"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭免打扰"
+            "value": "恢复提醒"
           }
         }
       }
@@ -383879,6 +383879,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "请稍后点「刷新进展」再试"
+          }
+        }
+      }
+    },
+    "reportAppeal.gotIt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Got it"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "知道了"
           }
         }
       }

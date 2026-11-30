@@ -134,6 +134,15 @@ class G2PagesPlayerParity(unittest.TestCase):
                          'profile.complaintProgress.failed.detail': '请稍后点「刷新进展」再试',
                          'mp.common.linkExpired': '链接已失效'})
 
+    # Small copy and route items: report appeal sheet, IM row swipe actions, tixianjilu theme.
+    def test_small_copy_and_theme(self):
+        appeal = read('App/MPGap/Member/ReportAppealAndCouponSummaryViews.swift')
+        self.assertEqual(appeal.count('Button("reportAppeal.gotIt", action: onClose)'), 2)
+        screen = read('App/MPReviewedPageScreen.swift')
+        self.assertIn('|| query["theme"] == "merchant" ? .merchant : .player', screen)
+        self.assertCopy({'reportAppeal.gotIt': '知道了', 'im.full.read': '标已读',
+                         'im.full.mute': '免打扰', 'im.full.unmute': '恢复提醒'})
+
 
 if __name__ == '__main__':
     unittest.main()

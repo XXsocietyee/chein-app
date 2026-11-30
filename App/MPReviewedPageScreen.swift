@@ -1015,7 +1015,7 @@ import SwiftUI
             WithdrawalSupportLandingView(reader: session.walletHistoryReader)
         case "subpackageMember/tixianjilu/tixianjilu", "pages/coop/withdraw/records/index":
             WithdrawalHistoryView(reader: session.walletHistoryReader,
-                                  domain: page == "pages/coop/withdraw/records/index" ? .merchant : .player,
+                                  domain: page == "pages/coop/withdraw/records/index" || query["theme"] == "merchant" ? .merchant : .player, // tixianjilu.js:9 ?theme=merchant
                                   onSignIn: openSignIn)
         case "pages/coop/withdraw/index":
             CoopWithdrawNoticeView(isSignedIn: session.account != nil)
