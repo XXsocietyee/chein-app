@@ -48,4 +48,4 @@ class CouponManagementIntegrationTests(unittest.TestCase):
   self.assertNotIn('MemoryLocks',self.read('App/SessionCouponManagementView.swift'))
   c=json.loads(self.read('Resources/Localizable.xcstrings'))['strings']
   # coupon.wxml:10 denied empty state: title「当前身份不能查看优惠券」and outsider CTA「申请入驻」.
-  self.assertEqual(len([k for k in c if k.startswith('couponManagement.')]),99)  # MKT-10-5 plus couponManagement.forbidden.title, couponManagement.forbidden.applyMerchant
+  self.assertEqual(len([k for k in c if k.startswith('couponManagement.')]),100)  # MKT-10-5 plus couponManagement.forbidden.title, couponManagement.forbidden.applyMerchant, couponManagement.forbidden.myCoupons (MP wave2 e0b7900d)
