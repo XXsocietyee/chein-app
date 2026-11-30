@@ -57,6 +57,13 @@ S = {
     'playkit.qa.head.shot': ('Photo taken', '拍好了'),
     'playkit.qa.multiRetry': ('Not yet. You can choose again.', '还不对，可以再选一次。'),
     'playkit.qa.tryAgain': ('Try again', '再试一次'),
+    # playkit-scan/ar-gate.js:29-30, index.wxml:101-106
+    'playkitSpatial.findPlane': ('Move the phone slowly over the floor', '对着地面慢慢移动手机'),
+    'playkitSpatial.tapPlane': ('Tap the screen to place it here', '点一下屏幕，把它放在这儿'),
+    'playkitSpatial.findMarker': ('Point at this picture', '对准这张图'),
+    'playkitSpatial.fallback': ("Can't see it? Use the overlay", '看不到？改成叠图'),
+    'playkitSpatial.fallback.a11y': ("Can't see it, switch to the camera overlay", '看不到，改成镜头叠图'),
+    'playkitSpatial.markerImage': ('The picture to find', '要找的那张图'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 
