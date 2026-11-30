@@ -88,38 +88,11 @@ struct E5bBadgeWallFixture: View {
 /// W3-8 accessibility sweep fixtures (synthetic, debug only): `a11y-roam-ax5` (map chrome at AX5), `a11y-passport-ax5`
 /// (passport page at AX5), `a11y-badges-ax5` (badge grid at AX5 with a locked tile).
 struct A11yRoamAX5Fixture: View {
+    // a11y-dt r3 (mp-roam handoff, continue 46): the sweep checks the shipping 漫游 tab root at AX5, not a hand-built
+    // mock of the legacy browser. Same synthetic readers as `d2-roam`; no session, location, network or write.
     var body: some View {
-        CYMapScaffold(detent: .compact, peek: AnyView(
-            HStack(spacing: CYSpacing.sm) {
-                Text(verbatim: tt("Nearby activities", "附近活动")).cyText(.bodyMedium).foregroundStyle(.primary)
-                Spacer(minLength: 0)
-                // a11y-dt r3 (22:11 sweep): a bare "—" read as a placeholder shown as data; the peek states the count (P29).
-                Text(verbatim: "2").cyText(.bodyMedium, monospacedDigit: true).foregroundStyle(.primary)
-                    .accessibilityLabel(Text(verbatim: tt("2 nearby", "附近 2 个")))
-                Image(systemName: "chevron.up").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).accessibilityHidden(true)
-            }
-            // a11y-dt r3 (23:07 sweep): title was black text on the black panel in light mode and "2" grey on black;
-            // same material + semantic foregrounds as the real roam peek (RoamBrowserView.peekLine).
-            .padding(.horizontal, CYSpacing.lg).frame(maxWidth: .infinity, minHeight: 44)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous))
-            .padding(.horizontal, CYSpacing.md)
-        ), map: { CYMapPlaceholder() }, controls: {
-            HStack(alignment: .center) {
-                Text(verbatim: tt("Roam", "漫游")).cyText(.pageTitle).foregroundStyle(CYColor.textPrimary)
-                    .lineLimit(2).minimumScaleFactor(0.6).layoutPriority(1).accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                CYGlassLabel(systemImage: "ellipsis")
-            }
-        }, floating: {
-            HStack(spacing: CYSpacing.xxl) {
-                CYGlassLabel(systemImage: "info")
-                CYGoLabel()
-                CYGlassLabel(systemImage: "map")
-            }
-        }, panel: { Color.clear })
-        .environment(\.dynamicTypeSize, .accessibility5)
-        .themeDomain(.player)
-        // a11y-dt r3: follows the system appearance (18:15 rule); the map placeholder and title adapt, so contrast holds in both.
+        RoamMapHomeFixture()
+            .environment(\.dynamicTypeSize, .accessibility5)
     }
 }
 
