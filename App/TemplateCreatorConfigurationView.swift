@@ -122,6 +122,8 @@ import Combine
                     TemplateQAAnswerFields(model: model)
                     if !TemplateQAAnswerSelection(model.draft.advanced).isSupported { control.accessibilityIdentifier("creator.field.qa.multi") }
                 }
+            } else if family == .qa && field.id == "maxTries" && path == [.field("maxTries")] && object["mode"]?.string == "PICK" {
+                TemplateQATriesPicker(model: model).accessibilityIdentifier("creator.field.qa.maxTries")
             } else if family == .compare && field.id == "maxAttempts" {
                 Toggle("creator.compare.limitAttempts", isOn: Binding(get: { current != .null }, set: { write($0 ? .number(3) : nil) }))
                     .accessibilityIdentifier("creator.compare.limitAttempts")
@@ -572,5 +574,30 @@ enum TemplateCheckPresetText {
             .onAppear { controller.viewAppeared(sceneIsActive: scenePhase == .active) }
             .onDisappear { controller.viewDisappeared() }
             .onChange(of: scenePhase) { _, phase in controller.sceneChanged(isActive: phase == .active) }
+    }
+}
+
+/// MP publish/temp/index.wxml:1327 `kind: 'qaTries'` + index.js `QA_TRIES`: for 选项问答 with 判断对错, 次数上限 is a
+/// dropdown (不限次数 · 1 · 2 · 3 · 5 · 10 次), not a number field. A legacy value outside the list stays selectable.
+@MainActor struct TemplateQATriesPicker: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    static let choices = [0, 1, 2, 3, 5, 10]
+    private var selected: Int {
+        let value = model.draft.advanced.creatorValue(.qa, path: [.field("maxTries")])?.number ?? 0
+        return value.isFinite ? Int(value) : 0
+    }
+    private var options: [Int] { Self.choices.contains(selected) ? Self.choices : (Self.choices + [selected]).sorted() }
+    var body: some View {
+        Picker("creator.mp.qa.tries", selection: Binding(get: { selected }, set: { value in
+            model.draft.advanced.setCreatorValue(.qa, path: [.field("maxTries")], entry: .number(Double(value)))
+        })) {
+            ForEach(options, id: \.self) { value in
+                if value == 0 {
+                    Text("creator.mp.qa.tries.unlimited").tag(value)
+                } else {
+                    Text("templateAuthor.qaTries.count \(value)").tag(value)
+                }
+            }
+        }
     }
 }
