@@ -277,10 +277,10 @@ struct OfficialOrganizerConsoleView: View {
                 // R7-PC-C7-2 (MP index.wxml:38-39): 暂停原因 while paused; 最近恢复说明 while running.
                 if model.state?.control == .paused {
                     if let r = model.state?.pausedReason, !r.isEmpty {
-                        Text(verbatim: c.t("暂停原因：", "Pause reason: ") + r).font(.footnote)
+                        Text(verbatim: appLocalized("activityR3.official.organizer.pausedReasonPrefix", locale: locale) + r).font(.footnote)
                     }
                 } else if let n = model.state?.resumeNote, !n.isEmpty {
-                    Text(verbatim: c.t("最近恢复说明：", "Latest resume note: ") + n).font(.footnote)
+                    Text(verbatim: appLocalized("activityR3.official.organizer.resumeNotePrefix", locale: locale) + n).font(.footnote)
                 }
             }
             .accessibilityElement(children: .combine)
@@ -288,7 +288,7 @@ struct OfficialOrganizerConsoleView: View {
         }
     }
     private var headerTitle: some View {
-        Text(verbatim: model.state?.title.isEmpty == false ? model.state!.title : c.t("未命名官方活动", "Untitled official event"))
+        Text(verbatim: model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.untitled", locale: locale))
             .font(.headline)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -317,8 +317,8 @@ struct OfficialOrganizerConsoleView: View {
     }
     private var controlText: String {
         switch model.state?.control {
-        case .normal: return c.t("正常运行", "Running normally")
-        case .paused: return c.t("已暂停", "Paused")
+        case .normal: return appLocalized("activityR3.official.organizer.control.normal", locale: locale)
+        case .paused: return appLocalized("activityR3.official.organizer.control.paused", locale: locale)
         case nil: return "—"
         }
     }
@@ -329,17 +329,16 @@ struct OfficialOrganizerConsoleView: View {
             case .applied(let a):
                 Label(appliedText(a), systemImage: "checkmark.circle.fill").foregroundStyle(CYColor.successText)
             case .notConfirmed(let a):
-                Label(c.t("平台已受理「\(actionName(a))」，但回读状态还没更新，请下拉刷新确认。",
-                          "The platform accepted “\(actionName(a))”, but the refreshed state doesn't show it yet. Pull to refresh."),
+                Label(String(format: appLocalized("activityR3.official.organizer.result.notConfirmed %@", locale: locale), actionName(a)),
                       systemImage: "exclamationmark.triangle.fill").foregroundStyle(CYColor.warningText)
             case .rejected(let message):
-                Label(message.isEmpty ? c.t("平台拒绝了这次操作", "The platform rejected this action") : c.tr(message),
+                Label(message.isEmpty ? appLocalized("activityR3.official.organizer.result.rejected", locale: locale) : c.tr(message),
                       systemImage: "xmark.octagon.fill").foregroundStyle(CYColor.dangerText)
             case .cancelled:
-                Label(c.t("原请求已取消", "The original request was canceled"), systemImage: "minus.circle")
+                Label(appLocalized("activityR3.official.organizer.result.cancelled", locale: locale), systemImage: "minus.circle")
             }
             if let id = model.recoveryRequestID { requestIDRow(id) }
-            Button(c.t("确认结果", "Confirm the result")) { model.acknowledgeRecovery() }.frame(minHeight: 44)
+            Button(appLocalized("activityR3.official.organizer.recovery.acknowledge", locale: locale)) { model.acknowledgeRecovery() }.frame(minHeight: 44)
                 .accessibilityIdentifier("official.organizer.recovery.acknowledge")
         }
         .accessibilityIdentifier("official.organizer.result")
@@ -347,21 +346,19 @@ struct OfficialOrganizerConsoleView: View {
 
     private var recoverySection: some View {
         Section {
-            Text(c.t("原请求的结果还没确认。你填写的内容已保留，请先查询结果，不要重复提交。",
-                     "The result of your earlier request isn't confirmed. Your input is kept; check the result first instead of submitting again."))
+            Text(appLocalized("activityR3.official.organizer.recovery.intro", locale: locale))
                 .font(.subheadline)
             if let id = model.intent?.requestId ?? model.recoveryRequestID { requestIDRow(id) }
             if model.unconfirmedMessage != nil {
-                Text(c.t("暂时无法确认，请稍后再查询", "Can't confirm right now. Check again shortly.")).font(.subheadline).foregroundStyle(.secondary)
+                Text(appLocalized("activityR3.official.organizer.recovery.unconfirmed", locale: locale)).font(.subheadline).foregroundStyle(.secondary)
             }
-            Button(c.t("查询原请求", "Query the original request")) { Task { await model.send(.query) } }.frame(minHeight: 44)
-            Button(c.t("按原输入重试", "Retry with the original input")) { Task { await model.send(.submit) } }.frame(minHeight: 44)
-            Button(c.t("终止尚未执行的请求", "Stop the request that has not run"), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
-            Text(c.t("终止只针对未执行的原请求；已经提交的业务不会撤销。",
-                     "Stopping applies only to an original request that has not run. Work already submitted is not undone."))
+            Button(appLocalized("activityR3.official.organizer.recovery.query", locale: locale)) { Task { await model.send(.query) } }.frame(minHeight: 44)
+            Button(appLocalized("activityR3.official.organizer.recovery.retry", locale: locale)) { Task { await model.send(.submit) } }.frame(minHeight: 44)
+            Button(appLocalized("activityR3.official.organizer.recovery.cancel", locale: locale), role: .destructive) { Task { await model.send(.cancel) } }.frame(minHeight: 44)
+            Text(appLocalized("activityR3.official.organizer.recovery.cancelNote", locale: locale))
                 .font(.footnote).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-        } header: { Text(c.t("待确认的操作", "Unconfirmed action")) }
+        } header: { Text(appLocalized("activityR3.official.organizer.recovery.header", locale: locale)) }
         .disabled(model.busy)
         .accessibilityIdentifier("official.organizer.recovery")
     }
@@ -377,7 +374,7 @@ struct OfficialOrganizerConsoleView: View {
                 UIPasteboard.general.setItems([["public.utf8-plain-text": id]],
                                               options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(120)])
             } label: {
-                Text(verbatim: c.t("复制请求号", "Copy request ID")).frame(maxWidth: .infinity, minHeight: 44)
+                Text(verbatim: appLocalized("activityR3.official.organizer.recovery.copy", locale: locale)).frame(maxWidth: .infinity, minHeight: 44)
             }
             .accessibilityIdentifier("official.organizer.recovery.copy")
         }
@@ -391,7 +388,7 @@ struct OfficialOrganizerConsoleView: View {
                 Label("activityR3.official.organizer.checkUnknown", systemImage: "questionmark.circle")
                     .foregroundStyle(.secondary)
             } else if model.check.pass {
-                Label(c.t("发布检查已通过", "Publish check passed"), systemImage: "checkmark.seal").foregroundStyle(CYColor.successText)
+                Label(appLocalized("activityR3.official.organizer.checkPassed", locale: locale), systemImage: "checkmark.seal").foregroundStyle(CYColor.successText)
             } else {
                 Text("activityR3.official.organizer.checkFailed").font(.subheadline)
             }
@@ -404,7 +401,7 @@ struct OfficialOrganizerConsoleView: View {
             }
             hintText(.schedule)
             actionButton(.schedule)
-        } header: { Text(c.t("发布活动", "Publish event")) }
+        } header: { Text(appLocalized("activityR3.official.organizer.action.schedule", locale: locale)) }
     }
 
     private var pauseSection: some View {
@@ -417,10 +414,10 @@ struct OfficialOrganizerConsoleView: View {
     }
     private var resumeSection: some View {
         Section {
-            TextField(c.t("风险处理说明（必填）", "How the risk was handled (required)"),
+            TextField(appLocalized("activityR3.official.organizer.resume.placeholder", locale: locale),
                       text: Binding(get: { model.resumeReason }, set: { model.resumeReason = String($0.prefix(Self.fieldLimit)) }), axis: .vertical)
                 .lineLimit(2...5).disabled(model.controlsLocked)
-                .accessibilityLabel(c.t("风险处理说明", "Risk handling note"))
+                .accessibilityLabel(appLocalized("activityR3.official.organizer.resume.label", locale: locale))
                 .accessibilityIdentifier("official.organizer.resume.reason")
             counter(model.resumeReason)
             formErrorText(.resume)
@@ -436,7 +433,7 @@ struct OfficialOrganizerConsoleView: View {
             // R7-PC-C7-1 (MP index.wxml:71 `oo-chips`, one tap picks a preset, a second clears it): the Apple control is a
             // menu Picker whose "—" row clears the preset.
             Picker(selection: Binding(get: { binding.wrappedValue.preset }, set: { binding.wrappedValue.preset = $0 })) {
-                Text(verbatim: "—").tag("")
+                Text(verbatim: appLocalized("activityR3.official.organizer.preset.none", locale: locale)).tag("")
                 ForEach(Array(presets.enumerated()), id: \.offset) { i, zh in
                     Text(verbatim: presetLabel(field, i, zh)).tag(zh)
                 }
@@ -444,7 +441,7 @@ struct OfficialOrganizerConsoleView: View {
                 Text(verbatim: fieldLabel(field))
             }
             .pickerStyle(.menu)
-            TextField(c.t("补充说明（没有合适选项时必填）", "Add details (required if no preset fits)"),
+            TextField(appLocalized("activityR3.official.organizer.pause.extraPlaceholder", locale: locale),
                       text: Binding(get: { binding.wrappedValue.extra }, set: { binding.wrappedValue.extra = String($0.prefix(Self.fieldLimit)) }),
                       axis: .vertical)
                 .lineLimit(1...4)
@@ -493,24 +490,24 @@ struct OfficialOrganizerConsoleView: View {
     // MARK: copy
     private func actionName(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("发布活动", "Publish event")
-        case .pause: return c.t("暂停活动", "Pause event")
-        case .resume: return c.t("恢复活动", "Resume event")
+        case .schedule: return appLocalized("activityR3.official.organizer.action.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.action.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.action.resume", locale: locale)
         }
     }
     private func appliedText(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("活动已发布", "Event published")
-        case .pause: return c.t("活动已暂停", "Event paused")
-        case .resume: return c.t("活动已恢复", "Event resumed")
+        case .schedule: return appLocalized("activityR3.official.organizer.applied.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.applied.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.applied.resume", locale: locale)
         }
     }
     private func confirmTitle(for action: OfficialOrganizerAction) -> String {
-        let name = model.state?.title.isEmpty == false ? model.state!.title : c.t("这场活动", "this event")
+        let name = model.state?.title.isEmpty == false ? model.state!.title : appLocalized("activityR3.official.organizer.thisEvent", locale: locale)
         switch action {
-        case .schedule: return c.t("发布「\(name)」?", "Publish “\(name)”?")
-        case .pause: return c.t("暂停「\(name)」?", "Pause “\(name)”?")
-        case .resume: return c.t("恢复「\(name)」?", "Resume “\(name)”?")
+        case .schedule: return String(format: appLocalized("activityR3.official.organizer.confirm.schedule %@", locale: locale), name)
+        case .pause: return String(format: appLocalized("activityR3.official.organizer.confirm.pause %@", locale: locale), name)
+        case .resume: return String(format: appLocalized("activityR3.official.organizer.confirm.resume %@", locale: locale), name)
         }
     }
     private func confirmConsequences(for action: OfficialOrganizerAction) -> [CYConfirmConsequence] {
@@ -537,40 +534,37 @@ struct OfficialOrganizerConsoleView: View {
     private func confirmButton(_ a: OfficialOrganizerAction) -> String { actionName(a) }
     private func confirmMessage(_ a: OfficialOrganizerAction) -> String {
         switch a {
-        case .schedule: return c.t("通过发布检查后对报名可见，按设定的报名与开始时间自动推进。此操作不可撤销，发布后无法退回草稿。",
-                                   "After the publish check it becomes visible for registration and advances automatically on its set times. This can't be undone: it can't go back to draft.")
-        case .pause: return c.t("暂停期间不能报名，到达证据不计入；填写的通知策略不会自动群发，需要另行通知。原定结束时间不变。",
-                                "While paused, registration and arrival evidence are blocked. The notification plan is not sent automatically; notify players yourself. The end time doesn't change.")
-        case .resume: return c.t("平台会先重新做发布检查，不通过会拒绝恢复并给出原因。如果活动已过结束时间，会转入待结算。",
-                                 "The platform re-runs the publish check first and refuses to resume with a reason if it fails. If the end time has passed, the event moves to settlement.")
+        case .schedule: return appLocalized("activityR3.official.organizer.confirmMessage.schedule", locale: locale)
+        case .pause: return appLocalized("activityR3.official.organizer.confirmMessage.pause", locale: locale)
+        case .resume: return appLocalized("activityR3.official.organizer.confirmMessage.resume", locale: locale)
         }
     }
     private func hintCopy(_ h: OfficialOrganizerHint) -> String {
         switch h {
-        case .stateUnknown: return c.t("活动状态没读到，刷新后再操作", "The event status wasn't loaded. Refresh, then try again.")
-        case .alreadyPublished: return c.t("活动已发布，只有草稿需要发布", "Already published; only drafts need publishing.")
-        case .alreadyPaused: return c.t("活动已暂停", "The event is already paused.")
-        case .notPaused: return c.t("活动未暂停", "The event isn't paused.")
-        case .publishFirst: return c.t("活动发布后才能暂停", "Publish the event before pausing it.")
-        case .ended: return c.t("活动已进入结算或已结束，不能再调整", "The event is settling or ended and can't be changed.")
-        case .controlUnknown: return c.t("控制状态待确认，已停用暂停/恢复", "Control state isn't confirmed; pause/resume are off.")
+        case .stateUnknown: return appLocalized("activityR3.official.organizer.hint.stateUnknown", locale: locale)
+        case .alreadyPublished: return appLocalized("activityR3.official.organizer.hint.alreadyPublished", locale: locale)
+        case .alreadyPaused: return appLocalized("activityR3.official.organizer.hint.alreadyPaused", locale: locale)
+        case .notPaused: return appLocalized("activityR3.official.organizer.hint.notPaused", locale: locale)
+        case .publishFirst: return appLocalized("activityR3.official.organizer.hint.publishFirst", locale: locale)
+        case .ended: return appLocalized("activityR3.official.organizer.hint.ended", locale: locale)
+        case .controlUnknown: return appLocalized("activityR3.official.organizer.hint.controlUnknown", locale: locale)
         }
     }
     private func formErrorCopy(_ e: OfficialOrganizerFormError) -> String {
         switch e {
-        case .pauseIncomplete: return c.t("暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句", "Choose an option or write a few words for the reason, scope, alternative plan and notification plan.")
-        case .pauseTooLong: return c.t("每项最多 \(OfficialOrganizerRules.planLimit) 字", "Each item can be at most \(OfficialOrganizerRules.planLimit) characters.")
-        case .resumeMissing: return c.t("恢复必须填写风险处理说明", "Describe how the risk was handled before resuming.")
-        case .resumeTooLong: return c.t("风险处理说明最多 \(OfficialOrganizerRules.reasonLimit) 字", "The note can be at most \(OfficialOrganizerRules.reasonLimit) characters.")
-        case .unknownAction: return c.t("未知操作", "Unknown action")
+        case .pauseIncomplete: return appLocalized("activityR3.official.organizer.form.pauseIncomplete", locale: locale)
+        case .pauseTooLong: return String(format: appLocalized("activityR3.official.organizer.form.pauseTooLong %lld", locale: locale), OfficialOrganizerRules.planLimit)
+        case .resumeMissing: return appLocalized("activityR3.official.organizer.form.resumeMissing", locale: locale)
+        case .resumeTooLong: return String(format: appLocalized("activityR3.official.organizer.form.resumeTooLong %lld", locale: locale), OfficialOrganizerRules.reasonLimit)
+        case .unknownAction: return appLocalized("activityR3.official.organizer.form.unknownAction", locale: locale)
         }
     }
     private func fieldLabel(_ f: String) -> String {
         switch f {
-        case "reason": return c.t("暂停原因", "Pause reason")
-        case "impactScope": return c.t("影响范围", "Impact scope")
-        case "alternativePlan": return c.t("替代方案", "Alternative plan")
-        default: return c.t("通知策略", "Notification plan")
+        case "reason": return appLocalized("activityR3.official.organizer.field.reason", locale: locale)
+        case "impactScope": return appLocalized("activityR3.official.organizer.field.impactScope", locale: locale)
+        case "alternativePlan": return appLocalized("activityR3.official.organizer.field.alternativePlan", locale: locale)
+        default: return appLocalized("activityR3.official.organizer.field.notificationPlan", locale: locale)
         }
     }
     private func presetLabel(_ field: String, _ index: Int, _ zh: String) -> String {

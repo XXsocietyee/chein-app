@@ -983,3 +983,12 @@ Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (31 files, cl
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
 
 Checked, no change: `CharacterCardReadbackView` ready card (failure sentence sits directly above its 刷新角色卡 button), `ClubReadScreen` toolbar refresh (standard trailing toolbar item, failures carry their own retry).
+
+### Run 11-30 ~04:45 UTC (hourly, A lane)
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed; no new `→ states` rows in `k60-states-r3.md`). Scan continued: page failures drawn as bare text + a loose button.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 游玩 · 背包 (`PlayThemeBackpackView` in `App/PlayThemeBackpackView.swift`, MP `pages/play/theme-backpack.wxml:16` cy-inline-error · 确认重试) — code read, UI test `PlayThemeBackpackFlowTests.testZeroHPAndFailureStates` (level C) | read failure → cy-inline-error title + 确认重试 | page failure = a red bare sentence (背包暂未加载，点击重试 or the server sentence) with a plain unstyled 重试 row under it | one `ContentUnavailableView` 加载失败 (`mp.common.loadFailed`) with the server sentence as the description and a `.borderedProminent` 重试 in `CYStateActions`, clear row background; ids `playx.backpack.failed` / `.retry` kept (UI test unchanged); no new keys |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
