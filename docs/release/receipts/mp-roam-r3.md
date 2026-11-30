@@ -1248,6 +1248,18 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22).
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
+## Round 3 continue (125) — merge `ui/combined-r7`; untranslated 收到的章 count line (OWNER GOAL P1)
+
+- Base `origin/mp/r3-roam` (6e8b812a6) + merged `ui/combined-r7` (fbdc2f827; seven other lanes' receipt conflicts taken from combined; only `App/CityKit/CityMapLayer.swift` from another lane touched roam/City). Brief unchanged (handoff-r2 fceaa6afd). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 25 (88fd3fa5f, #800 done in continue 124).
+- Re-scan of the 86 `App/Roam*.swift` + `NativeR2/MapHome` files for hard-coded Chinese in `Text`: one hit.
+
+| MP page → native | Finding | Fix |
+|---|---|---|
+| `subpackageRoam` scene-roam-stamp-album (集章册 / 收到的章 tabs, I11 `api/roam/stamp/received`) → `App/RoamReceivedStampSectionView.swift` `readyContent` | The total line was `Text(verbatim: "\(title) · 共 \(total) 枚")`, so English players saw "Received stamps · 共 3 枚". | **Fixed:** catalog key `roam.receivedStamp.total %@ %lld` (en `%1$@ · %2$lld total`, zh-Hans `%1$@ · 共 %2$lld 枚`); same id `roam.receivedStamp.total`, same style. **done** · level B |
+
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22).
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS · missing string keys 0. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

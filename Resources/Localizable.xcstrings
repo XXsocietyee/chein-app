@@ -261494,6 +261494,57 @@
         }
       }
     },
+    "templateAuthor.advancedGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级设置"
+          }
+        }
+      }
+    },
+    "templateAuthor.advancedGroup.collapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收起"
+          }
+        }
+      }
+    },
+    "templateAuthor.advancedGroup.expanded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已展开"
+          }
+        }
+      }
+    },
     "templateAuthor.advancedScope": {
       "extractionState": "manual",
       "localizations": {
@@ -381900,7 +381951,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery"
+            "value": "What you get"
           }
         },
         "zh-Hans": {
@@ -381917,7 +381968,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who benefits"
+            "value": "For"
           }
         },
         "zh-Hans": {
@@ -382002,7 +382053,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the order after payment"
+            "value": "Payment status"
           }
         },
         "zh-Hans": {
@@ -382019,7 +382070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The order has been received."
+            "value": "Your payment went through."
           }
         },
         "zh-Hans": {
@@ -382036,7 +382087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A payment return that succeeds while the order is still pending does not unlock the purchase."
+            "value": "Your purchase unlocks once the payment is confirmed."
           }
         },
         "zh-Hans": {
@@ -382053,7 +382104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partial refund"
+            "value": "Refund"
           }
         },
         "zh-Hans": {
@@ -382070,7 +382121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stage"
+            "value": "Status"
           }
         },
         "zh-Hans": {
@@ -382155,7 +382206,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The total is not complete"
+            "value": "Not available yet"
           }
         },
         "zh-Hans": {
@@ -382468,6 +382519,890 @@
           "stringUnit": {
             "state": "translated",
             "value": "这次请求没有生效，请再点一次"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.pausedReasonPrefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause reason: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停原因："
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.resumeNotePrefix": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest resume note: "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近恢复说明："
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.untitled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled official event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名官方活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.control.normal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running normally"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正常运行"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.control.paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已暂停"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.result.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The platform rejected this action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台拒绝了这次操作"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.result.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The original request was canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求已取消"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.acknowledge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm the result"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认结果"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The result of your earlier request isn't confirmed. Your input is kept; check the result first instead of submitting again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原请求的结果还没确认。你填写的内容已保留，请先查询结果，不要重复提交。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.unconfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't confirm right now. Check again shortly."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法确认，请稍后再查询"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.query": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Query the original request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查询原请求"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Retry with the original input"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按原输入重试"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.cancel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop the request that has not run"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止尚未执行的请求"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.cancelNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stopping applies only to an original request that has not run. Work already submitted is not undone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终止只针对未执行的原请求；已经提交的业务不会撤销。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unconfirmed action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待确认的操作"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.recovery.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy request ID"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制请求号"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.checkPassed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish check passed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布检查已通过。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.action.schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.resume.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How the risk was handled (required)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "风险处理说明（必填）"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.resume.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Risk handling note"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "风险处理说明"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.pause.extraPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add details (required if no preset fits)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补充说明（没有合适选项时必填）"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.action.pause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.action.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.applied.schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event published"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已发布"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.applied.pause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event paused"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已暂停"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.applied.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Event resumed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已恢复"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.thisEvent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "this event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这场活动"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.stateUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event status wasn't loaded. Refresh, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动状态没读到，刷新后再操作"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.alreadyPublished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already published; only drafts need publishing."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已发布，只有草稿需要发布"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.alreadyPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event is already paused."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已暂停"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.notPaused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event isn't paused."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动未暂停"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.publishFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish the event before pausing it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动发布后才能暂停"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.ended": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event is settling or ended and can't be changed."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动已进入结算或已结束，不能再调整"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.hint.controlUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control state isn't confirmed; pause/resume are off."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制状态待确认，已停用暂停/恢复"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.form.pauseIncomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose an option or write a few words for the reason, scope, alternative plan and notification plan."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停的原因、影响范围、替代方案和通知策略都要选一项或写几句"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.form.resumeMissing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Describe how the risk was handled before resuming."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复必须填写风险处理说明"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.form.unknownAction": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown action"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知操作"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.field.reason": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause reason"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停原因"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.field.impactScope": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Impact scope"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影响范围"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.field.alternativePlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alternative plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替代方案"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.field.notificationPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification plan"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知策略"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.result.notConfirmed %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The platform accepted “%@”, but the refreshed state doesn't show it yet. Pull to refresh."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台已受理「%@」，但回读状态还没更新，请下拉刷新确认。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirm.schedule %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Publish “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发布「%@」?"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirm.pause %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pause “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停「%@」?"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirm.resume %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resume “%@”?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复「%@」?"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.form.pauseTooLong %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each item can be at most %lld characters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每项最多 %lld 字"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.form.resumeTooLong %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The note can be at most %lld characters."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "风险处理说明最多 %lld 字"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirmMessage.schedule": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After the publish check it becomes visible for registration and advances automatically on its set times. This can't be undone: it can't go back to draft."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过发布检查后对报名可见，按设定的报名与开始时间自动推进。此操作不可撤销，发布后无法退回草稿。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirmMessage.pause": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While paused, registration and arrival evidence are blocked. The notification plan is not sent automatically; notify players yourself. The end time doesn't change."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停期间不能报名，到达证据不计入；填写的通知策略不会自动群发，需要另行通知。原定结束时间不变。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.confirmMessage.resume": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The platform re-runs the publish check first and refuses to resume with a reason if it fails. If the end time has passed, the event moves to settlement."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平台会先重新做发布检查，不通过会拒绝恢复并给出原因。如果活动已过结束时间，会转入待结算。"
+          }
+        }
+      }
+    },
+    "activityR3.official.organizer.preset.none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不选"
+          }
+        }
+      }
+    },
+    "roam.receivedStamp.total %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 共 %2$lld 枚"
           }
         }
       }

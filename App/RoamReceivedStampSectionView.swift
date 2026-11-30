@@ -113,7 +113,7 @@ import SwiftUI
 
     @ViewBuilder private var readyContent: some View {
         if let total = model.totalCount {
-            Text(verbatim: "\(model.selectedTab.title) · 共 \(total) 枚")
+            Text("roam.receivedStamp.total \(model.selectedTab.title) \(total)")
                 .cyText(.bodyMedium)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("roam.receivedStamp.total")

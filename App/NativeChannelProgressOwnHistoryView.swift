@@ -18,7 +18,7 @@ import SwiftUI
                         .font(.title2)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityLabel(Text(verbatim: "—"))
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
                 }
                 NativeChannelProgressIssueView(model: model, part: "best")
             } header: { NativeChannelSectionTitle(key: "best") }

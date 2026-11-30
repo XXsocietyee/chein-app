@@ -690,7 +690,11 @@ private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         List {
             if !reader.isAuthenticated { PlayerJourneyLogin(signIn: signIn) }
-            else if loading && rows == nil { ProgressView("playerJourney.loading") }
+            else if loading && rows == nil {
+                // mp-mine r3: first load shows skeleton rows like 我的参与 (P42), not a lone spinner.
+                CYSkeleton(variant: .row, label: "playerJourney.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playerJourney.completed.loading")
+            }
             else if let rows {
                 if rows.isEmpty { CYEmptyState(systemImage: "figure.walk", "playerJourney.completed.empty") }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
@@ -705,7 +709,7 @@ private struct ParticipationCoverPlaceholder: View {
                                 if let done { Text(verbatim: "\(done) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)")) }
                                 else { Text(verbatim: "— / \(total)").monospacedDigit() }
                             } else if row.total == nil {
-                                Text(verbatim: "—").monospacedDigit().accessibilityIdentifier("playerJourney.completed.unknown")
+                                Text(verbatim: "—").monospacedDigit().accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)).accessibilityIdentifier("playerJourney.completed.unknown")
                             } else {
                                 Text(verbatim: "0").monospacedDigit()
                             }

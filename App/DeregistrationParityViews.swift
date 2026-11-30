@@ -72,7 +72,7 @@ struct DeregistrationExecuteAfterRow: View {
                 .foregroundStyle(CYColor.textSecondary)
                 .accessibilityIdentifier("authEntry.deregister.timePending")
                 .accessibilityLabel(Text(executeAfterTitle, tableName: "AuthEntry"))
-                .accessibilityValue(Text(verbatim: "—"))
+                .accessibilityValue(PageTemplateVoiceOver.spoken(optional: nil))
                 .accessibilityHint(Text("authEntry.deregister.serverDecides", tableName: "AuthEntry"))
         }
     }
