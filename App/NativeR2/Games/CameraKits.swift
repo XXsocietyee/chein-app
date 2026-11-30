@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreMotion
 import UIKit
 import VisionKit
 
@@ -417,6 +418,9 @@ import VisionKit
     @State private var appeared = false
     /// MP spin-card turntable: the frame where the current drag started.
     @State private var dragStartFrame: Int?
+    /// MP spin-card single frame: the card follows the phone's tilt, ±11°.
+    @State private var tilt = CardTiltReader()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var card: ObjectCard { receipt.card }
     private var media: (any ObjectCardImageLoading)? {
         let origins = Set(approvedHosts.compactMap { host -> String? in
@@ -431,8 +435,13 @@ import VisionKit
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
                         ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
-                                          media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
+                                          media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() },
+                                          brokenTitle: card.title)
                             .frame(maxWidth: .infinity, minHeight: 240)
+                            .rotation3DEffect(.degrees(tilt.pitch), axis: (x: 1, y: 0, z: 0))
+                            .rotation3DEffect(.degrees(tilt.roll), axis: (x: 0, y: 1, z: 0))
+                            .onAppear { if !card.hasRotationFrames && !reduceMotion { tilt.start() } }
+                            .onDisappear { tilt.stop() }
                             // MP `cy-spin-card`: drag sideways to turn the card, one frame per 30 pt.
                             .gesture(DragGesture(minimumDistance: 8).onChanged { value in
                                 guard isCurrent(), card.hasRotationFrames else { return }
@@ -501,6 +510,32 @@ import VisionKit
     private func move(_ delta: Int) {
         guard isCurrent(), card.hasRotationFrames else { return }
         frame = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
+    }
+}
+
+/// MP `cy-spin-card` tilt: device attitude relative to where the card was first seen, clamped to ±11°.
+@MainActor @Observable final class CardTiltReader {
+    private(set) var pitch = 0.0
+    private(set) var roll = 0.0
+    @ObservationIgnored private let manager = CMMotionManager()
+    @ObservationIgnored private var base: (pitch: Double, roll: Double)?
+
+    func start() {
+        guard manager.isDeviceMotionAvailable, !manager.isDeviceMotionActive else { return }
+        base = nil
+        manager.deviceMotionUpdateInterval = 1.0 / 30
+        manager.startDeviceMotionUpdates(to: .main) { [weak self] motion, _ in
+            guard let self, let motion else { return }
+            let p = motion.attitude.pitch * 180 / .pi, r = motion.attitude.roll * 180 / .pi
+            if self.base == nil { self.base = (p, r) }
+            guard let base = self.base else { return }
+            self.pitch = min(11, max(-11, p - base.pitch))
+            self.roll = min(11, max(-11, r - base.roll))
+        }
+    }
+    func stop() {
+        manager.stopDeviceMotionUpdates()
+        pitch = 0; roll = 0; base = nil
     }
 }
 

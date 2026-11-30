@@ -74,6 +74,8 @@ S = {
     'playkit.album.source.library': ('Choose from Photos', '从相册选择'),
     # cy/spin-card
     'playCard.spinLabel %@': ('3D collectible card %@', '立体藏品卡 %@'),
+    'playCard.thisCard': ('This card', '这张卡'),
+    'playCard.photoUnreadable': ("The photo couldn't be read", '照片没读出来'),
     'playCard.dragHint': ('Drag to turn it around', '拖动转一圈'),
     # utils/media-denied.js
     'playkit.media.denied.title': ('Turn on Camera and Photos', '打开相机和相册'),
