@@ -56,6 +56,17 @@ private final class JourneyFakeHTTP: HTTPTransport {
         let missing = try JourneyCheckReceipt(.object(["settled": .bool(false), "rerolled": .bool(false)]))
         XCTAssertNil(missing.luck); XCTAssertFalse(missing.canReroll); XCTAssertNil(missing.success)
     }
+    /// MP playkit-view `checkReceiptView`: breakdown rows in order, named mods only when they add up, hidden receipts show nothing.
+    func testBreakdownRowsAndHiddenDetailsFollowMiniProgram() throws {
+        func receipt(_ json: String) throws -> JourneyCheckReceipt { try JourneyCheckReceipt(JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8))) }
+        let open = try receipt(#"{"settled":false,"rerolled":false,"dice":[12],"total":15,"dc":12,"mods":[{"label":"夜色","value":1,"applied":true}],"breakdown":{"die":12,"skill":{"label":"敏捷","value":2},"situational":{"applied":1},"momentum":-1}}"#)
+        XCTAssertEqual(open.breakdownRows.map(\.label), [.die, .skill("敏捷"), .mod("夜色"), .momentum])
+        XCTAssertEqual(open.breakdownRows.map(\.value), ["12", "+2", "+1", "-1"])
+        let capped = try receipt(#"{"settled":false,"rerolled":false,"mods":[{"label":"夜色","value":3,"applied":true}],"breakdown":{"situational":{"applied":2},"skill":{"hidden":true}}}"#)
+        XCTAssertEqual(capped.breakdownRows.map(\.label), [.hiddenBonus, .situational])
+        let hidden = try receipt(#"{"settled":false,"rerolled":false,"detailsHidden":true,"dice":[9],"total":11,"dc":12}"#)
+        XCTAssertTrue(hidden.detailsHidden); XCTAssertNil(hidden.total); XCTAssertTrue(hidden.dice.isEmpty); XCTAssertTrue(hidden.breakdownRows.isEmpty)
+    }
     func testExactGETAndMultipartActions() async throws {
         let http = JourneyFakeHTTP(); http.responses = [(encounter, 200), (rolled, 200), (rolled, 200), (settled, 200)]
         let service = try api(http)

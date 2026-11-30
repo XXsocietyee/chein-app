@@ -23,6 +23,8 @@ import SwiftUI
     let markDirty: () -> Void
     /// The frozen review outlet (`nativePrepare` → `prepare`). Same signature as `PlayKitReviewRequest`.
     let prepare: PlayKitReviewRequest
+    /// The kit is drawn inside the story flow (MP `inline`).
+    var inline: Bool = false
 
     func submit(_ action: String, _ payload: [String: PlayWireValue] = [:]) {
         prepare(action, payload, {})
@@ -42,7 +44,8 @@ extension PlayKitScreen {
             selection: $selected,
             text: textBinding(limit: kind == .dailySign ? PlayKitShortMessageLimit.resolve(raw["textMax"]) : 4096),
             markDirty: { dirty = true },
-            prepare: { action, payload, completion in nativePrepare(action, payload, completion) }
+            prepare: { action, payload, completion in nativePrepare(action, payload, completion) },
+            inline: presentation == .inline
         )
     }
 }

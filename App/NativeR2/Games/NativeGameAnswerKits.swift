@@ -244,7 +244,8 @@ extension PlayKitScreen {
                 .accessibilityIdentifier("playkit.predict.reveal")
             }
         }
-        if !skipped, raw["settleStatus"].integer == nil {
+        // MP `pd__hint` shows whenever there is no reveal block (a pending round with no shop answering has none).
+        if !skipped, nativePredictReveal(mine: mine) == nil {
             if raw["closed"].bool == true && mine.isEmpty {
                 Section { Text("playkit.predict.closedToday").foregroundStyle(.secondary) }
             } else if !mine.isEmpty, !nativePredictWaitLines.isEmpty {
@@ -292,7 +293,8 @@ extension PlayKitScreen {
             default: reveal = Text("playkit.predict.revealDay \(days) \(time)")
             }
         }
-        if let close, let reveal { return [Text("playkit.predict.closeOnly \(close)"), reveal] }
+        // MP `waitLabelOf`: one sentence, 今天 HH:00 截止，<reveal>。
+        if let close, let reveal { return [Text("playkit.predict.closeLead \(close)") + reveal] }
         if let reveal { return [reveal] }
         if let close { return [Text("playkit.predict.closeThenShop \(close)")] }
         return []
@@ -327,6 +329,17 @@ extension PlayKitScreen {
                 }
             } else {
                 Section { Text("playkit.configurationInvalid") }
+            }
+        }
+        // MP `retryLine` (2026-11-24, guess again): not closed yet, a miss came back ⇒ one red line, reel and 就这个数 stay.
+        if model.isCurrent, !projection.complete, (raw["attempts"].integer ?? 0) > 0,
+           let tier = raw["tier"].text, tier == "CLOSE" || tier == "MISS" {
+            Section {
+                Label(LocalizedStringKey(tier == "CLOSE" ? "playkit.estimate.result.close" : "playkit.estimate.result.miss"),
+                      systemImage: "xmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("playkit.estimate.retry")
             }
         }
         // Read only the current accepted node projection, with no cached tier.
@@ -378,7 +391,7 @@ extension PlayKitScreen {
         guard !projection.complete, projection.estimateResultKey == nil, let wheel = PlayKitEstimateWheel(segment: raw) else { return nil }
         let value = wheel.value(at: nativeEstimateIndex(wheel))
         return nativeSubmit("SUBMIT_ESTIMATE", ["value": .number(value ?? 0)], valid: value != nil,
-                            identifier: "playkit.submit.estimate")
+                            title: Text("playkit.estimate.submit"), identifier: "playkit.submit.estimate")
     }
 
     // MARK: pricepair
@@ -475,17 +488,17 @@ extension PlayKitScreen {
                     if enabled, !trimmed.isEmpty { nativePrepare("SUBMIT_DIY_NAME", ["name": .string(trimmed)]) }
                 }
                 .accessibilityIdentifier("playkit.diyName.field")
-        } footer: {
-            Text("playkitLegacy.name.audience")
         }
         let suggestions = (raw["suggestions"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
         if !suggestions.isEmpty {
             Section {
                 ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
                     Button { text = PlayKitInputContract.limitText(suggestion, toUTF16: maxLength); dirty = true } label: {
-                        Label { Text(verbatim: suggestion) } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
+                        // MP `dn__chip`: each suggestion reads 「name」.
+                        Label { Text(verbatim: "「\(suggestion)」") } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
                     }
                     .disabled(!enabled)
+                    .accessibilityLabel(Text("playkit.diy.useSuggestion \(suggestion)"))
                 }
             } header: {
                 Text("playkitLegacy.name.suggestions")
@@ -581,8 +594,6 @@ extension PlayKitScreen {
             }
         } header: {
             if projection.title.isEmpty { Text("playkit.profile.formTitle") } else { Text(verbatim: projection.title) }
-        } footer: {
-            if !done && step == total - 1 && total > 0 { Text("playkit.profile.lockNotice") }
         }
         .accessibilityIdentifier("playkit.profile.summary")
         // MP `pf__progress`: 上一题 sits between the register card and the question (step / total is the shell HUD).
@@ -677,7 +688,11 @@ extension PlayKitScreen {
 
     /// 下一题 until the last step, then 完成建档 (the one SUBMIT_PROFILE write).
     var nativeProfileSubmit: NativeGameSubmit? {
-        guard !projection.complete else { return nil }
+        // MP `ctaLabel` 已登记 (disabled) once the record is locked.
+        if projection.complete {
+            return NativeGameSubmit(title: Text("playkit.profile.registered"), enabled: false,
+                                    identifier: "playkit.profile.registered", action: {})
+        }
         let questions = nativeProfileQuestions
         let total = questions.count + (raw["avatar"]["enabled"].bool == true ? 1 : 0)
         guard total > 0 else { return nil }

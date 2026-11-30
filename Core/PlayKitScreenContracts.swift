@@ -50,7 +50,8 @@ public struct PlayKitScreenProjection: Equatable {
         case .musicCorner, .silentOrder, .timeWindow: return false
         case .profile, .note: return segment["done"].bool == true
         case .compass: return segment["done"].bool == true || segment["skipped"].bool == true // MP: a skipped station is finished.
-        case .photoCheck: return segment["passed"].bool == true || segment["flagged"].bool == true
+        // MP `isDone` / playkit-photocheck R11 g1 F3: only the server's `passed` ends the station; `flagged` is a trace for the merchant.
+        case .photoCheck: return segment["passed"].bool == true
         case .typeIn:
             let cap = segment["tries"].integer ?? 0
             return segment["passed"].bool == true || (cap > 0 && (segment["attempts"].integer ?? 0) >= cap)
@@ -278,8 +279,9 @@ public struct PlayKitActionReview: Equatable, Identifiable {
 }
 
 public enum PlayKitInputContract {
-    /// Photo-record write on the existing `photoCheck` action. Not `SUBMIT_PHOTO_CHECK`.
-    public static let recordAction = "RECORD"
+    /// Photo-record write on the existing `photoCheck` segment. Not `SUBMIT_PHOTO_CHECK`.
+    /// MP `photoSubmitAction` / `photocheck:textconfirm` and the server's AdvancedActionJudgement use `SUBMIT_PHOTO_RECORD`.
+    public static let recordAction = "SUBMIT_PHOTO_RECORD"
     /// Body `PlayPhotoRecordSubmission` already accepted for mode `RECORD`.
     public static func recordBody(_ submission: PlayPhotoRecordSubmission) -> [String: PlayWireValue] {
         switch submission {
@@ -389,6 +391,8 @@ public enum PlayKitInputContract {
         case .countdown, .coinFlip, .diceRoll, .random: try require(payload.isEmpty)
         case .stopwatch: try require(keys == ["stoppedMs"] && finite("stoppedMs", range: 0...3_600_000))
         case .dailySign:
+            // MP `dailysign:accept` sends {}: the claim itself, no message or photo.
+            if payload.isEmpty { break }
             let limit = segment["textMax"].integer ?? 40
             try require(keys == ["text", "photoUrl"] && text("text", max: limit > 0 ? limit : 40))
             let photo = payload["photoUrl"]?.text ?? ""; try require(photo.isEmpty || PlayExperienceService.validHTTPS(photo))

@@ -343,7 +343,11 @@ extension PlayKitScreen {
         case .qa: return accusationProjection != nil ? nativeChildSubmit : nativeQASubmit
         case .trueFalse, .imageGuess: return nativeKitSubmitC
         case .predict:
-            if let mine = raw["myOptionKey"].text, !mine.isEmpty { return nil }
+            // MP: after the pick the button stays as a disabled 已经选了.
+            if let mine = raw["myOptionKey"].text, !mine.isEmpty {
+                return NativeGameSubmit(title: Text("playkit.predict.committed"), enabled: false,
+                                        identifier: "playkit.predict.committed", action: {})
+            }
             if raw["skipped"].bool == true { return nil }
             // MP: a closed round the player never picked in offers only 不选，继续 (SKIP_CLOSED_PREDICT).
             if raw["closed"].bool == true {
@@ -358,13 +362,22 @@ extension PlayKitScreen {
             return nativeSubmit("SUBMIT_PRICE_PAIR", ["pickId": .string(selected.first ?? "")], valid: !selected.isEmpty,
                                 title: Text("playkit.branch.confirmPick"))
         case .diyName:
-            guard !projection.complete else { return nil }
+            // MP `named`: once the server kept the name the button reads 继续 and only closes the sheet.
+            if projection.complete {
+                guard presentation == .sheet else { return nil }
+                return NativeGameSubmit(title: Text("playkit.diy.continue"), enabled: true,
+                                        identifier: "playkit.diyName.continue", action: { dismiss() })
+            }
             let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
             let label = raw["ctaLabel"].text.flatMap { $0.isEmpty ? nil : $0 }
             return nativeSubmit("SUBMIT_DIY_NAME", ["name": .string(trimmed)], valid: !trimmed.isEmpty,
                                 title: label.map { Text(verbatim: $0) } ?? Text("playkitLegacy.name.submit"))
         case .note:
-            guard !projection.complete else { return nil }
+            // MP `g-btn--disabled` 已留下 once the line is kept (no second write).
+            if projection.complete {
+                return NativeGameSubmit(title: Text("playkit.note.left"), enabled: false,
+                                        identifier: "playkit.note.left", action: {})
+            }
             return nativeSubmit("SUBMIT_NOTE", ["text": .string(text)], valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                 title: Text("playkit.note.submit"))
         case .profile: return nativeProfileSubmit

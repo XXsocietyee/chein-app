@@ -1392,6 +1392,13 @@ struct PlayThemeMusicKey: Equatable {
         guard PlayKitPilotGate.allows(eventID: result.topicID) else { return nil }
         return PlayGameStage.resolve(nodeID: nodeID, nodes: result.nodes, chapters: result.chapters)
     }
+    /// MP `[topicName, placeNode.name].filter(Boolean).join(' · ')`.
+    private var objectCardPlace: String? {
+        guard let result = model.snapshot?.result else { return nil }
+        let parts = [result.topicName, result.nodes.first(where: { $0.id == nodeID })?.name]
+            .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    }
     var body: some View {
         nodeExperienceOuter
     }
@@ -1400,6 +1407,7 @@ struct PlayThemeMusicKey: Equatable {
         let context = model.interactionContext
         return nodeWithConfirms(context: context)
             .environment(\.playGameStage, gameStage)
+            .environment(\.playObjectCardPlace, objectCardPlace)
             // Native r2 games: the kit shell shows the same ladder from its toolbar hint button.
             .environment(\.nativeGameHelp, helpEnabled ? help.map { NativeGameHelpContext(model: $0, teamPool: teamPool, approvedArtworkHosts: approvedArtworkHosts,
                 onPoolTrimmed: { Task { await advanced?.refreshAuthoritative() } }) } : nil)

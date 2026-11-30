@@ -50,4 +50,8 @@ final class PlayKitShortMessageLimitTests: XCTestCase {
             XCTAssertThrowsError(try validate(" ", raw: .integer(0), daily: daily))
         }
     }
+    /// MP `dailysign:accept` sends {}: the claim with no message or photo is valid.
+    func testDailySignClaimAcceptsEmptyPayloadLikeMiniProgram() throws {
+        XCTAssertNoThrow(try PlayKitInputContract.validate(kind: "dailySign", action: "CLAIM_DAILY_SIGN", payload: [:], segment: .object([:])))
+    }
 }

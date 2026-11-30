@@ -18,8 +18,9 @@ final class JourneyContentFlowTests: XCTestCase {
         button.tap()
     }
     func testReviewCancelAndCloseLeaveMainTaskAvailable() {
+        // MP parity: the check offers 继续 only once settled; cancelling the review leaves the main task reachable.
         let app = launch(); tap("journey.check.roll", app: app)
-        tap("journey.check.cancelReview", app: app); tap("journey.check.close", app: app)
+        tap("journey.check.cancelReview", app: app)
         XCTAssertTrue(app.buttons["journey.fixture.mainTask"].exists)
     }
     func testRollRerollSettlementAndServerNarrative() {

@@ -23,9 +23,16 @@ import VisionKit
     var frame: PlayKitPhotoFrame? = nil
     var submitFailed: Bool = false
     var judging: Bool = false
+    /// MP record-only station (`recordOnly`): with the camera denied, 不拍照，继续 after a confirmation.
+    var continueWithout: (() -> Void)? = nil
+    /// MP main-button ladder: 再拍一张 when a photo is already on file, 这一张已定 once passed, 保存中… for a record-only save.
+    var hasPrior = false
+    var locked = false
+    var recordOnly = false
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
+    @State private var confirmWithout = false
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
@@ -63,6 +70,11 @@ import VisionKit
                                     .buttonStyle(.bordered)
                                     .disabled(!enabled || model.busy)
                             }
+                            if continueWithout != nil {
+                                Button("playkit.photo.continueWithout") { confirmWithout = true }
+                                    .disabled(!enabled || model.busy)
+                                    .accessibilityIdentifier("playkit.photo.continueWithout")
+                            }
                         } }
                 }
                 if let bytes = capturedBytes {
@@ -74,13 +86,23 @@ import VisionKit
                             .accessibilityLabel(Text("playkit.photo.preview"))
                     }
                     if bytes.count > 10 * 1024 * 1024 { Label("playkit.photo.tooLarge", systemImage: "exclamationmark.triangle") }
+                } else if locked {
+                    // MP 这一张已定: the station is settled; the button stays, disabled.
+                    Button {} label: {
+                        Label("playkit.photo.locked", systemImage: "checkmark.seal").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(true)
+                    .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
                     // i18n r1: stacks "Take a photo" / "Choose a photo" when they don't fit side by side.
                     CYAdaptiveButtonRow(spacing: 12) {
                         Button {
                             cameraPurpose = true
                         } label: {
-                            Label("playkit.photo.capture", systemImage: "camera").frame(maxWidth: .infinity)
+                            Label(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture"), systemImage: "camera")
+                                .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!enabled || model.busy || !model.supports(.photo))
@@ -100,7 +122,7 @@ import VisionKit
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy { ProgressView("playkit.photo.working") }
-                if judging { ProgressView("playkit.photo.judging") }
+                if judging { ProgressView(LocalizedStringKey(recordOnly ? "playkit.photo.saving" : "playkit.photo.judging")) }
                 if let bytes = capturedBytes {
                     if let url = uploadedURL {
                         Label("playkit.photo.uploaded", systemImage: "checkmark.circle")
@@ -137,6 +159,10 @@ import VisionKit
                 }
                 if let issue = model.issue, !denied { PlayExperienceIssueView(issue: issue) }
             }
+            .alert("playkit.photo.skipConfirm.title", isPresented: $confirmWithout) {
+                Button("playkit.photo.skipConfirm.continue") { continueWithout?() }
+                Button("playkit.photo.skipConfirm.retry", role: .cancel) {}
+            } message: { Text("playkit.photo.skipConfirm.message") }
             .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
                 Button("playkit.photo.capture") { takePhoto() }
                 Button("playkit.cancel", role: .cancel) {}
@@ -150,6 +176,10 @@ import VisionKit
                 Button("playkit.cancel", role: .cancel) {}
             } message: { Text("playkit.photo.uploadBoundary") }
             .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
+            // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
+            .onChange(of: uploadedURL) { _, url in
+                if let url, mounted, capturedIdentity == identity, enabled { onURL(url) }
+            }
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; cameraPurpose = false; uploadReview = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; model.cancel() }
@@ -363,14 +393,42 @@ import VisionKit
 
 /// Native replacement for `PlayObjectCardRevealView` (same inputs, same bounded image loader).
 /// No foil, no tilt; the reveal is a plain fade plus success haptic.
+/// MP `playkit-objectcard` processing: spinner + tip; `WAIT_MS` (45 s) without a result says so instead of spinning on.
+/// The pending write is not cancelled here: the server answer (or the screen's reconcile path) still settles it.
+@MainActor struct CameraObjectCardProcessingSection: View {
+    static let waitSeconds = 45
+    @State private var timedOut = false
+    var body: some View {
+        Section {
+            if timedOut {
+                Label("playCard.waitTimeout", systemImage: "clock.badge.exclamationmark")
+                    .accessibilityIdentifier("playCard.waitTimeout")
+            } else {
+                // A busy indicator for the submitted photo (P10), not a page loader.
+                ProgressView("nativeR2.gamesB.objectCard.processing")
+                    .accessibilityLabel(Text("playCard.processing"))
+                    .accessibilityIdentifier("playCard.processing")
+            }
+        } footer: {
+            if !timedOut { Text("playCard.processingTip") }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.waitSeconds))
+            if !Task.isCancelled { timedOut = true }
+        }
+    }
+}
+
 @MainActor struct CameraObjectCardRevealView: View {
     let receipt: PlayObjectCardReceipt
     let approvedHosts: Set<String>
     let isCurrent: () -> Bool
-    @State private var frame = 0
     @State private var scope = UUID()
     @State private var appeared = false
+    @Environment(\.playObjectCardPlace) private var pagePlace
     private var card: ObjectCard { receipt.card }
+    /// MP `oc__form` 地点: the page's 「主题名 · 节点名」, empty without it.
+    private var place: String { pagePlace ?? "" }
     private var media: (any ObjectCardImageLoading)? {
         let origins = Set(approvedHosts.compactMap { host -> String? in
             let origin = "https://" + host
@@ -383,41 +441,25 @@ import VisionKit
             if isCurrent() {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
+                        // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
+                        ObjectCardArtwork(url: card.thumbnail, label: card.title,
                                           media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
                             .frame(maxWidth: .infinity, minHeight: 240)
-                            .accessibilityAdjustableAction { direction in
-                                guard isCurrent(), card.hasRotationFrames else { return }
-                                switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
-                            }
-                        if card.hasRotationFrames {
-                            HStack {
-                                Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.previous")
-                                Spacer()
-                                Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
-                                Spacer()
-                                Button("objects.next", systemImage: "chevron.forward") { move(1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.next")
-                            }
-                            .buttonStyle(.bordered)
-                        }
                         // MP `oc__form`: 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册 (· 3D 生成中…); no caption,
                         // no card style.
                         LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
                             .accessibilityIdentifier("playCard.title")
                         if !card.category.isEmpty { LabeledContent("objects.category", value: card.category) }
-                        if !card.place.isEmpty {
+                        if !place.isEmpty {
                             Text("playCard.itemInfo").font(.footnote).foregroundStyle(.secondary)
                                 .accessibilityAddTraits(.isHeader)
-                            LabeledContent("objects.place", value: card.place)
+                            LabeledContent("objects.place", value: place)
                         }
                         if card.generationStatus == "FAILED" { Text("playCard.framesUnavailable").foregroundStyle(.secondary) }
                     }
                 } label: {
-                    Label("playCard.received", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                    // MP head 成功！ once the card is revealed.
+                    Label("playCard.success", systemImage: "checkmark.seal.fill")
                         .accessibilityIdentifier("playCard.received")
                 }
                 .opacity(appeared ? 1 : 0)
@@ -431,11 +473,7 @@ import VisionKit
         .accessibilityIdentifier("playCard.reveal")
         .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
         .onAppear { withAnimation(.easeOut) { appeared = true } }
-        .onDisappear { scope = UUID(); frame = 0 }
-    }
-    private func move(_ delta: Int) {
-        guard isCurrent(), card.hasRotationFrames else { return }
-        frame = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
+        .onDisappear { scope = UUID() }
     }
 }
 
@@ -458,6 +496,7 @@ extension PlayKitScreen {
         let cap = raw["maxTries"].integer ?? 0
         let verdict = cameraPhotoVerdict
         let reason = cameraPhotoReason
+        let recordOnly = cameraPhotoRecordOnly
         Section {
             if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).font(.headline) }
             if let prior = raw["lastUrl"].text, !prior.isEmpty {
@@ -478,22 +517,31 @@ extension PlayKitScreen {
             if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
                 Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary)
             }
-            if verdict == nil, reason == nil, cap > 0, raw["recordOnly"].bool != true {
+            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD" {
                 Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         cameraPhotoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
-                                                  approvedHosts: approvedArtworkHosts)) { url in
-            prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)])
+                                                  approvedHosts: approvedArtworkHosts),
+                         continueWithout: recordOnly && !passed ? {
+                             prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
+                         } : nil) { url in
+            // MP `photoSubmitAction`: a record-only station (mode RECORD) writes SUBMIT_PHOTO_RECORD, never a review.
+            if recordOnly { prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.image(url))) }
+            else { prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
         }
     }
+    /// MP `recordOnly: String(seg.mode).toUpperCase() === 'RECORD'` (the server sends no `recordOnly` flag).
+    private var cameraPhotoRecordOnly: Bool { (raw["mode"].text ?? "").uppercased() == "RECORD" }
     /// MP verdict ladder: degraded (no conclusion) → record-only → fallback pass → pass → retake after a try.
     private var cameraPhotoVerdict: (text: LocalizedStringKey, ok: Bool, no: Bool)? {
         let passed = raw["passed"].bool == true
         if raw["degraded"].bool == true {
             return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
         }
-        if passed, raw["recordOnly"].bool == true { return ("playkit.photo.verdict.recorded", true, false) }
+        if passed, cameraPhotoRecordOnly {
+            return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
+        }
         if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }
         if passed { return ("playkit.photo.verdict.passed", true, false) }
         if (raw["tries"].integer ?? 0) > 0 { return ("playkit.photo.retryTitle", false, true) }
@@ -512,25 +560,33 @@ extension PlayKitScreen {
                 isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
-            Section {
-                ProgressView("nativeR2.gamesB.objectCard.processing")
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("playCard.processing"))
-                    .accessibilityIdentifier("playCard.processing")
-            }
+            // MP 处理中… · 背景越干净，效果越好; after 45 s 这次没等到结果，再拍一次.
+            CameraObjectCardProcessingSection()
         } else if raw["passed"].bool == true || raw["flagged"].bool == true {
             // Completion and minting are different server facts; never fake a reveal.
+            // MP `_note`: degraded pass 这次没能审，先往下走 · passed without a card 这张过了 · out of tries 机会用完了 (这张先算过).
             Section {
-                Label("playCard.noReceipt", systemImage: "rectangle.badge.questionmark")
-                    .accessibilityIdentifier("playCard.noReceipt")
-            } footer: {
-                Text("playCard.noReceiptDetail")
+                if raw["degraded"].bool == true, raw["passed"].bool == true {
+                    Label("playkit.photo.verdict.degradedPass", systemImage: "questionmark.circle")
+                        .accessibilityIdentifier("playCard.degraded")
+                } else if raw["passed"].bool == true, raw["flagged"].bool != true {
+                    Label("playkit.photo.verdict.passed", systemImage: "checkmark.circle.fill")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                } else {
+                    Label("playCard.outOfTries", systemImage: "info.circle")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                    if raw["fallback"].text == "pass" { Text("playCard.countsForNow").foregroundStyle(.secondary) }
+                }
             }
         } else {
             Section {
-                if raw["degraded"].bool == true { Text("playCard.degraded").accessibilityIdentifier("playCard.degraded") }
+                if raw["degraded"].bool == true {
+                    Text("playkit.photo.verdict.degradedRetry").accessibilityIdentifier("playCard.degraded")
+                }
             } header: {
-                Text("playCard.capture")
+                Text("playCard.frameHint")
+            } footer: {
+                Text("playCard.tips")
             }
             cameraOrdinaryPhotoCheck
         }
@@ -575,7 +631,8 @@ extension PlayKitScreen {
             Section { Label("playkit.camera.gated", systemImage: "camera") }
         }
     }
-    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, onURL: @escaping (String) -> Void) -> some View {
+    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, continueWithout: (() -> Void)? = nil,
+                                               onURL: @escaping (String) -> Void) -> some View {
         if let device {
             CameraPhotoInput(
                 model: device,
@@ -584,6 +641,10 @@ extension PlayKitScreen {
                 frame: frame,
                 submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                 judging: kind == .photoCheck && model.phase == "submitting",
+                continueWithout: continueWithout,
+                hasPrior: !(raw["lastUrl"].text ?? "").isEmpty,
+                locked: kind == .photoCheck && raw["passed"].bool == true,
+                recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
                 onDirty: { dirty = true },
                 onURL: onURL
             )
