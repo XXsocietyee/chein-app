@@ -442,6 +442,9 @@ public struct TopicPublisher: Equatable, Sendable {
 private struct TopicPublisherMember: Decodable { let avatar: String? }
 
 public extension TopicDetail {
+    /// MP wave2 8a7e1589 `canReportTopic`: not the owner, and public (`status == 1 && userStatus == 1`).
+    /// The viewer-is-author check (`memberId == me`) is applied by the safety menu.
+    var reportableTopic: Bool { !isOwner && status == 1 && userStatus == 1 }
     /// pages/topic/index/index.js `ownerStateText`. Empty when the viewer is not the owner or the topic is public (`userStatus == 1`).
     var ownerReviewLabel: String? {
         guard isOwner, userStatus != 1 else { return nil }

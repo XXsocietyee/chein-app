@@ -125,7 +125,8 @@ struct TopicDetailView: View {
                             authorMemberID: value.ownerMemberID,
                             authorName: value.clubName
                         ),
-                        moreGlyph: true
+                        moreGlyph: true,
+                        reportGate: value.reportableTopic
                     )
                     .accessibilityIdentifier("topic.safety.menu")
                 }

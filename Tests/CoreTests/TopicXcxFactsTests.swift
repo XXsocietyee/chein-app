@@ -93,6 +93,15 @@ final class TopicXcxFactsTests: XCTestCase {
         XCTAssertLessThanOrEqual(lineup.filter { $0.kind == .merchant }.count, 1)
     }
 
+    /// MP wave2 8a7e1589 canReportTopic: only public topics the viewer does not own.
+    func testTopicReportableOnlyWhenPublicAndNotOwned() throws {
+        XCTAssertTrue(try topic(["userStatus": 1, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["isOwner": 1, "userStatus": 1, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["userStatus": 0, "status": 1]).reportableTopic)
+        XCTAssertFalse(try topic(["userStatus": 1, "status": 2]).reportableTopic)
+        XCTAssertFalse(try topic([:]).reportableTopic)
+    }
+
     func testOwnerReviewChipAndPublisherMatchTheTopicPage() throws {
         XCTAssertEqual(try topic(["isOwner": 1, "userStatus": 0, "status": 0]).ownerReviewLabel, "审核中")
         XCTAssertEqual(try topic(["isOwner": 1, "userStatus": 0, "status": 2]).ownerReviewLabel, "未通过")
