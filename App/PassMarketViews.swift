@@ -1370,6 +1370,9 @@ extension EnvironmentValues {
     /// MP `codeTitle`: empty until a status or result says something (the nav title already reads 兑换码).
     @State private var titleKey = ""
     @State private var claimed = false
+    /// MP `_reqId`: one request id per typed code, reused on retry, cleared when the code changes.
+    @State private var requestID: String?
+    @State private var lastSubmittedCode = ""
     @State private var topicID: Int?
     @State private var openingLibrary = false
     @State private var openingTopic = false
@@ -1403,8 +1406,9 @@ extension EnvironmentValues {
                         .submitLabel(.done)
                         .onChange(of: code) { _, value in
                             if value.count > 64 { code = String(value.prefix(64)) }
-                            // MP onCodeInput clears codeTitle / codeErr while typing.
+                            // MP onCodeInput clears codeTitle / codeErr while typing, and a new code drops `_reqId`.
                             if !working { titleKey = "" }
+                            if !working, value.trimmingCharacters(in: .whitespacesAndNewlines) != lastSubmittedCode { requestID = nil }
                         }
                         .accessibilityIdentifier("platformCode.input")
                 }
@@ -1482,8 +1486,10 @@ extension EnvironmentValues {
         working = true
         defer { working = false }
         let source = ChannelRedeemSource(configuration: configuration, transport: session.composition.makeTransport())
+        if requestID == nil || lastSubmittedCode != trimmed { requestID = source.makePlatformCodeRequestID() }
+        lastSubmittedCode = trimmed
         do {
-            let envelope = try await source.redeemPlatformCode(code: trimmed, token: token)
+            let envelope = try await source.redeemPlatformCode(code: trimmed, token: token, requestID: requestID)
             apply(envelope)
         } catch {
             titleKey = "platformCode.unknown"
@@ -1495,20 +1501,23 @@ extension EnvironmentValues {
     }
 
     private func apply(_ envelope: ChannelRedeemEnvelope) {
-        if envelope.ok {
-            claimed = true
-            topicID = Self.singleTopic(envelope.dataJSON)
-            let replayed = Self.replayed(envelope.dataJSON)
-            titleKey = replayed ? "platformCode.replayed" : "platformCode.success"
-            return
-        }
-        claimed = false
+        titleKey = Self.titleKey(for: envelope)
+        claimed = envelope.ok
+        guard envelope.ok else { return }
+        topicID = Self.singleTopic(envelope.dataJSON)
+    }
+
+    /// MP `redeemCode`: `fail` (no answer) is state `unknown` → 还在确认结果，再点一次看看, and the same
+    /// `requestId` is resent on the next tap. Any answered failure maps `reasonCode` through `CODE_REASON`.
+    static func titleKey(for envelope: ChannelRedeemEnvelope) -> String {
+        if envelope.netFail { return "platformCode.unknown" }
+        if envelope.ok { return replayed(envelope.dataJSON) ? "platformCode.replayed" : "platformCode.success" }
         switch envelope.reasonCode {
-        case "CODE_REQUIRED", "INVALID_CODE": titleKey = "platformCode.invalid"
-        case "CODE_EXPIRED": titleKey = "platformCode.expired"
-        case "ALREADY_REDEEMED_BY_OTHER": titleKey = "platformCode.used"
-        case "SUBJECT_MISMATCH": titleKey = "platformCode.mismatch"
-        default: titleKey = "platformCode.unavailable"
+        case "CODE_REQUIRED", "INVALID_CODE": return "platformCode.invalid"
+        case "CODE_EXPIRED": return "platformCode.expired"
+        case "ALREADY_REDEEMED_BY_OTHER": return "platformCode.used"
+        case "SUBJECT_MISMATCH": return "platformCode.mismatch"
+        default: return "platformCode.unavailable"
         }
     }
 
