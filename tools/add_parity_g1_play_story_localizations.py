@@ -36,6 +36,11 @@ S = {
     'playFree.scan.noCode': ('No code was recognised', '没有识别到码'),
     'playFree.scan.unknown': ('Result pending, checking now', '结果待确认，正在核对'),
     'playFree.scan.retry': ("This didn't unlock. You can try again.", '这次没有解锁，可以再试一次'),
+    # pages/play/utils/chapter-flip-data.js:51-57 (chapter end card rows; reward is D-82)
+    'chapterFlip.stat.time': ('Time', '用时'),
+    'chapterFlip.stat.chapterScore': ('Chapter score', '本章得分'),
+    'chapterFlip.reward %@': ('Reward: %@', '奖励：%@'),
+    'chapterFlip.rewardLabel': ('Reward', '奖励'),
 }
 
 

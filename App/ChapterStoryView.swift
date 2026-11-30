@@ -69,8 +69,29 @@ import UIKit
     /// Position of this chapter in the run (1-based) and the run's chapter count.
     private var chapterPosition: (number: Int, total: Int, name: String?, next: String?)? {
         guard let chapters = model.snapshot?.result.chapters, let index = chapters.firstIndex(where: { $0.id == chapterID }) else { return nil }
-        let next = chapters.indices.contains(index + 1) ? chapters[index + 1].name : nil
+        // MP chapter-flip-data.js:43: 下一站 is the next chapter's first stop not yet done (its name), not the chapter name.
+        var next: String?
+        if chapters.indices.contains(index + 1), let snapshot = model.snapshot {
+            let nextID = chapters[index + 1].id
+            next = snapshot.visibleNodes.first(where: { $0.chapterID == nextID && !snapshot.isDone($0) })?.name
+                .flatMap { $0.isEmpty ? nil : $0 }
+        }
         return (index + 1, chapters.count, chapters[index].name, next)
+    }
+    /// MP chapter-flip-data.js:46-57 rows: 用时 (the run clock, hidden when unread), 本章得分 (only when this chapter has
+    /// scored puzzles: the sum of done stops' puzzleScore held to 0…100), and the D-82 chapter reward.
+    private var chapterEndFacts: (elapsed: String?, puzzleScore: Int?, reward: String?) {
+        let seconds = model.clock.elapsedSeconds
+        let elapsed = seconds > 0 ? PlayRunElapsedText.format(seconds) : nil
+        var score = 0, count = 0
+        if let snapshot = model.snapshot {
+            for node in snapshot.visibleNodes where node.chapterID == chapterID && snapshot.isDone(node) {
+                guard let value = node.puzzleScore else { continue }
+                score += min(max(value, 0), 100); count += 1
+            }
+        }
+        let reward = model.snapshot?.result.chapters.first(where: { $0.id == chapterID })?.rewardText
+        return (elapsed, count > 0 ? score : nil, reward)
     }
     /// Stops of this chapter that the player can see, and how many of them are done.
     private var chapterProgress: (done: Int, total: Int)? {
@@ -400,8 +421,10 @@ import UIKit
     @ViewBuilder private func chapterEnding(_ chapter: ChapterStoryDocument) -> some View {
         if NativeR2Flags.storyFlow, let progress = chapterProgress, progress.done == progress.total {
             let position = chapterPosition
+            let facts = chapterEndFacts
             NR2ChapterFooter(closing: chapter.closingLine, done: progress.done, total: progress.total,
-                             nextTitle: position?.next, onContinue: { leave() })
+                             nextTitle: position?.next, elapsed: facts.elapsed, puzzleScore: facts.puzzleScore,
+                             reward: facts.reward, onContinue: { leave() })
         } else if NativeR2Flags.storyFlow {
             VStack(alignment: .leading, spacing: 28) {
                 Text("chapterStory.end").font(.footnote).foregroundStyle(.secondary)
@@ -418,12 +441,15 @@ import UIKit
                 }
                 // Mini-program chapter-flip end card: the chapter is complete, the next stop is named.
                 let position = chapterPosition
+                let facts = chapterEndFacts
+                // MP chapter-flip-data.js:51-55 order: 用时 · 本章得分 · 站; a fact the run can't read is left out.
                 CYChapterEndCard(number: position?.number ?? 1, title: position?.name ?? chapter.title,
                     stats: [
+                        CYStoryStat(key: "chapterFlip.stat.time", value: facts.elapsed),
+                        CYStoryStat(key: "chapterFlip.stat.chapterScore", value: facts.puzzleScore.map(String.init)),
                         CYStoryStat(key: "chapterFlip.stat.stops", value: "\(progress.done)/\(progress.total)"),
-                        CYStoryStat(key: "chapterFlip.stat.chapter", value: position.map { "\($0.number)/\($0.total)" }),
-                    ],
-                    nextTitle: position?.next, onContinue: { leave() })
+                    ].filter { $0.value != nil },
+                    nextTitle: position?.next, reward: facts.reward, onContinue: { leave() })
             }
         } else {
             VStack(alignment: .leading, spacing: 28) {

@@ -97,6 +97,8 @@ struct CYChapterEndCard: View {
     let title: String?
     let stats: [CYStoryStat]
     let nextTitle: String?
+    /// D-82 chapter reward (MP chapter-flip-data.js:57); nil hides the row.
+    var reward: String? = nil
     let onContinue: () -> Void
     @QuestifyReduceMotion private var reduceMotion
     @Environment(\.locale) private var locale
@@ -133,6 +135,11 @@ struct CYChapterEndCard: View {
                 } else {
                     statStrip(axis: .horizontal, labelLines: 2)
                 }
+            }
+            if let reward, !reward.isEmpty {
+                Label { Text("chapterFlip.reward \(reward)") } icon: { Image(systemName: "gift") }
+                    .cyText(.body).foregroundStyle(.white)
+                    .accessibilityIdentifier("chapterFlip.end.reward")
             }
             Group {
                 if let nextTitle, !nextTitle.isEmpty {

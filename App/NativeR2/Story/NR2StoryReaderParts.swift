@@ -110,6 +110,10 @@ import SwiftUI
     let done: Int
     let total: Int
     let nextTitle: String?
+    /// MP chapter-flip-data.js:51-57: 用时, 本章得分 (scored chapters only) and the chapter reward; nil hides each row.
+    var elapsed: String? = nil
+    var puzzleScore: Int? = nil
+    var reward: String? = nil
     let onContinue: () -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -119,8 +123,14 @@ import SwiftUI
                     .accessibilityIdentifier("chapterStory.closingLine")
             }
             Divider()
+            if let elapsed { LabeledContent("chapterFlip.stat.time") { Text(verbatim: elapsed).monospacedDigit() } }
+            if let puzzleScore { LabeledContent("chapterFlip.stat.chapterScore") { Text(verbatim: String(puzzleScore)).monospacedDigit() } }
             LabeledContent("play.nr2.reader.stopsDone") {
                 Text("play.nr2.route.progressValue \(done) \(total)").monospacedDigit()
+            }
+            if let reward, !reward.isEmpty {
+                LabeledContent("chapterFlip.rewardLabel") { Text(verbatim: reward).multilineTextAlignment(.trailing) }
+                    .accessibilityIdentifier("chapterFlip.end.reward")
             }
             if let nextTitle, !nextTitle.isEmpty {
                 LabeledContent {

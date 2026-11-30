@@ -237,7 +237,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
     /// VIDEO-r11-1: chapter film and its poster (MP pages/play/index.js:4911). Raw; the player gates the host.
     public let videoURL: String?
     public let videoPosterURL: String?
-    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl }
+    /// D-82 chapter reward (MP pages/play/index.js:4988 `reward: c.rewardText`), shown on the chapter end card. Nil hides the row.
+    public let rewardText: String?
+    private enum CodingKeys: String, CodingKey { case chapterId, name, description, audioUrl, chapterLocked, imgArr, videoUrl, videoPosterUrl, rewardText }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         guard let id = try c.playInt(.chapterId), id > 0 else { throw APIError.malformedResponse }
@@ -249,6 +251,8 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         images = PlayStationImageResolver.list((try? c.decodeIfPresent(PlayWireValue.self, forKey: .imgArr)) ?? nil)
         videoURL = (try? c.decodeIfPresent(String.self, forKey: .videoUrl)) ?? nil
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
+        rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
+            .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 }
 
