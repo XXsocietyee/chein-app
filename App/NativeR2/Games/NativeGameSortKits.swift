@@ -422,7 +422,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.silent.qrCaption")
         }
         .accessibilityIdentifier("playkit.silentOrder.witness")
-        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true })
+        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true },
+                                   close: presentation == .inline ? nil : { dirty = false; dismiss() })
     }
 
     // MARK: walk (server step reading only; no pedometer substitutes for the proof)
@@ -546,54 +547,62 @@ extension PlayKitScreen {
 }
 
 /// Silent order's companion clock. Same local behaviour as `PlayKitSilentOrderBody`: no action
-/// callback, no completion, score or reward. Give up is destructive and confirmed first.
+/// callback, no completion, score or reward. MP `so__foot`: one row, 已表演 MM:SS beside 认输说话;
+/// 认输说话 stops the clock and closes the kit straight away (MP `giveup` → closePlayKit, nothing is sent).
 @MainActor struct NativeGameSilentOrderClock: View {
     let segment: PlayWireValue
     let active: Bool
     let onDirty: () -> Void
+    var close: (() -> Void)? = nil
     @State private var startedAt: TimeInterval?
     @State private var elapsed = 0
     @State private var gaveUp = false
-    @State private var confirmGiveUp = false
+    @State private var giveUps = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Section {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
-                VStack(spacing: 4) {
-                    Text(verbatim: String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                        .cyText(.dataXL)
-                        .contentTransition(.numericText())
-                    Text("playkit.silent.performing").font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
+                    Label {
+                        Text("playkitLegacy.silent.performed \(String(format: "%02d:%02d", seconds / 60, seconds % 60))")
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    } icon: { Image(systemName: "clock") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playkit.silent.performing"))
+                    .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
+                    .accessibilityAddTraits(.updatesFrequently)
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("playkit.silent.performing"))
-                .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
-                .accessibilityAddTraits(.updatesFrequently)
-            }
-            if gaveUp {
-                Label("playkitLegacy.silent.stopped", systemImage: "stop.circle")
-            } else {
-                // MP `so__giveup` 认输说话: the clock runs from the moment the page shows (no start step).
-                Button(role: .destructive) { confirmGiveUp = true } label: {
-                    Label("playkitLegacy.silent.giveUp", systemImage: "arrow.right").frame(maxWidth: .infinity)
+                Spacer(minLength: 8)
+                if !gaveUp {
+                    Button(role: .destructive) { giveUp() } label: {
+                        HStack(spacing: 4) {
+                            Text("playkitLegacy.silent.giveUp")
+                            Image(systemName: "arrow.right")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!active)
+                    .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
+                    .accessibilityIdentifier("playkit.silentOrder.giveUp")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(!active || startedAt == nil)
-                .accessibilityIdentifier("playkit.silentOrder.giveUp")
             }
         }
-        .confirmationDialog(Text("playkitLegacy.silent.giveUp"), isPresented: $confirmGiveUp, titleVisibility: .visible) {
-            Button("playkitLegacy.silent.giveUp", role: .destructive) { giveUp() }
-            Button("playkit.cancel", role: .cancel) {}
-        }
-        .onAppear { elapsed = max(0, segment["elapsedSeconds"].integer ?? 0); resume() }
+        .sensoryFeedback(.impact(weight: .medium), trigger: giveUps)
+        .onAppear { seed() }
+        // MP observer: a new `elapsedSeconds` from the server re-seeds the clock.
+        .onChange(of: segment["elapsedSeconds"].integer) { _, _ in seed() }
         .onChange(of: active) { _, value in if value { resume() } else { stop() } }
         .onChange(of: scenePhase) { _, value in if value == .active { resume() } else { stop() } }
         .onDisappear { stop() }
+    }
+
+    private func seed() {
+        startedAt = nil
+        elapsed = max(0, segment["elapsedSeconds"].integer ?? 0)
+        resume()
     }
 
     private func giveUp() {
@@ -601,7 +610,8 @@ extension PlayKitScreen {
         transition.giveUp()
         stop()
         gaveUp = transition.gaveUp
-        onDirty()
+        giveUps += 1
+        if let close { close() } else { onDirty() }
     }
 
     private func resume() {

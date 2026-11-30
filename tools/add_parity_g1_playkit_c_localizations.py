@@ -8,6 +8,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 # key: (en, zh-Hans)
 S = {
     # playkit-sort/index.wxml:15 aria-label tail
+    # playkit-silentorder/body.wxml:16 aria-label
+    'playkit.silent.giveUpA11y': ('Give up and speak — ends this silent order', '认输说话，结束本次沉默点单'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

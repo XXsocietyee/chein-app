@@ -383814,6 +383814,23 @@
           }
         }
       }
+    },
+    "playkit.silent.giveUpA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give up and speak — ends this silent order"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认输说话，结束本次沉默点单"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
