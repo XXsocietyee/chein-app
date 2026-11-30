@@ -172788,13 +172788,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Details unavailable"
+            "value": "Details to follow"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂无明细"
+            "value": "明细待补"
           }
         }
       }
@@ -173145,13 +173145,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This device can't save the request, so nothing was sent"
+            "value": "This device's storage is unavailable, so nothing was sent"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无法保存原请求，暂不提交"
+            "value": "本机存储不可用，暂不提交"
           }
         }
       }
@@ -384219,6 +384219,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "城市探索"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.prepared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待开始"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.running": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finished"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "orientScore.choose.phase.abandoned": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abandoned"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已放弃"
           }
         }
       }

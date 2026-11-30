@@ -50,6 +50,14 @@ S = {
     'medalScreen.shopComplete': ('Store visits complete', '探店完成'),
     # pages/play/index.wxml:1458 finish section header
     'playMilestone.section': ('City exploration', '城市探索'),
+    # subpackageMember/utils/orient-score-view.js:50 chooser phases
+    'orientScore.choose.phase.prepared': ('Not started', '待开始'),
+    'orientScore.choose.phase.running': ('In progress', '进行中'),
+    'orientScore.choose.phase.finished': ('Finished', '已完成'),
+    'orientScore.choose.phase.abandoned': ('Abandoned', '已放弃'),
+    # pages/play/utils/play-help-panel.js:93, :199, :264
+    'playHelp.receipt.detailMissing': ('Details to follow', '明细待补'),
+    'playHelp.storageUnavailable': ("This device's storage is unavailable, so nothing was sent", '本机存储不可用，暂不提交'),
 }
 
 

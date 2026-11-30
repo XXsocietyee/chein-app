@@ -16,6 +16,13 @@ public enum OrientScoreFormat {
         if value < 0 { return "-" + body }
         return signed && value != 0 ? "+" + body : body
     }
+
+    /// MP orient-score-view.js:16-21: every displayed score ends with 「 分」; an unknown value stays a bare em dash.
+    public static func withUnit(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        guard let last = trimmed.last, last.isNumber else { return text }
+        return W8Text.t("\(trimmed) 分", "\(trimmed) pts")
+    }
 }
 
 public struct OrientScoreDimensionRow: Equatable, Identifiable, Sendable {

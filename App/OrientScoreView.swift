@@ -232,7 +232,7 @@ import QuestifyCore
             VStack(alignment: .leading, spacing: 4) {
                 // Round 4: MP head line 「本局计分 · {phase}」 (orient-score wxml:20); no session id (PG-090).
                 Text("orientScore.titlePhase \(summary.phase)").font(.footnote).foregroundStyle(.secondary)
-                Text(verbatim: facts?.totalText ?? summary.total)
+                Text(verbatim: OrientScoreFormat.withUnit(facts?.totalText ?? summary.total))
                     .cyText(.dataXL)
                     .contentTransition(.numericText())
                     .accessibilityLabel(summary.totalAccessibility)
@@ -248,7 +248,7 @@ import QuestifyCore
         Section("orientScore.breakdown") {
             ForEach(summary.dimensions) { row in
                 LabeledContent {
-                    Text(row.value).monospacedDigit()
+                    Text(OrientScoreFormat.withUnit(row.value)).monospacedDigit()
                 } label: {
                     Text(row.label)
                 }
@@ -262,7 +262,7 @@ import QuestifyCore
             VStack(alignment: .leading, spacing: 4) {
                 switch facts?.settlement {
                 case .settled(let total, let points, let xp)?:
-                    Text("orientScore.settled \(total)").font(.body.weight(.medium))
+                    Text("orientScore.settled \(OrientScoreFormat.withUnit(total))").font(.body.weight(.medium))
                     Text("orientScore.rewards \(points) \(xp)").font(.subheadline)
                 case .unknown?:
                     // a11y-dt r3: the unknown settlement dash is spoken "Unknown" / "未知".
@@ -272,7 +272,7 @@ import QuestifyCore
                     EmptyView()
                 case nil:
                     if let settlement = summary.settlement {
-                        Text("orientScore.settled \(settlement.total)").font(.body.weight(.medium))
+                        Text("orientScore.settled \(OrientScoreFormat.withUnit(settlement.total))").font(.body.weight(.medium))
                         Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
                     }
                 }
@@ -360,11 +360,11 @@ import QuestifyCore
             ForEach(summary.timeline) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     LabeledContent {
-                        Text(row.delta).monospacedDigit()
+                        Text(OrientScoreFormat.withUnit(row.delta)).monospacedDigit()
                     } label: {
                         Text(row.dimension)
                     }
-                    Text("orientScore.running \(runningText(row))").font(.footnote).foregroundStyle(.secondary)
+                    Text("orientScore.running \(OrientScoreFormat.withUnit(runningText(row)))").font(.footnote).foregroundStyle(.secondary)
                     if !row.reason.isEmpty { Text(row.reason).font(.footnote).foregroundStyle(.secondary) }
                     // Round 4: MP shows 已撤销 (orient-score wxml:72), never the reversed entry id (PG-090).
                     if row.reversesEntryID != nil {
@@ -449,10 +449,13 @@ import QuestifyCore
     }
 
     private func phaseKey(_ phase: OrientSessionPhase) -> LocalizedStringKey {
+        // MP orient-score-view.js:50 chooser phases: 待开始 / 进行中 / 已完成 / 已放弃 / 已取消资格.
         switch phase {
-        case .prepared, .running: return "orientScore.phase.progress"
+        case .prepared: return "orientScore.choose.phase.prepared"
+        case .running: return "orientScore.choose.phase.running"
+        case .finished: return "orientScore.choose.phase.finished"
+        case .abandoned: return "orientScore.choose.phase.abandoned"
         case .disqualified: return "orientScore.phase.disqualified"
-        case .finished, .abandoned: return "orientScore.phase.ended"
         }
     }
 }
