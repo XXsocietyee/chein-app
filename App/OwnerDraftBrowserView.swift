@@ -142,9 +142,12 @@ private struct OwnerDraftDetailView: View {
 
 private struct OwnerDraftFailureView: View {
     let issue: ContentDraftIssue?
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var key: String {
         switch issue {
-        case .staleSession, .unauthorized: return "ownerDraft.stale"
+        case .unauthorized: return "ownerDraft.signIn.detail"
+        case .staleSession: return "ownerDraft.stale"
         case .disabled: return "ownerDraft.notConfigured.detail"
         case .forbidden: return "ownerDraft.forbidden"
         case .notFound: return "ownerDraft.notFound"
@@ -158,7 +161,15 @@ private struct OwnerDraftFailureView: View {
         ContentUnavailableView {
             Label { Text(LocalizedStringKey(key)).accessibilityIdentifier("ownerDraft.error") } icon: { Image(systemName: "exclamationmark.triangle") }
         } actions: { CYStateActions {
-            if let retry {
+            // k60-states #759 (F30 pattern): a 401 offers 登录 (sheet over the page, else the 我的 tab), never a
+            // 重试 that reloads into the same 401; no button when neither host exists.
+            if issue == .unauthorized {
+                if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                    Button("ownerDraft.signIn", action: signIn)
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("ownerDraft.signIn")
+                }
+            } else if let retry {
                 Button("action.retry", action: retry)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier(retryIdentifier)
