@@ -21,6 +21,14 @@ import Combine
         try JSONDecoder().decode([DiscoveryCategory].self, from: JSONSerialization.data(withJSONObject:
             ids.map { ["id": $0, "categoryName": "Synthetic \($0)", "type": 4] as [String: Any] }))
     }
+    func testCategoryRowShowsNamesOnlyWhenEveryIdIsKnown() {
+        let known: [Int: String] = [11: "City walks", 12: "Stories"]
+        XCTAssertEqual(TemplateAuthoringMetadataFields.selectedCategoryNames("12,11", known: known), ["Stories", "City walks"])
+        XCTAssertNil(TemplateAuthoringMetadataFields.selectedCategoryNames("12,999", known: known))
+        XCTAssertNil(TemplateAuthoringMetadataFields.selectedCategoryNames(nil, known: known))
+        XCTAssertNil(TemplateAuthoringMetadataFields.selectedCategoryNames("12", known: [:]))
+        XCTAssertEqual(TemplateAuthoringMetadataFields.selectedCategoryCount("12,11"), 2)
+    }
     func testLoadEmptyFailureRetryAndCloseDoNotMutateRawNilOrUnknownValues() async throws {
         for players in [nil, "", "  unknown legacy  "] as [String?] {
             var seed = TemplateAuthoringDraft(title: "Raw metadata")

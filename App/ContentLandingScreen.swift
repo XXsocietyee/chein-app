@@ -44,7 +44,7 @@ struct ContentLandingScreen: View {
                     CYEmptyState(systemImage: "exclamationmark.triangle", "contentLanding.error", messageIdentifier: "contentLanding.error",
                                  actionTitle: "action.retry", action: { Task { await load() } })
                 case .signedOut:
-                    CYEmptyState(systemImage: "person.crop.circle", "contentLanding.signedOut", messageIdentifier: "contentLanding.signedOut")
+                    CYSignInRequiredState(identifier: "contentLanding.signedOut", title: Text("contentLanding.signedOut"))
                 case .ready:
                     editor
                 }

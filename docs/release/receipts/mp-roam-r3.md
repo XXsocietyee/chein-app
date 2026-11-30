@@ -1207,11 +1207,28 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**.
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ## Round 3 continue (119) — merge `ui/combined-r7`; no new roam input
 
 - Base `origin/mp/r3-roam` (5e6053e0c) + merged `ui/combined-r7` (832872ef5; `mp-states-r3.md` receipt conflict taken from combined). Brief re-read (handoff-r2 fceaa6afd, last section 11-29 15:00 raw-string note; no roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 22 (f91d671c1, #699 #723 done in continue 118). Every roam MP page in `docs/mp-pages/` (`pages/roam/index` + 9 `subpackageRoam/*`) has a K50 row (A: my-teams, citystamp, history, citynode-code, roam index; B: session, poi-detail, official-routes, official-route, nearby).
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**, no code change this run.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+## Round 3 continue (120) — merge `ui/combined-r7`; k60-states batch 23 hand-off #753
+
+- Base `origin/mp/r3-roam` (fc1c1c4aa) + merged `ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 23 (4e35664e0) closes #699 #723 (continue 118) and hands roam #753; #551 stays closed (continue 108/116).
+
+| MP page → native | Finding | Ruling |
+|---|---|---|
+| City game odds bar / d20 → `App/CityKit/CityDiceKit.swift` (`:24,35,42,43,138`) | k60 #753 (copy-only): inline `copy(zh, en)` instead of catalog keys. | **No change (consistent with the kit):** `CityCopy` is CityKit's one bilingual helper (`CityTokens.swift:42`, `ChannelCopy.text` by locale), used in all 13 CityKit files (~250 calls). Both zh-Hans and en render, numbers are interpolated in both. Moving one file to catalog keys would split the kit into two copy patterns (OWNER RULE 2). A catalog migration of all of CityKit → i18n-r3 (For other lanes). |
+
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
 >>>>>>> origin/ui/combined-r7
@@ -1241,6 +1258,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - k60 batch 12: #385 #386 #388 #392 #393 done (continue 98). Batch 17 #551 done (continue 108). Batch 22 #699 #723 done (continue 118).
 - P47 official route numerals strip done (continue 99). P45 pin place card done (continue 100; map walking line left for a compiled pass). P46 team lobby: B lane (b0895c325). P48 already met on 结算. P40 location priming done (continue 101).
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
+- For i18n-r3: CityKit (13 files, `CityCopy(zh, en)` inline pairs) → catalog keys as one batch, if the catalog-only rule is extended to it (k60 #753).
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.
 - History list = server sessions + local supplement (MP `merge`), with 加载更多: compiled pass (continue 102).

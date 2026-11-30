@@ -1077,7 +1077,10 @@ Re-scan, MP system-settings edges (`wx.openSetting` / 去设置) on screens in t
 | (33) 私信语音 → microphone off → 去设置 (level C) | MP pattern `wx.openSetting` (去设置) for a denied permission (`pages/play/utils/play-location-once.js`, `playkit/utils/media-denied.js`); the MP chat has no recorder, the voice compose is app-only → App/IMVoiceViews.swift `IMVoiceComposeView` (`microphoneSettings`, `beginRecording`, `clearMicrophoneDeniedIfGranted`), App/IMVoiceDevice.swift `microphoneDenied` | a denied microphone threw `IMVoiceFailure.unavailable` and showed the red "无法录音或播放，未发送任何内容。" line on every 开始录音 tap, with no way to turn the microphone on (OWNER GOAL P0 dead end) | a failed record reads `AVAudioApplication.shared.recordPermission`; when denied the screen shows "麦克风权限已关闭，请在设置中开启后再录音。 / Microphone access is off. Turn it on in Settings to record a voice message." (secondary, `mic.slash`) and a `.bordered` 打开设置 / Open Settings button (`CYPermissionPrimer.openSettings`, the app's own Settings page); coming back active with the microphone on clears the note. Other device failures keep the red line. New key `d7.imVoice.micDenied` (en + zh-Hans); button reuses `d7.notifyPermission.settings`. Test `Tests/ContractChecks/test_mp_nav_im_voice_microphone_settings.py` (4 OK) | done |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 4 OK. Not compiled here. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~00:3x UTC (half-hourly, A lane) — merged combined-r7 832872ef5 (clean)
 Fetched; branch at `origin/mp/r3-nav` edebf9870, merged `origin/ui/combined-r7` 832872ef5 (clean, area-lane merges, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8); contract-cleanup row `/api/compliance/usage-records` and the round-4 `read_to` row stay closed (rows at lines 157 / 232).
@@ -1093,4 +1096,14 @@ Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照�
 
 ### For other lanes
 - **→ mp-roam (34):** settle 漫游记录 should close the report before pushing the history page so Back lands on the roam home (MP V-08, pages/roam/index.js:5545).
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Run 11-30 ~01:xx UTC (hourly, A lane): merged combined-r7 c1a3890ab (clean)
+Fetched. The branch was at `origin/mp/r3-nav` 7170429ae; merged `origin/ui/combined-r7` c1a3890ab (clean, 40 files from area / k60 lanes, none in the nav area). Re-read the brief up to the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav. The sweep index is still build 8b103a0d8, and the mp-nav sheets were re-viewed: inbox / home skeleton / login / onboarding / welcome all look right. The inbox preview line is the known coordinator item at line 623. `k60-states-r3.md` has no new `→ nav` rows. `mp-nav-b` (87a673220): half done.
+Re-scan, edges without a row:
+- **Subscribe-message destinations** (MP `utils/subscribe.js`: signupSuccess / activityStart / refund / coopInvited / coopStatus / recruit; roamRecall and clubInterest are not configured). The `page` of each template is set by the backend `WxSubscribeMsgService`, which is not in `origin/mp-source` (xcx only), so it can't be checked from here. On the app side, `MPNotificationTapRouter` routes any reviewed MP page in the `page` key, and an unknown page falls back to home (rows (26), (28)). Local reminders (`AppleLocalReminderProvider.topicPage`) and City notices (`CityNotifications`, territory + `page`) both carry a page. No change.
+- **Dead ends** (OWNER GOAL P0): the hidden back button / nav bar appears only in live roam, free explore, the City roam root and the story-walking author (all audited before). In the nav area, `interactiveDismissDisabled` is conditional (`busy` / `isWorking` / `isInFlight` / dirty) everywhere except the consent gate (row (14), which has its own agree / leave actions) and `PaymentProviderReturnSheet`. That sheet's `.checking` state ends once `verifier.verify` returns, and `.unknown` / `.accessDenied` close it on their own, so no edge is missing.
+Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
 >>>>>>> origin/ui/combined-r7
