@@ -60,7 +60,7 @@ private struct AccountCollectionFavoritesGateKey: Hashable {
                     // G2-api-player: MP mylike.js:191 reads saved posts through the v1 shim (`GET api/v1/community/me/bookmarks`).
                     // chengyin master retires `POST api/creativesquare/list` with HTTP 410, so the legacy list below always failed.
                     SquareMineListView(list: .bookmarks, service: service, token: socialRoam.token,
-                                       detailReader: communityGate as? any SquareReading)
+                                       detailReader: communityGate as? any SquareReading, detailActions: socialRoam.socialActions)
                 } else {
                     AccountCollectionFavoritePostsView(reader: reader, pageSize: pageSize, onOpenPost: onOpenPost, favoriteRemoval: favoriteRemoval)
                 }

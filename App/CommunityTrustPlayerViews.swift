@@ -462,6 +462,7 @@ struct SquareMineListView: View {
     let token: String
     /// When supplied, a row opens the v1 post detail (MP mylike/member tap → square detail).
     var detailReader: (any SquareReading)? = nil
+    var detailActions: SocialActionCoordinator? = nil
     @Environment(\.locale) private var locale
     @State private var items: [SquarePost] = []
     @State private var cursor: SquareCursor?
@@ -474,7 +475,7 @@ struct SquareMineListView: View {
             ForEach(items) { post in
                 if let detailReader {
                     NavigationLink {
-                        SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader)
+                        SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
                     } label: { row(post) }
                     .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
                 } else {
