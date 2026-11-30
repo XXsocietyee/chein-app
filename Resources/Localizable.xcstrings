@@ -383831,6 +383831,23 @@
           }
         }
       }
+    },
+    "cloudDraft.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Draft saved to the cloud"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿已保存到云端"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

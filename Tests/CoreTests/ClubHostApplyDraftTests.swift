@@ -13,6 +13,13 @@ final class ClubHostApplyDraftTests: XCTestCase {
         var onlyName = draft(); onlyName.text["leaderName"] = "Mina"
         XCTAssertThrowsError(try onlyName.command())
     }
+    func testExperienceStartsUnchosenAndBlocksStepTwoAndSubmit() {
+        var form = draft()
+        XCTAssertEqual(form.text["experience"], "")
+        XCTAssertFalse(ClubHostApplyPort.canAdvance(step: 2, text: form.text))
+        form.text["leaderName"] = "Mina"; form.text["phone"] = "13800000000"
+        XCTAssertThrowsError(try form.command())
+    }
     func testFilledDraftMatchesMiniProgramBody() throws {
         var form = draft()
         form.text["leaderName"] = " Mina "
@@ -38,6 +45,7 @@ final class ClubHostApplyDraftTests: XCTestCase {
     func testNoExperienceMeansHasExperienceZeroAndBadSizeIsRejected() throws {
         var form = draft()
         form.text["leaderName"] = "Mina"; form.text["phone"] = "13800000000"
+        form.text["experience"] = "没有经验"
         XCTAssertEqual(try form.command().fields["hasExperience"], .integer(0))
         form.text["avgEventSize"] = "many"
         XCTAssertThrowsError(try form.command())

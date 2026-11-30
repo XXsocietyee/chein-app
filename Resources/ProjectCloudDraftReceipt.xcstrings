@@ -166,13 +166,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save draft · Not published"
+            "value": "Save draft"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存云草稿 · 不发布"
+            "value": "保存草稿"
           }
         }
       }

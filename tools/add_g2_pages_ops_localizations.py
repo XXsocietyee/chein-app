@@ -19,6 +19,14 @@ S = {
     'club.gov.action.endTopic': ('End topic', '结束主题'),
     'club.gov.endTopic.subtitle': ('Unredeemed tickets are refunded at full price', '未核销票原价退回'),
     'club.gov.endTopic.footer': ('Redeemed orders are handed to the platform', '已核销订单转平台处理'),
+    # publish/fabu cloud-draft result (pages/publish/fabu/index.js:8340); key was referenced but never defined
+    'cloudDraft.saved': ('Draft saved to the cloud', '草稿已保存到云端'),
+}
+
+# Overrides only: never added to Localizable.xcstrings when the key lives in another table.
+O = {
+    # publish/fabu bottom bar (pages/publish/fabu/index.wxml:925) — ProjectCloudDraftReceipt table
+    'action.saveCloud': ('Save draft', '保存草稿'),
 }
 
 
@@ -28,10 +36,10 @@ def unit(value):
 
 def apply(path, strings, add_missing):
     changed = 0
-    for key, (en, zh) in S.items():
+    for key, (en, zh) in list(S.items()) + list(O.items()):
         entry = strings.get(key)
         if entry is None:
-            if not add_missing:
+            if not add_missing or key in O:
                 continue
             strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
             changed += 1
@@ -52,7 +60,7 @@ def main():
     main_path = RES / 'Localizable.xcstrings'
     for path in [main_path] + sorted(p for p in RES.glob('*.fragment.json')) + sorted(p for p in RES.glob('*.xcstrings') if p != main_path):
         text = path.read_text(encoding='utf-8')
-        if path != main_path and not any('"%s"' % k in text for k in S):
+        if path != main_path and not any('"%s"' % k in text for k in list(S) + list(O)):
             continue
         catalog = json.loads(text)
         n = apply(path, catalog.setdefault('strings', {}), path == main_path)

@@ -598,9 +598,10 @@ import SwiftUI
             if model.coordinator.state == .blocked || (model.coordinator.isReadOnly && model.coordinator.acknowledgedContinuation == nil) {
                 Section {
                     ContentUnavailableView {
-                        Label { Text("projectEdit.reload") } icon: { Image(systemName: "exclamationmark.triangle") }
+                        // MP fabu/index.wxml:35: title 这份主题加载失败, single bottom action 重新加载.
+                        Label { Text("fixr3.projectEdit.notLoaded") } icon: { Image(systemName: "exclamationmark.triangle") }
                     }
-                    Button("projectEdit.reload") { Task { await model.load(force: true) } }
+                    Button("action.reload") { Task { await model.load(force: true) } }
                         .accessibilityIdentifier("projectEdit.reload")
                 }
             }
