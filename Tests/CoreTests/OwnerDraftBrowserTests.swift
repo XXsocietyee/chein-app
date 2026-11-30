@@ -210,4 +210,10 @@ import XCTest
         XCTAssertFalse(approved.matches(c, now: Date(timeIntervalSince1970: 200)))
         XCTAssertFalse(approved.matches(try context(role: "merchant"), now: Date(timeIntervalSince1970: 100)))
     }
+    func testRowNameComesFromDraftPayloadNameNeverTheServerId() {
+        XCTAssertEqual(OwnerDraftSummary.name(in: ##"{"name":"  外滩夜游 "}"##), "外滩夜游")
+        XCTAssertEqual(OwnerDraftSummary.name(in: ##"{"name":"","title":"Night walk"}"##), "Night walk")
+        XCTAssertNil(OwnerDraftSummary.name(in: "{}"))
+        XCTAssertNil(OwnerDraftSummary.name(in: "not json"))
+    }
 }

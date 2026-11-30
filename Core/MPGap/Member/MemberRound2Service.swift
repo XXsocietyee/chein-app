@@ -120,11 +120,12 @@ public final class MemberRound2Service {
         return await send(req)
     }
 
-    public func joinClub(clubID: Int) async -> PlayerGapReply {
+    /// MP `pages/club/detail/index.js` `doJoin`: JSON `{id, joinMessage}` (backend `@RequestBody Club`).
+    public func joinClub(clubID: Int, joinMessage: String = "") async -> PlayerGapReply {
         guard let req = try? makeRequest(
             "api/club/join",
             method: "POST",
-            form: ["clubId": String(clubID)]
+            json: ["id": .integer(Int64(clubID)), "joinMessage": .string(joinMessage)]
         ) else { return .unauthorized }
         return await send(req)
     }

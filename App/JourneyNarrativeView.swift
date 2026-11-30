@@ -12,9 +12,13 @@ import SwiftUI
     var body: some View {
         List {
             CYCoverHeaderSection(LocalizedStringKey(model.query.titleKey), symbol: "book.closed.fill", seed: model.query.key)
-            if model.busy { CYSkeleton(label: "journey.working") }
-            if let issue = model.issue { Text(LocalizedStringKey(issue)).accessibilityIdentifier("journey.record.error") }
-            if !model.pending.isEmpty { Text("journey.record.unknown").accessibilityIdentifier("journey.record.pending") }
+            if model.busy { CYSkeleton(label: "journey.working").listRowBackground(Color.clear) }
+            if let issue = model.issue, model.document == nil, !model.busy {
+                failureState(issue)
+            } else if let issue = model.issue {
+                inlineIssue(LocalizedStringKey(issue), identifier: "journey.record.error", retry: Self.refreshable(issue))
+            }
+            if !model.pending.isEmpty { inlineIssue("journey.record.unknown", identifier: "journey.record.pending", retry: true) }
             if let receipt = model.receipt {
                 Section("journey.record.answer") { Text(verbatim: receipt.question); Text(verbatim: receipt.answer) }
             }
@@ -26,8 +30,6 @@ import SwiftUI
                 }
             }
             if let document = model.document { content(document) }
-            Button("journey.record.refresh") { Task { await model.load() } }.disabled(model.busy || !model.available)
-                .accessibilityIdentifier("journey.record.refresh")
         }.cyGroupedSurface()
         .navigationTitle(LocalizedStringKey(model.query.titleKey)).navigationBarTitleDisplayMode(.inline).privacySensitive()
         .accessibilityIdentifier("journey.record." + model.query.key)
@@ -47,6 +49,46 @@ import SwiftUI
             }.interactiveDismissDisabled(model.busy)
         }
         .cyDomainScreen(.player)
+    }
+    /// mp-states r3: issues that the server record can answer get their own 刷新记录 (MP cy-inline-error 确认重试).
+    static func refreshable(_ issue: String) -> Bool {
+        issue != "journey.record.disabled" && issue != "journey.record.unavailableAction"
+    }
+    /// mp-states r3: MP theme-backpack cy-inline-error 确认重试 when the record can't be read: one state with its own action
+    /// (no loose refresh row); turned off → one state with no action.
+    @ViewBuilder private func failureState(_ issue: String) -> some View {
+        if Self.refreshable(issue) {
+            ContentUnavailableView {
+                Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
+                    .accessibilityIdentifier("journey.record.error")
+            } description: {
+                Text(LocalizedStringKey(issue))
+            } actions: { CYStateActions {
+                Button("action.retry") { Task { await model.load() } }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(!model.available)
+                    .accessibilityIdentifier("journey.record.refresh")
+            } }
+            .listRowBackground(Color.clear)
+        } else {
+            ContentUnavailableView {
+                Label(LocalizedStringKey(issue), systemImage: "book.closed")
+                    .accessibilityIdentifier("journey.record.error")
+            }
+            .listRowBackground(Color.clear)
+        }
+    }
+    /// An action result that needs the server record again, with 刷新记录 beside its sentence.
+    @ViewBuilder private func inlineIssue(_ key: LocalizedStringKey, identifier: String, retry: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label { Text(key) } icon: { Image(systemName: "exclamationmark.circle").foregroundStyle(CYColor.warningText) }
+                .accessibilityIdentifier(identifier)
+            if retry {
+                Button("journey.record.refresh") { Task { await model.load() } }
+                    .buttonStyle(.bordered)
+                    .disabled(model.busy || !model.available)
+            }
+        }
     }
     @ViewBuilder private func content(_ document: JourneyNarrativeDocument) -> some View {
         switch document {
