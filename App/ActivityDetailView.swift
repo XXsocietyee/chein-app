@@ -944,7 +944,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         switch facts.meetingPoint {
         case .named(let place): Text(verbatim: place)
         case .mapOnly: Text("activityParity.header.meetingPointOnMap")
-        case .unconfirmed: Text(verbatim: "—")
+        case .unconfirmed: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 
