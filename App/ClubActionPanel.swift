@@ -174,19 +174,19 @@ struct ClubActionPanel: View {
     }
     /// The action's own name ("Leave club"), as the UI tests read the dialog; the club is named in the message.
     private func confirmationTitle(_ value: ClubActionConfirmation) -> String {
-        String(localized: String.LocalizationValue(actionKey(value.action)))
+        appLocalized(String.LocalizationValue(actionKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale)
     }
     private func confirmationBody(_ value: ClubActionConfirmation) -> String {
         guard value.action == .leave else { return confirmationMessage(value) }
         let question = ChannelCopy.text("退出「\(value.clubName)」？", "Leave “\(value.clubName)”?", locale: locale)
-        let message = String(localized: String.LocalizationValue(confirmationKey(.leave)))
+        let message = appLocalized(String.LocalizationValue(confirmationKey(.leave)), locale: CYKitCopy(locale: locale).resourceLocale)
         let rows = ClubLeaveConsequences.rows(locale: locale, needsApproval: club.needsApproval).map { "· " + $0.text }
         return ([question, message] + rows).joined(separator: "\n")
     }
     /// The dialog's confirm action (`club.action.confirm`): 退出 reads destructive.
     private func confirmButton(_ value: ClubActionConfirmation, confirmIdentifier: String) -> some View {
         Button(role: value.action == .leave ? .destructive : nil) { submit(value) } label: {
-            Text(verbatim: String(localized: String.LocalizationValue(actionKey(value.action))))
+            Text(verbatim: appLocalized(String.LocalizationValue(actionKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale))
         }
         .accessibilityIdentifier(confirmIdentifier)
     }
@@ -444,7 +444,7 @@ struct ClubActionPanel: View {
         }
     }
     private func confirmationMessage(_ value: ClubActionConfirmation) -> String {
-        var text = value.clubName + "\n" + String(localized: String.LocalizationValue(confirmationKey(value.action)))
+        var text = value.clubName + "\n" + appLocalized(String.LocalizationValue(confirmationKey(value.action)), locale: CYKitCopy(locale: locale).resourceLocale)
         if value.action == .apply { text += "\n" + value.joinMessage }
         return text
     }

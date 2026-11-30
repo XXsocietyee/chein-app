@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "ticketWallet.tag.startsOn.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@开始"
+          }
+        }
+      }
+    },
+    "roamSub.w208.session.route.date.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City roam footprints, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@城市漫游足迹"
+          }
+        }
+      }
+    },
     "club.host.cert.title.a11y %lld %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -269731,6 +269765,23 @@
         }
       }
     },
+    "templateMetadata.categoriesSelected %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %lld 项"
+          }
+        }
+      }
+    },
     "templateMetadata.choose": {
       "extractionState": "manual",
       "localizations": {
@@ -338883,7 +338934,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not available yet: this action can't be done in the app yet."
+            "value": "This action isn't available in the app yet."
           }
         },
         "zh-Hans": {
@@ -363371,6 +363422,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "天气事件"
+          }
+        }
+      }
+    },
+    "weather.events.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scene event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "场景事件"
           }
         }
       }
