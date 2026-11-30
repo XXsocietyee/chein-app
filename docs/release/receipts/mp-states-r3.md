@@ -947,3 +947,12 @@ Rebased onto `origin/mp/r3-states` (no new twin push). Open rows at start: none 
 | MP page → native view | MP state | Before | After |
 |---|---|---|---|
 | 提交审核 · 当前审核任务 section (`ApprovedTopicReviewObservationSection`, inside `ApprovedTopicReviewRequestView`) — code read (level C) | MP section loading → cy-skeleton row; read failure → cy-inline-error + 重试 | a bare `ProgressView()` spinner while reading; the failure was a plain body line with no retry next to it (only the separate 查看当前审核任务 button lower down) | loading is `CYSkeleton(variant: .row, label: "cy.state.loading")`; the failure is the kit `CYSectionFailure` (red footnote, or offline look) with a borderless `common.retry` that calls the same `model.observe(original)`, disabled with `!model.flow.canObserve`; id `topicReview.current.failed` kept, new id `topicReview.current.retry`; no new keys |
+
+### Run 11-30 ~02:15 UTC (hourly, A lane)
+Merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; no new `→ states` rows in `k60-states-r3.md`). Scan continued: failures with no retry. Checked, no change: `ProjectEditThemeRulesSection` / `ProjectNodeArrivalPage` footer loaders (labelled status line under rows already shown, failure has 重新加载), `PlayToolsAndLeadSheetView` score loader (`LabeledContent` value), button-busy spinners.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 频道 · 打卡榜 (`NativeChannelCheckinRankView` in `App/NativeChannelCheckinView.swift`, from 频道打卡 · 打卡排行) — code read (level C) | MP cy-error load-failure (加载失败 · 重新加载, e.g. `pages/club/checkin-detail/index.wxml:15-16`) | `ContentUnavailableView` 打卡榜加载失败 with no action; the only way out was a separate 刷新 row further down | the failure carries its own `.bordered` 重试 (`d7.channelActivity.retry`, same as the 频道打卡 failure above it) that reloads the top 10, disabled while busy; the 刷新 row is hidden while failed (one action); ids `checkinRank.failed` / `checkinRank.retry`; no new keys |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Next for a later run: other list-page failures whose only way out is a separate refresh row.
