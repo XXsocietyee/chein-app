@@ -1012,3 +1012,11 @@ Merged `origin/ui/combined-r7` (59 files, clean). Open rows at start: none (Not 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. No Swift compiler here: both edits mirror the `CYSectionFailure { Text } actions: { Button }` call in `ProfileOrdersView`.
 
 Checked, no change: `NativeMediaImage` failure (label 图片加载失败 + 重试 already together), `DiscoveryTemplateBrowserView` shelf failures (`ContentUnavailableView` with retry).
+
+### Run 11-30 ~06:45 UTC (half-hourly, A lane)
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (46 files, clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed). Scan continued: next-page failures drawn as a bare sentence with a loose button. Skipped `PublisherXPBudgetSection` (mp-publish area).
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 设置 · 隐私 · 我的媒体 older page (`SettingsPrivacyLocationView` media list, `App/SettingsPrivacyLocationView.swift`) — code read, no sweep fixture (level C; MP cy-inline-error 加载失败 · 重试 next to the failed page) | first-read failure already a `ContentUnavailableView` ✓; older page failing under the loaded rows keeps the rows | a secondary sentence 媒体列表加载失败，请重试 in a VStack with a loose 加载更早媒体 button | one `CYSectionFailure` row with the same sentence and 加载更早媒体 inside it, disabled while it can't retry; ids `member.media.moreFailed` / `.retryOlder` kept; no new keys |
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Mirrors the `CYSectionFailure` call in `ProfileOrdersView`.

@@ -247,12 +247,14 @@ import SwiftUI
                     }
                 }
                 if controller.moreFailed {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("member.media.failed", tableName: "MemberProfile").foregroundStyle(.secondary)
+                    // mp-states r3: an older-page failure is one shared inline failure row, the retry inside it.
+                    CYSectionFailure {
+                        Text("member.media.failed", tableName: "MemberProfile")
+                    } actions: {
                         Button { controller.retry() } label: { Text("member.media.older", tableName: "MemberProfile") }
                             .disabled(!controller.canRetry).accessibilityIdentifier("member.media.retryOlder")
-                    }.accessibilityElement(children: .contain)
-                        .accessibilityIdentifier("member.media.moreFailed")
+                    }
+                    .accessibilityIdentifier("member.media.moreFailed")
                 } else if controller.nextCursor != nil {
                     Button { controller.more() } label: {
                         CYBusyLabel(busy: controller.loadingMore) { Text("member.media.older", tableName: "MemberProfile") }
