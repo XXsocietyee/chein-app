@@ -1,6 +1,7 @@
 import SwiftUI
 
 private struct PlayGameStageKey: EnvironmentKey { static let defaultValue: PlayGameStage? = nil }
+private struct PlayObjectCardPlaceKey: EnvironmentKey { static let defaultValue: String? = nil }
 
 extension EnvironmentValues {
     /// The station a game is played at. The play host sets this once it knows the route.
@@ -8,6 +9,11 @@ extension EnvironmentValues {
     var playGameStage: PlayGameStage? {
         get { self[PlayGameStageKey.self] }
         set { self[PlayGameStageKey.self] = newValue }
+    }
+    /// MP `placeName` for the object card's 地点 row: 「主题名 · 节点名」 from the play page (pages/play/index.js).
+    var playObjectCardPlace: String? {
+        get { self[PlayObjectCardPlaceKey.self] }
+        set { self[PlayObjectCardPlaceKey.self] = newValue }
     }
 }
 

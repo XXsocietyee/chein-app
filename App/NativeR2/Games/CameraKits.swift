@@ -375,14 +375,42 @@ import VisionKit
 
 /// Native replacement for `PlayObjectCardRevealView` (same inputs, same bounded image loader).
 /// No foil, no tilt; the reveal is a plain fade plus success haptic.
+/// MP `playkit-objectcard` processing: spinner + tip; `WAIT_MS` (45 s) without a result says so instead of spinning on.
+/// The pending write is not cancelled here: the server answer (or the screen's reconcile path) still settles it.
+@MainActor struct CameraObjectCardProcessingSection: View {
+    static let waitSeconds = 45
+    @State private var timedOut = false
+    var body: some View {
+        Section {
+            if timedOut {
+                Label("playCard.waitTimeout", systemImage: "clock.badge.exclamationmark")
+                    .accessibilityIdentifier("playCard.waitTimeout")
+            } else {
+                // A busy indicator for the submitted photo (P10), not a page loader.
+                ProgressView("nativeR2.gamesB.objectCard.processing")
+                    .accessibilityLabel(Text("playCard.processing"))
+                    .accessibilityIdentifier("playCard.processing")
+            }
+        } footer: {
+            if !timedOut { Text("playCard.processingTip") }
+        }
+        .task {
+            try? await Task.sleep(for: .seconds(Self.waitSeconds))
+            if !Task.isCancelled { timedOut = true }
+        }
+    }
+}
+
 @MainActor struct CameraObjectCardRevealView: View {
     let receipt: PlayObjectCardReceipt
     let approvedHosts: Set<String>
     let isCurrent: () -> Bool
-    @State private var frame = 0
     @State private var scope = UUID()
     @State private var appeared = false
+    @Environment(\.playObjectCardPlace) private var pagePlace
     private var card: ObjectCard { receipt.card }
+    /// MP `oc__form` 地点: the page's 「主题名 · 节点名」, empty without it.
+    private var place: String { pagePlace ?? "" }
     private var media: (any ObjectCardImageLoading)? {
         let origins = Set(approvedHosts.compactMap { host -> String? in
             let origin = "https://" + host
@@ -395,41 +423,25 @@ import VisionKit
             if isCurrent() {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
+                        // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
+                        ObjectCardArtwork(url: card.thumbnail, label: card.title,
                                           media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
                             .frame(maxWidth: .infinity, minHeight: 240)
-                            .accessibilityAdjustableAction { direction in
-                                guard isCurrent(), card.hasRotationFrames else { return }
-                                switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
-                            }
-                        if card.hasRotationFrames {
-                            HStack {
-                                Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.previous")
-                                Spacer()
-                                Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
-                                Spacer()
-                                Button("objects.next", systemImage: "chevron.forward") { move(1) }
-                                    .labelStyle(.iconOnly)
-                                    .accessibilityIdentifier("playCard.next")
-                            }
-                            .buttonStyle(.bordered)
-                        }
                         // MP `oc__form`: 名称 · 分类 (when sent) → 物品信息 · 地点 → 已收进藏品册 (· 3D 生成中…); no caption,
                         // no card style.
                         LabeledContent("objects.name") { Text(verbatim: card.title).font(.headline) }
                             .accessibilityIdentifier("playCard.title")
                         if !card.category.isEmpty { LabeledContent("objects.category", value: card.category) }
-                        if !card.place.isEmpty {
+                        if !place.isEmpty {
                             Text("playCard.itemInfo").font(.footnote).foregroundStyle(.secondary)
                                 .accessibilityAddTraits(.isHeader)
-                            LabeledContent("objects.place", value: card.place)
+                            LabeledContent("objects.place", value: place)
                         }
                         if card.generationStatus == "FAILED" { Text("playCard.framesUnavailable").foregroundStyle(.secondary) }
                     }
                 } label: {
-                    Label("playCard.received", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                    // MP head 成功！ once the card is revealed.
+                    Label("playCard.success", systemImage: "checkmark.seal.fill")
                         .accessibilityIdentifier("playCard.received")
                 }
                 .opacity(appeared ? 1 : 0)
@@ -443,11 +455,7 @@ import VisionKit
         .accessibilityIdentifier("playCard.reveal")
         .sensoryFeedback(.success, trigger: appeared, condition: CYHapticTransition.isOn)
         .onAppear { withAnimation(.easeOut) { appeared = true } }
-        .onDisappear { scope = UUID(); frame = 0 }
-    }
-    private func move(_ delta: Int) {
-        guard isCurrent(), card.hasRotationFrames else { return }
-        frame = ((frame + delta) % card.frames.count + card.frames.count) % card.frames.count
+        .onDisappear { scope = UUID() }
     }
 }
 
@@ -534,15 +542,8 @@ extension PlayKitScreen {
                 isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
-            // MP 处理中… · 背景越干净，效果越好.
-            Section {
-                ProgressView("nativeR2.gamesB.objectCard.processing")
-                    .frame(maxWidth: .infinity)
-                    .accessibilityLabel(Text("playCard.processing"))
-                    .accessibilityIdentifier("playCard.processing")
-            } footer: {
-                Text("playCard.processingTip")
-            }
+            // MP 处理中… · 背景越干净，效果越好; after 45 s 这次没等到结果，再拍一次.
+            CameraObjectCardProcessingSection()
         } else if raw["passed"].bool == true || raw["flagged"].bool == true {
             // Completion and minting are different server facts; never fake a reveal.
             // MP `_note`: degraded pass 这次没能审，先往下走 · passed without a card 这张过了 · out of tries 机会用完了 (这张先算过).

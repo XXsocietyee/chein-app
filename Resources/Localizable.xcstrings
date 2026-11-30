@@ -171767,6 +171767,23 @@
         }
       }
     },
+    "playCard.waitTimeout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No result this time. Take another one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次没等到结果，再拍一次"
+          }
+        }
+      }
+    },
     "playCard.received": {
       "extractionState": "manual",
       "localizations": {
@@ -171780,6 +171797,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的藏品卡已收到"
+          }
+        }
+      }
+    },
+    "playCard.success": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done!"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功！"
           }
         }
       }
