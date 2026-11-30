@@ -385,9 +385,7 @@ struct DiscoveryTemplateBrowserView: View {
             // a11y-dt r3: taller pages at accessibility sizes so the two-line title and meta are not cut off.
             .aspectRatio(dynamicTypeSize.isAccessibilitySize ? 2.0 / 3.0 : 16.0 / 13.0, contentMode: .fit)
             .accessibilityIdentifier("discovery.featuredTopics")
-        } header: {
-            Text("discovery.featured")
-        }
+        } // MP shelf rails have no section title (shelf/index.wxml:20, 48).
     }
     /// `shelfKey` names a secondary shelf: its rows get `discovery.topic.<shelfKey>.<id>` so the main row id stays unique.
     @ViewBuilder private func topicSection(_ title: LocalizedStringKey, rows: [DiscoveryTopicTemplate], hint: LocalizedStringKey? = nil, hero: Bool = false, verbatimTitle: String? = nil, shelfKey: String? = nil) -> some View {
@@ -462,9 +460,7 @@ struct DiscoveryTemplateBrowserView: View {
             .indexViewStyle(.page(backgroundDisplayMode: .interactive))
             .aspectRatio(16.0 / 13.0, contentMode: .fit)
             .accessibilityIdentifier("discovery.featuredGames")
-        } header: {
-            Text("discovery.featured")
-        }
+        } // MP shelf rails have no section title (shelf/index.wxml:20, 48).
     }
     @ViewBuilder private func gameSection(_ title: LocalizedStringKey, rows: [DiscoveryPlayTemplate], hero: Bool = false, verbatimTitle: String? = nil) -> some View {
         if !rows.isEmpty {
