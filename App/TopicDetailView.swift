@@ -823,13 +823,19 @@ struct TopicDetailView: View {
     }
 
     private func loadClubsForTransfer() {
-        guard let loadClubs = popupCloseActions.loadTransferClubs else { return }
+        guard let loadClubs = popupCloseActions.loadTransferClubs, !popupBusy else { return }
+        // MP BL-201 (`topic/index.js` onTransferToClub): every transfer copies a new draft, so after one success
+        // this page instance never transfers again; it points the owner to the new topic instead.
+        if transferredTopicID != nil {
+            topicToastMessage = PlayCloseCopy.text("已移交，请到新主题继续配置", "Already transferred. Continue in the new topic.", locale)
+            return
+        }
         popupBusy = true
         Task {
             defer { popupBusy = false }
             let clubs = await loadClubs()
             if clubs.isEmpty {
-                topicToastMessage = PlayCloseCopy.text("暂无可移交的俱乐部", "No eligible clubs found", locale)
+                topicToastMessage = PlayCloseCopy.text("你还没有可承接的俱乐部", "You don't have a club that can host this yet.", locale)
             } else {
                 transferClubs = clubs
                 showingClubTransferPicker = true
@@ -838,7 +844,7 @@ struct TopicDetailView: View {
     }
 
     private func performTopicClubTransfer(_ club: ClubRecord) {
-        guard let transfer = popupCloseActions.transferTopicToClub else {
+        guard let transfer = popupCloseActions.transferTopicToClub, transferredTopicID == nil, !popupBusy else {
             showingTransferConfirm = false
             return
         }
