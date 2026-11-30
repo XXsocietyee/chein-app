@@ -187,6 +187,7 @@ struct ClubGovernanceReadView: View {
     @Environment(\.locale) private var locale
     @Environment(\.dismiss) private var dismissPage
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     let operation: ClubGovernanceRead
     let scope: ClubGovernanceScope
     let identity: ClubReadIdentity?
@@ -701,8 +702,10 @@ struct ClubGovernanceReadView: View {
                         Image(systemName: "person.crop.circle.badge.plus")
                     }
                 } actions: { CYStateActions {
-                    if rootTabSwitch.isAvailable {
-                        Button { dismissPage(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
+                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismissPage(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }

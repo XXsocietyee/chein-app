@@ -102,6 +102,7 @@ struct ClubOperationsWorkspaceView: View {
     var onEnterClubManagement: ((ClubCreateToManageDestination) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @StateObject private var profileChoice = ClubProfileChoiceController()
@@ -231,8 +232,10 @@ struct ClubOperationsWorkspaceView: View {
                 ContentUnavailableView {
                     Label(LocalizedStringKey(target == .create ? "club.ops.create.signedOut" : "club.ops.signedOut"), systemImage: "person.crop.circle")
                 } actions: { CYStateActions {
-                    if rootTabSwitch.isAvailable {
-                        Button { dismiss(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
+                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismiss(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
