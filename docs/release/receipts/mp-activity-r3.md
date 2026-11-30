@@ -901,7 +901,10 @@ Fetched; checked out `origin/mp/r3-activity` (37015b12a) and merged `origin/ui/c
 | k60-states #692: 套餐预约时段 reserve window empty | `App/BundleReserveWindowView.swift:34` | — (no MP page: `subpackagePass` has no reserve page; native-only section) | Checked, kept: it is a `Section` inside `BundleMerchantStallView`'s list, not a page, so the host's own navigation (back / close) is the way forward; a 刷新 would re-read the same validity window. No change |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ### Session (11-29 run after 221dc8814, coop invite 核销据点 inline copy)
 Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/combined-r7` (clean). Latest sweep still 8b103a0d8 (02:51), already checked; no new mp-activity finding in the brief (latest notes 12:40 / 15:00 are k60 Core-test rules). `k60-states-r3.md` has no batch after 21 (cf5666d2a); every `→ activity` row (#476 #507 #536 #588 #647 #661 #687 #692) is in the A or B receipt. Not done rows are blocked or documented keeps, so this run re-scanned the area for inline bilingual copy on mounted player screens: the only mounted hit was the coop invite station card (the Bundle detail / pay-result views with inline copy are mounted only in design fixtures).
@@ -909,6 +912,15 @@ Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/c
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/coop/invite/index` 核销据点 card (wxml:114-131) and the invite sheet `.iv-terms` frozen-station line | `App/CoopInviteSupplyStationSection.swift` (`CoopInviteSupplyStationSection`, `CoopInviteFrozenStationRow`), catalog `coopflow.station.*` (10 keys, en + zh-Hans) | card title → hint → per merchant: skeleton / 据点读取失败 + 刷新据点 / 暂无已确定据点 + 刷新据点 / picker 请选择一个据点 ✓ (unchanged) | Nine `locale.pick(zh, en)` literals moved to catalog keys with the MP wording (picker VoiceOver label 为%@选择核销据点 and the frozen-station lines use `%@` keys). The frozen line no longer prints a bare "—" when the merchant name is blank; it reads 接受后冻结 / "Frozen on accept". Behaviour, ids and order unchanged. Level C; unbuilt here |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+Fetched; checked out `origin/mp/r3-activity` (f6782ebe7) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: per-key 3-way, no key changed on both sides). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (latest notes 12:40 / 15:00 are k60 Core-test rules). `k60-states-r3.md` has no batch after 21; every `→ activity` row is in the A or B receipt. Not done rows are blocked or documented keeps. Area re-scan for inline bilingual copy on mounted player screens: the US pay step (registration sheet → 订单支付, Stripe / Apple Pay rows) still had 18 `c.t(zh, en)` pairs, the most in the area, on a level-A payment surface.
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `pages/activity/baoming` pay step (US: Apple Pay / card) | `App/RegistrationStripePaySection.swift` (`RegistrationStripePayRows`), catalog `registration.stripe.*` (12 new keys, en + zh-Hans) | method buttons → preparing / checking rows → notice / signed-out + 登录 → paid moment + 查看门票 ✓ (unchanged) | Every inline `c.t(zh, en)` moved to catalog keys through the view's existing `localized(_:)`: Apple Pay label, Stripe checkout hint, card button, preparing / checking, paid + View ticket, Refresh, amount hint, consent notice, Apple Pay failed, request not accepted. Signed-out reuses `registration.pay.r3.sessionExpired`, the Apple Pay merchant label reuses `mp.brand`. Unused `CoreLoopCopy` dropped. Wording, ids, order and behaviour unchanged. Level A; unbuilt here |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done
@@ -976,6 +988,7 @@ Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/c
 - Sixty-third session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop parity + chrome domain suites OK (11 tests)
 - Sixty-first session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · registration contract suites OK (28 + 64 tests)
 - Sixtieth session: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop invite-detail, coop parity, project navigation, chrome domain suites OK (17 tests)
+- Session 11-30 00:0x (Stripe pay rows copy): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_k40_ada_behaviour` OK
 - Sixtieth session, second run: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_runtime_dependency_wiring` + coop contract suites OK (104 tests)
 - Fifty-ninth session: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · coop + `CooperationFlowEditors` contract suites OK (145 tests)
 - Fifty-eighth session, second item: `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

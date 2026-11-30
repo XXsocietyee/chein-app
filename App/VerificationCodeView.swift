@@ -16,6 +16,7 @@ extension EnvironmentValues {
 /// decorative QR, remote URL encoded as a token, or persistent credential/image cache.
 @MainActor struct VerificationCodeView: View {
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @State var model: VerificationCodeCoordinator
     /// City voucher only: the node name shown as the title (mini-program `citynode-code`, default 据点).
     var title: String? = nil
@@ -137,9 +138,9 @@ extension EnvironmentValues {
                 Button(LocalizedStringKey(model.phase == .review ? "verificationCode.show" : (model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.retry" : "verificationCode.retry"))) { run { await model.present() } }
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("verificationCode.show")
-            } else if model.phase == .login, rootTabSwitch.isAvailable {
-                // RCODE-1: MP access gate — 登录 instead of a dead-end line.
-                Button("verificationCode.signIn") { rootTabSwitch(.mine) }
+            } else if model.phase == .login, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                // RCODE-1: MP access gate — 登录 opens the root sign-in sheet over this code (mp-states r3), 我的 tab as fallback.
+                Button("verificationCode.signIn", action: signIn)
                     .buttonStyle(.borderedProminent)
                     .accessibilityIdentifier("verificationCode.signIn")
             }
