@@ -24,19 +24,10 @@ enum OfficialDetailID {
 }
 
 @MainActor struct OfficialEventDetailView: View {
-    private static func collectivePercent(_ percent: Int?) -> String {
-        guard let percent else { return "—" }
-        return "\(percent)%"
-    }
     /// MP _collectiveRewardText: enabled and a positive threshold.
     private static func collectiveGoalEnabled(_ collective: OfficialCollectiveProgress?) -> Bool {
         guard let collective, collective.enabled, let threshold = collective.threshold else { return false }
         return threshold > 0
-    }
-    private static func collectiveCount(_ current: Int?, _ threshold: Int?) -> String {
-        let lit: String = current.map { String($0) } ?? "—"
-        let goal: String = threshold.map { String($0) } ?? "—"
-        return lit + " / " + goal
     }
     @Environment(\.rootTabSwitch) private var rootTabSwitch
     @Environment(\.rootSignIn) private var rootSignIn
@@ -118,12 +109,9 @@ enum OfficialDetailID {
             Section("official.collective") {
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(alignment: .firstTextBaseline) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: Self.collectivePercent(collective.percent)).cyText(.dataXL)
-                            Text("official.detailParity.collective.lit").font(.footnote).foregroundStyle(.secondary)
-                        }
+                        OfficialCollectiveHeadline(percent: collective.percent)
                         Spacer()
-                        Text(verbatim: Self.collectiveCount(collective.current, collective.threshold)).monospacedDigit()
+                        OfficialCollectiveCount(current: collective.current, threshold: collective.threshold)
                     }
                     if let fraction = collective.displayFraction {
                         ProgressView(value: fraction).accessibilityHidden(true)
@@ -531,6 +519,36 @@ extension OfficialEventDetailView {
                 .accessibilityIdentifier(OfficialDetailID.cta)
         } else {
             OfficialDetailRoamJumpSection(event: event, cta: presentation.cta, onOpenRoam: onOpenRoam)
+        }
+    }
+}
+
+/// MP od-progress-value (official-detail wxml:169): the reported percent over 全城已点亮. A missing percent
+/// reads as pending copy, never a bare "—%" (P0: no placeholder shown as data).
+struct OfficialCollectiveHeadline: View {
+    let percent: Int?
+    var body: some View {
+        if let percent {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: "\(percent)%").cyText(.dataXL)
+                Text("official.detailParity.collective.lit").font(.footnote).foregroundStyle(.secondary)
+            }
+        } else {
+            Text("activityR3.official.detail.collective.pending").font(.headline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// MP od-progress-count (wxml:172) `current / threshold`. Both known: the pair; only the target known: 目标 N;
+/// otherwise nothing, instead of "— / —".
+struct OfficialCollectiveCount: View {
+    let current: Int?
+    let threshold: Int?
+    var body: some View {
+        if let current, let threshold {
+            Text(verbatim: "\(current) / \(threshold)").monospacedDigit()
+        } else if let threshold {
+            Text("activityR3.official.detail.collective.goal \(threshold)").monospacedDigit().foregroundStyle(.secondary)
         }
     }
 }
