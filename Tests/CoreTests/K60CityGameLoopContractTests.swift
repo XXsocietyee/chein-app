@@ -230,6 +230,29 @@ import FoundationNetworking
         try receipt.validate(for: roll)
     }
 
+    /// Slice 22: `GET api/city-game/game/action/{requestId}` reads the original action outcome; it never re-sends the intent.
+    func testGameActionReceiptIsBareGetOnRequestIDPathAndDecodesTheOriginalOutcome() async throws {
+        let r = read()
+        let roll = try CityActionIntent(kind: .roll, board: r.board, lifecycle: .open, participation: r.participation, targetId: "b1",
+                                        roundSeq: 1, expectedVersion: 4, consent: nil)
+        let t = ReplyQueue([try okData(["requestId": roll.requestId, "boardId": "b1", "action": "ROLL_ROUND", "decision": "APPLIED", "currentVersion": 5,
+                                   "reasonCode": NSNull(), "taskAttemptKept": false, "pointsCharged": 0, "diceFace": 6])])
+        let found = try await game(t).receipt(for: roll)
+        XCTAssertEqual(t.requests.count, 1)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/prod-api/api/city-game/game/action/" + roll.requestId)
+        XCTAssertNil(request.url?.query)
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "k60-game-token")
+        let receipt = try XCTUnwrap(found)
+        XCTAssertEqual(receipt.decision, .applied)
+        XCTAssertEqual(receipt.currentVersion, 5)
+        XCTAssertEqual(receipt.diceFace, 6)
+        XCTAssertEqual(receipt.pointsCharged, 0)
+        try receipt.validate(for: roll)
+    }
+
     func testDiceRollIsPostJSONWithRequestBoardRegionVersionAndDecodesMove() async throws {
         let t = ReplyQueue([try okData(["requestId": "roll-req-1", "boardId": "b1", "action": "ROLL_ROUND", "decision": "APPLIED", "currentVersion": 5,
                                    "taskAttemptKept": false, "pointsCharged": 0, "diceFace": 4, "idempotentReplay": false, "teamId": "team-3",

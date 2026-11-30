@@ -83,7 +83,7 @@ PAIRS = {
 'social.submit': ('Submit', '提交'),
 'social.notSent': ('Nothing was sent. Start a new review when ready.', '未发送任何内容，可重新预览。'),
 'social.rejected': ('The request was rejected. Review the content before trying again.', '请求被拒绝，请检查内容后再操作。'),
-'social.unknown': ('The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it.', '操作结果未确认，已锁定以防重复。返回页面或重新登录不会重试。'),
+'social.unknown': ("We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again.", '操作结果未确认，已锁定以防重复。返回页面或重新登录不会重试。'),
 'social.simulated': ('Example only. Nothing was sent.', '仅为示例，未实际发送。'),
 'social.acknowledged': ('Request received. Refresh the original page to see the latest status.', '请求已收到，请刷新原页面查看最新状态。'),
 'social.actions': ('Actions', '操作'),

@@ -83,6 +83,7 @@ import SwiftUI
                             // Mini-program calibration header: "装机校准 i / n", question, then option cards.
                             Text("playx.preference.stepCount \(index + 1) \(model.steps.count)")
                                 .cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                                .accessibilityLabel(Text("playx.preference.stepCount.a11y \(index + 1) \(model.steps.count)"))
                             Text(verbatim: step.title).cyText(.cardTitle)
                             if step.type == "discard" { Text("playx.preference.discard").cyText(.meta).foregroundStyle(.secondary) }
                             VStack(spacing: CYSpacing.sm) {
