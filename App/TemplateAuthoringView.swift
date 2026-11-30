@@ -239,6 +239,8 @@ extension EnvironmentValues {
     @State private var toastMessage: String?
     // Design hand-off r1 CF-44 / CF-45 / CF-17: outline, preview gate and jump-to-first-error.
     @State private var outlineCurrent: EditorOutlineSection = .gameplay
+    /// MP `temp/editor-layout.js` ADVANCED_OPEN_KEY: the 高级设置 group starts folded and remembers its state per device.
+    @AppStorage("cy_temp_editor_advanced_open") private var advancedOpen = false
     @State private var previewMissing = false
     @State private var pendingJump = false
     @State private var errorJumps = 0
@@ -302,6 +304,15 @@ extension EnvironmentValues {
     }
     private func jump(to section: EditorOutlineSection, _ proxy: ScrollViewProxy) {
         outlineCurrent = section
+        // MP index.js:2224: a section inside 高级设置 opens the group before the scroll, so its anchor exists.
+        if [.reward, .feedback, .tools].contains(section), !advancedOpen {
+            advancedOpen = true
+            Task { @MainActor in
+                await Task.yield()
+                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
+            }
+            return
+        }
         // a11y-dt r3: Reduce Motion jumps to the section without the scroll animation.
         withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
     }
@@ -647,16 +658,23 @@ extension EnvironmentValues {
                     }
                 }
             }
-            TemplateAuthoringRewardStoryFields(model: model)
+            // MP temp/index.wxml:1316-1321 (owner 2026-11-19): one folded 高级设置 group after 模板信息 holds
+            // 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
             Section {
-                NavigationLink("templateModules.title") { TemplateOptionalModuleManager(model: model) }
-                    .accessibilityIdentifier("templateModules.open")
+                TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
             }
-            .id(EditorOutlineSection.tools.anchor)
-            // MP temp/index.wxml:1467 (owner 2026-11-19): 所需材料 sits in 高级设置 after 互动工具, not in 模板信息,
-            // so an author who comes from fabu (no 模板信息 card) can still fill it.
-            Section {
-                TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
+            if advancedOpen {
+                TemplateAuthoringRewardStoryFields(model: model)
+                Section {
+                    NavigationLink("templateModules.title") { TemplateOptionalModuleManager(model: model) }
+                        .accessibilityIdentifier("templateModules.open")
+                }
+                .id(EditorOutlineSection.tools.anchor)
+                // MP temp/index.wxml:1467 (owner 2026-11-19): 所需材料 sits in 高级设置 after 互动工具, not in 模板信息,
+                // so an author who comes from fabu (no 模板信息 card) can still fill it.
+                Section {
+                    TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
+                }
             }
             #if DEBUG
             // Local media review is a test harness (Apply is always off); the MP template editor has no such section.
@@ -1044,5 +1062,29 @@ enum TemplateInteractionDefaultCover {
         case "dailySign": return MPAsset.BannerCover.dailyCitySign
         default: return nil
         }
+    }
+}
+
+/// MP `cg-sec--fold` 高级设置 header (temp/index.wxml:1320): one tappable row with a turning chevron.
+struct TemplateAuthoringAdvancedGroupHeader: View {
+    @Binding var isExpanded: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Button {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { isExpanded.toggle() }
+        } label: {
+            HStack {
+                Text("templateAuthor.advancedGroup").foregroundStyle(.primary)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(.secondary)
+                    .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(Text(isExpanded ? "templateAuthor.advancedGroup.expanded" : "templateAuthor.advancedGroup.collapsed"))
+        .accessibilityIdentifier("templateAuthor.advancedGroup")
     }
 }

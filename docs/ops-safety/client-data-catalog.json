@@ -960,6 +960,15 @@
       "purpose": "首页 manually chosen city label (key homeIndex.manualCity, a city name only, MP homeCity.saveLastCity); no location, never uploaded",
       "retention": "Until the player picks another city or the app is deleted",
       "deletion": "Removed with the app; overwritten by the next manual pick"
+    },
+    {
+      "file": "App/TemplateAuthoringView.swift",
+      "kinds": [
+        "userDefaults"
+      ],
+      "purpose": "Remembers whether the template editor's 高级设置 group is expanded (MP cy_temp_editor_advanced_open); one Bool, no user content",
+      "retention": "until app deletion or the author toggles it",
+      "deletion": "deleted with the app; toggling the group overwrites it"
     }
   ]
 }
