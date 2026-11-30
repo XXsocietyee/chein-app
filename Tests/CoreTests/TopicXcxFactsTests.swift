@@ -62,6 +62,12 @@ final class TopicXcxFactsTests: XCTestCase {
         XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-13 19:30:00", end: "2026-12-13 21:00:00"), "12-13 19:30–21:00")
         XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-13 19:30:00", end: "2026-12-14 09:00:00"), "12-13 19:30 ~ 12-14 09:00")
         XCTAssertNil(TopicXcxFacts.sessionTime(start: "bad", end: nil))
+        // MP wave2 768cf0b1 (audit-f06-topic-index.test.js): no 00:00 for a date-only side.
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-01", end: "2026-12-01 20:30:00"), "12-01–20:30")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-03 09:05:00", end: "2026-12-03"), "12-03 09:05")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-04", end: "2026-12-05"), "12-04 ~ 12-05")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: nil, end: "2026-12-05 10:00:00"), "12-05 10:00")
+        XCTAssertEqual(TopicXcxFacts.sessionTime(start: "2026-12-05T10:00:00", end: nil), "12-05 10:00")
     }
 
     func testActionStatesAndOwnerPricingRedirect() throws {
