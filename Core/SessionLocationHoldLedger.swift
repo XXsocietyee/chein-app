@@ -22,15 +22,18 @@ import Foundation
     public enum Purpose: String, CaseIterable, Sendable {
         case roam
         case play
+        /// A started city orienteering run (P-050): background-capable only while the run is on.
+        case orient
         public static func of(key: String) -> Purpose? {
             if key == Purpose.roam.rawValue || key.hasPrefix("roam:") { return .roam }
             if key.hasPrefix("play:") { return .play }
+            if key.hasPrefix("orient:") { return .orient }
             return nil
         }
     }
     private struct Hold {
         let key: String
-        let foregroundOnly: Bool
+        var foregroundOnly: Bool
         /// False once the account that took this hold is no longer the signed-in account.
         let isCurrent: () -> Bool
         let onFailure: ((Error) -> Void)?
@@ -58,6 +61,18 @@ import Foundation
         Purpose.allCases.filter { purpose in holds.contains { Purpose.of(key: $0.key) == purpose } }
     }
     public func keys(for purpose: Purpose) -> [String] { holds.map(\.key).filter { Purpose.of(key: $0) == purpose } }
+    /// True when this purpose holds a background-capable hold now (the privacy page's "also in the background" line).
+    public func holdsInBackground(_ purpose: Purpose) -> Bool {
+        isBackground && holds.contains { Purpose.of(key: $0.key) == purpose && !$0.foregroundOnly }
+    }
+
+    /// A held session moved between foreground-only and background-capable (an orienteering run started or
+    /// ended while its screen stays open). An unknown key changes nothing; it never creates a hold.
+    public func setForegroundOnly(_ key: String, _ foregroundOnly: Bool) {
+        guard let index = holds.firstIndex(where: { $0.key == key }), holds[index].foregroundOnly != foregroundOnly else { return }
+        holds[index].foregroundOnly = foregroundOnly
+        apply()
+    }
 
     /// The owner key is the idempotency key: a second acquire for a held key changes nothing and returns false.
     @discardableResult

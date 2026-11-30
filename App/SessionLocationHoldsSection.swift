@@ -19,7 +19,7 @@ import SwiftUI
                     VStack(alignment: .leading, spacing: 2) {
                         Label(LocalizedStringKey("privacy.location.holds." + purpose.rawValue), systemImage: "location.fill")
                             .cyText(.bodyCompact).foregroundStyle(CYColor.textPrimary)
-                        if purpose == .roam, ledger.isBackground {
+                        if ledger.holdsInBackground(purpose) {
                             Text("privacy.location.holds.background").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                         }
                     }

@@ -19,6 +19,9 @@ import UIKit
     private var manager: CLLocationManager?
     private(set) var latest: CLLocation?
     private var waiters: [UUID: CheckedContinuation<CLLocation, Error>] = [:]
+    /// Streaming consumers of the held fixes (city orienteering distance). A listener only receives fixes while
+    /// its owner's hold keeps the driver running; it never starts updates by itself.
+    private var fixListeners: [UUID: ([CLLocation]) -> Void] = [:]
 
     init(makeManager: @escaping () -> CLLocationManager = { CLLocationManager() }) {
         self.makeManager = makeManager
@@ -87,6 +90,14 @@ import UIKit
         })
     }
 
+    func addFixListener(_ listener: @escaping ([CLLocation]) -> Void) -> UUID {
+        let id = UUID()
+        fixListeners[id] = listener
+        return id
+    }
+
+    func removeFixListener(_ id: UUID) { fixListeners[id] = nil }
+
     // MARK: CLLocationManagerDelegate
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
@@ -106,6 +117,7 @@ import UIKit
         latest = location
         let pending = waiters; waiters = [:]
         pending.values.forEach { $0.resume(returning: location) }
+        for listener in Array(fixListeners.values) { listener(locations) }
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
