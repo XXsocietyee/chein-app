@@ -19,7 +19,7 @@ import SwiftUI
                 CYSkeleton(variant: .row, label: "d7.channelUnread.loading")
             } else if model.unreadIssue {
                 CYInlineError("d7.channelUnread.failed", retryTitle: "action.retry", onRetry: onRetry)
-            } else { LabeledContent { Text(verbatim: "—") } label: { Text("d7.channelUnread.total") } }
+            } else { LabeledContent { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) } label: { Text("d7.channelUnread.total") } }
         }.cyText(.body)
             .privacySensitive()
         .tint(Theme.Color.accent(in: domain))

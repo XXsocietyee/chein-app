@@ -80,7 +80,7 @@ struct MemberReportProgressTimeView: View {
                     }
                     // PLY-28-6: one VoiceOver element: 对象，原因，阶段 … then the 查看进度 hint.
                     .accessibilityElement(children: .combine)
-                    .accessibilityHint(Text(verbatim: CoreLoopCopy(locale: locale).t("查看进度", "View progress")))
+                    .accessibilityHint(Text("report.progress.viewHint"))
                     .disabled(flow.busy || !flow.reader.allows(.detail))
                     .accessibilityIdentifier("report.progress.row.\(record.id)")
                 }
