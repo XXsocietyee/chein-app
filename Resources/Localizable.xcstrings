@@ -126,7 +126,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session ended, you finished %1$lld of %2$lld stops"
+            "value": "Session ended. You finished %1$lld of %#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg stop"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg stops"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -187627,7 +187649,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld of %2$lld slots used"
+            "value": "%1$lld of %#@total@"
+          },
+          "substitutions": {
+            "total": {
+              "argNum": 2,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg slot used"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg slots used"
+                    }
+                  }
+                }
+              }
+            }
           }
         },
         "zh-Hans": {
@@ -381295,7 +381339,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who & Joined"
+            "value": "Who's going"
           }
         },
         "zh-Hans": {
@@ -381380,7 +381424,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not refunded yet. Processing, an unknown outcome, or a manual payout is not a refund."
+            "value": "Not refunded yet. A refund that's still processing, has an unclear result, or is paid out by hand doesn't count as refunded."
           }
         },
         "zh-Hans": {
@@ -381397,7 +381441,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You left the app, so this form was closed. Your changes are kept on this device; close it and tap Edit profile again to continue."
+            "value": "This form closed when you left the app. Your changes are saved on this device. Close it, then tap Edit profile to pick up where you left off."
           }
         },
         "zh-Hans": {
