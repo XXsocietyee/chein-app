@@ -195,7 +195,7 @@ import SwiftUI
                     interactions(card)
                     memory(card)
                     records(card)
-                    Text("playx.circle.notice").cyText(.caption).foregroundStyle(CYColor.textTertiary)
+                    G1TJ.text("g1tj.circle.disclaimer").cyText(.caption).foregroundStyle(CYColor.textTertiary)
                         .frame(maxWidth: .infinity, alignment: .center)
                         .accessibilityIdentifier("playx.circle.notice")
                 }
@@ -212,7 +212,7 @@ import SwiftUI
 
     @ViewBuilder private var status: some View {
         if (model.phase == "loading" || model.phase == "submitting"), model.card == nil {
-            CYSkeleton(variant: .card, label: "playx.circle.loading")
+            CYSkeleton(variant: .card, labelText: G1TJ.text("g1tj.circle.loading"))
                 .accessibilityIdentifier("playx.circle.loading")
         } else if model.phase == "loading" || model.phase == "submitting" {
             HStack(spacing: CYSpacing.sm) {
@@ -240,7 +240,8 @@ import SwiftUI
         TextField("playx.circle.invite", text: $invite).textInputAutocapitalization(.characters).autocorrectionDisabled()
             .accessibilityIdentifier("playx.circle.invite")
         if model.offers.count < 3 {
-            Text("playx.circle.closed").cyText(.label).foregroundStyle(CYColor.textTertiary)
+            // MP circle loadOnce `supplyClosedText` fallback.
+            G1TJ.text("g1tj.circle.supplyClosed").cyText(.label).foregroundStyle(CYColor.textTertiary)
         } else {
             Button("playx.circle.open") { Task { await model.open(inviteCode: invite.isEmpty ? nil : invite) } }
                 .buttonStyle(.cyPrimary(fullWidth: true))
@@ -287,8 +288,10 @@ import SwiftUI
                     .accessibilityIdentifier("playx.circle.shareInvite")
                 }
             }
-            if isReadOnly(card), let text = card.raw["readOnlyText"].text, !text.isEmpty {
-                Text(verbatim: text).cyText(.caption).foregroundStyle(CYColor.textSecondary)
+            // MP circle loadOnce `readOnlyText`: fewer than 3 live merchants on an unfinished card.
+            if model.offers.count < 3, card.raw["completed"].bool != true {
+                G1TJ.text("g1tj.circle.readOnlySupply").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("playx.circle.readOnly")
             }
         }
@@ -585,8 +588,10 @@ import SwiftUI
 
     private static let themeCodes: Set<String> = ["FITNESS", "MIDLIFE", "DATE", "FRIENDS", "SHANGHAI"]
 
+    /// MP circle `readOnly = decoratedCard.completed || !supplyOpen` (supply open = at least 3 offers).
     private func isReadOnly(_ card: PlayCircleCard) -> Bool {
-        card.raw["readOnly"].bool == true || card.raw["readonly"].bool == true
+        card.raw["completed"].bool == true || model.offers.count < 3
+            || card.raw["readOnly"].bool == true || card.raw["readonly"].bool == true
     }
     private struct KeywordChoice: Identifiable {
         let id: String

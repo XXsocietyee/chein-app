@@ -120,6 +120,74 @@
         }
       }
     },
+    "g1tj.circle.disclaimer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This card only records your own choices"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本卡仅记录玩家自己的选择"
+          }
+        }
+      }
+    },
+    "g1tj.circle.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing free explore"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备自由探索"
+          }
+        }
+      }
+    },
+    "g1tj.circle.readOnlySupply": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fewer than 3 merchants are open, so you can't add records for now. Your existing records are kept."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.supplyClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fewer than 3 merchants are open, so this city run is not open yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前有效商家不足3家，城市实例暂不开放"
+          }
+        }
+      }
+    },
     "g1tj.rank.teamFailed": {
       "extractionState": "manual",
       "localizations": {

@@ -26,6 +26,11 @@ S = {
     'g1tj.rank.teamMembersOnly': ('Only members of this team can see the in-team board', '队内榜仅本队成员可看'),
     # journey-view.js teamRankView: a member row without a name
     'g1tj.rank.teammate': ('Teammate', '队员'),
+    # pages/play/circle/index (wxml + loadOnce)
+    'g1tj.circle.loading': ('Preparing free explore', '正在准备自由探索'),
+    'g1tj.circle.supplyClosed': ('Fewer than 3 merchants are open, so this city run is not open yet', '当前有效商家不足3家，城市实例暂不开放'),
+    'g1tj.circle.readOnlySupply': ('Fewer than 3 merchants are open, so you can\'t add records for now. Your existing records are kept.', '当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。'),
+    'g1tj.circle.disclaimer': ('This card only records your own choices', '本卡仅记录玩家自己的选择'),
 }
 
 
