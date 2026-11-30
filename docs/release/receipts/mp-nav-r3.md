@@ -1155,3 +1155,13 @@ Re-scan, MP leave-the-page APIs without a row:
 - `wx.navigateToMiniProgram` / `openEmbeddedMiniProgram` / `navigateBackMiniProgram`: only named in the `utils/single-page-mode.js:16` guard list, no caller, so no edge is owed.
 - `wx.makePhoneCall`, `wx.openSetting`, `wx.scanCode` callers outside merchant: rows (18), (19), (33) and the 11-29 scan note cover every one. No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
+
+## Run 11-30 ~05:1x UTC (hourly, A lane): merged combined-r7 f7a25b543 (clean)
+Fetched. The branch was at `origin/mp/r3-nav` 95224e22d; merged `origin/ui/combined-r7` f7a25b543 (clean, 47 files from other lanes; `App/QuestifyApp.swift` change is the `orderTeamCreate` environment signature, not a nav edge). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows all done. `mp-nav-b`: half done, nothing in progress. (34) still open on the mp-roam side.
+Picked up the ds-consistency run 100 hand-off "→ mp-nav `MessagingHistoryView:334`" (manual paging), which had no row here.
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (37) 聊天 › 加载更早消息 (ds-consistency run 100 → mp-nav) | MP `subpackageB/pages/im/chat/index.wxml:31-35`: `cy-inline-error` 更早消息没有加载 + 重试 → 正在加载更早消息 → tap row 加载更早消息 (`bindtap="loadMore"`, index.js:388); the `scroll-view` has no `bindscrolltoupper`, so the MP never auto-loads older messages → App/MessagingHistoryView.swift:322-345 | the gate's manual-paging rule assumes MP `onReachBottom` paging and counted the native tap row as a hit to burn down (baseline 1) | checked against the MP: the native tap row, `ChatHistoryLoading` and `ChatEarlierFailure` already match the MP's three states in order, and an `.onAppear` at the top of a short thread would chain-load. No Swift change; moved the file from the gate's `baseline` to `allowed` with the MP reason (`tools/design_consistency_baseline.json`), manual paging 3 → 2 (the two left are → mp-roam). Level B (chat), MP parity | done |
+
+Gates: scaffold ok, a11y 0 new, ratchet new 0, design consistency PASS (manual paging 2, 217 allowed). No Swift change. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
