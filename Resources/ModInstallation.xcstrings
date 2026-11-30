@@ -2856,7 +2856,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is the original request's server receipt, not permission to submit in the latest state below. Exhausted attempts do not mean a correct answer."
+            "value": "This is the result of your earlier answer. It doesn't mean you can still answer below, and using up your tries doesn't mean you got it right."
           }
         },
         "zh-Hans": {
@@ -2873,7 +2873,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original request"
+            "value": "Request ID"
           }
         },
         "zh-Hans": {
@@ -2890,7 +2890,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Receipt version"
+            "value": "Version"
           }
         },
         "zh-Hans": {
@@ -2907,7 +2907,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server verdict: correct"
+            "value": "Your answer was correct"
           }
         },
         "zh-Hans": {
@@ -2924,7 +2924,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server verdict: not correct"
+            "value": "Your answer wasn't correct"
           }
         },
         "zh-Hans": {
@@ -2941,7 +2941,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Question finished"
+            "value": "This question is finished"
           }
         },
         "zh-Hans": {
@@ -2958,7 +2958,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Question not finished"
+            "value": "This question isn't finished yet"
           }
         },
         "zh-Hans": {
@@ -2975,7 +2975,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attempts used"
+            "value": "Tries used"
           }
         },
         "zh-Hans": {
@@ -2992,7 +2992,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recorded server step"
+            "value": "Current step"
           }
         },
         "zh-Hans": {
@@ -3009,7 +3009,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choice step finished"
+            "value": "This choice is finished"
           }
         },
         "zh-Hans": {
@@ -3026,7 +3026,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Choice step not finished"
+            "value": "This choice isn't finished yet"
           }
         },
         "zh-Hans": {
@@ -3043,7 +3043,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Original action receipt (not current state)"
+            "value": "Your earlier answer (may have changed since)"
           }
         },
         "zh-Hans": {
