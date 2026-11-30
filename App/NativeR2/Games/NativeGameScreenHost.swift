@@ -75,6 +75,8 @@ extension PlayKitScreen {
                 else if model.isCurrent && raw.object != nil { nativeControls }
             },
             outcome: { nativeOutcome })
+        // MP play-stage: a timed kit counts in 3-2-1 before play.
+        .overlay { NativeGameCountInOverlay(active: presentation != .inline && model.state?.deadlineAt != nil && nativeTerminal == nil && !projection.complete) }
         // Success haptic, verdict bounce and the island now live in the shell (G-007).
         .refreshable {
             if model.pending == nil && model.isCurrent && model.phase != "submitting" { await model.refreshAuthoritative() }

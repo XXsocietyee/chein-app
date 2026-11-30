@@ -37,3 +37,37 @@ import SwiftUI
         .accessibilityIdentifier("playkit.limit")
     }
 }
+
+/// MP `cy-play-countin`: a timed kit opens with 3 → 2 → 1 (620 ms each, 260 ms fade) before play; Reduce Motion
+/// skips it. Shown once per appearance; VoiceOver hears 「N 秒后开始」.
+@MainActor struct NativeGameCountInOverlay: View {
+    let active: Bool
+    @State private var value: Int?
+    @State private var played = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            if let value {
+                Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                Text(verbatim: "\(value)")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .accessibilityLabel(Text("playkit.countIn \(value)"))
+                    .accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .allowsHitTesting(value != nil)
+        .accessibilityIdentifier("playkit.countIn.overlay")
+        .task(id: active) {
+            guard active, !played, !reduceMotion else { return }
+            played = true
+            for step in [3, 2, 1] {
+                value = step
+                try? await Task.sleep(for: .milliseconds(620))
+            }
+            withAnimation(.easeOut(duration: 0.26)) { value = nil }
+        }
+    }
+}
