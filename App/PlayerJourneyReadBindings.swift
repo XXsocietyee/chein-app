@@ -164,7 +164,9 @@ struct PlayerJourneySignInSheet: ViewModifier {
         case .refused(let message, let buyOwn):
             retainedGiftRequestID = nil
             retainedGiftKey = nil
-            content.actionError = message
+            // MP landing `_claimSeat` / `_claimGift`: `res.msg || '领取失败'`.
+            let text = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            content.actionError = text.isEmpty ? G1TJ.string("g1tj.landing.claimFailed") : text
             content.primary = buyOwn ? .buyOwn : nil
         case .giftClaimed(let canView):
             retainedGiftRequestID = nil

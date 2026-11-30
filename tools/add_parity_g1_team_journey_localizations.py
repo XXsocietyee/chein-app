@@ -31,6 +31,11 @@ S = {
     'g1tj.circle.supplyClosed': ('Fewer than 3 merchants are open, so this city run is not open yet', '当前有效商家不足3家，城市实例暂不开放'),
     'g1tj.circle.readOnlySupply': ('Fewer than 3 merchants are open, so you can\'t add records for now. Your existing records are kept.', '当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。'),
     'g1tj.circle.disclaimer': ('This card only records your own choices', '本卡仅记录玩家自己的选择'),
+    # subpackageJourney/pages/landing/index.js claim refusals; seats wxml aria-labels
+    'g1tj.landing.claimFailed': ("Couldn't claim", '领取失败'),
+    'g1tj.seats.playAsEdit %@': ('Playing as %@, edit', '以 %@ 身份游玩，编辑'),
+    'g1tj.seats.cancelSeat %lld': ('Withdraw the seat %lld invitation', '撤回第%lld席邀请'),
+    'g1tj.report.shareRun': ('Share this run', '分享本局'),
 }
 
 

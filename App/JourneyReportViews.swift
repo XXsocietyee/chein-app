@@ -614,7 +614,9 @@ struct JourneyReportView: View {
                     barLayout {
                         if let onOpenSettle { CYPillButton("mp.report.settle", style: .secondary, action: onOpenSettle).accessibilityIdentifier("journeyReport.settle") }
                         if let shareURL {
+                            // MP report wxml `jn-share` aria-label 分享本局.
                             JourneyIssuedShareButton(fallback: shareURL, issue: onIssueShare, identifier: "journeyReport.share")
+                                .accessibilityLabel(G1TJ.text("g1tj.report.shareRun"))
                         }
                     }
                 }
