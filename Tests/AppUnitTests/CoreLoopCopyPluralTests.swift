@@ -18,6 +18,8 @@ final class CoreLoopCopyPluralTests: XCTestCase {
         let tail = " 位已付款玩家全额退款,不可撤销。活动同时下架。"
         XCTAssertEqual(en.tr("将给 1" + tail), "1 paid attendee will receive a full refund. This cannot be undone and the event will be unlisted.")
         XCTAssertEqual(en.tr("将给 5" + tail), "5 paid attendees will receive a full refund. This cannot be undone and the event will be unlisted.")
+        let fullWidth = " 位已付款玩家全额退款，不可撤销。活动同时下架。"
+        XCTAssertEqual(en.tr("将给 2" + fullWidth), "2 paid attendees will receive a full refund. This cannot be undone and the event will be unlisted.")
     }
 
     func testChineseLocalePassesThrough() {

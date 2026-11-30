@@ -1000,6 +1000,13 @@ Merged `origin/ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken 
 |---|---|---|---|---|
 | 276 | Activity registration › US pay (`pages/activity/baoming` pay step, P32; level A payment moment; MP order unchanged) → `App/RegistrationStripePaySection.swift:281,389` (`Resources/Localizable.xcstrings`) | New US checkout errors read "Apple Pay could not open." (no next step, unlike the rest of the app's "Couldn't …" copy) and "Payment request was not accepted." (system wording) | "Couldn't open Apple Pay. Try again or pay with a card." (the section's card button sits under it) and "The payment wasn't accepted. Try again." No pins. zh unchanged | Done |
 
+### Run 102 (11-30)
+Merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts taken from combined; new keys: WeChat app pay, pay-with picker, daily sign, "n/m" dates with spoken a11y labels). Every new `Text` / `Button` key of the merge resolves to a catalog entry with en, and the English reads fine. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions).
+
+| # | MP page → native file | Seen | Fix | Status |
+|---|---|---|---|---|
+| 277 | `pages/club/checkin-detail` state lines (MP order unchanged) → `App/ClubCheckinRailView.swift:121-122` | Fallback copy "This check-in record isn't visible" (engineering word) and "…doesn't exist." (period on one line only of three) | "You don't have access to this check-in record", "This check-in record no longer exists" (same punctuation as the error line). No pins. zh unchanged | Done |
+
 ## Not done
 
 | Item | Why |
