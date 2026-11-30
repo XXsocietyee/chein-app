@@ -203,7 +203,7 @@ final class SocialAccountFlowTests: XCTestCase {
         app.terminate()
         launch("guide", scenario: "articleRetry")
         row = app.buttons["social.information.91"]; reveal(row); row.tap()
-        XCTAssertTrue(text("Unable to load this information").waitForExistence(timeout: 5))
+        XCTAssertTrue(text("Couldn't load this information").waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["social.article.block.0"].exists)
         app.buttons["Retry"].tap()
         XCTAssertTrue(text("Synthetic article heading").waitForExistence(timeout: 5))

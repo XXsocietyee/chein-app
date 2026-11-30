@@ -86678,7 +86678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to open the in-game channel right now. Please try again."
+            "value": "Couldn't open the in-game channel. Try again."
           }
         },
         "zh-Hans": {
@@ -248710,7 +248710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to load this information. Try again."
+            "value": "Couldn't load this information. Try again."
           }
         },
         "zh-Hans": {
