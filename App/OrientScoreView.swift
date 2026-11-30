@@ -209,10 +209,20 @@ import QuestifyCore
             if session != nil, score != nil { boardCard }
             timelineCard
             reviewsCard(title: "orientScore.appeals", emptyText: "orientScore.appeals.empty", rows: summary.appeals)
-            reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes)
+            // MP orient-score/index.wxml:87-89: 成绩争议 opens with 争议提交截止时间 when the round has one.
+            reviewsCard(title: "orientScore.disputes", emptyText: "orientScore.disputes.empty", rows: summary.disputes,
+                        deadline: summary.disputeDeadline)
             // X11: no read-only boundary note for players; the form appears only when a submitter exists.
             if let score, let session, reviewSubmitter != nil {
                 OrientScoreReviewSection(session: session, score: score, entries: summary.timeline)
+            }
+            // MP orient-score/index.wxml:97 ends the page with a text button 「刷新计分」.
+            if let settlement {
+                Section {
+                    Button("orientScore.refresh") { Task { await settlement.reload() } }
+                        .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("orientScore.refresh")
+                }
             }
         }
     }
@@ -266,8 +276,12 @@ import QuestifyCore
                         Text("orientScore.rewards \(String(settlement.points)) \(String(settlement.xp))").font(.subheadline)
                     }
                 }
-                Text(summary.settlementNotice).font(.footnote).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if case .settled? = facts?.settlement {
+                    EmptyView()
+                } else if let notice = summary.settlementNotice {
+                    Text(notice).font(.footnote).foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if let settlement { OrientScoreSettlementActions(model: settlement) }
             }
         }
@@ -378,8 +392,14 @@ import QuestifyCore
         return facts.timeline.first(where: { $0.entryID == row.entryID })?.runningText ?? OrientScorePage.unknownDisplay
     }
 
-    private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow]) -> some View {
+    private func reviewsCard(title: LocalizedStringKey, emptyText: LocalizedStringKey, rows: [OrientScoreReviewRow],
+                             deadline: String? = nil) -> some View {
         Section {
+            if let deadline, !deadline.isEmpty {
+                Text("orientScore.disputeDeadline \(LocaleDisplay.civil(deadline, locale: locale))")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("orientScore.disputes.deadline")
+            }
             if rows.isEmpty {
                 Text(emptyText).foregroundStyle(.secondary)
             }

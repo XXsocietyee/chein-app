@@ -30,7 +30,7 @@ final class OrientScorePresentationTests: XCTestCase {
         XCTAssertEqual(summary.totalAccessibility, "Round total 17.00 points")
         XCTAssertEqual(summary.phase, "Round ended")
         XCTAssertNil(summary.settlement)
-        XCTAssertTrue(summary.settlementNotice.contains("not settled"))
+        XCTAssertEqual(summary.settlementNotice, "This round is not settled yet")
     }
 
     func testTimelineRowsAreParsedAndMalformedRowsDropped() throws {
@@ -55,7 +55,7 @@ final class OrientScorePresentationTests: XCTestCase {
         let summary = OrientScorePresentation.summary(from: try decode(settlement: settlement, status: 3))
         XCTAssertEqual(summary.settlement, OrientScoreSettlementSummary(settlementID: 5, total: "17.00", points: 17, xp: 8))
         XCTAssertEqual(summary.phase, "Disqualified")
-        XCTAssertTrue(summary.settlementNotice.contains("do not grant"))
+        XCTAssertNil(summary.settlementNotice)
     }
 
     func testFailureCopyNeverLeaksServerDetailAndOnlyTransientFailuresRetry() {

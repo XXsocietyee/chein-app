@@ -79,10 +79,9 @@ public struct OrientScoreSummary: Equatable, Sendable {
     public let canDispute: Bool
     /// Server `recoveries`, in order. Empty when the score has none.
     public let recoveries: [OrientScoreRecoveryRow]
-    public var settlementNotice: String {
-        settlement == nil
-            ? W8Text.t("本局尚未结算，暂不能确认积分或探索值到账。", "This round is not settled yet, so points and explore XP are not confirmed.")
-            : W8Text.t("结算后冲正只影响展示分，不追发或追扣本局奖励。", "Corrections after settlement only change the displayed score; they do not grant or claw back this round's rewards.")
+    /// MP orient-score/index.wxml:42: 「本局还没结算」 while unsettled; a settled round shows only its result.
+    public var settlementNotice: String? {
+        settlement == nil ? W8Text.t("本局还没结算", "This round is not settled yet") : nil
     }
 }
 
