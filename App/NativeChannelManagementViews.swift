@@ -761,13 +761,25 @@ private func ncmLoading() -> some View {
     }
 }
 
+/// k60-states F31: every channel-management page (directory, detail, permissions, webhook, team channel routes) falls
+/// back here when its context is gone. It was a bare `ContentUnavailableView` on a pushed page, a dead end (F11 cause);
+/// now 返回 / Back whenever the page was pushed or presented, same words and icon, no button on a root.
 @MainActor struct NativeChannelManagementUnavailableView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+
     var body: some View {
         ContentUnavailableView {
             Label { Text("unavailable", tableName: "NativeChannelManagement") } icon: { Image(systemName: "lock.shield") }
         } description: {
             Text("entryUnavailable", tableName: "NativeChannelManagement")
+        } actions: {
+            if isPresented {
+                CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.back") }
+                    .accessibilityIdentifier("ncm.unavailable.back")
+            }
         }
+        .accessibilityIdentifier("ncm.unavailable")
     }
 }
 
