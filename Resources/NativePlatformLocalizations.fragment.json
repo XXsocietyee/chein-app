@@ -292,7 +292,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "The service result is unknown. Only this exact request can be retried; a new sample stays locked."
+          "value": "Couldn't confirm the result yet. You can retry it, but you can't start a new one until it's resolved."
         }
       },
       "zh-Hans": {

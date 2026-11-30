@@ -87151,7 +87151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This records the selected question in this exact journey. It does not complete the stop."
+            "value": "This saves your chosen question to this journey. It doesn't complete the stop."
           }
         },
         "zh-Hans": {
@@ -133253,7 +133253,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The exact original text and message identifier will be reused. A timeout does not prove the earlier send failed."
+            "value": "Your message will be resent exactly as written. If the last try timed out, it may already have been sent."
           }
         },
         "zh-Hans": {
@@ -148652,7 +148652,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The service result is unknown. Only this exact request can be retried; a new sample stays locked."
+            "value": "Couldn't confirm the result yet. You can retry it, but you can't start a new one until it's resolved."
           }
         },
         "zh-Hans": {
@@ -177792,7 +177792,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recording evidence does not confirm that the task passed."
+            "value": "Your submission is saved. The task passes only once it's checked."
           }
         },
         "zh-Hans": {
@@ -198952,7 +198952,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Unable to confirm this operation. Keep any pending request and use exact retry."
+            "value": "Couldn't confirm this. Your pending request is kept, so you can try again."
           }
         },
         "zh-Hans": {
@@ -291730,7 +291730,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Only re-read the original poll creation request"
+            "value": "Check if the poll was created"
           }
         },
         "zh-Hans": {

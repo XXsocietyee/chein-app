@@ -24,7 +24,7 @@
     "zh-Hans": "尚未保存私人家园"
   },
   "privateHome.issue": {
-    "en": "Unable to confirm this operation. Keep any pending request and use exact retry.",
+    "en": "Couldn't confirm this. Your pending request is kept, so you can try again.",
     "zh-Hans": "无法确认此操作。请保留待处理请求并原样重试。"
   },
   "privateHome.refresh": {

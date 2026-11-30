@@ -51,7 +51,7 @@
   },
   {
     "key": "message.send.retryHint",
-    "en": "The exact original text and message identifier will be reused. A timeout does not prove the earlier send failed.",
+    "en": "Your message will be resent exactly as written. If the last try timed out, it may already have been sent.",
     "zh-Hans": "将保留原文和原消息编号。超时不能证明上次没有发送成功。"
   }
 ]
