@@ -102,6 +102,17 @@ import FoundationNetworking
         XCTAssertEqual(WithdrawalThemeStyle.member.badgeTitle, "个人提现")
     }
 
+    /// MP wave2 0712a836: a bare list or a page covering `total` is the whole history; no further page.
+    func testBareListOrCoveredTotalIsCompleteAndOffersNoFurtherPage() throws {
+        let rows = (1...12).map { #"{"id":\#($0),"status":1}"# }.joined(separator: ",")
+        let bare = try WithdrawalHistoryPage.decode(envelope: Data(("{\"code\":200,\"data\":[" + rows + "]}").utf8))
+        XCTAssertTrue(bare.isComplete); XCTAssertFalse(bare.showsFurtherPage(pageNum: 1))
+        let covered = try WithdrawalHistoryPage.decode(envelope: Data(("{\"code\":200,\"data\":{\"rows\":[" + rows + "],\"total\":12}}").utf8))
+        XCTAssertTrue(covered.isComplete); XCTAssertFalse(covered.showsFurtherPage(pageNum: 1))
+        let partial = try WithdrawalHistoryPage.decode(envelope: Data(#"{"code":200,"data":{"rows":[{"id":1,"status":1}],"total":11}}"#.utf8))
+        XCTAssertFalse(partial.isComplete); XCTAssertTrue(partial.showsFurtherPage(pageNum: 1))
+    }
+
     func testHistoryConcatenatesTheNextPageAndStopsWhenTheTotalIsCovered() async throws {
         let raw = #"{"code":200,"data":{"rows":[{"id":1,"status":1,"receivedAmount":1}],"total":11}}"#
         let transport = WithdrawalHistoryTestTransport(raw)
