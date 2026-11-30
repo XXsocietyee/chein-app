@@ -6,7 +6,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Square workspace"
+            "value": "New post"
           }
         },
         "zh-Hans": {
@@ -22,7 +22,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live posting, uploads and guideline acceptance are off by default. Local drafts stay on this device."
+            "value": "Posting, uploads and accepting the guidelines are off until you turn them on. Drafts saved on this device stay here."
           }
         },
         "zh-Hans": {
@@ -38,7 +38,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline workspace"
+            "value": "Offline drafts"
           }
         },
         "zh-Hans": {
@@ -70,7 +70,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current composer"
+            "value": "Standard post"
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community workflow (unverified deployment)"
+            "value": "Community post"
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Media review"
+            "value": "Photos"
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing server media"
+            "value": "Already uploaded"
           }
         },
         "zh-Hans": {
@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload receipt available"
+            "value": "Uploaded"
           }
         },
         "zh-Hans": {
@@ -246,7 +246,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legacy media; no v1 proof"
+            "value": "Earlier photo"
           }
         },
         "zh-Hans": {
@@ -326,7 +326,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load reference choices"
+            "value": "Show content to link"
           }
         },
         "zh-Hans": {
@@ -342,7 +342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club references do not grant community membership or identify a community."
+            "value": "Club references don't make this a club or community post."
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear local location"
+            "value": "Clear place"
           }
         },
         "zh-Hans": {
@@ -566,7 +566,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unresolved or already submitted. Automatic resubmission is locked."
+            "value": "This may already have been sent, so it won't be sent again automatically."
           }
         },
         "zh-Hans": {
@@ -678,7 +678,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action unavailable"
+            "value": "Couldn't finish"
           }
         },
         "zh-Hans": {
@@ -710,7 +710,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your draft is retained. Check the current account, feature availability and required fields. An uncertain write must be checked before any new submission."
+            "value": "Your draft is kept. Check your account and the required fields. If an earlier send wasn't confirmed, check it before sending again."
           }
         },
         "zh-Hans": {
@@ -758,7 +758,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I accept this current guideline for this publication"
+            "value": "I accept the current community guidelines for this post"
           }
         },
         "zh-Hans": {
@@ -822,7 +822,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community publication controls"
+            "value": "Post settings"
           }
         },
         "zh-Hans": {
@@ -934,7 +934,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account changed; private workspace cleared"
+            "value": "You switched accounts, so the previous account's drafts were cleared."
           }
         },
         "zh-Hans": {
@@ -966,7 +966,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server draft verified"
+            "value": "Draft saved to the cloud"
           }
         },
         "zh-Hans": {
@@ -982,7 +982,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submission acknowledged; publication is not verified"
+            "value": "Sent. Refresh to check it's published."
           }
         },
         "zh-Hans": {
@@ -998,7 +998,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fresh server state loaded; inspect lifecycle"
+            "value": "Updated with the latest status."
           }
         },
         "zh-Hans": {
@@ -1014,7 +1014,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome requires verification; resubmission locked"
+            "value": "We couldn't confirm whether it was sent. Check before sending again."
           }
         },
         "zh-Hans": {

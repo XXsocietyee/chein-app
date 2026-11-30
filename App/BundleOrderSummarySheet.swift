@@ -11,6 +11,7 @@ import SwiftUI
 
     @Environment(\.locale) private var locale
     private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "BundleStall") }
     private var name: String {
         let n = (content.catalog.topicName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return n.isEmpty ? "—" : n
@@ -28,9 +29,9 @@ import SwiftUI
                         HStack(spacing: CYSpacing.sm) {
                             if paying {
                                 ProgressView()
-                                Text(verbatim: copy.t("处理中…", "Processing…"))
+                                text("summary.processing")
                             } else {
-                                Text(verbatim: copy.t("确认支付", "Pay"))
+                                text("summary.pay")
                                 if let priceText { Text(verbatim: LocaleDisplay.yuanAmounts(in: priceText, locale: locale)).monospacedDigit() }
                             }
                         }
@@ -46,7 +47,7 @@ import SwiftUI
                 included
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(Text(verbatim: copy.t("订单摘要", "Order summary")))
+            .navigationTitle(text("summary.title"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -74,14 +75,14 @@ import SwiftUI
                 LabeledContent {
                     Text(verbatim: LocaleDisplay.yuanAmounts(in: priceText, locale: locale)).monospacedDigit()
                 } label: {
-                    Text(verbatim: copy.t("套餐价", "Bundle price"))
+                    text("summary.bundlePrice")
                 }
             }
             if let days = content.extras?.validityDays {
                 LabeledContent {
                     Text(verbatim: copy.t("购买后 \(days) 天", CoreLoopCopy.count(Substring(String(days)), "day after purchase", "days after purchase")))
                 } label: {
-                    Text(verbatim: copy.t("有效期", "Validity"))
+                    text("summary.validity")
                 }
             }
             LabeledContent {
@@ -89,7 +90,7 @@ import SwiftUI
                     .cyText(.numericTitle)
                     .foregroundStyle(.primary)
             } label: {
-                Text(verbatim: copy.t("合计", "Total")).font(.headline)
+                text("summary.total").font(.headline)
             }
         } footer: {
             if let line = content.complianceDeclarations.first {
@@ -105,7 +106,7 @@ import SwiftUI
                     BundleIncludedRow(item: item)
                 }
             } header: {
-                Text(verbatim: copy.t("包含内容", "What is included"))
+                text("summary.included")
             }
         }
     }
