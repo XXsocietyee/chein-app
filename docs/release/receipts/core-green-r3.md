@@ -376,3 +376,23 @@ I read each test against the Core code it drives, without a compiler.
 
 No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 19 (11-30)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. No newer Mac failure list exists, and the brief's newest result is still 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`fbdc2f827`) cleanly. It changes no Core production code since run 18. It adds 2 new Core test files and extends 1, all from K60-B slice 24. No Mac run has covered them yet: K60 CoopContactTerms (8 tests), ExternalGameOrder (4), and CommunityTrust (+3 merchant-safety tests).
+
+I read each test against the Core code it drives, without a compiler.
+- **Compile:** labels, `try`/`await` and isolation check out. `purchaseGame` is non-throwing, so `try await` only warns. `ExternalGameReviewClient` is a non-isolated struct, so the non-`@MainActor` test class can build it synchronously. `dailyCapacity.map(Wire.int)` is valid. `ReleaseMoneyWriteSwitch.testDerivation` takes `{ $0 == .payment }`. None of the 03:10, 12:40 or 15:00 UTC traps is present: no raw strings, and no duplicate test class names.
+- **Runtime:** the cases I checked closely:
+  - Merchant safety: GET `/api/community-trust/safety/merchants/{id}` has no query and no body. `"9"` reads as count 9 through `positiveID`. A missing `windowDays` drops the 「近 N 天」 scope. INSUFFICIENT, an unknown level, id 0 (nothing sent) and code 500 all give nil.
+  - Coop contact: a JSON POST whose body is `{"id"}` only. A 403 with a server message is `.refused` and `offersRetry` is true. With no token, the reply is `.unauthorized` and nothing is sent.
+  - Display terms and settlement note: these builders set `parts.path = "/" + path`. A GET carries only its query and no body. `dailyCapacity: nil` encodes as JSON `null`.
+  - External game order: with the payment switch off (`testDerivation = nil`), `blocks("/api/external-game/orders")` is true and `purchaseGame` returns nil before any send. Missing split fields default to 0/7000/TEST_WALLET/PENDING. A code 400 reply gives nil after one send. `orders/{}` classifies as no money kind and `confirm-test` as `.payment`. Only one path is ever sent.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | No failures in the newest run (19297/0). No Core production change. 2 new and 1 extended K60-B slice-24 test files reviewed, no problems found | — | — |
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
