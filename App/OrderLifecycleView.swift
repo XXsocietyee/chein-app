@@ -61,12 +61,12 @@ import SwiftUI
                 Section {
                     Label {
                         if let serverMessage = coordinator.serverMessage, !serverMessage.isEmpty { Text(verbatim: serverMessage) }
-                        else if issue == .reconsentRequired { Text(verbatim: c.t("活动报名的数据共享同意已更新，需要重新同意后才能支付。", "The activity sign-up data-sharing consent has changed. Agree again before paying.")) }
+                        else if issue == .reconsentRequired { Text("orderLifecycle.reconsent.message") }
                         else { Text(LocalizedStringKey("orderLifecycle.issue." + issue.rawValue)) }
                     } icon: { Image(systemName: "exclamationmark.triangle") }
                         .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("orderLifecycle.issue")
                     if issue == .reconsentRequired {
-                        Button(c.t("同意并继续", "Agree and continue")) { Task { await model.agreeToSignupNotice(orderID: id) } }
+                        Button("orderLifecycle.reconsent.agree") { Task { await model.agreeToSignupNotice(orderID: id) } }
                             .accessibilityIdentifier("orderLifecycle.reconsent")
                     }
                     if let row = RequestReferenceRow(pathFragment: "/api/registration/") { row }
@@ -300,7 +300,7 @@ import SwiftUI
                     refundAmount: detail.refundApplication?.amount,
                     applicationPresent: detail.refundApplication != nil
                 ) {
-                    LabeledContent(c.t("退款进度", "Refund status")) {
+                    LabeledContent("orderLifecycle.refund.status") {
                         Text(verbatim: c.tr(payout.label))
                     }
                     Text(verbatim: c.tr(payout.hint)).font(.footnote).foregroundStyle(.secondary)

@@ -390,7 +390,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not copy; select the address to copy manually"
+            "value": "Couldn't copy; select the address to copy manually"
           }
         },
         "zh-Hans": {

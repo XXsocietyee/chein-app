@@ -57,9 +57,16 @@ private struct ActivityListDestination: Hashable { let id: Int }
                                 .accessibilityIdentifier("activity.row.\(item.id)")
                         }
                         if model.failed {
-                            Button("action.retry") {
-                                loads.start { await model.load(reader: reader, reset: false, keyword: query) }
-                            }.disabled(model.isLoading).accessibilityIdentifier("activity.list.loadMore")
+                            // mp-states r3: a failed next page says what failed, with its retry inside the same row.
+                            CYSectionFailure {
+                                Text("activity.list.more.failed")
+                            } actions: {
+                                Button("action.retry") {
+                                    loads.start { await model.load(reader: reader, reset: false, keyword: query) }
+                                }
+                                .disabled(model.isLoading)
+                                .accessibilityIdentifier("activity.list.loadMore")
+                            }
                         } else if model.hasMore {
                             CYLoadMoreRow("activity.loadMore", isLoading: model.isLoading) {
                                 loads.start { await model.load(reader: reader, reset: false, keyword: query) }
