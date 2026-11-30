@@ -6607,7 +6607,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time has elapsed. Refresh to check the server state."
+            "value": "Time's up. Refresh to see the latest status."
           }
         },
         "zh-Hans": {
@@ -81436,7 +81436,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Progress was stored on this device and is not authoritative."
+            "value": "Progress is saved on this device only and may not count yet."
           }
         },
         "zh-Hans": {
@@ -86420,7 +86420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload outcome is unknown. Do not retry automatically."
+            "value": "We couldn't confirm the upload. Check before uploading again."
           }
         },
         "zh-Hans": {
@@ -133078,7 +133078,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rejected this message."
+            "value": "This message couldn't be sent."
           }
         },
         "zh-Hans": {
@@ -133163,7 +133163,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. The server may have accepted this message."
+            "value": "We couldn't confirm this message was sent. Check the chat before sending it again."
           }
         },
         "zh-Hans": {
@@ -159972,7 +159972,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Do not repeat this request"
+            "value": "We couldn't confirm this. Don't submit it again yet"
           }
         },
         "zh-Hans": {
@@ -169000,7 +169000,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task has an advanced prerequisite. Its authoritative session flow must be connected before submission."
+            "value": "This task needs a game mode that isn't available yet, so answers can't be submitted."
           }
         },
         "zh-Hans": {
@@ -249909,7 +249909,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it."
+            "value": "We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again."
           }
         },
         "zh-Hans": {
@@ -338843,6 +338843,40 @@
         }
       }
     },
+    "myProject.mutation.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "myProject.mutation.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not available yet: this action can't be done in the app yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未开放：此操作暂时无法在 App 内完成。"
+          }
+        }
+      }
+    },
     "sharedPlan.outcome.applied": {
       "extractionState": "manual",
       "localizations": {
@@ -380180,6 +380214,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "已选分类"
+          }
+        }
+      }
+    },
+    "coopflow.station.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each invitation names one station. It is frozen once the merchant accepts and cannot be reused across orders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条邀约明确选择一个据点；商家接受后冻结，订单间不能重复使用。"
+          }
+        }
+      }
+    },
+    "coopflow.station.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "据点读取失败"
+          }
+        }
+      }
+    },
+    "coopflow.station.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmed station yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已确定据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择一个据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.pickerLabel %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为%@选择核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAccept %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAcceptUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.named %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点：%@"
           }
         }
       }

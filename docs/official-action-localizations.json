@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Do not repeat this request"
+            "value": "We couldn't confirm this. Don't submit it again yet"
           }
         },
         "zh-Hans": {

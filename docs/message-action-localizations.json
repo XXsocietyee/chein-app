@@ -6,12 +6,12 @@
   },
   {
     "key": "message.send.unknown",
-    "en": "The outcome is unknown. The server may have accepted this message.",
+    "en": "We couldn't confirm this message was sent. Check the chat before sending it again.",
     "zh-Hans": "发送结果未知，服务器可能已经接收。"
   },
   {
     "key": "message.send.rejected",
-    "en": "The server rejected this message.",
+    "en": "This message couldn't be sent.",
     "zh-Hans": "服务器未接受这条消息。"
   },
   {

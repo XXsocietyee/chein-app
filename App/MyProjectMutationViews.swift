@@ -33,11 +33,8 @@ import QuestifyCore
                 CYSkeleton()
                     .accessibilityIdentifier("myProject.mutation.working")
             case .done:
-                CYStatusChip(verbatim: W8Text.t("已完成", "Done"), tone: .success, systemImage: "checkmark.circle.fill")
+                CYStatusChip("myProject.mutation.done", tone: .success, systemImage: "checkmark.circle.fill")
                     .accessibilityIdentifier("myProject.mutation.done")
-                    .accessibilityLabel(Text(verbatim: W8Text.t("已完成", "Done")))
-                    .accessibilityValue(Text(verbatim: W8Text.t("已完成", "Done")))
-                    .accessibilityHint(Text(verbatim: W8Text.t("已完成", "Done")))
             case .failed(_, let message):
                 Label {
                     Text(LocalizedStringKey(message))
@@ -47,20 +44,15 @@ import QuestifyCore
                 }
                 .cyText(.body)
                 .foregroundStyle(CYColor.dangerText)
+                .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("myProject.mutation.failed")
-                .accessibilityLabel(Text(verbatim: message.isEmpty ? "—" : message))
-                .accessibilityValue(Text(verbatim: message.isEmpty ? "—" : message))
-                .accessibilityHint(Text(verbatim: message.isEmpty ? "—" : message))
             case .unavailable:
-                Label(W8Text.t("暂未开放：此操作暂时无法在 App 内完成。", "Not available yet: this action can't be done in the app yet."),
-                      systemImage: "exclamationmark.circle")
+                Label("myProject.mutation.unavailable", systemImage: "exclamationmark.circle")
                     .cyText(.body)
                     .foregroundStyle(CYColor.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("myProject.mutation.unavailable")
-                    .accessibilityLabel(Text(verbatim: W8Text.t("暂未开放：此操作暂时无法在 App 内完成。", "Not available yet: this action can't be done in the app yet.")))
-                    .accessibilityValue(Text(verbatim: W8Text.t("暂未开放：此操作暂时无法在 App 内完成。", "Not available yet: this action can't be done in the app yet.")))
-                    .accessibilityHint(Text(verbatim: W8Text.t("暂未开放：此操作暂时无法在 App 内完成。", "Not available yet: this action can't be done in the app yet.")))
             case .idle, .awaitingConfirmation:
                 EmptyView()
             }
