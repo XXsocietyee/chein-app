@@ -12,6 +12,9 @@ S = {
     'topic.template.preview.about': ('About %@', '约 %@'),
     'topic.template.preview.firstAbout': ('First round about %@', '首局约 %@'),
     'topic.template.preview.chapterNames': ('%@', '%@'),
+    # MP subpackageMember/market/library: cy-skeleton default loadingLabel (key was used but never catalogued) and network failure.
+    'passLibrary.loading': ('Loading content', '正在加载内容'),
+    'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 
 

@@ -453,7 +453,8 @@ struct PassLibraryView: View {
             case .failed(let message):
                 ContentUnavailableView {
                     Label {
-                        if let message { Text(verbatim: message) } else { Text("mp.library.error") }
+                        if message == PassLibraryPhase.networkFailureKey { Text("passLibrary.network") }
+                        else if let message { Text(verbatim: message) } else { Text("mp.library.error") }
                     } icon: {
                         Image(systemName: "exclamationmark.triangle")
                     }
@@ -872,4 +873,9 @@ private extension View {
         opacity(on ? 1 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: on)
     }
+}
+
+extension PassLibraryPhase {
+    /// Marker for the MP 网络异常，请重试 failure (market/library index.js:78); the view renders the catalog key.
+    static let networkFailureKey = "passLibrary.network"
 }

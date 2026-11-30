@@ -200,13 +200,11 @@ struct ClubStoryChapterHeader: View {
         return layout {
             thumbnail
             VStack(alignment: .leading, spacing: 2) {
-                Group {
-                    if let time = stop.businessTime { Text(verbatim: time) } else { Text("club.story.hoursUnavailable") }
+                // MP topic-story index.js:74-75: blank business time / name stay blank (no invented fallback copy).
+                if let time = stop.businessTime, !time.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(verbatim: time).font(.caption).foregroundStyle(.secondary)
                 }
-                .font(.caption).foregroundStyle(.secondary)
-                Group {
-                    if let name = stop.name { Text(verbatim: name) } else { Text("club.story.unnamedStop") }
-                }
+                Text(verbatim: stop.name ?? "")
                 .font(.headline)
                 .fixedSize(horizontal: false, vertical: true)
                 if let address = stop.address, !address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -308,8 +306,15 @@ struct ClubStoryChapterHeader: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
         return layout {
-            // MP play-card: no "no answer" chip; an unanswerable play just has no 查看答案 button.
-            methodChip
+            // MP topic-story index.js:91 `badge`: an unanswerable play (method not 1 / 3) reads 「<方式> · 无答案」.
+            if play.isAnswerable {
+                methodChip
+            } else {
+                HStack(spacing: 4) {
+                    methodChip
+                    Text(verbatim: " · ") + Text("club.story.noAnswer")
+                }
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
