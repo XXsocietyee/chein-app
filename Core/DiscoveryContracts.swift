@@ -129,6 +129,11 @@ public struct DiscoveryTopicTemplate: Decodable, Equatable, Identifiable {
     public let previewOnly: Bool
     public let templateStatus: String?
     public let imgUrl: String?
+    /// MP shelf `decorateTopic` (shelf/index.js:45-60): `gameCount`, `productType` and `description` feed the card meta,
+    /// the 城市定向 / 自由探索 badge and the category-row description. Missing or malformed values stay nil / empty.
+    public let gameCount: Int?
+    public let productType: Int?
+    public let description: String
     public var isVerified: Bool { templateStatus == "VERIFIED" }
     public func matchesCategory(_ id: Int?) -> Bool {
         guard let id else { return true }
@@ -136,6 +141,7 @@ public struct DiscoveryTopicTemplate: Decodable, Equatable, Identifiable {
     }
     enum CodingKeys: String, CodingKey {
         case id, name, subtitle, chapterCount, locationCount, totalTime, categoryIds, previewOnly, templateStatus, imgUrl
+        case gameCount, productType, description
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -161,6 +167,9 @@ public struct DiscoveryTopicTemplate: Decodable, Equatable, Identifiable {
         previewOnly = try c.decodeIfPresent(Bool.self, forKey: .previewOnly) ?? false
         templateStatus = try c.discoveryScalarText(.templateStatus)
         imgUrl = try c.discoveryScalarText(.imgUrl)
+        gameCount = ((try? c.discoveryScalarText(.gameCount)) ?? nil).flatMap { Int($0) }
+        productType = ((try? c.discoveryScalarText(.productType)) ?? nil).flatMap { Int($0) }
+        description = ((try? c.discoveryScalarText(.description)) ?? nil) ?? ""
     }
 }
 

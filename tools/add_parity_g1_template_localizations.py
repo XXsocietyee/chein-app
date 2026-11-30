@@ -1,0 +1,29 @@
+#!/usr/bin/env python3
+"""parity/g1-template: MP-verbatim strings for the template shelf, detail and authoring-entry pages. Idempotent."""
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+S = {
+    # MP pages/templatedetail/shelf/index.wxml:131 featured game card pill.
+    'discovery.shelf.use': ('Use', '使用'),
+}
+
+
+def unit(value):
+    return {'stringUnit': {'state': 'translated', 'value': value}}
+
+
+def main():
+    path = ROOT / 'Resources/Localizable.xcstrings'
+    catalog = json.loads(path.read_text(encoding='utf-8'))
+    strings = catalog['strings']
+    for key, (en, zh) in S.items():
+        strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
+    path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    print(f'{len(S)} parity-g1-template strings written')
+
+
+if __name__ == '__main__':
+    main()

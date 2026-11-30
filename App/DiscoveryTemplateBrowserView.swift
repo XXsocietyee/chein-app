@@ -368,9 +368,10 @@ struct DiscoveryTemplateBrowserView: View {
             TabView {
                 ForEach(rows, id: \.id) { item in
                     Button { openTopic(item) } label: {
+                        // MP shelf `lc__cap` (shelf/index.wxml:27-31): 城市定向 / 自由探索, the name, then the decorateTopic meta.
                         DiscoveryShelfFeatureTile(art: TemplateShelfArt.topicCover(item.name), imageSource: item.imgUrl,
                                                   title: item.name.isEmpty ? Text("discovery.untitledTopic") : Text(verbatim: item.name),
-                                                  meta: item.subtitle)
+                                                  meta: topicMeta(item), eyebrow: topicType(item))
                     }
                     .buttonStyle(.plain)
                     .allowsHitTesting(topics.canOpen(reader: reader))
@@ -413,7 +414,14 @@ struct DiscoveryTemplateBrowserView: View {
                                         Text(item.subtitle).font(.subheadline).foregroundStyle(.secondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                     }
-                                    DiscoveryTopicMetadata(item: item)
+                                    // MP shelf `r5__meta` / `tci__type`: the 城市定向 / 自由探索 badge, then the decorateTopic meta;
+                                    // the category page (`tci__desc`) also shows the description.
+                                    DiscoveryShelfTopicMetaLine(type: topicType(item), isCity: TemplateShelfCardCopy.topicIsCity(item.productType),
+                                                                meta: topicMeta(item))
+                                    if hero, !item.description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                        Text(verbatim: item.description).font(.footnote).foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
                                 }
                                 Spacer(minLength: 0)
                             }
@@ -440,9 +448,9 @@ struct DiscoveryTemplateBrowserView: View {
                     NavigationLink {
                         DiscoveryTemplateDetailView(id: item.id, reader: reader, authoringFactory: TemplateTabPolicy.refusal(for: .configure, previewOnly: false, scope: templateTabScope) == nil ? authoringFactory : nil, authoringRevision: authoringRevision, imageReader: imageReader, authoringCompletion: authoringCompletion)
                     } label: {
-                        DiscoveryShelfFeatureTile(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl,
-                                                  title: item.title.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: item.title),
-                                                  meta: item.description)
+                        // MP shelf `.ap` card (shelf/index.wxml:117-133): group eyebrow, lead + rest blurb, the cover, then
+                        // the prop, title, short line and the 使用 pill.
+                        DiscoveryShelfFeaturedGameTile(item: item)
                     }
                     .buttonStyle(.plain)
                     .padding(.bottom, 28)
@@ -471,6 +479,9 @@ struct DiscoveryTemplateBrowserView: View {
                                 DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
                                 DiscoveryPlayRow(item: item)
                             }
+                        } else if let short = TemplateShelfCardCopy.short(item.title) {
+                            // MP shelf `r16` row (shelf/index.wxml:155-158): the prop, the title and the one-line short intro.
+                            DiscoveryShelfGameRow(item: item, short: locale.pick(short.zh, short.en))
                         } else if let art = TemplateShelfArt.gameCover(item.title) {
                             HStack(alignment: .top, spacing: 12) {
                                 TemplateShelfArtThumb(art: art)
@@ -535,9 +546,21 @@ struct DiscoveryTemplateBrowserView: View {
     private func gameCardLabel(_ item: DiscoveryPlayTemplate) -> Text {
         let name = item.title.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = name.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: name)
-        let detail = item.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let short = TemplateShelfCardCopy.short(item.title).map { locale.pick($0.zh, $0.en) }
+        let detail = short ?? item.description?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if detail.isEmpty { return title }
         return title + Text(verbatim: ", ") + Text(verbatim: detail)
+    }
+
+    /// MP shelf `decorateTopic` typeName (城市定向 / 自由探索).
+    private func topicType(_ item: DiscoveryTopicTemplate) -> String {
+        let pair = TemplateShelfCardCopy.topicType(item.productType)
+        return locale.pick(pair.zh, pair.en)
+    }
+    /// MP shelf `decorateTopic` meta; 实验模板 only on the merchant (light) shelf.
+    private func topicMeta(_ item: DiscoveryTopicTemplate) -> String {
+        let pair = TemplateShelfCardCopy.topicMeta(item, merchantShelf: !isPlayerShelf)
+        return locale.pick(pair.zh, pair.en)
     }
 
     private func loadTopics() async {
@@ -691,9 +714,14 @@ private struct DiscoveryShelfFeatureTile: View {
     let imageSource: String?
     let title: Text
     var meta: String?
+    /// MP `lc__type`: the topic type above the name.
+    var eyebrow: String? = nil
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             DiscoveryShelfHeaderImage(art: art, imageSource: imageSource)
+            if let eyebrow {
+                Text(verbatim: eyebrow).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            }
             title.font(.headline).foregroundStyle(.primary).lineLimit(2)
             if let meta, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -783,5 +811,100 @@ private struct DiscoveryShelfHeaderImage: View {
             self.error = error
             if error as? APIError == .unauthorized { request.onUnauthorized() }
         }
+    }
+}
+
+/// MP shelf `r5__meta` / `tci__type`: a tinted type badge (城市定向 / 自由探索), then the meta line.
+private struct DiscoveryShelfTopicMetaLine: View {
+    let type: String
+    let isCity: Bool
+    let meta: String
+    var body: some View {
+        let trimmed = meta.trimmingCharacters(in: .whitespacesAndNewlines)
+        (Text(verbatim: type).foregroundStyle(isCity ? Color.blue : Color.green)
+            + Text(verbatim: trimmed.isEmpty ? "" : " · \(trimmed)").foregroundStyle(.secondary))
+            .font(.subheadline)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// MP shelf `r16` row: the bundled prop (or the play symbol), the title and the one-line short intro.
+private struct DiscoveryShelfGameRow: View {
+    let item: DiscoveryPlayTemplate
+    let short: String
+    @ScaledMetric(relativeTo: .body) private var side: CGFloat = 44
+    var body: some View {
+        HStack(spacing: 12) {
+            Group {
+                if let prop = TemplateShelfArt.gameProp(item.title) {
+                    prop.resizable().scaledToFit()
+                } else {
+                    Image(systemName: "gamecontroller").font(.title2).foregroundStyle(.secondary)
+                }
+            }
+            .frame(width: min(side, 64), height: min(side, 64))
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.body).foregroundStyle(.primary)
+                Text(verbatim: short).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+/// MP shelf `.ap` featured game card: the group eyebrow in its prototype colour, the lead + rest blurb, the cover, and a
+/// bar with the prop, title, short line and 使用 pill.
+private struct DiscoveryShelfFeaturedGameTile: View {
+    let item: DiscoveryPlayTemplate
+    @Environment(\.locale) private var locale
+    @ScaledMetric(relativeTo: .body) private var propSide: CGFloat = 36
+
+    private var groupColor: Color {
+        switch TemplateShelfCardCopy.group(item.title) {
+        case .shop: return .orange
+        case .team: return .blue
+        case .city, nil: return .green
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let group = TemplateShelfCardCopy.group(item.title) {
+                Text(verbatim: locale.pick(group.name.zh, group.name.en))
+                    .font(.caption.weight(.semibold)).foregroundStyle(groupColor)
+            }
+            if let blurb = TemplateShelfCardCopy.featuredBlurb(item.title) {
+                (Text(verbatim: locale.pick(blurb.lead.zh, blurb.lead.en)).foregroundStyle(.primary)
+                    + Text(verbatim: locale.pick(blurb.rest.zh, blurb.rest.en)).foregroundStyle(.secondary))
+                    .font(.subheadline).lineLimit(2)
+            }
+            DiscoveryShelfHeaderImage(art: TemplateShelfArt.gameCover(item.title), imageSource: item.imgUrl)
+                .clipShape(.rect(cornerRadius: CYRadius.inner, style: .continuous)) // image crop only
+            HStack(spacing: 10) {
+                if let prop = TemplateShelfArt.gameProp(item.title) {
+                    prop.resizable().scaledToFit().frame(width: min(propSide, 52), height: min(propSide, 52))
+                        .accessibilityHidden(true)
+                }
+                VStack(alignment: .leading, spacing: 1) {
+                    DiscoveryTitle(text: item.title, fallback: "discovery.untitledPlay").font(.headline).foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if let short = TemplateShelfCardCopy.short(item.title) {
+                        Text(verbatim: locale.pick(short.zh, short.en)).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 0)
+                Text("discovery.shelf.use")
+                    .font(.subheadline.weight(.semibold))
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(.tint.opacity(0.15), in: Capsule())
+                    .foregroundStyle(.tint)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .contentShape(Rectangle())
     }
 }
