@@ -709,7 +709,7 @@ private struct ParticipationCoverPlaceholder: View {
                                 if let done { Text(verbatim: "\(done) / \(total)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(done) \(total)")) }
                                 else { Text(verbatim: "— / \(total)").monospacedDigit() }
                             } else if row.total == nil {
-                                Text(verbatim: "—").monospacedDigit().accessibilityIdentifier("playerJourney.completed.unknown")
+                                Text(verbatim: "—").monospacedDigit().accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)).accessibilityIdentifier("playerJourney.completed.unknown")
                             } else {
                                 Text(verbatim: "0").monospacedDigit()
                             }

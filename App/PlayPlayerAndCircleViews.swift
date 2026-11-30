@@ -53,7 +53,6 @@ import SwiftUI
                 ForEach(projection.nodes) { node in
                     Section {
                         Text(verbatim: node.name ?? "#\(node.id)").cyText(.cardTitle)
-                        if let state = node.state { Text(verbatim: state).cyText(.meta) }
                         if let clue = node.clue { Text(verbatim: clue) }
                         if let pause = PlayStationPauseNotice(state: node.state, pause: node.pause, fallback: node.fallback) {
                             PlayStationPauseView(notice: pause)

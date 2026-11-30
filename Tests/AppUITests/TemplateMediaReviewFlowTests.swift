@@ -15,7 +15,9 @@ import XCTest
     private func launch(synthetic: Bool) -> XCUIApplication {
         let value = XCUIApplication()
         value.launchArguments = ["--ui-template-authoring", "--template-author-local-probe", "--uitesting-reset-language",
-                                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+                                 "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                 // 剧情故事 lives in the folded 高级设置 group (MP editor-layout.js); open it for this flow.
+                                 "-cy_temp_editor_advanced_open", "YES"]
         if synthetic { value.launchArguments += ["--template-author-media-fixture"] }
         app = value; value.launch(); tap("templateAuthor.begin", in: value); tap("templateAuthor.continue", in: value)
         return value
