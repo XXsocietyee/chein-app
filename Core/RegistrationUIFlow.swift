@@ -338,6 +338,21 @@ public final class RegistrationUIFlow {
         }
         changed()
     }
+    /// MP baoming.wxml:317 重新提交: after an unknown create outcome, resend the retained intent unchanged
+    /// (same request id, so the server's idempotency answers with the original order, never a second one).
+    public var canResubmit: Bool {
+        guard hasCurrentSession, !isSubmitting, !retainedForAnotherActivity, creationPolicy.permitsCreation else { return false }
+        if case .outcomeUnknown = creationState { return true }
+        return false
+    }
+    public func resubmit() async {
+        guard canResubmit else { return }
+        let stamp = generation, identity = openedIdentity
+        isSubmitting = true; changed()
+        _ = await coordinator.resubmitRetainedIntent()
+        guard matches(stamp, identity) else { return }
+        isSubmitting = false; changed()
+    }
     public func readKnownStatus() async {
         guard canReadStatus else { return }
         let stamp = generation, identity = openedIdentity

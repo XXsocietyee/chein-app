@@ -383797,6 +383797,23 @@
           }
         }
       }
+    },
+    "registration.form.resubmit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新提交"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

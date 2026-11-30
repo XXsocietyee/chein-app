@@ -107,12 +107,15 @@ public enum RegistrationCoordinatorBlock: Equatable {
     case cancelledBeforeDispatch
     case noKnownRegistrationID
     case readbackInProgress
+    /// `resubmitRetainedIntent()` only resends an intent whose create outcome is unknown.
+    case noUnknownOutcome
 }
 
 /// Single-flow, main-actor domain coordinator. Every external operation is explicit.
 /// Keep this instance alive across sheet dismissal/account changes: it retains one
 /// immutable submitted intent per account in memory, including unknown outcomes.
-/// There is intentionally no reset, replay, replacement-intent or persistence API.
+/// There is intentionally no reset, replacement-intent or persistence API. The one replay is
+/// `resubmitRetainedIntent()`: the SAME intent with the SAME request id (MP baoming 重新提交 keeps `_reqId`).
 @MainActor
 public final class RegistrationCoordinator {
     public private(set) var accountID: Int?
@@ -279,6 +282,21 @@ public final class RegistrationCoordinator {
                 requestID: makeRequestID(), waitlistOffer: participant.waitlistOffer
             )
         } catch { return .blocked(.invalidRequest) }
+        return await dispatch(intent, accountID: id, token: token)
+    }
+
+    /// MP baoming.wxml:317 重新提交 after a failed create: baoming.js keeps `_reqId`, so the resend carries the
+    /// same idempotency key and the server returns the original order instead of building a second one.
+    /// Only from an unknown outcome; the retained intent is sent unchanged (never rebuilt or replaced).
+    @discardableResult
+    public func resubmitRetainedIntent() async -> RegistrationCoordinatorAction {
+        guard let id = accountID, let token else { return .blocked(.signedOut) }
+        guard let record = records[id], case .outcomeUnknown = record.state else { return .blocked(.noUnknownOutcome) }
+        guard !Task.isCancelled else { return .blocked(.cancelledBeforeDispatch) }
+        return await dispatch(record.intent, accountID: id, token: token)
+    }
+
+    private func dispatch(_ intent: RegistrationCreateIntent, accountID id: Int, token: String) async -> RegistrationCoordinatorAction {
         let accountStamp = accountGeneration
         createConflictMessage = nil
         records[id] = SubmittedRecord(intent: intent, state: .submitting(requestID: intent.requestID))

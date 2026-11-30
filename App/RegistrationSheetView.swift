@@ -1373,6 +1373,11 @@ private struct RegistrationOperationSections: View {
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
                 // MP baoming.wxml:317 cy-inline-error sub = submitError: the server's own sentence, when it sent one.
                 if case .requestDidNotProduceUsableResponse(let issue) = reason { RegistrationIssueText(issue: issue) }
+                // MP baoming.wxml:317 action 重新提交: same intent and request id, so no second order is built.
+                if flow.canResubmit {
+                    CYPillButton("registration.form.resubmit", style: .secondary) { Task { await flow.resubmit() } }
+                        .accessibilityIdentifier("registration.form.resubmit")
+                }
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
                 Text("registration.form.retainedIntentHint").cyText(.meta).foregroundStyle(.secondary)
                 if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader) }

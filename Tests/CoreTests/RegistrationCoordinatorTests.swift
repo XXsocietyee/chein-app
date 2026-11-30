@@ -312,6 +312,46 @@ final class RegistrationCoordinatorTests: XCTestCase {
         XCTAssertTrue(service.reads.isEmpty)
     }
 
+    /// MP baoming.wxml:317 重新提交 (baoming.js keeps `_reqId`): the resend is the same intent and request id.
+    func testResubmitAfterUnknownOutcomeResendsSameIntentAndRequestID() async throws {
+        let service = ControlledRegistrationService()
+        let coordinator = try makeCoordinator(service)
+        try await loadQuote(coordinator, service)
+        let task = Task { await coordinator.confirm(participant) }
+        await service.waitFor(.create, count: 1)
+        let retained = try XCTUnwrap(coordinator.retainedIntent)
+        service.completeCreate(0, .failure(RegistrationResponseFailure(code: 500, message: "fixture refusal")))
+        let first = await task.value
+        XCTAssertEqual(first, .applied)
+        guard case .outcomeUnknown = coordinator.creationState else {
+            XCTFail("A non-409 refusal stays unknown")
+            return
+        }
+        let again = Task { await coordinator.resubmitRetainedIntent() }
+        await service.waitFor(.create, count: 2)
+        XCTAssertEqual(coordinator.creationState, .submitting(requestID: retained.requestID))
+        service.completeCreate(1, .success(try result()))
+        let action = await again.value
+        XCTAssertEqual(action, .applied)
+        XCTAssertEqual(service.creates.count, 2)
+        XCTAssertEqual(service.creates[1].intent, retained)
+        XCTAssertEqual(service.creates[1].intent.requestID, "fixture-request-id")
+        XCTAssertEqual(coordinator.retainedIntent, retained)
+        XCTAssertEqual(coordinator.creationState, .responseReceived(requestID: retained.requestID, result: try result()))
+    }
+
+    func testResubmitWithoutUnknownOutcomeNeverDispatches() async throws {
+        let service = ControlledRegistrationService()
+        let coordinator = try makeCoordinator(service)
+        let idle = await coordinator.resubmitRetainedIntent()
+        XCTAssertEqual(idle, .blocked(.noUnknownOutcome))
+        try await loadQuote(coordinator, service)
+        try await create(coordinator, service)
+        let received = await coordinator.resubmitRetainedIntent()
+        XCTAssertEqual(received, .blocked(.noUnknownOutcome))
+        XCTAssertEqual(service.creates.count, 1)
+    }
+
     /// R11-PC-C-2: MP baoming.js:1492-1498 — both 409 kinds show their own copy and re-quote; a new request id follows.
     func testQuoteConflict409ReleasesIntentAndRequotes() async throws {
         let cases: [(Error, String)] = [
