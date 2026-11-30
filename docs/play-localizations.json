@@ -16,7 +16,7 @@
   },
   {
     "key": "play.answer.advancedRequired",
-    "en": "This task has an advanced prerequisite. Its authoritative session flow must be connected before submission.",
+    "en": "This task needs a game mode that isn't available yet, so answers can't be submitted.",
     "zh-Hans": "此任务有高级玩法前置要求，需先接入对应的权威会话流程才能提交。"
   },
   {

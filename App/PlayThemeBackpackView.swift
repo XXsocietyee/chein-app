@@ -112,7 +112,7 @@ import SwiftUI
 
     @ViewBuilder private func content(_ bag: PlayThemeBackpack) -> some View {
         Section {
-            LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody) } label: { Text("playx.backpack.load") }
+            LabeledContent { Text("playx.backpack.slots \(bag.used) \(bag.capacity)").cyText(.numericBody).accessibilityLabel(Text("playx.backpack.slots.a11y \(bag.used) \(bag.capacity)")) } label: { Text("playx.backpack.load") }
                 .accessibilityIdentifier("playx.backpack.load")
             ForEach(bag.values, id: \.key) { row in
                 LabeledContent {
