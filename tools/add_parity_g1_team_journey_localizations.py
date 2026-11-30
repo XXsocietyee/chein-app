@@ -36,6 +36,11 @@ S = {
     'g1tj.seats.playAsEdit %@': ('Playing as %@, edit', '以 %@ 身份游玩，编辑'),
     'g1tj.seats.cancelSeat %lld': ('Withdraw the seat %lld invitation', '撤回第%lld席邀请'),
     'g1tj.report.shareRun': ('Share this run', '分享本局'),
+    # pages/team/detail 队伍二维码 sheet (wxml tm-qr, js copyJoinCode)
+    'g1tj.team.copy': ('Copy', '复制'),
+    'g1tj.team.copyCode %@': ('Copy join code %@', '复制加入码 %@'),
+    'g1tj.team.codeCopied': ('Join code copied', '加入码已复制'),
+    'g1tj.team.qrImage': ('Team mini-program code', '队伍小程序码'),
 }
 
 
