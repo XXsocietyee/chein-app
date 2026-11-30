@@ -356,8 +356,8 @@ import SwiftUI
     /// (`activityName  ¥money` + reason). Failures leave the rows out (MP toasts and keeps the page).
     private func loadPricingExtra() async {
         guard topicID > 0, let service = makePricingGapService?() else { return }
-        let sale = await service.fetchTopicPricingSaleStatus(topicID: topicID).data?["message"].text
-        let rows = await service.fetchTopicPricingSettlementPending(topicID: topicID).data?.array ?? []
+        let sale = await service.fetchTopicPricingSaleStatus(topicID: topicID, scope: pricingScope).data?["message"].text
+        let rows = await service.fetchTopicPricingSettlementPending(topicID: topicID, scope: pricingScope).data?.array ?? []
         let pending = rows.filter { $0["topicId"].tolerantInteger == topicID }.map { row -> String in
             let name = row["activityName"].text ?? "场次"
             let amount = row["money"].double.map { " " + LocaleDisplay.money(text: String(format: "%.2f", $0), locale: locale) } ?? ""
