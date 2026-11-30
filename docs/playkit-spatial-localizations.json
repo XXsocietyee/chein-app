@@ -44,7 +44,7 @@
     "zh-Hans": "当前会话尚未启用空间渲染"
   },
   "playkitSpatial.error.unvalidatedScan": {
-    "en": "The scan must be validated by the server first",
+    "en": "Your scan needs to be verified first.",
     "zh-Hans": "请先由服务端验证扫码结果"
   },
   "playkitSpatial.error.unsupportedMode": {

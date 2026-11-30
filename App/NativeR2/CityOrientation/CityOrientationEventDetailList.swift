@@ -82,6 +82,7 @@ struct CityOrientationEventCTA {
                 }
                 LabeledContent("nativeR2.city.event.registered") {
                     Text(verbatim: facts.registrationCount.map(String.init) ?? "—").monospacedDigit()
+                        .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: facts.registrationCount.map(String.init)))
                 }
                 .accessibilityIdentifier("activity.detail.registeredCount")
                 if let priceLine {
@@ -108,6 +109,7 @@ struct CityOrientationEventCTA {
                 ForEach(detail.tickets) { ticket in
                     LabeledContent {
                         Text(verbatim: ticket.price.map { LocaleDisplay.money($0, locale: locale) } ?? "—").monospacedDigit()
+                            .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: ticket.price.map { LocaleDisplay.money($0, locale: locale) }))
                     } label: {
                         Text(verbatim: ticket.name)
                         if let left = ticket.remainingInventory { Text("nativeR2.city.event.remaining \(left)") }
@@ -198,7 +200,7 @@ struct CityOrientationEventCTA {
         switch facts.meetingPoint {
         case .named(let place): Text(verbatim: place)
         case .mapOnly: Text("nativeR2.city.event.onMap")
-        case .unconfirmed: Text(verbatim: "—")
+        case .unconfirmed: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }

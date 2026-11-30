@@ -648,7 +648,7 @@
     "zh-Hans": "此玩法使用运动读数，让球随手机倾斜移动并记录撞墙次数。请握稳手机，站在安全的位置。"
   },
   "playkit.sensor.purpose.quietHold": {
-    "en": "This activity uses the microphone to measure ambient peak volume. Keep quiet for the required time after the server confirms the start.",
+    "en": "This activity uses the microphone to measure how loud it is around you. Once the challenge starts, stay quiet for the required time.",
     "zh-Hans": "此玩法使用麦克风测量环境声音峰值。服务器确认开始后，请在要求的时间内保持安静。"
   },
   "playkit.sensor.purpose.shout": {
@@ -728,7 +728,7 @@
     "zh-Hans": "测量环境音的两秒内，请保持环境声音自然、稳定。"
   },
   "playkit.sensor.measuredBoundary": {
-    "en": "This is a device measurement. Only the server can accept it and determine the result.",
+    "en": "This is what your device measured. The final result is decided after it's checked.",
     "zh-Hans": "这是设备测量结果。是否接受以及最终结果均由服务器决定。"
   },
   "playkit.sensor.reviewStart": {
@@ -736,7 +736,7 @@
     "zh-Hans": "核对开始请求"
   },
   "playkit.sensor.startBoundary": {
-    "en": "The challenge will start only after the server acknowledges your reviewed request.",
+    "en": "The challenge starts once your request is confirmed.",
     "zh-Hans": "核对请求并获得服务器确认后，挑战才会开始。"
   },
   "playkit.sensor.calibrate": {
