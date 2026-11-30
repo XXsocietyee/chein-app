@@ -164,6 +164,9 @@ import XCTest
         stub.replies["api/topic/author-saved-detail"] = ok(#"{"topic":{"id":12},"chapters":[],"nodeAlternativeConfigsLoaded":false}"#)
         let unloaded = await make(stub).orientAlternatives(topicID: 12, taskID: 34)
         XCTAssertNil(unloaded)
+        // G2-api-ops: a merchant-owned topic reads back under scope=MERCHANT (MP theme-runtime-structure.js:338).
+        _ = await make(stub).orientAlternatives(topicID: 12, taskID: 34, merchantScope: true)
+        XCTAssertEqual(stub.lastForm, "id=12&scope=MERCHANT")
     }
 
     func testCircleHostReadAndConfigure() async throws {

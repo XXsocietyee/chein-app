@@ -436,11 +436,12 @@ import SwiftUI
                 }.disabled(!model.fullEdit || !exists).accessibilityIdentifier("projectPrepared.saveNodeDraft")
             } }
     }
-    /// fabu 找不到时换个方式: a saved personal topic's saved node only (the author readback is personal scope).
+    /// fabu 找不到时换个方式: a saved topic's saved node only. The MP shows it for personal and merchant topics alike and
+    /// reads back with `scope: operationScope` (theme-runtime-structure.js:338).
     private func arrivalAlternative(_ value: ProjectEditNode) -> ProjectNodeArrivalAlternative? {
-        guard model.draft.owner == .personal, let topicID = model.coordinator.snapshot?.topicID, topicID > 0,
+        guard let topicID = model.coordinator.snapshot?.topicID, topicID > 0,
               let taskID = value.localMetadata["id"]?.integer, taskID > 0 else { return nil }
-        return ProjectNodeArrivalAlternative(topicID: topicID, taskID: taskID)
+        return ProjectNodeArrivalAlternative(topicID: topicID, taskID: taskID, merchantScope: model.draft.owner == .merchant)
     }
 }
 
