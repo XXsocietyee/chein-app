@@ -1128,7 +1128,16 @@ On `origin/mp/r3-home` (continue 115) with `origin/ui/combined-r7` merged (confl
 |---|---|---|
 | `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:34-36` activity-meta 分类 (`categoryText ‖ '—'`) and 集合点 without coordinates (`addressName ‖ address ‖ '—'`) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` | OWNER GOAL P0 / coordinator 18:15 rule ("placeholder as data: use the MP empty copy, or hide the row"): an activity with no category printed 分类 「—」, and one with no place and no coordinates printed 集合点 「—」. | **Fixed** — no category hides the 分类 row (it shows whenever the MP has a value); an unconfirmed meeting point reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`; the MP's earlier 位置待定 wording). 集合点 with a place or map-only, 已报名 (0 人 per MP UI-04), 主题路线 and ids unchanged. Pin `test_activity_registration_parity_w2_06.py` moved with a one-line reason and now forbids `"—"` in the section. Level B (Crafted). |
 
+## Round 3 continue (117) — activity stat bar: no bare dash; merge-marker cleanup
+
+On `origin/mp/r3-home` (continue 117) with `origin/ui/combined-r7` merged. The merge left conflict markers in `Resources/Localizable.xcstrings` (HEAD side empty; took combined-r7's keys, JSON parses again, 22705 keys) and earlier runs had committed markers in eight other lanes' receipts (`a11y-dt`, `ds-consistency`, `mp-activity`, `mp-club`, `mp-journey`, `mp-mine`, `mp-nav`, `mp-publish`): reset to combined-r7. No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed (#566, #787). Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS.
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/topic/index/index.wxml:148` statbar (`wx:if="{{statBar.length}}"`, items only when known) → `App/E1ActivityDetailParts.swift` `E1ActivityStatsRow` (premerge fixture surface) | OWNER GOAL P0 placeholder as data: unknown 类型 / 时长 / 价格 / 已报名 printed "—", an unconfirmed place printed "—". | **Fixed** — unknown stats are left out of the bar; an unconfirmed place reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`, same as continue 116). ids `activity.detail.stat.*` unchanged. Level B (Crafted). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 117): `premerge-*` activity stat bar with no category / duration / price / count shows only 地点 (位置待确认 when unknown) (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 116): `rep3-activity-detail` with no category shows no 分类 row; no place reads 位置待确认 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 113): host 取消活动并退款 sheet in en reads "N paid attendees will receive a full refund…" (no Chinese); zh unchanged.
 - Needs a simulator pass (continue 112): topic owner 移交给俱乐部 twice → second tap shows 已移交，请到新主题继续配置; 已移交 alert 去配置票种 opens 定价 (en + zh-Hans).

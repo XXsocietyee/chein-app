@@ -177,7 +177,7 @@ import SwiftUI
                             Text("attachmentsNotOpened", tableName: "NativeChannelAppealDetails").cyText(.bodyCompact).foregroundStyle(.secondary)
                         }
                         if item.text == nil && item.messageIDs.isEmpty && item.attachmentCount == nil {
-                            Text(verbatim: "—")
+                            Text(verbatim: "—").accessibilityHidden(true)
                             Text("unsupportedEvidence", tableName: "NativeChannelAppealDetails").cyText(.bodyCompact).foregroundStyle(.secondary)
                         }
                     }
