@@ -37,6 +37,8 @@ S = {
     'journey.rewards.claimable': ('Ready to claim', '待领取'),
     'journey.rewards.afterDone': ('Claimable after finishing', '完成后可领'),
     'journey.rewards.empty': ('This theme has no station rewards', '这个主题没有站点奖励'),
+    # play-location-once.js GUIDE confirmText
+    'playArrival.location.settings': ('Go to Settings', '去设置'),
 }
 
 
