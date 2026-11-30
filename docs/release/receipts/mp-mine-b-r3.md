@@ -389,3 +389,7 @@ Merged `origin/mp/r3-mine` (A continue 110, `f60fabae9`; fast-forward, includes 
 
 Compile check: `CYStatusChip(_ text: LocalizedStringKey, tone:systemImage:)` (`App/DesignSystem/CYStatusChip.swift:17`); `Label(_ titleKey: LocalizedStringKey, systemImage:)` is the SwiftUI initialiser; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. B half done; open A rows bottom up stay blocked: P2-5c (backend + legal), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`), `CharacterCardReadbackView` byte pin (A). **Half done.**
+
+## Run 36 (11-30, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 112, `900e47edd`; fast-forward, includes combined `832872ef5`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22; its only `→ mine` row #705 was closed by A in continue 111). Continue 111 / 112 rows are A's and done. Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**
