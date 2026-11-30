@@ -328,6 +328,14 @@ Cursor K50-R1); the A lane's 03:48 UTC run closed its own new row (背包 page f
 still 8b103a0d8. `k60-states-r3.md` `→ states` #431 already closed by the A lane.
 **Half done** — empty B half; run stopped per the collision-fix rule.
 
+## Run 11-30 (fortieth B run, split by half)
+
+Merged `origin/mp/r3-states` (40c4bed0b). A receipt open rows at start: none ("Not done" = None; P1-9 closed for lanes by
+Cursor K50-R1); the A lane's ~06:15 UTC run closed its own new rows (活动列表 next page failure, 搜索 unified section failure;
+工坊领取记录 failure). Brief: no coordinator row for mp-states after the 03:12 sweep (handoff-r2 last changed 11-29 06:57 PST);
+latest sweep still 8b103a0d8. `k60-states-r3.md` `→ states` #431 already closed by the A lane.
+**Half done** — empty B half; run stopped per the collision-fix rule.
+
 ## Not done
 
 | Row | Why |
