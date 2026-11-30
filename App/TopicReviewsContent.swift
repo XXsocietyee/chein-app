@@ -101,9 +101,7 @@ private struct TopicReviewCard: View {
                     .accessibilityIdentifier("topic.reviews.author.\(index)")
                     // MP wave2 index.wxml `rev-verified`: 已实走通关 beside the author.
                     if review.verified {
-                        Text("topic.reviews.verified")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tint)
+                        CYStatusChip("topic.reviews.verified", tone: .success, systemImage: "checkmark.seal")
                             .accessibilityIdentifier("topic.reviews.verified.\(index)")
                     }
                     if let date = review.createTime {
@@ -158,10 +156,7 @@ private struct TopicReviewCard: View {
 
     @ViewBuilder private var chips: some View {
         ForEach(Array((review.dimensions + review.tags).enumerated()), id: \.offset) { _, chip in
-            Text(verbatim: chip)
-                .font(.caption)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill(Color.secondary.opacity(0.12)))
+            CYStatusChip(verbatim: chip)
         }
     }
 
