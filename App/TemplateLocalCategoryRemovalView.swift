@@ -58,10 +58,18 @@ import Combine
     @ObservedObject var model: TemplateAuthoringModel
     @StateObject private var controller: TemplateLocalCategoryRemovalController
     @Environment(\.scenePhase) private var scenePhase
+    // Names from the host's last category read; presentation only (MP shows names, never ids).
+    private var names: [Int: String] = [:]
     init(model: TemplateAuthoringModel) {
         self.model = model
         _controller = StateObject(wrappedValue: .init(model: model))
     }
+    func categoryNames(_ names: [Int: String]) -> TemplateLocalCategoryRemovalView {
+        var copy = self
+        copy.names = names
+        return copy
+    }
+    private func label(_ id: Int) -> String { names[id] ?? "#" + String(id) }
     var body: some View {
         Form {
             if controller.canRead {
@@ -78,14 +86,14 @@ import Combine
                 } header: { Text("templateLocalCategories.scope", tableName: "TemplateLocalCategoryRemoval") }
                 ForEach(controller.visibleIDs, id: \.self) { id in
                     HStack {
-                        Text(verbatim: "#" + String(id)).monospacedDigit()
+                        Text(verbatim: label(id)).monospacedDigit()
                         Spacer()
                         Button(action: controller.removeAction(id)) {
                             Text("templateLocalCategories.remove", tableName: "TemplateLocalCategoryRemoval")
                         }
                         .buttonStyle(.borderless).disabled(!controller.canEdit)
                         .accessibilityIdentifier("templateLocalCategories.remove." + String(id))
-                        .accessibilityLabel(Text("templateLocalCategories.removeID", tableName: "TemplateLocalCategoryRemoval") + Text(verbatim: " " + String(id)))
+                        .accessibilityLabel(Text("templateLocalCategories.removeID", tableName: "TemplateLocalCategoryRemoval") + Text(verbatim: " " + label(id)))
                     }
                 }
             } else {
