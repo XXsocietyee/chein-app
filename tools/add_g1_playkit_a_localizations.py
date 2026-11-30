@@ -54,6 +54,9 @@ S = {
     'nativeGames.stationTitle %lld %@': ('Stop %1$lld · %2$@', '第%1$lld站 · %2$@'),
     # play-countin aria-label
     'playkit.countIn %lld': ('Starting in %lld seconds', '%lld 秒后开始'),
+    # play-stage 限时条
+    'playkit.limit.label': ('Time limit', '限时'),
+    'playkit.limit.secondsLeft %lld': ('%lld seconds left', '还剩 %lld 秒'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }

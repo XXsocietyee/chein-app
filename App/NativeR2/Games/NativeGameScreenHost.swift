@@ -230,7 +230,8 @@ extension PlayKitScreen {
     // MARK: Header and status
 
     @ViewBuilder var nativeHeaderSections: some View {
-        if let gameStage = stage, !gameStage.isEmpty {
+        // MP: the shell head is not drawn inline — the story is already right above the game.
+        if let gameStage = stage, !gameStage.isEmpty, presentation != .inline {
             Section { PlayGameStageHeader(stage: gameStage) }
         }
         Section {
@@ -265,13 +266,9 @@ extension PlayKitScreen {
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
             }
-            if model.state?.deadlineAt != nil, raw["writable"].bool != false {
-                // MP play-stage 限时 bar (branch, qa, estimate, …). The play payload has no server clock, so the
-                // shell names the timed round instead of ticking from the phone (same rule as the legacy screen).
-                Label("playkit.timedRound", systemImage: "timer")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .accessibilityIdentifier("playkit.timedRound")
+            if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
+                // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
+                NativeGameLimitBar(deadlineAt: deadline)
             }
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
