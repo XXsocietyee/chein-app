@@ -6539,7 +6539,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time has elapsed. Refresh to check the server state."
+            "value": "Time's up. Refresh to see the latest status."
           }
         },
         "zh-Hans": {
@@ -81368,7 +81368,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Progress was stored on this device and is not authoritative."
+            "value": "Progress is saved on this device only and may not count yet."
           }
         },
         "zh-Hans": {
@@ -86352,7 +86352,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload outcome is unknown. Do not retry automatically."
+            "value": "We couldn't confirm the upload. Check before uploading again."
           }
         },
         "zh-Hans": {
@@ -133010,7 +133010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rejected this message."
+            "value": "This message couldn't be sent."
           }
         },
         "zh-Hans": {
@@ -133095,7 +133095,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. The server may have accepted this message."
+            "value": "We couldn't confirm this message was sent. Check the chat before sending it again."
           }
         },
         "zh-Hans": {
@@ -135118,6 +135118,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld / %lld"
+          }
+        }
+      }
+    },
+    "mp.feedback.count.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld characters"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已输入 %1$lld 字，最多 %2$lld 字"
           }
         }
       }
@@ -150796,6 +150813,23 @@
         }
       }
     },
+    "nearby.w208.mine.members.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld joined"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已组 %1$lld 人，共 %2$lld 人"
+          }
+        }
+      }
+    },
     "nearby.w208.mine.membersOnly %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -159870,7 +159904,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Do not repeat this request"
+            "value": "We couldn't confirm this. Don't submit it again yet"
           }
         },
         "zh-Hans": {
@@ -168898,7 +168932,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task has an advanced prerequisite. Its authoritative session flow must be connected before submission."
+            "value": "This task needs a game mode that isn't available yet, so answers can't be submitted."
           }
         },
         "zh-Hans": {
@@ -171977,6 +172011,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 %lld 点钟方向"
+          }
+        }
+      }
+    },
+    "playHUD.a11y.clues %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clues: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "线索 %1$lld，共 %2$lld"
           }
         }
       }
@@ -180474,6 +180525,23 @@
         }
       }
     },
+    "playkit.imageGuess.cluesCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clues revealed: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已揭示线索 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "playkit.imageGuess.guessPlaceholder": {
       "localizations": {
         "en": {
@@ -187396,6 +187464,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld / %2$lld 格"
+          }
+        }
+      }
+    },
+    "playx.backpack.slots.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld slots used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %1$lld 格，共 %2$lld 格"
           }
         }
       }
@@ -195952,6 +196037,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "装机校准 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "playx.preference.stepCount.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Calibration, step %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "装机校准，第 %1$lld 步，共 %2$lld 步"
           }
         }
       }
@@ -249722,7 +249824,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it."
+            "value": "We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again."
           }
         },
         "zh-Hans": {
@@ -253570,6 +253672,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "进行中 · 已完成 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "square.xcx.play.progress.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress, %1$lld of %2$lld done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中，已完成 %1$lld，共 %2$lld"
           }
         }
       }
@@ -259807,6 +259926,23 @@
         }
       }
     },
+    "teamPool.hintsLeft.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hints left: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余提示 %1$lld，共 %2$lld"
+          }
+        }
+      }
+    },
     "teamPool.keepChecking": {
       "extractionState": "manual",
       "localizations": {
@@ -259871,6 +260007,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳过 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "teamPool.skipsLeft.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skips left: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余跳过 %1$lld，共 %2$lld"
           }
         }
       }
@@ -379942,6 +380095,176 @@
           "stringUnit": {
             "state": "translated",
             "value": "已选分类"
+          }
+        }
+      }
+    },
+    "coopflow.station.header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each invitation names one station. It is frozen once the merchant accepts and cannot be reused across orders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条邀约明确选择一个据点；商家接受后冻结，订单间不能重复使用。"
+          }
+        }
+      }
+    },
+    "coopflow.station.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "据点读取失败"
+          }
+        }
+      }
+    },
+    "coopflow.station.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmed station yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无已确定据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a station"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请选择一个据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.pickerLabel %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station for %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为%@选择核销据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh stations"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新据点"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAccept %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.frozenOnAcceptUnnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frozen on accept"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接受后冻结"
+          }
+        }
+      }
+    },
+    "coopflow.station.named %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption station: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销据点：%@"
           }
         }
       }

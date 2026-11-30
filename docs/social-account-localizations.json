@@ -401,7 +401,7 @@
   },
   {
     "key": "social.unknown",
-    "en": "The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it.",
+    "en": "We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again.",
     "zh-Hans": "操作结果未确认，已锁定以防重复。返回页面或重新登录不会重试。"
   },
   {

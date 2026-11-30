@@ -22,10 +22,10 @@ import FoundationNetworking
     private let confirmID = "B2B2B2B2-2222-4222-8222-222222222222"
     private let receiptID = UUID(uuidString: "C3C3C3C3-3333-4333-8333-333333333333")!
 
-    private func service(_ wire: K60CityAcquireWire) throws -> CityAcquisitionService {
+    private func service(_ wire: K60CityAcquireWire, allowsWrite: Bool = false) throws -> CityAcquisitionService {
         let context = RuntimeDependencyContext(market: .china, baseURL: URL(string: "https://city.example.test/native")!, role: "player",
             session: try PlayExperienceSession(accountID: 7, epoch: 1, namespace: "k60-city-quote", token: "k60-dummy-token", role: "player"))
-        let approval = try CityAcquisitionApproval(context: context, regionID: "city-1", expiresAt: Date().addingTimeInterval(600))
+        let approval = try CityAcquisitionApproval(context: context, regionID: "city-1", allowsWrite: allowsWrite, expiresAt: Date().addingTimeInterval(600))
         return CityAcquisitionService(approval: approval, transport: CityAcquisitionTransport(approval: approval, underlying: wire,
             current: { approval.context }, selected: { _ in approval }))
     }
@@ -110,5 +110,95 @@ import FoundationNetworking
         let receipt = try await service(wire).receipt(receiptID)
         XCTAssertFalse(receipt.succeeded); XCTAssertEqual(receipt.errorCode, "CITY_QUOTE_EXPIRED")
         XCTAssertNil(receipt.quote); XCTAssertNil(receipt.title)
+    }
+
+    // MARK: slice 22: titles read and the QUOTE / CONFIRM command (points only, no money)
+
+    private let titleID = "d4d4d4d4-4444-4444-8444-444444444444"
+    private let titleRequestID = "E5E5E5E5-5555-4555-8555-555555555555"
+
+    private func titleRow() -> [String: Any] {
+        ["titleId": titleID, "regionId": "city-1", "boardId": "board-1", "seasonId": "season-1", "pointId": "point-1",
+         "ownerTeamId": "11111111-1111-4111-8111-111111111111", "contentHash": String(repeating: "a", count: 64),
+         "acquiredAt": "2026-11-29T10:05:00Z", "status": "ACTIVE_TERM", "releaseId": 1, "pointVersion": 2,
+         "titleRetained": true, "transferAllowed": false, "serviceFeesAvailable": false,
+         "payerMemberId": 7, "pointsBefore": 120, "pointsAfter": 90, "budgetVersion": 4,
+         "requestId": titleRequestID, "quoteId": quoteID, "sessionId": "22222222-2222-4222-8222-222222222222",
+         "roundId": "round-a", "taskResultId": "55555555-5555-4555-8555-555555555555",
+         "evidenceId": "66666666-6666-4666-8666-666666666666", "pointsBusinessKey": "CITY:ACQUIRE:" + titleID,
+         "policyHash": String(repeating: "c", count: 64), "pointCost": 30, "actionCost": 2, "actionsBefore": 5,
+         "actionsAfter": 3, "termSeconds": 600]
+    }
+
+    func testTitlesIsGetWithRegionIDOnlyAndDecodesPersonalTitleLedger() async throws {
+        let wire = K60CityAcquireWire()
+        wire.answer = { _ in try self.reply(["contract": "CITY_ACQUISITION_V1", "regionId": "city-1", "memberId": 7, "titles": [self.titleRow()]]) }
+        let titles = try await service(wire).titles()
+        XCTAssertEqual(wire.requests.count, 1)
+        let request = try XCTUnwrap(wire.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/native/api/city-game/acquisition/titles")
+        XCTAssertEqual(request.url?.query, "regionId=city-1")
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(titles.count, 1)
+        let title = try XCTUnwrap(titles.first)
+        XCTAssertEqual(title.titleId, titleID); XCTAssertEqual(title.pointId, "point-1"); XCTAssertEqual(title.status, "ACTIVE_TERM")
+        XCTAssertEqual(title.ownerTeamId, "11111111-1111-4111-8111-111111111111"); XCTAssertEqual(title.acquiredAt, "2026-11-29T10:05:00Z")
+        XCTAssertTrue(title.titleRetained); XCTAssertFalse(title.transferAllowed); XCTAssertFalse(title.serviceFeesAvailable)
+        XCTAssertEqual(title.pointsBefore, 120); XCTAssertEqual(title.pointsAfter, 90); XCTAssertEqual(title.pointCost, 30)
+        XCTAssertEqual(title.actionsBefore, 5); XCTAssertEqual(title.actionsAfter, 3); XCTAssertEqual(title.termSeconds, 600)
+        XCTAssertEqual(title.requestId, titleRequestID); XCTAssertEqual(title.quoteId, quoteID)
+    }
+
+    func testTitlesForAnotherMemberOrInconsistentPointsIsRejected() async throws {
+        let wire = K60CityAcquireWire()
+        wire.answer = { _ in try self.reply(["contract": "CITY_ACQUISITION_V1", "regionId": "city-1", "memberId": 8, "titles": [self.titleRow()]]) }
+        do { _ = try await service(wire).titles(); XCTFail("Another member's ledger must not decode") } catch {}
+        var broken = titleRow(); broken["pointsAfter"] = 100
+        wire.answer = { _ in try self.reply(["contract": "CITY_ACQUISITION_V1", "regionId": "city-1", "memberId": 7, "titles": [broken]]) }
+        do { _ = try await service(wire).titles(); XCTFail("before - after must equal pointCost") } catch {}
+        XCTAssertEqual(wire.requests.count, 2)
+    }
+
+    func testQuoteCommandIsPostJSONWithRequestKindRegionInstanceOnly() async throws {
+        let wire = K60CityAcquireWire()
+        wire.answer = { _ in (Data(#"{"code":200,"data":null}"#.utf8), 200) }
+        let id = try XCTUnwrap(UUID(uuidString: "F6F6F6F6-6666-4666-8666-666666666666"))
+        let command = CityAcquisitionCommand(id: id, region: "city-1", instanceID: "44444444-4444-4444-8444-444444444444")
+        try await service(wire, allowsWrite: true).submit(command)
+        XCTAssertEqual(wire.requests.count, 1)
+        let request = try XCTUnwrap(wire.requests.first)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/native/api/city-game/acquisition/command")
+        XCTAssertNil(request.url?.query)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["requestId", "kind", "regionId", "instanceId"])
+        XCTAssertEqual(body["requestId"] as? String, "F6F6F6F6-6666-4666-8666-666666666666")
+        XCTAssertEqual(body["kind"] as? String, "QUOTE")
+        XCTAssertEqual(body["regionId"] as? String, "city-1")
+        XCTAssertEqual(body["instanceId"] as? String, "44444444-4444-4444-8444-444444444444")
+    }
+
+    func testConfirmCommandCarriesQuoteIDHashAndConfirmedAndNeedsWriteApproval() async throws {
+        let wire = K60CityAcquireWire()
+        wire.answer = { _ in try self.reply(["contract": "CITY_ACQUISITION_V1", "quote": self.quoteRow()]) }
+        let quote = try await service(wire).quote(quoteID)
+        let command = CityAcquisitionCommand(quote: quote)
+        do { try await service(wire).submit(command); XCTFail("A read-only approval never sends the command") } catch {}
+        XCTAssertEqual(wire.requests.count, 1)
+        wire.answer = { _ in (Data(#"{"code":200,"data":null}"#.utf8), 200) }
+        try await service(wire, allowsWrite: true).submit(command)
+        XCTAssertEqual(wire.requests.count, 2)
+        let request = try XCTUnwrap(wire.requests.last)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertEqual(request.url?.path, "/native/api/city-game/acquisition/command")
+        let body = try XCTUnwrap(try JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        XCTAssertEqual(Set(body.keys), ["requestId", "kind", "regionId", "quoteId", "quoteHash", "confirmed"])
+        XCTAssertEqual(body["requestId"] as? String, confirmID)
+        XCTAssertEqual(body["kind"] as? String, "CONFIRM")
+        XCTAssertEqual(body["quoteId"] as? String, quoteID)
+        XCTAssertEqual(body["quoteHash"] as? String, String(repeating: "b", count: 64))
+        XCTAssertEqual(body["confirmed"] as? Bool, true)
     }
 }
