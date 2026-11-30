@@ -397,3 +397,26 @@ I read each test against the Core code it drives, without a compiler.
 
 No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 20 (11-30)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. No newer Mac failure list exists, and the brief's newest result is still 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`9c68ef743`) cleanly. It changes 4 Core production files, edits 3 Core test files to match, and adds 3 new Core test files from K60-B slice 25. No Mac run has covered any of this yet.
+
+Core changes, each checked against every Core test that touches it:
+- **Coupon-wallet card:** `IMSystemCardTarget.Open.blockedCouponWallet` is renamed `couponWallet`, and `IMCardDestination` gains `.couponWallet`. No reference to the old name is left in Core, App or Tests. Every exhaustive switch over `IMCardDestination` handles the new case (`MessagingHistoryView`). `CloudL5IMSquareTests` and `IMExpandedTests` are updated with the change. A non-system sender (7) still gets `.unsupported`, because `destination(system: false)` never reads `openURL`.
+- **Member-gap join:** `MemberRound2Service.joinClub` now sends JSON `{id, joinMessage}`, matching the MP `doJoin` body. `joinMessage` defaults to `""`, so existing callers still compile. `MPGapG1Round2Tests` pins only the path. No test pinned the old form `clubId` body.
+- **Draft names:** `OwnerDraftSummary.displayName` is set in the only init, from `payloadJson`. `name(in:)` is internal, so the test reaches it through `@testable`. The test uses `##"…"##` raw strings, which avoids the 03:10 UTC raw-string trap.
+
+New test files, read against the Core code they drive, without a compiler:
+- **ClubJoinCoop (11 tests):** `ClubActionService.perform` builds `.join` as `{"id"}` and `.apply` as `{"id","joinMessage"}`. It sends no admission headers when there is no `original`, and it throws before sending for club id 0. `CoopFlowRead.merchants` sends `{}` or `{"name"}` as a JSON POST and expects an array. `ClubGapSurface.merchantInvite` sends the six pinned keys and is `.withheld` without `allowsMerchantWrite`. `ClubCoopPoolApplyClient` trims the message, and a code 409 throws `MPGapServerRefusal(409, msg)`.
+- **ActivityEditPublish (5 tests):** this mirrors the `ActivityEditingTests` harness. All 12 `ActivityEditingField` keys are in the fixture, so the body is exactly those keys plus `id`, with no `scope` for role `club`. The info read is multipart. A code 409 is `.rejected(msg)`. Without grants, `load` throws `unavailable` before any send. `ActivityPublishDraft.wire()` normalises `HH:mm` to `HH:mm:00`. The ticket keys are exactly `name/price/totalStock/startTime/endTime`. With no template or no tickets, it throws.
+- **CreatorApplyReportAudit (9 tests):** the center reads go in order prepare, confirm, refresh, which matches the 3 queued replies. `data: 0` gives `.notSaved`. Code 400 gives `.rejected`. A dormant grant gives `.notSent` with nothing sent. `SquareReportService.receipt` is a bare GET with no body. Reads off gives `.disabled`, id 0 gives `.invalid`, and a missing `stage` gives `.malformed`. The audit and external-game path helpers match.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | No failures in the newest run (19297/0). 4 Core production changes and their 3 test edits checked for compile and runtime fallout. 3 new K60-B slice-25 test files reviewed, no problems found | — | — |
+
+No test or production edits. Money switches, merchant gating (the coop invite stays behind `allowsMerchantWrite`), virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.

@@ -130,6 +130,7 @@ import SwiftUI
                             } else {
                                 Text(verbatim: "—")
                                     .foregroundStyle(.tertiary)
+                                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
                             }
                             if group.isDefault == 0 {
                                 Menu {
