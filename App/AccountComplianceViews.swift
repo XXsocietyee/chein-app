@@ -46,6 +46,11 @@ import SwiftUI
     }
     private var contractApplyRequestID = UUID().uuidString.lowercased()
     private var contractSMSSentAt: Date?
+    /// MP wave2 3b68bd58 (deregister-flow.js): 重新发送 is disabled for 60 s after a send, on either lane.
+    func smsResendLocked(at now: Date) -> Bool {
+        if let sent = contractSMSSentAt, now.timeIntervalSince(sent) < 60 { return true }
+        return coordinator.smsResendLocked(at: now)
+    }
     private var contractSMSCode: String?
 
     func rememberContractCode(_ code: String) { contractSMSCode = code }
@@ -84,7 +89,7 @@ import SwiftUI
             await coordinator.sendBoundPhoneSMS(explicitlyRequested: true, intent: intent)
             return
         }
-        if state.smsSent, let sent = contractSMSSentAt, Date().timeIntervalSince(sent) < 60 { return }
+        if smsResendLocked(at: Date()) { return }
         guard coordinator.beginContractWrite(intent: intent) else { return }
         defer { coordinator.endContractWrite() }
         do {
@@ -584,11 +589,15 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             Section {
                 // B-DR-03 (MP deregister-flow sendSms): the code goes to the account's bound phone, read from
                 // `/api/user/info`; there is no number field. Core blocks a second send for 60 seconds.
-                Button(LocalizedStringKey(model.state.smsSent ? "fixr3.deregister.resendSMS" : "fixr3.deregister.sendSMS")) {
-                    guard let intent = model.cancellationIntent() else { return }
-                    Task { await model.sendBoundSMSOnContract(intent: intent) }
+                // MP wave2 3b68bd58: greyed out (no countdown text) until 60 s after the last send.
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Button(LocalizedStringKey(model.state.smsSent ? "fixr3.deregister.resendSMS" : "fixr3.deregister.sendSMS")) {
+                        guard let intent = model.cancellationIntent() else { return }
+                        Task { await model.sendBoundSMSOnContract(intent: intent) }
+                    }
+                    .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent || model.smsResendLocked(at: context.date))
+                    .accessibilityIdentifier("compliance.sendSMS")
                 }
-                    .disabled(model.state.busy || !model.state.localCancellationConsent.allowsNewConsent).accessibilityIdentifier("compliance.sendSMS")
                 if model.state.error == DeregistrationBoundPhone.missingMessage {
                     Text("deregister.sms.bindPhone").font(.subheadline).foregroundStyle(CYColor.dangerText)
                         .accessibilityIdentifier("compliance.boundPhoneMissing")

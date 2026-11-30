@@ -78,6 +78,12 @@ public struct AccountMarketingReadIntent {
     private var noticeAccepted = false
     private var requestID = UUID().uuidString.lowercased()
     private var boundSMSSentAt: Date?
+    /// MP wave2 3b68bd58: 60 s after a bound-phone code went out, 重新发送 stays disabled. The send time survives a
+    /// pause (going to background), so the lock does not depend on `state.smsSent`.
+    public func smsResendLocked(at now: Date = Date()) -> Bool {
+        guard let sent = boundSMSSentAt else { return false }
+        return now.timeIntervalSince(sent) < 60
+    }
     private var reviewCode: String? // In memory only; cleared on apply, invalidation and failed SMS.
     /// P0-6: fresh Sign in with Apple proof for an APPLE (no phone) account. In memory only, cleared like reviewCode.
     private var reviewAppleProof: DeregistrationAppleProof?
@@ -354,7 +360,7 @@ public struct AccountMarketingReadIntent {
     /// A successful send blocks another request for 60 seconds. An empty phone does not call SMS.
     public func sendBoundPhoneSMS(explicitlyRequested: Bool, now: Date = Date(), intent: AccountDeregistrationIntent? = nil) async {
         guard acceptsDeregistrationIntent(intent), explicitlyRequested, noticeAccepted, state.localCancellationConsent.allowsNewConsent, state.step == .verify else { return }
-        if state.smsSent, let sent = boundSMSSentAt, now.timeIntervalSince(sent) < 60 { return }
+        if smsResendLocked(at: now) { return }
         let issuance = service.deregistrationOriginalRevision
         await run(deregistration: true) { session, stamp in
             self.state.smsSent = false; self.state.smsNotice = nil; self.reviewCode = nil
@@ -518,7 +524,7 @@ public struct AccountMarketingReadIntent {
     }
     public func adoptContractBoundSMS(phone: String?, now: Date = Date(), intent: AccountDeregistrationIntent? = nil) {
         guard acceptsDeregistrationIntent(intent), noticeAccepted, state.localCancellationConsent.allowsNewConsent, state.step == .verify else { return }
-        if state.smsSent, let sent = boundSMSSentAt, now.timeIntervalSince(sent) < 60 { return }
+        if smsResendLocked(at: now) { return }
         guard let phone else {
             state.error = DeregistrationBoundPhone.missingMessage
             state.smsSent = false
