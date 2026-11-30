@@ -920,6 +920,7 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/activity/baoming` pay step (CN: WeChat app pay) and the free-registration 查看门票 link | `App/RegistrationAppPayRows.swift` (`RegistrationAppPayRows`, `RegistrationFreeTicketLink`), catalog `registration.appPay.*` (8 new keys, en + zh-Hans) | opening WeChat → paid moment + 查看门票 / cancelled + 重新支付 / checking + 刷新 / WeChat unavailable ✓ (unchanged) | Every inline `c.t(zh, en)` (9) moved to catalog keys through a `localized(_:)` helper like the Stripe rows; unused `CoreLoopCopy` dropped. Wording, ids, order, haptics and the server-confirmed paid read unchanged. Level A; unbuilt here |
+| `pages/activity/baoming` 支付方式 row (P32 "Pay with", in the checkout bar and the 订单支付 section) | `App/RegistrationPayMethodSection.swift`, catalog `registration.payWith.comingSoon` (new, en + zh-Hans) | Pay with picker → (DEBUG) Alipay 即将上线 ✓ (unchanged) | The three inline 支付方式 / "Pay with" labels now use the existing `registration.payWith.label` key (same one the Alipay rows use); 即将上线 moved to a key. Channel names stay on `RegistrationPayMethod.names`. Level A; unbuilt here |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -942,6 +943,7 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run, pay-with row copy: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_rm02_registration_pay` + `test_remaining_native_clients` OK
 - 11-30 run after 5da572e30 (WeChat pay rows copy): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_registration_app_pay_channel` + `test_k40_ada_behaviour` + `test_remaining_native_clients` OK
 - 11-29 run after 221dc8814 (coop invite stations): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0 · incomplete locales 0
 - 11-29 run after 37015b12a (#687): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `BundleStall.xcstrings` JSON ok
