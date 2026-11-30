@@ -45,7 +45,8 @@ import UIKit
                     NavigationLink {
                         SettingsLegalDocumentView(type: type, market: UserMarketMemory.legalDocumentMarket(deployment: market), reader: legalReader)
                     } label: {
-                        Label { Text(LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
+                        // MP about/index.wxml:19 names the second row 隐私保护指引; the pushed document keeps its own title.
+                        Label { Text(type == .privacyPolicy ? LocalizedStringKey("settingsNative.about.privacyGuide") : LocalizedStringKey(type.titleKey)) } icon: { AccountPublishMPGlyph(MPAsset.FeatureIcon.iconAgreement) } // MP about: icon_agreement on both
                             .environment(\.settingsTileTint, type == .privacyPolicy ? SettingsTint.blue : SettingsTint.gray)
                     }
                     .accessibilityIdentifier("settingsNative.about.openLegal.\(type.rawValue)")

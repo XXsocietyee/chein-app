@@ -674,7 +674,7 @@ struct ProfileEditView: View {
                         ContentUnavailableView {
                             Label("profile.edit.loadUnavailable", systemImage: "person.crop.circle.badge.exclamationmark")
                         } description: { Text("profile.edit.loadUnavailableHint") } actions: { CYStateActions {
-                            Button(action: reloadTapped) { Text("profile.edit.reload") }
+                            Button(action: reloadTapped) { Text("mp.common.reload") }
                                 .buttonStyle(.borderedProminent)
                                 .controlSize(.large)
                                 .accessibilityIdentifier("profile.edit.loadRetry")

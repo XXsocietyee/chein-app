@@ -94,6 +94,26 @@ class G2PagesPlayerParity(unittest.TestCase):
             'activityR3.official.organizer.resume.placeholder': '说明暂停原因已如何处理',
         })
 
+    # pages/shezhi/about, gerenziliao, address.
+    def test_settings_profile_participant_copy(self):
+        nick = json.loads(read('Resources/ProfileNicknameRead.xcstrings'))['strings']
+        expected = {'nickname.read.available': '这个昵称可以用',
+                    'nickname.read.unavailable': '暂时没查到昵称是否可用，可以重试或直接保存',
+                    'nickname.read.exhausted': '这个名字的候选都被占用了，换个写法试试',
+                    'nickname.read.suggestionInvalid': '先把昵称改成符合规则的写法，再换一个',
+                    'nickname.read.retry': '重新检查', 'nickname.read.more': '换一批',
+                    'nickname.read.suggesting': '正在找可用的昵称…'}
+        for key, value in expected.items():
+            self.assertEqual(nick[key]['localizations']['zh-Hans']['stringUnit']['value'], value)
+        self.assertIn('Text("mpr3.baoming.addParticipant")', read('App/ProfileParticipantsView.swift'))
+        self.assertIn('LocalizedStringKey("settingsNative.about.privacyGuide")', read('App/SettingsAboutView.swift'))
+        self.assertIn('Button(action: reloadTapped) { Text("mp.common.reload") }', read('App/ProfileEditView.swift'))
+        self.assertIn('.init(id: "lucide", title: "Lucide 图标 · ISC License"', read('Core/SettingsAboutContracts.swift'))
+        self.assertCopy({'participant.list.deleteTitle': '删除这条参与人信息？',
+                         'mpr3.baoming.addParticipant': '新增参与人信息',
+                         'settingsNative.about.privacyGuide': '隐私保护指引',
+                         'mp.common.reload': '重新加载'})
+
 
 if __name__ == '__main__':
     unittest.main()

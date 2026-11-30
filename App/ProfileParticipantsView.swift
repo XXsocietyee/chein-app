@@ -144,7 +144,7 @@ struct ProfileParticipantsView: View {
         // Mini-program pages/address pins 新增参与人信息 as the page's primary action.
         .questifyBottomAction {
             if let coordinator, coordinator.canPrepare, reader.identity != nil {
-                Button { showsCreate = true } label: { Text("participant.form.add").frame(maxWidth: .infinity) }
+                Button { showsCreate = true } label: { Text("mpr3.baoming.addParticipant").frame(maxWidth: .infinity) } // MP address.wxml:44 新增参与人信息
                     .disabled(snapshotIdentity == nil || snapshotIdentity != reader.identity)
                     .accessibilityIdentifier("participant.list.add")
             }

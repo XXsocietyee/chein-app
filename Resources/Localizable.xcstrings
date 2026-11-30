@@ -168197,7 +168197,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除这条参与人信息?"
+            "value": "删除这条参与人信息？"
           }
         }
       }
@@ -383811,6 +383811,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "退款进度见订单"
+          }
+        }
+      }
+    },
+    "settingsNative.about.privacyGuide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy Policy"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私保护指引"
+          }
+        }
+      }
+    },
+    "settingsNative.attribution.copy.lucide": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy lucide.dev link"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 lucide.dev 来源地址"
           }
         }
       }

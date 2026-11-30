@@ -43,6 +43,7 @@ class SettingsNativeSourceChecks(unittest.TestCase):
         expected = {
             'game-icons': ('Copy game-icons.net link', '复制 game-icons.net 来源地址'),
             'ansimuz': ('Copy ansimuz link', '复制 ansimuz 来源地址'),
+            'lucide': ('Copy lucide.dev link', '复制 lucide.dev 来源地址'),
         }
         for identifier, values in expected.items():
             entry = catalog['settingsNative.attribution.copy.' + identifier]['localizations']
