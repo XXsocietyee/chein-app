@@ -122,9 +122,9 @@ import SwiftUI
                 }
                 ForEach(Array(model.leaderboard.enumerated()), id: \.offset) { _, row in
                     let rankText = row["rank"].integer.map(String.init) ?? "—"
-                    let rawValue = metric == .elapsed
-                        ? row["elapsedSeconds"].integer.map { "\($0) s" }
-                        : row[metric == .units ? "completedUnits" : "score"].integer.map(String.init)
+                    // mp-journey r3 (MP advanced-game index.js:542-543 `|| 0`): a row without the metric reads 0 / 0 s, not "—".
+                    let metricNumber = row[metric == .elapsed ? "elapsedSeconds" : (metric == .units ? "completedUnits" : "score")].integer ?? 0
+                    let rawValue: String = metric == .elapsed ? "\(metricNumber) s" : String(metricNumber)
                     HStack {
                         Group {
                             if row["rank"].integer == nil {
@@ -144,14 +144,8 @@ import SwiftUI
                         }
                         .fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        Group {
-                            if let rawValue {
-                                Text(verbatim: rawValue)
-                            } else {
-                                Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue"))
-                            }
-                        }
-                        .monospacedDigit()
+                        Text(verbatim: rawValue)
+                            .monospacedDigit()
                     }
                 }
                 if LeaderboardFetchPresentation.resolve(phase: model.leaderboardPhase, rowCount: model.leaderboard.count) != .error {
