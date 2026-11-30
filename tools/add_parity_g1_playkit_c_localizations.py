@@ -16,6 +16,8 @@ S = {
     'playkit.scratch.revealDirectLabel %@': ('Reveal directly: %@', '直接揭示：%@'),
     # playkit-slowtask/body.wxml:25 cy-scratch label
     'playkit.slow.scratchLabel': ("Today's progress", '今日进度'),
+    # playkit-timewindow/index.js:27 default title
+    'playkit.window.title': ('Not open yet', '还没到开播时间'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

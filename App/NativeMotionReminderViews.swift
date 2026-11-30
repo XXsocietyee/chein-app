@@ -270,6 +270,10 @@ extension NativeStepsHostView {
     @State private var stage: NativeLocalReminderCoordinator?
     @State private var reviewed: NativeTimeWindow?
     @State private var readIssue: NativePlatformIssue?
+    /// When the current server window arrived (device uptime): the clock ticks down from the server gap like the MP
+    /// `_deadline`, and never opens the window on its own.
+    @State private var windowReceivedAt: TimeInterval?
+    @State private var openRequested = false
     @Environment(\.locale) private var locale
     private var active: Bool { runtime?.isCurrent == true }
     var body: some View {
@@ -278,8 +282,9 @@ extension NativeStepsHostView {
             // + 开放时段 from – to → clock + 后开播 · 到点提醒我 → footer CTA 订阅开播提醒 / 已订阅 · 到点会提醒你.
             Text(verbatim: serverText("eyebrow") ?? appLocalized("playkit.window.eyebrow", locale: locale))
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-            Label { Text(verbatim: serverText("title") ?? appLocalized("playkit.window.title", locale: locale)) } icon: { Image(systemName: "clock") }
-                .font(.headline)
+            // MP `tw__badge`: the server glyph, default 🌙.
+            Label { Text(verbatim: serverText("title") ?? appLocalized("playkit.window.title", locale: locale)) } icon: { Text(verbatim: serverText("glyph") ?? "🌙").accessibilityHidden(true) }
+                .font(.title2.bold())
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("nativePlatform.reminder.host")
@@ -291,14 +296,23 @@ extension NativeStepsHostView {
                     .accessibilityIdentifier("nativePlatform.reminder.range")
             }
             if let window = stage?.window, !window.openNow {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(window.countdownSeconds); afterLabel }
-                    VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(window.countdownSeconds); afterLabel }
+                // MP: ticks every second; at 0 it asks the server again (`open` → refreshState) instead of opening locally.
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let left = ticking(window.countdownSeconds)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(left); afterLabel }
+                        VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(left); afterLabel }
+                    }
+                    .onChange(of: left == 0) { _, reached in if reached { reachedOpening() } }
                 }
                 .accessibilityIdentifier("nativePlatform.reminder.countdown")
-            } else if stage?.window == nil, readIssue != nil {
-                countdown(nil)
-                    .accessibilityIdentifier("nativePlatform.reminder.countdown")
+            } else if stage?.window == nil {
+                // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(nil); afterLabel }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(nil); afterLabel }
+                }
+                .accessibilityIdentifier("nativePlatform.reminder.countdown")
             }
             // Legacy subscribed is deliberately neither read nor written here.
             if let stage {
@@ -418,6 +432,18 @@ extension NativeStepsHostView {
         return Text(verbatim: text)
             .cyText(.dataXL)
     }
+    /// Server gap minus the time since that window arrived (MP `_deadline - Date.now()`), floored at 0.
+    private func ticking(_ seconds: Int?) -> Int? {
+        guard let seconds else { return nil }
+        guard let windowReceivedAt else { return seconds }
+        return max(0, seconds - Int(max(0, ProcessInfo.processInfo.systemUptime - windowReceivedAt)))
+    }
+    /// MP `open`: the page refreshes the play state so the node's real game appears; the phone clock never opens it.
+    private func reachedOpening() {
+        guard !openRequested, active, advanced.pending == nil, advanced.phase != "submitting" else { return }
+        openRequested = true
+        Task { await advanced.refreshAuthoritative(); await refresh() }
+    }
     private var afterLabel: some View {
         Text("playkit.window.afterRemind").font(.footnote).foregroundStyle(.secondary)
     }
@@ -426,7 +452,8 @@ extension NativeStepsHostView {
         do {
             let window = try await runtime.service.timeWindow(activityID: advanced.activityID, topicID: advanced.topicID, nodeID: advanced.nodeID)
             guard active else { stage.invalidate(); return }
-            readIssue = nil; await stage.refresh(window)
+            readIssue = nil; windowReceivedAt = ProcessInfo.processInfo.systemUptime; openRequested = false
+            await stage.refresh(window)
         } catch { readIssue = error as? NativePlatformIssue ?? .network; await stage.refresh(nil) }
     }
     private func formatted(_ date: Date, zone: String) -> String {
