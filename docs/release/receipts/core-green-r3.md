@@ -350,3 +350,4 @@ I read each test against the Core code it drives, without a compiler.
 | — | No failures in the newest run (19297/0). No Core production change. 4 new and 2 extended K60 test files reviewed, no problems found | — | — |
 
 No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
