@@ -21,7 +21,6 @@ import SwiftUI
     @ScaledMetric(relativeTo: .body) private var summaryHeight: CGFloat = 430
     private let table = "BundleCommerce"
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: table) }
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private var name: String {
         let n = (content.catalog.topicName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return n.isEmpty ? "—" : n
@@ -58,12 +57,12 @@ import SwiftUI
                             .cyText(.numericTitle)
                             .foregroundStyle(.primary)
                     } label: {
-                        Text(verbatim: copy.t("套餐价", "Bundle price"))
+                        text("detail.bundlePrice")
                     }
                 }
                 if let days = content.extras?.validityDays {
                     Label {
-                        Text(verbatim: copy.t("购买后 \(days) 天内有效", "Valid for \(days) days after purchase"))
+                        Text("detail.validFor \(days)", tableName: table)
                     } icon: {
                         Image(systemName: "calendar.badge.clock").foregroundStyle(.tint)
                     }
@@ -79,7 +78,7 @@ import SwiftUI
                     BundleIncludedRow(item: item)
                 }
             } header: {
-                Text(verbatim: copy.t("包含内容", "What is included"))
+                text("detail.included")
             }
         }
     }
@@ -101,7 +100,7 @@ import SwiftUI
                     .accessibilityElement(children: .combine)
                 }
             } header: {
-                Text(verbatim: copy.t("参与商家", "Participating merchants"))
+                text("detail.merchantsHeader")
             }
         }
     }
@@ -138,7 +137,7 @@ import SwiftUI
                     summaryOpen.toggle()
                 } label: {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(verbatim: copy.t("合计", "Total")).font(.caption).foregroundStyle(.secondary)
+                        text("detail.total").font(.caption).foregroundStyle(.secondary)
                         HStack(spacing: CYSpacing.xs) {
                             Text(verbatim: priceText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: priceText)).font(.headline.monospacedDigit()).foregroundStyle(.primary)
                             Image(systemName: "chevron.up").font(.caption.weight(.semibold))
@@ -146,7 +145,7 @@ import SwiftUI
                     }
                 }
                 .buttonStyle(.borderless)
-                .accessibilityLabel(Text(verbatim: copy.t("合计", "Total") + " " + (priceText ?? "—") + ", " + copy.t("订单摘要", "order summary")))
+                .accessibilityLabel(Text("detail.totalSpoken \(priceText ?? "—")", tableName: table))
                 Spacer(minLength: 0)
                 Button {
                     summaryOpen = true
@@ -154,10 +153,10 @@ import SwiftUI
                     if paying {
                         HStack(spacing: CYSpacing.sm) {
                             ProgressView()
-                            Text(verbatim: copy.t("处理中…", "Processing…"))
+                            text("detail.processing")
                         }
                     } else {
-                        Text(verbatim: copy.t("立即购买", "Buy now"))
+                        text("detail.buyNow")
                     }
                 }
                 .buttonStyle(.borderedProminent)
