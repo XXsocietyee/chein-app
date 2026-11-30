@@ -45,6 +45,9 @@ public struct MerchantRedemptionContext: Equatable {
             }
         }
         var fields = ["code": code]; if let legacyType { fields["type"] = legacyType }
+        // MP merchant/index `_submitScanRoute`: coupon redemption acts for the merchant (`scope: 'MERCHANT'`),
+        // otherwise the backend resolves a club-owner identity first.
+        if kind == .coupon { fields["scope"] = "MERCHANT" }
         return .form(endpoint, fields)
     }
 }
@@ -82,8 +85,9 @@ public struct MerchantRedemptionResult: Equatable {
         if code == 403 { throw MerchantBusinessFailure.denied }
         message = body.mbText("msg")
         var choices: [MerchantRedemptionChoice] = []
-        // Source choice flags only apply to the legacy scan flow, before interpreting code.
-        if kind == .legacyTicket, data["needChapterChoice"]?.bool == true || data["needStationChoice"]?.bool == true {
+        // Choice flags apply to both ticket scan flows: `scan_dynamic_code` hands a verified `v1.` code to the same
+        // `scanQrCode`, which returns needChapterChoice/needStationChoice (MP merchant/index opens the picker for any scan).
+        if kind == .legacyTicket || kind == .dynamicTicket, data["needChapterChoice"]?.bool == true || data["needStationChoice"]?.bool == true {
             guard !(data["needChapterChoice"]?.bool == true && data["needStationChoice"]?.bool == true) else { throw MerchantBusinessFailure.malformed }
             if data["needChapterChoice"]?.bool == true {
                 if let described = data["chapters"]?.array, !described.isEmpty {
@@ -105,7 +109,17 @@ public struct MerchantRedemptionResult: Equatable {
             }
             guard !choices.isEmpty, Set(choices.map(\.id)).count == choices.count else { throw MerchantRedemptionFailure.noChoices }
             outcome = .needsChoice
-        } else { outcome = code == 200 ? .redeemed : .failed }
+        } else {
+            // MP utils/merchant-verification.js (M-02): a ticket/group 500 is "not redeemed" only with
+            // data.notRedeemed=true, or the idempotent 该订单已核销 fact; any other 500 may follow a committed
+            // redemption (post-commit award failure), so it stays unknown and the redemption lock is kept.
+            if code == 500, kind != .coupon,
+               !(data["notRedeemed"]?.bool == true && !(message ?? "").isEmpty),
+               !(kind != .group && data["alreadyVerified"]?.bool == true && message == "该订单已核销") {
+                throw MerchantBusinessFailure.unknown
+            }
+            outcome = code == 200 ? .redeemed : .failed
+        }
         self.choices = choices
         if let id = data["chapterId"]?.integer { chapterID = try .init(id) } else { chapterID = nil }
     }

@@ -50,4 +50,25 @@ final class MerchantRedemptionContextTests: XCTestCase {
         let result = try MerchantRedemptionResult(body: body(#"{"code":200,"data":{"chapterId":71}}"#), kind: .dynamicTicket)
         XCTAssertEqual(result.outcome, .redeemed); XCTAssertEqual(result.chapterID, try MerchantChapterID(71))
     }
+    func testDynamicCodeChapterChoiceOpensPickerAndFollowUpSendsSameCode() throws {
+        let result = try MerchantRedemptionResult(body: body(#"{"code":500,"msg":"请选择要核销的章节","data":{"needChapterChoice":true,"chapterIds":[71,72]}}"#), kind: .dynamicTicket)
+        XCTAssertEqual(result.outcome, .needsChoice); XCTAssertEqual(result.choices.count, 2)
+        let context = try MerchantRedemptionContext.parse("v1.synthetic.activity.untrusted")
+        XCTAssertEqual(context.request(choice: result.choices[0].target).body, .form(["code":"v1.synthetic.activity.untrusted","chapterId":"71"]))
+    }
+    func testAmbiguousTicket500IsUnknownButMarkedRefusalIsFailed() throws {
+        for kind in [MerchantRedemptionContext.Kind.dynamicTicket, .legacyTicket, .group] {
+            XCTAssertThrowsError(try MerchantRedemptionResult(body: body(#"{"code":500,"msg":"系统繁忙"}"#), kind: kind)) {
+                XCTAssertEqual($0 as? MerchantBusinessFailure, .unknown)
+            }
+            let refused = try MerchantRedemptionResult(body: body(#"{"code":500,"msg":"核销码无效","data":{"notRedeemed":true}}"#), kind: kind)
+            XCTAssertEqual(refused.outcome, .failed)
+        }
+        let repeated = try MerchantRedemptionResult(body: body(#"{"code":500,"msg":"该订单已核销","data":{"alreadyVerified":true}}"#), kind: .legacyTicket)
+        XCTAssertEqual(repeated.outcome, .failed)
+    }
+    func testCouponRedemptionActsForMerchant() throws {
+        let context = try MerchantRedemptionContext.parse(#"{"type":"coupon","code":"synthetic"}"#)
+        XCTAssertEqual(context.request().body, .form(["code":"synthetic","scope":"MERCHANT"]))
+    }
 }

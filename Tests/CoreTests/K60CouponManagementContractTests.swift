@@ -248,7 +248,7 @@ import FoundationNetworking
         XCTAssertEqual(scanned.kind, .coupon)
         XCTAssertEqual(scanned.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "C-7731"]))
         let signed = try MerchantRedemptionContext.parse("cq1.a.b.c")
-        XCTAssertEqual(signed.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "cq1.a.b.c"]))
+        XCTAssertEqual(signed.request(), MerchantBusinessRequest.form("api/coupon/verification", ["code": "cq1.a.b.c", "scope": "MERCHANT"]))
         XCTAssertTrue(MerchantVerificationHTTPTransport.paths.contains("api/coupon/verification"))
     }
 
