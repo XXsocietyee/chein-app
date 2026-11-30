@@ -53,6 +53,30 @@ wire contract were changed to the backend contract; no test was deleted.
 | payout-receiver bind needs a WeChat `jsCode` | GATED-owner | A native app can't get one without the WeChat SDK. |
 | MPGap clients with wrong shapes (deposit status/create/refund-retry, invite accept `inviteToken`, club search `keyword`, claims submit, aftercare manual-case GET) | PARTIAL (dead code) | Only tests reference them; the live callers are correct. Money paths stay owner-gated. |
 
+## Counts per verdict (whole scope, 287 endpoints, grouped rows)
+
+| verdict | club | merchant + pricing | coop / publish / assets | total |
+|---|---|---|---|---|
+| OK | 28 | 52 | ~52 | ~132 |
+| BUG → FIXED in this lane | 4 | 2 | 1 | 7 |
+| BUG still open (dead code, MPGap clients nobody calls) | 0 | 0 | 5 | 5 |
+| GATED-owner | 2 (check-in staff) + 1 (payout jsCode) | 0 | 0 | 3 |
+| BLOCKED-backend | 0 | 0 | 1 (template author-requests) | 1 |
+| MISSING | 0 | 1 (desk arrivals today) | 0 | 1 |
+| PARTIAL | 4 | 7 | 7 | 18 |
+
+## Owner decisions needed
+
+1. Allow `club:event:checkin` (核销员 / event lead) to open check-in detail and topic customers in the app, as the backend
+   and the MP already do (`Core/ClubGovernanceContracts.swift`, `.checkin`/`.topicCustomers`, plus the pinned test).
+2. Template save/publish: ship `api/template/author-requests/submit|read` on the backend, or approve a direct
+   `/api/template/draft|publish` path in the app.
+3. Admit `/api/merchant/desk/arrivals/today` to the China reviewed-route registry (`ChinaReviewedRouteCapability`) so
+   the verify-records "今天" block can be built.
+4. Payout receiver binding on iOS needs a non-WeChat binding route (the backend only accepts a `wx.login` `jsCode`).
+5. Badge / role "original-receipt" recovery endpoints don't exist on the backend. Either add them, or accept
+   list-based reconciliation like the MP.
+
 ## For G1
 
 - Template save/publish (above) lives in G1-owned `App/Template*` flows.
@@ -295,3 +319,5 @@ Transports checked:
 | POST /api/wallet/stages | earnings-overview:92 JSON `{}` | Core/WalletCommerceService.swift:27-29 (json:true); App/WalletCommerceViews.swift:412 | ApiWalletController.java:60 `@RequestBody(required=false)` | OK | |
 | GET /api/club-direct-merchant/merchant | earnings-overview:59 GET | Core/PayoutReceiverClient.swift:21,25,38,499; App/ClubPayoutReceiverView.swift:553 | ApiClubDirectMerchantReceivableController.java:21 GET `@RequestParam topicId?` | OK | Shown in the payout-receiver view, not merged into the earnings-month card. |
 | GET submission/mine, accrual/mine; POST submission, submission/{id}/appeal, /cancel | subpackageA/pages/video-bounty/index.js:55,70,97,113 | Core/VideoBountySource.swift:145-214,339-358 (GET / JSON POST, adds `requestId`); App/MPParityKit.swift:283; App/VideoBountySession.swift:10 | ApiVideoBountyController.java:66,90,60,72,80 | OK | The extra `requestId` is ignored (unknown properties are not a failure). |
+
+STATUS: PARTIAL - 7 operator-side contract bugs fixed (pricing scope, group-code form, club address, badge receipts, topic-setting permissions, coop scope); 5 owner decisions and 1 backend block remain
