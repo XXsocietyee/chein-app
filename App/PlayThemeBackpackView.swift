@@ -47,10 +47,7 @@ import SwiftUI
                     .listRowBackground(Color.clear)
                     .accessibilityIdentifier("playx.backpack.unavailable")
             case .failed(let message):
-                Group { if let message { Text(verbatim: message) } else { Text("playx.backpack.failed") } }
-                    .foregroundStyle(CYColor.dangerText)
-                    .accessibilityIdentifier("playx.backpack.failed")
-                Button("playx.backpack.retry") { Task { await model.refresh() } }.accessibilityIdentifier("playx.backpack.retry")
+                failureState(message)
             case .loading where model.backpack == nil:
                 CYSkeleton(variant: .row, label: "playx.loading")
                     .listRowBackground(Color.clear)
@@ -345,6 +342,20 @@ import SwiftUI
     private func reviewIsCurrent(_ choice: ActionSelection, actions: PlayThemeBackpackActions) -> Bool {
         canSelect(choice.operation, id: choice.contentID, actions: actions) &&
             actions.facts?.sessionID == choice.sessionID && actions.facts?.version == choice.version
+    }
+    /// MP cy-inline-error + 确认重试: one system state with its own retry, the reason as the description.
+    @ViewBuilder private func failureState(_ message: String?) -> some View {
+        ContentUnavailableView {
+            Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
+                .accessibilityIdentifier("playx.backpack.failed")
+        } description: {
+            if let message { Text(verbatim: message) }
+        } actions: { CYStateActions {
+            Button("playx.backpack.retry") { Task { await model.refresh() } }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("playx.backpack.retry")
+        } }
+        .listRowBackground(Color.clear)
     }
     @ViewBuilder private func actionStatus(_ actions: PlayThemeBackpackActions) -> some View {
         Section {

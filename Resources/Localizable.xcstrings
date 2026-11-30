@@ -261494,6 +261494,57 @@
         }
       }
     },
+    "templateAuthor.advancedGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高级设置"
+          }
+        }
+      }
+    },
+    "templateAuthor.advancedGroup.collapsed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Collapsed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已收起"
+          }
+        }
+      }
+    },
+    "templateAuthor.advancedGroup.expanded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expanded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已展开"
+          }
+        }
+      }
+    },
     "templateAuthor.advancedScope": {
       "extractionState": "manual",
       "localizations": {
@@ -347652,6 +347703,40 @@
         }
       }
     },
+    "activityR3.official.detail.collective.goal %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %lld"
+          }
+        }
+      }
+    },
+    "activityR3.official.detail.collective.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City progress not reported yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全城点亮进度待更新"
+          }
+        }
+      }
+    },
     "activityR3.official.detail.collective.tipAbsent": {
       "extractionState": "manual",
       "localizations": {
@@ -381883,7 +381968,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery"
+            "value": "What you get"
           }
         },
         "zh-Hans": {
@@ -381900,7 +381985,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who benefits"
+            "value": "For"
           }
         },
         "zh-Hans": {
@@ -381985,7 +382070,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the order after payment"
+            "value": "Payment status"
           }
         },
         "zh-Hans": {
@@ -382002,7 +382087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The order has been received."
+            "value": "Your payment went through."
           }
         },
         "zh-Hans": {
@@ -382019,7 +382104,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A payment return that succeeds while the order is still pending does not unlock the purchase."
+            "value": "Your purchase unlocks once the payment is confirmed."
           }
         },
         "zh-Hans": {
@@ -382036,7 +382121,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partial refund"
+            "value": "Refund"
           }
         },
         "zh-Hans": {
@@ -382053,7 +382138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stage"
+            "value": "Status"
           }
         },
         "zh-Hans": {
@@ -382138,7 +382223,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The total is not complete"
+            "value": "Not available yet"
           }
         },
         "zh-Hans": {
@@ -383318,6 +383403,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "不选"
+          }
+        }
+      }
+    },
+    "roam.receivedStamp.total %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 共 %2$lld 枚"
           }
         }
       }

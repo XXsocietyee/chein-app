@@ -190,7 +190,14 @@ import SwiftUI
             }
             if detail.teamOpen, let ownerID = detail.ownerID, let makeTeam = orderTeamCreate {
                 Section {
-                    NavigationLink { makeTeam(ownerID, detail.id) } label: {
+                    if detail.teamStartedNow {
+                        Text("orderDetail.team.started")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("orderLifecycle.teamStarted")
+                    }
+                    NavigationLink { makeTeam(ownerID, detail.id, detail.teamStartedNow) } label: {
                         Label("orderLifecycle.teamOpen", systemImage: "person.3")
                     }
                     .accessibilityIdentifier("orderLifecycle.teamOpen")

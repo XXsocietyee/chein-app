@@ -3394,6 +3394,35 @@
         }
       }
     },
+    "shelf.card.validDays %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Valid %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Valid %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天有效"
+          }
+        }
+      }
+    },
     "shelf.validDays %lld": {
       "extractionState": "manual",
       "localizations": {

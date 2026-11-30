@@ -110,7 +110,7 @@ private struct BundleShelfRow: View {
                 }
             }
             if let days = item.validityDays {
-                Label { Text("shelf.validDays \(days)", tableName: "BundleCommerce") } icon: { Image(systemName: "calendar.badge.clock") }
+                Label { Text("shelf.card.validDays \(days)", tableName: "BundleCommerce") } icon: { Image(systemName: "calendar.badge.clock") }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }

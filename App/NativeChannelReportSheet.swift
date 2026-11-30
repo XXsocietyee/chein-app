@@ -86,7 +86,7 @@ import SwiftUI
         if ["ACCEPTED", "DUPLICATE", "PENDING", "REJECTED"].contains(status) {
             Text(LocalizedStringKey("status." + status), tableName: "NativeChannelReport")
         } else {
-            Text(verbatim: "—")
+            Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }
