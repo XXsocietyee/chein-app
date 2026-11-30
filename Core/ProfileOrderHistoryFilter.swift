@@ -180,6 +180,11 @@ public extension ProfileOrder {
         if state == .cancelled, let cancel = OrderLifecycleTime.date(historyFacts.activityCancelTime), cancel.timeIntervalSince1970 > 0 {
             return "playerJourney.parity.state.activityCancelled"
         }
+        // order-status.js:137-140: a self-play pass past its expiresAt reads 已结束 (通行证已到期), not 已完成.
+        if state == .completed, isSelfPlayPass, !historyFacts.topicCompleted, verificationStatus != 1,
+           let end = OrderLifecycleTime.date(expiresAt), (historyFacts.serverNow ?? now) > end {
+            return "orderLifecycle.state.passEnded"
+        }
         return "orderLifecycle.state." + state.rawValue
     }
 }

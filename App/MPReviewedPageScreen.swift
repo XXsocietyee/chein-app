@@ -900,12 +900,12 @@ import SwiftUI
         case "pages/gerenziliao/gerenziliao":
             // JSEAT-3: the lobby's 编辑 opens the same own-profile editor as 我的 → 编辑资料.
             // A3-08: `?field=introduction|category` opens that editor after the first load.
-            if session.account != nil {
-                ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
-                                avatarDependencies: session.profileAvatarDependencies,
-                                currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
-                                savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
-            } else { unavailable }
+            // MP gerenziliao.wxml:3 cy-access-gate kind="login": signed out, the editor's own sign-in state shows
+            // (its coordinator identity is nil without an account), not 该页面暂未开放.
+            ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
+                            avatarDependencies: session.profileAvatarDependencies,
+                            currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
+                            savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
         case "pages/mylike/mylike":
             // A6 / X1: 我的收藏 from a link, with the same readers the 我的 page passes.
             // A4-09-r7: topic and post taps use the same favourite navigation owners as 我的 (AccountView).

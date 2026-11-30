@@ -99,6 +99,11 @@ final class ProfileOrderHistoryFilterTests: XCTestCase {
         // order-status.js:82-85: host cancel reads 活动已取消; a cancelled registration keeps 已取消.
         XCTAssertEqual(try order(paid + #","cmsActivity":{"cancelTime":"2026-10-09 10:00:00","startDate":"2026-10-20"}"#).historyTagKey(now: now), "playerJourney.parity.state.activityCancelled")
         XCTAssertEqual(try order(#""registrationStatus":3"#).historyTagKey(now: now), "orderLifecycle.state.cancelled")
+        // order-status.js:137-140: an expired self-play pass reads 已结束; an ended activity keeps 已完成.
+        let expired = try order(paid + #","purchaseKind":2,"expiresAt":"2026-10-01 00:00:00""#)
+        XCTAssertEqual(expired.historyState(now: now), .completed)
+        XCTAssertEqual(expired.historyTagKey(now: now), "orderLifecycle.state.passEnded")
+        XCTAssertEqual(try order(paid + #","cmsActivity":{"startDate":"2026-10-01","endDate":"2026-10-02"}"#).historyTagKey(now: now), "orderLifecycle.state.completed")
     }
     func testUnusedSelfPlayPassReadsReadyInsteadOfInProgress() throws {
         let window = #""registrationStatus":2,"paymentStatus":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-12-01"}"#

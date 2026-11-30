@@ -155,6 +155,14 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertCopy({'message.send.placeholder.noReply': '不可回复',
                          'message.send.placeholder.unavailable': '会话不可用'})
 
+    # gerenziliao signed-out deep link and order-status.js 已结束 for an expired pass.
+    def test_profile_link_and_pass_ended(self):
+        screen = read('App/MPReviewedPageScreen.swift')
+        block = screen.split('case "pages/gerenziliao/gerenziliao":', 1)[1].split('case "', 1)[0]
+        self.assertNotIn('unavailable', block)
+        self.assertIn('return "orderLifecycle.state.passEnded"', read('Core/ProfileOrderHistoryFilter.swift'))
+        self.assertCopy({'orderLifecycle.state.passEnded': '已结束'})
+
 
 if __name__ == '__main__':
     unittest.main()
