@@ -408,3 +408,7 @@ Merged `origin/mp/r3-mine` (A continue 116, `afb2c712c`; clean). Brief tip still
 
 Compile check: `labeled` helpers now take `LocalizedStringKey`, all call sites pass string literals; `appLocalized(_ key: String.LocalizationValue, locale:)` (`App/AppLocalizedString.swift:5`) is called with literals in an if/else, no ternary; `Text(cond ? LocalizedStringKey(..) : LocalizedStringKey(..))`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS, missing string keys 0, en strings blocking 0 (`check_l10n` 15 problems before and after, none in this file). Open A rows bottom up stay blocked: P2-5c (backend + legal), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`), `CharacterCardReadbackView` byte pin (A). **Half done.**
+
+## Run 39 (11-30, hourly): no new input, half done
+
+Merged `origin/mp/r3-mine` (A continue 118, `f939a8e78`; fast-forward, includes A's merge of B run 38 marked **done (B lane)**). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `origin/mp/r3-k60-states` tip still `88fd3fa5f` (batch 25, no `→ mine` row). Continue 117 / 118 rows are A's and done. Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**
