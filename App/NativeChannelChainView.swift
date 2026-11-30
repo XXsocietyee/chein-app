@@ -91,7 +91,7 @@ import SwiftUI
             LabeledContent("d7.chain.status") { chainStatusChip(page) }
             LabeledContent("d7.chain.joined") {
                 if page.chain.maxSlots == 0 { Text("d7.chain.joined.unlimited \(page.chain.activeCount)").monospacedDigit() }
-                else { Text("d7.chain.joined.limited \(page.chain.activeCount) \(page.chain.maxSlots)").monospacedDigit() }
+                else { Text("d7.chain.joined.limited \(page.chain.activeCount) \(page.chain.maxSlots)").monospacedDigit().accessibilityLabel(Text("a11y.value.ofTotal \(page.chain.activeCount) \(page.chain.maxSlots)")) }
             }
             if let end = page.chain.deadlineAt {
                 LabeledContent("d7.chain.deadline") { Text(Date(timeIntervalSince1970: Double(end) / 1000), format: .dateTime.month().day().hour().minute()) }
