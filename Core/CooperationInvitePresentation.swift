@@ -68,7 +68,8 @@ public struct CooperationInvitePresentation: Equatable {
         return (type == 0 && direction == .received) || (type == 1 && direction == .sent) ? .merchant : nil
     }
     public var showsContactPartner: Bool { acceptedActionsVisible }
-    public var showsPerkDeclaration: Bool { acceptedActionsVisible && direction == .received && invite.toType == "merchant" }
+    /// MP wave2 coop/invite-detail wxml:136: hidden once terms are frozen (条款已锁定，不能再申报供给).
+    public var showsPerkDeclaration: Bool { acceptedActionsVisible && direction == .received && invite.toType == "merchant" && !invite.termsFrozen }
     public var showsReview: Bool { acceptedActionsVisible && (direction == .received || invite.toType == "merchant") }
     /// The reviewed party: the inviter for a received invite, the invitee for a sent one.
     public var revieweeID: Int? {
