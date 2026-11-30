@@ -143,7 +143,7 @@ extension PlayKitScreen {
                 .contentShape(Rectangle())
                 .onTapGesture { nativeSortTap(index) }
                 .listRowBackground(nativeIndex == index && !passed
-                    ? RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                    ? RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(CYColor.gameAccent, lineWidth: 2)
                     : nil)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
