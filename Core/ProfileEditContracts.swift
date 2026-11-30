@@ -181,9 +181,23 @@ public struct ProfileEditPayload: Encodable, Equatable {
     public let avatarReplacement: ProfileAvatarReplacement?
     /// Review metadata only. The existing tagIds key is the sole wire representation.
     public let preferenceIDs: [Int]?
+    /// MP gerenziliao.js:701 sends `name` only when it differs from the loaded nickname; the backend
+    /// (`/api/user/update`) re-checks nickname uniqueness whenever `name` is present, so an unchanged
+    /// default nickname (城瘾用户) would otherwise fail an avatar or bio save with NICKNAME_TAKEN.
+    public let sendsName: Bool
     enum CodingKeys: String, CodingKey {
         case name, introduction, avatar, wechat, casePics, tagIds
         case caseIntroduction = "caseIntroducton"
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        if sendsName { try c.encode(name, forKey: .name) }
+        try c.encode(introduction, forKey: .introduction)
+        try c.encode(avatar, forKey: .avatar)
+        try c.encode(wechat, forKey: .wechat)
+        try c.encode(casePics, forKey: .casePics)
+        try c.encode(tagIds, forKey: .tagIds)
+        try c.encodeIfPresent(caseIntroduction, forKey: .caseIntroduction)
     }
     public init(draft: ProfileEditDraft, preserving snapshot: ProfileEditSnapshot) throws {
         guard draft.isValid, draft.caseIntroduction == nil || snapshot.caseIntroduction != nil else { throw APIError.invalidRequest }
@@ -194,6 +208,7 @@ public struct ProfileEditPayload: Encodable, Equatable {
         removesContactQR = draft.removesContactQR && !snapshot.wechat.isEmpty
         removesCasePictures = draft.removesCasePictures && ProfileCasePortfolio(casePics: snapshot.casePics).imageCount > 0
         name = draft.normalized.name; introduction = draft.normalized.introduction
+        sendsName = !name.utf8.elementsEqual(snapshot.nickname.utf8)
         for replacement in draft.stagedUploads {
             guard replacement.receipt.target.snapshotHash == ProfileAvatarExact.snapshot(snapshot) else { throw APIError.invalidRequest }
         }
