@@ -105,6 +105,10 @@ import SwiftUI
             }
         }
         .cyToast(verbatimMessage: $backpackToastMessage)
+        // MP theme-backpack.js:160: a newly arrived event in the same session toasts its name or 获得新线索.
+        .onChange(of: model.displayedBackpack) { old, new in
+            if let message = PlayThemeBackpack.newEventToast(previous: old, next: new) { backpackToastMessage = message }
+        }
     }
 
     @ViewBuilder private func content(_ bag: PlayThemeBackpack) -> some View {
