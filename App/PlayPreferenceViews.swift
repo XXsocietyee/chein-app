@@ -25,6 +25,14 @@ import SwiftUI
             Section {
                 PlayRuntimePhaseText(phase: model.phase)
                 if let issue = model.issue ?? error { PlayExperienceIssueView(issue: issue) }
+                // mp-states r3 (MP cy-inline-error · 重试): the retry sits with the failure, not as a loose row at the list end.
+                // An expired session keeps the issue's own 登录 action instead.
+                if (model.phase == "failed" && model.issue != .unauthorized) || model.phase == "idle" {
+                    Button("action.retry", systemImage: "arrow.clockwise") { Task { await model.load() } }
+                        .buttonStyle(.bordered)
+                        .frame(minHeight: CYSpacing.minTouchTarget)
+                        .accessibilityIdentifier("playx.preference.retry")
+                }
                 if model.phase == "unknown" {
                     Text("playx.unknown.body")
                     CYPillButton("playx.reconcile", style: .secondary) { Task { await model.load() } }.listRowBackground(Color.clear)
@@ -125,7 +133,6 @@ import SwiftUI
                 }
             }
             if model.phase == "completed" { CYPillButton("playx.preference.done") { dismiss() }.listRowBackground(Color.clear) }
-            if model.phase == "failed" || model.phase == "idle" { Button("playx.refresh") { Task { await model.load() } } }
         }.cyGroupedSurface().privacySensitive().navigationTitle("playx.preference.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("playx.preference.view")
             .task { await model.load() }
             .onChange(of: model.steps.count) { old, new in
