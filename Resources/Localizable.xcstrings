@@ -231994,13 +231994,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't check for an unfinished roam."
+            "value": "Local supplementary records can't be read right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能读取未结束的漫游。"
+            "value": "本机补充记录暂时无法读取"
           }
         }
       }
@@ -384525,6 +384525,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "附近招募 · %lld"
+          }
+        }
+      }
+    },
+    "roamSub.g1.history.loadMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more roam history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载更多漫游记录"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head out and discover"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发，去发现"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your roam has started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游已开始"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entering nearby"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进入附近"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entering free roam"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进入自由漫游"
           }
         }
       }

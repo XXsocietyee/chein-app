@@ -76,6 +76,14 @@ S = {
     'nearby.g1.segment.mine': ('Mine', '我的'),
     'nearby.g1.segment.openPlain': ('Recruiting nearby', '附近招募'),
     'nearby.g1.segment.open %lld': ('Recruiting nearby · %lld', '附近招募 · %lld'),
+    # G1R-HIST-1: MP scene-roam-history localWarning line and paging row
+    'roam.historyLocal.unreadable': ("Local supplementary records can't be read right now.", '本机补充记录暂时无法读取'),
+    'roamSub.g1.history.loadMore': ('Load more roam history', '加载更多漫游记录'),
+    # G1R-ROAM-5: MP pages/roam `.roam-opening`
+    'roam.g1.opening.title': ("Head out and discover", '出发，去发现'),
+    'roam.g1.opening.sub': ('Your roam has started', '漫游已开始'),
+    'roam.g1.opening.ready': ('Entering nearby', '正在进入附近'),
+    'roam.g1.opening.a11y': ('Entering free roam', '正在进入自由漫游'),
 }
 
 

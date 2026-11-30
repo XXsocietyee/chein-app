@@ -93,6 +93,8 @@ import QuestifyCore
     @State private var checkin: RoamCheckinTarget?
     /// The last place visit that failed (MP `_sendCheckin` / `_discoverRoamPoi` toasts are per operation).
     @State private var visitFailure: RoamVisitFailureCopy.Failure?
+    /// MP `screen === 'opening'`: the brand opening between GO and the map (4.2 s, 0.22 s with Reduce Motion).
+    @State private var openingShown = false
     /// MP 主题半屏 (`openTopicView`): a registered shop carrying a topic.
     @State private var topicShop: RoamLiveTopicShop?
     @State private var revealTick = 0
@@ -588,6 +590,14 @@ import QuestifyCore
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.consentCard")
     }
+    private func showOpening() {
+        openingShown = true
+        let duration: Duration = reduceMotion ? .milliseconds(220) : .milliseconds(4200)
+        Task { @MainActor in
+            try? await Task.sleep(for: duration)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { openingShown = false }
+        }
+    }
     private func beginStart() {
         if CLLocationManager().authorizationStatus == .notDetermined { showingLocationPriming = true; return }
         Task {
@@ -607,6 +617,9 @@ import QuestifyCore
             } else {
                 sessionContent
             }
+            if openingShown && finishReport == nil {
+                RoamLiveOpeningOverlay().transition(.opacity).zIndex(10)
+            }
         }
         .onAppear {
             ActiveSessionStore.shared.setRoamScreenVisible(true)
@@ -614,7 +627,9 @@ import QuestifyCore
         }
         .onDisappear { nearbyExpanded = true; browse.parentHidden(); owner.pause() }
         .onDisappear { ActiveSessionStore.shared.setRoamScreenVisible(false) }
-        .onChange(of: owner.phase) { _, phase in
+        .onChange(of: owner.phase) { previous, phase in
+            // MP `_startRoam` → screen 'opening': only a fresh start (not resume or recovery) plays the opening.
+            if phase == .active, previous == .ready || previous == .acquiring { showOpening() }
             if phase != .active { nearbyExpanded = true; idle.reset() }
             browse.retireIfStale(owner: owner, reader: currentBrowseReader)
         }
@@ -1827,5 +1842,31 @@ enum RoamVisitFailureCopy {
         if live == .outOfRange { return "roam.g1.discover.near" }
         if live == .locationQuality { return "roam.live.locationQuality" }
         return "roam.g1.discover.failed"
+    }
+}
+
+/// MP pages/roam `.roam-opening`: black brand screen with the logo, 出发，去发现 / 漫游已开始, then 正在进入附近.
+/// Decoration only; VoiceOver hears 正在进入自由漫游 once.
+struct RoamLiveOpeningOverlay: View {
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: CYSpacing.md) {
+                Spacer()
+                MPAsset.BrandLogo.cyLogoMark
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 72, height: 72).foregroundStyle(.white)
+                Text("roam.g1.opening.title").cyText(.pageTitle).foregroundStyle(.white)
+                Text("roam.g1.opening.sub").cyText(.body).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Text("roam.g1.opening.ready").cyText(.meta).foregroundStyle(.white.opacity(0.6))
+                    .padding(.bottom, CYSpacing.xxl)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("roam.g1.opening.a11y"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("roam.live.opening")
     }
 }
