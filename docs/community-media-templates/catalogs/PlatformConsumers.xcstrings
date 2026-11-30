@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finished; play again"
+            "value": "Finished. Play again"
           }
         },
         "zh-Hans": {
@@ -118,7 +118,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio unavailable; try again"
+            "value": "Audio unavailable. Try again."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow this audio host to receive the playback request?"
+            "value": "Allow audio from this source to play?"
           }
         },
         "zh-Hans": {
@@ -454,7 +454,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node audio guide"
+            "value": "Stop audio guide"
           }
         },
         "zh-Hans": {

@@ -324,11 +324,21 @@ private struct ChanceSymbolSize {
                 if !problem.mods.isEmpty { Section { modifiers(problem.mods) } }
                 Section {
                     GroupBox {
-                        Text(verbatim: model.receipt?.total.map(String.init) ?? "—")
-                            .cyText(.dataXL)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .frame(maxWidth: .infinity)
+                        // MP index.wxml:28-55: before the die lands the stage shows the D20 itself and no total (never "—").
+                        if let total = model.receipt?.total {
+                            Text(verbatim: String(total))
+                                .cyText(.dataXL)
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .frame(maxWidth: .infinity)
+                        } else {
+                            DiceD20CanvasView(
+                                values: model.receipt?.dice ?? [],
+                                kept: model.receipt?.kept,
+                                rollMode: problem.advantage ? "advantage" : (problem.disadvantage ? "disadvantage" : "normal"),
+                                rolling: model.acting
+                            ).frame(maxWidth: .infinity)
+                        }
                     } label: {
                         Text(verbatim: "D20")
                     }
@@ -355,7 +365,7 @@ private struct ChanceSymbolSize {
                             Label(success ? "journey.success" : "journey.failure",
                                   systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                         }
-                        if !receipt.nat.isEmpty { Text(verbatim: receipt.nat).font(.footnote) }
+                        if let natKey = JourneyCheckNatTag.key(receipt.nat) { Text(natKey).font(.footnote) }
                         number("journey.hp", receipt.hp)
                         number("journey.luck", receipt.luck)
                     }

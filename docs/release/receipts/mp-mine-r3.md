@@ -1500,3 +1500,15 @@ Rebased on `origin/mp/r3-mine` (tip `1a459c552`, continue 117); merged `origin/u
 
 Compile check: `CYSkeleton(variant:label:)` (`App/DesignSystem/CYSkeleton.swift:27`), same call as `ClubStoryHostAnswer.swift:62`; the `else if` branch keeps one view-builder block. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 119 (11-30, hourly run): own-profile Archetype row showed "—" as data
+
+Branch reset to `origin/mp/r3-mine` (tip `f939a8e78`, continue 118); merged `origin/ui/combined-r7` (`9c68ef743`; only other lanes' receipts conflicted, took combined; no Me-area Swift change upstream). `origin/mp/r3-mine-b` has nothing new (`df2b4b70d`, run 39, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `origin/mp/r3-k60-states` batch 26 (`033a7cb98`) hands no `→ mine` row. Re-scan this run: `"—"` placeholders rendered as data in Me-area files (18:15 sweep rule).
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 公开主页 (own) → 六维 Attributes section, 原型 row | `App/MemberAttributesSection.swift:20-33` | B | **Fixed (P-states).** With no archetype assigned yet, the row read "原型 —" / "Archetype —" (spoken "未知"). Now the row is hidden until the server sends an archetype (`archetypeName(_:chinese:)` also drops a label whose display falls back to "—"); title, six attributes, titles rows, skeleton, empty and issue paths unchanged. No test or contract pins the removed text. |
+
+Other `"—"` hits checked and left: order amounts / balance / counts already speak "未知" via `topic.countUnknown` (a11y-dt r3) and stand in table cells where hiding would shift columns; `MemberHomeHeader` 积分 "—" is the documented unknown-before-read state.
+Compile check: `CityMonopolyLabel.display(chinese:)` (`Core/CityMonopolyContracts.swift:88`, public, non-throwing); static func on a `@MainActor` struct called from `body`; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

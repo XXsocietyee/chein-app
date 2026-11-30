@@ -1290,3 +1290,10 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - No Swift build ran here; integrator compiles.
 - For ds-consistency: `CYCelebrationMoment` `.stamp` (generic `mappin.and.ellipse`, hard-coded coral ink) has no production caller; `e5b-stamp` now shows the roam slip instead (continue 45). Remove the `.stamp` kind or give it the stamp art if a screen starts using it.
 - History list = server sessions + local supplement (MP `merge`), with 加载更多: compiled pass (continue 102).
+
+## Round 3 continue (126) — merge `ui/combined-r7`; string catalog conflict kept both sides
+
+- Base `origin/mp/r3-roam` (420df6eb9) + merged `ui/combined-r7` (9c68ef743). Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 26: no `→ roam` row (it closes #800 from continue 124).
+- **Merge fix (P0, build):** `Resources/Localizable.xcstrings` conflicted (combined added `teamPool.rules` where continue 125 added `roam.receivedStamp.total %@ %lld`). Resolved as combined's file plus the one roam key (diff vs combined = +17 lines); the catalog parses as JSON. A first attempt in this run committed the conflict markers; it was reset before any push. Other lanes' receipt conflicts taken from combined.
+- Re-scan of roam / MapHome / CityKit views: no hard-coded Chinese in `Text(verbatim:)`, no English-only literals, no fixed `zh_CN` date formats, no English `%lld <noun>s` catalog values without plural variants in roam/nearby/city keys. The 本城推荐 catalog values reach the UI through `LocalizedStringKey` (already translated).
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.

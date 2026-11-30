@@ -370,7 +370,7 @@ struct TeamMemberRow: View {
                             .accessibilityIdentifier("team.invite.copy")
                         ShareLink(item: PublicContentShareLink.teamInvite(code: code)?.absoluteString ?? code,
                                   preview: SharePreview(team.title)) {
-                            Label(CoreLoopCopy(locale: locale).t("分享邀请码", "Share invite code"), systemImage: "square.and.arrow.up")
+                            Label("team.invite.shareCode", systemImage: "square.and.arrow.up")
                         }
                         .accessibilityIdentifier("team.invite.share")
                     }
