@@ -41471,7 +41471,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checking the order with the server…"
+            "value": "Checking your order…"
           }
         },
         "zh-Hans": {
@@ -41488,7 +41488,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed the old order is closed. Enter your details and review a new order before submitting."
+            "value": "Your earlier order is closed. Enter your details and review a new order before you submit."
           }
         },
         "zh-Hans": {
@@ -41556,7 +41556,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The name and phone shown above will be submitted for this route. Consent is recorded before the order is created."
+            "value": "The name and phone number above will be used to register for this route. Your consent is saved before the order is created."
           }
         },
         "zh-Hans": {
@@ -41590,7 +41590,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Processing the reviewed order…"
+            "value": "Creating your order…"
           }
         },
         "zh-Hans": {
@@ -41607,7 +41607,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current notice has not been verified. Checkout is unavailable."
+            "value": "We couldn't load the current notice, so checkout isn't available."
           }
         },
         "zh-Hans": {
@@ -41624,7 +41624,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server reports an unsuccessful or closed order. Check My orders for the next step."
+            "value": "This order didn't go through or was closed. Check My orders for what to do next."
           }
         },
         "zh-Hans": {
@@ -41760,7 +41760,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pass confirmed by the server"
+            "value": "Pass confirmed"
           }
         },
         "zh-Hans": {
@@ -41777,7 +41777,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment confirmed by the server"
+            "value": "Payment confirmed"
           }
         },
         "zh-Hans": {
@@ -41862,7 +41862,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "An existing intent is retained. Check its order status before taking another action."
+            "value": "You already have an order in progress. Check its status before doing anything else."
           }
         },
         "zh-Hans": {
@@ -41896,7 +41896,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review a new pass after order closure"
+            "value": "Review a new pass order"
           }
         },
         "zh-Hans": {
