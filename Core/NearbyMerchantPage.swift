@@ -44,7 +44,8 @@ public enum NearbyMerchantPage {
 
     public static func distanceText(_ meters: Double?) -> String? {
         guard let meters, meters.isFinite, meters >= 0 else { return nil }
-        return String(format: "%.0f", meters) + " " + distanceSuffix
+        // MP wave2 dbfd1393 (utils/geo.js distanceText): 「N 米」 under 1 km, else 「N.N 公里」; missing stays blank, 0 stays 「0 米」.
+        return meters >= 1000 ? String(format: "%.1f 公里", meters / 1000) : String(format: "%.0f 米", meters.rounded())
     }
 
     /// The total is "0" only for a loaded, empty result. Every other phase has no number to show.

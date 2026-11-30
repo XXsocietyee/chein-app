@@ -37,10 +37,10 @@ final class NearbyMerchantPageTests: XCTestCase {
         XCTAssertEqual(ready.totalText, "1")
     }
 
-    func testDistanceKeepsMeterSuffixAndALiteralZeroStaysZero() throws {
-        let loaded = try rows(#"[{"id":1,"name":"Zero","distance":0},{"id":2,"name":"Near","distance":349.6},{"id":3,"name":"Unknown"}]"#)
+    func testDistanceUsesMiniProgramMetersAndKilometresAndALiteralZeroStaysZero() throws {
+        let loaded = try rows(#"[{"id":1,"name":"Zero","distance":0},{"id":2,"name":"Near","distance":349.6},{"id":3,"name":"Unknown"},{"id":4,"name":"Far","distance":1234}]"#)
         let cards = Page.resolve(phase: .ready, rows: loaded).cards
-        XCTAssertEqual(cards.map(\.distanceText), ["0 m", "350 m", nil])
+        XCTAssertEqual(cards.map(\.distanceText), ["0 米", "350 米", "1.2 公里", nil])
         XCTAssertNil(Page.distanceText(nil))
         XCTAssertNil(Page.distanceText(.nan))
         XCTAssertNil(Page.distanceText(-1))
