@@ -107,3 +107,5 @@ Status: DONE = closed on this branch · PARTIAL = some gaps left (listed) · OPE
 
 Cross-cutting gap left open: every kit still confirms through the action review sheet before a write; the MP
 fires directly. Removing it touches the shared write outlet (`PlayKitScreen.prepare`), outside this lane.
+
+STATUS: PARTIAL - 54 rows DONE across sort, silentorder, slowtask, timewindow, scratch, qa, typein, reaction, stopwatch, quiethold, shout, scan, random and steps; open: count-in, random fan deck, QA evidence table, auto-opening scan reveal, steps 落章, and the shared action-review step.
