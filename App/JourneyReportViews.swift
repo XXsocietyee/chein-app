@@ -237,7 +237,8 @@ struct JourneyRankBoardView: View {
                 }
             }
             if let board, let rank = board.heroRank { hero(rank: rank, board: board) }
-            if state.scope?.kind != .teams {
+            // MP rank-board wxml `rb-period`: 累计 / 本周 only when the scope is neither 队内 (`team`) nor 队伍 (`teams`).
+            if state.scope?.kind != .teams, state.scope?.kind != .team {
                 Picker(selection: Binding(get: { state.period }, set: onPeriod)) {
                     Text("mp.rank.period.all").tag(JourneyRankPeriod.all)
                     Text("mp.rank.period.week").tag(JourneyRankPeriod.week)

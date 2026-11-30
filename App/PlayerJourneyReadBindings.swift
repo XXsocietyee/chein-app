@@ -895,10 +895,16 @@ private func playerJourneyRank(selected: JourneyRankScope, run: JourneyRunScope,
         case .teams:
             guard let envelope = try await playerJourneyTeams(run: run, source: source, token: token) else { return .empty }
             return PlayerJourneyProjection.teams(envelope)
+        case .team:
+            // MP rank-board load() `scope === 'team'`: 队内 reads `GET /api/orient/team/detail?teamId=` (teamRankView),
+            // not `/api/rank/list`.
+            guard JourneyLoopSource.isID(selected.scopeID) else { return .empty }
+            let envelope = try await source.teamDetail(teamID: selected.scopeID, token: token)
+            return PlayerJourneyProjection.teamMembers(envelope)
         case .world:
             let envelope = try await source.rank(scope: "world", scopeID: nil, period: period.rawValue, token: token)
             return PlayerJourneyProjection.rank(envelope, scope: "world", scopeID: nil, period: period.rawValue)
-        case .quest, .team, .city, .country, .club:
+        case .quest, .city, .country, .club:
             // JREPORT-3: `scope` + `scopeId` + `period` only. City, country and club use the menu's scope id.
             guard JourneyLoopSource.isID(selected.scopeID) else { return .empty }
             let name = selected.kind.rawValue
@@ -906,7 +912,12 @@ private func playerJourneyRank(selected: JourneyRankScope, run: JourneyRunScope,
             return PlayerJourneyProjection.rank(envelope, scope: name, scopeID: selected.scopeID, period: period.rawValue)
         }
     } catch {
-        return .failed(nil)
+        // MP rank-board: 队伍榜暂未加载 / 队内榜暂未加载, else 榜单暂未加载 (the view's default).
+        switch selected.kind {
+        case .teams: return .failed(G1TJ.string("g1tj.rank.teamsFailed"))
+        case .team: return .failed(G1TJ.string("g1tj.rank.teamFailed"))
+        default: return .failed(nil)
+        }
     }
 }
 
@@ -1249,10 +1260,50 @@ enum PlayerJourneyProjection {
     }
 
     /// Team-to-team board. Not a member board inside one team.
+    /// MP rank-board: a refused read shows `res.msg`, else 队伍榜暂未加载.
     static func teams(_ envelope: JourneyEnvelope) -> JourneyRankPhase {
-        if envelope.unconfirmed || envelope.netFail { return .failed(envelope.message) }
-        guard envelope.ok else { return .failed(envelope.message) }
+        let fallback = G1TJ.string("g1tj.rank.teamsFailed")
+        if envelope.unconfirmed || envelope.netFail { return .failed(nonEmpty(envelope.message) ?? fallback) }
+        guard envelope.ok else { return .failed(nonEmpty(envelope.message) ?? fallback) }
         return board(PostGameRankBoard.decodeTeams(envelope.dataJSON))
+    }
+
+    /// 队内 member board, MP `journey-view.js teamRankView` over `GET /api/orient/team/detail`: ranked members
+    /// (`ranked === true` with a numeric `rank`) in rank order, then the unranked ones without a rank; the score is
+    /// `doneTaskCount`; the basis is 完成任务数 only for `COMPLETED_TASK_COUNT`; the hero is my rank among the ranked.
+    /// Refused: 403 → 队内榜仅本队成员可看, otherwise 队内榜暂未加载. No ranked member → the 队内还没有名次 empty state.
+    static func teamMembers(_ envelope: JourneyEnvelope) -> JourneyRankPhase {
+        guard envelope.ok, !envelope.unconfirmed, !envelope.netFail else {
+            return .failed(G1TJ.string(envelope.code == "403" ? "g1tj.rank.teamMembersOnly" : "g1tj.rank.teamFailed"))
+        }
+        guard let object = jsonObject(envelope.dataJSON) else { return .empty }
+        let members = (object["members"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        func rankOf(_ m: [String: Any]) -> Int? { (m["ranked"] as? Bool) == true ? int(m["rank"]) : nil }
+        let ranked = members.filter { rankOf($0) != nil }.sorted { (rankOf($0) ?? 0) < (rankOf($1) ?? 0) }
+        let unranked = members.filter { rankOf($0) == nil }
+        func entry(_ m: [String: Any], _ fallbackID: String) -> JourneyRankEntry {
+            let name = string(m["nickname"]) ?? string(m["name"])
+            return JourneyRankEntry(id: idText(m["memberId"]) ?? name ?? fallbackID, rank: rankOf(m),
+                                    name: name ?? G1TJ.string("g1tj.rank.teammate"), avatarURL: url(string(m["avatar"])),
+                                    scoreText: int(m["doneTaskCount"]).map(String.init) ?? MPText.unknown,
+                                    mine: (m["mine"] as? Bool) == true)
+        }
+        guard !ranked.isEmpty else { return .empty }
+        let entries = ranked.enumerated().map { entry($1, "r\($0)") } + unranked.enumerated().map { entry($1, "u\($0)") }
+        let mine = ranked.first { ($0["mine"] as? Bool) == true }.flatMap(rankOf)
+        let total = ranked.count
+        let percent: Int? = mine.flatMap { rank in
+            guard rank >= 1, total >= 5, rank <= total else { return nil }
+            return max(1, Int((Double(rank) / Double(total) * 100).rounded(.up)))
+        }
+        let basis: JourneyRankBoard.Basis? = string(object["rankBasis"]) == "COMPLETED_TASK_COUNT" ? .completedTasks : nil
+        return .ready(JourneyRankBoard(entries: entries, basis: basis, windowText: nil, unattributedRuns: nil, unverifiedRuns: nil,
+                                       stats: [], heroRank: mine, topPercent: percent))
+    }
+
+    private static func nonEmpty(_ text: String?) -> String? {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
     }
 
     private static func board(_ decoded: PostGameRankBoard.Decoded) -> JourneyRankPhase {
