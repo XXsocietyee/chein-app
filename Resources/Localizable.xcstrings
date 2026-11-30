@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "club.host.cert.title.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials and case photos, %1$lld of %2$lld added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资质和案例图，已添加 %1$lld 张，共 %2$lld 张"
+          }
+        }
+      }
+    },
+    "nearby.w208.leaderSub.a11y %lld %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You lead, %1$lld of %2$lld joined, room for %3$lld more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你是队长，已组 %1$lld 人，共 %2$lld 人，还能再加 %3$lld 人"
+          }
+        }
+      }
+    },
+    "playx.leadBar.arrived.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld on site"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到场 %1$lld 人，共 %2$lld 人"
+          }
+        }
+      }
+    },
+    "playx.leadBar.ended.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session ended, you finished %1$lld of %2$lld stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场已结束，你完成了 %1$lld 站，共 %2$lld 站"
+          }
+        }
+      }
+    },
     "publishModes.request.header": {
       "extractionState": "manual",
       "localizations": {
@@ -219237,6 +219305,23 @@
         }
       }
     },
+    "publishParity.crop.progress.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop, image %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裁剪，第 %1$lld 张，共 %2$lld 张"
+          }
+        }
+      }
+    },
     "publishParity.crop.ratio": {
       "localizations": {
         "en": {
@@ -258141,6 +258226,23 @@
         }
       }
     },
+    "team.orient.summary.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops done by the team: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全队已完成 %1$lld 个节点，共 %2$lld 个"
+          }
+        }
+      }
+    },
     "team.page.changed.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -275583,6 +275685,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "商圈街区"
+          }
+        }
+      }
+    },
+    "ticketPass.pager.position.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe to switch, ticket %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右滑动切换票券，第 %1$lld 张，共 %2$lld 张"
           }
         }
       }
@@ -380282,6 +380401,210 @@
           "stringUnit": {
             "state": "translated",
             "value": "核销据点：%@"
+          }
+        }
+      }
+    },
+    "registration.stripe.applePayLabel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay with Apple Pay"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Apple Pay 支付"
+          }
+        }
+      }
+    },
+    "registration.stripe.opensCheckout": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the secure Stripe checkout page"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Stripe 安全页面中打开"
+          }
+        }
+      }
+    },
+    "registration.stripe.payWithCardPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay with card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用银行卡支付"
+          }
+        }
+      }
+    },
+    "registration.stripe.preparing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing payment…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备支付…"
+          }
+        }
+      }
+    },
+    "registration.stripe.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking payment…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认支付结果…"
+          }
+        }
+      }
+    },
+    "registration.stripe.paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid. Your ticket is in the wallet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付成功，票已放入票夹"
+          }
+        }
+      }
+    },
+    "registration.stripe.viewTicket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View ticket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看门票"
+          }
+        }
+      }
+    },
+    "registration.stripe.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "registration.stripe.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The amount comes from your order. You'll see a confirmation once the payment goes through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "金额以订单为准，付款成功后会显示确认结果。"
+          }
+        }
+      }
+    },
+    "registration.stripe.consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to the registration terms first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先阅读并同意报名须知"
+          }
+        }
+      }
+    },
+    "registration.stripe.applePayFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Pay could not open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开 Apple Pay"
+          }
+        }
+      }
+    },
+    "registration.stripe.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment request was not accepted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付请求暂未成功"
           }
         }
       }
