@@ -380683,7 +380683,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Pay could not open."
+            "value": "Couldn't open Apple Pay. Try again or pay with a card."
           }
         },
         "zh-Hans": {
@@ -380700,7 +380700,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment request was not accepted."
+            "value": "The payment wasn't accepted. Try again."
           }
         },
         "zh-Hans": {
