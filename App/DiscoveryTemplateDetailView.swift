@@ -937,7 +937,12 @@ struct DiscoveryTopicTemplateDeckHost: View {
         item.chapters.compactMap { chapter in
             let name = (chapter.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             guard !name.isEmpty else { return nil }
-            return TopicTemplateIntroChapter(id: String(chapter.id), name: name, guide: TopicTemplateIntroChapter.guide(chapter.description))
+            // MP intro.js `guide`: the description first; when it has nothing after the puzzle cut, the first text block.
+            var guide = TopicTemplateIntroChapter.guide(chapter.description)
+            if guide.isEmpty {
+                guide = chapter.textBlocks.lazy.map { TopicTemplateIntroChapter.guide($0) }.first { !$0.isEmpty } ?? ""
+            }
+            return TopicTemplateIntroChapter(id: String(chapter.id), name: name, guide: guide)
         }
     }
     var body: some View {

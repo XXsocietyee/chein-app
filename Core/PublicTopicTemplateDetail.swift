@@ -108,7 +108,11 @@ public struct PublicTemplateChapter: Decodable, Equatable, Identifiable {
     public let nodes: [PublicTemplateNode]
     public let routeShape: [PublicTemplateShapePoint]
     public private(set) var recruitStatus: PublicTemplateRecruitment?
-    enum CodingKeys: String, CodingKey { case id, name, description, nodeCount, nodes, routeShape, recruitStatus }
+    /// MP topic-preview intro.js `guide`: the chapter's text blocks, in order, as the guide fallback when the description
+    /// is empty. Only `type == "text"` blocks with content; anything malformed is skipped.
+    public let textBlocks: [String]
+    enum CodingKeys: String, CodingKey { case id, name, description, nodeCount, nodes, routeShape, recruitStatus, blocks }
+    private struct Block: Decodable { let type: String?; let content: String? }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(Int.self, forKey: .id)
@@ -118,7 +122,13 @@ public struct PublicTemplateChapter: Decodable, Equatable, Identifiable {
         nodes = try c.decodeIfPresent([PublicTemplateNode].self, forKey: .nodes) ?? []
         routeShape = try c.decodeIfPresent([PublicTemplateShapePoint].self, forKey: .routeShape) ?? []
         recruitStatus = try c.decodeIfPresent(PublicTemplateRecruitment.self, forKey: .recruitStatus)
+        let blocks = ((try? c.decodeIfPresent([FailableBlock].self, forKey: .blocks)) ?? nil) ?? []
+        textBlocks = blocks.compactMap { $0.block }.filter { $0.type == "text" }.compactMap { $0.content }
         guard id > 0, nodeCount.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }
+    }
+    private struct FailableBlock: Decodable {
+        let block: Block?
+        init(from decoder: Decoder) throws { block = try? Block(from: decoder) }
     }
     fileprivate func withRecruitment(_ allowed: Bool) -> Self {
         var copy = self

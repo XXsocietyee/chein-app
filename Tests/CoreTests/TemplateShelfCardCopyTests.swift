@@ -45,3 +45,14 @@ final class TemplateShelfCardCopyTests: XCTestCase {
         XCTAssertNil(TemplateShelfCardCopy.short("G1｜现在出状况，你先选什么"))
     }
 }
+
+/// parity/g1-template: MP topic-preview intro.js `guide` falls back to the chapter's first text block.
+final class PublicTemplateChapterTextBlockTests: XCTestCase {
+    func testTextBlocksKeepOnlyTextContentAndSkipMalformed() throws {
+        let json = #"{"id":5,"name":"序","blocks":[{"type":"image","content":"x"},{"type":"text","content":"沿着河走"},7,{"type":"text"}]}"#
+        let chapter = try JSONDecoder().decode(PublicTemplateChapter.self, from: Data(json.utf8))
+        XCTAssertEqual(chapter.textBlocks, ["沿着河走"])
+        let bare = try JSONDecoder().decode(PublicTemplateChapter.self, from: Data(#"{"id":6}"#.utf8))
+        XCTAssertEqual(bare.textBlocks, [])
+    }
+}
