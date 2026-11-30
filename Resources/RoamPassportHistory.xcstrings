@@ -44,7 +44,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reads only your settled sessions. Local history remains on the original page. A partial list is not your complete history."
+            "value": "Shows the roams you've finished on this account. Roams saved only on this device stay on the previous page. Load the full list to see them all."
           }
         }
       }
@@ -60,7 +60,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server passport totals"
+            "value": "Passport totals"
           }
         }
       }
@@ -76,7 +76,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settled sessions"
+            "value": "Finished roams"
           }
         }
       }
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Totals have not been read"
+            "value": "Totals haven't loaded yet"
           }
         }
       }
@@ -108,7 +108,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No settled sessions found for this account"
+            "value": "No finished roams yet"
           }
         }
       }
@@ -204,7 +204,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local photo count"
+            "value": "Photos on this device"
           }
         }
       }
@@ -220,7 +220,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Local supplement for this session"
+            "value": "Saved on this device"
           }
         }
       }
@@ -236,7 +236,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows existing local data only. No upload, photo-library access, or addition to server totals."
+            "value": "Only shows what's already on this device. Nothing is uploaded, your photo library isn't opened, and these aren't added to your totals."
           }
         }
       }
@@ -252,7 +252,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The sketch is for display, not proof of presence or settlement. Server tracks may expire."
+            "value": "The route sketch is for reference only. It doesn't prove you were there. Older routes may no longer be kept."
           }
         }
       }
@@ -268,7 +268,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Session record"
+            "value": "Roam record"
           }
         }
       }
