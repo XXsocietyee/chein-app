@@ -327,8 +327,15 @@ private struct ChanceSymbolSize {
                     // MP `jc__mods-k` 条件修正: the problem's modifiers before the roll.
                     Section { modifiers(problem.mods) } header: { Text("journey.mods.title") }
                 }
+                // MP `detailsHidden`: 检定明细已隐藏, no die, numbers or modifiers.
+                if model.receipt?.detailsHidden == true {
+                    Section {
+                        Text("journey.detailsHidden").foregroundStyle(.secondary)
+                            .accessibilityIdentifier("journey.check.detailsHidden")
+                    }
+                }
                 // MP index.wxml:28-30: once settled the die and the numbers give way to the settlement screen.
-                if model.receipt?.settled != true {
+                if model.receipt?.settled != true, model.receipt?.detailsHidden != true {
                 Section {
                     GroupBox {
                         // MP index.wxml:28-55: before the die lands the stage shows the D20 itself and no total (never "—").
@@ -401,7 +408,23 @@ private struct ChanceSymbolSize {
                 }
                 }
                 if let receipt = model.receipt {
-                    if !receipt.mods.isEmpty, !receipt.settled { Section { modifiers(receipt.mods) } header: { Text("journey.mods.title") } }
+                    // MP `jc__applied`: the server breakdown rows when present, else the receipt's modifiers.
+                    if !receipt.settled, !receipt.breakdownRows.isEmpty {
+                        Section {
+                            ForEach(Array(receipt.breakdownRows.enumerated()), id: \.offset) { _, row in
+                                LabeledContent {
+                                    if row.label == .hiddenBonus { Text("journey.breakdown.counted") }
+                                    else { Text(verbatim: row.value).monospacedDigit() }
+                                } label: {
+                                    breakdownLabel(row.label)
+                                }
+                            }
+                        }
+                        .accessibilityLabel(Text("journey.breakdown.title"))
+                        .accessibilityIdentifier("journey.check.breakdown")
+                    } else if !receipt.mods.isEmpty, !receipt.settled {
+                        Section { modifiers(receipt.mods) } header: { Text("journey.mods.title") }
+                    }
                     if receipt.settled || receipt.exhausted {
                         Section {
                             if receipt.settled, let success = receipt.success {
@@ -462,10 +485,13 @@ private struct ChanceSymbolSize {
                     // MP 骰子在转 while the roll is out.
                     if model.acting { ProgressView(LocalizedStringKey(model.receipt == nil ? "journey.rolling" : "journey.working")) }
                     if !model.available { Text("journey.disabled").foregroundStyle(.secondary) }
-                    // MP 继续 closes the settled check.
-                    Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("journey.check.close")
+                    // MP: 继续 (收起检定) only on the settled screen; before that the bottom shows roll, then 重掷 + 判定.
+                    // A check whose live actions are unavailable keeps a way out so the story never locks.
+                    if model.receipt?.settled == true || !model.available {
+                        Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("journey.check.close")
+                    }
                 } footer: {
                     if let issue = model.issue {
                         Label { Text(verbatim: issue) } icon: { Image(systemName: "exclamationmark.triangle") }
@@ -482,6 +508,17 @@ private struct ChanceSymbolSize {
         guard !model.acting, model.available else { return }
         rolls += 1
         try? model.prepare(.roll)
+    }
+    private func breakdownLabel(_ label: JourneyCheckBreakdownRow.Label) -> Text {
+        switch label {
+        case .die: return Text("journey.breakdown.die")
+        case .skill(let name): return name.map { Text(verbatim: $0) } ?? Text("journey.breakdown.skill")
+        case .hiddenBonus: return Text("journey.breakdown.hiddenBonus")
+        case .situational: return Text("journey.mods.title")
+        case .mod(let name): return Text(verbatim: name)
+        case .bargain: return Text("journey.breakdown.bargain")
+        case .momentum: return Text("journey.breakdown.momentum")
+        }
     }
     @ViewBuilder private func number(_ key: LocalizedStringKey, _ value: Int?) -> some View {
         if let value { LabeledContent(key) { Text(verbatim: String(value)).monospacedDigit() } }
