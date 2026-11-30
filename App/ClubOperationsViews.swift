@@ -389,7 +389,7 @@ struct ClubOperationsWorkspaceView: View {
         .onChange(of: artworkRevision) { _, _ in profileMedia.retire() }
         .onChange(of: identity) { _, _ in profileMedia.retire() }
         .onChange(of: profileChoiceContext) { _, _ in profileChoice.close() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { _ = preserveDraftBeforeLeaving(); if draftVisit.enabled { draftVisit.retire(); profileDraft.retire(); snapshot = nil }; profileChoice.close(); profileMedia.retire() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { _ = preserveDraftBeforeLeaving(); if draftVisit.enabled { draftVisit.retire(); profileDraft.retire(); snapshot = nil; loading = false }; profileChoice.close(); profileMedia.retire() } }
         .onChange(of: draftObservation) { _, _ in
             guard profileDraftEnabled, draftVisit.matches(target: target, identity: identity, access: access),
                   screenIdentity == identity, access.identity == identity else { return }
@@ -638,7 +638,10 @@ struct ClubOperationsWorkspaceView: View {
                 }
                 .disabled(loading).accessibilityIdentifier("club.ops.readBack")
             }
-            if snapshot == nil, identity != nil, access.isConfigured, !loading {
+            if snapshot == nil, identity != nil, access.isConfigured, !loading, profileDraftEnabled,
+               !draftVisit.matches(target: target, identity: identity, access: access) {
+                ClubOperationsVisitClosedRow { dismiss() }
+            } else if snapshot == nil, identity != nil, access.isConfigured, !loading {
                 Button("club.ops.retryRead") {
                     Task {
                         if profileDraftEnabled && lastSubmittedReview == nil {
@@ -1766,5 +1769,27 @@ struct ClubCreateStepBarView: View {
         .padding(.vertical, 12)
         .frame(maxWidth: .infinity)
         .background(.bar)
+    }
+}
+
+/// mp-club r3 (OWNER GOAL P0, dead control): leaving the app retires the edit visit on purpose (the typed draft is kept
+/// on this device), and a retired visit never reads or writes again. Retry used to stay on screen and do nothing; this
+/// row says why and closes the sheet, and reopening 编辑资料 restores the kept draft.
+struct ClubOperationsVisitClosedRow: View {
+    let close: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text("club.ops.visitClosed")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: close) {
+                Text("club.ops.visitClosed.reopen").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("clubOps.visitClosed.close")
+        }
+        .accessibilityIdentifier("clubOps.visitClosed")
     }
 }

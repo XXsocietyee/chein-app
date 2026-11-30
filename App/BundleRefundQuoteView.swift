@@ -49,7 +49,7 @@ struct BundleRefundQuoteView: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("bundleRefund.quoteOnly")
                     Text(verbatim: Cloud03Copy.shown(presentation.policyVersion))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }

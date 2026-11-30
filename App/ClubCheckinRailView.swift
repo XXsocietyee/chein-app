@@ -118,8 +118,8 @@ struct ClubCheckinRailView: View {
         let resolved = appLocalized(String.LocalizationValue(stringLiteral: key), locale: copy.resourceLocale)
         if resolved != key { return resolved }
         switch kind {
-        case .missing: return copy("This check-in record doesn't exist.", "核销记录不存在")
-        case .denied: return copy("This check-in record isn't visible", "核销记录不可见")
+        case .missing: return copy("This check-in record no longer exists", "核销记录不存在")
+        case .denied: return copy("You don't have access to this check-in record", "核销记录不可见")
         case .error: return copy("Couldn't load this check-in voucher", "核销凭证加载失败")
         }
     }

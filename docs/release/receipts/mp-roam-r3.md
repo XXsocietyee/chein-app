@@ -1213,7 +1213,10 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ## Round 3 continue (120) — merge `ui/combined-r7`; k60-states batch 23 hand-off #753
 
 - Base `origin/mp/r3-roam` (fc1c1c4aa) + merged `ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 23 (4e35664e0) closes #699 #723 (continue 118) and hands roam #753; #551 stays closed (continue 108/116).
@@ -1223,6 +1226,15 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 | City game odds bar / d20 → `App/CityKit/CityDiceKit.swift` (`:24,35,42,43,138`) | k60 #753 (copy-only): inline `copy(zh, en)` instead of catalog keys. | **No change (consistent with the kit):** `CityCopy` is CityKit's one bilingual helper (`CityTokens.swift:42`, `ChannelCopy.text` by locale), used in all 13 CityKit files (~250 calls). Both zh-Hans and en render, numbers are interpolated in both. Moving one file to catalog keys would split the kit into two copy patterns (OWNER RULE 2). A catalog migration of all of CityKit → i18n-r3 (For other lanes). |
 
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+## Round 3 continue (121) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (3510b10ce) + merged `ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 23 (4e35664e0; #753 ruled in continue 120, no other `→ roam` row). B lane head 1e78b45a7 (B half done).
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**, no code change this run.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
 >>>>>>> origin/ui/combined-r7

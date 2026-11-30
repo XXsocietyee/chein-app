@@ -972,7 +972,10 @@ Merged `origin/ui/combined-r7` (mp-roam / mp-states receipt conflicts taken from
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -989,8 +992,11 @@ Merged `origin/ui/combined-r7` (51 files: map public layers / story spots, club 
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1006,8 +1012,11 @@ Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combin
 | 273 | Me › NPC chat data › delete logs (level C; MP order unchanged) → `App/NPCChatDataView.swift:274-330` (`Resources/NPCChatLogDeletion.xcstrings`) | "Log rows the server reported deleted", "The records below were read again after deletion. Anything still shown remains on the server.", "Read the records again to check what remains.", "The server did not accept this deletion.", "The account, session, or authorization changed…", "…not currently approved for this account and service.", "The request is sent once and won't retry automatically." | 11 en values: "Logs deleted", "The list below was refreshed after deleting. Anything still shown is still saved.", "We couldn't confirm the deletion. Refresh the list to see what's left.", "Sign in again. Nothing was deleted.", "Your account or sign-in changed, so this result was discarded…", "Deleting NPC chat logs isn't available for this account yet. Nothing was sent.", "…A record of this request is kept. It's sent only once." No pins. zh unchanged | Done |
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1019,8 +1028,11 @@ Merged `origin/ui/combined-r7` (52 files: "n of m" accessibility counts, coop re
 | 274 | My projects › action not available (`subpackageA/pages/myproject/index`; MP order unchanged) → `App/MyProjectMutationViews.swift:50` (`Resources/Localizable.xcstrings`) | New key `myProject.mutation.unavailable` read "Not available yet: this action can't be done in the app yet." (double "yet") | "This action isn't available in the app yet." No pins. zh unchanged | Done |
 | 275 | Me › edit profile › avatar review notice (level C; MP order unchanged) → `App/ProfileCurrentReviewNotice.swift` (`Resources/ProfileCurrentReview.xcstrings`) | "Your latest recorded avatar submission did not pass…", "The server reported that submission as displayed / not displayed when checked.", "This is a submission record, not a review label for…" | 4 en values: "Your last avatar didn't pass the image safety review.", "That avatar is still showing on your profile." / "That avatar isn't showing on your profile.", "This is about your last submitted avatar, not the image shown here or an unsaved change." No pins (Core tests read the Bool, not the copy). zh unchanged | Done |
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ### Run 101 (2026-11-30, hourly)
 Merged `origin/ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined; 33 new / changed keys: "n of m" accessibility labels, voice mic denied, US Stripe / Apple Pay pay section, orient score entry). Every new `Text` / `Button` key of the merge resolves to a catalog entry with en. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions).
@@ -1028,6 +1040,16 @@ Merged `origin/ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken 
 | # | MP page → native | Problem | Fix | Status |
 |---|---|---|---|---|
 | 276 | Activity registration › US pay (`pages/activity/baoming` pay step, P32; level A payment moment; MP order unchanged) → `App/RegistrationStripePaySection.swift:281,389` (`Resources/Localizable.xcstrings`) | New US checkout errors read "Apple Pay could not open." (no next step, unlike the rest of the app's "Couldn't …" copy) and "Payment request was not accepted." (system wording) | "Couldn't open Apple Pay. Try again or pay with a card." (the section's card button sits under it) and "The payment wasn't accepted. Try again." No pins. zh unchanged | Done |
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+### Run 102 (11-30)
+Merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts taken from combined; new keys: WeChat app pay, pay-with picker, daily sign, "n/m" dates with spoken a11y labels). Every new `Text` / `Button` key of the merge resolves to a catalog entry with en, and the English reads fine. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions).
+
+| # | MP page → native file | Seen | Fix | Status |
+|---|---|---|---|---|
+| 277 | `pages/club/checkin-detail` state lines (MP order unchanged) → `App/ClubCheckinRailView.swift:121-122` | Fallback copy "This check-in record isn't visible" (engineering word) and "…doesn't exist." (period on one line only of three) | "You don't have access to this check-in record", "This check-in record no longer exists" (same punctuation as the error line). No pins. zh unchanged | Done |
 >>>>>>> origin/ui/combined-r7
 
 ## Not done

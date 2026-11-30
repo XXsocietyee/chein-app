@@ -904,7 +904,10 @@ Fetched; checked out `origin/mp/r3-activity` (37015b12a) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -922,8 +925,11 @@ Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -936,8 +942,11 @@ Fetched; checked out `origin/mp/r3-activity` (f6782ebe7) and merged `origin/ui/c
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after 5da572e30, WeChat pay rows copy)
@@ -949,14 +958,28 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 | `pages/activity/baoming` 支付方式 row (P32 "Pay with", in the checkout bar and the 订单支付 section) | `App/RegistrationPayMethodSection.swift`, catalog `registration.payWith.comingSoon` (new, en + zh-Hans) | Pay with picker → (DEBUG) Alipay 即将上线 ✓ (unchanged) | The three inline 支付方式 / "Pay with" labels now use the existing `registration.payWith.label` key (same one the Alipay rows use); 即将上线 moved to a key. Channel names stay on `RegistrationPayMethod.names`. Level A; unbuilt here |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after e85b636ad, activity list + ticket card copy)
 Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: git's virtual merge base held conflict markers, so the per-key 3-way used the real base 5da572e30; no key changed on both sides, only this lane's 9 pay keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. Area re-scan for inline bilingual copy on mounted player screens: after the pay rows, the activity list card (Find activities list) and the 票种 ticket card were next.
 
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/activity/list` card state + price line, `pages/activity/detail` 票种 ticket__meta (index.wxml:85) | `App/ActivityPresentationComponents.swift` (`ActivityListCard`, `ActivityTicketCard`), catalog `activity.list.state.*`, `activity.price.free`, `activity.price.from %@`, `activity.ticket.{sessionTbd,soldOut,left %lld,inventoryUnknown}` (9 new keys, en + zh-Hans) | card: cover → title → date · place → state + price ✓; ticket: name + price → 场次时间 / 场次时间待定 → 已售罄 / 剩余 N / 余票待确认 → window ✓ (unchanged) | Every inline `copy.t(zh, en)` (10 sites) moved to catalog keys via `appLocalized`; unused `CoreLoopCopy` dropped. Wording, ids, order and colours unchanged. Pin in `test_activity_design_structure.py` moved to the keys. Level B; unbuilt here |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+### Session (11-30 run after 80ecf340d, k60-states #715 #719)
+Fetched; checked out `origin/mp/r3-activity` (80ecf340d) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: one hunk, combined side empty, kept this lane's 9 list/ticket keys; JSON has no duplicate keys). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. `k60-states-r3.md` (4e35664e0, batches 22–23) hands four new rows to activity, in neither receipt. Split by half: **A takes #715 and #719; B lane: #729 (co-op directory, low) and #754 (`E1CommerceComponents:151–153` status chip `copy.t`) are yours.**
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #719, `pages/activity/detail` hero + statbar + tabs + info card | `App/E1ActivityDetailParts.swift` (`E1ActivityHero`, `E1ActivityStatsRow`, `E1ActivitySectionTabs`, `E1ActivityInfoCard`), catalog `activity.facts.*` (19 new keys, en + zh-Hans) + reused `activity.list.state.ended`, `activity.price.free`, `activity.price.from %@`, `activity.tickets` | hero → statbar (类型 · 集合点 · 时长 · 起步价 · 已报名) → tabs 详情 / 票种 / 评价与更多 → info card ✓ (unchanged) | All 23 inline `copy.t(zh, en)` moved to catalog keys via `appLocalized`; the decimal-hours duration now formats the number with the locale instead of `String(format:)`. Unused `CoreLoopCopy` dropped from three views (the hero keeps it for `state.chip`). Ids, order and look unchanged. Level B; unbuilt here |
+| k60-states #715, bundle refund progress (IWP-R, unmounted) | `App/BundleRefundProgressView.swift`, catalog `bundleRefund.progress.{status,refundNumber,notRefunded}` | 当前状态 · 退款单号 · not-refunded note ✓ | Three inline `W8Text.t` labels moved to catalog keys; the 当前状态 value now shows the localized state title (已退款 / 处理中 …) instead of the raw server code (`PROCESSING`). Level C |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done
@@ -980,6 +1003,7 @@ Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run after 80ecf340d (#715 #719): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_remaining_native_clients`, `test_activity_design_structure`, `test_activity_detail_page_ready` OK (26) · xcstrings JSON ok, no duplicate keys
 - Session after e85b636ad (activity list + ticket card copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure`, `test_activity_detail_page_ready`, `test_remaining_native_clients` OK
 - 11-30 run, pay-with row copy: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_rm02_registration_pay` + `test_remaining_native_clients` OK
 - 11-30 run after 5da572e30 (WeChat pay rows copy): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_registration_app_pay_channel` + `test_k40_ada_behaviour` + `test_remaining_native_clients` OK

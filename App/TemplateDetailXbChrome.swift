@@ -43,7 +43,7 @@ struct TemplateXbHead<Cover: View>: View {
                         .foregroundStyle(.tint)
                 }
                 if let subtitle, !subtitle.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text(verbatim: subtitle).font(.footnote).foregroundStyle(.tertiary)
+                    Text(verbatim: subtitle).font(.footnote).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
