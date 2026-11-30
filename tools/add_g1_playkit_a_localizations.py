@@ -26,6 +26,11 @@ S = {
     'playkit.ball.notice.interrupted': ('This run was interrupted. Starting again recalibrates.', '本次已中断，重新开始会重新校准。'),
     'playkit.ball.notice.readLost': ('Motion reading stopped. Starting again recalibrates.', '动作读取已中断，重新开始会重新校准。'),
     'playkit.ball.notice.unavailable': ("Can't read the phone's motion right now. Starting again recalibrates.", '当前无法读取手机动作，重新开始会重新校准。'),
+    'playkit.ball.teamUnit': ('hits (team)', '次（本队）'),
+    'playkit.ball.sharedLine %lld': ('This run: %lld hits · counts toward your team once submitted', '本次撞击 %lld · 提交后计入全队进度'),
+    'playkit.ball.limitUsed': ('No attempts left', '挑战次数已用完'),
+    'playkit.ball.retryFree': ('Retry free', '免费重试'),
+    'playkit.ball.challengeDone': ('Challenge complete', '挑战已完成'),
     # playkit-compass
     'playkit.compass.begin': ('Start', '开始'),
     'playkit.compass.turnRight': ('Turn right', '往右转'),

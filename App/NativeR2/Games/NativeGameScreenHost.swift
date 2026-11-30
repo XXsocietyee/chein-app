@@ -402,6 +402,7 @@ extension PlayKitScreen {
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
                 makeSensorProvider: makeSensorProvider,
                 reportFailure: { (denied: Bool) in nativeReportSensorFailure(denied: denied) },
+                challenge: model.state?.challenge ?? .null, sharedChallenge: model.state?.ownerType == 2,
                 publish: { nativeChildSubmit = $0 })
                 .id(childReset)
         default: nativeControlsB

@@ -17,6 +17,9 @@ import SwiftUI
     let publish: (NativeGameSubmit?) -> Void
     /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
     let reportFailure: ((Bool) -> Void)?
+    /// MP ballshake `challenge` (session `challenge`) and `sharedChallenge` (team-owned session, `ownerType == 2`).
+    var challenge: PlayWireValue = .null
+    var sharedChallenge = false
     @State private var stage: PlayKitSensorStageModel
     /// The attempt whose measured result was already sent (MP sends each finished run once).
     @State private var autoSent: UUID?
@@ -32,11 +35,13 @@ import SwiftUI
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
          makeSensorProvider: (@MainActor () -> any PlayKitSensorProviding)? = nil,
          reportFailure: ((Bool) -> Void)? = nil,
+         challenge: PlayWireValue = .null, sharedChallenge: Bool = false,
          publish: @escaping (NativeGameSubmit?) -> Void) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
         self.publish = publish; self.reportFailure = reportFailure
+        self.challenge = challenge; self.sharedChallenge = sharedChallenge
         // Empty by default. Having a device implementation is not acceptance of a backend
         // contract, a privacy declaration or a sensor grant.
         _stage = State(initialValue: PlayKitSensorStageModel(kind: kind, segment: segment,
@@ -177,8 +182,20 @@ import SwiftUI
     @ViewBuilder private var board: some View {
         switch kind {
         case .ballShake:
-            // MP `g-figure`: {hits}/ {goal} 次.
-            bigValue("\(stage.ball.hits)/ \(stage.ball.goal)", label: "playkit.ball.unit")
+            // MP `g-figure`: {hits}/ {goal} 次, or the team's {progress}/ {goal} 次（本队） in a shared challenge.
+            if sharedChallenge, challenge.object != nil {
+                bigValue("\(challenge["progress"].integer ?? 0)/ \(challenge["goal"].integer ?? stage.ball.goal)", label: "playkit.ball.teamUnit")
+                Text("playkit.ball.sharedLine \(stage.ball.hits)").font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                bigValue("\(stage.ball.hits)/ \(stage.ball.goal)", label: "playkit.ball.unit")
+            }
+            if let reason = challenge["disabledReason"].text, !reason.isEmpty {
+                if reason == "CHALLENGE_LIMIT" { Text("playkit.ball.limitUsed").foregroundStyle(.secondary) }
+                else { Text(verbatim: reason).foregroundStyle(.secondary) }
+            }
+            if challenge["success"].bool == true {
+                Label("playkit.ball.challengeDone", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+            }
                 .accessibilityLabel(Text("playkit.ball.hits"))
                 .accessibilityValue(Text("a11y.value.ofTotal \(stage.ball.hits) \(stage.ball.goal)"))
             if stage.ball.limitSeconds > 0 {
@@ -360,13 +377,15 @@ import SwiftUI
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)"
+        "\(stage.phase.rawValue)|\(enabled)|\(active)|\(stage.supported)|\(stage.payload != nil)|\(challenge["success"].bool == true)|\(challenge["disabledReason"].text ?? "")|\(challenge.object != nil)"
     }
 
     private var primaryAction: NativeGameSubmit? {
         // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`); a done compass hides it too.
         guard segment["skipped"].bool != true else { return nil }
         if kind == .compass, segment["done"].bool == true { return nil }
+        // MP: a finished or used-up team challenge greys 开始 / 免费重试.
+        let challengeClosed = kind == .ballShake && (challenge["success"].bool == true || !(challenge["disabledReason"].text ?? "").isEmpty)
         switch stage.phase {
         case .measured:
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
@@ -385,7 +404,7 @@ import SwiftUI
             })
         case .idle, .interrupted:
             return NativeGameSubmit(title: Text(LocalizedStringKey(startKey)),
-                                    enabled: enabled && active && stage.supported,
+                                    enabled: enabled && active && stage.supported && !challengeClosed,
                                     identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
         default:
             return nil
@@ -398,7 +417,7 @@ import SwiftUI
     private var startKey: String {
         switch kind {
         case .compass: return "playkit.compass.begin"
-        case .ballShake: return "playkit.sensor.reviewStart"
+        case .ballShake: return challenge.object != nil ? "playkit.ball.retryFree" : "playkit.sensor.reviewStart"
         default: return "playkit.sensor.calibrate"
         }
     }
