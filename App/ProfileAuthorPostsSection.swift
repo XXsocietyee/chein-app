@@ -67,7 +67,7 @@ import SwiftUI
                             NavigationLink {
                                 if model.canOpen(post, context: context, isCurrent: isCurrent()) {
                                     SquareDetailView(id: post.id, contentGeneration: post.generation, reader: squareReader, accountReader: accountReader, actions: actions)
-                                } else { Text("social.changed") }
+                                } else { RouteUnavailableState(identifier: "profile.postsRefresh.post.changed", title: Text("social.changed")) }
                             } label: { SquarePostContent(post: post, showImages: false) }
                             .accessibilityIdentifier("profile.postsRefresh.post.\(post.id)")
                         }

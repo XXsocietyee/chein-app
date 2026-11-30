@@ -147,7 +147,7 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
                     guard selection == nil, reader.isCurrentContext, reader.scope == scope, project.destination != nil else { return }
                     selection = .init(project: project)
                 }, onOpen: { _ in })
-            } else { Text("social.changed") }
+            } else { RouteUnavailableState(identifier: "profile.selfProjects.changed", title: Text("social.changed")) }
         }
         .navigationDestination(item: $selection) { selected in
             ProfileSelfProjectDestination(selection: selected, reader: reader, detail: detail)
@@ -160,6 +160,6 @@ struct ProfileSelfProjectSelection: Identifiable, Hashable {
     let detail: (CreatorContentDestination) -> AnyView
     var body: some View {
         if reader.isCurrentContext, let destination = selection.project.destination { detail(destination) }
-        else { Text("social.changed") }
+        else { RouteUnavailableState(identifier: "profile.selfProjects.project.changed", title: Text("social.changed")) }
     }
 }

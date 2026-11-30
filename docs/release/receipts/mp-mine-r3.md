@@ -1523,3 +1523,16 @@ Branch reset to `origin/mp/r3-mine` (tip `2b4d6639f`, continue 119); merged `ori
 
 Compile check: `@ScaledMetric(relativeTo: .body) private var … : CGFloat = 30` is the pattern in `AccountCollectionFavoritesView.swift:87`; a `LabelStyle` struct may hold `@ScaledMetric` like `@Environment`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 121 (11-30, hourly run): "page changed" fallbacks on pushed Me pages had no Back
+
+Branch reset to `origin/mp/r3-mine` (tip `f2711d3df`, continue 120); merged `origin/ui/combined-r7` (`f7a25b543`; only other lanes' receipts conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`bb1650e29`, run 40, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `origin/mp/r3-k60-states` batch 27 (`1500e9d04`) hands no `→ mine` row (#867 publish, #866 journey, #887 activity). Re-scan this run: Me-area Chinese literals outside the catalog (none untranslated: every hit is `copy(zh, en)` / `MemberPopupCopy.text` / search keywords), empty actions (none live), and the k60 H1 pattern (bare "changed" sentence on a pushed page).
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 项目 tab → 我的项目 / project detail, when the account or context changed after the push | `App/ProfileSelfProjectsSection.swift:150,163` | C | **Fixed (P0 dead end, k60 H1).** The pushed page showed only the bare sentence "This page changed. Go back and open it again." with no action. Now `RouteUnavailableState` with the same `social.changed` words and 返回 / Back (`profile.selfProjects.changed`, `profile.selfProjects.project.changed`). |
+| Me → 项目 tab → 我的订单 / order detail, same case | `App/ProfileSelfOrdersSection.swift:140,150` | C | **Fixed (same).** `profile.selfOrders.changed`, `profile.selfOrders.order.changed`. |
+| Me → 推文 tab → post detail, same case | `App/ProfileAuthorPostsSection.swift:70` | B | **Fixed (same).** `profile.postsRefresh.post.changed`. The in-list row at `:23` (a `Section` row, not a page) stays a sentence. |
+
+Compile check: `RouteUnavailableState(identifier:title:)` (`App/MemberMissingLinkState.swift:25`, `title: Text`), same call as `ProfileFollowListView.swift:136`; each site is one branch of an `if/else` in a `body` or `NavigationLink` destination builder. No test or contract pins the removed bare text (`social.changed` appears only in `tools/add_social_localizations.py`, key unchanged). No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

@@ -137,7 +137,7 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
     let ticketReader: (any TicketWalletReading)?
     var body: some View {
         if reader.isCurrentContext { ProfileOrdersView(reader: reader, ticketReader: ticketReader) }
-        else { Text("social.changed") }
+        else { RouteUnavailableState(identifier: "profile.selfOrders.changed", title: Text("social.changed")) }
     }
 }
 @MainActor struct ProfileSelfOrderDestination: View {
@@ -147,6 +147,6 @@ struct ProfileSelfOrderSelection: Identifiable, Hashable {
     var body: some View {
         if reader.isCurrentContext {
             ProfileOrderDetailView(id: selection.orderID, reader: reader, ticketReader: ticketReader)
-        } else { Text("social.changed") }
+        } else { RouteUnavailableState(identifier: "profile.selfOrders.order.changed", title: Text("social.changed")) }
     }
 }
