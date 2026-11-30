@@ -144,7 +144,8 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/merchant/list",
-            body: ["keyword": keyword],
+            // MP merchant-claim-sheet/index.js:79 posts `{name: kw}`; MerchantSearchQuery has no `keyword` field.
+            body: ["name": keyword],
             token: token
         )
     }
@@ -176,15 +177,16 @@ public struct MerchantRound4Client {
         )
     }
 
-    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept` with `inviteToken`.
-    public func acceptOperatorInvite(inviteToken: String, token: String) async throws {
+    /// `MC7-29-5`: Accept operator invite via `POST api/merchant/operators/invite/accept`.
+    /// MP team/index.js:815 and `MerchantOperatorAcceptRequest` use `{token, requestId}`.
+    public func acceptOperatorInvite(inviteToken: String, requestID: String = UUID().uuidString.lowercased(), token: String) async throws {
         let trimmed = inviteToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw APIError.invalidRequest }
+        guard !trimmed.isEmpty, !requestID.isEmpty else { throw APIError.invalidRequest }
         try await MPGapHTTP.postAction(
             configuration: configuration,
             transport: transport,
             path: "api/merchant/operators/invite/accept",
-            body: ["inviteToken": trimmed],
+            body: ["token": trimmed, "requestId": requestID],
             token: token
         )
     }
@@ -197,7 +199,8 @@ public struct MerchantRound4Client {
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/create/app",
-            body: ["id": coopID],
+            // ApiCoopController.java:211-224 reads `inviteId` from the JSON body.
+            body: ["inviteId": coopID],
             token: token
         )
         return true
@@ -205,14 +208,15 @@ public struct MerchantRound4Client {
 
     public func depositStatus(coopID: Int, token: String) async throws -> String {
         guard coopID > 0 else { throw APIError.invalidRequest }
-        struct StatusPayload: Decodable { let status: String? }
-        let payload: StatusPayload = try await MPGapHTTP.getJSON(
+        // MP coop/list/index.js:890 / ApiCoopController.java:159: POST JSON `{inviteId}` → `{inviteId, paymentStatus}`.
+        struct StatusPayload: Decodable { let paymentStatus: String? }
+        let payload: StatusPayload = try await MPGapHTTP.postJSON(
             configuration: configuration,
             transport: transport,
             path: "api/coop/deposit/status",
-            queryItems: [URLQueryItem(name: "id", value: String(coopID))],
+            body: ["inviteId": coopID],
             token: token
         )
-        return payload.status ?? ""
+        return payload.paymentStatus ?? ""
     }
 }

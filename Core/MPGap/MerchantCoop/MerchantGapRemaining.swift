@@ -154,6 +154,9 @@ public struct MerchantRemainingGapClient {
         self.transport = transport
     }
 
+    /// `claims/submit` requires `{merchantId, requestId, contactName, contactPhone, statement, proofs}` (MerchantClaimDTO.SubmitRequest).
+    /// This free-text shape cannot be accepted by the server; use `MerchantRound4Client.submitClaim`.
+    @available(*, deprecated, message: "claims/submit needs merchantId + requestId; use MerchantRound4Client.submitClaim")
     public func claimExistingStore(_ claim: MerchantOnboardingClaimRequest, token: String) async throws {
         guard !claim.storeName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw APIError.invalidRequest
