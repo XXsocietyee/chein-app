@@ -406,7 +406,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club records in this read"
+            "value": "Clubs on record now"
           }
         },
         "zh-Hans": {
@@ -422,7 +422,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These are current records, not available slots or confirmation of the original creation request. That request remains unconfirmed. Do not submit it again."
+            "value": "This count is not a free club slot, and it doesn’t confirm your earlier request. That request is still pending, so don’t send it again."
           }
         },
         "zh-Hans": {

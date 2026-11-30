@@ -40,7 +40,7 @@
     },
     {
       "key": "club.ops.create.currentRecords",
-      "en": "Club records in this read",
+      "en": "Clubs on record now",
       "zh-Hans": "当前读取的俱乐部记录数",
       "accessibilityIdentifier": "club.ops.create.currentRecordCount"
     },
