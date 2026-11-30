@@ -73196,6 +73196,23 @@
         }
       }
     },
+    "d7.imVoice.micDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Microphone access is off. Turn it on in Settings to record a voice message."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "麦克风权限已关闭，请在设置中开启后再录音。"
+          }
+        }
+      }
+    },
     "d7.imVoice.message": {
       "extractionState": "manual",
       "localizations": {
