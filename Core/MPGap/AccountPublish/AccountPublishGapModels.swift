@@ -98,13 +98,19 @@ public struct TeamApplicantItem: Identifiable, Decodable, Equatable, Sendable {
     public let nickname: String
     public let avatarURL: String?
     public let message: String?
+    /// MP team-applicant-rows `appliedAt` / `applyExpireTime` (sub line 持本场票 · N 分钟前申请 · X 后失效).
+    public var appliedAt: Date? = nil
+    public var applyExpireAt: Date? = nil
 
-    public init(id: Int, userID: Int, nickname: String, avatarURL: String? = nil, message: String? = nil) {
+    public init(id: Int, userID: Int, nickname: String, avatarURL: String? = nil, message: String? = nil,
+                appliedAt: Date? = nil, applyExpireAt: Date? = nil) {
         self.id = id
         self.userID = userID
         self.nickname = nickname
         self.avatarURL = avatarURL
         self.message = message
+        self.appliedAt = appliedAt
+        self.applyExpireAt = applyExpireAt
     }
 
     /// K60-B: `POST api/team/applications` rows are `{memberId, memberName, memberAvatar, applyMessage}` (the same row

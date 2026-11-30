@@ -270,8 +270,15 @@ public struct TeamDetailGapApplicantsSection: View {
             applicantAvatar(item.avatarURL)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: item.nickname)
-                if let message = item.message, !message.isEmpty {
-                    Text(verbatim: message).font(.subheadline).foregroundStyle(.secondary)
+                // MP team-applicant-rows `sub`: 持本场票 · N 分钟前申请 · X 后失效, then the message in quotes.
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    G1TeamApplicantSubline(parts: TeamApplicantSubPart.parts(appliedAt: item.appliedAt, expireAt: item.applyExpireAt,
+                                                                             now: context.date))
+                }
+                .font(.subheadline).foregroundStyle(.secondary)
+                if let message = item.message, !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Text(verbatim: "\u{201C}\(message.trimmingCharacters(in: .whitespacesAndNewlines))\u{201D}")
+                        .font(.subheadline).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
