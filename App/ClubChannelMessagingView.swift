@@ -27,6 +27,14 @@ public struct ClubChannelMessagingView: View {
     @State private var showRulesSheet: Bool = false
     @State private var showMemberRosterSheet: Bool = false
     @State private var showReportChannelDialog: Bool = false
+    /// mp-club r3 pass 118: the channel-row 举报该频道 names its own channel (not always the open one).
+    @State private var reportChannelTargetID: Int64?
+    @State private var reportChannelTargetName: String = ""
+    /// mp-club r3 pass 118 (MP `onReportPost` / `onReportComment`: 确认举报？平台将尽快处理。; delete behind a confirm):
+    /// message report / block / delete wait for a confirmation instead of acting on the first tap.
+    @State private var pendingMessageReport: MessagingMessage?
+    @State private var pendingMessageDelete: MessagingMessage?
+    @State private var pendingBlockAuthorID: Int?
     @State private var unreadByChannelID: [Int64: Int] = [:]
     @State private var mentionByChannelID: [Int64: Int] = [:]
     @Environment(\.locale) private var locale
@@ -203,20 +211,25 @@ public struct ClubChannelMessagingView: View {
             }
         }
         .confirmationDialog(
-            copy("举报频道「#\(selectedChannelName)」", "Report channel #\(selectedChannelName)"),
+            copy("举报频道「#\(reportDialogChannelName)」", "Report channel #\(reportDialogChannelName)"),
             isPresented: $showReportChannelDialog,
             titleVisibility: .visible
         ) {
             Button(appLocalized("club.channel.report.spam", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "SPAM_SCAM", detail: "Spam or scam content in channel")
+                submitChannelReport(reasonCode: "SPAM_SCAM", detail: "频道内容涉及垃圾广告或诈骗")
             }
             Button(appLocalized("club.channel.report.harassment", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "HARASSMENT", detail: "Harassment or abusive content in channel")
+                submitChannelReport(reasonCode: "HARASSMENT", detail: "频道内容涉及骚扰或辱骂")
             }
             Button(appLocalized("club.channel.report.illegal", locale: locale), role: .destructive) {
-                submitChannelReport(reasonCode: "OBJECT_CONTENT", detail: "Illegal or objectionable content in channel")
+                submitChannelReport(reasonCode: "OBJECT_CONTENT", detail: "频道内容违法或令人反感")
             }
             Button("action.cancel", role: .cancel) {}
+        } message: {
+            Text(verbatim: copy("平台将尽快处理。", "We'll review it as soon as possible."))
+        }
+        .onChange(of: showReportChannelDialog) { _, isShown in
+            if !isShown { reportChannelTargetID = nil }
         }
         .cySheet(isPresented: $showRulesSheet) {
             NavigationStack {
@@ -291,6 +304,10 @@ public struct ClubChannelMessagingView: View {
     }
 
     private var selectedChannelName: String { selectedChannel?.name ?? "" }
+
+    private var reportDialogChannelName: String {
+        reportChannelTargetID == nil ? selectedChannelName : reportChannelTargetName
+    }
 
     /// mp-club r3 pass 27 (sweep ad55acd94, d4-channel-chat): in a read-only announcement channel a member cannot post,
     /// so the rules gate (which only unlocks posting) is not asked twice; the composer says who can post instead.
@@ -531,15 +548,9 @@ public struct ClubChannelMessagingView: View {
         .accessibilityValue(Text(verbatim: channelSpokenValue(channel)))
         .contextMenu {
             Button(role: .destructive) {
-                Task {
-                    _ = await moderationCoordinator.reportChannel(
-                        channelID: Int(channel.id),
-                        channelName: channel.name,
-                        reasonCode: "OBJECT_CONTENT",
-                        detail: "Reported channel #\(channel.name)",
-                        locale: locale
-                    )
-                }
+                reportChannelTargetID = channel.id
+                reportChannelTargetName = channel.name
+                showReportChannelDialog = true
             } label: {
                 Label(copy("举报该频道", "Report channel"), systemImage: "flag")
             }
@@ -610,39 +621,13 @@ public struct ClubChannelMessagingView: View {
                                         retryFailedMessage(clientMessageID: clientMessageID)
                                     },
                                     onReportMessage: { msg in
-                                        Task {
-                                            _ = await moderationCoordinator.reportMessage(
-                                                message: msg,
-                                                reason: "Objectionable content",
-                                                activeChannelID: Int(selectedChannelID),
-                                                locale: locale
-                                            )
-                                        }
+                                        pendingMessageReport = msg
                                     },
                                     onBlockAuthor: { authorID in
-                                        let nickname = effectiveMemberRoster.first(where: { $0.memberID == authorID })?.nickname
-                                            ?? copy("成员 #\(authorID)", "Member #\(authorID)")
-                                        Task {
-                                            let didBlock = await moderationCoordinator.blockUser(
-                                                targetMemberID: authorID,
-                                                nickname: nickname,
-                                                shouldBlock: true,
-                                                activeChannelID: Int(selectedChannelID),
-                                                locale: locale
-                                            )
-                                            if didBlock {
-                                                ugcSafety?.blockedStore.recordLocalBlock(memberID: authorID, authorName: nickname)
-                                            }
-                                        }
+                                        pendingBlockAuthorID = authorID
                                     },
                                     onDeleteMessage: { msg in
-                                        Task {
-                                            _ = await moderationCoordinator.deleteMessage(
-                                                channelID: Int(selectedChannelID),
-                                                message: msg,
-                                                locale: locale
-                                            )
-                                        }
+                                        pendingMessageDelete = msg
                                     }
                                 )
                             }
@@ -679,6 +664,65 @@ public struct ClubChannelMessagingView: View {
             channelComposerBar
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(.bar)
+        }
+        .modifier(messageModerationPrompts)
+    }
+
+    private var messageModerationPrompts: ChannelMessageModerationPrompts {
+        ChannelMessageModerationPrompts(
+            pendingReport: $pendingMessageReport,
+            pendingDelete: $pendingMessageDelete,
+            pendingBlockAuthorID: $pendingBlockAuthorID,
+            viewerMemberID: viewerMemberID,
+            authorName: { authorID in blockNickname(authorID) },
+            onReport: { msg, reason in submitMessageReport(msg, reason: reason) },
+            onDelete: { msg in submitMessageDelete(msg) },
+            onBlock: { authorID in submitBlock(authorID) }
+        )
+    }
+
+    private func blockNickname(_ authorID: Int) -> String {
+        effectiveMemberRoster.first(where: { $0.memberID == authorID })?.nickname
+            ?? copy("成员 #\(authorID)", "Member #\(authorID)")
+    }
+
+    private func submitMessageReport(_ msg: MessagingMessage, reason: String) {
+        let channelID = Int(selectedChannelID)
+        Task {
+            _ = await moderationCoordinator.reportMessage(
+                message: msg,
+                reason: reason,
+                activeChannelID: channelID,
+                locale: locale
+            )
+        }
+    }
+
+    private func submitMessageDelete(_ msg: MessagingMessage) {
+        let channelID = Int(selectedChannelID)
+        Task {
+            _ = await moderationCoordinator.deleteMessage(
+                channelID: channelID,
+                message: msg,
+                locale: locale
+            )
+        }
+    }
+
+    private func submitBlock(_ authorID: Int) {
+        let nickname = blockNickname(authorID)
+        let channelID = Int(selectedChannelID)
+        Task {
+            let didBlock = await moderationCoordinator.blockUser(
+                targetMemberID: authorID,
+                nickname: nickname,
+                shouldBlock: true,
+                activeChannelID: channelID,
+                locale: locale
+            )
+            if didBlock {
+                ugcSafety?.blockedStore.recordLocalBlock(memberID: authorID, authorName: nickname)
+            }
         }
     }
 
@@ -761,11 +805,21 @@ public struct ClubChannelMessagingView: View {
     // MARK: - Actions
 
     private func submitChannelReport(reasonCode: String, detail: String) {
-        guard let channel = selectedChannel else { return }
+        let targetID: Int64
+        let targetName: String
+        if let rowID = reportChannelTargetID {
+            targetID = rowID
+            targetName = reportChannelTargetName
+        } else if let channel = selectedChannel {
+            targetID = channel.id
+            targetName = channel.name
+        } else {
+            return
+        }
         Task {
             _ = await moderationCoordinator.reportChannel(
-                channelID: Int(channel.id),
-                channelName: channel.name,
+                channelID: Int(targetID),
+                channelName: targetName,
                 reasonCode: reasonCode,
                 detail: detail,
                 locale: locale
@@ -1591,5 +1645,94 @@ public struct ClubChannelMessagingHostView<Reader: ClubReading>: View {
         } catch {
             phase = .failed(copy("无法加载俱乐部频道列表，请点击重试。", "Failed to load club channels. Tap Retry to try again."), retry: nil)
         }
+    }
+}
+
+/// mp-club r3 pass 118: confirmations for the channel chat message menu. MP `pages/club/detail` reports a post or comment
+/// only after 确认举报？平台将尽快处理。 and deletes behind a confirm; the app adds the reason choice the toolbar
+/// 举报当前频道 already offers, and the reason text sent is the fixed Chinese label the review desk reads.
+struct ChannelMessageModerationPrompts: ViewModifier {
+    @Binding var pendingReport: MessagingMessage?
+    @Binding var pendingDelete: MessagingMessage?
+    @Binding var pendingBlockAuthorID: Int?
+    let viewerMemberID: Int
+    let authorName: (Int) -> String
+    let onReport: (MessagingMessage, String) -> Void
+    let onDelete: (MessagingMessage) -> Void
+    let onBlock: (Int) -> Void
+
+    @Environment(\.locale) private var locale
+
+    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    private var reportShown: Binding<Bool> {
+        Binding(get: { pendingReport != nil }, set: { if !$0 { pendingReport = nil } })
+    }
+
+    private var deleteShown: Binding<Bool> {
+        Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } })
+    }
+
+    private var blockShown: Binding<Bool> {
+        Binding(get: { pendingBlockAuthorID != nil }, set: { if !$0 { pendingBlockAuthorID = nil } })
+    }
+
+    private var deleteIsOwn: Bool {
+        (pendingDelete?.senderID ?? 0) == viewerMemberID
+    }
+
+    private var blockName: String {
+        authorName(pendingBlockAuthorID ?? 0)
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .confirmationDialog(
+                copy("举报该消息", "Report message"),
+                isPresented: reportShown,
+                titleVisibility: .visible,
+                presenting: pendingReport
+            ) { msg in
+                Button(copy("垃圾广告或诈骗", "Spam or scam"), role: .destructive) {
+                    onReport(msg, "垃圾广告或诈骗")
+                }
+                Button(copy("骚扰或辱骂", "Harassment or abuse"), role: .destructive) {
+                    onReport(msg, "骚扰或辱骂")
+                }
+                Button(copy("违法或令人反感的内容", "Illegal or objectionable content"), role: .destructive) {
+                    onReport(msg, "违法或令人反感的内容")
+                }
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("确认举报？平台将尽快处理。", "Report this message? We'll review it as soon as possible."))
+            }
+            .confirmationDialog(
+                deleteIsOwn ? copy("撤回这条消息？", "Recall this message?") : copy("删除这条消息？", "Delete this message?"),
+                isPresented: deleteShown,
+                titleVisibility: .visible,
+                presenting: pendingDelete
+            ) { msg in
+                Button(deleteIsOwn ? copy("撤回", "Recall") : copy("删除", "Delete"), role: .destructive) {
+                    onDelete(msg)
+                }
+                .accessibilityIdentifier("club.channel.message.deleteConfirm")
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("频道里的所有人都将看不到这条消息，此操作无法撤销。", "Everyone in the channel will stop seeing it. This can't be undone."))
+            }
+            .confirmationDialog(
+                copy("拉黑 \(blockName)？", "Block \(blockName)?"),
+                isPresented: blockShown,
+                titleVisibility: .visible,
+                presenting: pendingBlockAuthorID
+            ) { authorID in
+                Button(copy("拉黑", "Block"), role: .destructive) {
+                    onBlock(authorID)
+                }
+                .accessibilityIdentifier("club.channel.message.blockConfirm")
+                Button("action.cancel", role: .cancel) {}
+            } message: { _ in
+                Text(verbatim: copy("你将不再看到 TA 的消息。", "You won't see their messages anymore."))
+            }
     }
 }

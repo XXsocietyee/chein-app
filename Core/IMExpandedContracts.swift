@@ -152,8 +152,9 @@ public struct IMRouteProjectionReadState: Equatable {
 /// URL opening, arbitrary router dispatch, or synthetic business mutation. The only click
 /// is the official in-app broadcast id, and only when the card itself carries `bcId`.
 /// mp-nav r3: `activity` / `squarePost` are the MP `system-card-target.js` pages (`pages/activity/detail/index`,
-/// `pages/square/detail/index`); `topic` also takes the MP `pages/topic/index/index?id=` form.
-public enum IMCardDestination: Equatable { case topic(Int), activity(Int), squarePost(Int), review(MessagingCardResult), unsupported }
+/// `pages/square/detail/index`); `topic` also takes the MP `pages/topic/index/index?id=` form; `couponWallet` is the
+/// MP `/subpackageMember/coupon-wallet/index` card action (我的优惠券, the owner's own list, no id).
+public enum IMCardDestination: Equatable { case topic(Int), activity(Int), squarePost(Int), couponWallet, review(MessagingCardResult), unsupported }
 public struct IMCardAction: Equatable {
     public let label: String
     public let isReject: Bool
@@ -208,7 +209,8 @@ public struct IMCardAction: Equatable {
         case .topic(let id)?: return .topic(id)
         case .activity(let id)?: return .activity(id)
         case .squarePost(let id)?: return .squarePost(id)
-        case .blockedCouponWallet?, nil: break
+        case .couponWallet?: return .couponWallet
+        case nil: break
         }
         guard let action, action.hasPrefix("/topic/"), !action.contains("?"), !action.contains("#"), !action.contains("%") else { return .unsupported }
         let tail = String(action.dropFirst(7))

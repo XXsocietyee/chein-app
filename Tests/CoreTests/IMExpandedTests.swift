@@ -217,7 +217,8 @@ final class IMExpandedTests: XCTestCase {
         XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/pages/square/detail/index?id=6")).first?.destination, .squarePost(6))
         XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/pages/topic/index/index?id=7")).first?.destination, .topic(7))
         XCTAssertEqual(IMCardAction.actions(for: try card(sender: 7, action: "/pages/activity/detail/index?id=5")).first?.destination, .unsupported)
-        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/subpackageMember/coupon-wallet/index")).first?.destination, .unsupported)
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 0, action: "/subpackageMember/coupon-wallet/index")).first?.destination, .couponWallet)
+        XCTAssertEqual(IMCardAction.actions(for: try card(sender: 7, action: "/subpackageMember/coupon-wallet/index")).first?.destination, .unsupported)
         let notice = #"{"id":2,"conversationId":9,"senderId":0,"status":0,"msgType":1,"content":"n","extraJson":"{\"type\":\"ACTIVITY_CANCELLED\",\"activityId\":44}"}"#
         let message = try JSONDecoder().decode(MessagingMessage.self, from: Data(notice.utf8))
         XCTAssertEqual(IMCardAction.displayed(for: message).map(\.destination), [.activity(44)])
