@@ -36,7 +36,9 @@ extension EnvironmentValues {
     @State private var working = false
     @State private var showsWallet = false
 
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    private func localized(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), locale: locale))
+    }
 
     var body: some View {
         Group {
@@ -84,27 +86,27 @@ extension EnvironmentValues {
     private var launchingRow: some View {
         HStack(spacing: CYSpacing.sm) {
             ProgressView()
-            Text(c.t("正在打开微信支付…", "Opening WeChat Pay…"))
+            Text(verbatim: localized("registration.appPay.launching"))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("registration.pay.launching")
     }
 
     @ViewBuilder private var paidRows: some View {
-        RegistrationPaidTicketMoment(message: Text(c.t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")))
+        RegistrationPaidTicketMoment(message: Text(localized("registration.appPay.paid")))
             .accessibilityIdentifier("registration.pay.paid")
         Button {
             showsWallet = true
         } label: {
-            Label(c.t("查看门票", "View ticket"), systemImage: "ticket")
+            Label(localized("registration.appPay.viewTicket"), systemImage: "ticket")
         }
         .accessibilityIdentifier("registration.pay.openTicket")
     }
 
     @ViewBuilder private var cancelledRows: some View {
-        RegistrationPayCancelledLine(message: Text(c.t("支付已取消", "Payment canceled")))
+        RegistrationPayCancelledLine(message: Text(localized("registration.appPay.cancelled")))
             .accessibilityIdentifier("registration.pay.cancelled")
-        Button(c.t("重新支付", "Pay again")) {
+        Button(localized("registration.appPay.payAgain")) {
             Task { await launch() }
         }
         .buttonStyle(.borderedProminent)
@@ -117,12 +119,12 @@ extension EnvironmentValues {
     @ViewBuilder private var checkingRows: some View {
         HStack(spacing: CYSpacing.sm) {
             ProgressView()
-            Text(c.t("正在确认支付结果…", "Checking payment…"))
+            Text(verbatim: localized("registration.appPay.checking"))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("registration.pay.checkingResult")
         if context != nil {
-            Button(c.t("刷新", "Refresh")) {
+            Button(localized("registration.appPay.refresh")) {
                 Task { await refresh() }
             }
             .buttonStyle(.bordered)
@@ -133,8 +135,7 @@ extension EnvironmentValues {
 
     private var unavailableRow: some View {
         Label {
-            Text(c.t("未检测到可用的微信，请安装或更新微信后重试。",
-                     "WeChat isn't available. Install or update WeChat, then try again."))
+            Text(verbatim: localized("registration.appPay.weChatUnavailable"))
         } icon: {
             Image(systemName: "exclamationmark.triangle")
         }
@@ -204,13 +205,15 @@ extension EnvironmentValues {
     let registrationID: Int
     @State private var showsWallet = false
 
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
+    private func localized(_ key: String) -> String {
+        String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: key), locale: locale))
+    }
 
     var body: some View {
         Button {
             showsWallet = true
         } label: {
-            Label(c.t("查看门票", "View ticket"), systemImage: "ticket")
+            Label(localized("registration.appPay.viewTicket"), systemImage: "ticket")
         }
         .accessibilityIdentifier("registration.result.openTicket")
         .cySheet(isPresented: $showsWallet) { walletSheet }

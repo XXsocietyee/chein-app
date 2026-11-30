@@ -50,13 +50,13 @@ struct RegistrationPayMethodSection: View {
                     Text(verbatim: name(channel)).tag(channel)
                 }
             } label: {
-                Text(verbatim: CoreLoopCopy(locale: locale).t("支付方式", "Pay with"))
+                Text("registration.payWith.label")
             }
             .pickerStyle(.menu)
             .labelsHidden()
             .disabled(!enabled)
         } label: {
-            Text(verbatim: CoreLoopCopy(locale: locale).t("支付方式", "Pay with"))
+            Text("registration.payWith.label")
         }
         .font(.footnote)
         .accessibilityIdentifier("registration.form.payChannel")
@@ -69,7 +69,7 @@ struct RegistrationPayMethodSection: View {
                     Text(verbatim: name(channel)).tag(channel)
                 }
             } label: {
-                Text(verbatim: CoreLoopCopy(locale: locale).t("支付方式", "Pay with"))
+                Text("registration.payWith.label")
             }
             .pickerStyle(.menu)
             .disabled(!enabled)
@@ -77,7 +77,7 @@ struct RegistrationPayMethodSection: View {
             #if DEBUG
             if RegistrationPayMethod.showsAlipayComingSoon(market: market, alipayReady: alipayOffered) {
                 LabeledContent {
-                    Text(verbatim: CoreLoopCopy(locale: locale).t("即将上线", "Coming soon"))
+                    Text("registration.payWith.comingSoon")
                 } label: {
                     Text(verbatim: name(.alipay))
                 }

@@ -401,7 +401,7 @@ struct ClubOpsCustomerRecordRow: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Label {
-                    Text(verbatim: String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: record.status.localizationKey), table: "ClubOpsCustomer")))
+                    Text(LocalizedStringKey(record.status.localizationKey), tableName: "ClubOpsCustomer")
                 } icon: {
                     Image(systemName: symbol).foregroundStyle(tint)
                 }
