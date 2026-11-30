@@ -304,6 +304,7 @@ import SwiftUI
     }
 }
 @MainActor private struct CoopInvitationReadContent: View {
+    @Environment(\.dismiss) private var dismiss
     let reader: any CoopFlowReading
     let operationScope: String?
     @StateObject private var model: CoopInvitationReadModel
@@ -369,7 +370,10 @@ import SwiftUI
                 // MP wxml:31-34, 43: 正在刷新主题… while a loaded list re-reads; 主题加载失败 + 重试 on failure.
                 if model.topicsBusy, !model.topics.isEmpty { Text("mpr3.coop.invite.topicsRefreshing").cyText(.meta).foregroundStyle(CYColor.textTertiary) }
                 if model.topicsFailed {
-                    CYInlineError(model.topicsRefused ? "mpr3.coop.invite.topicsForbidden" : "mpr3.coop.invite.topicsFailed", retryTitle: "action.retry") { Task { await model.retryTopics(permit) } }
+                    // fix/1130-ui-b B14 (coop/invite wxml:41): no permission / not found offers 返回, not 重试.
+                    CYInlineError(model.topicsRefused ? "mpr3.coop.invite.topicsForbidden" : "mpr3.coop.invite.topicsFailed", retryTitle: model.topicsRefused ? "action.back" : "action.retry") {
+                        if model.topicsRefused { dismiss() } else { Task { await model.retryTopics(permit) } }
+                    }
                         .disabled(model.topicsBusy)
                 }
                 if let locked = model.lockedTopic {
@@ -429,7 +433,9 @@ import SwiftUI
                 } else if model.busy { CYSkeleton(label: "cooperation.loading") }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
-                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: "action.retry") { Task { await model.retryTargets(permit) } }
+                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                        if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
+                    }
                         .disabled(model.targetsBusy)
                 }
                 if !model.busy, !model.targetsFailed, model.lockedTarget == nil {
@@ -453,7 +459,9 @@ import SwiftUI
                 } else if model.busy { CYSkeleton(label: "cooperation.loading") }
                 if model.targetsFailed {
                     // MP wxml:79-81: 合作对象加载失败 + 重试.
-                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: "action.retry") { Task { await model.retryTargets(permit) } }
+                    CYInlineError(model.targetsRefused ? "mpr3.coop.invite.targetsForbidden" : "mpr3.coop.invite.targetsFailed", retryTitle: model.targetsRefused ? "action.back" : "action.retry") {
+                        if model.targetsRefused { dismiss() } else { Task { await model.retryTargets(permit) } }
+                    }
                         .disabled(model.targetsBusy)
                 }
                 if !model.busy, !model.targetsFailed, filtered.isEmpty {
