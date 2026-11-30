@@ -979,6 +979,13 @@ Fetched; checked out `origin/mp/r3-activity` (d67f2b14e) and merged `origin/ui/c
 
 Branch note: a `git rebase` onto the remote before push tried to linearize the combined-r7 merge, stopped on a conflict, and the push in the same command sent the partial rebase (3c4feb453, combined commits replayed without this run's merge or fix). Force-push was not allowed, so a364fe68d merges it with `-s ours`; the branch tree equals the gated 67376ff09 (`git diff` empty). Later runs: rebase only when the branch has no merge commits ahead of the remote, otherwise `git merge`.
 
+## Session (11-30 hourly, official detail collective progress placeholders)
+Fetched; checked out `origin/mp/r3-activity` (583530ccc) and merged `origin/ui/combined-r7` (04ed58d12; `Localizable.xcstrings`: per-key 3-way against base d67f2b14e, no key changed on our side since the base, so combined's file taken as is). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. `k60-states-r3.md` has no `→ activity` row after batch 26. Not done rows are blocked or documented keeps. Taken: the mp-home receipt's "For other lanes" row (continue 102) — official detail collective progress printed "—%" and "— / —" (OWNER GOAL 03:45 P0, placeholder as data).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `pages/activity/official-detail` 集体进度 (wxml:166-178 od-progress-value / 全城已点亮 / od-progress-count / track / tip) | `App/OfficialEventDetailView.swift` (`OfficialCollectiveHeadline`, `OfficialCollectiveCount`), catalog `activityR3.official.detail.collective.pending`, `…collective.goal %lld` (en + zh-Hans) | value + 全城已点亮 → count → track → tip ✓ (unchanged order) | The MP falls back to '—' for a missing `pct` / `current` / `threshold`; native showed "—%" and "— / —" as data. Now a known percent (0 included) keeps the big number over 全城已点亮; a missing one reads 全城点亮进度待更新 / "City progress not reported yet" (headline, secondary). Count: both known → `current / threshold`; only the target → 目标 N / "Goal N"; neither → nothing. Track still only when the percent is known. Level B; unbuilt here |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -1000,6 +1007,7 @@ Branch note: a `git rebase` onto the remote before push tried to linearize the c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run after 583530ccc (official collective progress): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · official detail parity, cb212, official event contracts, localization key catalog suites OK (31)
 - Session 11-30 (bundle shelf plural): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 / 46 **new 0** · missing string keys 0
 - Session 11-30 (organizer console copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0 · `test_cb212_official_detail_page_ready` + `test_official_event_contracts` OK
 - 11-30 run after 0fa6c90ad (bundle detail + pay result): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `BundleCommerce.xcstrings` JSON ok, additions only

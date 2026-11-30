@@ -347703,6 +347703,40 @@
         }
       }
     },
+    "activityR3.official.detail.collective.goal %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %lld"
+          }
+        }
+      }
+    },
+    "activityR3.official.detail.collective.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City progress not reported yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全城点亮进度待更新"
+          }
+        }
+      }
+    },
     "activityR3.official.detail.collective.tipAbsent": {
       "extractionState": "manual",
       "localizations": {
