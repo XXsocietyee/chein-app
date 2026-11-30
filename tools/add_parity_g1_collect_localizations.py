@@ -20,6 +20,17 @@ S = {
     'roam.export.sourceChanged': ('Your records changed while preparing. Prepare the export again.', '来源已变化，已有部分不完整，请重新准备'),
     # monthly-recap wxml:12 fallback message
     'roam.tools.recap.failed': ("Couldn't load this month. Try again.", '暂时没读到，请重试'),
+    # object-cards wxml:73 物品信息 / wxml:80 3D 生成中 / wxml:56 title fallback 藏品 / index.js:172 category-switch failure
+    'objects.information': ('Item information', '物品信息'),
+    'objects.generating': ('Generating 3D', '3D 生成中'),
+    'objects.item': ('Collectible', '藏品'),
+    # stamp-camera index.js:113 camErrMessage; index.js:375 / 407 P3 save failures
+    'media.stamp.cameraIssue': ("The camera couldn't start", '相机没能启动'),
+    'media.stamp.phase.p3.failed.upload': ("The photo didn't upload. Try again.", '照片上传失败，请重试'),
+    'media.stamp.phase.p3.failed.create': ("It wasn't saved. Try again.", '保存失败，请重试'),
+    # badge-3d wxml:32 glow loading line
+    'badge3d.loading.glow': ('Preparing the glowing badge…', '正在准备发光徽章…'),
+    'objects.filterFailed': ("This category didn't load. Tap it again to try.", '这一类没读到，再点一次试试'),
 }
 
 

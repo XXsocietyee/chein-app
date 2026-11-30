@@ -378,11 +378,14 @@ enum ObjectBadgeShowroomMode: Equatable {
                         }
                         // B3D-4: MP stage hint; under Reduce Motion it says the spin is off.
                         // B3D-1: a pin badge reads the pin hint (Core `ObjectBadgeTurntable.hintKey`).
-                        Text(reduceMotion ? "objects.badge3d.hint.reduced"
-                             : (parameters.style == "pin" ? "objects.badge3d.hint.pin" : "objects.badge3d.hint.drag"))
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textTertiary)
-                            .accessibilityIdentifier("objects.badge3d.hint")
+                        // G1-collect (MP badge-3d wxml:31-32): 已减少动态效果 under Reduce Motion; the pin keeps its
+                        // 点一下转一圈，左右拖动 line; the enamel and glow stages carry no hint once ready.
+                        if reduceMotion || parameters.style == "pin" {
+                            Text(reduceMotion ? "objects.badge3d.hint.reduced" : "objects.badge3d.hint.pin")
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityIdentifier("objects.badge3d.hint")
+                        }
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.bottom, CYSpacing.lg)
@@ -392,7 +395,8 @@ enum ObjectBadgeShowroomMode: Equatable {
                 .themeDomain(.player)
                 .accessibilityIdentifier("objects.badge3d.ready")
             } else {
-                CYSkeleton(variant: .detail, label: "badge3d.loading")
+                // MP badge-3d wxml:32: 正在准备发光徽章… for the glow style, 正在准备 3D 徽章… otherwise.
+                CYSkeleton(variant: .detail, label: parameters.style == "glow" ? "badge3d.loading.glow" : "badge3d.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .cyDomainPageBackground()
                     .themeDomain(.player)
