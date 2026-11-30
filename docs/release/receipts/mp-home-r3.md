@@ -1095,8 +1095,20 @@ On `origin/mp/r3-home` (continue 111) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/topic/index/index.js` onTransferToClub (BL-201) → `App/TopicDetailView.swift` `loadClubsForTransfer` / `performTopicClubTransfer` | combined-r7 replaced the 已移交 alert (去配置票种 → 定价 when a pricing destination is injected, else the new topic) and in the same hunk dropped the continue-110 guards: a second 移交给俱乐部 tap copied another draft, and the empty copy went back to 暂无可移交的俱乐部. | **Fixed**: kept combined's alert button; restored the `transferredTopicID` / `popupBusy` guards, the 已移交，请到新主题继续配置 toast and the MP empty copy 你还没有可承接的俱乐部. Coordinator: when merging, keep both (alert from combined, guards from `mp/r3-home`). |
 | `scene-play-activity-detail` host 取消活动并退款 confirm → `App/ActivityHostCancelView.swift` `confirmMessage` | Unknown paid count: en read "The paid attendee count is unknown…", zh read 将给 — 位已付款玩家全额退款 (placeholder as data). | **Fixed**: zh now reads 已付款人数未知，暂不能确认退款。 Known counts unchanged. |
+<<<<<<< HEAD
+=======
+
+## Round 3 continue (113) — host-cancel summary read Chinese in en
+
+On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; the BL-201 `transferredTopicID` guard in `App/TopicDetailView.swift` survived). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). Area re-scan of em-dash values: activity 分类 / 集合点 and topic duration "—" match MP `scene-play-activity-detail/index.wxml:34-36` and `pages/topic`.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `scene-play-activity-detail` [C8-05] 取消活动并退款 summary → `App/ActivityHostCancelView.swift:268` via `App/CoreLoopCopy.swift` `tr` | The summary passes 将给 N 位已付款玩家全额退款，不可撤销。… (full-width comma) to `CoreLoopCopy.tr`, whose matcher only knew the half-width-comma sentence, so the **English UI showed the raw Chinese sentence** (P0: untranslated text). | **Fixed**: `tr` accepts both commas; `CoreLoopCopyPluralTests.testPaidAttendeeRefundSentence` adds the full-width case. The confirm dialog zh copy (`:253`) now uses the full-width comma too, matching `:268`. |
+>>>>>>> origin/ui/combined-r7
 
 ## Not done / follow-ups
+- Needs a simulator pass (continue 113): host 取消活动并退款 sheet in en reads "N paid attendees will receive a full refund…" (no Chinese); zh unchanged.
 - Needs a simulator pass (continue 112): topic owner 移交给俱乐部 twice → second tap shows 已移交，请到新主题继续配置; 已移交 alert 去配置票种 opens 定价 (en + zh-Hans).
 - Needs a simulator pass (continue 110): topic owner transfers once, a second tap on 移交给俱乐部 shows 已移交，请到新主题继续配置; no clubs shows 你还没有可承接的俱乐部 (en + zh-Hans).
 - Needs a simulator pass (continue 108): searchmap 筛选 — tap 今天, the row shows a check and 明天 none; turning off 开始日期 clears it (en + zh-Hans, AX5).

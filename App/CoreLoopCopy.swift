@@ -26,8 +26,10 @@ struct CoreLoopCopy {
         if zh.hasSuffix(" 天内过期") {
             return "Expires in \(Self.count(zh.dropLast(" 天内过期".count), "day", "days"))"
         }
-        if zh.hasPrefix("将给 "), zh.hasSuffix(" 位已付款玩家全额退款,不可撤销。活动同时下架。") {
-            let count = zh.dropFirst("将给 ".count).dropLast(" 位已付款玩家全额退款,不可撤销。活动同时下架。".count)
+        // Core keeps the MP half-width comma; native host-cancel copy uses the full-width one. Both read in en.
+        for tail in [" 位已付款玩家全额退款,不可撤销。活动同时下架。", " 位已付款玩家全额退款，不可撤销。活动同时下架。"]
+        where zh.hasPrefix("将给 ") && zh.hasSuffix(tail) {
+            let count = zh.dropFirst("将给 ".count).dropLast(tail.count)
             return "\(Self.count(count, "paid attendee", "paid attendees")) will receive a full refund. This cannot be undone and the event will be unlisted."
         }
         if zh.hasPrefix("全队已完成 "), zh.hasSuffix(" 个节点") {
