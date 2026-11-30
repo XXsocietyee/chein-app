@@ -28,7 +28,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅查看本人工单、公开消息和历史事件。不会创建、回复或修改工单，也不读取附件。服务尚未配置时不会发送请求。"
+            "value": "这里可以查看你的工单、客服回复和处理记录。此处不能修改工单，也不能打开附件。"
           }
         }
       }
@@ -44,7 +44,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原工单关联对象，不代表当前业务授权或资金结果。"
+            "value": "开单时关联的内容，不代表当前的权限或付款状态。"
           }
         }
       }
@@ -60,7 +60,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此消息有关联附件，本只读入口不提供附件读取。"
+            "value": "这条消息带有附件，此处无法打开。"
           }
         }
       }
@@ -108,7 +108,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原工单时区"
+            "value": "时区"
           }
         }
       }
@@ -124,7 +124,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原创建时间"
+            "value": "提交时间"
           }
         }
       }
@@ -140,7 +140,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前服务时限状态"
+            "value": "响应时效"
           }
         }
       }
@@ -156,7 +156,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原首响截止时间"
+            "value": "首次回复截止"
           }
         }
       }
@@ -172,7 +172,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原解决截止时间"
+            "value": "解决截止"
           }
         }
       }
@@ -188,7 +188,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开消息"
+            "value": "回复"
           }
         }
       }
@@ -204,7 +204,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取未返回公开消息。"
+            "value": "暂无回复"
           }
         }
       }
@@ -220,7 +220,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载更多公开消息"
+            "value": "加载更多回复"
           }
         }
       }
@@ -236,7 +236,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取此工单"
+            "value": "刷新此工单"
           }
         }
       }
@@ -252,7 +252,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原事件历史"
+            "value": "处理记录"
           }
         }
       }
@@ -268,7 +268,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "事件中的状态属于当时的原记录，不是当前状态，也不能代替某次操作的回执。未捕获或不可用不代表操作未发生。"
+            "value": "处理记录显示的是每一步当时的状态，不是当前状态。没有显示的步骤不代表没有发生。"
           }
         }
       }
@@ -284,7 +284,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取范围没有可见事件。"
+            "value": "暂无处理记录"
           }
         }
       }
@@ -300,7 +300,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取原事件历史"
+            "value": "查看处理记录"
           }
         }
       }
@@ -316,7 +316,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取更早事件"
+            "value": "查看更早的记录"
           }
         }
       }
@@ -332,7 +332,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本人工单"
+            "value": "我的工单"
           }
         }
       }
@@ -348,7 +348,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取未返回工单。"
+            "value": "暂无工单"
           }
         }
       }
@@ -380,7 +380,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新读取工单列表"
+            "value": "刷新工单"
           }
         }
       }
@@ -396,7 +396,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前读取权限不可用或已变化，请返回后重新打开。未发送新内容。"
+            "value": "工单暂时无法查看，请返回后重新打开。"
           }
         }
       }
@@ -412,7 +412,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会话已变化，旧内容已清除。"
+            "value": "账号已变化，之前的工单已清除。"
           }
         }
       }
@@ -428,7 +428,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "读取权限已被拒绝，旧内容已清除。"
+            "value": "你没有权限查看这些工单。"
           }
         }
       }
@@ -444,7 +444,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回内容无法核实，未展示旧结果为新结果。"
+            "value": "工单加载异常，请重试。"
           }
         }
       }
@@ -460,7 +460,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次读取未完成，可重新读取。"
+            "value": "工单加载失败，请重试。"
           }
         }
       }
@@ -476,7 +476,503 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "返回内容超过安全展示范围，未截取为完整结果。"
+            "value": "内容过长，无法在此显示。"
+          }
+        }
+      }
+    },
+    "state.OPEN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理中"
+          }
+        }
+      }
+    },
+    "state.PENDING_MEMBER": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待你回复"
+          }
+        }
+      }
+    },
+    "state.PENDING_AGENT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待客服回复"
+          }
+        }
+      }
+    },
+    "state.RESOLVED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解决"
+          }
+        }
+      }
+    },
+    "state.CLOSED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭"
+          }
+        }
+      }
+    },
+    "state.REOPENED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重新打开"
+          }
+        }
+      }
+    },
+    "sender.MEMBER": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
+    "sender.AGENT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客服"
+          }
+        }
+      }
+    },
+    "sender.SYSTEM": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统"
+          }
+        }
+      }
+    },
+    "sender.BOT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assistant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能助手"
+          }
+        }
+      }
+    },
+    "actor.MEMBER": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你"
+          }
+        }
+      }
+    },
+    "actor.SUPPORT": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Support"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "客服"
+          }
+        }
+      }
+    },
+    "actor.SYSTEM": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统"
+          }
+        }
+      }
+    },
+    "event.CREATED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交工单"
+          }
+        }
+      }
+    },
+    "event.REPLY": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复"
+          }
+        }
+      }
+    },
+    "event.CLOSE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭工单"
+          }
+        }
+      }
+    },
+    "event.REOPEN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopened"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开"
+          }
+        }
+      }
+    },
+    "event.RATE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评价"
+          }
+        }
+      }
+    },
+    "event.REPLY_REJECTED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reply not sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复未成功"
+          }
+        }
+      }
+    },
+    "event.CLOSE_REJECTED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close not applied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭未成功"
+          }
+        }
+      }
+    },
+    "event.REOPEN_REJECTED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen not applied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新打开未成功"
+          }
+        }
+      }
+    },
+    "event.RATE_REJECTED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rating not saved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "评价未成功"
+          }
+        }
+      }
+    },
+    "event.ASSIGN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assigned"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已分配客服"
+          }
+        }
+      }
+    },
+    "event.RESOLVE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resolved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已解决"
+          }
+        }
+      }
+    },
+    "event.CLOSED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭"
+          }
+        }
+      }
+    },
+    "event.SLA_BREACHED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past due"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已超时"
+          }
+        }
+      }
+    },
+    "event.ESCALATED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escalated"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已升级处理"
+          }
+        }
+      }
+    },
+    "result.APPLIED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成"
+          }
+        }
+      }
+    },
+    "result.REJECTED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not applied"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未成功"
+          }
+        }
+      }
+    },
+    "result.NOT_CAPTURED": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未记录"
+          }
+        }
+      }
+    },
+    "result.UNAVAILABLE": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不可用"
           }
         }
       }

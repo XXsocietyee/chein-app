@@ -1,6 +1,22 @@
 import SwiftUI
 
 func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "SupportTicketRead") }
+/// mp-mine r3 continue 122: the closed server codes (`SupportTicketReadContracts` sets) read as words in both
+/// languages instead of OPEN / PENDING_AGENT / MEMBER; an unknown code still shows as sent.
+private let supportTicketReadEnumKeys: Set<String> = [
+    "state.OPEN", "state.PENDING_MEMBER", "state.PENDING_AGENT", "state.RESOLVED", "state.CLOSED", "state.REOPENED",
+    "sender.MEMBER", "sender.AGENT", "sender.SYSTEM", "sender.BOT",
+    "actor.MEMBER", "actor.SUPPORT", "actor.SYSTEM",
+    "event.CREATED", "event.REPLY", "event.CLOSE", "event.REOPEN", "event.RATE", "event.REPLY_REJECTED",
+    "event.CLOSE_REJECTED", "event.REOPEN_REJECTED", "event.RATE_REJECTED", "event.ASSIGN", "event.RESOLVE",
+    "event.CLOSED", "event.SLA_BREACHED", "event.ESCALATED",
+    "result.APPLIED", "result.REJECTED", "result.NOT_CAPTURED", "result.UNAVAILABLE"
+]
+func supportTicketReadEnum(_ group: String, _ raw: String) -> Text {
+    let key = group + "." + raw
+    if supportTicketReadEnumKeys.contains(key) { return supportTicketReadText(key) }
+    return Text(verbatim: raw)
+}
 /// r463's list and selected details remain in the same screen. No create, message composer or attachment action.
 @MainActor struct SupportTicketReadView: View {
     @ObservedObject var session: AppSession
@@ -14,25 +30,25 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
     var body: some View {
         let rendered = readIntent()
         Form {
-            Section { CYHeroHeader("title", tableName: "SupportTicketRead").listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
             Section { supportTicketReadText("boundary").cyText(.bodyCompact) }
             if let flow, flow.isCurrent {
                 if let ticket = flow.ticket {
                     Section {
                         Text(verbatim: ticket.subject).textSelection(.enabled)
                         Text(verbatim: ticket.ticket_no).cyText(.meta).textSelection(.enabled)
-                        field("status", ticket.status); field("category", ticket.category)
+                        LabeledContent { supportTicketReadEnum("state", ticket.status) } label: { supportTicketReadText("status") }
+                        field("category", ticket.category)
                         field("timezone", ticket.timezone); field("created", ticket.create_time)
                         field("sla", ticket.sla_state); field("firstDue", ticket.sla_first_due_at); field("resolveDue", ticket.sla_resolve_due_at)
                         if let reference = ticket.related_reference {
                             supportTicketReadText("reference").cyText(.meta)
-                            Text(verbatim: reference.domain_type + " #" + reference.resource_id + " · MEMBER #" + reference.owner_member_id).cyText(.meta).textSelection(.enabled)
+                            Text(verbatim: reference.domain_type + " #" + reference.resource_id).cyText(.meta).textSelection(.enabled)
                         }
                     }
                     Section {
                         ForEach(flow.messages) { message in
                             VStack(alignment: .leading, spacing: 6) {
-                                Text(verbatim: message.sender_type).cyText(.meta)
+                                supportTicketReadEnum("sender", message.sender_type).cyText(.meta)
                                 Text(verbatim: message.content).textSelection(.enabled)
                                 Text(verbatim: message.create_time).cyText(.meta)
                                 if !message.attachments.isEmpty { supportTicketReadText("attachmentsUnavailable").cyText(.meta) }
@@ -46,13 +62,15 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                         supportTicketReadText("timelineBoundary").cyText(.meta)
                         ForEach(flow.events) { event in
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(verbatim: event.event_type + " · " + event.actor_type)
-                                Text(verbatim: event.result_state).cyText(.meta)
-                                if let status = event.historical_status { Text(verbatim: status).cyText(.meta) }
+                                HStack(spacing: 4) {
+                                    supportTicketReadEnum("event", event.event_type)
+                                    Text(verbatim: "·").accessibilityHidden(true)
+                                    supportTicketReadEnum("actor", event.actor_type)
+                                }
+                                supportTicketReadEnum("result", event.result_state).cyText(.meta)
+                                if let status = event.historical_status { supportTicketReadEnum("state", status).cyText(.meta) }
                                 if let reason = event.reason { Text(verbatim: reason).cyText(.meta) }
                                 if let sla = event.historical_sla_state { Text(verbatim: sla).cyText(.meta) }
-                                if let version = event.historical_version { Text(verbatim: "v" + String(version)).cyText(.meta) }
-                                if let original = event.request_id { Text(verbatim: original).cyText(.meta).textSelection(.enabled) }
                                 Text(verbatim: event.created_at).cyText(.meta)
                             }
                         }
@@ -66,7 +84,11 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                             Button { run(rendered) { await $0.open(row, intent: $1) } } label: {
                                 VStack(alignment: .leading, spacing: 5) {
                                     Text(verbatim: row.subject)
-                                    Text(verbatim: row.ticket_no + " · " + row.status).cyText(.meta)
+                                    HStack(spacing: 4) {
+                                        Text(verbatim: row.ticket_no)
+                                        Text(verbatim: "·").accessibilityHidden(true)
+                                        supportTicketReadEnum("state", row.status)
+                                    }.cyText(.meta)
                                 }
                             }.disabled(flow.busy || !flow.reader.allows(.detail))
                             .accessibilityIdentifier("support.read.row." + row.ticket_no)
@@ -90,6 +112,7 @@ func supportTicketReadText(_ key: String) -> Text { Text(LocalizedStringKey(key)
                 CYSignInRequiredState(identifier: "support.read.signIn").listRowBackground(Color.clear)
             } else { supportTicketReadText("error.disabled") }
         }
+        .navigationTitle(supportTicketReadText("title")).navigationBarTitleDisplayMode(.inline)
         .cyGroupedSurface().privacySensitive().accessibilityIdentifier("support.read.screen")
         .onAppear { visible = true; if identity == nil { identity = session.supportTicketReadIdentity }; start() }
         .onDisappear { visible = false; retire(preserveSelection: true) }
