@@ -330,18 +330,20 @@ extension EnvironmentValues {
 }
 
 /// A normal unavailable destination, not an activation switch or a permission prompt.
+/// k60-states #667 (F11): the shared `CYStateLayout` with 返回 / Back on the pushed page (Settings → 位置共享,
+/// profile → 共享位置), so the unavailable state is not a dead end; title and reason keep the page's own words.
 @MainActor private struct PersonalLocationShareUnavailableView: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     var body: some View {
-        ScrollView {
-            ContentUnavailableView {
-                Label {
-                    Text("personalLocationShare.unavailable.title", tableName: "PersonalLocationShare")
-                } icon: { Image(systemName: "location.slash") }
-            } description: {
-                Text("personalLocationShare.unavailable.description", tableName: "PersonalLocationShare")
-            }
-        }
-        .navigationTitle(Text("personalLocationShare.title.management", tableName: "PersonalLocationShare")).navigationBarTitleDisplayMode(.inline)
-        .accessibilityIdentifier("personalLocationShare.unavailable")
+        CYStateLayout(kind: .generic,
+                      title: Text("personalLocationShare.unavailable.title", tableName: "PersonalLocationShare"),
+                      detail: Text("personalLocationShare.unavailable.description", tableName: "PersonalLocationShare"),
+                      primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
+                      primaryIdentifier: "personalLocationShare.unavailable.back")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+            .navigationTitle(Text("personalLocationShare.title.management", tableName: "PersonalLocationShare")).navigationBarTitleDisplayMode(.inline)
+            .accessibilityIdentifier("personalLocationShare.unavailable")
     }
 }

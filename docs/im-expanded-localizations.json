@@ -68,11 +68,11 @@
     "zh-Hans": "提交中…"
   },
   "im.full.unknown": {
-    "en": "The outcome is unknown. Check the conversation before retrying the unchanged request.",
+    "en": "We couldn't confirm this. Check the conversation before trying again.",
     "zh-Hans": "结果未知。请先检查会话，再决定是否重试原请求。"
   },
   "im.full.retrySame": {
-    "en": "Retry unchanged request",
+    "en": "Try again",
     "zh-Hans": "重试原请求"
   },
   "im.full.rejected": {
@@ -84,7 +84,7 @@
     "zh-Hans": "此会话已结束。"
   },
   "im.full.acknowledged": {
-    "en": "The server acknowledged this action.",
+    "en": "Done.",
     "zh-Hans": "服务器已确认此操作。"
   },
   "im.full.start": {
@@ -128,7 +128,7 @@
     "zh-Hans": "同意并选择图片"
   },
   "im.full.uploadConsent": {
-    "en": "Upload this image to the configured service? Sending it requires a separate review.",
+    "en": "Upload this image? You'll confirm again before it's sent.",
     "zh-Hans": "将此图片上传到已配置服务？发送前还需单独确认。"
   },
   "im.full.upload": {
@@ -140,7 +140,7 @@
     "zh-Hans": "图片已上传，请确认后再发送。"
   },
   "im.full.uploadUnknown": {
-    "en": "Upload outcome unknown. Check before starting another upload.",
+    "en": "We couldn't confirm the upload. Check before uploading again.",
     "zh-Hans": "上传结果未知，请检查后再开始新的上传。"
   }
 }

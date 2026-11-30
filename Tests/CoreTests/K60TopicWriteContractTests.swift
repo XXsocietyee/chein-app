@@ -188,4 +188,47 @@ import FoundationNetworking
         XCTAssertEqual(readBundle?.reviewState, "PENDING")
         XCTAssertEqual(readBundle?.bundledTemplateIDs, [41])
     }
+
+    // MARK: api/topic/v2/update (whitelisted edit of a topic whose chapters already carry story blocks)
+
+    func testTopicV2UpdateIsJSONPostWithWhitelistedBodyAfterFreshReadbackAndDecodesTheBundleAcknowledgment() async throws {
+        let s = try topicWriteSession(), t = TopicWriteRecorder(), store = ProjectEditLocalStore(storage: ProjectEditMemoryStorage())
+        let detail = try ProjectEditRemoteFixtures.detail(product: .city, scope: .whitelist)
+        let baseline = try ProjectEditContract.decodeEditDetail(detail, expectedTopicID: 71, owner: .personal)
+        XCTAssertEqual(baseline.scope, .whitelist)
+        var draft = baseline.draft
+        draft.name = "Owned fixture route, story renamed"
+        let payload = try ProjectEditContract.payload(draft, topicID: 71, scope: .whitelist)
+        XCTAssertEqual(try ProjectEditStoryContract.path(payload: payload, baseline: baseline), "api/topic/v2/update")
+        let op = ProjectEditPending(operationID: UUID(), ownerKey: s.ownerKey, identity: try ProjectEditDraftIdentity(topicID: 71),
+                                    payload: payload, baseline: baseline)
+        try store.savePending(op, session: s)
+        let ack: ProjectEditJSON = .object([
+            "topicId": .number(71), "auditTaskId": .number(3302), "reviewState": .string("PENDING"), "published": .bool(true),
+            "bundledTemplateIds": .array([]), "commercialAwaitingReview": .bool(false), "reviewPassed": .bool(true),
+            "publicVisible": .bool(true), "contentRevisionNo": .number(4)])
+        t.replies["/api/topic/edit-detail"] = detail
+        t.replies["/api/topic/v2/update"] = try topicWriteEnvelope(ack)
+        let result = try await topicWriteService(s, t, store, paths: ["api/topic/v2/update"]).submit(op, session: s)
+        XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, ["/api/topic/edit-detail", "/api/topic/v2/update"])
+        let request = try XCTUnwrap(t.requests.last)
+        XCTAssertEqual(request.httpMethod, "POST")
+        XCTAssertNil(request.url?.query)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Content-Type"), "application/json")
+        let body = topicWriteJSON(request)
+        XCTAssertEqual(Set(body.keys), Set(ProjectEditContract.whitelist + ["id"]))
+        XCTAssertEqual((body["id"] as? NSNumber)?.intValue, 71)
+        XCTAssertEqual(body["name"] as? String, "Owned fixture route, story renamed")
+        XCTAssertNil(body["chapters"])
+        XCTAssertNil(body["tickets"])
+        guard case .bundleAcknowledged(let operationID, let acknowledgment) = result else { return XCTFail("expected a bundle acknowledgment, got \(result)") }
+        XCTAssertEqual(operationID, op.operationID)
+        XCTAssertEqual(acknowledgment.topicID, 71)
+        XCTAssertEqual(acknowledgment.auditTaskID, 3302)
+        XCTAssertEqual(acknowledgment.reviewState, "PENDING")
+        XCTAssertTrue(acknowledgment.published)
+        XCTAssertEqual(acknowledgment.bundledTemplateIDs, [])
+        XCTAssertEqual(acknowledgment.publicVisible, true)
+        XCTAssertEqual(acknowledgment.contentRevisionNo, 4)
+    }
 }

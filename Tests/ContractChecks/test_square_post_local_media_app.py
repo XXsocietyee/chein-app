@@ -46,7 +46,8 @@ class SquarePostLocalMediaAppSourceTests(unittest.TestCase):
         self.assertLess(s.index(branch), s.index('selection.beginInspection(id)'))
         for absent in ['AVPlayer', 'AVURLAsset', 'maximumVideoBytes:', 'maximumVideoDurationMilliseconds:', 'URLSession', 'uploadReceipt']:
             self.assertNotIn(absent, s + self.inspector())
-        self.assertIn('No video file was read or uploaded', s)
+        self.assertIn('t("square.localMedia.videoUnavailable.detail")', s)  # copy moved to the catalog (k60-states #661, mp-activity-b)
+        self.assertIn('No video file was read or uploaded', self.read('Resources/Localizable.xcstrings'))
         self.assertIn('case .bytesBoundMetadata(let evidence)', s)
         self.assertIn('guard state == .imagePreview', s)
     def test_provider_file_consumed_in_callback_with_actual_byte_bound(self):
@@ -157,7 +158,8 @@ class SquarePostLocalMediaAppSourceTests(unittest.TestCase):
         s = self.host()
         for identifier in ['saveServer', 'review']:
             self.assertRegex(s, r'\.disabled\(!coordinator\.grants\.live \|\| coordinator\.busy \|\| localMedia\.hasSelection\)\.accessibilityIdentifier\("squareWorkspace\.' + identifier + r'"\)')
-        self.assertIn("Photos that aren't uploaded aren't saved with drafts", self.model())  # copy: player wording, no 'server' (mp-activity 81st session)
+        self.assertIn('t("square.localMedia.pendingBoundary")', self.model())  # copy in the catalog (k60-states #661, mp-activity-b)
+        self.assertIn("Photos that aren't uploaded aren't saved with drafts", self.read('Resources/Localizable.xcstrings'))  # player wording, no 'server' (mp-activity 81st session)
     def test_authored_app_tests_cover_real_decode_and_late_callback_boundaries(self):
         s = self.read('Tests/AppUnitTests/SquarePostLocalMediaPresentationTests.swift')
         for value in ['testImageDecodeOwnsBytesAndPreviewWithoutUpgradingCoreAuthority',

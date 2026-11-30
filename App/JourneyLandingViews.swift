@@ -404,7 +404,7 @@ struct JourneyLandingView: View {
                             Button(action: onPrimary) {
                                 HStack(spacing: CYSpacing.sm) {
                                     if content.busy { ProgressView() }
-                                    else if content.claimDone { Image(systemName: "checkmark") }
+                                    else if content.claimDone { Image(systemName: "checkmark").accessibilityHidden(true) }
                                     Text(primary.title)
                                 }
                                 .frame(maxWidth: .infinity)

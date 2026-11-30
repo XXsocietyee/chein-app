@@ -736,7 +736,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld tickets awaiting check-in"
+            "value": "Awaiting check-in: %lld"
           }
         },
         "zh-Hans": {
@@ -752,7 +752,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld tickets awaiting check-in · Recently joined “%2$@”"
+            "value": "Awaiting check-in: %1$lld · Recently joined “%2$@”"
           }
         },
         "zh-Hans": {
@@ -768,7 +768,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checked in %lld times"
+            "value": "Check-ins: %lld"
           }
         },
         "zh-Hans": {
@@ -784,7 +784,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Checked in %1$lld times · Last %2$@"
+            "value": "Check-ins: %1$lld · Last %2$@"
           }
         },
         "zh-Hans": {
