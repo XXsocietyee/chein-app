@@ -459,7 +459,7 @@ struct ClubActionPanel: View {
         guard !isWorking, coordinator.identity == identity else { return }
         generation &+= 1
         let operation = generation, snapshot = identity, clubID = club.id
-        let reviewedMessage = action == .apply ? joinMessage : ""
+        let reviewedMessage = action == .apply ? ClubApplicationMessage.trimmed(joinMessage) : ""
         let autoSubmit = submitsOnPrepare
         submitsOnPrepare = false
         isWorking = true; issueKey = nil
