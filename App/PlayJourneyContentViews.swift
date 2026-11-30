@@ -126,7 +126,7 @@ private struct JourneyCheckHaptics: ViewModifier {
             HStack(spacing: CYSpacing.md) {
                 number("journey.kept", receipt.kept); number("journey.dc", receipt.dc)
             }.cyText(.meta).foregroundStyle(CYColor.textSecondary)
-            if !receipt.nat.isEmpty { Text(verbatim: receipt.nat).cyText(.meta) }
+            if let natKey = JourneyCheckNatTag.key(receipt.nat) { Text(natKey).cyText(.meta) }
             HStack(spacing: CYSpacing.md) { number("journey.hp", receipt.hp); number("journey.luck", receipt.luck) }
                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
         }.frame(maxWidth: .infinity).padding(CYSpacing.lg)
@@ -195,6 +195,18 @@ enum JourneyCheckTier: String, CaseIterable {
 
 /// 1-20 track with the DC marker and the total filled up to it (mini-program `.jc__track`).
 /// Colour is never the only signal: the result card states success in words.
+/// mp-journey r3 (MP playkit-journey-check `index.js:34` `natTag`): the server code CRIT / FUMBLE reads as
+/// 天然 20 / 天然 1 · 手滑了; any other code shows nothing (never the raw enum).
+enum JourneyCheckNatTag {
+    static func key(_ nat: String) -> LocalizedStringKey? {
+        switch nat.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
+        case "CRIT": return "journey.nat.crit"
+        case "FUMBLE": return "journey.nat.fumble"
+        default: return nil
+        }
+    }
+}
+
 struct JourneyCheckDCTrack: View {
     let total: Int
     let dc: Int
