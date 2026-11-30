@@ -92,17 +92,20 @@ import SwiftUI
             }
             if let state = model.state {
                 Section("playx.advanced.authority") {
-                    // Mini-program summary strip: status word, then the score.
-                    HStack(spacing: CYSpacing.xl) {
-                        let phase = state.status.lowercased()
-                        if PlayAdvancedStatusWord.known.contains(phase) { PlayRuntimePhaseText(phase: phase) }
-                        else if state.status.isEmpty { Text(verbatim: "—").accessibilityLabel(Text("growth.unknownValue")) }
-                        else { Text(verbatim: state.status) }
-                        if let score = state.score { Text("playx.advanced.scoreLine \(score)").monospacedDigit() }
+                    // Mini-program summary strip (advanced-game index.wxml:20): the MP status word for
+                    // RUNNING / COMPLETED / FAILED / EXPIRED only (else nothing, never "—" or the raw enum),
+                    // then 得分 only when the score is above 0.
+                    let statusKey = PlayAdvancedStatusWord.key(for: state.status)
+                    let shownScore = state.score.flatMap { $0 > 0 ? $0 : nil }
+                    if statusKey != nil || shownScore != nil {
+                        HStack(spacing: CYSpacing.xl) {
+                            if let statusKey { Text(statusKey) }
+                            if let shownScore { Text("playx.advanced.scoreLine \(shownScore)").monospacedDigit() }
+                        }
+                        .cyText(.body)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playx.advanced.summary")
                     }
-                    .cyText(.body)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("playx.advanced.summary")
                     if state.deadlineAt != nil {
                         Label("playkit.timedRound", systemImage: "timer")
                             .cyText(.label).foregroundStyle(CYColor.textSecondary)
@@ -346,6 +349,14 @@ private struct PlayAdvancedKitSheetChrome: ViewModifier {
 }
 
 enum PlayAdvancedStatusWord {
-    /// Server statuses that have a localized playx.phase word.
-    static let known: Set<String> = ["running", "completed", "paused", "ended", "failed", "idle", "ready", "done"]
+    /// MP advanced-game status words (index.wxml:20); any other status shows no word.
+    static func key(for status: String) -> LocalizedStringKey? {
+        switch status.uppercased() {
+        case "RUNNING": return "playx.advanced.status.running"
+        case "COMPLETED": return "playx.advanced.status.completed"
+        case "FAILED": return "playx.advanced.status.failed"
+        case "EXPIRED": return "playx.advanced.status.expired"
+        default: return nil
+        }
+    }
 }

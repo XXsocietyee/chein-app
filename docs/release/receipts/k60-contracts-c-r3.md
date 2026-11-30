@@ -639,3 +639,7 @@ Same comparison (455 distinct g–o literals in `Core/`, interpolations normalis
 ## Re-scan 11-30 (after fast-forwarding to `ui/combined-r7` @ `a55a84742`)
 
 Same comparison (455 distinct g–o literals in `Core/`, interpolations normalised to `{}`, merchant included). No new path is unpinned or missing from the receipts. Leftovers are the prefix fragments `/api/official/v2/{parties,organizer-invites}/{}/{}`; their concrete routes already have rows. No test file was added this run.
+
+## Re-scan 11-30 (after fast-forwarding to `ui/combined-r7` @ `fbdc2f827`)
+
+Same comparison (475 distinct g–o literals in `Core/`, interpolations normalised to `{}`, merchant included, `/api/v1/` prefix stripped). No new path is unpinned or missing from the receipts. Leftovers are the prefix fragments `/api/official/v2/{parties,organizer-invites}/{}/{}`; their concrete routes already have rows. No test file was added this run.

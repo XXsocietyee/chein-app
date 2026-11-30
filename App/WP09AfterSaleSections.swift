@@ -4,32 +4,40 @@ import SwiftUI
 struct SourceLineageSection: View {
     let revisionID: String?
     @State private var continued = false
+    @Environment(\.locale) private var locale
 
     private var facts: SourceLineagePresentation { SourceLineagePresentation(sourceContentRevisionId: revisionID) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: W8Text.t("来源版本", "Source version")).cyText(.meta)
+            Text("order.afterSale.source.title").cyText(.meta)
             Text(verbatim: facts.historyLine(chinese: W8Text.isChinese))
                 .cyText(.bodyCompact)
                 .accessibilityIdentifier("sourceLineage.identity")
-            labeled(W8Text.t("继续当前版本", "Continue the current version"),
-                    facts.continueCurrent ? (continued ? W8Text.t("继续使用这一版", "Staying on this version") : W8Text.t("可以继续", "Available")) : WP09Copy.unknown)
-            labeled(W8Text.t("查看新版差异", "View the new-version diff"), WP09Copy.unknown)
-            labeled(W8Text.t("另存新草稿", "Save as a new draft"), WP09Copy.unknown)
+            labeled("order.afterSale.source.continueCurrent", continueValue)
+            labeled("order.afterSale.source.viewDiff", WP09Copy.unknown)
+            labeled("order.afterSale.source.saveAsNew", WP09Copy.unknown)
             if facts.continueCurrent {
                 Button {
                     continued = true
-                } label: { Text(verbatim: W8Text.t("继续当前版本", "Continue the current version")) }
+                } label: { Text("order.afterSale.source.continueCurrent") }
                 .accessibilityIdentifier("sourceLineage.continue")
             }
         }
         .accessibilityIdentifier("sourceLineage.section")
     }
 
-    private func labeled(_ title: String, _ value: String) -> some View {
+    private var continueValue: String {
+        guard facts.continueCurrent else { return WP09Copy.unknown }
+        if continued {
+            return appLocalized("order.afterSale.source.staying", locale: locale)
+        }
+        return appLocalized("order.afterSale.source.available", locale: locale)
+    }
+
+    private func labeled(_ title: LocalizedStringKey, _ value: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(verbatim: title).cyText(.meta)
+            Text(title).cyText(.meta)
             Spacer(minLength: CYSpacing.sm)
             Text(verbatim: value).cyText(.meta)
         }
@@ -80,19 +88,19 @@ struct OrderDeliverySection: View {
     let delivery: OrderDeliveryFacts?
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: W8Text.t("交付", "Delivery")).cyText(.cardTitle)
+            Text("order.afterSale.delivery.title").cyText(.cardTitle)
             if let delivery {
                 Text(verbatim: delivery.headline(chinese: W8Text.isChinese))
                     .accessibilityIdentifier("order.delivery.headline")
                 if !delivery.mixedTickets {
-                    labeled(W8Text.t("谁受益", "Who benefits"), delivery.beneficiaryKind)
-                    labeled(W8Text.t("服务开始", "Service starts"), delivery.serviceStartAt)
-                    labeled(W8Text.t("服务结束", "Service ends"), delivery.serviceEndAt)
+                    labeled("order.afterSale.delivery.beneficiary", delivery.beneficiaryKind)
+                    labeled("order.afterSale.delivery.serviceStarts", delivery.serviceStartAt)
+                    labeled("order.afterSale.delivery.serviceEnds", delivery.serviceEndAt)
                 }
                 if let refund = delivery.refundLine(chinese: W8Text.isChinese) {
-                    labeled(W8Text.t("退款规则", "Refund rule"), refund)
+                    labeled("order.afterSale.delivery.refundRule", refund)
                 }
-                labeled(W8Text.t("金额", "Amount"), delivery.amountLine)
+                labeled("order.afterSale.delivery.amount", delivery.amountLine)
             } else {
                 Text(verbatim: WP09Copy.unknown).accessibilityIdentifier("order.delivery.unknown")
             }
@@ -100,9 +108,9 @@ struct OrderDeliverySection: View {
         .accessibilityIdentifier("order.delivery.section")
     }
 
-    private func labeled(_ title: String, _ value: String?) -> some View {
+    private func labeled(_ title: LocalizedStringKey, _ value: String?) -> some View {
         HStack {
-            Text(verbatim: title).cyText(.meta)
+            Text(title).cyText(.meta)
             Spacer(minLength: CYSpacing.sm)
             Text(verbatim: value?.isEmpty == false ? value! : WP09Copy.unknown).cyText(.meta)
         }
@@ -119,14 +127,14 @@ struct OrderPaymentReturnSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: W8Text.t("支付返回后核对", "Check the order after payment")).cyText(.cardTitle)
+            Text("order.afterSale.paymentReturn.title").cyText(.cardTitle)
             Text(verbatim: phase.title(chinese: W8Text.isChinese))
                 .accessibilityIdentifier("order.paymentReturn.phase")
             Text(verbatim: PaymentChannelNote(channels: channels, chinese: W8Text.isChinese).text)
                 .cyText(.meta)
-            Text(verbatim: phase.unlocksEntitlement
-                 ? W8Text.t("订单已到账。", "The order has been received.")
-                 : W8Text.t("支付返回成功而订单仍待确认时，不开放权益。", "A payment return that succeeds while the order is still pending does not unlock the purchase."))
+            Text(phase.unlocksEntitlement
+                 ? LocalizedStringKey("order.afterSale.paymentReturn.received")
+                 : LocalizedStringKey("order.afterSale.paymentReturn.pendingLocked"))
                 .cyText(.meta)
                 .accessibilityIdentifier("order.paymentReturn.entitlement")
         }
@@ -137,22 +145,23 @@ struct OrderPaymentReturnSection: View {
 /// OWN-U07-04. Pending, processing and completed amounts are the server's. An incomplete set does not show a definite total.
 struct OrderPartialRefundSection: View {
     let settlement: OrderSettlementFacts?
+    @Environment(\.locale) private var locale
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: W8Text.t("部分退款", "Partial refund")).cyText(.cardTitle)
+            Text("order.afterSale.refund.title").cyText(.cardTitle)
             let facts = settlement
-            labeled(W8Text.t("处理阶段", "Stage"), facts?.stageLine ?? WP09Copy.unknown)
-            labeled(W8Text.t("可退金额", "Refundable amount"), facts?.pendingLine ?? WP09Copy.unknown)
-            labeled(W8Text.t("处理中金额", "Amount in progress"), facts?.processingLine ?? WP09Copy.unknown)
-            labeled(W8Text.t("已完成金额", "Completed amount"), facts?.completedLine ?? WP09Copy.unknown)
-            labeled(W8Text.t("合计", "Total"), facts?.totalLine(chinese: W8Text.isChinese) ?? WP09Copy.text("合计未齐", "The total is not complete", chinese: W8Text.isChinese))
+            labeled("order.afterSale.refund.stage", facts?.stageLine ?? WP09Copy.unknown)
+            labeled("order.afterSale.refund.refundable", facts?.pendingLine ?? WP09Copy.unknown)
+            labeled("order.afterSale.refund.inProgress", facts?.processingLine ?? WP09Copy.unknown)
+            labeled("order.afterSale.refund.completed", facts?.completedLine ?? WP09Copy.unknown)
+            labeled("order.afterSale.refund.total", facts?.totalLine(chinese: W8Text.isChinese) ?? appLocalized("order.afterSale.refund.totalIncomplete", locale: locale))
         }
         .accessibilityIdentifier("order.refundImpact.section")
     }
 
-    private func labeled(_ title: String, _ value: String) -> some View {
+    private func labeled(_ title: LocalizedStringKey, _ value: String) -> some View {
         HStack {
-            Text(verbatim: title).cyText(.meta)
+            Text(title).cyText(.meta)
             Spacer(minLength: CYSpacing.sm)
             Text(verbatim: value).cyText(.meta).accessibilityIdentifier("order.refundImpact.value")
         }
@@ -164,7 +173,7 @@ struct CreatorAccrualSection: View {
     let projection: CreatorAccrualProjection
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
-            Text(verbatim: W8Text.t("创作者应计", "Creator accrual")).cyText(.cardTitle)
+            Text("order.afterSale.accrual.title").cyText(.cardTitle)
             ForEach(Array(projection.lines(chinese: W8Text.isChinese).enumerated()), id: \.offset) { _, line in
                 HStack(alignment: .firstTextBaseline) {
                     Text(verbatim: line.title).cyText(.meta)
@@ -173,7 +182,7 @@ struct CreatorAccrualSection: View {
                 }
             }
             if !projection.showsAmounts {
-                Text(verbatim: W8Text.t("稍后重试", "Try again later")).cyText(.meta)
+                Text("order.afterSale.accrual.retryLater").cyText(.meta)
             }
         }
         .accessibilityIdentifier("wallet.accrual.section")
@@ -194,8 +203,8 @@ enum WorkshopPaidInstallAuthority {
     static let reason = "PAID_INSTALL_AUTHORITY_UNAVAILABLE"
     static func confirmSends(host: String?) -> Bool { ReviewedAreaSwitch.moneyPayments(apiHost: host) }
     static func notice(chinese: Bool) -> String {
-        WP09Copy.text("付费安装权限不可用（\(reason)）。不会在这台设备上假装安装已经完成。",
-                      "Paid install authority is unavailable (\(reason)). This device will not pretend an install finished.",
+        WP09Copy.text("付费安装暂未开放。服务器确认前，这台设备不会显示为已安装。",
+                      "Paid installs aren't open yet. This device won't show an install as finished until the server confirms it.",
                       chinese: chinese)
     }
 }
