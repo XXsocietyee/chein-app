@@ -70,6 +70,21 @@ S = {
     'playkit.sensor.preparing': ('Getting ready', '准备中'),
     'playkit.quiet.running': ('Stay quiet', '安静中'),
     'playkit.shout.running': ('Shout!', '喊！'),
+    # play-countin/index.wxml:3 aria-label
+    'playkit.countIn.a11y %lld': ('Starting in %lld seconds', '%lld 秒后开始'),
+    # playkit-typein/index.wxml:6-37 (R5 hint and the terminal skin)
+    'playkit.type.r5Deadline': ('Finish typing before the timed challenge ends', '在限时挑战结束前完成输入'),
+    'playkit.type.terminal.memory': ('Memory check ............ ok', '内存检测 ............ ok'),
+    'playkit.type.terminal.sense': ('Sensor interface ............ ok', '感官接口 ............ ok'),
+    'playkit.type.terminal.langOk': ('Language module ............ ok', '语言模块 ............ ok'),
+    'playkit.type.terminal.langWait': ('Language module ............ waiting for input', '语言模块 ............ 等待输入'),
+    'playkit.type.terminal.prompt %@': ('> Type: %@', '> 请输入：%@'),
+    'playkit.type.terminal.booting': ('Input complete · starting up', '输入完成 · 正在启动'),
+    'playkit.type.terminal.confirming': ('Confirming…', '正在确认…'),
+    'playkit.type.terminal.mistyped': ('Typo — backspace to fix', '输入有误，可退格修改'),
+    'playkit.type.terminal.retype': ('Type it again', '重新输入'),
+    'playkit.type.terminal.firstKey': ('Press the first letter to start the clock', '按下第一个字母开始计时'),
+    'playkit.type.terminal.inputA11y': ('Type the line above', '照着上面那行打一遍'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

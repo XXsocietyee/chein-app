@@ -383,7 +383,9 @@ extension PlayKitScreen {
             NativeGameTimedKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: nativePrepare,
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
-                publish: { nativeChildSubmit = $0 })
+                publish: { nativeChildSubmit = $0 },
+                r5: model.state?.config["outcomeRulesVersion"].integer == 1,
+                r5Deadline: model.state?.deadlineAt != nil)
                 .id(childReset)
         case .ballShake, .quietHold, .compass, .shout:
             NativeGameSensorKit(kind: kind, segment: raw, enabled: enabled, active: model.isCurrent,

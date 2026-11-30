@@ -16,6 +16,10 @@ import SwiftUI
     let revisionIdentity: String
     let currentRevisionIdentity: (() -> String)?
     let publish: (NativeGameSubmit?) -> Void
+    /// MP R5 type-in (`config.outcomeRulesVersion == 1`): no per-kit time limit; the shared round deadline governs.
+    var r5 = false
+    /// R5 with a server `deadlineAt` on the round.
+    var r5Deadline = false
     @State private var expectedRevision = ""
     @State private var timing = PlayKitTimingRun()
     @State private var reaction: PlayKitReactionRun
@@ -33,6 +37,10 @@ import SwiftUI
     @State private var lastStopMs: Int?
     /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
     @State private var attemptAtRun: Int?
+    /// MP `cy-play-countin`: 3-2-1 before a stopwatch / type-in run (skipped with Reduce Motion or the terminal skin).
+    @State private var countIn: Int?
+    @State private var countInToken = UUID()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var typingFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
@@ -40,16 +48,17 @@ import SwiftUI
     init(kind: PlayKitScreenKind, segment: PlayWireValue, enabled: Bool, active: Bool,
          onDirty: @escaping () -> Void, requestReview: @escaping PlayKitReviewRequest,
          revisionIdentity: String = "", currentRevisionIdentity: (() -> String)? = nil,
-         publish: @escaping (NativeGameSubmit?) -> Void) {
+         publish: @escaping (NativeGameSubmit?) -> Void, r5: Bool = false, r5Deadline: Bool = false) {
         self.kind = kind; self.segment = segment; self.enabled = enabled; self.active = active
         self.onDirty = onDirty; self.requestReview = requestReview
         self.revisionIdentity = revisionIdentity; self.currentRevisionIdentity = currentRevisionIdentity
-        self.publish = publish
+        self.publish = publish; self.r5 = r5; self.r5Deadline = r5Deadline
         _reaction = State(initialValue: PlayTimedReactionConfiguration.makeRun(segment: segment))
     }
 
     /// Absent or non-finite seconds stay nil. A literal 0 stays 0.
     private var sourceSeconds: Double? {
+        if kind == .typeIn, r5 { return 0 }
         let value = segment[kind == .stopwatch ? "targetSeconds" : "seconds"].double
         guard let value, value.isFinite else { return nil }
         return value
@@ -162,7 +171,23 @@ import SwiftUI
     }
 
     @ViewBuilder private var timedSections: some View {
-        if kind == .typeIn {
+        if let countIn {
+            Section {
+                Text(verbatim: "\(countIn)")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+                    .accessibilityLabel(Text("playkit.countIn.a11y \(countIn)"))
+                    .accessibilityAddTraits(.updatesFrequently)
+                    .accessibilityIdentifier("playkit.challenge.countIn")
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: countIn)
+        }
+        if kind == .typeIn, terminalSkin {
+            terminalSection
+        } else if kind == .typeIn {
             Section {
                 Text(verbatim: typeInPrompt)
                     .font(.title3.monospaced())
@@ -176,6 +201,9 @@ import SwiftUI
                         if (segment["attempts"].integer ?? 0) > 0, segment["passed"].bool != true {
                             if let reply = PlayKitWrongReply.text(segment: segment) { Text(verbatim: reply) }
                             else { Text("playkit.type.wrongAgain") }
+                        } else if r5 {
+                            // MP R5: 在限时挑战结束前完成输入 with a round deadline, otherwise 不限时.
+                            Text(r5Deadline ? "playkit.type.r5Deadline" : "playkit.type.noLimit")
                         } else if seconds > 0 { Text("playkit.type.goalLine \(typeInGoal)") } else { Text("playkit.type.noLimit") }
                     }
                     .font(.footnote)
@@ -483,10 +511,68 @@ import SwiftUI
         }
     }
 
+    // MARK: Terminal skin (MP `terminal`, the hello-world boot prototype)
+
+    private var terminalSkin: Bool { segment["terminalSkin"].bool == true }
+
+    /// MP `terminal__screen`: boot log (title or SYSTEM BIOS v1.0, three check lines), `> 请输入：target`, the typed line,
+    /// then one status message. The system keyboard stands in for the MP's drawn keys; the first letter starts the run.
+    @ViewBuilder private var terminalSection: some View {
+        let passed = segment["passed"].bool == true
+        let mistyped = !input.isEmpty && !typeInPrompt.hasPrefix(input)
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: terminalLog(passed: passed))
+                    .foregroundStyle(CYColor.successText.opacity(0.8))
+                Text("playkit.type.terminal.prompt \(typeInPrompt)")
+                    .foregroundStyle(CYColor.successText)
+                TextField("", text: $input, axis: .vertical)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.done)
+                    .focused($typingFocused)
+                    .foregroundStyle(mistyped ? CYColor.dangerText : CYColor.successText)
+                    .disabled(!enabled || passed || (timing.phase != .running && timing.phase != .idle && timing.phase != .interrupted))
+                    .onChange(of: input) { _, value in
+                        if value.count > 4096 { input = String(value.prefix(4096)) }
+                        onDirty()
+                        // MP: 按下第一个字母开始计时 — the first key starts the run (no count-in on this skin).
+                        if !value.isEmpty, timing.phase == .idle || timing.phase == .interrupted, countIn == nil { start() }
+                    }
+                    .accessibilityLabel(Text("playkit.type.terminal.inputA11y"))
+                    .accessibilityIdentifier("playkit.type.field")
+                Text(LocalizedStringKey(terminalMessageKey(passed: passed, mistyped: mistyped)))
+                    .foregroundStyle(CYColor.successText.opacity(0.7))
+                    .accessibilityIdentifier("playkit.type.terminal.message")
+            }
+            .font(.body.monospaced())
+            .padding(CYSpacing.md)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .listRowBackground(CYNight.ink0)
+        }
+    }
+
+    private func terminalLog(passed: Bool) -> String {
+        let title = segment["title"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return [title.isEmpty ? "SYSTEM BIOS v1.0" : title,
+                appLocalized("playkit.type.terminal.memory", locale: locale),
+                appLocalized("playkit.type.terminal.sense", locale: locale),
+                appLocalized(passed ? "playkit.type.terminal.langOk" : "playkit.type.terminal.langWait", locale: locale)]
+            .joined(separator: "\n")
+    }
+
+    private func terminalMessageKey(passed: Bool, mistyped: Bool) -> String {
+        if passed { return "playkit.type.terminal.booting" }
+        if timing.phase == .measured { return "playkit.type.terminal.confirming" }
+        if mistyped { return "playkit.type.terminal.mistyped" }
+        if (segment["attempts"].integer ?? 0) > 0 { return "playkit.type.terminal.retype" }
+        return "playkit.type.terminal.firstKey"
+    }
+
     // MARK: Bottom-bar action
 
     private var submitKey: String {
-        "\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)"
+        "\(countIn ?? 0)|\(timing.phase.rawValue)|\(reaction.phase.rawValue)|\(enabled)|\(active)|\(input.isEmpty)|\(validConfiguration)|\(timing.isPaused)|\(lastStopMs ?? -1)"
     }
 
     private var primaryAction: NativeGameSubmit? {
@@ -501,6 +587,10 @@ import SwiftUI
             default:
                 return nil
             }
+        }
+        if countIn != nil {
+            return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
+                                    identifier: "playkit.challenge.countIn", action: {})
         }
         switch timing.phase {
         case .idle, .interrupted:
@@ -635,9 +725,17 @@ import SwiftUI
             expired = false; onDirty()
             if kind == .reaction { reaction.beginAfterAcknowledgement(now: ProcessInfo.processInfo.systemUptime, randomUnit: Double.random(in: 0...1)) }
             else {
-                input = ""; elapsed = 0; timing.beginAfterAcknowledgement(now: ProcessInfo.processInfo.systemUptime); typingFocused = kind == .typeIn
+                if !(kind == .typeIn && terminalSkin) { input = "" }
+                elapsed = 0
                 countdownStart = kind == .countdown ? Date() : nil
                 if kind == .stopwatch { stopwatchRound += 1; lastStopMs = nil }
+                let begin = {
+                    timing.beginAfterAcknowledgement(now: ProcessInfo.processInfo.systemUptime); typingFocused = kind == .typeIn
+                    ticker = UUID()
+                }
+                if (kind == .stopwatch || kind == .typeIn), !reduceMotion, segment["terminalSkin"].bool != true {
+                    runCountIn(then: begin)
+                } else { begin() }
             }
             ticker = UUID()
         }
@@ -651,7 +749,25 @@ import SwiftUI
         default: break
         }
     }
+    /// MP `play-countin`: 3 → 2 → 1, one second each, then the run starts. Leaving or interrupting cancels it.
+    private func runCountIn(then begin: @escaping () -> Void) {
+        let token = UUID(); countInToken = token
+        Task { @MainActor in
+            for n in [3, 2, 1] {
+                countIn = n
+                do { try await Task.sleep(for: .seconds(1)) } catch { break }
+                guard countInToken == token, mounted, active, scenePhase == .active else {
+                    if countInToken == token { countIn = nil }
+                    return
+                }
+            }
+            guard countInToken == token else { return }
+            countIn = nil
+            begin()
+        }
+    }
     private func interrupt() {
+        countInToken = UUID(); countIn = nil
         timing.interrupt(); reaction.interrupt(); typingFocused = false; ticker = UUID()
     }
 }
