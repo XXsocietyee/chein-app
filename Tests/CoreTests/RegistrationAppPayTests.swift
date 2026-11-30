@@ -74,5 +74,24 @@ final class RegistrationAppPayTests: XCTestCase {
         XCTAssertEqual(RegistrationAppPayResolver.refreshed(paymentStatus: 1), .checking)
         XCTAssertEqual(RegistrationAppPayResolver.refreshed(paymentStatus: nil), .checking)
     }
+
+    @MainActor func testReturnedProviderPollsUntilServerCallbackMarksPaid() async {
+        var clock: TimeInterval = 0, reads: [Int?] = [1, 1, 2], served = 0
+        let status = await RegistrationAppPayResolver.pollAfterProvider(
+            providerReturn: .returned, now: { clock }, sleep: { clock += $0 },
+            read: { served += 1; return reads.removeFirst() })
+        XCTAssertEqual(status, 2); XCTAssertEqual(served, 3); XCTAssertEqual(clock, 3)
+    }
+
+    @MainActor func testPollStopsAtTwentySecondWindowAndCancelReadsOnce() async {
+        var clock: TimeInterval = 0, served = 0
+        let unpaid = await RegistrationAppPayResolver.pollAfterProvider(
+            providerReturn: .unknown, now: { clock }, sleep: { clock += $0 }, read: { served += 1; return 1 })
+        XCTAssertEqual(unpaid, 1); XCTAssertLessThanOrEqual(clock, 20); XCTAssertEqual(served, 14)
+        served = 0
+        _ = await RegistrationAppPayResolver.pollAfterProvider(
+            providerReturn: .cancelled, now: { clock }, sleep: { clock += $0 }, read: { served += 1; return 1 })
+        XCTAssertEqual(served, 1)
+    }
 }
 #endif

@@ -164,7 +164,10 @@ extension EnvironmentValues {
         working = true
         stage = .launching
         let providerReturn = await context.launch(registrationID, parameters)
-        let status = await context.readPaymentStatus(registrationID)
+        let id = registrationID
+        let status = await RegistrationAppPayResolver.pollAfterProvider(providerReturn: providerReturn) {
+            await context.readPaymentStatus(id)
+        }
         stage = RegistrationAppPayResolver.stage(providerReturn: providerReturn, paymentStatus: status)
         working = false
     }
