@@ -933,3 +933,10 @@ Checked, no change: 漫游 home peek card (`RoamHomeTabsView` `.login`) keeps it
 | 申请成为主理人 guest (`ClubGovernanceView` `.hostStatus` `.signedOut`, `App/ClubGovernanceViews.swift`; MP apply wxml:27-28) — code read (level C) | 登录后申请成为主理人 · 登录 | same pop + 我的 tab | same fix; re-pinned the `test_club_leaderboard_member_navigation` span digest (was 214d9c86) with a note |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Remaining `rootTabSwitch(.mine)`-only actions (`PlatformConsumerSessionOwner`, `MPReviewedPageScreen` tab handoffs) are tab redirects, not 登录 states; merchant (`PlayStoreDayMerchantView`, `MerchantCityNodeCreateView`) out of scope.
+
+### Run 11-30 ~00:50 UTC (hourly twin, A lane)
+Merged `origin/ui/combined-r7` (clean). The twin run had already pushed the create / host-apply 登录 rows above (a4f7763d7); this run only adds the case it left open.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 创建俱乐部 / 管理 sheet (`ClubOperationsEntryButton` sheet in `App/ClubOperationsViews.swift`, from 俱乐部 home / detail) — code read (level C) | MP `club/create` guest → 登录 (global login) | inside the create / manage **sheet** the root sign-in sheet cannot present (a sheet is already up), so the new 登录 did nothing there | the entry button injects a `rootSignIn` into its sheet that closes the sheet first and opens the root sign-in sheet 450 ms later (same as `MPReviewedPageScreen.entrySignIn`); covers 申请成为主理人 pushed inside that sheet too; pushed pages unchanged; no new keys |
