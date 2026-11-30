@@ -126,7 +126,8 @@ final class PlayKitSensorStageTests: XCTestCase {
         XCTAssertFalse(run.accept(.soundPeak(0, timestamp: 11), now: 10))
         XCTAssertTrue(run.accept(.soundPeak(0, timestamp: 10), now: 10))
         XCTAssertFalse(run.accept(.soundPeak(0, timestamp: 10), now: 10.1))
-        XCTAssertFalse(run.expired(now: 10.2)); XCTAssertTrue(run.expired(now: 10.3))
+        // MP quiethold / shout GAP_MS = 500: a microphone stream stalls after half a second.
+        XCTAssertFalse(run.expired(now: 10.4)); XCTAssertTrue(run.expired(now: 10.6))
     }
     func testContinuityRejectsNonfiniteSamplesAndTimeRegression() {
         var run = PlayKitSensorContinuity(kind: .heading, now: 1)

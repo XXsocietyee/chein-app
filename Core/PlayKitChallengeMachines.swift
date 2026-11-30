@@ -116,10 +116,12 @@ public struct PlayKitQuietRun: Equatable {
         if let lastSampleAt, timestamp <= lastSampleAt { return }
         let previous = lastSampleAt; lastSampleAt = timestamp; level = peak
         if phase == .calibrating {
-            if let previous, timestamp - previous > 0.25 { calibration = []; firstSampleAt = nil }
+            // MP quiethold `GAP_MS = 500`.
+            if let previous, timestamp - previous >= PlayKitSensorContinuity.audioMaximumGap { calibration = []; firstSampleAt = nil }
             if firstSampleAt == nil { firstSampleAt = timestamp }
             calibration.append(peak)
-            if let firstSampleAt, timestamp - firstSampleAt >= 2, calibration.count >= 10 {
+            // MP calibrates on whatever the two seconds produced (at least one frame).
+            if let firstSampleAt, timestamp - firstSampleAt >= 2, !calibration.isEmpty {
                 let sorted = calibration.sorted(), index = min(sorted.count - 1, Int(Double(sorted.count) * 0.8))
                 warningThreshold = min(0.5, max(0.12, sorted[index] + 0.06)); stopThreshold = min(0.72, warningThreshold + 0.09)
                 phase = .ready; calibration = []
@@ -128,7 +130,7 @@ public struct PlayKitQuietRun: Equatable {
         }
         if peak > stopThreshold { exceeded = true; phase = .measured; return }
         guard let previous else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous < PlayKitSensorContinuity.audioMaximumGap else { interrupt(); return }
         heldSeconds = min(targetSeconds, heldSeconds + min(0.1, timestamp - previous))
         if heldSeconds >= targetSeconds { phase = .measured }
     }
