@@ -71,6 +71,10 @@ final class MerchantCoopCoreTests: XCTestCase {
         XCTAssertEqual(try page.request().body, .json(["filter": .string("all"), "pageNum": .int(2), "pageSize": .int(50)]))
         XCTAssertTrue(MerchantVerificationRecordPage.hasMore(pageRowCount: 50, collected: 50, total: 51))
         XCTAssertFalse(MerchantVerificationRecordPage.hasMore(pageRowCount: 49, collected: 49, total: 100))
+        // MP wave2 27c8c9bf: unknown total keeps paging while pages are full.
+        XCTAssertTrue(MerchantVerificationRecordPage.hasMore(pageRowCount: 50, collected: 50, total: nil))
+        XCTAssertTrue(MerchantVerificationRecordPage.hasMore(pageRowCount: 50, collected: 50, total: -1))
+        XCTAssertFalse(MerchantVerificationRecordPage.hasMore(pageRowCount: 12, collected: 62, total: nil))
         let first = try MerchantBusinessDocument(query: .verificationRecords, payload: MerchantBusinessSyntheticFixtures.payload(.verificationRecords))
         XCTAssertFalse(first.hasMore)
         XCTAssertEqual(first.total, 2)

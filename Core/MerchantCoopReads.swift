@@ -84,7 +84,11 @@ public struct MerchantVerificationRecordPage: Equatable {
     public func request() throws -> MerchantBusinessRequest {
         try MerchantFinanceRedemptionList.request(filter: "all", page: page, pageSize: Self.pageSize)
     }
-    public static func hasMore(pageRowCount: Int, collected: Int, total: Int) -> Bool {
-        pageRowCount == pageSize && collected < total
+    /// MP wave2 27c8c9bf (verify-records view-model.js pageContinues): a short page stops; a missing or
+    /// negative total keeps paging while pages are full; otherwise continue while collected < total.
+    public static func hasMore(pageRowCount: Int, collected: Int, total: Int?) -> Bool {
+        guard pageRowCount == pageSize else { return false }
+        guard let total, total >= 0 else { return true }
+        return collected < total
     }
 }
