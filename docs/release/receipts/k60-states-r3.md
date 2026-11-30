@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–18)
+## Shared fixes (batches 1–23)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -54,6 +54,8 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F26 (batch 18) | Shared topic state `TopicIssueView` (`App/TopicComponents.swift`) showed `.unauthorized` (`APIError.unauthorized` on a topic read) as 请重新登录后继续 / "Sign in again to continue" with only a 重试 that reloads into the same 401: a signed-out dead end (F24 cause) | 主题列表 `TopicBrowserView:40`, 主题详情 `TopicDetailView:987,992`, 附近活动详情 `RoamNearbyEventsDetailHost:13` (always `.unauthorized`, no retry: no button at all before) | `.unauthorized` shows one `.borderedProminent` 登录 / Sign in (`mp.common.signIn`, identifier `topic.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (F21 pattern); other issues keep 重试, same copy and `topic.error` identifier |
 | F27 (batch 18) | Shared search / map state `SearchMapIssue` (`App/SearchMapComponents.swift`) showed `searchMap.unauthorized` (登录后查看…) with a lock and only 重试 | 搜索 `GlobalSearchView:124`, 地图找 `SearchMapExplorerView:142`, 搜索详情 `SearchMapDetailViews:24,102`, map public layer `MapPublicLayerSectionView:31` | `SearchMapIssue.needsSignIn(key)` (`searchMap.unauthorized` only) shows one `.borderedProminent` 登录 (`searchMap.signIn` identifier) via the root sheet / 我的 tab, else 重试 as before. `searchMap.partialSignIn` is excluded: `SearchMapExplorerView:460` and `GlobalSearchView:461` draw their own host 登录 next to it, so adding one would double it |
 | F28 (batch 18) | Shared social state `SocialIssueView` (`App/SocialAccountComponents.swift`) showed `APIError.unauthorized` / `SocialActionBlock.signIn` as 请登录后继续。 with only 重试 (or nothing): F21's cause in the social kit | 17 call sites: social read host (friends, public profile, guides, invites), action editor `SocialActionViews:43,90` (square comment / post compose), message media `SocialMessageMediaView:18`, … | signed-out errors show one `.borderedProminent` 登录 (`mp.common.signIn`, identifier `<identifierPrefix>signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`; other errors keep 重试 and the page's `identifierPrefix + "retry"` identifier |
+| F29 (batch 23) | Shared square state `SquareIssueView` (`App/SquareComponents.swift`) showed `APIError.unauthorized` (square.unauthorized) and `SquareReadFailure.signInRequired` (square.signInRequired) with only 重试, which reloads into the same 401: a signed-out dead end (F24 cause) | 广场详情 + 评论 (`SquareDetailView:68,82,150`, every `SquareIssueView`) | signed-out errors show one `.borderedProminent` 登录 (`mp.common.signIn`, identifier `square.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (F21 pattern), also under a section title (评论加载失败); with neither root sheet nor tab switch, 重试 stays. Other errors unchanged, `square.error` / `square.retry` identifiers kept |
+| F30 (batch 23) | Shared Me collection state `AccountCollectionIssueView` (`App/AccountCollectionComponents.swift`) offered 登录 only for favorites / coupon wallet with a host `profileReadSignIn`; every other `.login` (奖励 `NonCashRewardViews:31,51,127`, pledges) drew the sign-in text with **no action** (retry is off for `.login`) | 我的奖励, 奖励详情, 收藏 / 优惠券 hosts without `profileReadSignIn` | `.login` → 登录 (`auth.signIn`, `.primary`) via the host's `profileReadSignIn` first, else `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, else nothing (no dead button). Copy, kind and `accountCollection.issue` identifier unchanged |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -1040,6 +1042,54 @@ already took) and one F11 dead end (#716 → club). Three audit / diagnostic sec
 `#if DEBUG`, so their verbatim text can't reach Release. Copy-only rows (#705, #715, #719) are the standing inline-`(zh, en)`
 candidate. Gates on this branch: design consistency PASS (page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0.
 
+## Matrix — batch 23 (re-check of batch 22 hand-offs + next 30 uncovered view files: free-explore arrival, home return, IM video, co-op directory, content landing, My project, story preview, topic sessions, editor kit, games, channel mention)
+
+Re-check on `combined-r7` @ `c1a3890ab` (by file): **closed** #699 (`CityArrivalEvidenceRuntimeHostView:56` `RouteUnavailableState`), #701
+(`ProjectThemeAudioField:240–244` 登录 via `rootSignIn`), #705 (`OrphanScreenMounts:98,100` now `tableName: "OrphanMounts"`), #723
+(`CityDeedCard:178` `lineLimit(typeSize.isAccessibilitySize ? 2 : 1)`). **Still open:** #716 (`NativeChannelMessageAttachmentView:24`) → club;
+#689 (`ClubHostCertImagesSection:69` 登录 text, no action) → club; #692 (`BundleReserveWindowView:34`) → activity; #719 (`E1ActivityDetailParts`
+23 × `copy.t`) and #715 → activity (copy); #688 → mine (copy); #656 → publish (low); #661 #638 #551 (low).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 726 | 自由探索到店 Free-explore arrival sheet (play → 到店) | `NativeFreeExploreArrivalSheet` | ✓ | ✓ `:52` `CYSkeleton(.detail)`; `:94,96` locating / submitting busy (P10) | ✓ `:56` store unavailable inside a sheet with 关闭 (`:64`) | ✓ `:102` rejection reason + distance | via root | via host (F19) | ✓ | ✓ | ✓ (`Text(verbatim:)` = server address / hours) | — |
+| 727 | 回家跑 Home return run section (Home private) | `NativeHomeReturnRunSection` | ✓ | ✓ `:11,33` `CYSkeleton(.row)` tabled words | n/a | ✓ `:19` 重试 | via root | via host | ✓ | ✓ | ✓ `NativeHomeReturn` (`#id` numbers verbatim) | — |
+| 728 | IM 视频消息 IM video compose + playback | `IMVideoViews` | ✓ | ✓ `:61,91,177` upload / send / load busy in place (P10) | n/a | ✓ `:98` 再试一次, `:178` play failed | via root | via host | ✓ | ✓ | ✓ | — |
+| 729 | 合作资源池 Co-op directory (pool, applications, registrations) | `CooperationDirectoryViews` | ✓ | via host | ✓ `:28,97,123` `CYEmptyState` (lists inside a loaded page) | via host | via root | via host (`CooperationComponents:183` 登录) | ✓ | ✓ | ✓ | **→ activity** (low): `:21` 需要先加入俱乐部 has no action; add a 找俱乐部 / Find clubs link (MP coop pool `club-required`) |
+| 730 | 内容落地页 Content landing editor (Me → 账号 → 内容落地页) | `ContentLandingScreen` | ✓ | ✓ `:42` `CYLoadingStateView(rows:)` (F2 skeleton) | ✓ `:40` | ✓ `:44` 重试 | via root | ✗ `:47` `contentLanding.signedOut` `CYEmptyState` with no action (signed-out dead end) | ✓ | ✓ | ✓ | **→ mine**: F21 one-liner `CYSignInRequiredState(identifier: "contentLanding.signedOut", title: Text("contentLanding.signedOut"))` |
+| 731 | 我的项目 tabs My project template shelf + empty (Me → 我的项目) | `MyProjectTabViews` | ✓ | via host | ✓ `:99` `ContentUnavailableView` + 去发布 CTA (MP cy-empty) | via host | via root | via host | ✓ | ✓ | ✓ (`:131,166,174` server notice / date / address) | — (`:82` template shelf unavailable is an informational row in a loaded list, low) |
+| 732 | 传感器预演 Template sensor rehearsal (publish → 模板预演) | `TemplateSensorRehearsalView` | ✓ | n/a (`:83` hold progress bar) | n/a | ✓ `:89` 重试 | n/a | n/a | ✓ | ✓ | ✓ (`:85,117,119` numbers; a11y value via `Measurement`) | — |
+| 733 | 草稿故事预览 Project draft story preview (publish → 预览) | `ProjectDraftStoryPreviewView` | ✓ | via controller | ✓ `:109` no chapters | ✓ `:115` stale preview (toolbar 关闭 `:123`) | n/a (local projection) | n/a | ✓ | ✓ | ✓ | — |
+| 734 | 故事路线 Story route sections (story home) | `NR2StoryRouteSections` | ✓ | via host | via host | via host | via root | via host | ✓ (`:104` member name `caption` `lineLimit(1)` in a face row, fine) | ✓ | ✓ (titles server text) | — |
+| 735 | 话题审核观察 Topic review observation section (publish → 审核) | `ApprovedTopicReviewObservationSection` | ✓ | ✓ `:14` in-section busy after a user tap (P10) | n/a | ✓ `:18` failed text + 检查 button always under it (`:30`) | via root | ✓ `:16` `CYSignInRequiredState` | ✓ | ✓ | ✓ `LocalizedStringResource` catalog keys | — |
+| 736 | 选择场次 Topic session selection sheet (topic → 选择场次) | `TopicSessionSelectionView` | ✓ | via host | ✓ `:38,64` empty days / tickets (MP session-picker cy-empty) | ✓ `:35` missing data in a sheet with 关闭 (`:107`) | via root | via host (F26) | ✓ | ✓ | ✓ | — |
+| 737 | 带领行进条 Play lead bar (play page top stack) | `PlayLeadBar` | ✓ | n/a | n/a | ✓ `:15` retry twin (MP `.leadbar-retry`) | via root | via host (F19) | ✓ | ✓ | ✓ | — |
+| 738 | 采用模板 Template adoption (template detail → 采用为我的草稿) | `TemplateAdoptionViews` | ✓ | ✓ `:45` busy in the adopt button row (P10) | ✓ 没有待办 (`:71`) | ✓ `:47` server message | via root | via host | ✓ | ✓ | ✓ | — |
+| 739 | 编辑器结果 / 状态 Editor kit result + state view (publish editors) | `EditorKitResults` (`EditorStateView`) | ✓ | ✓ `:114–124` own redacted placeholder shapes (not a spinner; geometry like `CYSkeleton`) | ✓ `:129` `ContentUnavailableView` + action | ✓ retry `:167` | via root | via host | ✓ (`:121` shape heights, not text) | ✓ `palette.skeletonBase` | ✓ | — (could adopt `CYSkeleton`; not a P42 gap) |
+| 740 | 编辑器卡片 Editor kit cards | `EditorKitCards` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:147,149,227` underline / progress bars) | ✓ | ✓ | — |
+| 741 | 编辑器列表 Editor kit lists | `EditorKitLists` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ (`:135` count with a11y `ofTotal`) | — |
+| 742 | 人群 / 邀请卡 People components (face pile, invite card) | `CYPeopleComponents` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:40,192` short chips) | ✓ | ✓ (`:207–211` Chinese verbatim is inside `#if DEBUG #Preview`) | — |
+| 743 | 使用协议门 Usage consent gate (first launch / sign-in) | `UsageConsentGateView` | ✓ | n/a | n/a | n/a | n/a | n/a (pre-account) | ✓ `:84` `ViewThatFits` → vertical buttons at AX sizes (`lineLimit(1)` + `fixedSize` never truncates) | ✓ | ✓ `AuthEntry` | — |
+| 744 | 拍照玩法 Play kit camera | `PlayKitCameraPresentation` | ✓ | ✓ `:42` authorizing busy; `:125` image placeholder in `AsyncImage` | n/a | via kit | n/a | via host (F19) | ✓ | ✓ (`:127` material behind reply over a photo) | ✓ | — |
+| 745 | 游戏舞台 Play game stage | `PlayGameStageViews` | ✓ | ✓ `:84` image loading in place | n/a | ✓ `:116` reference picture retry remount | n/a | via host | ✓ | ✓ | ✓ (chapter / lead = server text) | — |
+| 746 | 分支选择 Choice kits (branch, vote, timer) | `ChoiceKits` | ✓ | n/a | ✓ `:35` 等待分支 (game state) | via game shell | via root | via host | ✓ | ✓ | ✓ (`:99` `m:ss` timer) | — |
+| 747 | 骰子 / 抽卡 Chance kits | `ChanceKits` | ✓ | n/a | n/a | via game shell | n/a | via host | ✓ | ✓ | ✓ (faces / tasks = authored text) | — |
+| 748 | 路由错误 Native route error (deep link can't open) | `NativeNavigationCompletionViews` (`NativeRouteErrorView`) | ✓ | ✓ `:112` join-code lookup busy | n/a | ✓ `:8` `ContentUnavailableView` + 首页 + 关闭 | via root | n/a | ✓ | ✓ | ✓ | — |
+| 749 | 检定字段 Component author check fields (publish → 组件) | `NativeComponentAuthorCheckFields` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ (picker values are authored variable names) | — |
+| 750 | 频道 @提及 Channel mention picker (channel → 写消息 → @) | `NativeChannelMentionEntry` | ✓ | ⚠ `:18` bare `ProgressView()` while members / roles load (form stays usable, no words) | n/a | ✓ `:20` failed text | via root | via host | ✓ | ✓ | ✓ | **→ club**: `:18` add the words (`ProgressView("d7.channelMention.loading")` or `CYSkeleton(variant: .row, …)`); `:58` F11 one-liner `RouteUnavailableState(identifier: "d7.channelMention.unavailable", title: Text("d7.channelMention.unavailable"))` (pushed form, no action) |
+| 751 | 频道内联媒体 Channel inline media preview | `NativeChannelInlineMediaViews` | ✓ | ✓ `:38` in-place image loader on a tinted placeholder (`AsyncImage`-like) | n/a | ✓ fallback label | via root | via host | ✓ | ✓ | ✓ tabled | — |
+| 752 | 成长 / 排行榜对照 Growth & leaderboard parity section | `GrowthAndLeaderboardParitySectionView` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ verbatim audit text | — (no caller in `App/`; not reachable) |
+| 753 | 城市骰子 City dice kit (city game) | `CityDiceKit` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:32` odds bar height is a shape) | ✓ | ⚠ `:24,35,42,43,138` `copy(zh, en)` inline | **→ roam** (copy-only): catalog keys with `%lld` args |
+| 754 | 活动商品部件 E1 commerce components (cover art, chips, status) | `E1CommerceComponents` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:106` chip `lineLimit(1)`, short) | ✓ | ⚠ `:151–153` status chip `copy.t(zh, en)`; `:91` DEBUG ART is behind `debugLabel` | **→ activity** (copy-only): status chip keys |
+| 755 | 项目概览地图 Project edit overview kit (publish → 概览) | `ProjectEditOverviewKit` | ✓ | via host | ✓ `:212` map empty overlay (no pins yet) | via host | via root | via host | ✓ (`:207` map height, not text) | ✓ | ✓ `OpsR3Text` | — |
+| 756 | 数据胶囊 CY stat pill (game HUD) | `CYStatPill` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ `fixedSize` pills; host `NativeGameHUD:48` wraps via `ViewThatFits` | ✓ | ✓ | — |
+| 757 | 角色成员编辑 Project cast member editor (publish → 角色) | `ProjectEditCastMemberEditor` | ✓ | ✓ `:147,293` avatar / voice upload busy (P10) | ✓ add | via draft | via root | via host | ✓ | ✓ | ✓ (`:318` empty verbatim) | — |
+
+Batch 23 shared causes: **F29** and **F30** (signed-out dead ends in two more shared issue views, found by the batch-19 grep for
+`*IssueView` that map `.unauthorized` to text with only 重试). New hand-offs: #730 → mine (F21 one-liner), #750 → club (mention
+loader words + F11), #729 → activity (low), #753 → roam / #754 → activity (copy). Gates on this branch: design consistency PASS
+(page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0, contract ratchet new 0 (46 = baseline).
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1068,6 +1118,16 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 23 done (#726–#757) plus the re-check of batch 22: #699 #701 #705 #723 closed by the area lanes. F29 (`SquareIssueView`)
+  and F30 (`AccountCollectionIssueView`) applied. New hand-offs: #730 → mine (F21), #750 → club (mention loader + F11), #729 → activity
+  (low), #753 → roam / #754 → activity (copy). Still open: #716 #689 #638 → club; #692 #661 #715 #719 → activity; #688 → mine;
+  #656 → publish; #551 → roam.
+- Batch 24: re-check of batch 23 hand-offs, then the next 30 uncovered view files (~455 left; rank by state markers):
+  `ProjectEditD20Sheet`, `ProjectEditRichStoryForms`, `EditorKitFields`, `QuestifyDensityMap`, `FogOverlayLayer`,
+  `TemplateAuthoringDetailForms`, `ProjectInitialStateEditor`, `NativeZeroHPAuthorView`, `CityMapLayer`, `PlayDirectorIncidentForm`,
+  `CYCountdown`, `CYLiveCounter`, `IMStaticLocationCardView`, `HomeTodayMeetingPointMap`, `RoamMonthlyRecapDetailView`,
+  `RoamHomeLocationNotice`, `PublishingAIQuotaSection`, `ProfileSelfEditAccess` … Remaining shared issue views to read for
+  the F24 cause: `OwnerDraftBrowserView`, `WorkshopOwnedLibraryView`, `CreatorContentViews`, `ParticipationParityViews`.
 - Batch 22 done (#696–#725) plus the re-check of batch 21: #667 #694 #687 #616/#635 #622 #655 #647 #507 closed by the area lanes.
   No new shared cause. New hand-offs: #701 → publish (theme audio signed-out, F21), #716 → club (channel attachment F11),
   #699 #723 → roam (low), #705 → mine / #715 #719 → activity (copy). Still open: #689 #638 → club; #692 #661 → activity;

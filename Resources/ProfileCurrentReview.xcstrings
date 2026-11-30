@@ -7,7 +7,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your latest recorded avatar submission did not pass the image safety review."
+            "value": "Your last avatar didn’t pass the image safety review."
           }
         },
         "zh-Hans": {
@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server reported that submission as displayed when checked."
+            "value": "That avatar is still showing on your profile."
           }
         },
         "zh-Hans": {
@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server reported that submission as not displayed when checked."
+            "value": "That avatar isn’t showing on your profile."
           }
         },
         "zh-Hans": {
@@ -58,7 +58,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a submission record, not a review label for the image shown here or an unsaved draft."
+            "value": "This is about your last submitted avatar, not the image shown here or an unsaved change."
           }
         },
         "zh-Hans": {
