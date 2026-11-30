@@ -187,6 +187,14 @@ Batch 19 publish hand-offs in file order: #616 (+#635, same file), #622, #623, #
 
 **B half of batch 19 done (623, 624).** A half (#616/#635, #622) is A's. Stopping per the 15:45 half rule.
 
+Batch 20 publish hand-offs in file order: #655, #656. Split per the 15:45 half rule: **A half = #655; B half = #656.**
+
+| Row | Native view | Change | Level | Evidence |
+|---|---|---|---|---|
+| k60-states batch 20 row 656 · 扫码响应编辑 Template scan response editor | `TemplateScanResponseEditor` (`App/TemplateScanResponseEditor.swift:156`) | **Fixed (low, semantic colour).** The image/overlay preview backdrop was a fixed `Color.gray.opacity(0.15)`, which reads the same in light and dark. Now the design-system token `CYColor.bgSurfaceSubtle`, which follows light/dark (OWNER RULE 2, one design system; a raw `Color(.tertiarySystemFill)` outside `App/DesignSystem` trips the raw-colour contract, so the shared token is used, as for other image placeholders). No layout or copy change. | C | No MP page section changed (preview backdrop only). Gates below. #655 (sensor draft F11) is A's half. |
+
+**B half of batch 20 done (656).** A half (#655) is A's. Stopping per the 15:45 half rule.
+
 ## For other lanes
 - **K50-P (behaviour, `publish/temp`):** the 参与方式 dropdown is missing (MP `r5-editor.js` `PARTICIPATION` + `pickParticipation`: 直接参与 0 / 定位到达 5 / 扫码参与 4, `scan.enabled`, settled-topic refusal of 直接参与). Native `TemplateAuthoringMethod` mixes participation and gameplay in `validationMethod`, so this needs a model decision, not a layout row. Also the legacy 语音 / 图片 扫完回复 row (`openScanSheet`).
 - **K50-P (behaviour, `publish/temp` 检定):** MP `temp/index.wxml:739-823` picks 加上属性 from the project's 规则 attributes (`checkView.skillOptions`, 添加属性 → `goD20Settings`, read-error retry), mods as 固定加值 / 加上属性值 with 至少 threshold, and has 魔鬼交易 (说明 + 加值 +N) with 代价 rows and a 幸运 switch; native edits `skill` as free text and mods as raw condition rows.
@@ -195,6 +203,7 @@ Batch 19 publish hand-offs in file order: #616 (+#635, same file), #622, #623, #
 - **K50-P (behaviour, `publish/temp` 问答):** fields missing from the native qa schema (`Core/TemplateCreatorSchema.swift` `case .qa`): TYPE 逐字猜词 (`qzHangmanForm`), 其他可接受写法 (`answerPolicy.acceptedAliases`, `qzAlias*`), PICK 判断答案对错 (`qa.judge`, hides 选择方式 / 次数上限 / correct marks when off), per-option 记住这个选择 (`toggleOptionMemo`), 信任 steppers (`onOptionTrust`, needs cast members) and 指认结案 (`qzAccusation*`); also the whole 逐字猜词 family (`temp/index.wxml:368-395`, `advanced.hangman`: answer, given-letter cells, aliases ≤10, 区分大小写), which the native creator has no family for. Each needs a schema + server-contract decision, not a layout row.
 
 ## Gates (last run on the branch head)
+Run 11-29 ~23:10 UTC (merged `origin/mp/r3-publish` da70a0c49, clean), after k60-states batch 20 row 656: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0** (first try with `Color(.tertiarySystemFill)` tripped the raw-colour contract; switched to `CYColor.bgSurfaceSubtle`). No Swift compiler here; not run on a simulator.
 Run 11-30 ~00:10 UTC (merged `origin/mp/r3-publish` 65b2cd0d9), after k60-states batch 19 rows 623 / 624: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~19:50 UTC (merged `origin/mp/r3-publish`, clean), after the 线索与物品 en copy fix: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
 Run 11-29 ~23:30 UTC (merged `origin/mp/r3-publish`, clean), after k60-states batch 16 row 540: generate_project OK · check_scaffold ran · a11y 0 new · design consistency PASS · contract ratchet 46 / baseline 46 / **new 0**. No Swift compiler here; not run on a simulator.
