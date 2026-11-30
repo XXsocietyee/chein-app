@@ -182447,13 +182447,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your prediction was incorrect"
+            "value": "Not this time"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未猜中"
+            "value": "没猜中"
           }
         }
       }
@@ -182532,13 +182532,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Waiting for the shop to reveal the answer"
+            "value": "Waiting for the shop to give the answer"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等商家揭晓答案"
+            "value": "等商家给答案"
           }
         }
       }
@@ -356011,6 +356011,23 @@
         }
       }
     },
+    "playkit.predict.closeLead %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closes today at %@. "
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天 %@ 截止，"
+          }
+        }
+      }
+    },
     "playkit.predict.closeThenShop %@": {
       "extractionState": "manual",
       "localizations": {
@@ -356126,6 +356143,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "就选这个"
+          }
+        }
+      }
+    },
+    "playkit.predict.committed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already picked"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经选了"
           }
         }
       }

@@ -343,7 +343,11 @@ extension PlayKitScreen {
         case .qa: return accusationProjection != nil ? nativeChildSubmit : nativeQASubmit
         case .trueFalse, .imageGuess: return nativeKitSubmitC
         case .predict:
-            if let mine = raw["myOptionKey"].text, !mine.isEmpty { return nil }
+            // MP: after the pick the button stays as a disabled 已经选了.
+            if let mine = raw["myOptionKey"].text, !mine.isEmpty {
+                return NativeGameSubmit(title: Text("playkit.predict.committed"), enabled: false,
+                                        identifier: "playkit.predict.committed", action: {})
+            }
             if raw["skipped"].bool == true { return nil }
             // MP: a closed round the player never picked in offers only 不选，继续 (SKIP_CLOSED_PREDICT).
             if raw["closed"].bool == true {

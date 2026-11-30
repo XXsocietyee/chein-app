@@ -244,7 +244,8 @@ extension PlayKitScreen {
                 .accessibilityIdentifier("playkit.predict.reveal")
             }
         }
-        if !skipped, raw["settleStatus"].integer == nil {
+        // MP `pd__hint` shows whenever there is no reveal block (a pending round with no shop answering has none).
+        if !skipped, nativePredictReveal(mine: mine) == nil {
             if raw["closed"].bool == true && mine.isEmpty {
                 Section { Text("playkit.predict.closedToday").foregroundStyle(.secondary) }
             } else if !mine.isEmpty, !nativePredictWaitLines.isEmpty {
@@ -292,7 +293,8 @@ extension PlayKitScreen {
             default: reveal = Text("playkit.predict.revealDay \(days) \(time)")
             }
         }
-        if let close, let reveal { return [Text("playkit.predict.closeOnly \(close)"), reveal] }
+        // MP `waitLabelOf`: one sentence, 今天 HH:00 截止，<reveal>。
+        if let close, let reveal { return [Text("playkit.predict.closeLead \(close)") + reveal] }
         if let reveal { return [reveal] }
         if let close { return [Text("playkit.predict.closeThenShop \(close)")] }
         return []
