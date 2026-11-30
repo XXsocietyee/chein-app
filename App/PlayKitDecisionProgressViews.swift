@@ -255,7 +255,7 @@ extension PlayKitScreen {
             let lines = (segment["lines"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
             CYScratchCard(
                 coverLabel: appLocalized("playkit.daily.lineForYou", locale: locale),
-                threshold: 0.45,
+                threshold: 0.55,
                 revealed: lineRevealed || lines.isEmpty,
                 onReveal: { _ in lineRevealed = true }
             ) {

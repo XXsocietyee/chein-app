@@ -477,7 +477,7 @@ extension PlayKitScreen {
         }
     }
 
-    // MARK: slowtask (the server owns the day count; the scratch card is dropped)
+    // MARK: slowtask (the server owns the day count; the claimed text is scratched open, MP cy-scratch 0.4)
     // mp-journey r3: MP `playkit-slowtask` order — eyebrow 慢一点 · 跨日任务 → title (server) → one state block
     // (startHint / clock + 还有 N 天 + waitHint / ready line / unlocked text) → footer CTA (start · 明天再来 disabled · unlock).
 
@@ -486,37 +486,38 @@ extension PlayKitScreen {
         return value.isEmpty ? nil : value
     }
 
+    /// MP `playkit-view.js:767`: a missing or negative `daysLeft` is 0 (ready to claim).
+    var nativeSlowDaysLeft: Int { max(0, raw["daysLeft"].integer ?? 0) }
+
     @ViewBuilder var nativeSlowTask: some View {
         let claimed = raw["claimed"].bool == true
         Group {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("playkit.slow.eyebrow").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(verbatim: slowText("eyebrow") ?? appLocalized("playkit.slow.eyebrow", locale: Locale.current))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     if let title = slowText("title") {
-                        Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 if claimed {
-                    if let unlockText = slowText("unlockText") {
-                        Text(verbatim: unlockText).fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
+                    // MP `sl__done`: the unlock text only shows by scratching `cy-scratch label=今日进度 threshold=0.4`.
+                    CYScratchCard(coverLabel: appLocalized("playkit.slow.scratchLabel", locale: Locale.current), threshold: 0.4) {
+                        Text(verbatim: slowText("unlockText") ?? "").fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("playkit.slowTask.unlockText")
-                    } else {
-                        Text("playkitLegacy.slow.emptyReadback")
                     }
                 } else if raw["started"].bool == true {
-                    if let days = raw["daysLeft"].integer, days > 0 {
-                        Label { Text("playkitLegacy.slow.daysLeftCount \(days)") } icon: { Image(systemName: "clock") }
+                    if nativeSlowDaysLeft > 0 {
+                        Label { Text("playkitLegacy.slow.daysLeftCount \(nativeSlowDaysLeft)") } icon: { Image(systemName: "clock") }
                             .font(.title2).monospacedDigit()
                             .accessibilityIdentifier("playkit.slowTask.daysLeft")
                         Text(verbatim: slowText("waitHint") ?? appLocalized("playkit.slow.waitHint", locale: Locale.current))
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    } else if raw["daysLeft"].integer == 0 {
-                        Label("playkit.slow.ready", systemImage: "checkmark.circle")
                     } else {
-                        Text("playkit.configurationInvalid")
+                        Label("playkit.slow.ready", systemImage: "checkmark.circle")
                     }
                 } else {
                     Text(verbatim: slowText("startHint") ?? appLocalized("playkit.slow.startHint", locale: Locale.current))
@@ -524,18 +525,17 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: claimed, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.impact(weight: .medium), trigger: claimed, condition: CYHapticTransition.turnedOn)
     }
 
     var nativeSlowTaskSubmit: NativeGameSubmit? {
         guard raw["claimed"].bool != true else { return nil }
         if raw["started"].bool == true {
             // MP: while days remain the footer keeps a disabled 明天再来 button instead of disappearing.
-            if let days = raw["daysLeft"].integer, days > 0 {
+            if nativeSlowDaysLeft > 0 {
                 return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
                                     identifier: "playkit.slowTask.wait")
             }
-            guard raw["daysLeft"].integer == 0 else { return nil }
             return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: true,
                                 title: slowText("unlockLabel").map { Text(verbatim: $0) } ?? Text("playkit.slow.unlockLabel"),
                                 identifier: "playkit.slowTask.claim")

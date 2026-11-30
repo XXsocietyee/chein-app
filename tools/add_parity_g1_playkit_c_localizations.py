@@ -10,6 +10,12 @@ S = {
     # playkit-sort/index.wxml:15 aria-label tail
     # playkit-silentorder/body.wxml:16 aria-label
     'playkit.silent.giveUpA11y': ('Give up and speak — ends this silent order', '认输说话，结束本次沉默点单'),
+    # scratch/index.wxml:13-16 aria labels
+    'playkit.scratch.peek': ('Scratch to see', '擦开看看'),
+    'playkit.scratch.peekLabel %@': ('Scratch to see: %@', '擦开看看：%@'),
+    'playkit.scratch.revealDirectLabel %@': ('Reveal directly: %@', '直接揭示：%@'),
+    # playkit-slowtask/body.wxml:25 cy-scratch label
+    'playkit.slow.scratchLabel': ("Today's progress", '今日进度'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

@@ -173,6 +173,9 @@ extension PlayKitScreen {
         if let gameStage = stage, !gameStage.isEmpty {
             Section { PlayGameStageHeader(stage: gameStage) }
         }
+        // MP slowtask / timewindow draw their own eyebrow + title inside the card (with the glyph / day count),
+        // so the shell header leaves both out for them instead of drawing the title twice.
+        if !nativeKitOwnsHeading {
         Section {
             if let eyebrow = raw["eyebrow"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !eyebrow.isEmpty, eyebrow != projection.title {
                 Text(verbatim: eyebrow).font(.footnote).foregroundStyle(.secondary)
@@ -207,7 +210,12 @@ extension PlayKitScreen {
             }
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
+        } else {
+            Section { PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue) }
+        }
     }
+
+    var nativeKitOwnsHeading: Bool { kind == .slowTask || kind == .timeWindow }
 
     /// MP default eyebrow (`properties.eyebrow.value`) for kits whose eyebrow leads the page when the server sends none.
     var nativeDefaultEyebrow: LocalizedStringKey? {

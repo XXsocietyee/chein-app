@@ -113,7 +113,7 @@ extension PlayKitScreen {
         VStack(alignment: .leading, spacing: 16) {
             if segment["claimed"].bool == true {
                 CYScratchCard(
-                    coverLabel: appLocalized("playkitLegacy.slow.reveal", locale: locale),
+                    coverLabel: appLocalized("playkit.slow.scratchLabel", locale: locale),
                     threshold: 0.4,
                     revealed: revealed,
                     onReveal: { _ in revealed = true }
