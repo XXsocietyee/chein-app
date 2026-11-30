@@ -99,6 +99,7 @@ import SwiftUI
             if row.meter.done == nil && row.meter.percent == nil {
                 Text(verbatim: "—")
                     .foregroundStyle(.tertiary)
+                    .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
             }
         }
     }

@@ -136,7 +136,7 @@ struct RoamLiveTopicInfo: Equatable {
 
     private var distanceText: Text {
         if let meters = target.distanceMeters { return Text("roam.live.topic.meters \(meters)") }
-        return Text(verbatim: "—")
+        return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
     }
 
     /// MP eyebrow: `[distM + 'm', 不限顺序 | 按顺序].join(' · ')`.

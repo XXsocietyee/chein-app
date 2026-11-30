@@ -21,9 +21,9 @@ import SwiftUI
                 SocialMessageMediaView(message: snapshot.message, reader: reader, expectedIdentity: expectedIdentity,
                     isMessageCurrent: { current })
             } else {
-                ContentUnavailableView {
-                    Label { Text("attachment.sourceRequired", tableName: "NativeChannelMessage") } icon: { Image(systemName: "doc.badge.ellipsis") }
-                }
+                // k60-states #716 (F11): the page's own words plus 返回 / Back, not a bare state with no way out.
+                RouteUnavailableState(identifier: "ncm47.attachment.unavailable",
+                    title: Text("attachment.sourceRequired", tableName: "NativeChannelMessage"))
                 .navigationTitle(Text("attachment.open", tableName: "NativeChannelMessage"))
                 .navigationBarTitleDisplayMode(.inline)
             }

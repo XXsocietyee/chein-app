@@ -647,7 +647,7 @@ struct RoamToolUnavailableView: View {
     }
     private func caption(_ tile: RoamPassportHome.Tile) -> Text {
         if let key = tile.subtitleKey { return Text(LocalizedStringKey(key)) }
-        guard case .success(let value)? = currentHome, let count = value.count(tile) else { return Text(verbatim: "—") }
+        guard case .success(let value)? = currentHome, let count = value.count(tile) else { return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         return tile == .history ? Text("roam.w208.passport.tile.history.count \(count)") : Text("roam.w208.passport.tile.stamp.count \(count)")
     }
     @ViewBuilder private func tileDestination(_ tile: RoamPassportHome.Tile) -> some View {
