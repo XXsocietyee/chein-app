@@ -215,6 +215,10 @@ struct RoamPlaceExtrasSection: View {
             )
         }
         .cyToast(verbatimMessage: $toastMessage)
+        // a11y-dt: the copied line lands at the end of the section, often off screen; VoiceOver hears it here.
+        .onChange(of: copiedNotice) { _, notice in
+            if let notice { AccessibilityNotification.Announcement(notice).post() }
+        }
     }
 
     private func gameCard(_ game: RoamPlaceGame) -> some View {

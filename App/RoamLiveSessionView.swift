@@ -96,6 +96,8 @@ import QuestifyCore
     @State private var revealTick = 0
     @State private var revealToastShown = false
     @State private var revealToastTask: Task<Void, Never>?
+    /// a11y-dt: last percent spoken for the reveal toast (-1 = unknown); VoiceOver hears a change once, not every tile.
+    @State private var revealAnnouncedPercent: Int?
     @State private var nearbyExpanded = true
     /// B04: once the walk is settled and archived the screen becomes the mini-program finish report.
     @State private var finishReport: RoamFinishReport?
@@ -687,6 +689,7 @@ import QuestifyCore
             guard let old, let new, new > old else { return }
             revealTick += 1
             withAnimation(reduceMotion ? CYMotion.reduced : CYMotion.entrance) { revealToastShown = true }
+            announceReveal(percent: RoamLiveCoveragePresentation(controller: owner).percentage)
             revealToastTask?.cancel()
             revealToastTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2.6))
@@ -697,6 +700,19 @@ import QuestifyCore
         .background {
             RoamPausedBrowseLifetimeAnchor(presentation: browse).frame(width: 0, height: 0)
         }
+    }
+    /// a11y-dt: the toast is a visual overlay outside the Island, so VoiceOver users hear the reveal line here.
+    private func announceReveal(percent: Int?) {
+        let marker = percent ?? -1
+        guard marker != revealAnnouncedPercent else { return }
+        revealAnnouncedPercent = marker
+        let line: String
+        if let percent {
+            line = appLocalized("roam.fog.toast.a11y \(percent)", locale: locale)
+        } else {
+            line = appLocalized("roam.fog.toast.a11yUnknown", locale: locale)
+        }
+        AccessibilityNotification.Announcement(line).post()
     }
     private func pulseWhileActive() async {
         guard owner.phase == .active else { return }
