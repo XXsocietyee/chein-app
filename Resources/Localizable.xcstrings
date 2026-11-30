@@ -232313,13 +232313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam uses your location while a walk is running, to reveal the map, check in and record your route. It keeps recording when the screen is locked, and stops when you pause or finish the walk."
+            "value": "Used for live location, check-ins and your route. It keeps recording while the screen is locked and stops when you finish the roam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于实时定位、打卡和轨迹记录，锁屏后仍会记录，暂停或结束漫游即停止。"
+            "value": "用于实时定位、打卡和轨迹记录，锁屏后仍会记录，结束漫游即停止。"
           }
         }
       }
@@ -232329,13 +232329,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use your location to roam"
+            "value": "Turn on live location"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "漫游需要使用你的位置"
+            "value": "开启实时定位"
           }
         }
       }
@@ -384610,6 +384610,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在进入自由漫游"
+          }
+        }
+      }
+    },
+    "roam.g1.consent.accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and turn on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并开启"
+          }
+        }
+      }
+    },
+    "roam.g1.location.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location isn't allowed, so live roaming can't start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未授权定位，无法开启实时漫游"
+          }
+        }
+      }
+    },
+    "roam.g1.location.deniedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow location in Settings, then come back and turn it on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置里允许使用位置后，再回来开启定位。"
+          }
+        }
+      }
+    },
+    "roam.g1.location.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去设置"
           }
         }
       }

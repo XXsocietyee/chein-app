@@ -84,6 +84,14 @@ S = {
     'roam.g1.opening.sub': ('Your roam has started', '漫游已开始'),
     'roam.g1.opening.ready': ('Entering nearby', '正在进入附近'),
     'roam.g1.opening.a11y': ('Entering free roam', '正在进入自由漫游'),
+    # G1R-ROAM-6: MP pages/roam askConsent modal (title / content / confirmText)
+    'roam.live.consentCard.title': ('Turn on live location', '开启实时定位'),
+    'roam.live.consentCard.body': ('Used for live location, check-ins and your route. It keeps recording while the screen is locked and stops when you finish the roam.', '用于实时定位、打卡和轨迹记录，锁屏后仍会记录，结束漫游即停止。'),
+    'roam.g1.consent.accept': ('Agree and turn on', '同意并开启'),
+    # G1R-ROAM-7: MP pages/roam location denied (toast + 需要定位权限 modal)
+    'roam.g1.location.denied': ("Location isn't allowed, so live roaming can't start", '未授权定位，无法开启实时漫游'),
+    'roam.g1.location.deniedHint': ('Allow location in Settings, then come back and turn it on.', '在设置里允许使用位置后，再回来开启定位。'),
+    'roam.g1.location.settings': ('Go to Settings', '去设置'),
 }
 
 

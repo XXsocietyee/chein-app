@@ -476,14 +476,15 @@ import QuestifyCore
                         if !purposeAccepted { consentCard }
                         if owner.phase == .locationDenied {
                             VStack(alignment: .leading, spacing: 6) {
-                                Label("roam.poi.location.denied.title", systemImage: "location.slash").cyText(.bodyMedium)
-                                Text("roam.poi.location.denied.message2").cyText(.bodyCompact).foregroundStyle(.secondary)
-                                Button("roam.poi.location.openSettings") {
+                                // MP pages/roam: toast 未授权定位，无法开启实时漫游 + 需要定位权限 modal (在设置里允许… / 去设置).
+                                Label("roam.g1.location.denied", systemImage: "location.slash").cyText(.bodyMedium)
+                                Text("roam.g1.location.deniedHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                Button("roam.g1.location.settings") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                                 }.frame(minHeight: 44).accessibilityIdentifier("roam.live.openSettings")
-                                    .accessibilityLabel(Text("roam.poi.location.openSettings"))
-                                    .accessibilityValue(Text("roam.poi.location.denied.title"))
-                                    .accessibilityHint(Text("roam.poi.location.denied.message2"))
+                                    .accessibilityLabel(Text("roam.g1.location.settings"))
+                                    .accessibilityValue(Text("roam.g1.location.denied"))
+                                    .accessibilityHint(Text("roam.g1.location.deniedHint"))
                             }.accessibilityIdentifier("roam.live.locationDenied")
                         }
                         if owner.presenceAvailable {
@@ -580,7 +581,8 @@ import QuestifyCore
                 purposeAccepted = true; storedPurposeAccepted = true
                 if !owner.busy, owner.record == nil { beginStart() }
             } label: {
-                Text("primer.location.allow", tableName: "DesignR1").frame(maxWidth: .infinity)
+                // MP askConsent modal confirmText 同意并开启.
+                Text("roam.g1.consent.accept").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
