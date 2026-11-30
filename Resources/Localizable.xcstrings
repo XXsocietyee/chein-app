@@ -183478,6 +183478,23 @@
         }
       }
     },
+    "playkit.reference.openUnclear": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't see it? View the reference picture"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看不清？查看资料图"
+          }
+        }
+      }
+    },
     "playkit.refresh": {
       "extractionState": "manual",
       "localizations": {

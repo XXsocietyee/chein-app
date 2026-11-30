@@ -120,9 +120,11 @@ extension EnvironmentValues {
     var approvedHosts: Set<String> = []
     var nodeID: Int? = nil
     var kit: String? = nil
+    /// MP hangman / qa read 看不清？查看资料图.
+    var title: LocalizedStringKey = "playkit.reference.open"
     @State private var open = false
     var body: some View {
-        Button { open = true } label: { Label("playkit.reference.open", systemImage: "photo") }
+        Button { open = true } label: { Label(title, systemImage: "photo") }
             .buttonStyle(.borderless)
             .accessibilityIdentifier("playkit.reference.open")
             .cySheet(isPresented: $open) {
