@@ -10,6 +10,25 @@ enum OfficialPrivateFactsText {
             return Text("official.w206.window.range \(bound(start, locale: locale)) \(bound(end, locale: locale))")
         }
     }
+    /// a11y-dt r3: VoiceOver form of `window`. The visible "12/5 2:00 PM" is spoken "December 5, 2:00 PM"
+    /// and the range dash as "to", instead of "12 slash 5" and "dash".
+    static func spokenWindow(_ value: OfficialServiceWindow, locale: Locale = .current) -> Text {
+        switch value {
+        case .unbounded: return Text("official.w206.window.unbounded")
+        case let .range(start, end):
+            return Text("official.w206.window.range.spoken \(spokenBound(start, locale: locale)) \(spokenBound(end, locale: locale))")
+        }
+    }
+    private static func spokenBound(_ value: OfficialServiceWindow.Bound, locale: Locale) -> Text {
+        switch value {
+        case .open: return Text("official.w206.window.open")
+        case let .time(month, day, hour, minute):
+            let clock = wallClock(hour: hour, minute: minute, locale: locale)
+            let date = PageTemplateVoiceOver.monthDay(month: month, day: day)
+            return Text("official.w206.window.time.spoken \(date) \(clock)")
+        case .text(let text): return Text(verbatim: text)
+        }
+    }
     private static func bound(_ value: OfficialServiceWindow.Bound, locale: Locale) -> Text {
         switch value {
         case .open: return Text("official.w206.window.open")

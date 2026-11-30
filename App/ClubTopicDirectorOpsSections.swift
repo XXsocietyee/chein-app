@@ -14,6 +14,8 @@ import SwiftUI
     @Environment(\.playerGapService) private var service
     @State private var control: PlayWireValue?
     @State private var editing: ClubTopicGenericOpsSelection?
+    /// The control the open form started from; a failed re-read under an open sheet keeps it (MP keeps genericOpsSheet and its draft).
+    @State private var editingControl: PlayWireValue?
     @State private var reloadToken = 0
     @State private var confirmingAnchor = false
     @State private var anchoring = false
@@ -128,6 +130,7 @@ import SwiftUI
             // An unknown anchor write is re-checked, never sent twice (MP _reconcileOfflineAnchor).
             if pendingAnchorEpoch != nil { Task { await reconcileAnchor() } } else { confirmingAnchor = true }
         } else if PlaySharedRunOps.formActions.contains(action) {
+            editingControl = control
             editing = ClubTopicGenericOpsSelection(action: action)
         } else {
             onOpenAction(action)
@@ -135,7 +138,7 @@ import SwiftUI
     }
 
     @ViewBuilder private func sheet(_ selection: ClubTopicGenericOpsSelection) -> some View {
-        if let snapshot = control {
+        if let snapshot = control ?? editingControl {
             ClubTopicGenericOpsSheet(activityID: activityID, action: selection.action, control: snapshot,
                                      writeLocked: writeLocked, onSubmitted: submitted)
         }
