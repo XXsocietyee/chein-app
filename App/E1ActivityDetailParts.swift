@@ -146,29 +146,31 @@ struct E1ActivityStatsRow: View {
 
     private var stats: [StatItem] {
         let facts = ActivityDetailHeaderFacts(detail: detail)
-        let priceText: String = {
+        let priceText: String? = {
             if let amount = detail.summary.minimumAmount {
                 if amount == 0 { return appLocalized("activity.price.free", locale: locale) }
                 if let p = E1Money.yuan(amount, locale: locale) { return p }
             }
-            return "—"
+            return nil
         }()
         let durationText = Self.durationText(start: detail.summary.startDate, end: detail.summary.endDate, locale: locale)
-        let regText = facts.registrationCount.map { String($0) } ?? "—"
+        let regText = facts.registrationCount.map { String($0) }
         let placeText: String = {
             switch facts.meetingPoint {
             case .named(let p): return p
             case .mapOnly: return appLocalized("activity.facts.onMap", locale: locale)
-            case .unconfirmed: return "—"
+            case .unconfirmed: return appLocalized("activityParity.header.meetingPointUnconfirmed", locale: locale)
             }
         }()
-        return [
-            StatItem(id: "type", label: appLocalized("activity.facts.stat.type", locale: locale), value: facts.categoryText ?? "—", sub: nil),
+        // mp-home r3 continue 117 (OWNER GOAL P0): an unknown stat is left out, never printed as "—".
+        let items: [StatItem?] = [
+            facts.categoryText.map { StatItem(id: "type", label: appLocalized("activity.facts.stat.type", locale: locale), value: $0, sub: nil) },
             StatItem(id: "where", label: appLocalized("activity.facts.where", locale: locale), value: placeText, sub: nil),
-            StatItem(id: "duration", label: appLocalized("activity.facts.stat.duration", locale: locale), value: durationText, sub: QuestifyCardText.date(detail.summary.startDate, locale: locale, displayTimeZone: timeZone)),
-            StatItem(id: "price", label: appLocalized("activity.facts.stat.price", locale: locale), value: priceText, sub: nil),
-            StatItem(id: "going", label: appLocalized("activity.facts.stat.going", locale: locale), value: regText, sub: facts.registrationCount == nil ? nil : appLocalized("activity.facts.stat.joinedUnit", locale: locale))
+            durationText.map { StatItem(id: "duration", label: appLocalized("activity.facts.stat.duration", locale: locale), value: $0, sub: QuestifyCardText.date(detail.summary.startDate, locale: locale, displayTimeZone: timeZone)) },
+            priceText.map { StatItem(id: "price", label: appLocalized("activity.facts.stat.price", locale: locale), value: $0, sub: nil) },
+            regText.map { StatItem(id: "going", label: appLocalized("activity.facts.stat.going", locale: locale), value: $0, sub: appLocalized("activity.facts.stat.joinedUnit", locale: locale)) }
         ]
+        return items.compactMap { $0 }
     }
 
     var body: some View {
@@ -210,10 +212,10 @@ struct E1ActivityStatsRow: View {
         .accessibilityIdentifier("activity.detail.statBar")
     }
 
-    private static func durationText(start: String?, end: String?, locale: Locale) -> String {
+    private static func durationText(start: String?, end: String?, locale: Locale) -> String? {
         let utc = TimeZone(secondsFromGMT: 0)!
         func parse(_ raw: String?) -> Date? { HomeFeedDate.parse(raw) ?? HomeFeedDate.parse(raw, sourceTimeZone: utc) }
-        guard let sd = parse(start), let ed = parse(end), ed >= sd else { return "—" }
+        guard let sd = parse(start), let ed = parse(end), ed >= sd else { return nil }
         let minutes = Int(ed.timeIntervalSince(sd) / 60)
         if minutes < 60 { return appLocalized("activity.facts.duration.minutes \(minutes)", locale: locale) }
         let hours = Double(minutes) / 60.0

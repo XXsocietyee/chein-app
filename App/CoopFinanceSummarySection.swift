@@ -34,7 +34,7 @@ struct CoopFinanceSummarySection: View {
         .labeledContentStyle(CoopFinancialRowStyle())
     }
     private func amount(_ value: Decimal?, negative: Bool = false) -> Text {
-        guard let value else { return Text(verbatim: "—") }
+        guard let value else { return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         // i18n r1: two decimals, U+2212 sign; Chinese `−¥1234.50`, English `−¥1,234.50`.
         return Text(verbatim: LocaleDisplay.money(value, negative: negative, locale: locale)).monospacedDigit()
     }

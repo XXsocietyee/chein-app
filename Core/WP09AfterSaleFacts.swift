@@ -183,7 +183,7 @@ public struct PaymentChannelNote: Equatable {
     public init(channels: [String]?, chinese: Bool) {
         guard let channels else { text = WP09Copy.unknown; return }
         if channels.contains(where: { $0.caseInsensitiveCompare("wechat") == .orderedSame || $0 == "微信" }) {
-            text = WP09Copy.text("微信通道就绪。这不代表 App 内购买或商店政策已通过。", "The WeChat channel is ready. That is not an in-app purchase or a store-policy approval.", chinese: chinese)
+            text = WP09Copy.text("微信通道就绪。这不代表 App 内购买或商店政策已通过。", "Payment method: WeChat Pay", chinese: chinese)
         } else if channels.isEmpty {
             text = WP09Copy.unknown
         } else {

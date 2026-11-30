@@ -322,11 +322,11 @@ struct RoamShareLinkDormantNotice: View {
                     if let distance = snapshot.distance {
                         Text(LocaleDisplay.roadNumber(kilometers: distance, locale: locale), format: .number.precision(.fractionLength(1)))
                             + Text(verbatim: " ") + Text(LocalizedStringKey(LocaleDisplay.usesMiles(locale) ? "unit.mile.abbr" : "roam.history.km"))
-                    } else { Text(verbatim: "—") }
+                    } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 }
                 statRow("roam.experience.duration") { Text(verbatim: snapshot.time) }
                 statRow("roam.experience.shops") {
-                    if let shops = snapshot.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—") }
+                    if let shops = snapshot.shops { Text("roamSub.w208.session.shopsValue \(shops)") } else { Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
                 }
                 statRow("roam.session.arrived") { Text("roam.session.arrivedValue \(Self.footprintCount(snapshot))") }
                 statRow("roam.experience.explorePct") { Text(verbatim: snapshot.explorePct.map { "\(Int($0))%" } ?? "—") }
