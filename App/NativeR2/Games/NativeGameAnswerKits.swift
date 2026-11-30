@@ -488,8 +488,6 @@ extension PlayKitScreen {
                     if enabled, !trimmed.isEmpty { nativePrepare("SUBMIT_DIY_NAME", ["name": .string(trimmed)]) }
                 }
                 .accessibilityIdentifier("playkit.diyName.field")
-        } footer: {
-            Text("playkitLegacy.name.audience")
         }
         let suggestions = (raw["suggestions"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
         if !suggestions.isEmpty {
@@ -596,8 +594,6 @@ extension PlayKitScreen {
             }
         } header: {
             if projection.title.isEmpty { Text("playkit.profile.formTitle") } else { Text(verbatim: projection.title) }
-        } footer: {
-            if !done && step == total - 1 && total > 0 { Text("playkit.profile.lockNotice") }
         }
         .accessibilityIdentifier("playkit.profile.summary")
         // MP `pf__progress`: 上一题 sits between the register card and the question (step / total is the shell HUD).

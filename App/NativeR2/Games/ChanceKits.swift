@@ -155,8 +155,8 @@ private struct ChanceSymbolSize {
             // MP `dz__k`: the server `kicker`, default 掷到几就做第几件事.
             if let kicker { Text(verbatim: kicker) } else { Text("playkit.dice.kicker") }
         } footer: {
-            // MP `dz__hint`: 摇一摇手机 before the roll, 再摇一次 after it.
-            if context.enabled {
+            // MP `dz__hint`: 摇一摇手机 before the roll, 再摇一次 after it (full screen only; the inline variant has no hint row).
+            if context.enabled, !context.inline {
                 Label(values.isEmpty ? LocalizedStringKey("playkit.coin.shakeHint") : LocalizedStringKey("playkit.dice.again"), systemImage: "iphone.gen3.radiowaves.left.and.right")
             }
         }

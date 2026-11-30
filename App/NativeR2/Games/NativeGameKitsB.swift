@@ -66,6 +66,11 @@ extension PlayKitScreen {
                 return NativeGameSubmit(title: Text("playkit.d20.rolling"), enabled: false, busy: true,
                                         identifier: "playkit.dice.roll", action: {})
             }
+            // MP inline d6: 掷出去了… while the roll is out.
+            if !d20, presentation == .inline, model.phase == "submitting" {
+                return NativeGameSubmit(title: Text("playkit.dice.rolling"), enabled: false, busy: true,
+                                        identifier: "playkit.dice.roll", action: {})
+            }
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
                                     identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
         case .random:
