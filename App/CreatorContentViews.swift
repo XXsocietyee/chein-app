@@ -262,6 +262,8 @@ private struct CreatorContentIssueView: View {
     var creatorStudio: CreatorStudioService? = nil
     @StateObject private var model = CreatorContentScreenModel<CreatorContentCenter>()
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     private var key: CreatorContentLoadKey { .init(reader) }
     var body: some View {
         List {
@@ -312,7 +314,10 @@ private struct CreatorContentIssueView: View {
         .modifier(CreatorContentReadLifecycle(key: key, refresh: refresh, cancel: model.cancel))
     }
     private func metric(_ title: LocalizedStringKey, _ count: Int?) -> some View { LabeledContent { Text(verbatim: count.map(String.init) ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: count.map(String.init))).monospacedDigit() } label: { Text(title) } }
-    private func issue(_ value: CreatorContentIssue) -> some View { CreatorContentIssueView(issue: value) { Task { await refresh() } } }
+    /// k60 #758: the signed-out state carries the root 登录 action (was the reason text with no button).
+    private func issue(_ value: CreatorContentIssue) -> some View {
+        CreatorContentIssueView(issue: value, onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch)) { Task { await refresh() } }
+    }
     private func refresh() async {
         guard reader.isAuthenticated, reader.isConfigured else { model.clear(); return }
         await model.load(reader: reader) { try await reader.center() }
