@@ -799,6 +799,9 @@ extension MPParityBindings {
             phase = .ready(cards.map(MPParityBindings.libraryCard))
         } catch is CancellationError {
             return
+        } catch let reply as PlatformPassLibraryServerMessage {
+            guard ticket == generation else { return }
+            phase = .failed(reply.message)
         } catch let error as URLError where error.code != .cancelled {
             // MP market/library index.js:78: a transport failure reads 网络异常，请重试.
             guard ticket == generation else { return }

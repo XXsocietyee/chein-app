@@ -56,3 +56,10 @@ final class PublicTemplateChapterTextBlockTests: XCTestCase {
         XCTAssertEqual(bare.textBlocks, [])
     }
 }
+
+/// parity/g1-template: MP market/library shows the server `msg` as the error title.
+final class PlatformPassLibraryServerMessageTests: XCTestCase {
+    func testServerMessageIsValueTyped() {
+        XCTAssertEqual(PlatformPassLibraryServerMessage(message: "主题库维护中"), PlatformPassLibraryServerMessage(message: "主题库维护中"))
+    }
+}

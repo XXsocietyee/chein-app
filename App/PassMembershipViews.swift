@@ -532,9 +532,12 @@ struct PassLibraryCardView: View {
                 .clipped()
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
-                // mp-mine r3: MP library card top row (wxml:17-22) — ¥0 可玩 and the city — sits above the title.
-                if card.freeWithPass || card.city != nil {
+                // mp-mine r3: MP library card top row (wxml:17-22) — the 「城」 mark, ¥0 可玩 and the city — above the title.
+                Group {
                     factsLayout {
+                        // parity/g1-template: MP `photo-card__logo` 城, drawn on every card.
+                        Text("mp.library.cityMark").font(.footnote.weight(.bold)).foregroundStyle(.secondary)
+                            .accessibilityHidden(true)
                         if card.freeWithPass {
                             Text("mp.library.free").font(.footnote.weight(.semibold)).foregroundStyle(.tint)
                         }
