@@ -94,6 +94,10 @@
       "en": "This growth information is temporarily unavailable",
       "zh-Hans": "这部分成长信息暂不可用"
     },
+    "growth.unit.exp": {
+      "en": "EXP",
+      "zh-Hans": "EXP"
+    },
     "growth.unit.point": {
       "en": "Points",
       "zh-Hans": "积分"

@@ -230650,7 +230650,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存到“文件”"
+            "value": "保存到手机"
           }
         }
       }
@@ -230718,7 +230718,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "准备期间记录有变化，请重新准备导出。"
+            "value": "来源已变化，已有部分不完整，请重新准备"
           }
         }
       }
@@ -231619,7 +231619,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重试"
+            "value": "以原操作重试"
           }
         }
       }
@@ -236881,7 +236881,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本月记录加载失败，请重试。"
+            "value": "暂时没读到，请重试"
           }
         }
       }
@@ -383794,6 +383794,35 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "roam.goals.rowUnit.routes %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld route"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld routes"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条路线"
           }
         }
       }

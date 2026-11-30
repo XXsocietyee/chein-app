@@ -642,11 +642,13 @@ extension RoamGoalState {
         metric == .distinctRoutes ? Text("roam.goals.unit.routes \(value)") : Text("roam.goals.unit.days \(value)")
     }
     /// MP list row: `progress + " / " + target` when the count arrived, otherwise target and unit only.
+    /// G1-collect: the row unit is MP METRIC[...][1] (条路线 / 个探索日), not the form's 条不同路线.
     private func goalCount(_ row: RoamExplorationGoal) -> Text {
+        let amount = row.metric == .distinctRoutes ? Text("roam.goals.rowUnit.routes \(row.target)") : Text("roam.goals.unit.days \(row.target)")
         if let progress = row.progress {
-            return Text(verbatim: "\(progress) / ") + amountText(row.metric, row.target)
+            return Text(verbatim: "\(progress) / ") + amount
         }
-        return amountText(row.metric, row.target)
+        return amount
     }
     /// a11y-dt r3: VoiceOver read "3 / 5" as "3 slash 5"; spoken "3 of 5 Distinct routes" / "3，共 5 不同路线数".
     private func goalCountSpoken(_ metric: RoamGoalMetric, progress: Int?, target: Int) -> Text {
