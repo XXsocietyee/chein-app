@@ -170,6 +170,16 @@ extension OrderLifecycleTests {
         let topic = try detail(#""ownerType":1,"ownerId":91,"registrationStatus":3"#)
         XCTAssertNil(topic.reorderActivityID)
     }
+    func testTeamStartedFollowsTheMiniProgramStartRule() throws {
+        let future = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Night","teamMode":2,"startDate":"2099-10-02 10:00:00"}"#)
+        XCTAssertTrue(future.teamOpen)
+        XCTAssertFalse(future.teamStarted(nowMilliseconds: 0))
+        XCTAssertTrue(future.teamStarted(nowMilliseconds: Int64.max))
+        let noStart = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Night","teamMode":2}"#)
+        XCTAssertTrue(noStart.teamStarted(nowMilliseconds: 0))
+        let closed = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":3,"cmsActivity":{"name":"Night","teamMode":2}"#)
+        XCTAssertFalse(closed.teamStarted(nowMilliseconds: 0))
+    }
     func testUnknownTeamModeNeverGrantsEligibility() throws {
         let value = try detail(#""ownerType":2,"ownerId":91,"registrationStatus":2,"cmsActivity":{"name":"Activity","teamMaxMembers":4}"#)
         XCTAssertNil(value.teamCreationSource)
