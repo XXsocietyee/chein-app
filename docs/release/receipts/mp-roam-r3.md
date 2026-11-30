@@ -1297,3 +1297,10 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - **Merge fix (P0, build):** `Resources/Localizable.xcstrings` conflicted (combined added `teamPool.rules` where continue 125 added `roam.receivedStamp.total %@ %lld`). Resolved as combined's file plus the one roam key (diff vs combined = +17 lines); the catalog parses as JSON. A first attempt in this run committed the conflict markers; it was reset before any push. Other lanes' receipt conflicts taken from combined.
 - Re-scan of roam / MapHome / CityKit views: no hard-coded Chinese in `Text(verbatim:)`, no English-only literals, no fixed `zh_CN` date formats, no English `%lld <noun>s` catalog values without plural variants in roam/nearby/city keys. The 本城推荐 catalog values reach the UI through `LocalizedStringKey` (already translated).
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
+
+## Round 3 continue (127) — merge `ui/combined-r7`; no new roam input
+
+- Base `origin/mp/r3-roam` (8a0fc2185) + merged `ui/combined-r7` (04ed58d12). Conflicts were only in other lanes' receipts (ds-consistency, mp-activity, mp-club, mp-home, mp-journey, mp-mine, mp-nav, mp-states) and `Resources/Localizable.xcstrings` (8 `order.afterSale.*` keys, no roam key, no ours-only key) → all taken from combined; the catalog has no conflict markers. Branch diff vs combined = this receipt only.
+- Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 26 (033a7cb98): no new `→ roam` row (#333–#336, #342, #385–#393, #551 closed in continues 95 / 98 / 108). B lane `0d63e600f`: B half done.
+- Re-scan of `App/Roam*`, `App/Nearby*`, `App/NativeR2/MapHome/*`: no `.font(.system(size:))`, `.tracking`, `.kerning` or `Color(red:)`.
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.

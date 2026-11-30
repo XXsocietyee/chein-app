@@ -156,7 +156,7 @@
     "zh-Hans": "重试同一投票"
   },
   "poll.failed": {
-    "en": "Could not load the poll. Refresh to try again.",
+    "en": "Couldn't load the poll. Refresh to try again.",
     "zh-Hans": "投票读取失败，请刷新重试。"
   },
   "poll.rejected": {

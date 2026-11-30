@@ -1254,7 +1254,8 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 )
                                             }
                                         }
-                                        .tint(.orange)
+                                        // a11y-dt r3: white swipe label on orange was ~2.2:1; dark grey keeps it above 4.5:1.
+                                        .tint(Color(uiColor: .darkGray))
                                         .accessibilityLabel(Text(verbatim: isBlocked ? copy("取消拉黑", "Unblock") : copy("拉黑", "Block")))
                                         .accessibilityIdentifier("club.channel.roster.block")
 
@@ -1270,7 +1271,8 @@ public struct ClubChannelMemberRosterSheet: View {
                                                 )
                                             }
                                         }
-                                        .tint(.yellow)
+                                        // a11y-dt r3: white swipe label on yellow was ~1.5:1; indigo is ~6:1 (light) / ~5:1 (dark).
+                                        .tint(.indigo)
                                         .accessibilityLabel(Text(verbatim: copy("举报", "Report")))
                                         .accessibilityIdentifier("club.channel.roster.report")
 

@@ -165,3 +165,32 @@ public enum TemplateCreatorSchema {
         }
     }
 }
+
+/// MP `publish/temp/editor-layout.js` `answerRuleRows` (owner 2026-11-19): the optional 作答规则 rows (奖励分 · 次数上限 ·
+/// 次数用完后) live in the folded 高级设置 group, not on the gameplay's own card. Required limits (拍照审核 次数上限) stay
+/// on the card. The order is the MP row order.
+public enum TemplateCreatorAnswerRules {
+    public static func fieldIDs(_ family: TemplateCreatorFamily, advanced: TemplateAdvancedDraft) -> [String] {
+        switch family {
+        case .steps, .estimate, .predict, .profile, .photoCheck, .note: return ["xp"]
+        case .blindTaste: return ["xp"]
+        case .pricePair: return ["xp", "maxTries"]
+        case .hiddenObject: return ["maxTries", "xp"]
+        case .typeIn: return ["tries", "xp"]
+        case .qa:
+            guard advanced.text("qa", "mode") == "PICK" else { return ["maxTries", "xp"] }
+            if advanced.value["qa"]?.object?["judge"]?.bool == false { return ["xp"] }
+            return ["maxTries", "reveal", "xp"]
+        default: return []
+        }
+    }
+    /// Schema fields for the 高级设置 · 作答规则 block, in MP order.
+    public static func fields(_ family: TemplateCreatorFamily, advanced: TemplateAdvancedDraft) -> [TemplateCreatorField] {
+        let all = TemplateCreatorSchema.fields(family)
+        return fieldIDs(family, advanced: advanced).compactMap { id in all.first { $0.id == id } }
+    }
+    /// Families whose 作答规则 rows show in 高级设置 right now (enabled, with at least one row).
+    public static func families(_ advanced: TemplateAdvancedDraft) -> [TemplateCreatorFamily] {
+        advanced.enabledCreatorFamilies.filter { !fieldIDs($0, advanced: advanced).isEmpty }
+    }
+}

@@ -118,7 +118,7 @@ S = {
     'mpd.sos.call %@': ('Call %@', '拨打 %@'),
     'mpd.sos.copyLocation': ('Copy my location', '复制我的位置'),
     'mpd.sos.copied': ('Location copied. Paste it to anyone.', '位置已复制，可以粘贴给任何人'),
-    'mpd.sos.noLocation': ('Could not get your location', '没有取到位置'),
+    'mpd.sos.noLocation': ("Couldn't get your location", '没有取到位置'),
     'mpd.sos.footer': ('Calls open the system dialer to confirm. Your location is read once, only when you tap.', '拨号会先打开系统拨号确认。位置只在你点按时读取一次。'),
     'mpd.sos.locationText %@ %@': ('I need help. My location: latitude %1$@, longitude %2$@', '我需要帮助，我的位置：纬度 %1$@，经度 %2$@'),
     # Replay

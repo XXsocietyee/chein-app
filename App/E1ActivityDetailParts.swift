@@ -84,9 +84,9 @@ struct E1ActivityHero: View {
                             }
                         }
                     }
-                    Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? "—")
+                    // mp-home r3 continue 119 (OWNER GOAL P0): a nameless activity reads 未命名活动, never a bare "—" title.
+                    Text(verbatim: ActivityPresentation.nonempty(summary.name) ?? appLocalized("activity.untitled", locale: locale))
                         .font(.system(dynamicTypeSize.isAccessibilitySize ? .title : .largeTitle, design: .default).weight(.bold))
-                        .accessibilityLabel(PageTemplateVoiceOver.spoken(ActivityPresentation.nonempty(summary.name) ?? PageTemplateVoiceOver.dash, locale: locale))
                         .foregroundStyle(palette.onCoverFg)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)

@@ -34,7 +34,7 @@
       "zh-Hans": "系统状态"
     },
     "roam.locationSettings.readFailed": {
-      "en": "Could not read location status. Try again.",
+      "en": "Couldn't read location status. Try again.",
       "zh-Hans": "无法读取定位状态，请重试。"
     },
     "roam.locationSettings.retry": {
