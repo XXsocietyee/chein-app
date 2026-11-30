@@ -1206,20 +1206,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**.
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (119) — merge `ui/combined-r7`; no new roam input
 
 - Base `origin/mp/r3-roam` (5e6053e0c) + merged `ui/combined-r7` (832872ef5; `mp-states-r3.md` receipt conflict taken from combined). Brief re-read (handoff-r2 fceaa6afd, last section 11-29 15:00 raw-string note; no roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` head still batch 22 (f91d671c1, #699 #723 done in continue 118). Every roam MP page in `docs/mp-pages/` (`pages/roam/index` + 9 `subpackageRoam/*`) has a K50 row (A: my-teams, citystamp, history, citynode-code, roam index; B: session, poi-detail, official-routes, official-route, nearby).
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**, no code change this run.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 ## Round 3 continue (120) — merge `ui/combined-r7`; k60-states batch 23 hand-off #753
 
 - Base `origin/mp/r3-roam` (fc1c1c4aa) + merged `ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 23 (4e35664e0) closes #699 #723 (continue 118) and hands roam #753; #551 stays closed (continue 108/116).
@@ -1231,7 +1223,12 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
 - Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (121) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (3510b10ce) + merged `ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 23 (4e35664e0; #753 ruled in continue 120, no other `→ roam` row). B lane head 1e78b45a7 (B half done).
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**, no code change this run.
+- Gates: generate_project OK · check_scaffold OK · a11y lint 0 new · contract_ratchet 46 / baseline 46, new 0 · design consistency PASS. No Swift build here.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
