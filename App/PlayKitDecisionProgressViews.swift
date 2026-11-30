@@ -192,14 +192,16 @@ extension PlayKitScreen {
 }
 
 /// The thermal "today's city sign" ticket: header with date, departure address and serial,
-/// signer and time left, then the line left for you. Missing fields read as an em dash.
+/// signer and time left, then the line left for you. Missing fields follow the MP (hidden or MP fallback).
 @MainActor struct PlayKitDailySignTicket: View {
     let segment: PlayWireValue
     @State private var lineRevealed = false
     @Environment(\.locale) private var locale
-    private func value(_ key: String) -> String {
+    /// MP `playkit-dailysign/index.wxml`: an unsent field is left out (address, 签号 column) or uses the MP
+    /// fallback (留签人 这一站的发起人, 留于 这一站开场); nothing prints "—" as data.
+    private func value(_ key: String) -> String? {
         let text = (segment[key].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? "—" : text
+        return text.isEmpty ? nil : text
     }
     private var divider: some View {
         Rectangle().fill(.clear).frame(height: 1)
@@ -210,30 +212,42 @@ extension PlayKitScreen {
             HStack {
                 Text("playkit.daily.ticketTitle").cyText(.cardTitle)
                 Spacer()
-                Text(verbatim: value("dateLabel")).cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                if let date = value("dateLabel") {
+                    Text(verbatim: date).cyText(.meta).monospacedDigit().foregroundStyle(.secondary)
+                }
             }
             divider
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.departure").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("address")).cyText(.bodyMedium)
+                    if let address = value("address") { Text(verbatim: address).cyText(.bodyMedium) }
                 }
                 Spacer(minLength: CYSpacing.md)
-                VStack(alignment: .trailing, spacing: CYSpacing.xs) {
-                    Text("playkit.daily.serial").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("serialLabel")).cyText(.dataXL).monospacedDigit()
-                    Text("playkit.daily.serialHint").cyText(.caption).foregroundStyle(.secondary)
+                if let serial = value("serialLabel") {
+                    VStack(alignment: .trailing, spacing: CYSpacing.xs) {
+                        Text("playkit.daily.serial").cyText(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: serial).cyText(.dataXL).monospacedDigit()
+                        Text("playkit.daily.serialHint").cyText(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             divider
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.signer").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("signer")).cyText(.bodyMedium)
+                    if let signer = value("signer") {
+                        Text(verbatim: signer).cyText(.bodyMedium)
+                    } else {
+                        Text("playkit.daily.signerDefault").cyText(.bodyMedium)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.daily.leftAt").cyText(.caption).foregroundStyle(.secondary)
-                    Text(verbatim: value("leftAt")).cyText(.bodyMedium).monospacedDigit()
+                    if let leftAt = value("leftAt") {
+                        Text(verbatim: leftAt).cyText(.bodyMedium).monospacedDigit()
+                    } else {
+                        Text("playkit.daily.leftAtDefault").cyText(.bodyMedium)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             divider
@@ -246,7 +260,6 @@ extension PlayKitScreen {
                 onReveal: { _ in lineRevealed = true }
             ) {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    if lines.isEmpty { Text(verbatim: "—") }
                     ForEach(Array(lines.enumerated()), id: \.offset) { _, line in Text(verbatim: line).cyText(.bodyMedium) }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -363409,6 +363409,23 @@
         }
       }
     },
+    "weather.events.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scene event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "场景事件"
+          }
+        }
+      }
+    },
     "weather.events.footer": {
       "extractionState": "manual",
       "localizations": {
