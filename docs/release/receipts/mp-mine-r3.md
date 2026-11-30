@@ -1443,10 +1443,27 @@ Rebased on `origin/mp/r3-mine` (tip `f60fabae9`, continue 110); merged `origin/u
 Compile check: `Text(_ key: LocalizedStringKey, tableName:)` is the same form as the entry label two lines below (`Text("orphanMount.orientScore.entry", tableName: "OrphanMounts")`); `locale` had no other use in the struct; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Continue 112 (11-30, half-hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `0ccafaaf1`, continue 111); merged `origin/ui/combined-r7` (`832872ef5`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift file changed upstream). `origin/mp/r3-mine-b` has nothing new (`7e1b12cc0`, run 35). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22): #705 fixed in continue 111, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): accessibility hint equal to label (0 hits), `.font(.system(size:))` / `.tracking` / `.kerning` (0 hits), `ContentUnavailableView` error states without an action: `MemberTemplateDetailView:68` has 重试 below it, the others are list empty states (no action in the MP either). `MemberIdentityAvatarView:160` literal `用户头像` is a catalog key with en "User avatar". No code change.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Continue 113 (11-30, hourly run): content landing signed-out dead end (k60 #730)
+
+Rebased on `origin/mp/r3-mine` (tip `900e47edd`, continue 112); merged `origin/ui/combined-r7` (`c1a3890ab`; only `mp-states-r3.md` conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`934f1d4c4`, run 36, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 23 (`4e35664e0`) hands one row `→ mine`: #730 (F21). Split at run start (15:45 rule): one open row → A half.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 账号 → 内容落地页 (content landing editor, pushed), signed-out state, k60 #730 | `App/ContentLandingScreen.swift:47` | C | **Fixed (F21).** Signed out, the page showed a text-only `CYEmptyState` 登录后编辑落地页 with no action. It now uses `CYSignInRequiredState(identifier: "contentLanding.signedOut", title: Text("contentLanding.signedOut"))`: same words, plus the one 登录 `.borderedProminent` action that opens the root sign-in sheet over the page. Empty / loading / error (重试) / ready unchanged. |
+
+Compile check: `CYSignInRequiredState(identifier:title:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted), same one-liner the k60 row names; key `contentLanding.signedOut` is in `Resources/Localizable.xcstrings` (en "Sign in to edit the landing page"); no test or contract reads the old view. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
 >>>>>>> origin/ui/combined-r7

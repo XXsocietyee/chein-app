@@ -177,7 +177,7 @@ class TemplateMetadataUIAcceptanceChecks(unittest.TestCase):
         ui = read('Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift')
         self.assertIn('lockedValue("players", exactPlayers', ui)
         self.assertIn('lockedValue("duration", "45"', ui)
-        self.assertIn('lockedValue("categories", "1 selected"', ui)  # row shows the count, not raw ids (MP shows names)
+        self.assertIn('lockedValue("categories", "Stories"', ui)  # row shows the category name once the sheet has read it (MP temp/index.wxml:1292)
         helper = ui.split('private func lockedValue(')[1].split('// UNMEASURED estimate: 240')[0]
         self.assertIn('reveal(row, in: app', helper)
         self.assertIn('XCTAssertFalse(row.isEnabled)', helper)

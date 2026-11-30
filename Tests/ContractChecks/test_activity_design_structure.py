@@ -106,12 +106,12 @@ class ActivityDesignStructureTests(unittest.TestCase):
     def test_nullable_ticket_values_do_not_gain_invented_availability_or_currency(self):
         source = app("ActivityPresentationComponents.swift")
         self.assertIn("E1Money.yuan(ticket.price, locale: locale)", source)
-        self.assertIn('ticket.price == 0 ? copy.t("免费", "Free")', source)
+        self.assertIn('ticket.price == 0 ? appLocalized("activity.price.free", locale: locale)', source)
         self.assertIn(".accessibilityElement(children: .combine)", source)
         self.assertIn("if ticket.isSoldOut", source)
         self.assertIn("else if let left = ticket.remainingInventory", source)
-        self.assertIn('copy.t("已售罄", "Sold out")', source)
-        self.assertIn('copy.t("余票待确认", "Availability unconfirmed")', source)
+        self.assertIn('appLocalized("activity.ticket.soldOut", locale: locale)', source)
+        self.assertIn('appLocalized("activity.ticket.inventoryUnknown", locale: locale)', source)
         # mp-home r3 continue 87: the description moved into the MP ticket__more disclosure (ActivityTicketRow).
         self.assertIn("ActivityPresentation.nonempty(ticket.description)", app("ActivityTicketRegistrantRows.swift"))
         prices = app("ActivityBrowserView.swift")
