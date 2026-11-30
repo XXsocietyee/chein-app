@@ -1,0 +1,15 @@
+LANE G3-ci — make the app's CI gates pass, so that compile and test results become real. Branch: parity/g3-ci (from origin/ui/combined-r7). Doc: docs/parity-g3/ci.md.
+
+Context (owner, 2026-11-30: the app launches soon). A full `Current native checks` run (.github/workflows/native-ios.yml, workflow_dispatch mode=full) on ui/combined-r7 at f2dec317 (run 46504275224) failed before any Swift build:
+1. job `current-checks`: `python3 -B tools/current_ci.py check` → ValueError "Current source or test inventory changed without manifest audit": tools/current_ci_manifest.json no longer matches the tree. Every native/ui/platform job was skipped as a result.
+2. job `secrets` (full-history gitleaks with .gitleaks.toml): "leaks found: 53".
+3. job `controls`: failed. Find out why from the workflow file and the scripts it runs, and fix it.
+
+Tasks:
+A. Refresh the ledger the way the tool intends: read tools/current_ci.py (refresh, snapshot, retirement review, additional base reviews) and tools/tests/test_current_ci.py. Run `python3 -B tools/current_ci.py refresh --base <exact sha>` with the right base (the manifest's current comparison_base, or the newest commit whose snapshot matched; work it out from git history of tools/current_ci_manifest.json). Give every removed test an honest, explicit retirement-review reason that names the commit that removed it. Then `python3 -B tools/current_ci.py check` must print PASS_CURRENT_SOURCE_LEDGER, and `python3 -B -m unittest -v tools.tests.test_current_ci` must pass. Do not weaken the checks in current_ci.py.
+B. Secret scan: run gitleaks over the full history (`gitleaks git --config .gitleaks.toml --redact`; install the gitleaks binary from its GitHub release if it is missing) and classify all 53 findings by rule, file and commit: (a) false positive (test fixture, placeholder, example, hash), or (b) a real credential. For (a), add a narrow, exact allowlist entry (path plus regex, or the fingerprint in .gitleaksignore), each with a reason comment. For (b), do NOT allowlist and do NOT print the value: list rule/file/commit/fingerprint in docs/parity-g3/ci.md under "REAL — owner must rotate", and remove the secret from the current tree if it is still present. Never rewrite history.
+C. Fix the `controls` failure, if it is a real gate problem, without weakening the gate.
+D. Make the workflow usable for the integration of the parity/g1-* and parity/g2-* lanes: add `parity/g1-integration` and `ui/combined-r7` to its push branches, and keep `strategy.max-parallel: 20` on any matrix. Change nothing else in the workflow semantics.
+E. Commit (Chinese messages with a type prefix), push often, and finish with docs/parity-g3/ci.md ending `STATUS: DONE|PARTIAL - …`. The lead session will dispatch the workflow on your branch to verify.
+
+Hard limits: the repo is PUBLIC, so never print or commit secret values. No pushes to ui/combined-r7, main or other lanes' branches. No merges. Do not touch product code except to remove a real secret from the tree.
