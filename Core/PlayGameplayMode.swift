@@ -51,3 +51,36 @@ public struct FreeExplorationPresentation: Equatable {
         return node.done == false ? .available : .unknown
     }
 }
+
+/// MP pages/play/utils/fe-story-visit.js:20-23 `visitDateText`: 「11月17日到访」 by the China civil day, whatever the
+/// phone's time zone; nil when the time can't be read (the line is then left out).
+public enum FreeExplorationVisitDate {
+    public static func dayText(_ raw: String?, chinese: Bool) -> String? {
+        guard let text = raw?.trimmingCharacters(in: .whitespaces), !text.isEmpty else { return nil }
+        guard let zone = TimeZone(identifier: "Asia/Shanghai") else { return nil }
+        var date: Date?
+        if text.allSatisfy(\.isNumber), let ms = Double(text) {
+            date = Date(timeIntervalSince1970: ms / 1000)
+        } else {
+            for pattern in ["yyyy-MM-dd HH:mm:ss", "yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd HH:mm", "yyyy-MM-dd", "yyyy/MM/dd HH:mm:ss", "yyyy/MM/dd"] {
+                let parser = DateFormatter()
+                parser.calendar = Calendar(identifier: .gregorian)
+                parser.locale = Locale(identifier: "en_US_POSIX")
+                parser.timeZone = zone
+                parser.dateFormat = pattern
+                if let parsed = parser.date(from: text) { date = parsed; break }
+            }
+        }
+        guard let date else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let parts = calendar.dateComponents([.month, .day], from: date)
+        guard let month = parts.month, let day = parts.day else { return nil }
+        if chinese { return "\(month)月\(day)日" }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.timeZone = zone
+        formatter.setLocalizedDateFormatFromTemplate("MMMd")
+        return formatter.string(from: date)
+    }
+}

@@ -170766,13 +170766,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location is not accurate enough. Try again in an open spot."
+            "value": "Location is not accurate. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不准，到空旷处再试一次。"
+            "value": "定位不准，再试一次"
           }
         }
       }
@@ -170782,13 +170782,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No location was received. Allow location and try again."
+            "value": "No location was received"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有取到位置。请允许定位后再试。"
+            "value": "没有取到定位"
           }
         }
       }
@@ -170814,13 +170814,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This place unlocks by scanning its code."
+            "value": "This place needs a scan"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里需要扫码解锁。"
+            "value": "这里需要扫码"
           }
         }
       }
@@ -172135,7 +172135,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 到访"
+            "value": "%@到访"
           }
         }
       }

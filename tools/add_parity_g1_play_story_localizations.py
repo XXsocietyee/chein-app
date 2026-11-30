@@ -62,6 +62,11 @@ S = {
     'chapterHold.title': ('Waiting for release', '等待放行'),
     'chapterHold.detail': ('This chapter has not opened yet. Wait for the captain to release it.', '本章还没开启，等队长放行'),
     'chapterHold.backToMap': ('Back to map', '返回地图'),
+    # pages/play/utils/fe-story-visit.js:22, :68-70 (free-exploration visit copy)
+    'playFree.story.visitedOn %@': ('Visited %@', '%@到访'),
+    'playArrival.rejected.ARRIVE_ACCURACY_LOW': ('Location is not accurate. Try again.', '定位不准，再试一次'),
+    'playArrival.rejected.ARRIVE_LOCATION_MISSING': ('No location was received', '没有取到定位'),
+    'playArrival.rejected.VISIT_SCAN_REQUIRED': ('This place needs a scan', '这里需要扫码'),
 }
 
 
