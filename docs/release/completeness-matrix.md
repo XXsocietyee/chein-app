@@ -6,12 +6,14 @@ Open (`IN-PROGRESS` and `MISSING`) rows are grouped into fix packages with accep
 
 ## Counts
 
-| status | `e4df7bd51` (refresh 4 pre-RM) | post-RM CSV (`ee0383296` baseline) | **refresh 5 (`docs/completeness-5`)** |
-|---|---:|---:|---:|
-| DONE | 1226 | 1251 | **1783** |
-| IN-PROGRESS | 15 | 0 | **518** |
-| MISSING | 6 | 0 | **477** |
-| **total** | **1247** | **1251** | **2778** |
+| status | `e4df7bd51` (refresh 4 pre-RM) | post-RM CSV (`ee0383296` baseline) | refresh 5 headline (`docs/completeness-5`) | **G4-closeout re-count (CSV on `f2dec317e`)** |
+|---|---:|---:|---:|---:|
+| DONE | 1226 | 1251 | 1783 | **1789** |
+| IN-PROGRESS | 15 | 0 | 518 | **512** |
+| MISSING | 6 | 0 | 477 | **477** |
+| **total** | **1247** | **1251** | **2778** | **2778** |
+
+G4-closeout (2026-11-30, `parity/g4-closeout` from `ui/combined-r7` `f2dec317e`): the refresh 5 headline (1783 / 518) did not match its own row-group table and CSV (1789 / 512); the CSV is the source of truth, so the honest count is **1789 DONE, 512 IN-PROGRESS, 477 MISSING (2778)**. All 38 CL-01/CL-02 rows were re-verified on the current tree and stay DONE; their stale `file:line` citations were refreshed and `Tests/ContractChecks/test_g4_closeout_cl01_cl02.py` now re-runs their assertions and the CL-02.R roll-ups. See `docs/parity-g4/closeout.md`.
 
 By row group on `docs/completeness-5` (`ee0383296` + TEST `8120`):
 
