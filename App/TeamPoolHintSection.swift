@@ -14,7 +14,6 @@ import SwiftUI
         typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
     }
 
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         GroupBox {
@@ -22,14 +21,13 @@ import SwiftUI
             HStack {
                 Text("teamPool.title").font(.headline)
                     .accessibilityAddTraits(.isHeader)
-                    .accessibilityHint(Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
-                                                        "First solve advances the team · Shared hints, skips, timer & single team score")))
+                    .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))
                 Spacer()
                 if let pool = model.pool {
-                    Text(verbatim: c.t("团队总分 \(Self.scoreText(pool))", "Team score \(Self.scoreText(pool))"))
+                    Text(verbatim: appLocalized("teamPool.totalScore \(Self.scoreText(pool))", locale: locale))
                         .font(.subheadline).monospacedDigit()
                         .accessibilityIdentifier("teamPool.score")
-                        .accessibilityLabel(Text(verbatim: c.t("团队总分", "Team total score")))
+                        .accessibilityLabel(Text(verbatim: appLocalized("teamPool.totalScore.label", locale: locale)))
                         .accessibilityValue(Text(verbatim: Self.scoreText(pool)))
                 }
             }
@@ -42,7 +40,7 @@ import SwiftUI
                         Text("teamPool.skipsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.skipsLeft.a11y \(left) \(total)")).accessibilityIdentifier("teamPool.skipsLeft")
                     }
                     if let solved = pool.solvedNodeIds {
-                        Text(verbatim: c.t("已解 \(solved.count)", "Solved \(solved.count)"))
+                        Text(verbatim: appLocalized("teamPool.solved \(solved.count)", locale: locale))
                             .accessibilityIdentifier("teamPool.solvedCount")
                     }
                 }
@@ -75,20 +73,19 @@ import SwiftUI
                         .accessibilityIdentifier("teamPool.useHint")
                         .accessibilityLabel(Text("teamPool.useHint"))
                         .accessibilityHint(hintCountHint)
-                    Button { confirmingSkip = true } label: { Text(verbatim: c.t("全队跳过", "Team skip")) }
+                    Button { confirmingSkip = true } label: { Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)) }
                         .buttonStyle(.bordered)
                         .disabled(!model.canRequestSkip)
                         .accessibilityIdentifier("teamPool.useSkip")
-                        .accessibilityLabel(Text(verbatim: c.t("全队跳过", "Team skip")))
-                        .accessibilityHint(Text(verbatim: c.t("将消耗全队共享跳过额度，并同步给全队成员。",
-                                                            "This spends one shared team skip and syncs progress across the team.")))
+                        .accessibilityLabel(Text(verbatim: appLocalized("teamPool.teamSkip", locale: locale)))
+                        .accessibilityHint(Text(verbatim: appLocalized("teamPool.skip.cost", locale: locale)))
                 }
             }
 
             if model.skipResult != nil || model.isNodeSolvedByTeam {
                 Text(verbatim: model.skippedByTeam
-                     ? c.t("队友已跳过并同步全队进度", "Skipped by teammate; team progress synced")
-                     : c.t("本题已同步全队跳过完成（计入共享团队进度）", "Team shared skip applied and synced"))
+                     ? appLocalized("teamPool.skippedByTeammate", locale: locale)
+                     : appLocalized("teamPool.skipApplied", locale: locale))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("teamPool.skipped")
@@ -102,18 +99,17 @@ import SwiftUI
         .accessibilityIdentifier("teamPool.section")
         .accessibilityLabel(Text("teamPool.title"))
         .confirmationDialog(
-            c.t("使用全队共享跳过", "Use team shared skip"),
+            appLocalized("teamPool.skip.confirmTitle", locale: locale),
             isPresented: $confirmingSkip,
             titleVisibility: .visible
         ) {
-            Button(c.t("确认跳过并全队同步", "Confirm team skip"), role: .destructive) {
+            Button(appLocalized("teamPool.skip.confirmAction", locale: locale), role: .destructive) {
                 Task { await model.requestSkip() }
             }
             .accessibilityIdentifier("teamPool.skip.confirm")
-            Button(c.t("取消", "Cancel"), role: .cancel) {}
+            Button(appLocalized("action.cancel", locale: locale), role: .cancel) {}
         } message: {
-            Text(c.t("将消耗全队共享跳过额度，并同步给全队成员。",
-                    "This spends one shared team skip and syncs progress across the team."))
+            Text(appLocalized("teamPool.skip.cost", locale: locale))
         }
     }
 
@@ -126,22 +122,21 @@ import SwiftUI
                         .accessibilityIdentifier("teamPool.timerExpired")
                         .accessibilityLabel(Text("teamPool.timerExpired"))
                 } else if let remaining = pool.remainingTimerSeconds(at: context.date) {
-                    let line = c.t("全队计时剩余 \(Self.formatDuration(remaining))", "Team timer \(Self.formatDuration(remaining))")
+                    let line = appLocalized("teamPool.timerRemaining \(Self.formatDuration(remaining))", locale: locale)
                     Text(verbatim: line)
                         .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
                         .accessibilityIdentifier("teamPool.timerRemaining")
                         .accessibilityLabel(Text(verbatim: line))
                         .accessibilityValue(Text(verbatim: Self.formatDuration(remaining)))
                 } else if model.canStartTimer {
-                    let line = c.t("开始全队计时 (\(Self.formatDuration(limit)))", "Start team timer (\(Self.formatDuration(limit)))")
+                    let line = appLocalized("teamPool.timerStart \(Self.formatDuration(limit))", locale: locale)
                     Button { Task { await model.startTimer() } } label: {
                         Text(verbatim: line)
                     }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("teamPool.timerStart")
                     .accessibilityLabel(Text(verbatim: line))
-                    .accessibilityHint(Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
-                                                        "First solve advances the team · Shared hints, skips, timer & single team score")))
+                    .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))
                 }
             }
         }
@@ -171,12 +166,12 @@ import SwiftUI
                 switch notice {
                 case .exhausted: Text("teamPool.exhausted")
                 case .timerExpired: Text("teamPool.timerExpired")
-                case .timerDisabled: Text(verbatim: c.t("该玩法未启用全队计时", "Team timer not enabled"))
+                case .timerDisabled: Text(verbatim: appLocalized("teamPool.timerDisabled", locale: locale))
                 case .disabled, .unavailable: Text("teamPool.unavailable")
                 case .hintUnavailable: Text("teamPool.hintUnavailable")
                 case .notMember: Text("teamPool.notMember")
-                case .nodeNotFound: Text(verbatim: c.t("未找到该打卡节点", "Node not found in team run"))
-                case .requestConflict: Text(verbatim: c.t("请求标识冲突，请刷新后重试", "Request ID conflict; reload"))
+                case .nodeNotFound: Text(verbatim: appLocalized("teamPool.nodeNotFound", locale: locale))
+                case .requestConflict: Text(verbatim: appLocalized("teamPool.requestConflict", locale: locale))
                 case .unknown: Text("teamPool.unknown")
                 case .failed: Text("teamPool.failed")
                 }
@@ -194,14 +189,13 @@ import SwiftUI
     @Bindable var model: TeamPoolHintModel
     @Environment(\.locale) private var locale
 
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         if let pool = model.pool, pool.enabled {
             Section {
                 HStack {
                     Label {
-                        Text(verbatim: c.t("团队总分", "Team total score"))
+                        Text(verbatim: appLocalized("teamPool.totalScore.label", locale: locale))
                     } icon: {
                         Image(systemName: "person.3.fill")
                     }
@@ -209,7 +203,7 @@ import SwiftUI
                     Text(verbatim: TeamPoolHintSection.scoreText(pool))
                         .font(.headline).monospacedDigit()
                         .accessibilityIdentifier("teamPool.run.score")
-                        .accessibilityLabel(Text(verbatim: c.t("团队总分", "Team total score")))
+                        .accessibilityLabel(Text(verbatim: appLocalized("teamPool.totalScore.label", locale: locale)))
                         .accessibilityValue(PageTemplateVoiceOver.spoken(TeamPoolHintSection.scoreText(pool), locale: locale))
                 }
                 HStack(spacing: 12) {
@@ -220,7 +214,7 @@ import SwiftUI
                         Text("teamPool.skipsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.skipsLeft.a11y \(left) \(total)"))
                     }
                     if let solved = pool.solvedNodeIds {
-                        Text(verbatim: c.t("已解 \(solved.count) 关", "\(solved.count) solved"))
+                        Text(verbatim: appLocalized("teamPool.run.solved \(solved.count)", locale: locale))
                     }
                 }
                 .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
@@ -231,21 +225,18 @@ import SwiftUI
                             Text("teamPool.timerExpired")
                                 .foregroundStyle(CYColor.dangerText)
                         } else if let remaining = pool.remainingTimerSeconds(at: context.date) {
-                            Text(verbatim: c.t("全队计时剩余 \(TeamPoolHintSection.formatDuration(remaining))",
-                                               "Team timer \(TeamPoolHintSection.formatDuration(remaining))"))
+                            Text(verbatim: appLocalized("teamPool.timerRemaining \(TeamPoolHintSection.formatDuration(remaining))", locale: locale))
                                 .monospacedDigit()
                                 .accessibilityIdentifier("teamPool.run.timer")
                         } else if model.canStartTimer {
                             Button { Task { await model.startTimer() } } label: {
-                                Text(verbatim: c.t("开始全队计时 (\(TeamPoolHintSection.formatDuration(limit)))",
-                                                   "Start team timer (\(TeamPoolHintSection.formatDuration(limit)))"))
+                                Text(verbatim: appLocalized("teamPool.timerStart \(TeamPoolHintSection.formatDuration(limit))", locale: locale))
                             }
                             .accessibilityIdentifier("teamPool.run.timerStart")
                         }
                     }
                 }
-                Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
-                                   "First solve advances the team · Shared hints, skips, timer & single team score"))
+                Text(verbatim: appLocalized("teamPool.rules", locale: locale))
                     .font(.footnote).foregroundStyle(.secondary)
             } header: {
                 Text("teamPool.title")
@@ -253,8 +244,7 @@ import SwiftUI
             .accessibilityIdentifier("teamPool.run.section")
             .accessibilityLabel(Text("teamPool.title"))
             .accessibilityValue(PageTemplateVoiceOver.spoken(TeamPoolHintSection.scoreText(pool), locale: locale))
-            .accessibilityHint(Text(verbatim: c.t("第一个答对全队推进 · 全队共用提示/跳过/计时与统一团队总分",
-                                                  "First solve advances the team · Shared hints, skips, timer & single team score")))
+            .accessibilityHint(Text(verbatim: appLocalized("teamPool.rules", locale: locale)))
         }
     }
 }
