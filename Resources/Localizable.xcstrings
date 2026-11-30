@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "official.w206.window.range.spoken %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@至%2$@"
+          }
+        }
+      }
+    },
+    "official.w206.window.time.spoken %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, Beijing time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "ticketWallet.tag.startsOn.a11y %@": {
       "extractionState": "manual",
       "localizations": {

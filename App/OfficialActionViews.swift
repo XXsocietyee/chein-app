@@ -274,6 +274,7 @@ import SwiftUI
             if let window {
                 LabeledContent("official.privateParity.inbox.window") {
                     OfficialPrivateFactsText.window(window, locale: locale)
+                        .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(window, locale: locale))
                 }.font(.subheadline).accessibilityIdentifier("official.inbox.actionWindow.\(invite.id)")
             }
             if OfficialInboxPresentation.showsOrganizerTransferNotice(invite) {
