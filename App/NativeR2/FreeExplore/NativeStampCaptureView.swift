@@ -433,9 +433,10 @@ import UIKit
         case .created: suffix = "created"
         case .unavailable: suffix = "unavailable"
         case .failed:
+            // G1-collect: the P3 stamp-camera route (no caption) uses its own MP copy (stamp-camera index.js:375, 407).
             switch coordinator?.failedStep {
-            case .upload?: suffix = "failed.upload"
-            case .create?: suffix = "failed.create"
+            case .upload?: suffix = showsCaption ? "failed.upload" : "p3.failed.upload"
+            case .create?: suffix = showsCaption ? "failed.create" : "p3.failed.create"
             case nil: suffix = "failed"
             }
         }

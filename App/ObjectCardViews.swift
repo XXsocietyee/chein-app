@@ -86,10 +86,16 @@ extension EnvironmentValues {
                                 Text(LocalizedStringKey(model.collection == nil ? "objectCards.openFailed" : "objects.filterFailed"))
                                     .accessibilityIdentifier("objects.failed")
                             } icon: { Image(systemName: "exclamationmark.triangle") }
-                        } actions: { CYStateActions {
-                            Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
-                                .buttonStyle(.bordered)
-                        } }
+                        } actions: {
+                            // G1-collect: MP `_loadFailed` — a failed category switch keeps the pile and the old
+                            // category (这一类没读到，再点一次试试: pick the category again); only the first read retries here.
+                            if model.collection == nil {
+                                CYStateActions {
+                                    Button("objects.retry") { Task { await model.load(category: model.category, reader: reader) } }
+                                        .buttonStyle(.bordered)
+                                }
+                            }
+                        }
                     }
                 }
                 if model.loadedScope == scope, let collection = model.collection {
@@ -177,12 +183,8 @@ extension EnvironmentValues {
                 Section {
                     // N-OCARDS (r10): an image row (drag still turns the frames) and the card's facts as a row below;
                     // no flip or foil (MP subpackageP3/object-cards/index/index.wxml detail).
+                    // G1-collect: MP oc-big__stage is the card alone (no style / image-source rows on the detail).
                     artwork
-                    Label(card.cardStyle == "plain" ? "objects.plain" : "objects.foil", systemImage: isFoil ? "sparkles" : "rectangle.portrait")
-                        .foregroundStyle(.secondary)
-                    if let origin = ObjectCardMediaPolicy.origin(card.sourceURL) {
-                        LabeledContent { Text(verbatim: origin) } label: { Text("objects.source") }
-                    }
                     if card.hasRotationFrames {
                         HStack {
                             Button("objects.previous") { move(-1) }.accessibilityIdentifier("objects.frame.previous")
@@ -194,7 +196,8 @@ extension EnvironmentValues {
                     }
                     if !card.caption.isEmpty { Text(verbatim: card.caption) }
                 }
-                Section("objects.information") {
+                // G1-collect: MP oc-group — 名称 (rename) and 分类 first, then 物品信息 with 地点 only.
+                Section {
                     HStack {
                         LabeledContent("objects.name", value: shownTitle)
                         // BL-79: rename; the server's saved title replaces the shown one.
@@ -211,12 +214,19 @@ extension EnvironmentValues {
                             else { Text(verbatim: card.category) }
                         }
                     }
-                    if !card.place.isEmpty { LabeledContent("objects.place", value: card.place) }
-                    // OCARDS-7 (MP wxml:65-86): 名称 / 分类 / 地点 (+ 3D 生成中) only; style and source sit on the card's back.
-                    if card.generating { Label("objects.generating", systemImage: "hourglass") }
+                }
+                if !card.place.isEmpty {
+                    Section("objects.information") { LabeledContent("objects.place", value: card.place) }
+                }
+                // OCARDS-7 (MP wxml:65-87): 名称 / 分类 / 物品信息·地点, then the 3D 生成中 note.
+                if card.generating {
+                    Section { Label("objects.generating", systemImage: "hourglass").foregroundStyle(.secondary) }
                 }
             }
-        }.cyGroupedSurface().cyPageTitle("objects.item").privacySensitive()
+        }.cyGroupedSurface()
+            // MP cy-sheet title="{{active.title || '藏品'}}": the card's own name heads the detail.
+            .cyPageTitle(verbatim: shownTitle.isEmpty ? appLocalized("objects.item", locale: locale) : shownTitle)
+            .privacySensitive()
             .cyToast(message: $renameToast)
             .accessibilityIdentifier("objects.detail")
     }

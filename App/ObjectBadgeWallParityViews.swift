@@ -344,7 +344,6 @@ enum ObjectBadgeShowroomMode: Equatable {
     @Environment(\.locale) private var locale
     @State private var mode: ObjectBadgeShowroomMode = .loading
     @State private var scene: SCNScene?
-    @State private var force2DFallback = false
 
     private var effectiveMedia: (any ObjectCardImageLoading)? { media ?? envMedia }
 
@@ -352,7 +351,7 @@ enum ObjectBadgeShowroomMode: Equatable {
         Group {
             if currentScope() != expectedScope {
                 ObjectSessionChangedState(systemImage: "arrow.triangle.2.circlepath", identifier: "objects.badge3d.error.session")
-            } else if force2DFallback || mode == .twoDFallback {
+            } else if mode == .twoDFallback {
                 ObjectBadgeRoutePreview(
                     parameters: parameters,
                     expectedScope: expectedScope,
@@ -378,11 +377,14 @@ enum ObjectBadgeShowroomMode: Equatable {
                         }
                         // B3D-4: MP stage hint; under Reduce Motion it says the spin is off.
                         // B3D-1: a pin badge reads the pin hint (Core `ObjectBadgeTurntable.hintKey`).
-                        Text(reduceMotion ? "objects.badge3d.hint.reduced"
-                             : (parameters.style == "pin" ? "objects.badge3d.hint.pin" : "objects.badge3d.hint.drag"))
-                            .cyText(.meta)
-                            .foregroundStyle(CYColor.textTertiary)
-                            .accessibilityIdentifier("objects.badge3d.hint")
+                        // G1-collect (MP badge-3d wxml:31-32): 已减少动态效果 under Reduce Motion; the pin keeps its
+                        // 点一下转一圈，左右拖动 line; the enamel and glow stages carry no hint once ready.
+                        if reduceMotion || parameters.style == "pin" {
+                            Text(reduceMotion ? "objects.badge3d.hint.reduced" : "objects.badge3d.hint.pin")
+                                .cyText(.meta)
+                                .foregroundStyle(CYColor.textTertiary)
+                                .accessibilityIdentifier("objects.badge3d.hint")
+                        }
                     }
                     .padding(.horizontal, CYSpacing.pageHorizontal)
                     .padding(.bottom, CYSpacing.lg)
@@ -392,25 +394,15 @@ enum ObjectBadgeShowroomMode: Equatable {
                 .themeDomain(.player)
                 .accessibilityIdentifier("objects.badge3d.ready")
             } else {
-                CYSkeleton(variant: .detail, label: "badge3d.loading")
+                // MP badge-3d wxml:32: 正在准备发光徽章… for the glow style, 正在准备 3D 徽章… otherwise.
+                CYSkeleton(variant: .detail, label: parameters.style == "glow" ? "badge3d.loading.glow" : "badge3d.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .cyDomainPageBackground()
                     .themeDomain(.player)
                     .accessibilityIdentifier("objects.badge3d.loading")
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(force2DFallback ? "badge3d.toggle.threeD" : "badge3d.toggle.static") {
-                    force2DFallback.toggle()
-                    if !force2DFallback && scene == nil {
-                        Task { await loadShowroom() }
-                    }
-                }
-                .disabled(mode == .twoDFallback && scene == nil)
-                .accessibilityIdentifier("objects.badge.toggleFallback")
-            }
-        }
+        // G1-collect: no 静态预览 / 3D 展台 toggle — the MP page falls back to the static preview on its own.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
         .cyPageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {

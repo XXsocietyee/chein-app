@@ -62,7 +62,7 @@ KEYS = {
     'roam.goals.tile': ('Set yourself a small goal', '给自己定个小目标'),
     'roam.goals.pending': ('Your last goal is still being saved. Check it before trying again.', '上一个目标还在保存中，请先核对再重试。'),
     'roam.goals.verify': ('Check status', '核对原请求'),
-    'roam.goals.retryOriginal': ('Retry', '重试'),
+    'roam.goals.retryOriginal': ('Retry', '以原操作重试'),  # G1-collect: MP exploration-goals wxml:7
     'roam.goals.metric.routes': ('Distinct routes', '不同路线数'),
     'roam.goals.metric.days': ('Exploration days', '探索自然日数'),
     'roam.goals.metric': ('Goal measure', '目标口径'),
@@ -108,12 +108,12 @@ KEYS = {
     'roam.export.noRecords': ('No records in this range', '这个范围内没有记录'),
     'roam.export.rows %lld': ('%lld records', '%lld 条', '%lld record'),
     'roam.export.share': ('Share', '分享'),
-    'roam.export.save': ('Save to Files', '保存到“文件”'),
+    'roam.export.save': ('Save to Files', '保存到手机'),  # G1-collect: MP exploration-export wxml:36
     'roam.export.reading': ('Reading the next part…', '正在读取下一块…'),
     'roam.export.readNext': ('Read next part', '读取下一块'),
     'roam.export.startReading': ('Start reading', '开始读取'),
     'roam.export.restart': ('Choose another range', '重新选择范围'),
-    'roam.export.sourceChanged': ('Your records changed while preparing. Prepare the export again.', '准备期间记录有变化，请重新准备导出。'),
+    'roam.export.sourceChanged': ('Your records changed while preparing. Prepare the export again.', '来源已变化，已有部分不完整，请重新准备'),  # G1-collect: MP exploration-export index.js:16
     'roam.export.expired': ('The file content has expired. Prepare again.', '文件内容已过期，请重新准备'),
     'roam.export.saved': ('File saved', '文件保存已完成'),
     'roam.export.cancelled': ('Canceled; the file was not saved', '已取消，未完成文件操作'),

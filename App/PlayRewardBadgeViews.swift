@@ -44,6 +44,7 @@ import SwiftUI
     var growthReader: (any GrowthCenterReading)? = nil
     @State private var model: PlayRewardBadgeReadModel
     @State private var reads = ManualMapReadTaskOwner()
+    @Environment(\.collectionAlbumHost) private var collectionAlbumHost
     init(target: PlayRewardBadgeTarget, reader: any ProfileReading, growthReader: (any GrowthCenterReading)? = nil,
          isCurrent: @escaping () -> Bool = { true }) {
         self.reader = reader; self.growthReader = growthReader
@@ -66,7 +67,11 @@ import SwiftUI
                 else if let focus = model.focus { PlayRewardBadgeFocusContent(focus: focus) }
                 // BWALL-1: MP 查看收藏 reads the earned badge back on the wall (badge-wall?badgeCode=); 成长中心 stays secondary.
                 Section {
-                    NavigationLink("playBadge.openWall") { ObjectBadgeWallView(reader: reader, focusBadgeCode: model.target.code) }
+                    NavigationLink("playBadge.openWall") {
+                        // G1-collect: MP badge-wall?badgeCode= sits inside 收集册 (album-head) when the host injects it.
+                        if let collectionAlbumHost { collectionAlbumHost(.medal, model.target.code) }
+                        else { ObjectBadgeWallView(reader: reader, focusBadgeCode: model.target.code) }
+                    }
                         .accessibilityIdentifier("playBadge.openWall")
                     if let growthReader {
                         NavigationLink("growth.title") { GrowthCenterView(reader: growthReader).id(growthReader.scope) }

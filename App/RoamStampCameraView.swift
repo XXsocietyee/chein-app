@@ -329,9 +329,10 @@ import UIKit
         case .unavailable: return "unavailable"
         case .failed:
             // RSTAMP-4: name the step that failed (upload / save); the exchange step has its own line below.
+            // G1-collect: the P3 stamp-camera route (no caption) uses its own MP copy (stamp-camera index.js:375, 407).
             switch coordinator?.failedStep {
-            case .upload?: return "failed.upload"
-            case .create?: return "failed.create"
+            case .upload?: return showsCaption ? "failed.upload" : "p3.failed.upload"
+            case .create?: return showsCaption ? "failed.create" : "p3.failed.create"
             case nil: return "failed"
             }
         }

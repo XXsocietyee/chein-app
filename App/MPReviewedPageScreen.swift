@@ -368,14 +368,14 @@ import SwiftUI
             if let id = positiveID(query["poiId"] ?? query["id"]) { RoamPOIDetailHost(poiID: id, name: query["name"]) } else { unavailable }
         case "subpackageRoam/citynode-code/index":
             RoamCityVoucherCodeView(poiID: positiveID(query["poiId"]), name: query["name"])
+        // G1-collect: each of the three MP pages draws album-head (收集册 · 勋章 / 邮票 / 藏品), so the link opens the
+        // book on that segment. SALBUM-r7-1 (session camera) and the badge focus live in SessionCollectionAlbumView.
         case "subpackageP3/pages/stamp-album/index/index":
-            // SALBUM-r7-1: the session camera, so 打开集邮相机 is not the disabled bare camera.
-            RoamStampAlbumView(reader: session.roamExperienceReader,
-                               stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) })
+            SessionCollectionAlbumView(initial: .stamp).environmentObject(session)
         case "subpackageP3/pages/badge-wall/index/index":
-            ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader())
+            SessionCollectionAlbumView(initial: .medal, focusBadgeCode: query["badgeCode"]).environmentObject(session)
         case "subpackageP3/pages/object-cards/index/index":
-            SessionObjectCardsView().environmentObject(session)
+            SessionCollectionAlbumView(initial: .object).environmentObject(session)
         case "subpackageB/pages/im/list/index":
             SessionMessagingHome(session: session)
         case "subpackageB/pages/im/chat/index":

@@ -50,7 +50,8 @@ struct GrowthCenterIssueView: View {
                              issueTitle,
                              detailVerbatim: serverDetail,
                              messageIdentifier: "growth.issue",
-                             actionTitle: retry == nil ? nil : "growth.retry",
+                             // G1-collect: MP growthcenter wxml:12 — the page-level 当前身份不能查看成长记录 CTA reads 刷新.
+                             actionTitle: retry == nil ? nil : (issue == .denied && deniedTitle == nil ? "growth.refresh" : "growth.retry"),
                              actionIdentifier: "growth.retry",
                              kind: .failure,
                              action: retry)
