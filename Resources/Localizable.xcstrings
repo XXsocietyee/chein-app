@@ -182317,7 +182317,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "拍摄照片"
+            "value": "拍一张"
           }
         }
       }
@@ -182702,13 +182702,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use this photo"
+            "value": "Submit this photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用这张照片"
+            "value": "提交这张"
           }
         }
       }
