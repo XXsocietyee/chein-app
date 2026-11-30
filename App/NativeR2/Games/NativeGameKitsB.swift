@@ -71,9 +71,9 @@ extension PlayKitScreen {
             }
             let lines = (raw["lines"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }
             let revealed = profileStep >= 1 || lines.isEmpty
-            return nativeSubmit("CLAIM_DAILY_SIGN", ["text": .string(text), "photoUrl": .string(avatarURL)],
-                                valid: revealed && !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                                title: Text("nativeR2.gamesB.daily.accept"))
+            // MP `ds__cta` appears only once the slip is scratched, and `dailysign:accept` sends {} (no message, no photo).
+            guard revealed else { return nil }
+            return nativeSubmit("CLAIM_DAILY_SIGN", [:], valid: true, title: Text("nativeR2.gamesB.daily.accept"))
         case .musicCorner:
             // MP 继续: the music corner is never judged, so it can always be left (walk-through A25).
             guard presentation != .inline else { return nil }

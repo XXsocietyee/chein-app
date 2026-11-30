@@ -389,6 +389,8 @@ public enum PlayKitInputContract {
         case .countdown, .coinFlip, .diceRoll, .random: try require(payload.isEmpty)
         case .stopwatch: try require(keys == ["stoppedMs"] && finite("stoppedMs", range: 0...3_600_000))
         case .dailySign:
+            // MP `dailysign:accept` sends {}: the claim itself, no message or photo.
+            if payload.isEmpty { break }
             let limit = segment["textMax"].integer ?? 40
             try require(keys == ["text", "photoUrl"] && text("text", max: limit > 0 ? limit : 40))
             let photo = payload["photoUrl"]?.text ?? ""; try require(photo.isEmpty || PlayExperienceService.validHTTPS(photo))

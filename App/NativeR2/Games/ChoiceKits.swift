@@ -126,6 +126,8 @@ import UIKit
     /// `PlayKitScreen.profileStep`: 1 once the line is scratched open (read by the bottom bar).
     @Binding var stage: Int
     @State private var shareImage: Image?
+    /// MP `签卡生成失败，再试一次`: the render gave nothing back.
+    @State private var renderFailed = false
     @State private var printedAt = Date()
     @Environment(\.displayScale) private var displayScale
     @Environment(\.locale) private var locale
@@ -150,17 +152,7 @@ import UIKit
         } footer: {
             if !isRevealed { Text("playkit.daily.scratchHint") }
         }
-        // Kept (owner question 3 is open): the message the app already sends with CLAIM_DAILY_SIGN.
-        if !claimed {
-            Section {
-                TextField("playkit.daily.message", text: context.text, axis: .vertical)
-                    .lineLimit(1...4)
-                    .submitLabel(.done)
-                    .disabled(!context.enabled)
-            } footer: {
-                Text("playkit.daily.audience")
-            }
-        }
+        // MP launch keeps only the claim (playkit-dailysign/index.js:2): no message or photo field.
         // 收下这张签 (CLAIM_DAILY_SIGN) and 出发 are the shell's bottom button (`nativeKitSubmitB`).
         if claimed {
             Section {
@@ -169,6 +161,11 @@ import UIKit
                         Label("nativeR2.gamesB.daily.save", systemImage: "square.and.arrow.down")
                     }
                     .accessibilityIdentifier("nativeR2.gamesB.daily.save")
+                } else if renderFailed {
+                    Button { renderShareImage() } label: {
+                        Label("playkit.daily.saveFailed", systemImage: "arrow.clockwise")
+                    }
+                    .accessibilityIdentifier("playkit.dailySign.saveRetry")
                 } else {
                     Label("playkit.daily.saving", systemImage: "hourglass").foregroundStyle(.secondary)
                 }
@@ -300,6 +297,7 @@ import UIKit
             .environment(\.locale, locale)
         let renderer = ImageRenderer(content: snapshot)
         renderer.scale = displayScale
-        if let image = renderer.cgImage { shareImage = Image(decorative: image, scale: displayScale) }
+        if let image = renderer.cgImage { shareImage = Image(decorative: image, scale: displayScale); renderFailed = false }
+        else { renderFailed = true }
     }
 }

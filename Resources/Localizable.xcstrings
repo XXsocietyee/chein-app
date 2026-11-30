@@ -360011,6 +360011,23 @@
         }
       }
     },
+    "playkit.daily.saveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make the sign card. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "签卡生成失败，再试一次"
+          }
+        }
+      }
+    },
     "mpPublish.bingo.title": {
       "extractionState": "manual",
       "localizations": {
