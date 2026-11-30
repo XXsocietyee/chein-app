@@ -102,7 +102,7 @@ import SwiftUI
                                 NavigationLink { CoopFlowHandleEditor(inviteID: row.id, action: .reject, currentStatus: 0) } label: { Text("cooperation.detail.reject") }
                                     .accessibilityIdentifier("cooperation.list.official.reject.\(row.id)")
                             }
-                        }.padding(.vertical, 4).opacity(row.actionable ? 1 : 0.6)
+                        }.padding(.vertical, 4)
                             .accessibilityIdentifier("cooperation.list.official.\(row.id)")
                     }
                 }

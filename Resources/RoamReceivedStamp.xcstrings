@@ -60,7 +60,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows received-stamp metadata only. Images are not authorized. No photo-library access, exchange, or creation."
+            "value": "Shows details of the stamps you've received. Stamp images aren't shown here, your photo library isn't opened, and nothing is exchanged or created."
           }
         }
       }
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server stamp total"
+            "value": "Stamps received"
           }
         }
       }
@@ -124,7 +124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The viewing session or permission changed. Go back and reopen."
+            "value": "Your account or access changed. Go back and open this page again."
           }
         }
       }
@@ -156,7 +156,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Read again"
+            "value": "Reload"
           }
         }
       }

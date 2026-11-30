@@ -45626,23 +45626,6 @@
         }
       }
     },
-    "cooperation.pool.goToClubs": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Go to Clubs"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "前往俱乐部"
-          }
-        }
-      }
-    },
     "cooperation.pool.empty": {
       "extractionState": "manual",
       "localizations": {
@@ -381608,6 +381591,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "现场工作人员会为你核验，无需截图。"
+          }
+        }
+      }
+    },
+    "cooperation.pool.goToClubs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往俱乐部"
           }
         }
       }
