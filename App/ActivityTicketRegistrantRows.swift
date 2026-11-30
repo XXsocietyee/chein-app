@@ -8,7 +8,6 @@ struct ActivityTicketRow: View {
     var startsExpanded = false
     @State private var expandedChoice: Bool?
     @Environment(\.locale) private var locale
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private var expanded: Binding<Bool> {
         Binding(get: { expandedChoice ?? startsExpanded }, set: { expandedChoice = $0 })
     }
@@ -19,9 +18,9 @@ struct ActivityTicketRow: View {
             DisclosureGroup(isExpanded: expanded) {
                 detail
             } label: {
-                Text(verbatim: expanded.wrappedValue ? copy.t("收起阵容", "Hide lineup") : copy.t("查看阵容与截止时间", "Lineup and deadline"))
+                Text(verbatim: appLocalized(expanded.wrappedValue ? "activity.ticket.lineup.hide" : "activity.ticket.lineup.show", locale: locale))
                     .font(.subheadline)
-                    .accessibilityLabel(Text(verbatim: copy.t("查看阵容与截止时间", "Lineup and deadline") + ", " + ticket.name))
+                    .accessibilityLabel(Text(verbatim: appLocalized("activity.ticket.lineup.show", locale: locale) + ", " + ticket.name))
             }
             .accessibilityIdentifier("activity.ticket.more.\(ticket.id)")
         }
@@ -34,7 +33,7 @@ struct ActivityTicketRow: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let deadline = ActivityPresentation.nonempty(ticket.signupDeadline) {
-                Text(verbatim: copy.t("报名截止 \(deadline)", "Registration closes \(deadline)"))
+                Text(verbatim: appLocalized("activity.ticket.deadline \(deadline)", locale: locale))
                     .monospacedDigit()
                     .accessibilityIdentifier("activity.ticket.deadline.\(ticket.id)")
             }
@@ -55,11 +54,10 @@ struct ActivityTicketRegistrantRows: View {
     let ticket: ActivityTicket
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .subheadline) private var avatarSide: CGFloat = 28
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         if ticket.registrants.isEmpty {
-            Text(verbatim: copy.t("这个票种还没有人报名", "No one has signed up for this ticket yet"))
+            Text(verbatim: appLocalized("activity.ticket.registrants.empty", locale: locale))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("activity.ticket.registrants.empty.\(ticket.id)")
@@ -79,7 +77,7 @@ struct ActivityTicketRegistrantRows: View {
     }
     private func registrantLabel(_ person: TopicRegistrant) -> some View {
         Label {
-            Text(verbatim: person.nickname.isEmpty ? copy.t("报名用户", "Participant") : person.nickname)
+            Text(verbatim: person.nickname.isEmpty ? appLocalized("activity.ticket.registrant.unnamed", locale: locale) : person.nickname)
                 .foregroundStyle(.primary)
         } icon: {
             AsyncImage(url: person.avatar.flatMap(URL.init(string:))) { image in
