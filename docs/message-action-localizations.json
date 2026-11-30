@@ -41,7 +41,7 @@
   },
   {
     "key": "message.send.historyRequired",
-    "en": "Load this conversation successfully before sending.",
+    "en": "Wait for this conversation to load before sending.",
     "zh-Hans": "请先成功加载此会话再发送消息。"
   },
   {

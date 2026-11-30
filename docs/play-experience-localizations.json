@@ -1312,7 +1312,7 @@
     "zh-Hans": "结果待核对"
   },
   "playx.phase.failed": {
-    "en": "Could not confirm",
+    "en": "Couldn't confirm",
     "zh-Hans": "暂时无法确认"
   },
   "playx.phase.retryable": {
