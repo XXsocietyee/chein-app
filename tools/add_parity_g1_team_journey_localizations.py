@@ -47,6 +47,29 @@ S = {
     # pages/team/join aria-labels
     'g1tj.team.findByCode': ('Find the team with this join code', '用加入码查找队伍'),
     'g1tj.team.openJoined': ('View the team you joined', '查看已加入的队伍'),
+    # pages/play/utils/circle-theme.js interactions (title, prompt) and circle/index.js decorateCard
+    'g1tj.circle.stage.PRE_CHOICE.title': ('Before you go', '出发前'),
+    'g1tj.circle.stage.PRE_CHOICE.prompt': ('Which one do you most want to keep up long term?', '今天最想长期坚持哪一项？'),
+    'g1tj.circle.stage.POST_CHOICE.title': ('After', '完成后'),
+    'g1tj.circle.stage.POST_CHOICE.prompt': ('Which one do you most want to keep up now?', '现在最想长期坚持哪一项？'),
+    'g1tj.circle.stage.SELF_MOMENT.title': ('One-line memory', '一句话记忆'),
+    'g1tj.circle.stage.SELF_MOMENT.prompt': ('Which moment today felt most like me?', '今天哪一刻最像我自己？'),
+    'g1tj.circle.stage.QUESTION_CARD.title': ('Date question card', '约会问题卡'),
+    'g1tj.circle.stage.QUESTION_CARD.prompt': ('Pick one together and take your time talking.', '一起选一张，慢慢聊。'),
+    'g1tj.circle.stage.PRE_WISH.title': ('Before you go', '出发前'),
+    'g1tj.circle.stage.PRE_WISH.prompt': ('What do you most want to do today?', '今天最想做哪件事？'),
+    'g1tj.circle.stage.NEXT_PICK.title': ('Afterwards', '结束后'),
+    'g1tj.circle.stage.NEXT_PICK.prompt': ('Vote together for one place to come back to.', '共同投一个“下次还会来”。'),
+    'g1tj.circle.stage.CITY_KEYWORDS.title': ('Our Shanghai', '我们的上海'),
+    'g1tj.circle.stage.CITY_KEYWORDS.prompt': ('Pick a city keyword for each finished merchant.', '为完成的商家选城市关键词。'),
+    'g1tj.circle.memoryStage.PRE_CHOICE': ('Before', '出发前'),
+    'g1tj.circle.memoryStage.POST_CHOICE': ('After', '完成后'),
+    'g1tj.circle.memoryStage.SELF_MOMENT': ('Most like me', '像自己的时刻'),
+    'g1tj.circle.memoryStage.QUESTION_CARD': ('Our question', '一起选的问题'),
+    'g1tj.circle.memoryStage.PRE_WISH': ('Most wanted today', '今天最想做'),
+    'g1tj.circle.memoryStage.NEXT_PICK': ('Coming back for', '下次还会来'),
+    'g1tj.circle.memoryLine %@ %@': ('%1$@: %2$@', '%1$@：%2$@'),
+    'g1tj.circle.memoryTitle %@': ('%@ shared memory card', '%@共同记忆卡'),
 }
 
 

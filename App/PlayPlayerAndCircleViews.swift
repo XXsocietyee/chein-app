@@ -468,7 +468,11 @@ import SwiftUI
                 Text("playx.circle.interactions").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
                 ForEach(card.stages, id: \.self) { stage in
                     VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        Text(LocalizedStringKey("playx.circle.stage." + stage)).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                        // MP circle-theme.js interaction `title` then `prompt`.
+                        G1TJ.text(LocalizedStringKey("g1tj.circle.stage." + stage + ".title")).cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
+                            .accessibilityAddTraits(.isHeader)
+                        G1TJ.text(LocalizedStringKey("g1tj.circle.stage." + stage + ".prompt")).cyText(.label).foregroundStyle(CYColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         if stage == "CITY_KEYWORDS" || card.themeCode == "SHANGHAI" {
                             shanghaiKeywords(card)
                         } else if ["FITNESS", "FRIENDS"].contains(card.themeCode) {
@@ -540,15 +544,19 @@ import SwiftUI
     @ViewBuilder private func memory(_ card: PlayCircleCard) -> some View {
         if card.raw["completed"].bool == true {
             VStack(alignment: .center, spacing: CYSpacing.sm) {
+                let lines = card.memoryLines.isEmpty ? mpMemoryLines(card) : card.memoryLines
                 if let title = card.raw["memoryTitle"].text, !title.isEmpty {
                     Text(verbatim: title).cyText(.cardTitle)
+                } else if Self.themeCodes.contains(card.themeCode) {
+                    // MP decorateCard: `theme.name + '共同记忆卡'`.
+                    Text(verbatim: memoryTitle(card.themeCode)).cyText(.cardTitle)
                 } else {
                     Text("playx.circle.memoryTitle").cyText(.cardTitle)
                 }
-                if card.memoryLines.isEmpty {
+                if lines.isEmpty {
                     Text("playx.circle.memoryEmpty").cyText(.label).foregroundStyle(CYColor.textSecondary)
                 }
-                ForEach(Array(card.memoryLines.enumerated()), id: \.offset) { _, line in
+                ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
                     Text(verbatim: line).cyText(.label).foregroundStyle(CYColor.textSecondary)
                 }
             }
@@ -587,6 +595,51 @@ import SwiftUI
     }
 
     private static let themeCodes: Set<String> = ["FITNESS", "MIDLIFE", "DATE", "FRIENDS", "SHANGHAI"]
+
+    private func memoryTitle(_ themeCode: String) -> String {
+        let key = "playx.circle.theme." + themeCode + ".name"
+        let theme = appLocalized(String.LocalizationValue(key), locale: locale)
+        return G1TJ.string("g1tj.circle.memoryTitle \(theme)", locale: locale)
+    }
+
+    /// MP circle `decorateCard` memory lines, built from the card's own `answers` (the server sends no lines):
+    /// SHANGHAI `code:keyword` pairs → `name · keyword`; otherwise `[member · ]stage：choice-or-name`, de-duplicated in order.
+    private func mpMemoryLines(_ card: PlayCircleCard) -> [String] {
+        var names: [String: String] = [:]
+        for offer in model.offers {
+            if let code = offer["candidateCode"].text, let name = offer["candidateName"].text, !name.isEmpty { names[code] = name }
+        }
+        let dateChoices = ["Q1": "playx.circle.date.q1", "Q2": "playx.circle.date.q2", "Q3": "playx.circle.date.q3"]
+        let namedStages: Set<String> = ["PRE_CHOICE", "POST_CHOICE", "SELF_MOMENT", "QUESTION_CARD", "PRE_WISH", "NEXT_PICK"]
+        var lines: [String] = []
+        for answer in card.answers {
+            let value = (answer["answerValue"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !value.isEmpty else { continue }
+            let stage = answer["answerStage"].text ?? ""
+            if card.themeCode == "SHANGHAI" {
+                for token in value.split(whereSeparator: { $0 == "," || $0 == "，" }) {
+                    let pair = token.split(separator: ":", omittingEmptySubsequences: false)
+                    if pair.count == 2 { lines.append((names[String(pair[0])] ?? String(pair[0])) + " · " + String(pair[1])) }
+                }
+                continue
+            }
+            let display: String
+            if let key = dateChoices[value] { display = appLocalized(String.LocalizationValue(key), locale: locale) }
+            else { display = names[value] ?? value }
+            let showMember = card.themeCode == "FITNESS" || card.themeCode == "MIDLIFE" || (card.themeCode == "FRIENDS" && stage == "PRE_WISH")
+            let label = (answer["memberLabel"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let member = showMember && !label.isEmpty ? label + " · " : ""
+            var body = display
+            if namedStages.contains(stage) {
+                let stageKey = "g1tj.circle.memoryStage." + stage
+                let stageName = G1TJ.string(String.LocalizationValue(stageKey), locale: locale)
+                body = G1TJ.string("g1tj.circle.memoryLine \(stageName) \(display)", locale: locale)
+            }
+            lines.append(member + body)
+        }
+        var seen = Set<String>()
+        return lines.filter { seen.insert($0).inserted }
+    }
 
     /// MP circle `readOnly = decoratedCard.completed || !supplyOpen` (supply open = at least 3 offers).
     private func isReadOnly(_ card: PlayCircleCard) -> Bool {

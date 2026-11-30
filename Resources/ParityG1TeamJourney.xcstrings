@@ -154,6 +154,142 @@
         }
       }
     },
+    "g1tj.circle.memoryLine %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@：%2$@"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.NEXT_PICK": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming back for"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次还会来"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.POST_CHOICE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.PRE_CHOICE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发前"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.PRE_WISH": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most wanted today"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天最想做"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.QUESTION_CARD": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our question"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起选的问题"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryStage.SELF_MOMENT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Most like me"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "像自己的时刻"
+          }
+        }
+      }
+    },
+    "g1tj.circle.memoryTitle %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ shared memory card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@共同记忆卡"
+          }
+        }
+      }
+    },
     "g1tj.circle.readOnlySupply": {
       "extractionState": "manual",
       "localizations": {
@@ -167,6 +303,244 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.CITY_KEYWORDS.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a city keyword for each finished merchant."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为完成的商家选城市关键词。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.CITY_KEYWORDS.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Our Shanghai"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我们的上海"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.NEXT_PICK.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vote together for one place to come back to."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共同投一个“下次还会来”。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.NEXT_PICK.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Afterwards"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束后"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.POST_CHOICE.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which one do you most want to keep up now?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在最想长期坚持哪一项？"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.POST_CHOICE.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.PRE_CHOICE.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which one do you most want to keep up long term?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天最想长期坚持哪一项？"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.PRE_CHOICE.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发前"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.PRE_WISH.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What do you most want to do today?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天最想做哪件事？"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.PRE_WISH.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you go"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发前"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.QUESTION_CARD.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick one together and take your time talking."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一起选一张，慢慢聊。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.QUESTION_CARD.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Date question card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "约会问题卡"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.SELF_MOMENT.prompt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Which moment today felt most like me?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天哪一刻最像我自己？"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stage.SELF_MOMENT.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-line memory"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一句话记忆"
           }
         }
       }
