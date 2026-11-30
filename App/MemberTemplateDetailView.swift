@@ -96,6 +96,7 @@ import SwiftUI
                         (item.title.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: item.title))
                             .font(.title2.weight(.bold))
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
                         if let meta = item.description, !meta.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             Text(verbatim: meta)
                                 .font(.subheadline)

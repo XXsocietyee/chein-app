@@ -329,6 +329,7 @@ struct TopicDetailView: View {
                         Text(value.productType == 2 ? "topicXcx.type.explore" : "topicXcx.type.orienteering")
                             .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                         Text(verbatim: value.name).font(.title2.bold()).foregroundStyle(.primary)
+                            .accessibilityAddTraits(.isHeader)
                         if let subtitle = TopicXcxFacts.heroIntro(value.subtitle) { Text(verbatim: subtitle).font(.body).foregroundStyle(.secondary).lineLimit(typeSize.isAccessibilitySize ? 3 : 1) }
                         else { Text("topicXcx.coverHint").font(.body).foregroundStyle(.secondary) }
                     }
