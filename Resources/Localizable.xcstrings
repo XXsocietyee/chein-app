@@ -330947,6 +330947,23 @@
         }
       }
     },
+    "activity.list.more.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load more events"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多活动加载失败"
+          }
+        }
+      }
+    },
     "ticketWallet.appleWallet.added": {
       "extractionState": "manual",
       "localizations": {
