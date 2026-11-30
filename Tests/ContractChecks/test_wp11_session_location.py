@@ -45,6 +45,34 @@ class WP11SessionLocationContracts(unittest.TestCase):
         session = self.read('App/AppSession.swift')
         self.assertIn('location = SessionTrackedRoamLocationProvider(owner:', session)
 
+    def test_own_d07a_only_the_session_tracker_owns_background_location(self):
+        """G4-wp11: no second location manager may turn background updates on outside the hold table."""
+        for source in swift_sources('App', 'Core'):
+            text = source.read_text()
+            for match in re.finditer(r'allowsBackgroundLocationUpdates\s*=\s*([^\n;]+)', text):
+                if match.group(1).strip() != 'false':
+                    self.assertEqual(source.name, 'SessionBackgroundLocationTracker.swift', str(source))
+
+    def test_own_d07ade_city_orienteering_reads_through_the_hold_table(self):
+        observer = self.read('App/NativeR2/CityOrientation/CityOrientationLocationObserver.swift')
+        self.assertNotIn('CLLocationManager()\n', observer.split('static var currentAccess')[0])
+        self.assertNotIn('CLLocationManagerDelegate', observer)
+        self.assertNotIn('startUpdatingLocation', observer)
+        self.assertIn('"orient:" + UUID().uuidString', observer)
+        self.assertIn('tracker.ledger.acquire(holdKey, foregroundOnly: !mayRunInBackground', observer)
+        self.assertIn('tracker.ledger.setForegroundOnly(holdKey, !mayRunInBackground)', observer)
+        self.assertIn('tracker.ledger.release(holdKey)', observer)
+        self.assertIn('observeRevocation(holdKey)', observer)
+        ledger = self.read('Core/SessionLocationHoldLedger.swift')
+        self.assertIn('case orient', ledger)
+        catalog = self.read('Resources/Localizable.xcstrings')
+        self.assertIn('"privacy.location.holds.orient"', catalog)
+        self.assertIn('本机正在为城市定向或自由探索使用定位', catalog)
+
+    def test_own_d07d_account_change_releases_every_hold(self):
+        session = self.read('App/AppSession.swift')
+        self.assertIn('platformConsumers.invalidate(); SessionBackgroundLocationTracker.shared.ledger.releaseAll()', session)
+
     def test_own_d07e_privacy_pages_show_holds_with_stop(self):
         for page in ('App/PrivacyProtectionView.swift', 'App/SettingsPrivacyLocationView.swift'):
             self.assertIn('SessionLocationHoldsSection()', self.read(page))
