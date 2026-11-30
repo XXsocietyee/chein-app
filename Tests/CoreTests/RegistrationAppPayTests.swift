@@ -17,7 +17,11 @@ final class RegistrationAppPayTests: XCTestCase {
 
     func testCancelledOrFailedWithoutPaymentOffersPayAgain() {
         XCTAssertEqual(RegistrationAppPayResolver.stage(providerReturn: .cancelled, paymentStatus: 0), .cancelled)
-        XCTAssertEqual(RegistrationAppPayResolver.stage(providerReturn: .failed, paymentStatus: nil), .cancelled)
+        // MP wave2 8b8012f4: a launched WeChat sheet that failed (not cancelled) is unconfirmed, not "not charged".
+        XCTAssertEqual(RegistrationAppPayResolver.stage(providerReturn: .failed, paymentStatus: nil), .unconfirmed)
+        XCTAssertEqual(RegistrationAppPayResolver.refreshed(from: .unconfirmed, paymentStatus: 0), .unconfirmed)
+        XCTAssertEqual(RegistrationAppPayResolver.refreshed(from: .unconfirmed, paymentStatus: 2), .paid)
+        XCTAssertEqual(RegistrationAppPayResolver.refreshed(from: .checking, paymentStatus: nil), .checking)
     }
 
     func testProviderReturnIsNeverProofOfPayment() {

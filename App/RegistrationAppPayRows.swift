@@ -47,6 +47,7 @@ extension EnvironmentValues {
             case .paid: paidRows
             case .cancelled: cancelledRows
             case .checking: checkingRows
+            case .unconfirmed: unconfirmedRows
             case .weChatUnavailable: unavailableRow
             }
         }
@@ -133,6 +134,25 @@ extension EnvironmentValues {
         }
     }
 
+    /// MP wave2 baoming onPayFail (`paymentLaunched`): warning plus Refresh, never "Pay again".
+    @ViewBuilder private var unconfirmedRows: some View {
+        Label {
+            Text(verbatim: localized("registration.appPay.unconfirmed"))
+        } icon: {
+            Image(systemName: "exclamationmark.triangle")
+        }
+        .foregroundStyle(CYColor.warningText)
+        .accessibilityIdentifier("registration.pay.unconfirmed")
+        if context != nil {
+            Button(localized("registration.appPay.refresh")) {
+                Task { await refresh() }
+            }
+            .buttonStyle(.bordered)
+            .disabled(working)
+            .accessibilityIdentifier("registration.pay.refresh")
+        }
+    }
+
     private var unavailableRow: some View {
         Label {
             Text(verbatim: localized("registration.appPay.weChatUnavailable"))
@@ -173,7 +193,7 @@ extension EnvironmentValues {
         guard !working, let context else { return }
         working = true
         let status = await context.readPaymentStatus(registrationID)
-        stage = RegistrationAppPayResolver.refreshed(paymentStatus: status)
+        stage = RegistrationAppPayResolver.refreshed(from: stage, paymentStatus: status)
         working = false
     }
 }

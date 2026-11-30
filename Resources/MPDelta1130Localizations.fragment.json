@@ -48,6 +48,22 @@
           }
         }
       }
+    },
+    "registration.appPay.unconfirmed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment result unconfirmed. Check your orders and don't pay again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付结果未确认，请到订单查看，勿重复支付"
+          }
+        }
+      }
     }
   }
 }
