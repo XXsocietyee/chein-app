@@ -60,7 +60,7 @@ import SwiftUI
                 liveSection
                 if let issue = stage.issue {
                     Section {
-                        Label(LocalizedStringKey("playkit.sensor.error." + issue.rawValue), systemImage: "exclamationmark.triangle")
+                        Label(LocalizedStringKey(issueKey(issue)), systemImage: "exclamationmark.triangle")
                             .foregroundStyle(CYColor.warningText)
                             .accessibilityIdentifier("playkit.sensor.issue")
                     }
@@ -202,6 +202,12 @@ import SwiftUI
             if let sub = serverText("sub") { Text(verbatim: sub).foregroundStyle(.secondary) }
             if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary) }
             if stage.quiet.exceeded { Label("playkit.quiet.limitReached", systemImage: "speaker.wave.3").foregroundStyle(CYColor.dangerText) }
+            else if stage.phase == .measured {
+                // MP `stage.win('安静地撑过了 N 秒')`.
+                Label("playkit.quiet.win \(plain(stage.quiet.targetSeconds))", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(CYColor.successText)
+                    .accessibilityIdentifier("playkit.quiet.win")
+            }
         case .shout:
             // MP `playkit-shout`: figure (seconds left) → one plain line → safety line before the run; no level bar.
             let running = stage.phase == .running
@@ -212,8 +218,15 @@ import SwiftUI
                     .font(.headline)
                     .foregroundStyle(loud ? CYColor.dangerText : Color.primary)
                     .frame(maxWidth: .infinity)
+            } else if stage.phase == .measured, stage.shout.heldSeconds >= stage.shout.targetSeconds {
+                // MP `stage.win('连续喊满 N 秒')`.
+                Label("playkit.shout.goal \(plain(stage.shout.targetSeconds))", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(CYColor.successText)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityIdentifier("playkit.shout.win")
             } else {
-                Text("playkit.shout.goal \(decimal(stage.shout.targetSeconds))")
+                // MP `'连续喊满 ' + seconds + ' 秒'`: the configured number as written.
+                Text("playkit.shout.goal \(plain(stage.shout.targetSeconds))")
                     .frame(maxWidth: .infinity)
             }
             if xpBadgeOnly { Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary) }
@@ -318,7 +331,8 @@ import SwiftUI
                 NativeGamePermissionView(title: "nativeGames.permission.location", systemImage: "location.slash",
                                          description: "nativeGames.permission.location.detail", retry: retry)
             case .shout, .quietHold:
-                NativeGamePermissionView(title: "nativeGames.permission.mic", systemImage: "mic.slash",
+                // MP quiethold / shout inline line: 需要授权麦克风才能开始.
+                NativeGamePermissionView(title: "playkit.sensor.micDenied", systemImage: "mic.slash",
                                          description: "nativeGames.permission.mic.detail", retry: retry)
             default:
                 NativeGamePermissionView(title: "nativeGames.permission.motion", systemImage: "figure.walk.motion",
@@ -376,6 +390,16 @@ import SwiftUI
     }
 
     private func decimal(_ number: Double) -> String { String(format: "%.1f", number) }
+    /// MP JS number text: 5 → "5", 7.5 → "7.5".
+    private func plain(_ number: Double) -> String {
+        number.isFinite ? number.formatted(.number.grouping(.never).precision(.fractionLength(0...2)).locale(Locale(identifier: "en_US_POSIX"))) : "—"
+    }
+    /// MP read-failure toasts are per kit: quiethold 声音读取失败，请重试或退出; shout 声音读取中断，可重试或退出.
+    private func issueKey(_ issue: PlayKitSensorError) -> String {
+        if issue == .missingSamples, kind == .quietHold { return "playkit.quiet.readFailed" }
+        if issue == .missingSamples, kind == .shout { return "playkit.shout.readFailed" }
+        return "playkit.sensor.error." + issue.rawValue
+    }
 }
 
 /// MP `cp__dial`: the dial is the phone's facing (top = where you face). The rose turns with the heading, the white

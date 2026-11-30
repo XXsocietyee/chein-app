@@ -45,6 +45,12 @@ S = {
     'playkit.type.wrongAgain': ('Not quite. Type it again', '没打对，再打一次'),
     'playkit.type.exact': ('Word for word', '一字不差'),
     'playkit.type.finishSubmit': ('Done, submit', '打完提交'),
+    # playkit-quiethold/index.js:107,248, index.wxml:284; playkit-shout/index.js:15,93
+    'playkit.sensor.micDenied': ('Allow the microphone to start', '需要授权麦克风才能开始'),
+    'playkit.quiet.readFailed': ('Could not read the sound. Try again or leave', '声音读取失败，请重试或退出'),
+    'playkit.quiet.win %@': ('Stayed quiet for %@ s', '安静地撑过了 %@ 秒'),
+    'playkit.shout.readFailed': ('Sound reading was cut off. Try again or leave', '声音读取中断，可重试或退出'),
+    'playkit.shout.kicker': ('Shout it out', '喊出来'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

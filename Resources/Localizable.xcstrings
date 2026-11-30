@@ -184025,13 +184025,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shout together, let this place hear you"
+            "value": "Shout it out"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一起喊，让这儿听见"
+            "value": "喊出来"
           }
         }
       }
@@ -384287,6 +384287,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "打完提交"
+          }
+        }
+      }
+    },
+    "playkit.sensor.micDenied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow the microphone to start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要授权麦克风才能开始"
+          }
+        }
+      }
+    },
+    "playkit.quiet.readFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not read the sound. Try again or leave"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音读取失败，请重试或退出"
+          }
+        }
+      }
+    },
+    "playkit.quiet.win %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stayed quiet for %@ s"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安静地撑过了 %@ 秒"
+          }
+        }
+      }
+    },
+    "playkit.shout.readFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound reading was cut off. Try again or leave"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音读取中断，可重试或退出"
           }
         }
       }
