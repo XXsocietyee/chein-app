@@ -40,7 +40,8 @@ import SwiftUI
     }
 }
 
-/// MP thumbnail look: dark square, light stroke (no lime token in the design system) 3/100, round caps, end dot r 4/100.
+/// MP thumbnail shape (stroke 3/100, round caps, end dot r 4/100) on the design-system subtle surface with a `.primary`
+/// stroke, so the tile follows light/dark like the rest of the passport card (k60 #800; OWNER RULE 2).
 private struct RoamPassportTrackShape: View {
     let points: [CGPoint]
     var body: some View {
@@ -51,14 +52,14 @@ private struct RoamPassportTrackShape: View {
                 let p = CGPoint(x: point.x * scale, y: point.y * scale)
                 if index == 0 { path.move(to: p) } else { path.addLine(to: p) }
             }
-            context.stroke(path, with: .color(.white), style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round, lineJoin: .round))
+            context.stroke(path, with: .color(.primary), style: StrokeStyle(lineWidth: 3 * scale, lineCap: .round, lineJoin: .round))
             if let last = points.last {
                 let r = 4 * scale
                 context.fill(Path(ellipseIn: CGRect(x: last.x * scale - r, y: last.y * scale - r, width: r * 2, height: r * 2)),
-                             with: .color(.white))
+                             with: .color(.primary))
             }
         }
-        .background(Color.black)
+        .background(CYColor.bgSurfaceSubtle)
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
     }
 }

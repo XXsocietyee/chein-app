@@ -70,9 +70,10 @@ class ActivityDetailParityTests(unittest.TestCase):
         self.assertNotIn('Section("activity.about")', more)
         self.assertNotIn("ActivityDetailMetaSection(", more)
         meta = source.split("private struct ActivityDetailMetaSection")[1].split("enum ActivityLocationAccessibility", 1)[0]
-        for token in ('"activityParity.header.category"', 'facts.categoryText ?? "—"',
+        # mp-home r3 continue 116 (OWNER GOAL P0, no placeholder as data): no category hides 分类; no place reads 位置待确认.
+        for token in ('"activityParity.header.category"', 'if let categoryText = facts.categoryText {',
                       '"activityParity.header.meetingPoint"', 'case .mapOnly', 'case .unconfirmed',
-                      'case .unconfirmed: Text(verbatim: "—")',
+                      'case .unconfirmed: Text("activityParity.header.meetingPointUnconfirmed")',
                       # mp-home r3 continue 98: MP UI-04 `countText` shows an unread 已报名 count as 0 人, not a dash.
                       'let count = facts.registrationCount ?? 0',
                       'Text("activityParity.header.registeredCount \\(count)")',
@@ -86,6 +87,7 @@ class ActivityDetailParityTests(unittest.TestCase):
         self.assertIn("Button(action: onOpenLocation)", meta)
         self.assertIn('accessibilityHint(Text("activity.meetingPoint.openMaps"))', meta)
         self.assertEqual(meta.count("?? 0"), 1)  # only the MP UI-04 已报名 count; no other fact is defaulted to 0
+        self.assertNotIn('"—"', meta)  # mp-home r3 continue 116: no fact row prints a bare dash
         for forbidden in ("Task", "URLSession", "lineLimit", "payment", "StoreKit", "WXApi",
                           ".system(size:", ".caption2", "Theme.Font"):
             self.assertNotIn(forbidden, meta)

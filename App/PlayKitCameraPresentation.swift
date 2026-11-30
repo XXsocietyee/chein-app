@@ -48,7 +48,7 @@ import PhotosUI
         .cySheet(isPresented: $showing) {
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
-                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.ultraThinMaterial, in: Capsule()) }
+                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.regularMaterial, in: Capsule()) }
                     .padding()
             }.privacySensitive().presentationDetents([.large])
         }
@@ -121,10 +121,10 @@ import PhotosUI
                     Spacer()
                     AsyncImage(url: overlay.imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
-                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.ultraThinMaterial) }
+                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.regularMaterial) }
                         else { ProgressView("playkit.imageLoading") }
                     }.frame(width: geometry.size.width * CGFloat(overlay.widthFraction), height: geometry.size.height * 0.55)
-                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
+                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
                     Spacer()
                 }.frame(maxWidth: .infinity).padding(.vertical, 60)
             }.allowsHitTesting(false)
