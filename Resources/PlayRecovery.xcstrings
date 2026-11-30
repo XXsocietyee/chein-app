@@ -585,7 +585,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No location reached the server"
+            "value": "No location was received"
           }
         },
         "zh-Hans": {
@@ -670,7 +670,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not record this arrival"
+            "value": "Your arrival wasn't recorded"
           }
         },
         "zh-Hans": {
@@ -1010,7 +1010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server checksum"
+            "value": "Verified"
           }
         },
         "zh-Hans": {
@@ -1129,7 +1129,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The content list could not be read. Nothing was changed."
+            "value": "Couldn't load the file list. Nothing was changed."
           }
         },
         "zh-Hans": {
@@ -1197,7 +1197,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Files are downloaded but the server has not verified them, so offline reading is not declared."
+            "value": "Files are downloaded but not verified yet, so they can't be read offline."
           }
         },
         "zh-Hans": {
@@ -1333,7 +1333,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Revision"
+            "value": "Version"
           }
         },
         "zh-Hans": {
@@ -1396,7 +1396,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Published revision"
+            "value": "Published version"
           }
         },
         "zh-Hans": {
@@ -1413,7 +1413,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run's frozen content"
+            "value": "Locked for this run"
           }
         },
         "zh-Hans": {
@@ -1787,7 +1787,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server recorded this try as not completed. A new try is a new submission."
+            "value": "This try wasn't counted. Trying again counts as a new submission."
           }
         },
         "zh-Hans": {
@@ -1821,7 +1821,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has not confirmed this submission yet. It is not a failure, and it will not be sent again."
+            "value": "Your submission isn't confirmed yet. That doesn't mean it failed, and it won't be sent twice."
           }
         },
         "zh-Hans": {
