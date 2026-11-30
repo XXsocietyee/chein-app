@@ -94,9 +94,17 @@ public enum RoamSquareShareOutcome: Equatable, Sendable {
         draft.media = [media]
         draft.reference = SquareWorkspaceReference(type: "ROUTE", id: sessionID) // legacy data_type 3 (MP index.js:5181)
         do {
-            let lifecycle = try await service.legacyPublishLifecycle(draft: draft, token: start.token)
+            // G2-api-player: chengyin master retires `POST api/creativesquare/action` (HTTP 410). The MP sends this
+            // share through utils/community-post-api.js → community-submit-progress: guideline → ack → create → publish.
+            // `clientRequestId` / `publish-` keys derive from the stable intent id, so a retry does not post twice.
+            let guideline = try await service.guideline(token: start.token)
+            guard identity() == start else { intents.settle(account: start.accountID, session: sessionID, unknown: false); return .closed }
+            try await service.acknowledge(guidelineID: guideline.id, workflowID: requestID, token: start.token)
+            let saved = try await service.upsert(draft: draft, guidelineID: guideline.id, publishing: true, token: start.token)
+            let submitted = saved.lifecycle == "DRAFT"
+                ? try await service.publish(post: saved, workflowID: requestID, token: start.token) : saved
             intents.settle(account: start.accountID, session: sessionID, unknown: false)
-            return lifecycle == "PUBLISHED" ? .published : .submitted
+            return submitted.lifecycle == "PUBLISHED" ? .published : .submitted
         } catch SquareWorkspaceFailure.rejected(_) {
             intents.settle(account: start.accountID, session: sessionID, unknown: false)
             return .rejected
