@@ -342,7 +342,8 @@ import UIKit
     }
     private func ingest(_ sample: PlayKitSensorSample) {
         switch sample {
-        case let .acceleration(x, y, _, timestamp) where kind == .ballShake:
+        case let .acceleration(x, y, z, timestamp) where kind == .ballShake:
+            ball.kickIfShaken(x: x, y: y, z: z, timestamp: timestamp, randomUnit: Double.random(in: 0...1))
             ball.ingest(x: x, y: y, timestamp: timestamp, randomUnit: Double.random(in: 0...1)); phase = Phase(rawValue: ball.phase.rawValue) ?? .interrupted
         case let .soundPeak(peak, timestamp) where kind == .quietHold:
             quiet.ingest(peak: peak, timestamp: timestamp); phase = Phase(rawValue: quiet.phase.rawValue) ?? .interrupted

@@ -36,8 +36,8 @@ import AVFoundation
         case .acceleration:
             let manager = CMMotionManager()
             guard manager.isAccelerometerAvailable else { throw PlayKitSensorError.sensorUnavailable }
-            guard CMMotionActivityManager.authorizationStatus() != .denied,
-                  CMMotionActivityManager.authorizationStatus() != .restricted else { throw PlayKitSensorError.permissionDenied }
+            // MP ballshake reads the accelerometer without a permission prompt. Raw accelerometer data needs no
+            // Motion & Fitness grant, so a player who declined step counting can still play.
             motion = manager
         case .soundPeak:
             let session = AVAudioSession.sharedInstance()
@@ -109,8 +109,6 @@ import AVFoundation
     private func startAcceleration(token: UUID) throws {
         let manager = motion ?? CMMotionManager()
         guard manager.isAccelerometerAvailable else { throw PlayKitSensorError.sensorUnavailable }
-        guard CMMotionActivityManager.authorizationStatus() != .denied,
-              CMMotionActivityManager.authorizationStatus() != .restricted else { throw PlayKitSensorError.permissionDenied }
         motion = manager; manager.accelerometerUpdateInterval = 0.016
         manager.startAccelerometerUpdates(to: .main) { [weak self] reading, error in
             Task { @MainActor in

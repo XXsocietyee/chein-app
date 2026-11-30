@@ -158,6 +158,7 @@ import SwiftUI
                 .accessibilityIdentifier("playkit.sensor.phase")
         }
         .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
+        .sensoryFeedback(.impact(weight: .medium), trigger: stage.ball.kicks) { old, next in kind == .ballShake && next > old }
         .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.alignment, trigger: kind == .compass && stage.compass.aligned, condition: CYHapticTransition.turnedOn)
         .sensoryFeedback(.success, trigger: stage.phase == .measured, condition: CYHapticTransition.turnedOn)
