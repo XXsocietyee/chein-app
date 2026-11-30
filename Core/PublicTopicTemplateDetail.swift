@@ -32,10 +32,13 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
     public let contentDelivery: TopicTemplateContentDelivery?
     /// `Number(info.isOfficial) === 1`: JSON `1`, `"1"`, or `true`.
     public let isOfficial: Bool
+    /// MP topic-preview `buildChecks` (index.js:99-114): 1 = city orienteering; anything else is the multi-game checklist.
+    public let productType: Int?
     enum CodingKeys: String, CodingKey {
         case id, name, subtitle, description, imgUrl, totalTime, totalMileage, locationCount, templateCount
         case templateStatus, version, mode, addressName, playerPromise, author, finishMedalName, finishMedalImg
         case viewerIsMerchant, viewerIsPublisher, chapters, games, contentDelivery, isOfficial
+        case productType
     }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -71,6 +74,9 @@ public struct PublicTopicTemplateDetail: Decodable, Equatable, Identifiable {
         games = try c.decodeIfPresent([PublicTemplateGame].self, forKey: .games) ?? []
         contentDelivery = (try? c.decodeIfPresent(TopicTemplateContentDelivery.self, forKey: .contentDelivery)) ?? nil
         isOfficial = Self.officialFlag(c)
+        if let number = try? c.decode(Int.self, forKey: .productType) { productType = number }
+        else if let text = try? c.decode(String.self, forKey: .productType) { productType = Int(text.trimmingCharacters(in: .whitespaces)) }
+        else { productType = nil }
         guard Set(chapters.map(\.id)).count == chapters.count,
               Set(games.map(\.id)).count == games.count,
               [totalTime, templateCount].compactMap({ $0 }).allSatisfy({ $0 >= 0 })

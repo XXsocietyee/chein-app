@@ -888,6 +888,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
         if let description = item.description { object["description"] = .string(description) }
         if let total = item.totalTime { object["totalTime"] = .integer(Int64(total)) }
         if let medal = item.finishMedalName { object["finishMedalName"] = .string(medal) }
+        if let productType = item.productType { object["productType"] = .integer(Int64(productType)) }
         object["games"] = .array(item.games.map { game in
             var g: [String: PlayWireValue] = ["title": .string(game.title ?? "")]
             if let duration = game.duration { g["duration"] = .integer(Int64(duration)) }

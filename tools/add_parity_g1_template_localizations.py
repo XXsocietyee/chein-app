@@ -8,6 +8,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 S = {
     # MP pages/templatedetail/shelf/index.wxml:131 featured game card pill.
     'discovery.shelf.use': ('Use', '使用'),
+    # MP pages/templatedetail/topic-preview/index.js buildChecks (keys were referenced but never catalogued).
+    'topic.template.preview.about': ('About %@', '约 %@'),
+    'topic.template.preview.firstAbout': ('First round about %@', '首局约 %@'),
+    'topic.template.preview.chapterNames': ('%@', '%@'),
 }
 
 
