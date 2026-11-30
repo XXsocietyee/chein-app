@@ -806,7 +806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read the run ledger. Close and try again."
+            "value": "Couldn't read the run ledger. Close and try again."
           }
         },
         "zh-Hans": {
@@ -857,7 +857,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not submit. Try again later."
+            "value": "Couldn't submit. Try again later."
           }
         },
         "zh-Hans": {

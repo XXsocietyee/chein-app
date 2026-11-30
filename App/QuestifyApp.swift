@@ -694,8 +694,8 @@ struct SessionRootView: View {
         .modifier(NativeOriginalUnreadBadgeLifecycle(session: session))
         .environment(\.cityMerchantOperationsFactory, { session.makeCityMerchantOperationsController() })
         .environment(\.merchantLedgerInboxDestination, { AnyView(SessionMerchantLedgerInboxView(session: session, source: $0)) })
-        .environment(\.orderTeamCreate, { activityID, registrationID in
-            AnyView(SessionTeamCreateView(activityID: activityID, registrationID: registrationID))
+        .environment(\.orderTeamCreate, { activityID, registrationID, started in
+            AnyView(SessionTeamCreateView(activityID: activityID, registrationID: registrationID, sessionStarted: started))
         })
         .environment(\.orderActivityDestination, { activityID in
             AnyView(ActivityDetailView(id: activityID, reader: session, playReaderForActivity: { session.playReader(for: .activity($0)) }, registrationEnabled: true))

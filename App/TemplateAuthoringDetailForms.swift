@@ -18,8 +18,6 @@ import SwiftUI
                 // Screens r4 · verify-r1 2.10: 题目图片 / 题目音频 are picked, not typed; 清空 is in each tile's "⋯".
                 TemplateQuestionMediaFields(model: model)
             }
-            TemplateLegacyHintFields(model: model)
-            TemplateHintLadderFields(model: model)
             if TemplateLegacyQuestionRehearsal(model.draft).isAvailable {
                 NavigationLink("templateLegacyQuiz.title") { TemplateLegacyQuestionRehearsalView(model: model) }
                     .accessibilityIdentifier("templateLegacyQuiz.open")
@@ -30,6 +28,43 @@ import SwiftUI
             if model.draft.validationMethod == .photo {
                 TemplateAuthoringField("photoRequireDesc", text: model.optional(\.photoRequireDesc), multiline: true)
                 Toggle("templateAuthor.photoReview", isOn: .init(get: { model.draft.photoReview == 1 }, set: { model.draft.photoReview = $0 ? 1 : 0 }))
+            }
+        }
+    }
+}
+/// MP publish/temp/index.wxml:1336-1385 (owner 2026-11-19): 提示 (the legacy 一级 / 二级 / 备用答案 switch and the
+/// UG-11 hint ladder) lives in the folded 高级设置 group, after 作答规则 and before 完成奖励, not in 玩法设置.
+@MainActor struct TemplateAuthoringAdvancedHintFields: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    static let anchor = "editor-advanced-hints"
+    var body: some View {
+        if model.draft.finishEnabled {
+            Section("templateAuthor.hintsGroup") {
+                TemplateLegacyHintFields(model: model)
+                TemplateHintLadderFields(model: model)
+            }
+            .id(Self.anchor)
+        }
+    }
+}
+/// MP publish/temp/index.wxml:1322-1331 + `editor-layout.js` `answerRuleRows` (owner 2026-11-19): 作答规则 (奖励分 ·
+/// 次数上限 · 次数用完后) is the first block of the folded 高级设置 group; the gameplay's own page no longer shows them.
+@MainActor struct TemplateAuthoringAnswerRuleFields: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.finishEnabled {
+            let families = TemplateCreatorAnswerRules.families(model.draft.advanced)
+            ForEach(families) { family in
+                Section {
+                    TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
+                } header: {
+                    if families.count > 1 {
+                        Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
+                    } else {
+                        Text("templateAuthor.answerRules")
+                    }
+                }
+                .disabled(!model.canEdit)
             }
         }
     }

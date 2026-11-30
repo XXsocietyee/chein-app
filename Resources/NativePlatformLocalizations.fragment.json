@@ -660,7 +660,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not complete this request"
+          "value": "Couldn't complete this request"
         }
       },
       "zh-Hans": {
@@ -932,7 +932,7 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Could not refresh the service. Try again."
+          "value": "Couldn't refresh the service. Try again."
         }
       },
       "zh-Hans": {

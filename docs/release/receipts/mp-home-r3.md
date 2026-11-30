@@ -1136,7 +1136,24 @@ On `origin/mp/r3-home` (continue 117) with `origin/ui/combined-r7` merged. The m
 |---|---|---|
 | `pages/topic/index/index.wxml:148` statbar (`wx:if="{{statBar.length}}"`, items only when known) → `App/E1ActivityDetailParts.swift` `E1ActivityStatsRow` (premerge fixture surface) | OWNER GOAL P0 placeholder as data: unknown 类型 / 时长 / 价格 / 已报名 printed "—", an unconfirmed place printed "—". | **Fixed** — unknown stats are left out of the bar; an unconfirmed place reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`, same as continue 116). ids `activity.detail.stat.*` unchanged. Level B (Crafted). |
 
+## Round 3 continue (118) — 首页 Today card copy in the catalog
+
+On `origin/mp/r3-home` (continue 117) with `origin/ui/combined-r7` merged (conflicts: `Resources/Localizable.xcstrings` and other lanes' receipts took combined-r7; every key of ours is still present, 22721 keys). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Area re-scan for inline bilingual copy in Home-reachable files (`HomeReturnAndCityDeltaSectionView` / `TopicLikeAndSquareEvictionSectionView` hold zh-only text but are unreferenced, not reachable).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| 首页 Today card (P21/P28 surface over `pages/index/index` stream) → `App/HomeFeedView.swift` `HomeTodayCard` | Same as k60-states #787: eyebrow / title / meta / button copy (今天 · 你的门票, 出示门票, 今天 · 俱乐部活动, 查看活动, 开始一次漫游, 走去一个新地方，点亮地图, 开始漫游) were inline `CYKitCopy` en/zh pairs outside the catalog (not translatable, invisible to the i18n tools). | **Fixed** — 8 keys `homeToday.eyebrow.*`, `homeToday.action.*`, `homeToday.roam.*` (en + zh-Hans, same text as before) via `appLocalized`; layout, ids and actions unchanged. Level B (Crafted). |
+
+## Round 3 continue (119) — activity hero / share card: no "—" title
+
+On `origin/mp/r3-home` (continue 118) with `origin/ui/combined-r7` 04ed58d12 merged (conflicts: other lanes' receipts took combined-r7; `Resources/Localizable.xcstrings` = combined-r7 + our 8 `homeToday.*` keys, JSON parses). No new mp-home coordinator item (brief last entry 11-29 12:40); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Area re-scan: every catalog key used in Home / search / search map / activity / topic files resolves in its table (en + zh-Hans); no inline en/zh pairs left. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS (`check_contextual_flows.py` and `test_merchant_project_workspace_entry.py` fail the same without this change: pre-existing, not home).
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail` hero name → `App/E1ActivityDetailParts.swift` `E1ActivityHero`; share card → `App/ActivityDetailView.swift` `shareContent` | OWNER GOAL P0 placeholder as data: an activity with a blank name showed a bare "—" as the large hero title and as the share card title (VoiceOver read "dash"). | **Fixed** — both fall back to the existing key `activity.untitled` 未命名活动 / "Unnamed activity" (en + zh-Hans); named activities, fonts, ids and the header trait unchanged. Activity contract checks pass. Level B (Crafted). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 118): `wave-today-club` Today card reads the same in en + zh-Hans after the catalog move (eyebrow, button).
 - Needs a simulator pass (continue 117): `premerge-*` activity stat bar with no category / duration / price / count shows only 地点 (位置待确认 when unknown) (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 116): `rep3-activity-detail` with no category shows no 分类 row; no place reads 位置待确认 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 113): host 取消活动并退款 sheet in en reads "N paid attendees will receive a full refund…" (no Chinese); zh unchanged.

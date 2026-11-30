@@ -117,6 +117,23 @@ import FoundationNetworking
         XCTAssertEqual(receipt.settingValue, true)
     }
 
+    func testOpenSettingsMerchantCoopIsPostJSONWithIDAndFlagAndDecodesSavedValue() async throws {
+        XCTAssertEqual(ClubOpenSetting.merchantUndertakeOpen.path, "api/club/open-settings/merchant-coop")
+        XCTAssertEqual(try ownerProfile().merchantUndertakeOpen, true)
+        let t = ClubCreateOpsRecorder()
+        t.reply = #"{"code":200,"msg":"ok","data":{"publicVisible":1,"memberPostAllowed":0,"merchantUndertakeOpen":0}}"#
+        let receipt = try await opsService(t).dispatch(.openSetting(.merchantUndertakeOpen, enabled: false, previous: true), snapshot: try ownerSnapshot(), session: try opsSession(), checkSession: {})
+        XCTAssertEqual(t.requests.count, 1)
+        let request = try XCTUnwrap(t.requests.first)
+        assertJSONPost(request, path: "/api/club/open-settings/merchant-coop")
+        XCTAssertNil(request.url?.query)
+        let body = try jsonBody(request)
+        XCTAssertEqual(Set(body.keys), ["id", "merchantUndertakeOpen"])
+        XCTAssertEqual(body["id"] as? Int, 81)
+        XCTAssertEqual(body["merchantUndertakeOpen"] as? Int, 0)
+        XCTAssertEqual(receipt.settingValue, false)
+    }
+
     func testOpenSettingReplyWithoutTheSettingStaysOutcomeUnknown() async throws {
         let t = ClubCreateOpsRecorder()
         t.reply = #"{"code":200,"msg":"ok","data":{"publicVisible":1}}"#

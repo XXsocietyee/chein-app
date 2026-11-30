@@ -544,7 +544,7 @@
     "zh-Hans": "团队角色"
   },
   "playx.advanced.turnsNotice": {
-    "en": "Roles and turns come from the server. Local interaction cannot complete another member's turn.",
+    "en": "Roles and turns are set for the whole team. You can't take another member's turn.",
     "zh-Hans": "角色和轮次以服务端为准，本地交互不能代替其他成员完成"
   },
   "playx.advanced.review": {
@@ -576,7 +576,7 @@
     "zh-Hans": "揭示答案"
   },
   "playx.player.receipt": {
-    "en": "Command receipt",
+    "en": "Confirmation",
     "zh-Hans": "操作回执"
   },
   "playx.player.submissionNotice": {
@@ -1312,7 +1312,7 @@
     "zh-Hans": "结果待核对"
   },
   "playx.phase.failed": {
-    "en": "Could not confirm",
+    "en": "Couldn't confirm",
     "zh-Hans": "暂时无法确认"
   },
   "playx.phase.retryable": {

@@ -317,7 +317,29 @@ extension EnvironmentValues {
         withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) { proxy.scrollTo(section.anchor, anchor: .top) }
     }
     private func jumpToFirstError(_ proxy: ScrollViewProxy) {
-        jump(to: outline.firstError ?? .gameplay, proxy); errorJumps += 1
+        errorJumps += 1
+        let first = outline.firstError ?? .gameplay
+        if first == .info, hintIssueIsFirst {
+            // MP index.js:2224: 提示 sits in 高级设置, so open the group first, then scroll to the hints.
+            outlineCurrent = .info
+            let opening = !advancedOpen
+            advancedOpen = true
+            Task { @MainActor in
+                if opening { await Task.yield() }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: EditorMotionSpec.pushSeconds)) {
+                    proxy.scrollTo(TemplateAuthoringAdvancedHintFields.anchor, anchor: .top)
+                }
+            }
+            return
+        }
+        jump(to: first, proxy)
+    }
+    /// Hint-ladder keys map to the info outline item; when nothing else in info is wrong, the error is in 提示.
+    private var hintIssueIsFirst: Bool {
+        let issues = model.draft.publishIssues
+        let hint = issues.contains { $0.hasPrefix("templateHint.") }
+        let otherInfo = issues.contains { !$0.hasPrefix("templateHint.") && EditorOutline.section(forIssue: $0) == .info }
+        return hint && !otherInfo
     }
     /// verify-r2 N-01: the topic-editor domain wraps the whole page (ground, section bar, bottom bar), not only the Form.
     var body: some View {
@@ -659,11 +681,13 @@ extension EnvironmentValues {
                 }
             }
             // MP temp/index.wxml:1316-1321 (owner 2026-11-19): one folded 高级设置 group after 模板信息 holds
-            // 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
+            // 作答规则 · 提示 · 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
             Section {
                 TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
             }
             if advancedOpen {
+                TemplateAuthoringAnswerRuleFields(model: model)
+                TemplateAuthoringAdvancedHintFields(model: model)
                 TemplateAuthoringRewardStoryFields(model: model)
                 Section {
                     NavigationLink("templateModules.title") { TemplateOptionalModuleManager(model: model) }
