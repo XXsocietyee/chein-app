@@ -21,7 +21,7 @@ import SwiftUI
                     .foregroundStyle(.secondary)
                 Text(verbatim: sessionLine(row))
                     .font(.subheadline)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .monospacedDigit()
                 if let value = flow.detail {
                     MemberScoreStatusChip(status: value.status)
