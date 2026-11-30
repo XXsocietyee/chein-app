@@ -383893,6 +383893,22 @@
           }
         }
       }
+    },
+    "square.compose.draftReadFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read drafts. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿读取失败，请重试"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
