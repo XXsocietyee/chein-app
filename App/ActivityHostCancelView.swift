@@ -250,7 +250,7 @@ import SwiftUI
     private var confirmMessage: String {
         let count = model.paidPlayers.map(String.init) ?? "—"
         return PlayAreaPopupCopy.text(
-            "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
+            count == "—" ? "已付款人数未知，暂不能确认退款。" : "将给 \(count) 位已付款玩家全额退款,不可撤销。活动同时下架。",
             count == "—"
                 ? "The paid attendee count is unknown. A refund is not confirmed."
                 : "\(count) paid players get a full refund. This can't be undone, and the event is unlisted.",
