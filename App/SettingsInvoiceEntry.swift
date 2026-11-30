@@ -4,8 +4,18 @@ import SwiftUI
 /// A missing real read approval hides this entry. Invoice writes show only under the G2 player grant.
 @MainActor struct SettingsInvoiceEntry: View {
     @ObservedObject var session: AppSession
+    /// MP shezhi.js:68 shows 发票 only when `/api/config/features` says `userInvoice === true` (backend switch).
+    @State private var invoiceFeatureOn = false
     var body: some View {
-        if let invoice = session.makeInvoiceLaunchPresentation() {
+        content
+            .task(id: session.sessionRevision) {
+                invoiceFeatureOn = false
+                guard let reader = session.g6FeatureFlagsReader() else { return }
+                if case .loaded(let flags) = await reader.load(token: session.token) { invoiceFeatureOn = flags.isOn("userInvoice") }
+            }
+    }
+    @ViewBuilder private var content: some View {
+        if invoiceFeatureOn, let invoice = session.makeInvoiceLaunchPresentation() {
             SettingsEntrySection {
                 NavigationLink {
                     InvoiceLaunchSessionHistory(session: session, model: invoice)
