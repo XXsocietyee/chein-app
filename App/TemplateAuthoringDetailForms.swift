@@ -54,12 +54,30 @@ import SwiftUI
     var body: some View {
         if model.draft.finishEnabled {
             let families = TemplateCreatorAnswerRules.families(model.draft.advanced)
+            let games = TemplateCreatorAnswerRules.games(model.draft.advanced)
             ForEach(families) { family in
                 Section {
                     TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
                 } header: {
-                    if families.count > 1 {
+                    if families.count + games.count > 1 {
                         Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
+                    } else {
+                        Text("templateAuthor.answerRules")
+                    }
+                }
+                .disabled(!model.canEdit)
+            }
+            // MP `RULES_BY_SECTION`: 指南针 / 喊 → 奖励分, 秒表 → 次数上限 (moved off the game's own page).
+            ForEach(games) { game in
+                Section {
+                    ForEach(TemplateCreatorAnswerRules.gameFieldIDs(game), id: \.self) { key in
+                        TemplateAuthoringField(key, text: .init(get: { model.draft.advanced.text(game.section, key) }, set: { model.draft.advanced.set(game.section, key, .string($0)) }),
+                                               accessibilityID: "templateAuthor.answerRules." + game.section + "." + key,
+                                               label: key == "xp" ? "creator.field.xp" : "creator.mp.qa.tries")
+                    }
+                } header: {
+                    if families.count + games.count > 1 {
+                        Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(game.labelKey))
                     } else {
                         Text("templateAuthor.answerRules")
                     }

@@ -25,7 +25,6 @@ import SwiftUI
                 } else {
                     mpField("seconds", "seconds")
                 }
-                TemplateAuthoringField("xp", text: binding("xp"))
             }
             NavigationLink { TemplateMiniGamePreviewView(draft: model.draft.advanced, game: game) } label: { Label("playkitAuthor.preview", systemImage: "play.circle") }
                 .disabled(!model.draft.advanced.miniGameIssues(game).isEmpty)

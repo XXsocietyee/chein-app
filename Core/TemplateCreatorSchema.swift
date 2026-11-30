@@ -193,4 +193,16 @@ public enum TemplateCreatorAnswerRules {
     public static func families(_ advanced: TemplateAdvancedDraft) -> [TemplateCreatorFamily] {
         advanced.enabledCreatorFamilies.filter { !fieldIDs($0, advanced: advanced).isEmpty }
     }
+    /// MP `RULES_BY_SECTION` for the sensor / timer games: compass, shout → 奖励分; stopwatch → 次数上限 (`tries`).
+    public static func gameFieldIDs(_ game: TemplateAdvancedGame) -> [String] {
+        switch game {
+        case .compass, .shout: return ["xp"]
+        case .stopwatch: return ["tries"]
+        default: return []
+        }
+    }
+    /// Enabled games whose 作答规则 rows show in 高级设置, in MP section order.
+    public static func games(_ advanced: TemplateAdvancedDraft) -> [TemplateAdvancedGame] {
+        [TemplateAdvancedGame.compass, .shout, .stopwatch].filter { advanced.enabled($0.section) }
+    }
 }

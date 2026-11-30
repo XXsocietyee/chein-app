@@ -68,7 +68,7 @@ import SwiftUI
                 case .countdown: field(game.section, "seconds"); field(game.section, "doneText")
                     NavigationLink { TemplateTimerRehearsalView(model: model, kind: .countdown, mode: .currentConfiguration) } label: { Label("templateTimer.kind.countdown", systemImage: "play.circle") }
                         .accessibilityIdentifier("templateTimer.openConfiguration.countdown")
-                case .stopwatch: field(game.section, "targetSeconds"); field(game.section, "toleranceMs"); field(game.section, "tries")
+                case .stopwatch: field(game.section, "targetSeconds"); field(game.section, "toleranceMs")
                     NavigationLink { TemplateTimerRehearsalView(model: model, kind: .stopwatch, mode: .currentConfiguration) } label: { Label("templateTimer.kind.stopwatch", systemImage: "play.circle") }
                         .accessibilityIdentifier("templateTimer.openConfiguration.stopwatch")
                 case .sort, .match, .classify, .compass, .shout: EmptyView()
