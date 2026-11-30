@@ -10,7 +10,7 @@ PAIRS = {
 'social.ownerRequired': ('Only the post owner can edit this post.', '只有作者可以编辑这篇动态。'),
 'social.commentsClosed': ('Comments are unavailable for this post.', '此动态暂不可评论。'),
 'social.changed': ('The account or content changed. Open a new review.', '账号或内容已变化，请重新预览。'),
-'social.failed': ('Unable to load this information. Try again.', '暂时无法获取信息，请重试。'),
+'social.failed': ('Couldn't load this information. Try again.', '暂时无法获取信息，请重试。'),
 'social.offline': ('Example content. People, records and outcomes here aren\'t real.', '示例内容，人物、记录和结果均非真实。'),
 'social.loading': ('Loading…', '正在加载…'),
 'social.incompleteLink': ('This link is no longer valid', '链接已失效'),

@@ -120,7 +120,7 @@
     },
     {
       "key": "social.failed",
-      "en": "Unable to load this information. Try again.",
+      "en": "Couldn't load this information. Try again.",
       "zh-Hans": "暂时无法获取信息，请重试。",
       "accessibilityIdentifier": "social.issue"
     },
