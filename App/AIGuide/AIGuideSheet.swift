@@ -67,7 +67,11 @@ struct AIGuideSheet: View {
                 } header: {
                     Text("aiGuide.section.notes")
                 } footer: {
-                    Text("aiGuide.disclosure")
+                    // MP wave2 d83ff472 (N1-04): 内容由 AI 生成，仅供参考 on the roam AI guide too.
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("npc.aigc.generated").accessibilityIdentifier("aiGuide.aigc")
+                        Text("aiGuide.disclosure")
+                    }
                 }
             }
             .navigationTitle(Text(verbatim: identity))

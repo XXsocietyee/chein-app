@@ -384021,6 +384021,22 @@
           }
         }
       }
+    },
+    "npc.aigc.generated": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI-generated content, for reference only"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容由 AI 生成，仅供参考"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
