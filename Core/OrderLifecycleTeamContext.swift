@@ -21,6 +21,18 @@ public extension OrderLifecycleDetail {
               teamMode == 1 || teamMode == 2 else { return false }
         return summary().state != .completed
     }
+
+    /// MP `info.teamStarted = info.teamOpen && !(startMs > Date.now())` (scene-member-order-detail index.js:1125):
+    /// once the session has started (or has no readable start), only an invite-only team can be created.
+    func teamStarted(nowMilliseconds: Int64) -> Bool {
+        guard teamOpen else { return false }
+        guard let start = MoneyParityTime.timestamp(ownerStartDate) else { return true }
+        return !(start > nowMilliseconds)
+    }
+
+    var teamStartedNow: Bool {
+        teamStarted(nowMilliseconds: Int64(Date().timeIntervalSince1970 * 1000))
+    }
 }
 
 public extension OrderLifecycleDetail {
