@@ -442,12 +442,14 @@ import UIKit
         } else {
             time = Text("homeFeed.openEnded")
         }
-        let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines)
-        let placeText = PageTemplateVoiceOver.spoken((place?.isEmpty == false ? place! : HomeFeedSurfaceState.unknownText), locale: locale)
+        let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         var label = Text(verbatim: item.name) + Text(verbatim: ", ")
             + Text("homeFeed.status.price") + Text(verbatim: " ") + price + Text(verbatim: ", ")
-            + Text("homeFeed.status.time") + Text(verbatim: " ") + time + Text(verbatim: ", ")
-            + Text("homeFeed.place") + Text(verbatim: " ") + placeText
+            + Text("homeFeed.status.time") + Text(verbatim: " ") + time
+        // A card with no place shows no 地点 row (MP `v2-status`), so VoiceOver does not speak one either.
+        if !place.isEmpty, place != HomeFeedSurfaceState.unknownText {
+            label = label + Text(verbatim: ", ") + Text("homeFeed.place") + Text(verbatim: " ") + PageTemplateVoiceOver.spoken(place, locale: locale)
+        }
         if includeFeaturedFacts {
             if item.isBeta { label = label + Text(verbatim: ", ") + Text("topic.source.betaBadge") }
             for tag in item.featuredCategoryTags { label = label + Text(verbatim: ", ") + Text(verbatim: tag) }
@@ -709,7 +711,9 @@ struct HomeFeedCard: View {
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
                 priceRow
                 timeRow
-                if showsPlace { placeRow }
+                // MP `v2-status` 地点 is `addressName || address || ''`: no place, no value. Native hides the row then
+                // instead of printing a "—" placeholder as data (OWNER GOAL P0).
+                if showsPlace, placeValue != nil { placeRow }
             }
             .accessibilityIdentifier("homeFeed.stream.status")
         }
@@ -728,13 +732,14 @@ struct HomeFeedCard: View {
             }
         }
     }
+    private var placeValue: String? {
+        guard let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty,
+              place != HomeFeedSurfaceState.unknownText else { return nil }
+        return place
+    }
     private var placeRow: some View {
         statusRow("homeFeed.place") {
-            if let place = item.place?.trimmingCharacters(in: .whitespacesAndNewlines), !place.isEmpty {
-                Text(verbatim: place)
-            } else {
-                Text(verbatim: HomeFeedSurfaceState.unknownText)
-            }
+            Text(verbatim: placeValue ?? "")
         }
     }
     private func statusRow<Value: View>(_ label: LocalizedStringKey, tabular: Bool = false, @ViewBuilder value: () -> Value) -> some View {
