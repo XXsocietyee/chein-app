@@ -972,3 +972,14 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = non
 | MP page → native view | MP state | Before | After |
 |---|---|---|---|
 | 游玩 · 案件册 / 背包 / 章节结算 / 结局 / 询问本站 (`JourneyNarrativeView` in `App/JourneyNarrativeView.swift`, pushed from the play page; MP `pages/play/theme-backpack.wxml:16` cy-inline-error 确认重试) — code read (level B) | read failure → cy-inline-error + 确认重试; feature off → no action | the failure was one plain body sentence (记录读取失败，请刷新重试。) above an always-visible plain 刷新记录 row at the bottom of the list; turned-off pages also showed that refresh row; the skeleton row kept the grouped card background | no record + failure → one `ContentUnavailableView` 加载失败 (`mp.common.loadFailed`) with the reason as its description and a `.borderedProminent` 重试 (id `journey.record.refresh` kept); turned off → `ContentUnavailableView` 旅程记录暂不可用 with no action; an issue after an ask while the record is shown (unconfirmed / stale / readback) → warning `Label` with its own `.bordered` 刷新记录 beside it (none for "can't ask now"); loose bottom refresh row removed (pull-to-refresh stays); skeleton on a clear row; ids `journey.record.error` / `.pending` kept; no new keys |
+
+### Run 11-30 ~03:45 UTC (half-hourly, A lane)
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (31 files, clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed; `k60-states-r3.md` `→ states` #431 closed). Scan continued from last run's note: failures whose way out is a loose refresh row at the list end.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 游玩 · 偏好题组 (`PlayPreferenceView` in `App/PlayPreferenceViews.swift`, MP `pages/play` 装机校准 node) — code read (level C) | MP cy-inline-error · 重试 next to the failure | the phase line 暂时无法确认 and the issue sat in the top section, while the only way out was a plain 刷新 row at the very bottom of the list (below the steps area) | the retry sits in the failure section as a `.bordered` 重试 (`action.retry`, id `playx.preference.retry`, 44 pt) for failed / not started; an expired session shows only the issue's own 登录 action; loose bottom 刷新 row removed; no new keys |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS.
+
+Checked, no change: `CharacterCardReadbackView` ready card (failure sentence sits directly above its 刷新角色卡 button), `ClubReadScreen` toolbar refresh (standard trailing toolbar item, failures carry their own retry).
