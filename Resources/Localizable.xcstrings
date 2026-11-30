@@ -6539,7 +6539,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Time has elapsed. Refresh to check the server state."
+            "value": "Time's up. Refresh to see the latest status."
           }
         },
         "zh-Hans": {
@@ -81368,7 +81368,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Progress was stored on this device and is not authoritative."
+            "value": "Progress is saved on this device only and may not count yet."
           }
         },
         "zh-Hans": {
@@ -86352,7 +86352,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload outcome is unknown. Do not retry automatically."
+            "value": "We couldn't confirm the upload. Check before uploading again."
           }
         },
         "zh-Hans": {
@@ -133010,7 +133010,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server rejected this message."
+            "value": "This message couldn't be sent."
           }
         },
         "zh-Hans": {
@@ -133095,7 +133095,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. The server may have accepted this message."
+            "value": "We couldn't confirm this message was sent. Check the chat before sending it again."
           }
         },
         "zh-Hans": {
@@ -159904,7 +159904,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Do not repeat this request"
+            "value": "We couldn't confirm this. Don't submit it again yet"
           }
         },
         "zh-Hans": {
@@ -168932,7 +168932,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This task has an advanced prerequisite. Its authoritative session flow must be connected before submission."
+            "value": "This task needs a game mode that isn't available yet, so answers can't be submitted."
           }
         },
         "zh-Hans": {
@@ -249824,7 +249824,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. This action is locked to avoid duplicates. Returning or signing in again will not retry it."
+            "value": "We couldn't confirm this. It's paused so it doesn't happen twice, and it won't be retried when you come back or sign in again."
           }
         },
         "zh-Hans": {
