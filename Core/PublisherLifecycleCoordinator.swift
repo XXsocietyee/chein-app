@@ -63,9 +63,9 @@ import Foundation
             let request: URLRequest
             switch review.action {
             case .graduate(let topicID):
-                request = client.authenticated(try PlayerContentMPContract.betaGraduate(baseURL: client.configuration.baseURL, topicID: topicID), credential: credential)
+                request = client.authenticated(try PlayerContentMPContract.onBase(PlayerContentMPContract.betaGraduate(baseURL: client.configuration.baseURL, topicID: topicID), baseURL: client.configuration.baseURL), credential: credential)
             case .transfer(let topicID, let clubID):
-                request = client.authenticated(try PlayerContentMPContract.transferToClub(baseURL: client.configuration.baseURL, topicID: topicID, clubID: clubID), credential: credential)
+                request = client.authenticated(try PlayerContentMPContract.onBase(PlayerContentMPContract.transferToClub(baseURL: client.configuration.baseURL, topicID: topicID, clubID: clubID), baseURL: client.configuration.baseURL), credential: credential)
             default:
                 request = try client.request(path: descriptor.path, fields: descriptor.fields, json: descriptor.json, credential: credential)
             }

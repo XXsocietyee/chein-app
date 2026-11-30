@@ -8,6 +8,18 @@ import FoundationNetworking
 /// Quote and registration create follow the payment host switch. Pricing confirm does not (R7-PC-B4-1).
 /// They refuse while no host derivation is installed. Nothing here chooses a payment provider.
 public enum PlayerContentMPContract {
+    /// The builders below set the URL path to `/api/...`, which drops a base path such as the production
+    /// `/prod-api` (MP utils/config.js API_BASE_URL). Callers that send directly must put the request back on the base.
+    public static func onBase(_ drafted: URLRequest, baseURL: URL) throws -> URLRequest {
+        guard let url = drafted.url, let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        let relative = parts.path.hasPrefix("/") ? String(parts.path.dropFirst()) : parts.path
+        guard !relative.isEmpty, var rebuilt = URLComponents(url: baseURL.appendingPathComponent(relative), resolvingAgainstBaseURL: false) else { throw Refusal.invalidBase }
+        rebuilt.percentEncodedQuery = parts.percentEncodedQuery
+        guard let final = rebuilt.url else { throw Refusal.invalidBase }
+        var request = drafted
+        request.url = final
+        return request
+    }
     public static var moneyEnabled: Bool { ReleaseMoneyWriteSwitch.paymentEnabled }
     /// R7-PC-B4-1: pricing confirm saves the final price and waits for sale review
     /// (MP pages/topic/pricing/index.js:419-460). It is not a payment, so it does not follow the money switch.

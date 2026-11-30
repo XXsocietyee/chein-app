@@ -415,6 +415,18 @@ final class PlayerContentMPContractTests: XCTestCase {
         String(data: request.httpBody ?? Data(), encoding: .utf8) ?? ""
     }
 
+    /// Production base is `https://…/prod-api/` (MP utils/config.js); the builders' `/api/...` path must keep it.
+    func testOnBaseKeepsBasePathAndQuery() throws {
+        let base = URL(string: "https://api.example.test/prod-api/")!
+        let like = try TopicLikeHostController.miniProgramLikeRequest(baseURL: base, topicID: 6, direction: .like, token: "fixture-token")
+        XCTAssertEqual(like.url?.path, "/prod-api/api/topic/like")
+        XCTAssertEqual(like.httpMethod, "POST")
+        var drafted = URLRequest(url: URL(string: "https://api.example.test/api/x/list?a=1&b=2")!)
+        drafted.httpMethod = "GET"
+        let rehomed = try PlayerContentMPContract.onBase(drafted, baseURL: base)
+        XCTAssertEqual(rehomed.url?.absoluteString, "https://api.example.test/prod-api/api/x/list?a=1&b=2")
+        XCTAssertEqual(rehomed.httpMethod, "GET")
+    }
     private func query(_ request: URLRequest) throws -> [URLQueryItem] {
         let url = try XCTUnwrap(request.url)
         return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
