@@ -39,6 +39,8 @@ S = {
     'journey.rewards.empty': ('This theme has no station rewards', '这个主题没有站点奖励'),
     # play-location-once.js GUIDE confirmText
     'playArrival.location.settings': ('Go to Settings', '去设置'),
+    # index.wxml .chhold (P-08)
+    'play.chapterHold.title': ('Waiting for release', '等待放行'),
 }
 
 

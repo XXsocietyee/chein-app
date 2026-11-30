@@ -647,10 +647,12 @@ struct PlayThemeMusicKey: Equatable {
                             if let node = snapshot.visibleNodes.first(where: { $0.chapterID == chapter.id && !snapshot.isLocked($0) }),
                                model.chapterStories[chapter.id] != nil {
                                 NavigationLink {
+                                    if chapterHeld(chapter.id) { PlayChapterHoldView() } else {
                                     ChapterStoryView(chapterID: chapter.id, nodeID: node.id, model: model,
                                         advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,
                                         makeAudio: makeAudio, approvedArtworkHosts: approvedArtworkHosts, makeSensorProvider: makeSensorProvider, spatialApproval: spatialApproval,
                                         castModel: castModel, nodeDestination: { AnyView(nodeDestination($0)) })
+                                    }
                                 } label: {
                                     if let title = chapter.name { Label { Text(verbatim: title) } icon: { Image(systemName: "book") } }
                                     else { Label("chapterStory.title", systemImage: "book") }
@@ -1206,9 +1208,16 @@ struct PlayThemeMusicKey: Equatable {
             return chapter.id
         })
     }
+    /// MP P-08 `_leadHolds`: a led city run keeps chapters after the released one on 等待放行 (not in preview).
+    private func chapterHeld(_ chapterID: Int) -> Bool {
+        guard let snapshot = model.snapshot else { return false }
+        return PlayLeadChapterHold.holds(lead: model.lead, chapterID: chapterID, chapters: snapshot.result.chapters, mode: snapshot.result.mode)
+    }
     /// The same `ChapterStoryView` the r1 chapter link pushed, for the chapter's first unlocked stop.
     @ViewBuilder private func nr2ReaderDestination(_ chapterID: Int) -> some View {
-        if let snapshot = model.snapshot,
+        if chapterHeld(chapterID) {
+            PlayChapterHoldView()
+        } else if let snapshot = model.snapshot,
            let node = snapshot.visibleNodes.first(where: { $0.chapterID == chapterID && !snapshot.isLocked($0) }) {
             ChapterStoryView(chapterID: chapterID, nodeID: node.id, model: model,
                 advancedModel: advancedModel, journeyModel: journeyModel, deviceModel: deviceModel, mediaScope: mediaScope,

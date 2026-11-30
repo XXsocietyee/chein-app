@@ -384205,6 +384205,23 @@
           }
         }
       }
+    },
+    "play.chapterHold.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for release"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待放行"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
