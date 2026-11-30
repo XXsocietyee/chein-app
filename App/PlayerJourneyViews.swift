@@ -690,7 +690,11 @@ private struct ParticipationCoverPlaceholder: View {
     var body: some View {
         List {
             if !reader.isAuthenticated { PlayerJourneyLogin(signIn: signIn) }
-            else if loading && rows == nil { ProgressView("playerJourney.loading") }
+            else if loading && rows == nil {
+                // mp-mine r3: first load shows skeleton rows like 我的参与 (P42), not a lone spinner.
+                CYSkeleton(variant: .row, label: "playerJourney.loading").listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playerJourney.completed.loading")
+            }
             else if let rows {
                 if rows.isEmpty { CYEmptyState(systemImage: "figure.walk", "playerJourney.completed.empty") }
                 ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
