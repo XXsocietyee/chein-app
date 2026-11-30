@@ -419,3 +419,4 @@ New test files, read against the Core code they drive, without a compiler:
 | — | No failures in the newest run (19297/0). 4 Core production changes and their 3 test edits checked for compile and runtime fallout. 3 new K60-B slice-25 test files reviewed, no problems found | — | — |
 
 No test or production edits. Money switches, merchant gating (the coop invite stays behind `allowsMerchantWrite`), virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
