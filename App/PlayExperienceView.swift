@@ -1064,8 +1064,10 @@ struct PlayThemeMusicKey: Equatable {
         let snapshot = model.snapshot
         let medals = model.reward.map { PlayRewardSection.medals(in: $0, locale: locale) } ?? []
         let topic = snapshot?.result.topicName.flatMap { $0.isEmpty ? nil : $0 }
-        let key = finishResultKey(snapshot)
-        let title = appLocalized(String.LocalizationValue(key), locale: locale)
+        let resultKey = finishResultKey(snapshot)
+        // No result word while the report is unknown: the header falls back to the topic name, never an upgrade.
+        let key = resultKey.isEmpty ? (topic ?? "") : resultKey
+        let title = key.isEmpty ? "" : appLocalized(String.LocalizationValue(key), locale: locale)
         let earned = medals.isEmpty ? nil : appLocalized("medalScreen.earned \(medals.count)", locale: locale)
         CityOrientationFinishSummaryView(
             model: model, titleKey: key, subtitle: [topic, earned].compactMap { $0 }.joined(separator: " · "),
@@ -1250,15 +1252,24 @@ struct PlayThemeMusicKey: Equatable {
         let topic = snapshot?.result.topicName.flatMap { $0.isEmpty ? nil : $0 }
         // Mini-program v13 medal screen: 主题通关 over `{topic} · 获得 N 枚勋章`; only stats it can read
         // (用时 h:mm:ss, 节点 done/total) — a missing one is left out rather than shown as a guess.
-        let title = appLocalized(String.LocalizationValue(finishResultKey(snapshot)), locale: locale)
-        // Only medals the reward read actually returned; none means no medal line, never "1".
-        let earned = medals.isEmpty ? nil : appLocalized("medalScreen.earned \(medals.count)", locale: locale)
+        // MP index.js:9958-9976 (v13 medal screen, opened only when every stop is done): title 主题通关 / 探店完成 (mode 2);
+        // no medal returned → one item for the topic itself (sub 主题通关 / 全部到访); sub line
+        // 「{topic} · 获得 N 枚勋章」 plus 「，点或拖动切换」 when there is more than one.
+        let shop = snapshot?.result.mode == 2
+        let title = appLocalized(String.LocalizationValue(shop ? "medalScreen.shopComplete" : "medalScreen.themeComplete"), locale: locale)
+        let shown = medals.isEmpty
+            ? [CYMedalItem(id: "theme", name: topic ?? title,
+                           subtitle: appLocalized(String.LocalizationValue(shop ? "finishMedals.sub.allVisited" : "medalScreen.themeComplete"), locale: locale),
+                           systemImage: "flag.fill", mpDefault: .trophy)]
+            : medals
+        let earned = appLocalized("medalScreen.earned \(shown.count)", locale: locale)
+            + (shown.count > 1 ? appLocalized("finishMedals.swipeHint", locale: locale) : "")
         let subtitle = [topic, earned].compactMap { $0 }.joined(separator: " · ")
         let stats = [
             CYStoryStat(key: "medalScreen.stat.time", value: Self.finishClockText(model.clock.elapsedSeconds), systemImage: "stopwatch"),
             CYStoryStat(key: "medalScreen.stat.nodes", value: done.flatMap { nodes.isEmpty ? nil : "\($0)/\(nodes.count)" }, systemImage: "book"),
         ].filter { $0.value != nil }
-        CYMedalScreen(items: medals, title: title, subtitle: subtitle, stats: stats,
+        CYMedalScreen(items: shown, title: title, subtitle: subtitle, stats: stats,
                       shareText: appLocalized("medalScreen.shareText \(topic ?? title)", locale: locale),
                       shareURL: Self.finishShareURL(snapshot),
                       secondaryTitle: "medalScreen.records",
@@ -1285,7 +1296,9 @@ struct PlayThemeMusicKey: Equatable {
         case .cleared: return "medalScreen.themeComplete"
         case .assisted: return "mp.report.result.assisted"
         case .ended: return "mp.report.result.ended"
-        case .chapterDone, .unknown: return "medalScreen.allDone"
+        // MP finish-result.js:28-29: 本章完成 for a finished chapter; unknown (report pending or unreadable) has no word.
+        case .chapterDone: return "finish.result.chapterDone"
+        case .unknown: return ""
         }
     }
     private static func finishClockText(_ seconds: Int) -> String? {
@@ -2122,10 +2135,14 @@ struct PlayExperienceIssueView: View {
     static func medals(in reward: PlayWireValue, locale: Locale) -> [CYMedalItem] {
         var items: [CYMedalItem] = []
         if let medal = reward["medalName"].text, !medal.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            items.append(.init(id: "topic-medal", name: medal, imageURL: reward["medalImg"].text ?? reward["medalImage"].text, systemImage: "rosette", mpDefault: .trophy))
+            // MP finish-medals.js:39: the topic finish medal reads 「通关 · 主题徽章」.
+            items.append(.init(id: "topic-medal", name: medal, subtitle: appLocalized("finishMedals.sub.theme", locale: locale),
+                               imageURL: reward["medalImg"].text ?? reward["medalImage"].text, systemImage: "rosette", mpDefault: .trophy))
         }
         for target in PlayRewardBadgeTarget.targets(in: reward) {
-            items.append(.init(id: "badge-" + target.code, name: target.name ?? appLocalized("medalDeck.unnamed", locale: locale), systemImage: "seal.fill", mpDefault: .glassBadge))
+            // MP finish-medals.js:44: a medal the theme itself configured reads 「主题勋章」.
+            items.append(.init(id: "badge-" + target.code, name: target.name ?? appLocalized("medalDeck.unnamed", locale: locale),
+                               subtitle: appLocalized("finishMedals.sub.themeMedal", locale: locale), systemImage: "seal.fill", mpDefault: .glassBadge))
         }
         return items
     }

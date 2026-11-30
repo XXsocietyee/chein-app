@@ -41,6 +41,13 @@ S = {
     'chapterFlip.stat.chapterScore': ('Chapter score', '本章得分'),
     'chapterFlip.reward %@': ('Reward: %@', '奖励：%@'),
     'chapterFlip.rewardLabel': ('Reward', '奖励'),
+    # pages/play/utils/finish-result.js:29, finish-medals.js:39/44, pages/play/index.js:9962/9976
+    'finish.result.chapterDone': ('Chapter complete', '本章完成'),
+    'finishMedals.sub.theme': ('Finished · Theme badge', '通关 · 主题徽章'),
+    'finishMedals.sub.themeMedal': ('Theme medal', '主题勋章'),
+    'finishMedals.sub.allVisited': ('Every place visited', '全部到访'),
+    'finishMedals.swipeHint': (', tap or drag to switch', '，点或拖动切换'),
+    'medalScreen.shopComplete': ('Store visits complete', '探店完成'),
 }
 
 
