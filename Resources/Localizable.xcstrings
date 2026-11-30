@@ -314380,6 +314380,23 @@
         }
       }
     },
+    "club.player.nameTaken": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That club name is taken. Try another."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "俱乐部名称已被使用，请换一个"
+          }
+        }
+      }
+    },
     "club.player.needCity": {
       "extractionState": "manual",
       "localizations": {

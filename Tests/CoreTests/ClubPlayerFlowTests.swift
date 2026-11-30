@@ -18,6 +18,11 @@ final class ClubPlayerFlowTests: XCTestCase {
         XCTAssertTrue(ClubCreateSteps.canAdvance(step: 4, clubType: "", name: "", nameBlocked: true, city: "上海"))
     }
 
+    func testNameTakenFallbackFollowsTheUILanguage() {
+        XCTAssertEqual(ClubPlayerCopy.nameTaken(Locale(identifier: "zh-Hans")), ClubNameCheck.takenFallback)
+        XCTAssertEqual(ClubPlayerCopy.nameTaken(Locale(identifier: "en")), "That club name is taken. Try another.")
+    }
+
     func testJoinMessageIsRequiredOnlyWhenPolicyIsOne() {
         XCTAssertTrue(ClubPlayerJoin.requiresMessage(joinPolicy: 1))
         XCTAssertFalse(ClubPlayerJoin.requiresMessage(joinPolicy: 0))

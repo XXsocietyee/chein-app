@@ -1442,7 +1442,7 @@ private struct ClubOperationsProfileForm: View {
         createCheckWantsAdvance = false
         switch result {
         case .taken(let reason):
-            createNameError = reason
+            createNameError = reason == ClubNameCheck.takenFallback ? ClubPlayerCopy.nameTaken(formLocale) : reason
         case .available, .unchecked:
             createNameError = nil
             if shouldAdvance, createStep == 3 { setCreateStep(4) }

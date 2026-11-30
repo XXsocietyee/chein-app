@@ -133,6 +133,10 @@ public enum ClubPlayerCopy {
     public static func needName(_ locale: Locale) -> String {
         sentence("club.player.needName", "请给俱乐部起个名字", "Give the club a name", locale: locale)
     }
+    /// The MP fallback when name-check says taken without a reason (`ClubNameCheck.takenFallback`), in the UI language.
+    public static func nameTaken(_ locale: Locale) -> String {
+        sentence("club.player.nameTaken", ClubNameCheck.takenFallback, "That club name is taken. Try another.", locale: locale)
+    }
     public static func needCity(_ locale: Locale) -> String {
         sentence("club.player.needCity", "请填写所在城市", "Enter the city", locale: locale)
     }
