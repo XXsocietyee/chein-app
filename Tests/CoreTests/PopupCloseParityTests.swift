@@ -99,7 +99,7 @@ final class PopupCloseParityTests: XCTestCase {
                 return (Data(#"{"code":200,"data":{"dutyState":"CLAIMED","configVersion":3,"config":{"meetingName":"静安寺广场","meetingAddress":"南京西路1686号","phone":"13800001234"},"mine":{"credential":"abc123","checkedAt":"2026-11-14 19:00"},"activeParticipation":true}}"#.utf8), 200)
             case "/api/play/contact":
                 return (Data(#"{"code":200,"data":{"name":"主理人阿哲","phone":"13900004321"}}"#.utf8), 200)
-            case "/api/official/command":
+            case "/api/official/signup-command":
                 return (Data(#"{"code":200,"data":{"receipt":{"requestId":"req-att-1","state":"APPLIED","message":"rotated"}}}"#.utf8), 200)
             default:
                 return (Data(#"{"code":404}"#.utf8), 404)
@@ -125,6 +125,26 @@ final class PopupCloseParityTests: XCTestCase {
         )
         XCTAssertEqual(receipt?.state, .applied)
         XCTAssertEqual(receipt?.message, "rotated")
+    }
+
+    @MainActor
+    func testAttendeeCommandsUseSignupDomainAndVerifySendsCredentialCode() async throws {
+        XCTAssertEqual(OfficialAttendanceAction.attendanceClaim.commandPath, "api/official/signup-command")
+        XCTAssertEqual(OfficialAttendanceAction.attendanceRotate.commandPath, "api/official/signup-command")
+        XCTAssertEqual(OfficialAttendanceAction.attendanceConfig.commandPath, "api/official/command")
+        XCTAssertEqual(OfficialAttendanceAction.attendanceVerify.commandPath, "api/official/command")
+        let transport = StubHTTPTransport { _ in
+            (Data(#"{"code":200,"data":{"receipt":{"requestId":"0123456789abcdef0123456789abcdef","state":"APPLIED","message":"ok"}}}"#.utf8), 200)
+        }
+        let service = OfficialAttendanceService(configuration: baseConfig, transport: transport)
+        let code = String(repeating: "a1", count: 32)
+        _ = try await service.sendCommand(eventID: 42, action: .attendanceVerify, fields: ["credential": code], token: "Bearer token-xyz")
+        let verify = try XCTUnwrap(transport.requests.last)
+        XCTAssertEqual(verify.url?.path, "/api/official/command")
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: try XCTUnwrap(verify.httpBody)) as? [String: Any])
+        XCTAssertEqual(body["credentialCode"] as? String, code); XCTAssertNil(body["credential"])
+        _ = try await service.sendCommand(eventID: 42, action: .attendanceClaim, token: "Bearer token-xyz")
+        XCTAssertEqual(transport.requests.last?.url?.path, "/api/official/signup-command")
     }
 
     func testChinaReviewedRouteGrantsForPopupCloseRoutesAndMoneySwitchClosure() {
