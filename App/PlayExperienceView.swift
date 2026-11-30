@@ -64,6 +64,8 @@ struct PlayThemeMusicKey: Equatable {
     @State private var presentationMount = PlayExperiencePresentationMount()
     /// Run-complete medal screen (mini-program medal-screen); shown once per session when the run completes.
     @State private var finishScreen = false
+    /// MP `openCharOverlay` from the HUD attribute line.
+    @State private var showCharacter = false
     /// U08-01: the finish-screen result word comes from the server battle report, not local completion.
     @State private var finishReport: (any JourneyReportBinding)?
     @State private var finishShownFor: String?
@@ -372,6 +374,12 @@ struct PlayThemeMusicKey: Equatable {
 
     private var playExperienceTail: some View {
         playExperienceOuter
+        .sheet(isPresented: $showCharacter) {
+            if let destination = characterDestination, let topicID = model.snapshot?.result.topicID, topicID > 0 {
+                NavigationStack { destination(topicID, activityIDForCharacter) }
+                    .presentationDetents([.large])
+            }
+        }
         .cyFullScreenCover(isPresented: $finishScreen) {
             if NativeR2Flags.cityOrientation { cityFinishSummary } else { finishMedalScreen }
         }
@@ -842,6 +850,10 @@ struct PlayThemeMusicKey: Equatable {
         }
         return sheet
     }
+    private var activityIDForCharacter: Int? {
+        if case .activity(let id) = model.scope { return id }
+        return nil
+    }
     private var playToolsSheetBase: PlayToolsAndLeadSheetView {
         PlayToolsAndLeadSheetView(
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
@@ -1146,6 +1158,7 @@ struct PlayThemeMusicKey: Equatable {
                         onOpenStop: { selectedNode = hud.node.id },
                         onHint: { hintNode = hud.node.id; selectedNode = hud.node.id },
                         onBackpack: (backpackModel != nil || teamBackpackModel != nil) ? { showBackpack = true } : nil,
+                        onCharacter: characterDestination == nil ? nil : { showCharacter = true },
                         primary: { runPrimary },
                         team: {
                             if let scope = playChannelScope {
