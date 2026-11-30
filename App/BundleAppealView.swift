@@ -70,6 +70,11 @@ import SwiftUI
                 ),
                 systemImage: "paperclip"
             )
+            .accessibilityLabel(Text(verbatim: String(
+                format: phrase("bundle.appeal.evidence.a11y %lld %lld"),
+                Int64(evidenceRefs.count),
+                Int64(BundleAppealLimits.maxEvidenceRefs)
+            )))
         } footer: {
             text("bundle.appeal.footer")
         }

@@ -53,7 +53,7 @@ private struct CityArrivalDisabledScreen: View {
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.lg) {
                 CYHeroHeader(LocalizedStringKey(titleKey), tableName: "CityArrivalEvidence")
-                CYEmptyState(systemImage: "lock.shield", "cityArrival.status.disabled", tableName: "CityArrivalEvidence")
+                RouteUnavailableState(identifier: "cityArrival.disabled", title: Text("cityArrival.status.disabled", tableName: "CityArrivalEvidence"))
             }
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.vertical, CYSpacing.lg)

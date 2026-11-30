@@ -119,8 +119,10 @@ private struct JourneyCheckHaptics: ViewModifier {
                 Label(success ? "journey.success" : "journey.failure", systemImage: success ? "checkmark.circle.fill" : "xmark.circle.fill")
                     .cyText(.cardTitle).foregroundStyle(tone)
             }
-            Text(verbatim: receipt.total.map(String.init) ?? "—").cyText(.data2XL)
-                .foregroundStyle(CYColor.textPrimary)
+            if let total = receipt.total {
+                Text(verbatim: String(total)).cyText(.data2XL).monospacedDigit()
+                    .foregroundStyle(CYColor.textPrimary)
+            }
             HStack(spacing: CYSpacing.md) {
                 number("journey.kept", receipt.kept); number("journey.dc", receipt.dc)
             }.cyText(.meta).foregroundStyle(CYColor.textSecondary)

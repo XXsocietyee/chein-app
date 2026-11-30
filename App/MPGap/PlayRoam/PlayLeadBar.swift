@@ -62,8 +62,12 @@ struct PlayLeadBar: View {
             let done = model.snapshot?.displayedDoneCount ?? 0
             let total = model.snapshot?.result.total ?? model.snapshot?.visibleNodes.count ?? 0
             Text("playx.leadBar.ended \(done) \(total)")
+                .accessibilityLabel(Text("playx.leadBar.ended.a11y \(done) \(total)"))
         } else {
-            let arrived = Text("playx.leadBar.arrived \(lead.arrived ?? 0) \(lead.total ?? lead.members.count)")
+            let arrivedCount = lead.arrived ?? 0
+            let arrivedTotal = lead.total ?? lead.members.count
+            let arrived: Text = Text("playx.leadBar.arrived \(arrivedCount) \(arrivedTotal)")
+                .accessibilityLabel(Text("playx.leadBar.arrived.a11y \(arrivedCount) \(arrivedTotal)"))
             if let chapter = lead.chapterName, !chapter.isEmpty {
                 arrived + Text(verbatim: " · " + chapter)
             } else {
