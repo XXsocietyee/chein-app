@@ -331,6 +331,17 @@ extension PlayKitScreen {
                 Section { Text("playkit.configurationInvalid") }
             }
         }
+        // MP `retryLine` (2026-11-24, guess again): not closed yet, a miss came back ⇒ one red line, reel and 就这个数 stay.
+        if model.isCurrent, !projection.complete, (raw["attempts"].integer ?? 0) > 0,
+           let tier = raw["tier"].text, tier == "CLOSE" || tier == "MISS" {
+            Section {
+                Label(LocalizedStringKey(tier == "CLOSE" ? "playkit.estimate.result.close" : "playkit.estimate.result.miss"),
+                      systemImage: "xmark.circle.fill")
+                    .font(.headline)
+                    .foregroundStyle(CYColor.dangerText)
+                    .accessibilityIdentifier("playkit.estimate.retry")
+            }
+        }
         // Read only the current accepted node projection, with no cached tier.
         if model.isCurrent, !["stale", "disabled"].contains(model.phase), let resultKey = projection.estimateResultKey {
             Section {
@@ -380,7 +391,7 @@ extension PlayKitScreen {
         guard !projection.complete, projection.estimateResultKey == nil, let wheel = PlayKitEstimateWheel(segment: raw) else { return nil }
         let value = wheel.value(at: nativeEstimateIndex(wheel))
         return nativeSubmit("SUBMIT_ESTIMATE", ["value": .number(value ?? 0)], valid: value != nil,
-                            identifier: "playkit.submit.estimate")
+                            title: Text("playkit.estimate.submit"), identifier: "playkit.submit.estimate")
     }
 
     // MARK: pricepair

@@ -180,9 +180,8 @@ private struct ChanceSymbolSize {
         let rolled = raw["rolled"].bool == true
         Section {
             LabeledContent("playkit.d20.rollMode") { rollModeLabel }
-            if let dc = raw["dc"].integer {
-                LabeledContent("playkit.dice.target") { Text(verbatim: String(dc)).monospacedDigit() }
-            }
+            // MP `DC {{dc}}`, default 10.
+            LabeledContent { Text(verbatim: String(raw["dc"].integer ?? 10)).monospacedDigit() } label: { Text(verbatim: "DC") }
             let modifier = raw["modifier"].integer ?? 0
             LabeledContent("playkit.d20.modifier") {
                 Text(verbatim: modifier >= 0 ? "+\(modifier)" : String(modifier)).monospacedDigit()

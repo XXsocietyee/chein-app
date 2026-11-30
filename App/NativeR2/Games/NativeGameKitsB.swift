@@ -56,6 +56,16 @@ extension PlayKitScreen {
         case .diceRoll:
             // MP: 掷骰子 for d6, 掷 D20 for the D20 check.
             let d20 = raw["mode"].text == "d20"
+            // MP d20: once the result is in the button reads 继续 and closes the kit; 正在掷骰… while it rolls.
+            if d20, raw["rolled"].bool == true {
+                guard presentation != .inline else { return nil }
+                return NativeGameSubmit(title: Text("playkit.d20.continue"), enabled: true,
+                                        identifier: "playkit.d20.continue", action: { dismiss() })
+            }
+            if d20, model.phase == "submitting" {
+                return NativeGameSubmit(title: Text("playkit.d20.rolling"), enabled: false, busy: true,
+                                        identifier: "playkit.dice.roll", action: {})
+            }
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
                                     identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
         case .random:

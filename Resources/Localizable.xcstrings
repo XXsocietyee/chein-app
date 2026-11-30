@@ -180514,6 +180514,23 @@
         }
       }
     },
+    "playkit.estimate.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This number"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "就这个数"
+          }
+        }
+      }
+    },
     "playkit.hangman.answer %@": {
       "extractionState": "manual",
       "localizations": {
@@ -356058,6 +356075,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "掷 D20"
+          }
+        }
+      }
+    },
+    "playkit.d20.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.d20.rolling": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rolling…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在掷骰…"
           }
         }
       }
