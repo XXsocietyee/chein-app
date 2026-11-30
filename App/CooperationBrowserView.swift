@@ -430,9 +430,10 @@ import SwiftUI
                             CooperationTopicReference(id: topic)
                             CooperationCandidateLink(topicID: topic, reader: reader)
                         }
-                        // MP inv-acts: a pending registration (audit 0) → 确认占槽 (candidates/confirm), 婉拒 secondary.
+                        // MP inv-acts (coop/list/index.wxml:145-147): a pending registration (audit 0) → 确认占槽 only.
+                        // 婉拒 is retired in the MP and the backend has no /api/coop/candidates/reject mapping.
                         if peerReader != nil, row.auditStatus == 0 {
-                            CoopListRowActions(secondary: ("cooperation.list.registration.reject", .reject(registrationID: row.id, scope: operationScope)),
+                            CoopListRowActions(secondary: nil,
                                                primary: ("cooperation.list.registration.confirm", .confirm(registrationID: row.id, scope: operationScope)),
                                                identifier: "cooperation.list.registration.\(row.id)") { rowAction = .init(operation: $0) }
                         }
