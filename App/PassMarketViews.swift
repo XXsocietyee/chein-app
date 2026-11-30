@@ -1303,7 +1303,10 @@ private struct PassOrderRefusedWrites: View {
     /// R9-MEM-5-1: only a refusal shows 已拒绝; a TEST write that succeeds re-reads the order like the MP (index.js:70-127).
     private func refuse(_ write: Write, reason: String = "") {
         refusedNotice = false
-        guard PlatformPass.moneyEnabled == false, MPParityBindings.moneyEnabled == false else { refusedNotice = true; return }
+        // G2-wp-money: this used to also require `PlatformPass.moneyEnabled == false`. Money is on for every installed
+        // host (owner 2026-11-25), which made even the TEST order-write derivation unreachable. The send is still held by
+        // `PlatformPass.orderWriteEnabled` (always false in Release) and by `isPlatformPassOrderWrite` on the transport.
+        guard MPParityBindings.moneyEnabled == false else { refusedNotice = true; return }
         guard let session, let client = session.makePlatformPassReader() else { refusedNotice = true; return }
         let token = session.passReadToken() ?? ""
         let kind: PlatformPass.OrderWriteKind
