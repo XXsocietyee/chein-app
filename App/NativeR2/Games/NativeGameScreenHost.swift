@@ -71,7 +71,8 @@ extension PlayKitScreen {
             controls: {
                 nativeHeaderSections
                 nativeStatusSections
-                if model.isCurrent && raw.object != nil { nativeControls }
+                if let terminal = nativeTerminal { nativeTerminalSection(terminal) }
+                else if model.isCurrent && raw.object != nil { nativeControls }
             },
             outcome: { nativeOutcome })
         // Success haptic, verdict bounce and the island now live in the shell (G-007).
@@ -123,6 +124,17 @@ extension PlayKitScreen {
 
     /// The single prominent button: continue once the game is over, otherwise the kit's own action.
     var nativeBottomAction: NativeGameSubmit? {
+        // MP terminal-result: 再次挑战 / 重新开始本次玩法 (server RETRY) when allowed, otherwise 关闭.
+        if let terminal = nativeTerminal {
+            if terminal.canRetry {
+                return NativeGameSubmit(title: Text(nativeRetryKey(terminal)), enabled: model.canRetryTerminal,
+                                        busy: model.phase == "submitting", identifier: "playkit.terminal.retry",
+                                        action: { Task { await model.retryTerminal() } })
+            }
+            guard presentation != .inline else { return nil }
+            return NativeGameSubmit(title: Text("playkit.terminal.close"), enabled: true,
+                                    identifier: "playkit.terminal.close", action: { dismiss() })
+        }
         // MP accusation: the kit owns its bar — 指认 X while investigating, nothing while 结果确认中, 继续 at the ending.
         if accusationProjection != nil { return model.isCurrent ? nativeChildSubmit : nil }
         if presentation != .inline, nativeShowsContinue {
@@ -145,7 +157,7 @@ extension PlayKitScreen {
 
     /// Changes only when the server reports a new verdict, attempt or completion.
     var nativeResultIdentity: String? {
-        guard accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind) else { return nil }
+        guard accusationProjection == nil, nativeTerminal == nil, !NativeGameKits.ownsOutcome.contains(kind) else { return nil }
         return PlayGameOutcome.resolve(projection).map { "\($0.rawValue):\(raw["attempts"].integer ?? -1):\(projection.complete)" }
     }
 
@@ -431,6 +443,52 @@ extension PlayKitScreen {
         case .slowTask: return nativeSlowTaskSubmit
         default: return nativeKitSubmitB
         }
+    }
+
+    // MARK: Terminal (MP `components/playkit` terminal-result)
+
+    var nativeTerminal: PlayKitTerminalProjection? {
+        guard model.isCurrent, let state = model.state else { return nil }
+        return PlayKitTerminalProjection(state: state)
+    }
+
+    func nativeRetryKey(_ terminal: PlayKitTerminalProjection) -> LocalizedStringKey {
+        switch (terminal.challenge, terminal.leader) {
+        case (true, true): return "playkit.terminal.rechallengeLeader"
+        case (true, false): return "playkit.terminal.rechallenge"
+        case (false, true): return "playkit.terminal.restartLeader"
+        case (false, false): return "playkit.terminal.restart"
+        }
+    }
+
+    /// Title → qa answer → 得分 N (> 0) → 已完成 N 项 (> 0) → server reply (or the kit feedback) → reply images.
+    @ViewBuilder func nativeTerminalSection(_ terminal: PlayKitTerminalProjection) -> some View {
+        Section {
+            Label(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed",
+                  systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("playkit.terminal.title")
+            if !terminal.detail.isEmpty {
+                Text(verbatim: terminal.detail).fixedSize(horizontal: false, vertical: true)
+            }
+            if let score = terminal.score {
+                Text("playkit.terminal.score \(score)").monospacedDigit()
+            }
+            if let units = terminal.completedUnits {
+                Text("playkit.terminal.units \(units)").monospacedDigit()
+            }
+            let reply = terminal.feedback.isEmpty ? (projection.feedback ?? "") : terminal.feedback
+            if !reply.isEmpty {
+                Text(verbatim: reply).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(terminal.images, id: \.self) { url in artwork(url) }
+            if terminal.canRetry, presentation != .inline {
+                Button("playkit.terminal.close") { dismiss() }
+                    .accessibilityIdentifier("playkit.terminal.dismiss")
+            }
+        }
+        .accessibilityIdentifier("playkit.terminal")
     }
 
     // MARK: Result

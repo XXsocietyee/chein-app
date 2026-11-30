@@ -35,6 +35,16 @@ S = {
     'playkit.compass.sent': ('This direction has been sent', '这次的方向交上去了'),
     # playkit-accusation
     'playkit.accusation.pending': ('Confirming the result', '结果确认中'),
+    # components/playkit terminal-result
+    'playkit.terminal.expired': ('This round timed out', '本次玩法已超时'),
+    'playkit.terminal.failed': ("This round wasn't passed", '本次玩法未通过'),
+    'playkit.terminal.score %lld': ('Score %lld', '得分 %lld'),
+    'playkit.terminal.units %lld': ('%lld completed', '已完成 %lld 项'),
+    'playkit.terminal.rechallenge': ('Challenge again', '再次挑战'),
+    'playkit.terminal.rechallengeLeader': ('Captain: challenge again', '队长再次挑战'),
+    'playkit.terminal.restart': ('Restart this round', '重新开始本次玩法'),
+    'playkit.terminal.restartLeader': ('Captain: restart this round', '队长重新开始本次玩法'),
+    'playkit.terminal.close': ('Close', '关闭'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }

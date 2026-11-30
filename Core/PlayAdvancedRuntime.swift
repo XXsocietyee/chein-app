@@ -14,6 +14,14 @@ public struct PlayAdvancedState: Equatable {
     /// UG-03/04 accusation config and the clues this run has earned. `.null` and empty hide the accusation screen.
     public let accusation: PlayWireValue
     public let clues: [PlayWireValue]
+    /// MP terminal result (`playkit-view.js` terminal fields): server retry permission, challenge marker,
+    /// outcome reply/images, completed units and, after a challenge RETRY, the session it replaced.
+    public let canRetry: Bool
+    public let challenge: PlayWireValue
+    public let outcomeFeedback: PlayWireValue
+    public let completedUnits: Int?
+    public let plainOutcome: Bool
+    public let retrySourceSessionID: Int?
     let modInstallationReceipt: PlayWireValue
     public var isMultiplayer: Bool { config["multiplayer"]["enabled"].bool == true }
     public var needsUnverifiedSteps: Bool { playKit["steps"].object != nil && playKit["steps"]["reached"].bool != true }
@@ -33,6 +41,10 @@ public struct PlayAdvancedState: Equatable {
         objectCard = PlayObjectCardReceiptDecoder.decode(raw["objectCard"])
         modInstallationRuntime = raw["modInstallationRuntime"]
         accusation = raw["accusation"]; clues = raw["clues"].array ?? []
+        canRetry = raw["canRetry"].bool == true; challenge = raw["challenge"]; outcomeFeedback = raw["outcomeFeedback"]
+        completedUnits = raw["completedUnits"].integer.flatMap { $0 >= 0 ? $0 : nil }
+        plainOutcome = raw["plainOutcome"].bool == true
+        retrySourceSessionID = raw["retrySourceSessionId"].integer
         modInstallationReceipt = modInstallationRuntime == .null ? .null : raw
     }
     /// `deadlineAt` is a server deadline. This payload has no server clock (`serverNow` is not a field here),
@@ -415,6 +427,19 @@ extension PlayExperienceService {
         do { _ = await submit(try review(kind: kind, action: action, detail: detail)) }
         catch { issue = error as? PlayExperienceError ?? .invalidAction }
     }
+    /// MP terminal panel retry gate (`advanced-game` `retry()` + page `retry` case).
+    public var canRetryTerminal: Bool {
+        guard isCurrent, phase == "ready", pending == nil, !modInstallationRecoveryRequired, !modProofRequired,
+              let state, let terminal = PlayKitTerminalProjection(state: state) else { return false }
+        return terminal.canRetry
+    }
+    /// Sends `RETRY {}` for the current session and version; the server opens the new attempt.
+    public func retryTerminal() async {
+        guard canRetryTerminal, let state, owner == currentSession() else { return }
+        pending = .init(sessionID: state.sessionID, version: state.version, key: UUID().uuidString,
+                        action: PlayKitTerminalProjection.retryAction, payload: [:])
+        await sendPending()
+    }
     public func assignRole(memberID: Int, roleID: String) async {
         guard canTeamInteract, let state, let team = teamProjection, team.canAssign(memberID: memberID, roleID: roleID), owner == currentSession(),
               state.multiplayer["members"].array?.contains(where: { $0["memberId"].integer == memberID }) == true,
@@ -788,8 +813,12 @@ extension PlayExperienceService {
     }
     private func validate(_ state: PlayAdvancedState, session: PlayExperienceSession, generation: UInt64) throws {
         guard self.generation == generation, currentSession() == session, !Task.isCancelled else { throw PlayExperienceError.staleSession }
+        // MP `responseMatchesSession`: a challenge RETRY answers with a new session that names the old one.
+        let retried = pending?.action == PlayKitTerminalProjection.retryAction && self.state?.challenge.object != nil
+            && state.retrySourceSessionID != nil && state.retrySourceSessionID == self.state?.sessionID
+            && state.ownerType == self.state?.ownerType
         guard state.activityID == activityID, state.topicID == topicID, state.nodeID == nodeID,
-              self.state == nil || self.state?.sessionID == state.sessionID else { throw PlayExperienceError.malformed }
+              self.state == nil || self.state?.sessionID == state.sessionID || retried else { throw PlayExperienceError.malformed }
     }
     private func accept(_ state: PlayAdvancedState, session: PlayExperienceSession, generation: UInt64) throws {
         try validate(state, session: session, generation: generation)
