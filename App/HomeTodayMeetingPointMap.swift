@@ -30,7 +30,14 @@ struct HomeTodayMeetingPointMap: View {
     @Environment(\.locale) private var locale
     @ScaledMetric(relativeTo: .body) private var height: CGFloat = 132
 
-    private var copy: CYKitCopy { CYKitCopy(locale: locale) }
+    private var markerTitle: String {
+        place ?? appLocalized("homeToday.meetingPoint.title", locale: locale)
+    }
+
+    private var spokenLabel: String {
+        guard let place else { return appLocalized("homeToday.meetingPoint.title", locale: locale) }
+        return appLocalized("homeToday.meetingPoint.label \(place)", locale: locale)
+    }
 
     private var region: MKCoordinateRegion {
         MKCoordinateRegion(center: point.coordinate, latitudinalMeters: 700, longitudinalMeters: 700)
@@ -39,7 +46,7 @@ struct HomeTodayMeetingPointMap: View {
     var body: some View {
         Button(action: openInMaps) {
             Map(initialPosition: .region(region), interactionModes: []) {
-                Marker(place ?? copy("Meeting point", "集合点"), systemImage: "mappin", coordinate: point.coordinate)
+                Marker(markerTitle, systemImage: "mappin", coordinate: point.coordinate)
             }
             .mapStyle(.standard(pointsOfInterest: .excludingAll))
             .allowsHitTesting(false)
@@ -48,8 +55,8 @@ struct HomeTodayMeetingPointMap: View {
             .clipShape(.rect(cornerRadius: CYRadius.md))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: copy("Meeting point", "集合点") + (place.map { ", " + $0 } ?? "")))
-        .accessibilityHint(Text(verbatim: copy("Opens in Maps", "在地图中打开")))
+        .accessibilityLabel(Text(verbatim: spokenLabel))
+        .accessibilityHint(Text("homeToday.meetingPoint.openHint"))
     }
 
     private func openInMaps() {
