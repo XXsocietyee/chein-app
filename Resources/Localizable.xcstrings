@@ -314715,6 +314715,23 @@
         }
       }
     },
+    "club.topic.customers.clearFilter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选"
+          }
+        }
+      }
+    },
     "club.topic.customers.empty": {
       "extractionState": "manual",
       "localizations": {
