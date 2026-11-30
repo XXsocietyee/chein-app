@@ -985,6 +985,7 @@ Fetched; checked out `origin/mp/r3-activity` (583530ccc) and merged `origin/ui/c
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/activity/official-detail` 集体进度 (wxml:166-178 od-progress-value / 全城已点亮 / od-progress-count / track / tip) | `App/OfficialEventDetailView.swift` (`OfficialCollectiveHeadline`, `OfficialCollectiveCount`), catalog `activityR3.official.detail.collective.pending`, `…collective.goal %lld` (en + zh-Hans) | value + 全城已点亮 → count → track → tip ✓ (unchanged order) | The MP falls back to '—' for a missing `pct` / `current` / `threshold`; native showed "—%" and "— / —" as data. Now a known percent (0 included) keeps the big number over 全城已点亮; a missing one reads 全城点亮进度待更新 / "City progress not reported yet" (headline, secondary). Count: both known → `current / threshold`; only the target → 目标 N / "Goal N"; neither → nothing. Track still only when the percent is known. Level B; unbuilt here |
+| `pages/activity/baoming` activity block address line (baoming.wxml:100 `address ‖ addressName ‖ '—'`), a11y-dt receipt "For other lanes" | `App/RegistrationSheetView.swift` venue label; pin `test_activity_registration_parity_w2_06.py:142` (reason line) | 集合点 → venue ✓ (unchanged) | With no venue the line printed a bare "—", which VoiceOver read as "dash". It now reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`), the same words as the activity detail 集合点 since mp-home continue 116, so one concept reads one way. Registration suites OK (14). Level C; unbuilt here |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -1007,6 +1008,7 @@ Fetched; checked out `origin/mp/r3-activity` (583530ccc) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run after b307ba6ae (registration venue): scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · 14 registration suites OK
 - 11-30 run after 583530ccc (official collective progress): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · official detail parity, cb212, official event contracts, localization key catalog suites OK (31)
 - Session 11-30 (bundle shelf plural): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 / 46 **new 0** · missing string keys 0
 - Session 11-30 (organizer console copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0 · `test_cb212_official_detail_page_ready` + `test_official_event_contracts` OK

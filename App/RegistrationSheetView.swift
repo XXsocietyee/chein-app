@@ -451,7 +451,7 @@ struct RegistrationSheetView: View {
                             .accessibilityIdentifier("registration.activity.venue")
                         } else {
                             Label {
-                                if let venue = checkout.venue { Text(verbatim: venue) } else { Text(verbatim: "—") }
+                                if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }
                             } icon: { Image(systemName: "mappin.and.ellipse") }
                                 .cyText(.meta).foregroundStyle(CYColor.textSecondary)
                                 .accessibilityIdentifier("registration.activity.venue")
