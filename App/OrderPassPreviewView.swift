@@ -5,6 +5,8 @@ import SwiftUI
     let orderID: Int
     let coordinator: OrderLifecycleCoordinator
     @Environment(\.verificationCodeFactory) private var codeFactory
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
     var body: some View {
         Group {
             if let codeFactory {
@@ -15,6 +17,12 @@ import SwiftUI
                     Label { Text("verificationCode.ticket.title").accessibilityIdentifier("orderLifecycle.pass.preview") } icon: { Image(systemName: "ticket") }
                 } description: {
                     Text("verificationCode.phase.disabled")
+                } actions: {
+                    // k60-states #827 (F11): a pushed page with no code factory still offers 返回 / Back.
+                    if isPresented {
+                        CYStateActionButton(style: .secondary, action: { dismiss() }) { Text("action.back") }
+                            .accessibilityIdentifier("verificationCode.disabled.back")
+                    }
                 }
                 .accessibilityIdentifier("verificationCode.disabled")
             }
