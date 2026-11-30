@@ -1,0 +1,41 @@
+# Parity G1 — roam (漫游)
+
+- **Branch:** `parity/g1-roam` (from `origin/ui/combined-r7`)
+- **MP source of truth:** `XXsocietyee/chengyin` `master`, `chengyinhub-xcx/` (the session checkout; not the app repo's `mp-source` branch).
+- **Scope:** `pages/roam/index` (漫游 tab) and `subpackageRoam/{citynode-code, history, poi-detail, session, nearby, citystamp, my-teams, official-routes, official-route}`, plus the `subpackageRoam/components/cy/*` scenes they host.
+- **Method:** each page's `.wxml/.js/.json` was read; every Chinese literal in the MP page was checked against all app string catalogs and Swift sources (a script diff, not a visual one), then the hits were read in context. Open items from `docs/mp-gap/play-roam.md` were spot-checked by ID in the app source.
+- **Strings:** all new or changed copy is in `tools/add_parity_g1_roam_localizations.py` (idempotent, writes `Resources/Localizable.xcstrings`, zh-Hans verbatim from the MP plus an English entry).
+- **Not run here:** Swift compile, simulator UI tests and live backend. `tools/check_scaffold.py` and the related `Tests/ContractChecks` (nearby / team / official / roam) were run. `test_roam_paused_accessibility_ids.py` fails with the same import error on the base branch, so the failure was already there.
+
+## Inventory
+
+| MP file | App file(s) | Gaps found (G1) | Status |
+|---|---|---|---|
+| `subpackageRoam/official-routes/index` | `OfficialRouteViews.swift` (`OfficialRouteListView`), `NativeR2/MapHome/RoamMapHomeRoutes.swift` | **G1R-ROUTES-1** error title was a two-sentence app line, not MP `cy-error` 「线路加载失败」. **G1R-ROUTES-2** map-home list nav title read 「官方路线」; the MP page title is 「官方线路」. The entry card stays 「官方路线」, as in the MP passport card. | DONE |
+| `subpackageRoam/official-route/index` | `OfficialRouteDetailView`, `E1OfficialRouteParts.swift` | **G1R-ROUTES-1** detail error copy (same fix). Cover, 节点（N）, 参考停留, the 56 pt node thumbnail (RROUTE-4), not-found and share were already present. | DONE |
+| `subpackageRoam/my-teams/index` | `NearbyTeamViews.swift` (tab 1 = 我的队伍), `NearbyTeamMapViews.swift` (`NearbyRecruitingSection`), `NearbyTeamCommandRecoveryPanel.swift` | **G1R-TEAMS-1** guest gate title → 「登录后查看」. **G1R-TEAMS-2** 附近招募 failure → 「附近的队伍获取失败」. **G1R-TEAMS-3** application card sub-line: 审核中 = activityName, else 「队长 X」; 未通过 = 「不能再申请这支队伍」; the extra status chip and separate leader row are removed (the badge is the MP's only status mark). The expiry row is kept because a contract test requires it. **Open:** the MP segment is 「我的 / 附近招募 · N」 with an in-page 附近招募 list and a 本场招募 lobby mode (`/api/orient/team/lobby`). The app's segment instead switches between the nearby map page and 我的队伍. Restructuring it would change navigation, so it is left for the owner. Join-code button, map button, stats row, pending-applicant counts, recovery panel (RTEAMS-3/6) were already present. | PARTIAL |
+| `subpackageRoam/nearby/index` | `NearbyTeamViews.swift`, `NearbyTeamMapViews.swift`, `PlayAreaPopupCloseSurfaces.swift`, `NearbyMapDiscovery*` | **G1R-NEAR-1** reject confirmation now uses MP `danger-actions` `team.reject`: title 「拒绝「X」的申请？」, falling back to 这位玩家, and confirm 「拒绝申请」. The consequence lines were already verbatim. **G1R-NEAR-2** apply-note placeholder now uses full-width punctuation 「想跟队长说一句（可选）：同场打算、几个人…」. **Open:** the MP place-card challenge/review flow strings (到场拍照, 还没到：离这里约…, 先点星星打个分, 评价已发布 …) and 「只显示离你最近的 N 处」 have no app counterpart text. Those flows write data, and their capabilities stay gated. Full-bleed map + panel (RNEAR-2/7) was already present. | PARTIAL |
+| `subpackageRoam/session/index` (+ `scene-roam-session`) | `RoamSubpageParityViews.swift` (`RoamSharedFootprintView`, `RoamShareCardParityFooter`), `RoamHistoryShareView.swift` | **G1R-SESSION-1** footprint-card brand line 「城瘾 · CityFog」. This is a new key, so badge and stamp cards keep plain 城瘾. **G1R-SESSION-2** card render failure 「足迹卡生成失败，请重试」 (session card only); Photos denied 「没有相册权限，允许后再重试保存」. Shared-mode states (loading / 这条足迹无法打开 / 这条足迹已不再公开 + 去漫游看看) were already verbatim. **Open:** the MP share sheet's 「返回本次漫游」 and 「微信分享」 are WeChat-specific; the app uses the system share sheet. | DONE |
+| `subpackageRoam/citystamp/index` | `RoamSubpageParityViews.swift` (`RoamCityStampFlowView`, `RoamStampSlipView`), `RoamStampSlipPhotoSaver.swift` | **G1R-STAMP-1** slip save copy now matches the MP: 已存进相册 / 存进相册失败，请重试 / 票图没下下来，请重试 (download failure now has its own phase) / 先把小票撕下来 / 这张没有图可存. Tear ≥ 80 pt, scratch 60 %, Reduce Motion / VoiceOver buttons and the 收下，出发 gate (RSTAMP-3) were already present. Create/exchange stays owner-gated (`stampExchange` / `mediaUpload`). | DONE |
+| `subpackageRoam/citynode-code/index` (+ `scene-qr-citynode`) | `RoamCityVoucherCodeView`, `VerificationCodeView` | **G1R-CODE-1** missing-param state → MP `cy-empty` default 「链接已失效」 + 返回 (UI test expectation updated). **Open:** the MP's 「核销码二维码没能生成，请重试」 (no QR image) and 「核销码有效期未确认，请重新生成」 (no TTL) are errors inside the shared `VerificationCodeView` model, which belongs to another lane. | PARTIAL |
+| `subpackageRoam/history/index` (+ `scene-roam-history`) | `RoamHistoryViews.swift`, `RoamHistoryRemoteStatusBanner.swift`, `RoamSubpageParityViews.swift` (`RoamHistoryToolsRow`) | All MP copy except two lines is present (那年今日 / 月度回顾 / 导出, partial-failure banner, empty / in-progress states). **Open:** 「本机补充记录暂时无法读取」 (local supplement read warning) and the 「加载更多漫游记录」 row label. `RoamMergedHistoryListView` (RHIST-1/2) exists but has no host. | PARTIAL |
+| `subpackageRoam/poi-detail/index` (+ `scene-roam-poi-detail`) | `RoamItemDetailView.swift`, `RoamPOIActions.swift`, `RoamSubpageParityViews.swift` | The page is a thin shell around the scene component. Unified actions, pending check-in recovery and the gallery (RPOI-2/3/4/7/8) are referenced in the app source. **Open:** share fallback title 「这个节点等你到店打卡」 (WeChat share card only). | DONE (spot-checked) |
+| `pages/roam/index` (漫游 tab: map, HUD, live sheet, passport, fog, settle) | `RoamLiveSessionView.swift`, `RoamFinishReportView.swift`, `RoamHomeTabsView.swift`, `NativeR2/MapHome/*`, `OfficialActionViews.swift` | **G1R-ROAM-1** HUD/settle labels: 时长 → 「用时」, 迷雾 → 「地盘」 (MP `pcard`), settle 「勋章（枚）」 with full-width parentheses. **G1R-ROAM-2** official-event arrival verification: success 「验证成功，已计入本场活动」 and the MP `_arrivalReason` table (15 server codes + fallback) in place of the generic accepted/rejected line. **Open (largest remaining):** about 100 MP status/error lines from the live roam controller (check-in states 正在打卡 / 打卡中 / 还差 N 米才能打卡, settle recovery errors, fog on/off toasts, live-location consent copy, Square publish states) have no verbatim app text. The app uses its own recovery and state machine for these, and they need a per-state pass against `RoamLiveSessionView`. The hero distance shows 「距离 … 公里」 rather than the 「距离（公里）」 caption, which is a native layout choice. | PARTIAL |
+
+## Items from `docs/mp-gap/play-roam.md` (spot check)
+
+| ID | App evidence | Status |
+|---|---|---|
+| ROAM-3 / 4 / 8 / 9 | `RoamBrowserView`, `RoamLiveSessionView`, `PlayRoamRound2Models`, `PlayRoamGapService` reference the IDs | DONE (prior lanes; not re-verified visually) |
+| ROAM-7 | `ReviewedPlayerWriteLeases`, `test_roam_entry_nearby_production.py` | BLOCKED-backend (guest `GET /api/roam/entry/nearby`) |
+| ROAM-13 | `RoamHomeTabsView`, `RoamCityGuide*`, `PlayRoamRound4Views` | DONE (prior lanes) |
+| RNEAR-2 / 7 | `NearbyTeamViews` (`CYMapScaffold` full-bleed + panel) | DONE (prior lanes) |
+| RSTAMP-3 | `RoamStampSlipView` tear/scratch/gate | DONE |
+| RHIST-1 / 2 | `RoamHistoryRemoteStatusBanner`; `RoamMergedHistoryListView` unhosted | PARTIAL |
+| RPOI-2 / 3 / 4 / 7 / 8 | `RoamItemDetailView`, `RoamPOIActions`, `PlayRoamRound2Views` | DONE (prior lanes) |
+| RTEAMS-3 / 6 | join-code toolbar, `leaderPending`, `NearbyTeamCommandRecoveryPanel` | DONE |
+| RROUTE-4 | `OfficialRouteNodeThumb` (56 pt) | DONE |
+
+No MP page in scope is missing from the app, so there are no `MISSING-PAGE` rows.
+
+STATUS: PARTIAL - official routes, session card, citystamp save, arrival verification, my-teams/nearby copy and code-page states aligned verbatim; my-teams segment structure, nearby place challenge/review flow and the live-roam controller's status copy remain open.
