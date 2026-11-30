@@ -51,6 +51,12 @@ S = {
     'playkit.quiet.win %@': ('Stayed quiet for %@ s', '安静地撑过了 %@ 秒'),
     'playkit.shout.readFailed': ('Sound reading was cut off. Try again or leave', '声音读取中断，可重试或退出'),
     'playkit.shout.kicker': ('Shout it out', '喊出来'),
+    # playkit-qa/index.js:57-59, 255, 606; index.wxml:144
+    'playkit.qa.head.ok': ('Correct', '答对了'),
+    'playkit.qa.head.no': ('Think again', '再想想'),
+    'playkit.qa.head.shot': ('Photo taken', '拍好了'),
+    'playkit.qa.multiRetry': ('Not yet. You can choose again.', '还不对，可以再选一次。'),
+    'playkit.qa.tryAgain': ('Try again', '再试一次'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

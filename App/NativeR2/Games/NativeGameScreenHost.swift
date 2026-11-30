@@ -87,7 +87,15 @@ extension PlayKitScreen {
     var nativeWrongReply: String? {
         guard NativeGameKits.wrongReplyKinds.contains(kind), model.isCurrent, accusationProjection == nil else { return nil }
         if kind == .qa, raw["letterPool"] != .null { return nil }
-        return PlayKitWrongReply.text(segment: raw)
+        if let reply = PlayKitWrongReply.text(segment: raw) { return reply }
+        // MP playkit-qa: a judged wrong answer always says so — typed: 还不对，再看看题面 (`RETRY_TEXT`);
+        // multi pick: 还不对，可以再选一次。 Never while judging is off or once finished / passed.
+        guard kind == .qa, raw["judge"].bool != false, (raw["attempts"].integer ?? 0) > 0,
+              raw["passed"].bool != true, raw["finished"].bool != true else { return nil }
+        let mode = (raw["mode"].text ?? "TYPE").uppercased()
+        if mode == "TYPE", raw["authoredOutcome"].text != "FAIL" { return appLocalized("playkit.hangman.wrong", locale: .current) }
+        if mode == "PICK", raw["multi"].bool == true { return appLocalized("playkit.qa.multiRetry", locale: .current) }
+        return nil
     }
 
     /// Profile asks one question at a time: "第 n/N 题".
@@ -252,9 +260,13 @@ extension PlayKitScreen {
         // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
         // MP stopwatch: `tries` is the cap (cy-play-stage tries / used = attempts), not a used count.
         let stopwatchCap = kind == .stopwatch ? raw["tries"].integer : nil
+        // MP playkit-qa `cappedTries`: a pick question can be wrong at most options − 1 times; no pill while judging is off.
+        if kind == .qa, raw["judge"].bool == false || projection.complete { return hud }
         if kind != .sort, let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer ?? stopwatchCap, cap > 0 {
-            hud.triesCap = cap
-            hud.triesLeft = max(0, cap - ((kind == .stopwatch ? raw["attempts"].integer : used) ?? 0))
+            let options = projection.options.count
+            let effective = kind == .qa && (raw["mode"].text ?? "").uppercased() == "PICK" && options > 1 ? min(cap, options - 1) : cap
+            hud.triesCap = effective
+            hud.triesLeft = max(0, effective - ((kind == .stopwatch ? raw["attempts"].integer : used) ?? 0))
         } else if let used, ![PlayKitScreenKind.typeIn, .sort, .match, .classify].contains(kind) {
             hud.attempts = used
         }
@@ -404,7 +416,13 @@ extension PlayKitScreen {
     }
 
     @ViewBuilder var nativeVerdictLabel: some View {
-        if PlayKitNoRightAnswer.applies(kind: kind, segment: raw) && projection.reportedPass != nil {
+        if kind == .qa, raw["judge"].bool != false, let passed = projection.reportedPass,
+           !PlayKitNoRightAnswer.applies(kind: kind, segment: raw) {
+            // MP `fbHead`: 答对了 / 再想想, and 拍好了 for a photo answer (no right or wrong).
+            let shot = (raw["mode"].text ?? "").uppercased() == "SHOT"
+            Label(passed ? (shot ? "playkit.qa.head.shot" : "playkit.qa.head.ok") : "playkit.qa.head.no",
+                  systemImage: passed ? "checkmark.circle" : "info.circle")
+        } else if PlayKitNoRightAnswer.applies(kind: kind, segment: raw) && projection.reportedPass != nil {
             Label("playkit.story.recorded", systemImage: "bookmark.circle")
         } else if let passed = projection.reportedPass {
             Label(passed ? "playkit.result.passed" : "playkit.result.notPassed", systemImage: passed ? "checkmark.circle" : "info.circle")
@@ -421,14 +439,12 @@ extension PlayKitScreen {
                 Text("playkit.qa.revealedAnswer")
             }
         }
-        if kind == .qa, projection.complete, (raw["answerId"].text ?? "").isEmpty,
+        if kind == .qa, projection.complete,
            let answerText = raw["answerText"].text?.trimmingCharacters(in: .whitespacesAndNewlines), !answerText.isEmpty {
-            LabeledContent {
-                Text(verbatim: answerText)
-            } label: {
-                Text("playkit.qa.revealedAnswer")
-            }
-            .accessibilityIdentifier("playkit.qa.answerText")
+            // MP `qa__fb` {{answerText}} whenever the question is finished, as its own line.
+            Text(verbatim: answerText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("playkit.qa.answerText")
         }
         if kind == .qa, projection.complete || (raw["attempts"].integer ?? 0) > 0 {
             ForEach((raw["lastFeedbackImages"].array ?? []).compactMap(\.text).filter { !$0.isEmpty }, id: \.self) { url in

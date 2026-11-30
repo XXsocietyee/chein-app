@@ -123,13 +123,20 @@ extension PlayKitScreen {
         let mode = (raw["mode"].text ?? "TYPE").uppercased()
         if mode == "SHOT" || (mode != "PICK" && raw["letterPool"] != .null) { return nil }
         if mode == "PICK" {
-            let payload: [String: PlayWireValue] = raw["multi"].bool == true
+            let multi = raw["multi"].bool == true
+            let payload: [String: PlayWireValue] = multi
                 ? ["optionIds": .array(selected.sorted().map(PlayWireValue.string))]
                 : ["optionId": .string(selected.first ?? "")]
-            return nativeSubmit("SUBMIT_QA", payload, valid: !selected.isEmpty)
+            // MP `ctaLabel`: single pick (or an unjudged pick) confirms with 确认选择; a judged multi pick submits.
+            let confirm = !multi || raw["judge"].bool == false
+            return nativeSubmit("SUBMIT_QA", payload, valid: !selected.isEmpty,
+                                title: Text(confirm ? "playkit.branch.confirmPick" : "playkit.review"))
         }
+        // MP: after a wrong typed answer the button reads 再试一次.
+        let retry = (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool != true
         return nativeSubmit("SUBMIT_QA", ["input": .string(text)],
-                            valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            valid: !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                            title: Text(retry ? "playkit.qa.tryAgain" : "playkit.review"))
     }
 
     /// Return on the keyboard opens the same review as the Submit button.
