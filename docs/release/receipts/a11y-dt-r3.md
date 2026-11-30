@@ -1484,7 +1484,31 @@ selection mark with its own value, `MerchantR1Kit` is deferred-merchant). 4 file
 | follow button (friends / followers / club members) | `ClubComponents.swift` (`E3FollowButton`) | ✓ | checkmark / mutual arrows / clock hidden; the title (Following / Mutual / Requested) carries the state | Done |
 | map public layer item cards | `MapPublicLayerSectionView.swift` | ✓ | type symbol + trailing chevron hidden; the card already reads the type title and status chip | Done |
 
+### Run 103 (11-29)
+Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 102 Not done
+candidate: `LabeledContent` pairs inside combined `VStack` rows (scripted scan of `LabeledContent` followed by `.accessibilityLabel` /
+`.accessibilityValue` / `.combine`, 60 hits): clean, every explicit label / value replaces rather than repeats (privacy consent, project
+evidence, member attributes, wallet income sources). Follow-on: pages without a row (`PlayHUD`, `PlayHelpLadderPanel`, `NativeStampAlbumView`,
+`ClubPublicActivityListView`, `MessagingComponents`, `LoginView`): one real gap, then the same gap in catalog strings whose en value is
+"%lld/%lld" or "%lld / %lld" (VoiceOver reads "slash" / "斜杠", or "3/6" as a date). 9 player files now speak "3 of 6" / "3，共 6".
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/play` HUD 下一站 card | `PlayHUD.swift` (`PlayHUDNextStopCard.spoken`) | ✓ | combined label read "Clues 3 slash 6" → `playHUD.a11y.clues` ("Clues: 3 of 6" / "线索 3，共 6"). Checked: arrow 44 pt scaled + hidden, clock position spoken, Reduce Motion on arrow; hint / team / backpack labelled; help ladder receipt toggle has expanded value. Level A | Done |
+| `pages/playkit` image guess clue count | `PlayKitNewGameForms.swift`, `NativeR2/Games/NativeGameKitsC.swift` | ✓ | "Clues 2/5" → "Clues revealed: 2 of 5" | Done |
+| team / theme backpack load | `PlayTeamBackpackView.swift`, `PlayThemeBackpackView.swift` | ✓ | "3 / 8 slots" → "3 of 8 slots used" | Done |
+| `pages/playkit` preference calibration | `PlayPreferenceViews.swift` | ✓ | "Calibration 2 / 6" → "Calibration, step 2 of 6" | Done |
+| `pages/square` play-share card subtitle | `SquareXcxPostCard.swift` | ✓ | "In progress · 3/6 done" → "In progress, 3 of 6 done" | Done |
+| team pool hints / skips (row, board, hint text) | `TeamPoolHintSection.swift` | ✓ | "Hints 2/3", "Skips 1/2" → "Hints left: 2 of 3", "Skips left: 1 of 2" (3 sites + the use-hint button hint) | Done |
+| `subpackageJourney` post-game feedback counter | `JourneyFeedbackSheet.swift` | ✓ | "120 / 500" → "120 of 500 characters" | Done |
+| nearby teams "mine" member count | `NearbyTeamMapViews.swift` | ✓ | "3/5 joined" → "3 of 5 joined" | Done |
+| Pages audited, no change | `PlayHelpLadderPanel.swift`, `NativeR2/FreeExplore/NativeStampAlbumView.swift`, `ClubPublicActivityListView.swift`, `MessagingComponents.swift`, `LoginView.swift` | ✓ | glyphs hidden or `Label` icons, chevrons hidden, rows 44 pt with `contentShape`, brand mark labelled once, no fixed text sizes | Done |
+
 ## Not done (next run starts here)
+<<<<<<< HEAD
+=======
+- Run 103 did the `LabeledContent` scan (clean) and 9 files of the "n/N" catalog-string scan. Left from that scan (player, no spoken form yet): `NearbyTeamViews:442` leader line, `MiniCropView:127/245` crop progress, `TicketPassSheet:117` pager position, `PlayLeadBar:66` arrived, `TeamOrientBoardView:84` summary, `NativeChannelChainView:94` chain slots, `ClubHostCertImagesSection:62` / `ClubGapRound4Views:96` cert photo count, `PlayDirectorBroadcastForm:120` length, `BundleAppealView:67` evidence; month/day "%lld/%lld" dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`) read as dates, lower priority.
+>>>>>>> origin/ui/combined-r7
 - Run 102 finished the leading-glyph-in-text-button scan (4 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), (the `Toggle` leading-glyph scan is clean: the one hit is a `Label` icon in merchant).
 - Run 101 finished the non-ternary glyph-in-`.combine` scan (3 fixed). Next: pages in the area without a row; the trailing-chevron-in-button scan is done too (9 fixed). Candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and leading decorative SF Symbols inside text `Button` labels that are not `Label`s (read before the title).
 - Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.

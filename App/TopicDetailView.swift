@@ -283,8 +283,17 @@ struct TopicDetailView: View {
             Button(role: .cancel) { showingTransferredResult = false } label: { Text(verbatim: PlayCloseCopy.text("稍后", "Later", locale)) }
             Button {
                 showingTransferredResult = false
+<<<<<<< HEAD
                 if transferredTopicID != nil { showsTransferredTopic = true }
             } label: { Text(verbatim: PlayCloseCopy.text("去配置", "Configure", locale)) }
+=======
+                if pricingDestination != nil {
+                    showsPricing = true
+                } else if transferredTopicID != nil {
+                    showsTransferredTopic = true
+                }
+            } label: { Text(verbatim: PlayCloseCopy.text("去配置票种", "Configure tickets", locale)) }
+>>>>>>> origin/ui/combined-r7
                 .accessibilityIdentifier("topic.transferred.configure")
         } message: {
             Text(verbatim: PlayCloseCopy.text("已生成新的城市定向草稿，去配置票种并邀请该俱乐部承接?", "Created a new City Orienteering draft. Configure tickets and invite the club to host?", locale))
