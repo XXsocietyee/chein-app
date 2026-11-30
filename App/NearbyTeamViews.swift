@@ -440,6 +440,7 @@ import SwiftUI
             switch team.mode {
             case "leader":
                 Text("nearby.w208.leaderSub \(team.joinedCount) \(team.maxMembers) \(NearbyTeamPresentation.remainingSeats(team))").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
+                    .accessibilityLabel(Text("nearby.w208.leaderSub.a11y \(team.joinedCount) \(team.maxMembers) \(NearbyTeamPresentation.remainingSeats(team))"))
                 CYPillButton(verbatim: String(localized: LocalizedStringResource("nearby.applicants", table: "Localizable", locale: locale)) + " · \(team.pendingCount)", style: .secondary, systemImage: "person.badge.plus") { Task { await model.run { await coordinator.loadApplicants(teamID: team.id) } } }
                     .disabled(model.running)
             case "joined": routeButton("nearby.enter", destination: .team(team.id))

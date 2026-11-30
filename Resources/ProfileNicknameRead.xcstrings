@@ -24,7 +24,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use at least 2 Unicode characters."
+            "value": "Use at least 2 characters."
           }
         },
         "zh-Hans": {
@@ -41,7 +41,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use no more than 24 Unicode characters."
+            "value": "Use 24 characters or fewer."
           }
         },
         "zh-Hans": {
@@ -92,7 +92,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This nickname is available now. The server will check it again when you save."
+            "value": "This nickname is available. We'll check again when you save."
           }
         },
         "zh-Hans": {
@@ -126,7 +126,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Availability could not be checked. You can retry or continue to save for the server to decide."
+            "value": "Couldn't check this nickname. Try again, or save and we'll check it then."
           }
         },
         "zh-Hans": {
@@ -160,7 +160,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No suggestions were received. You can try again."
+            "value": "No suggestions right now. Try again."
           }
         },
         "zh-Hans": {
@@ -177,7 +177,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No suggestion was available in this search. Try a different name."
+            "value": "No suggestions available. Try a different name."
           }
         },
         "zh-Hans": {
@@ -194,7 +194,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a valid nickname before requesting another batch."
+            "value": "Fix your nickname first, then get more suggestions."
           }
         },
         "zh-Hans": {
@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Availability is only the result of this check. It does not reserve the nickname; the server decides when you save."
+            "value": "Checking doesn't reserve the nickname. It's confirmed when you save."
           }
         },
         "zh-Hans": {
