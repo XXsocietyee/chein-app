@@ -4,6 +4,10 @@ public enum ClubGovernanceMutation: String, CaseIterable {
     case hostApply, saveCustomer, createSeries, updateSeries, cancelOccurrence, correctAttendance
     case ban, unban, transferOwner, report, appeal, assignRole, revokeRole, sendNotification, retryNotification
     case saveTopicSettings, endTopic, chapterRecruit, chapterFinish, reportHours, submitEvidence, issueGroupCode, dissolve
+    /// Form-encoded writes. Chapter recruit/finish post multipart like the MP; `api/verify/groupcode/issue`
+    /// binds `Long activityId` as a plain request parameter (ApiVerifyController.issueGroupCode), so a JSON
+    /// body reaches the server as `activityId=null` (MP group-code/index.js:106 posts it form-encoded).
+    public var usesForm: Bool { [.chapterRecruit, .chapterFinish, .issueGroupCode].contains(self) }
     public var path: String {
         switch self {
         case .hostApply: return "api/club/become-leader"
