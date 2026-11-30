@@ -86821,6 +86821,40 @@
         }
       }
     },
+    "journey.check.kicker %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定 · %@"
+          }
+        }
+      }
+    },
+    "journey.check.kickerPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检定"
+          }
+        }
+      }
+    },
     "journey.close": {
       "localizations": {
         "en": {
@@ -86833,6 +86867,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续旅程"
+          }
+        }
+      }
+    },
+    "journey.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
           }
         }
       }
@@ -86874,13 +86925,115 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement cost"
+            "value": "Cost"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算代价"
+            "value": "代价"
+          }
+        }
+      }
+    },
+    "journey.mods.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Conditions"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "条件修正"
+          }
+        }
+      }
+    },
+    "journey.summary.two %lld %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kept %1$lld of two · total %2$lld · difficulty %3$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两颗取 %1$lld · 达成值 %2$lld · 难度 %3$lld"
+          }
+        }
+      }
+    },
+    "journey.summary.one %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total %1$lld · difficulty %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "达成值 %1$lld · 难度 %2$lld"
+          }
+        }
+      }
+    },
+    "journey.margin.over %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Over by %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "过线 %lld 点"
+          }
+        }
+      }
+    },
+    "journey.margin.exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exactly on the line"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正好过线"
+          }
+        }
+      }
+    },
+    "journey.margin.short %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Short by %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "差 %lld 点"
           }
         }
       }
@@ -86986,13 +87139,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Exhausted"
+            "value": "Exhausted. Find somewhere to rest first."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已耗尽"
+            "value": "力竭了，先找地方休整"
           }
         }
       }
@@ -87762,13 +87915,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review settlement recovery"
+            "value": "Look up the original result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看结算恢复"
+            "value": "查询原检定结果"
           }
         }
       }
@@ -87785,6 +87938,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "重掷"
+          }
+        }
+      }
+    },
+    "journey.rerollHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have luck left. You can reroll once."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还剩幸运，可以重掷一次"
           }
         }
       }
@@ -87837,18 +88007,35 @@
         }
       }
     },
-    "journey.settle": {
+    "journey.rolling": {
+      "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settle"
+            "value": "The die is rolling"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算"
+            "value": "骰子在转"
+          }
+        }
+      }
+    },
+    "journey.settle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Judge"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "判定"
           }
         }
       }
