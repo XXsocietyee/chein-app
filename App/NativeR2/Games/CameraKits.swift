@@ -568,7 +568,8 @@ extension PlayKitScreen {
     private var cameraPhotoReason: String? {
         guard raw["passed"].bool != true else { return nil }
         guard raw["degraded"].bool == true || (raw["tries"].integer ?? 0) > 0 else { return nil }
-        let reason = raw["lastReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        // MP `tidyText` (utils/keep-numerals.js) on the photo-check reason.
+        let reason = PlayKitTerminalProjection.tidy(raw["lastReason"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         return reason.isEmpty ? nil : reason
     }
     @ViewBuilder private var cameraObjectCardForm: some View {
