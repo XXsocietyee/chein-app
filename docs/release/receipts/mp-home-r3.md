@@ -1071,8 +1071,6 @@ On `origin/mp/r3-home` (continue 108) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/topic/index/index.js:1420-1460` 移交给俱乐部 (confirm text 「原主题会下架，历史票不受影响」; result modal 已移交 → 去配置 `navigateTo topic/index?id=newTopicId` / 稍后) → `App/TopicDetailView.swift` | OWNER GOAL P0 wrong target: after a transfer, 去配置票种 opened 定价 for the OLD topic (`pricingDestination(value.id)`), which is now off sale; without a pricing destination it only toasted 「已生成新草稿 #123」 (raw id, dead end). The confirm copy said the original draft is kept, while the MP (and backend) take it off sale. | **Fixed**: 去配置 pushes the new topic (`TopicDetailView(id: newTopicID, …)` with the same injected destinations), where the owner configures it as in the MP; 稍后 closes. Confirm message now matches the MP (en: "This topic comes off sale; tickets already sold stay valid."). No test pins the copy; id `topic.transferred.configure` unchanged. Needs a simulator pass (owner fixture, en + zh-Hans). |
 
-<<<<<<< HEAD
-=======
 ## Round 3 continue (110) — topic 移交给俱乐部: one transfer per page, MP empty copy
 
 On `origin/mp/r3-home` (continue 109) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; `Localizable.xcstrings` kept both sides; `App/TopicDetailView.swift` conflict on the 已移交 → 去配置 action: kept ours, because MP `topic/index.js:1446-1448` `navigateTo topic/index?id=newTopicId`, while combined-r7 opened 定价 for the old, now off-sale topic). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows. OWNER GOAL P0 re-scan of the topic page owner actions, continued.
@@ -1081,7 +1079,14 @@ On `origin/mp/r3-home` (continue 109) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/topic/index/index.js:1386-1410` `onTransferToClub` (BL-201: `_transferredToClub` → 「已移交，请到新主题继续配置」; `_clubLookup` blocks double taps; no clubs → 「你还没有可承接的俱乐部」) → `App/TopicDetailView.swift` `loadClubsForTransfer` / `performTopicClubTransfer` | OWNER GOAL P0 (duplicate write): after a successful transfer the 移交给俱乐部 button stayed live, and a second pass through picker + confirm called `transfer-to-club` again, which copies one more draft each time. A tap while the club list was still loading started a second lookup. Empty copy differed from the MP. | **Fixed**: once `transferredTopicID` is set, the entry only toasts 已移交，请到新主题继续配置 / "Already transferred. Continue in the new topic."; lookup and transfer both return early while `popupBusy`; the transfer itself also refuses when a transfer already succeeded. Empty list: 你还没有可承接的俱乐部 / "You don't have a club that can host this yet." No test pins the old copy; ids unchanged. Level C (owner action). Needs a simulator pass (owner fixture, en + zh-Hans). |
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (111) — combined-r7 TopicDetailView conflict markers (OWNER GOAL P0 build)
+
+On `origin/mp/r3-home` (continue 110) with `origin/ui/combined-r7` 832872ef5 merged (receipt conflicts only in `mp-roam-r3.md` / `mp-states-r3.md`: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/topic/index/index.js:1446-1448` 已移交 → 去配置 `navigateTo topic/index?id=newTopicId` → `App/TopicDetailView.swift:284-288` | OWNER GOAL P0 (build break): `origin/ui/combined-r7` (merge 764448200 of continue 109) committed raw `<<<<<<< HEAD` / `=======` / `>>>>>>> origin/ui/combined-r7` lines into the 已移交 alert, so the app target does not compile on the integration branch. | **Fixed**: markers removed, kept the MP target (去配置 opens the new topic, not 定价 of the old off-sale topic, continue 109). Coordinator: take `mp/r3-home` for this file when merging. |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 110): topic owner transfers once, a second tap on 移交给俱乐部 shows 已移交，请到新主题继续配置; no clubs shows 你还没有可承接的俱乐部 (en + zh-Hans).
 - Needs a simulator pass (continue 108): searchmap 筛选 — tap 今天, the row shows a check and 明天 none; turning off 开始日期 clears it (en + zh-Hans, AX5).
