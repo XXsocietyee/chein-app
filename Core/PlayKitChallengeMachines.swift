@@ -40,6 +40,9 @@ public struct PlayKitReactionRun: Equatable {
     public enum Phase: String { case idle, waiting, signal, early, betweenRounds, measured, interrupted }
     public private(set) var phase = Phase.idle
     public private(set) var roundsMilliseconds: [Int] = []
+    /// MP `playkit-reaction` early copy: true when the jump was a tap under 120 ms after the cue (这个快得不像人手),
+    /// false when it came before the cue (绿了才能点).
+    public private(set) var tooFast = false
     public let rounds: Int
     private var waitUntil: TimeInterval?
     private var signalAt: TimeInterval?
@@ -57,11 +60,11 @@ public struct PlayKitReactionRun: Equatable {
         signalAt = now; self.waitUntil = nil; phase = .signal
     }
     public mutating func tap(now: TimeInterval) {
-        if phase == .waiting { waitUntil = nil; phase = .early; return }
+        if phase == .waiting { waitUntil = nil; tooFast = false; phase = .early; return }
         guard phase == .signal, let signalAt, now.isFinite, now >= signalAt else { return }
         let ms = Int(min(60_001, ((now - signalAt) * 1000).rounded(.down)))
         self.signalAt = nil
-        guard ms >= 120, ms <= 60_000 else { phase = .early; return }
+        guard ms >= 120, ms <= 60_000 else { tooFast = ms < 120; phase = .early; return }
         roundsMilliseconds.append(ms); phase = roundsMilliseconds.count >= rounds ? .measured : .betweenRounds
     }
     public mutating func interrupt() {

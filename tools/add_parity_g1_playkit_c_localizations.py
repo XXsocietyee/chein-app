@@ -18,6 +18,28 @@ S = {
     'playkit.slow.scratchLabel': ("Today's progress", '今日进度'),
     # playkit-timewindow/index.js:27 default title
     'playkit.window.title': ('Not open yet', '还没到开播时间'),
+    # playkit-reaction/index.js:53-156, index.wxml:6
+    'playkit.reaction.unit': ('ms', '毫秒'),
+    'playkit.reaction.sub.idle': ('Tap to start', '点一下开始'),
+    'playkit.reaction.sub.interrupted': ('Interrupted. Tap to restart', '刚才中断了，点一下重来'),
+    'playkit.reaction.big.wait': ('Wait', '等'),
+    'playkit.reaction.sub.wait': ('Tap when it turns green — tapping early is a false start', '变绿再点 —— 早点了算抢跑'),
+    'playkit.reaction.big.go': ('Tap!', '点！'),
+    'playkit.reaction.big.early': ('False start', '抢跑'),
+    'playkit.reaction.sub.early': ('Only tap once it is green. Tap to restart', '绿了才能点。点一下重来'),
+    'playkit.reaction.sub.tooFast': ('Too fast for a human hand. Tap to restart', '这个快得不像人手。点一下重来'),
+    'playkit.reaction.sub.next %lld %lld': ('%1$lld/%2$lld rounds · tap for the next round', '%1$lld/%2$lld 轮 · 点一下进入下一轮'),
+    'playkit.reaction.a11y.wait': ('Wait for the colour change, then tap at once', '等待变色，变色后立刻点'),
+    'playkit.reaction.a11y.go': ('Tap now', '现在点'),
+    # playkit-stopwatch/index.wxml:15-18, 53; index.js:34-39, 164
+    'playkit.stopwatch.targetLabel': ('Target', '目标'),
+    'playkit.stopwatch.toleranceLabel': ('Tolerance', '误差'),
+    'playkit.stopwatch.pill %@ %@': ('Target %1$@ s · allowed ±%2$@ s', '目标 %1$@ 秒 · 允许差 ±%2$@ 秒'),
+    'playkit.stopwatch.exact': ('Spot on', '正好命中'),
+    'playkit.stopwatch.early %@': ('%@ s early', '早 %@ 秒'),
+    'playkit.stopwatch.late %@': ('%@ s late', '晚 %@ 秒'),
+    'playkit.stopwatch.tier.fine': ('Excellent', '优秀'),
+    'playkit.stopwatch.tier.ok': ('On target', '达标'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

@@ -2,11 +2,18 @@ import Foundation
 
 /// Presentation only. This never advances a clock or judges a challenge result.
 enum PlayTimedDisplayLocalization {
-    enum Precision { case tenths, hundredths }
+    /// `thousandths`: MP playkit-stopwatch writes target / tolerance / deviation with `toFixed(3)`.
+    enum Precision { case tenths, hundredths, thousandths }
 
     static func number(_ value: Double, precision: Precision = .hundredths, locale: Locale) -> String {
         guard value.isFinite else { return "—" }
-        return String(format: precision == .tenths ? "%.1f" : "%.2f", locale: locale, value)
+        let format: String
+        switch precision {
+        case .tenths: format = "%.1f"
+        case .hundredths: format = "%.2f"
+        case .thousandths: format = "%.3f"
+        }
+        return String(format: format, locale: locale, value)
     }
 
     static func seconds(_ value: Double, precision: Precision = .hundredths, locale: Locale) -> String {
