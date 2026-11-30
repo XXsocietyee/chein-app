@@ -71,4 +71,16 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertEqual(try CoopFlowRead.registrations.body(), .object([:]))
         XCTAssertFalse(CoopFlowRead.merchantRegistrations.expectsArray)
     }
+
+    /// MP coop-center `loadMoreRoutes`: `{items, hasMore, total}`; rows use the first-screen card filter.
+    func testCoopCenterRecruitRoutesPageParsing() throws {
+        let data = try JSONDecoder().decode(MerchantContentValue.self, from: Data(#"{"items":[{"id":11,"name":"Route A"},{"name":"no id"}],"hasMore":true,"total":23}"#.utf8))
+        let page = try MerchantCoopCenterPlaza.page(data, now: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(page.routes.map(\.id), ["11"])
+        XCTAssertTrue(page.hasMore)
+        XCTAssertEqual(page.total, 23)
+        let missing = try JSONDecoder().decode(MerchantContentValue.self, from: Data(#"{"hasMore":false}"#.utf8))
+        XCTAssertThrowsError(try MerchantCoopCenterPlaza.page(missing, now: Date()))
+        XCTAssertEqual(MerchantCoopCenterPlaza.recruitRoutesPageSize, 10)
+    }
 }

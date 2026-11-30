@@ -248,6 +248,17 @@ public struct MerchantContentWriteApproval: Equatable {
         try ensure(session)
         return .init(query: .recruiting, scope: capturedScope, access: access, value: home, observedAt: Date())
     }
+    /// Coop-center 广场 next page: POST `api/merchant/recruit-routes` `{pageNum, pageSize: 10}` (request parameters;
+    /// ApiMerchantController.java:1218, MARKETING_READ). Page 1 is the marketing-home list, so `page` starts at 2.
+    public func loadRecruitRoutes(page: Int) async throws -> MerchantContentValue {
+        guard page > 1, page <= 10_000 else { throw MerchantContentFailure.invalid }
+        guard let session = currentSession() else { throw APIError.unauthorized }
+        _ = try await access(session, query: .recruiting)
+        let value = try await read(MerchantCoopCoverageA.recruitRoutesPath,
+                                   .form(["pageNum": String(page), "pageSize": String(MerchantCoopCenterPlaza.recruitRoutesPageSize)]), session: session)
+        try ensure(session)
+        return value
+    }
     /// A separate normal-entry reader calls this with a selected merchant and a scoped transport.
     public func loadOrdinaryMerchantParticipants(topicID: Int) async throws -> MerchantContentSnapshot {
         guard topicID > 0, let merchantID = requiredMerchantID, merchantID > 0 else { throw MerchantContentFailure.invalid }
