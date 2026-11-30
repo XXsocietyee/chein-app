@@ -525,3 +525,14 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-profile` 登记表 summary (`index.wxml:13-15`: unfilled `pf__row-answer` stays blank) — level A (game) | `App/PlayKitPersonalForms.swift` `profileSummary` | an unanswered row read "—" → tertiary 未填写 / Not set (existing `profile.fieldEdit.empty`, iOS Settings pattern), spoken the same | done |
 | `pages/playkit` action review sheet (`PlayKitPayloadReadback`, before 确认提交) — level A (game) | `App/PlayKitScreen.swift` | a yes/no answer showed raw `true` / `false` (English in the zh UI) and a null list item "—" → 是 / 否 · Yes / No (existing `creator.yes|no` via `appLocalized`), null items dropped | done |
 - 11-30 (journey check / profile / review readback): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens`, `test_journey_check_cancelled_entry`, `test_journey_role_view`, `test_reasoning_feedback_lifecycle`, `test_playkit_*` OK · no new strings (existing `profile.fieldEdit.empty`, `creator.yes|no`). **A half done**, run stopped.
+<<<<<<< HEAD
+=======
+
+**A lane, 11-30 half-hourly run (after the journey-check run):** merged `origin/ui/combined-r7` (`832872ef5`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). `origin/mp/r3-k60-states` still batch 22 (nothing new for journey); B half has nothing open. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued:
+
+| MP page → native | File | Change | Status |
+|---|---|---|---|
+| `pages/playkit/components/playkit-dailysign` 今日城市签 ticket (`index.wxml`: address `wx:if`, 签号 column `wx:if="{{serialLabel}}"`, `signer \|\| '这一站的发起人'`, `leftAt \|\| '这一站开场'`) — level A (game) | `App/PlayKitDecisionProgressViews.swift` `PlayKitDailySignTicket` | every unsent field printed "—" (date, address, a giant "—" 签号, signer, left-at, the line) → MP rules: date / address / 签号 column hidden when unsent, 留签人 / 留于 use the MP fallbacks (existing `playkit.daily.signerDefault` / `leftAtDefault`, same as `NativeR2/Games/ChoiceKits.swift`), empty line list prints nothing | done |
+| `pages/play` scene weather events sheet — level B (no MP `ruleName` field; native-only list) | `App/PlaySceneWeather.swift` `PlayWeatherEventRow` | an unnamed rule showed "—" as the row title → 场景事件 / Scene event (new key `weather.events.unnamed`) | done |
+- 11-30 (daily-sign / weather "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · one new string `weather.events.unnamed` (en + zh-Hans). **A half done**, run stopped.
+>>>>>>> origin/ui/combined-r7

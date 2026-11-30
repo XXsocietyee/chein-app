@@ -202,3 +202,9 @@ Gates: docs only (no Swift change). **Half done.** Run stopped.
 Merged `origin/mp/r3-nav` (e6a1a3b58, clean; A rows (31) 我的举报 unread count re-read on appear and (32) chat Back → Messages unread re-read, plus combined-r7). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row in any receipt on combined-r7. Open rows in `mp-nav-r3.md`, file order: (1) "漫游护照与工具" hub sheet → A half (owner Q9, coordinator); (31) mark-read on open → started by A and handed off as a governance decision, so skipped. B half empty.
 
 Gates: docs only (no Swift change). **Half done.** Run stopped.
+
+## Run 11-30 ~hourly (B lane) — origin/mp/r3-nav 7170429ae (fast-forward)
+Merged `origin/mp/r3-nav` 7170429ae (fast-forward; A rows (33) 私信语音 microphone off → 去设置 and (34) settle 漫游记录 Back edge, plus combined-r7 832872ef5). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row.
+Open rows in `mp-nav-r3.md`, file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) → A half; (31) mark-read on open (governance decision, handed off by A); (34) → mp-roam (fix is roam session state, outside the nav area). Neither B-half row is actionable inside the area, so nothing built.
+
+Gates: docs only (no Swift change). **Half done.** Run stopped.
