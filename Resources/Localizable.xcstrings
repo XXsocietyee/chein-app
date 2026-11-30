@@ -384159,6 +384159,23 @@
           }
         }
       }
+    },
+    "nativeGames.stationTitle %lld %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop %1$lld · %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第%1$lld站 · %2$@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

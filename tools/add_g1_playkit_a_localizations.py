@@ -45,6 +45,8 @@ S = {
     'playkit.terminal.restart': ('Restart this round', '重新开始本次玩法'),
     'playkit.terminal.restartLeader': ('Captain: restart this round', '队长重新开始本次玩法'),
     'playkit.terminal.close': ('Close', '关闭'),
+    # play-stage: the nav title names the station, never 关
+    'nativeGames.stationTitle %lld %@': ('Stop %1$lld · %2$@', '第%1$lld站 · %2$@'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }

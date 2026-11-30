@@ -100,7 +100,8 @@ extension PlayKitScreen {
     /// 「第 N 关 · 玩法」; without a station number, the kit name alone.
     var nativeGameTitle: Text {
         let name = appLocalized(String.LocalizationValue(stringLiteral: "playkit.kind." + kind.rawValue), locale: .current)
-        if let ordinal = stage?.ordinal { return Text("nativeGames.title \(ordinal) \(name)") }
+        // MP never says 关: the station is 第N站.
+        if let ordinal = stage?.ordinal { return Text("nativeGames.stationTitle \(ordinal) \(name)") }
         return Text(verbatim: name)
     }
 

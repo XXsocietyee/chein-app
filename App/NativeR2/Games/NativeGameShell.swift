@@ -331,11 +331,11 @@ extension EnvironmentValues {
         .listRowBackground(Color.clear)
     }
 
-    /// MP verdict heads: 闯关成功 / 再想想 / 已记录; no eyebrow while the server has not decided.
+    /// MP `cy-play-verdict` heads: 通过 / 失败 (play-stage win / fail), 已记录; no eyebrow while the server has not decided.
     static func verdictKey(_ verdict: PlayGameOutcome) -> LocalizedStringKey? {
         switch verdict {
-        case .passed: return "nativeGames.passed.island"
-        case .notPassed: return "designR2Play.games.verdict.notPassed"
+        case .passed: return "playVerdict.passed"
+        case .notPassed: return "playVerdict.failed"
         case .recorded: return "designR2Play.games.verdict.recorded"
         case .noVerdict: return nil
         }
