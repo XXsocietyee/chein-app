@@ -295,14 +295,14 @@ private struct ChanceSymbolSize {
                         Button {
                             active = (current + 1) % cards.count
                         } label: {
-                            Label("playkit.random.next", systemImage: "chevron.left")
+                            Label("playkit.random.next", systemImage: "arrow.left")
                         }
                         .buttonStyle(.bordered)
                         .disabled(cards.count < 2)
                         .accessibilityIdentifier("playkit.random.nextCard")
                         Spacer(minLength: CYSpacing.md)
                         Button { open(cards[current]) } label: {
-                            HStack(spacing: 4) { Text("playkit.random.pick"); Image(systemName: "chevron.right") }
+                            HStack(spacing: 4) { Text("playkit.random.pick"); Image(systemName: "arrow.right") }
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!cards[current].opened && (!context.enabled || context.busy))
@@ -367,7 +367,7 @@ private struct ChanceSymbolSize {
             Text(verbatim: card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if !card.body.isEmpty { Text(verbatim: card.body).fixedSize(horizontal: false, vertical: true) }
-            Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "chevron.backward") }
+            Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "rectangle.stack") }
                 .accessibilityLabel(Text("playkit.random.backToDeck.a11y"))
                 .accessibilityIdentifier("playkit.random.backToDeck")
         }

@@ -95,17 +95,17 @@ Status: DONE = closed on this branch · PARTIAL = some gaps left (listed) · OPE
 
 ## Checks run
 
-- `tools/check_scaffold.py`, `tools/check_design_consistency.py` (PASS), contract checks touching these files:
-  `test_playkit_native_screens`, `test_playkit_authoring_legacy`, `test_playkit_retired_components`,
-  `test_playkit_camera_presentation`, `test_playkit_spatial_rendering`, `test_play_poi_challenge_page`,
-  `test_native_ui_accessibility_semantics`, `test_design_system_component_contracts`, `test_pricepair_result`,
-  `test_template_scan_response`, `test_creator_configuration` (all OK).
-- Pre-existing failures on `ui/combined-r7`, unchanged here: `tools/check_native_motion_reminders.py`
-  (3 `nativePlatform.steps.*` fragment strings differ from the catalog), `tools/check_native_enrollment.py`.
-- No Swift toolchain in this environment: Swift unit tests added (`PlayKitSensorStationSkipTests`,
-  `NativeGameStopwatchTriesLeftTests`) are not run here.
+- `tools/check_scaffold.py` PASS (incl. typography lint, project equivalence after `tools/generate_project.py` for the
+  new `App/DesignSystem/CYDrawCardArt.swift`), `tools/check_design_consistency.py` PASS.
+- 256 ContractChecks that reference the changed App/Core files or the string catalog: all OK except 11 that fail
+  identically on `ui/combined-r7` (missing `flutter_source` module / merchant & template contracts outside this lane).
+- `tools/check_native_motion_reminders.py` and `tools/check_native_enrollment.py` fail on `ui/combined-r7` too
+  (3 `nativePlatform.steps.*` fragment strings; enrollment key export rule), unchanged here.
+- No Swift toolchain here: Swift tests touched (`PlayKitSensorStationSkipTests`, `NativeGameStopwatchTriesLeftTests`,
+  `PlayKitSensorStageTests`) are not run in this environment.
 
 Cross-cutting: this lane's kits (`NativeGameKits.directWriteKinds`: qa, typeIn, reaction, stopwatch, quietHold, shout,
 scan, random, sort, slowTask) now write straight from the tap like the MP (`nativeWriteDirect`: same frozen
 `model.review` + `performWriteOptIn` → `model.submit`, minus the confirm sheet). Other lanes' kits are unchanged.
 
+STATUS: DONE - every row is DONE, N/A, or BLOCKED-backend with a reason (WIN-1/QA-7 owner rule OPT-042b no device-clock tick; WIN-5 WeChat-only subscription; STEPS-3 native signed step contract); Swift not compiled here.
