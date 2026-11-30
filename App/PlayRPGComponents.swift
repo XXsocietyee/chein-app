@@ -39,6 +39,7 @@ import QuestifyCore
 @available(macOS 14.0, *)
 @MainActor struct ChallengePOIChecklistView: View {
     let items: [ChallengePOIChecklistItem]
+    @Environment(\.locale) private var locale
 
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
@@ -60,7 +61,7 @@ import QuestifyCore
                 }
                 .frame(minHeight: CYSpacing.minTouchTarget, alignment: .leading)
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(item.isDone ? W8Text.t("已完成", "Done") : W8Text.t("待完成", "To do"))
+                .accessibilityValue(Text(verbatim: appLocalized(item.isDone ? "playRPG.checklist.done" : "playRPG.checklist.todo", locale: locale)))
             }
         }
     }
@@ -73,6 +74,7 @@ import QuestifyCore
 @MainActor struct DiceRollerSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.locale) private var locale
     @State private var session = DiceRollerSession(seed: UInt64.random(in: 1...UInt64.max))
     @State private var mode: DiceCheckEngine.RollMode = .normal
     @State private var rolledMode: DiceCheckEngine.RollMode = .normal
@@ -93,7 +95,7 @@ import QuestifyCore
                     dieCard
                     controlsCard
                     if !session.history.isEmpty { historySection }
-                    Text(W8Text.t("练习掷骰只在本机进行，不会记录到角色卡。", "Practice rolls stay on this device and are not recorded on your character."))
+                    Text("diceRoller.localOnly")
                         .cyText(.meta)
                         .foregroundStyle(CYColor.textTertiary)
                 }
@@ -101,11 +103,11 @@ import QuestifyCore
                 .padding(.vertical, CYSpacing.lg)
             }
             .background(CYColor.bgPage.ignoresSafeArea())
-            .navigationTitle(W8Text.t("掷骰练习", "Dice roller"))
+            .navigationTitle(Text("diceRoller.title"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(W8Text.t("完成", "Done")) { dismiss() }
+                    Button { dismiss() } label: { Text("action.done") }
                         .frame(minHeight: CYSpacing.minTouchTarget)
                 }
             }
@@ -126,12 +128,12 @@ import QuestifyCore
                     animationStart: animationStart
                 )
                 if let receipt = shownReceipt {
-                    Text(receipt.success == true ? W8Text.t("检定通过", "Check passed") : W8Text.t("检定未通过", "Check failed"))
+                    (receipt.success == true ? Text("diceRoller.check.passed") : Text("diceRoller.check.failed"))
                         .cyText(.sectionTitle)
                         .foregroundStyle(receipt.success == true ? CYColor.successText : CYColor.dangerText)
                     DiceJourneyReceiptSummaryCard(receipt: receipt)
                 } else {
-                    Text(rolling ? W8Text.t("掷骰中…", "Rolling…") : W8Text.t("选择难度后掷骰", "Pick a difficulty, then roll"))
+                    (rolling ? Text("diceRoller.rolling") : Text("diceRoller.pickDifficulty"))
                         .cyText(.bodyCompact)
                         .foregroundStyle(CYColor.textSecondary)
                 }
@@ -144,15 +146,15 @@ import QuestifyCore
     private var controlsCard: some View {
         CYCard {
             VStack(alignment: .leading, spacing: CYSpacing.md) {
-                Picker(W8Text.t("掷骰方式", "Roll mode"), selection: $mode) {
-                    Text(W8Text.t("普通", "Normal")).tag(DiceCheckEngine.RollMode.normal)
-                    Text(W8Text.t("优势", "Advantage")).tag(DiceCheckEngine.RollMode.advantage)
-                    Text(W8Text.t("劣势", "Disadvantage")).tag(DiceCheckEngine.RollMode.disadvantage)
+                Picker("diceRoller.mode", selection: $mode) {
+                    Text("diceRoller.mode.normal").tag(DiceCheckEngine.RollMode.normal)
+                    Text("diceRoller.mode.advantage").tag(DiceCheckEngine.RollMode.advantage)
+                    Text("diceRoller.mode.disadvantage").tag(DiceCheckEngine.RollMode.disadvantage)
                 }
                 .cyAdaptiveSegmented()
                 .disabled(rolling)
 
-                Picker(W8Text.t("难度", "Difficulty"), selection: $tier) {
+                Picker("diceRoller.difficulty", selection: $tier) {
                     ForEach(["easy", "medium", "hard"], id: \.self) { key in
                         Text(DiceJourneyCheckRules.tierLabel(key)).tag(key)
                     }
@@ -162,14 +164,14 @@ import QuestifyCore
                 .disabled(rolling)
 
                 Stepper(value: $skill, in: -5...10) {
-                    Text(W8Text.t("技能加值 \(skill >= 0 ? "+" : "")\(skill)", "Skill bonus \(skill >= 0 ? "+" : "")\(skill)"))
+                    Text("diceRoller.skillBonus \(Self.signed(skill))")
                         .cyText(.bodyMedium)
                         .foregroundStyle(CYColor.textPrimary)
                 }
                 .disabled(rolling)
 
                 Button(action: roll) {
-                    Text(session.receipt == nil ? W8Text.t("掷 D20", "Roll D20") : W8Text.t("再掷一次", "Roll again"))
+                    (session.receipt == nil ? Text("diceRoller.roll") : Text("diceRoller.rollAgain"))
                 }
                 .buttonStyle(.cyPrimary(fullWidth: true))
                 .disabled(rolling)
@@ -180,7 +182,7 @@ import QuestifyCore
 
     private var historySection: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-            CYSectionHeader(LocalizedStringKey(W8Text.t("最近几次", "Recent rolls")))
+            CYSectionHeader("diceRoller.recent")
             CYCard(variant: .subtle) {
                 VStack(spacing: CYSpacing.sm) {
                     ForEach(session.history) { entry in
@@ -189,7 +191,7 @@ import QuestifyCore
                                 .cyText(.numericBody)
                                 .foregroundStyle(CYColor.textPrimary)
                             Spacer()
-                            Text(W8Text.t("总计 \(entry.total) / DC \(entry.dc)", "Total \(entry.total) / DC \(entry.dc)"))
+                            Text("diceRoller.history.total \(entry.total) \(entry.dc)")
                                 .cyText(.meta)
                                 .foregroundStyle(CYColor.textSecondary)
                             Image(systemName: entry.success ? "checkmark.circle.fill" : "xmark.circle.fill")
@@ -197,11 +199,15 @@ import QuestifyCore
                                 .accessibilityHidden(true)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityValue(entry.success ? W8Text.t("通过", "Passed") : W8Text.t("未通过", "Failed"))
+                        .accessibilityValue(Text(verbatim: appLocalized(entry.success ? "diceRoller.history.passed" : "diceRoller.history.failed", locale: locale)))
                     }
                 }
             }
         }
+    }
+
+    private static func signed(_ value: Int) -> String {
+        value >= 0 ? "+\(value)" : "\(value)"
     }
 
     private func roll() {
