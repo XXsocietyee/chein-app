@@ -105,8 +105,9 @@ final class PlayKitSensorStageTests: XCTestCase {
         XCTAssertFalse(run.aligned); XCTAssertEqual(run.heldSeconds, 0)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.6)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.7)
+        // MP `isLowAccuracy`: iOS heading accuracy never blocks alignment.
         run.ingest(bearing: 1, accuracy: 30, timestamp: 0.8)
-        XCTAssertTrue(run.lowAccuracy); XCTAssertEqual(run.heldSeconds, 0); XCTAssertNil(run.submittedBearing)
+        XCTAssertFalse(run.lowAccuracy); XCTAssertTrue(run.aligned); XCTAssertGreaterThan(run.heldSeconds, 0)
     }
     func testCompassStalledStreamCannotEarnHold() {
         var run = PlayKitCompassRun(target: 0, tolerance: 10, holdSeconds: 1); run.begin()
@@ -145,7 +146,8 @@ final class PlayKitSensorStageTests: XCTestCase {
     func testBallGapInterruptsInsteadOfRunningWithLastTilt() {
         var run = readyBall(); run.beginAfterAcknowledgement()
         run.ingest(x: -9.8, y: 0, timestamp: 3, randomUnit: 0.5)
-        run.ingest(x: -9.8, y: 0, timestamp: 4, randomUnit: 0.5)
+        // MP `SENSOR_GAP_MS = 3500`: a gap over 3.5 s interrupts.
+        run.ingest(x: -9.8, y: 0, timestamp: 6.6, randomUnit: 0.5)
         XCTAssertEqual(run.phase, .interrupted); XCTAssertEqual(run.hits, 0)
     }
     func testQuietReviewDetailConvertsSecondsExactlyOnce() throws {

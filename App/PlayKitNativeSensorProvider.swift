@@ -178,7 +178,7 @@ import AVFoundation
         guard heading.headingAccuracy >= 0, heading.magneticHeading.isFinite,
               heading.headingAccuracy.isFinite else { return }
         let age = -heading.timestamp.timeIntervalSinceNow
-        guard age >= -0.05, age <= PlayKitSensorContinuity.maximumGap else { return }
+        guard age >= -0.05, age <= PlayKitSensorContinuity.maximumGap(for: .heading) else { return }
         let timestamp = ProcessInfo.processInfo.systemUptime - max(0, age)
         continuation?.yield(.heading(heading.magneticHeading, accuracy: heading.headingAccuracy, timestamp: timestamp))
     }

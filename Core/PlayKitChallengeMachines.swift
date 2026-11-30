@@ -133,7 +133,7 @@ public struct PlayKitQuietRun: Equatable {
 }
 
 /// Physical board state. The player tilts the device; wall contacts are measured,
-/// while passed/submitted remain server-owned. Source board uses 0.05 m/s² tilt scale.
+/// while passed/submitted remain server-owned. Source board uses 0.05 px/frame² per g of tilt.
 public struct PlayKitBallRun: Equatable {
     public enum Phase: String { case idle, calibrating, ready, running, measured, interrupted }
     public private(set) var phase = Phase.idle
@@ -166,15 +166,20 @@ public struct PlayKitBallRun: Equatable {
         }
         if runAt == nil { runAt = timestamp }
         guard let previous, let runAt else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous <= PlayKitSensorContinuity.maximumGap(for: .acceleration) else { interrupt(); return }
         elapsedSeconds = timestamp - runAt
         let frames = min(3, (timestamp - previous) / 0.016)
-        vx = (vx - (ax - zeroX) * 0.05 * frames) * pow(0.999, frames)
-        vy = (vy + (ay - zeroY) * 0.05 * frames) * pow(0.999, frames)
+        // MP `GRAVITY = 0.05` px/frame² per g; the provider reports m/s², so convert back to g.
+        let gx = (ax - zeroX) / 9.80665, gy = (ay - zeroY) / 9.80665
+        vx = (vx - gx * 0.05 * frames) * pow(0.999, frames)
+        vy = (vy + gy * 0.05 * frames) * pow(0.999, frames)
         x += vx * frames; y += vy * frames
         let jitter = (min(1, max(0, randomUnit)) - 0.5) * 0.5
-        if x < 13 || x > 287 { x = min(287, max(13, x)); vx = -vx * 0.98 + jitter; hits += 1 }
-        if y < 13 || y > 407 { y = min(407, max(13, y)); vy = -vy * 0.98 - jitter; hits += 1 }
+        // MP counts at most one contact per frame, so a corner is one hit, not two.
+        var touched = false
+        if x < 13 || x > 287 { x = min(287, max(13, x)); vx = -vx * 0.98 + jitter; touched = true }
+        if y < 13 || y > 407 { y = min(407, max(13, y)); vy = -vy * 0.98 - jitter; touched = true }
+        if touched { hits += 1 }
         if hits >= goal || (limitSeconds > 0 && elapsedSeconds >= limitSeconds) { phase = .measured }
     }
     public mutating func interrupt() { if phase != .measured { phase = .interrupted; samples = []; firstAt = nil; lastAt = nil; runAt = nil; hits = 0 } }
