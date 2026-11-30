@@ -55,7 +55,6 @@ import SwiftUI
         let url: URL
     }
 
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private var busy: Bool { working || phase == .preparing || phase == .inSheet || phase == .confirming || checkout != nil }
 
     private var methods: [RegistrationPayMethod] {
@@ -124,7 +123,7 @@ import SwiftUI
             StripeApplePayButton { Task { await payWithApplePay() } }
                 .disabled(busy)
                 .accessibilityIdentifier("registration.pay.applePay")
-                .accessibilityLabel(Text(verbatim: c.t("使用 Apple Pay 支付", "Pay with Apple Pay")))
+                .accessibilityLabel(Text(verbatim: localized("registration.stripe.applePayLabel")))
                 .accessibilityHint(Text(verbatim: payHint))
         case .card:
             cardButton(primary: primary)
@@ -141,7 +140,7 @@ import SwiftUI
                 .frame(maxWidth: .infinity)
                 .disabled(busy)
                 .accessibilityIdentifier("registration.pay.card")
-                .accessibilityHint(Text(verbatim: c.t("在 Stripe 安全页面中打开", "Opens the secure Stripe checkout page")))
+                .accessibilityHint(Text(verbatim: localized("registration.stripe.opensCheckout")))
         } else {
             Button { Task { await payWithCard() } } label: { cardLabel }
                 .buttonStyle(.bordered)
@@ -149,7 +148,7 @@ import SwiftUI
                 .frame(maxWidth: .infinity)
                 .disabled(busy)
                 .accessibilityIdentifier("registration.pay.card")
-                .accessibilityHint(Text(verbatim: c.t("在 Stripe 安全页面中打开", "Opens the secure Stripe checkout page")))
+                .accessibilityHint(Text(verbatim: localized("registration.stripe.opensCheckout")))
         }
     }
 
@@ -158,7 +157,7 @@ import SwiftUI
             Text("registration.stripe.payWithCard \(amountText)")
                 .frame(maxWidth: .infinity)
         } else {
-            Text(verbatim: c.t("使用银行卡支付", "Pay with card"))
+            Text(verbatim: localized("registration.stripe.payWithCardPlain"))
                 .frame(maxWidth: .infinity)
         }
     }
@@ -175,14 +174,14 @@ import SwiftUI
         case .preparing:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text(verbatim: c.t("正在准备支付…", "Preparing payment…"))
+                Text(verbatim: localized("registration.stripe.preparing"))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.stripe.preparing")
         case .confirming:
             HStack(spacing: CYSpacing.sm) {
                 ProgressView()
-                Text(verbatim: c.t("正在确认支付结果…", "Checking payment…"))
+                Text(verbatim: localized("registration.stripe.checking"))
             }
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("registration.pay.checkingResult")
@@ -198,7 +197,7 @@ import SwiftUI
 
     /// k60-states #536: a refused token can't pay on retry, so the row says why and offers the root 登录 (F21).
     @ViewBuilder private var signedOutRows: some View {
-        Text(verbatim: c.t("登录已过期，请重新登录", "Session expired. Sign in again."))
+        Text(verbatim: localized("registration.pay.r3.sessionExpired"))
             .cyText(.body)
             .foregroundStyle(CYColor.warningText)
             .accessibilityIdentifier("registration.pay.stripe.signedOut")
@@ -212,12 +211,12 @@ import SwiftUI
     @ViewBuilder private var paidRows: some View {
         // P39 payment success, same moment as WeChat Pay and Alipay: one burst, none under Reduce Motion.
         // The success haptic stays on the stage change above. The View ticket button is unchanged.
-        RegistrationPaidTicketMoment(message: Text(c.t("支付成功，票已放入票夹", "Paid. Your ticket is in the wallet.")))
+        RegistrationPaidTicketMoment(message: Text(localized("registration.stripe.paid")))
             .accessibilityIdentifier("registration.pay.succeeded")
         Button {
             showsWallet = true
         } label: {
-            Label(c.t("查看门票", "View ticket"), systemImage: "ticket")
+            Label(localized("registration.stripe.viewTicket"), systemImage: "ticket")
         }
         .accessibilityIdentifier("registration.pay.openTicket")
     }
@@ -225,11 +224,11 @@ import SwiftUI
     @ViewBuilder private var checkingRows: some View {
         HStack(spacing: CYSpacing.sm) {
             ProgressView()
-            Text(verbatim: c.t("正在确认支付结果…", "Checking payment…"))
+            Text(verbatim: localized("registration.stripe.checking"))
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("registration.pay.checkingResult")
-        Button(c.t("刷新", "Refresh")) {
+        Button(localized("registration.stripe.refresh")) {
             Task { await refresh() }
         }
         .buttonStyle(.bordered)
@@ -238,7 +237,7 @@ import SwiftUI
     }
 
     private var payHint: String {
-        c.t("金额以订单为准，付款成功后会显示确认结果。", "The amount comes from your order. You'll see a confirmation once the payment goes through.")
+        localized("registration.stripe.hint")
     }
 
     // MARK: Actions
@@ -251,7 +250,7 @@ import SwiftUI
             phase = .notice(localized("registration.pay.r3.closed")); return nil
         }
         guard consented else {
-            phase = .notice(c.t("请先阅读并同意报名须知", "Agree to the registration terms first.")); return nil
+            phase = .notice(localized("registration.stripe.consent")); return nil
         }
         return try? StripeIntentRequest(registrationID: registrationID)
     }
@@ -275,11 +274,11 @@ import SwiftUI
             await settle(confirm: nil, afterCheckout: false); return
         }
         phase = .inSheet
-        let outcome = await authorizer.present(intent: intent, label: c.t("城瘾", "Chein"),
+        let outcome = await authorizer.present(intent: intent, label: localized("mp.brand"),
                                                confirm: Self.confirmer(context: context, body: body))
         switch outcome {
         case .notPresented:
-            phase = .notice(c.t("无法打开 Apple Pay", "Apple Pay could not open."))
+            phase = .notice(localized("registration.stripe.applePayFailed"))
         case .cancelled:
             phase = .idle
         case .refused(let failure):
@@ -386,11 +385,11 @@ import SwiftUI
     private func message(_ failure: StripePayFailure) -> String {
         switch failure {
         case .closed: return localized("registration.pay.r3.closed")
-        case .signedOut, .unauthorized: return c.t("登录已过期，请重新登录", "Session expired. Sign in again.")
-        case .rejected(let text): return text ?? c.t("支付请求暂未成功", "Payment request was not accepted.")
+        case .signedOut, .unauthorized: return localized("registration.pay.r3.sessionExpired")
+        case .rejected(let text): return text ?? localized("registration.stripe.rejected")
         case .declined: return localized("registration.stripe.declined")
         case .expired: return localized("registration.stripe.expired")
-        case .alreadyPaid, .outcomeUnknown: return c.t("正在确认支付结果…", "Checking payment…")
+        case .alreadyPaid, .outcomeUnknown: return localized("registration.stripe.checking")
         case .invalid, .unknown: return localized("registration.pay.r3.unavailable")
         }
     }
