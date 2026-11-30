@@ -508,3 +508,14 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | k60 #694 `pages/play` 游玩工具 → 入场码 (MP `scene-qr-ticket`), no verification-code factory — level C | `App/PlayEntryCodeSection.swift` `PlayEntryCodeDestination` | the pushed page showed a bare `ContentUnavailableView` (入场码 · 当前账号暂不可出码。) with no way forward → the F11 not-available layout (`CYStateLayout` as in `RouteUnavailableState`): same title + reason, plus 返回 (`action.back`, id `verificationCode.disabled.back`) when pushed; container keeps id `verificationCode.disabled` (`PlayEntryCodeFlowTests` now finds it with `descendants(matching: .any)`) | done |
 - 11-29 (k60 #694): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `verificationCode.ticket.title`, `verificationCode.phase.disabled`, `action.back`). **A half done**, run stopped.
+<<<<<<< HEAD
+=======
+
+**A lane, 11-29 half-hourly run (after the #694 run):** merged `origin/ui/combined-r7` (`f8864fbf2`; mp-roam / mp-states receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). `origin/mp/r3-k60-states` still batch 21 (nothing new for journey); B half has nothing open. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued into the playkit games:
+
+| MP page → native | File | Change | Status |
+|---|---|---|---|
+| `pages/playkit/components/playkit-accusation` 指认 button (`current.name`) — level A (game) | `App/PlayKitQuestoViews.swift` accusation `bar` | with no current suspect or an unnamed one the button read 指认 — / Accuse — → `accuseName` uses the confirm panel's existing fallback 所选人物 / the chosen person (`playkit.accusation.someone`); a named suspect is unchanged | done |
+| `pages/playkit/components/playkit-walk` stats row (`index.wxml` `wk__stats`: 目标 · 已走 · 少排 `wx:if="{{co2 > 0}}"`) — level A (game) | `App/PlayKitDecisionProgressViews.swift` walk tiles | an unread goal or CO₂ printed a "—" tile → MP rule: 少排 only when `co2Kg > 0`, 目标 only when the server sent a goal; 已走 always | done |
+- 11-29 (playkit "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · no new strings (existing `playkit.accusation.someone`, `playkit.walk.*`). **A half done**, run stopped.
+>>>>>>> origin/ui/combined-r7

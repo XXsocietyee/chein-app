@@ -1419,3 +1419,18 @@ Rebased on `origin/mp/r3-mine` (tip `2efd9a1f0`, continue 108); merged `origin/u
 
 Compile check: `CYStateLayout(kind:title:detail:primary:primaryIdentifier:)` (`App/DesignSystem/CYStateKit.swift:125`), same call shape as `RouteUnavailableState` (`App/MemberMissingLinkState.swift:33`); `\.dismiss` / `\.isPresented` environment; no `//` before a closing brace. #688 (`MyProjectMutationViews` 已完成 catalog key) is the B half.
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. `test_personal_location_share_checker_parser.py` has 1 failure that is pre-existing on the base (`personalLocationShare.loadingEligibility` missing from the rendered set; unrelated to this change, both `unavailable.*` keys still rendered). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+=======
+
+## Continue 110 (11-29, half-hourly run): compliance unknown state read three times by VoiceOver
+
+Rebased on `origin/mp/r3-mine` (tip `7735dfa3c`, continue 109); merged `origin/ui/combined-r7` (`f8864fbf2`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; Me-area files changed upstream are a11y-dt chevron `accessibilityHidden` lines in Settings / Account, no conflict). `origin/mp/r3-mine-b` has nothing new (`098950609`, run 34). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `cf5666d2a` (batch 21): #667 fixed in continue 109; #688 (`MyProjectMutationViews` 已完成 chip, label = value = hint) stays the B half. Re-scan this run: Me-area views whose `accessibilityHint` repeats the `accessibilityLabel`.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 设置 → 注销账号 (account compliance), unknown result state | `App/AccountComplianceViews.swift:665` | C | **Fixed (P0 a11y).** The unknown state set label 状态未知, value "—" and hint 状态未知 on the same `Text`, so VoiceOver read "状态未知, —, 状态未知". The overrides are removed; the `Text` reads itself once. Identifier `compliance.unknown` kept (Core tests pin the key in Core, not the view modifiers). |
+| Same scan, other hits | `App/MyProjectMutationViews.swift:40/53/63` | — | Left for the B half (#688 is the same file). |
+
+Compile check: only removed modifiers from a `Text` in a `switch` case; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+>>>>>>> origin/ui/combined-r7

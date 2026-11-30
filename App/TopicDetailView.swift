@@ -62,6 +62,8 @@ struct TopicDetailView: View {
     @State private var showingTransferConfirm = false
     @State private var showingTransferredResult = false
     @State private var transferredTopicID: Int?
+    /// mp-home r3 (continue 109): MP 已移交 → 去配置 opens the NEW topic (`navigateTo topic/index?id=newTopicId`).
+    @State private var showsTransferredTopic = false
     @State private var showingContactPromptModal = false
     @State private var showingContactSheet = false
     @State private var contactRealName = ""
@@ -153,6 +155,15 @@ struct TopicDetailView: View {
             }
         }
         .onChange(of: showingTickets) { _, shown in if !shown { barSheetOrigin = nil } }
+        .navigationDestination(isPresented: $showsTransferredTopic) {
+            if let transferredTopicID {
+                TopicDetailView(id: transferredTopicID, reader: reader, activityDestination: activityDestination,
+                                publicMerchant: publicMerchant, makeAudio: makeAudio, makeExternalMaps: makeExternalMaps,
+                                publisherDestination: publisherDestination, guestSignIn: guestSignIn,
+                                selfPlayDestination: selfPlayDestination, selfPlayOffered: selfPlayOffered,
+                                ticketWalletDestination: ticketWalletDestination, playDestination: playDestination)
+            }
+        }
         .cySheet(isPresented: $showingSelfPlay, onDismiss: { barSheetOrigin = nil }) {
             Group {
                 if let detail {
@@ -266,16 +277,16 @@ struct TopicDetailView: View {
                 .disabled(popupBusy)
                 .accessibilityIdentifier("topic.transferClub.confirm")
         } message: { club in
-            Text(verbatim: PlayCloseCopy.text("将复制一份新的城市定向主题(有人带),挂到「\(club.name)」名下。原草稿与历史记录会保留。", "Creates an instructor-led City Orienteering copy under \"\(club.name)\".", locale))
+            Text(verbatim: PlayCloseCopy.text("将复制一份新的城市定向主题(有人带)，挂到「\(club.name)」承接；原主题会下架，历史票不受影响。", "Creates an instructor-led City Orienteering copy for \"\(club.name)\" to host. This topic comes off sale; tickets already sold stay valid.", locale))
         }
         .alert(Text(verbatim: PlayCloseCopy.text("已移交", "Transferred", locale)), isPresented: $showingTransferredResult) {
-            Button(role: .cancel) { showingTransferredResult = false } label: { Text(verbatim: PlayCloseCopy.text("留在本页", "Stay here", locale)) }
+            Button(role: .cancel) { showingTransferredResult = false } label: { Text(verbatim: PlayCloseCopy.text("稍后", "Later", locale)) }
             Button {
                 showingTransferredResult = false
                 if pricingDestination != nil {
                     showsPricing = true
                 } else if transferredTopicID != nil {
-                    topicToastMessage = PlayCloseCopy.text("已生成新草稿", "New draft created", locale)
+                    showsTransferredTopic = true
                 }
             } label: { Text(verbatim: PlayCloseCopy.text("去配置票种", "Configure tickets", locale)) }
                 .accessibilityIdentifier("topic.transferred.configure")

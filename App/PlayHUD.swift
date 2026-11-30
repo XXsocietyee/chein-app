@@ -195,7 +195,9 @@ struct PlayHUDNextStopCard: View {
         var parts = [text("playHUD.a11y.next \(stop.name)")]
         if let distance = stop.distanceText { parts.append(distance) }
         if let degrees = stop.arrowDegrees { parts.append(text("playHUD.a11y.clock \(Self.clockPosition(degrees))")) }
-        if let caption { parts.append(caption) }
+        // Spoken caption: "Clues 3 / 6" read "slash", so the clue pair uses its own "3 of 6" phrase.
+        if let elapsed = stop.elapsedText { parts.append(text("playHUD.caption.time \(elapsed)")) }
+        if let clues = stop.clues { parts.append(text("playHUD.a11y.clues \(clues.done) \(clues.total)")) }
         return parts.joined(separator: ", ")
     }
 

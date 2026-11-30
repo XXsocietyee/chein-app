@@ -1061,3 +1061,16 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | `pages/club/detail` 管理 · 客户 count, `pages/club/notify` 受众 N 人 (level C) | `App/ClubDetailR8Mounts.swift:56`, `App/ClubOpsNotifySections.swift:11,57` | Unchanged | **Fixed (P0, wrong text in en).** "1 people" → the bare number next to its label (查看客户 / audience row), zh keeps N 人 |
 | Scan, no change | `club.memberCount` (already singular key in `ClubMemberCountLocalization`), `club.calendar.dayCount` (plural variants), `clubOpsGov.days` (7 / 30 / 90 only), `club.calendar.day` (unused) | — | Reworded rather than plural variants: the club contract checks read `en.stringUnit` directly |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet new 0, design consistency PASS; club contract checks (member count, ops customer / event / governance / join-notify) OK.
+<<<<<<< HEAD
+=======
+
+## Pass 111: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (mp-nav / mp-roam pointers closed in passes 87 / 91, ds-consistency in 105); OWNER GOAL P0 scan continued: raw server dates on the governance pages
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; no club file changed).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/governance` 封禁记录 row line, 封禁申诉 current ban, 申诉/举报记录 提交于 (level C) | `App/ClubOpsGovernanceSections.swift` `ClubOpsGovernanceCopy.time` / `.expiry` / `.banLine` (`ClubOpsBanSection`, `ClubOpsCaseSection`) | Unchanged (来源 · 时间 · 至… [· 仅平台可解封], reason, note) | **Fixed (P0, wrong format in en).** The ban time, 至 expiry and 提交于 time printed the server wall clock verbatim ("Submitted 2026-10-01 09:00", "Until 2026-10-31 09:00") in English. Now `LocaleDisplay.civil` (en "Oct 1, 2026 at 9:00 AM"; zh keeps `2026-10-01 09:00`, seconds dropped as the MP does); the views read `@Environment(\.locale)` |
+| `pages/club/roles` delegated role ` · 至 MM-DD` (level C) | same file, `ClubOpsRoleSection.summary` | Unchanged | **Fixed (P0, wrong format in en).** "· until 10-31" → "· until Oct 31" via `LocaleDisplay.monthDay(month:day:)`; zh keeps the MP `至 10-31`; an unparsable value stays as sent |
+| `pages/club/topic-detail` 调整开场时间 confirm (level C) | `App/ClubContextualViews.swift` `ClubOpsTimeView` alert message | Unchanged (date picker, 服务器时间 readback, confirm → save) | **Fixed (P0, wrong format).** The confirm alert body printed the request text with seconds (`2026-10-01 09:00:00`) in both languages. Now `LocaleDisplay.civil` (zh `2026-10-01 09:00`, en "Oct 1, 2026 at 9:00 AM"); the 服务器时间 readback row stays the exact server value on purpose (pass 109) |
+| Scan, no change | `ClubManagedProjectsSection:278` (`startLabel(locale:)`), `ClubComponents:297` (caller-formatted), `ClubTopicDetailRows:46` (server display string), `ClubInvitationFeedbackView:418` (服务器时间) | — | Already locale-formatted or deliberately exact |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+>>>>>>> origin/ui/combined-r7
