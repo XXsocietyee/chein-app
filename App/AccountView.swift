@@ -130,19 +130,11 @@ import SwiftUI
             }
             .navigationDestination(isPresented:$showsPassportMessages) { SessionMessagingHome(session: session).cyPushedChrome() }
             // A1-06: 邮票 opens the stamp album and 勋章 the badge wall, as the MP 收集册 piles do.
+            // G1-collect: the MP 收集册 piles open the book on the tapped segment (album-head 勋章 / 邮票 / 藏品).
             .navigationDestination(isPresented:$showsPassportStamps) {
-                // P-077 "See All": the account's stamp album (same page and read as the roam passport) when configured.
-                if session.roamAlbumMetadataReader.isConfigured {
-                    RoamAlbumMetadataDestination(reader: session.roamAlbumMetadataReader,
-                        stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) })
-                        .id(session.roamAlbumMetadataReader.scope).cyPushedChrome()
-                } else {
-                    RoamStampAlbumView(reader: session.roamExperienceReader,
-                    // SALBUM-r7-1: the camera item / empty CTA open the session camera, not the disabled bare one.
-                    stampDestination: { [session] in AnyView(SessionRoamStampCameraView().environmentObject(session)) }).cyPushedChrome()
-                }
+                SessionCollectionAlbumView(initial: .stamp).environmentObject(session).cyPushedChrome()
             }
-            .navigationDestination(isPresented:$showsPassportBadges) { ObjectBadgeWallView(reader: session.profileReader, media: session.makeObjectCardImageLoader()).cyPushedChrome() }
+            .navigationDestination(isPresented:$showsPassportBadges) { SessionCollectionAlbumView(initial: .medal).environmentObject(session).cyPushedChrome() }
             .background {
                 ProfileFavoriteTopicNavigationLayer(owner: savedTopicOwner) { selected in
                     ProfileFavoriteTopicDestination(selection: selected, session: session, navigationOwner: savedTopicOwner,
@@ -293,7 +285,7 @@ import SwiftUI
         }
         Section("account.section.collection") {
             ProfileAccountLinks(reader:session.profileReader, part: .collection)
-            NavigationLink { SessionObjectCardsView().cyPushedChrome()                     } label: {
+            NavigationLink { SessionCollectionAlbumView(initial: .object).environmentObject(session).cyPushedChrome() } label: {
                 Label { Text("objects.title") } icon: { AccountPublishMPRowIcon(MPAsset.FeatureIcon.object3d) } // MP album 藏品 object-3d.png
             }.accessibilityIdentifier("account.objectCards")
             if session.playerGapService != nil {
