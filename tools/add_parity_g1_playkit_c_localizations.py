@@ -104,6 +104,10 @@ S = {
     'playkit.walk.win %@': ('Walked %@ steps', '走到了 %@ 步'),
     'playkit.walk.syncing': ('Syncing…', '同步中…'),
     'nativePlatform.steps.read': ('Sync steps', '同步步数'),
+    # playkit-scan/index.wxml:80-83
+    'playkit.scan.cameraFailed': ("The camera didn't open.", '相机没开成。'),
+    'playkit.scan.goSettings': ('Go to Settings', '去设置'),
+    'playkitCamera.failedFallback': ("The camera didn't open. See the picture instead.", '相机没开成。先看图片吧。'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

@@ -12,8 +12,8 @@
     "zh-Hans": "相机叠图暂不可用"
   },
   "playkitCamera.failedFallback": {
-    "en": "The camera did not open. You can still view the returned image below.",
-    "zh-Hans": "相机未能打开，你仍可查看下方返回的图片。"
+    "en": "The camera didn't open. See the picture instead.",
+    "zh-Hans": "相机没开成。先看图片吧。"
   },
   "playkitCamera.authorizing": {
     "en": "Waiting for camera permission",

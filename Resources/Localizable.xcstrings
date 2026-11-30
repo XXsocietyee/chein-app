@@ -185683,13 +185683,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The camera didn't open. Here's the picture instead."
+            "value": "The camera didn't open. See the picture instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机没能打开，先看图片吧。"
+            "value": "相机没开成。先看图片吧。"
           }
         }
       }
@@ -385018,6 +385018,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "同步中…"
+          }
+        }
+      }
+    },
+    "playkit.scan.cameraFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The camera didn't open."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相机没开成。"
+          }
+        }
+      }
+    },
+    "playkit.scan.goSettings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去设置"
           }
         }
       }

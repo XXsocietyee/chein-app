@@ -253,9 +253,11 @@ import VisionKit
                     .accessibilityIdentifier("playkit.scan.submit")
                 }
                 if let issue = model.issue {
+                    // MP `sc__camoff`: 相机没开成。 then 去设置 (WeChat 扫一扫 has no iOS counterpart; 扫码 above retries).
+                    Text("playkit.scan.cameraFailed").font(.headline)
                     PlayExperienceIssueView(issue: issue)
                     if issue == .disabled, let url = CameraKitSettings.url {
-                        Button("playkit.media.openSettings") { openURL(url) }
+                        Button("playkit.scan.goSettings") { openURL(url) }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("playkit.scan.openSettings")
                     }
@@ -566,7 +568,8 @@ extension PlayKitScreen {
                 Section {
                     if let overlay = PlayKitScanOverlay(segment: raw, approvedHosts: approvedArtworkHosts) {
                         PlayKitCameraOverlayButton(overlay: overlay, identity: runtimeIdentity,
-                            cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent)
+                            cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent,
+                            autoOpen: presentation != .inline)
                     }
                     artwork(raw["overlayUrl"].text)
                     // MP `sc__bub`: the 显形 reply sits with the revealed picture.
