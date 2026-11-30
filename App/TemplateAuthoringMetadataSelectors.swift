@@ -118,6 +118,8 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
     @ObservedObject var model: TemplateAuthoringModel
     let reader: (any DiscoveryReading)?
     @State private var presented: TemplateMetadataField?
+    // Names from the last category read in the selector sheet; presentation only, never saved.
+    @State private var categoryNames: [Int: String] = [:]
     var body: some View {
         // A concrete container owns the presentation. A sheet attached directly
         // to the lazy ForEach can disappear when Form flattens its children.
@@ -126,7 +128,11 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                 if field != .players { Divider() }
                 Button { presented = field } label: {
                     LabeledContent {
-                        if field == .categories, let count = Self.selectedCategoryCount(model.draft.activityCategoryids) {
+                        if field == .categories, let names = Self.selectedCategoryNames(model.draft.activityCategoryids, known: categoryNames) {
+                            // MP temp/index.wxml:1292 lists the chosen category names.
+                            Text(verbatim: names.formatted(.list(type: .and, width: .narrow)))
+                                .foregroundStyle(.secondary).lineLimit(2)
+                        } else if field == .categories, let count = Self.selectedCategoryCount(model.draft.activityCategoryids) {
                             // MP temp/index.wxml:1292 shows category names, never the raw id list.
                             Text("templateMetadata.categoriesSelected \(count)").foregroundStyle(.secondary)
                         } else if let value = field.rawValue(in: model.draft) { Text(verbatim: value).foregroundStyle(.secondary) }
@@ -138,16 +144,31 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("templateMetadata.open." + field.rawValue)
             }
-            NavigationLink { TemplateLocalCategoryRemovalView(model: model) } label: {
+            NavigationLink { TemplateLocalCategoryRemovalView(model: model).categoryNames(categoryNames) } label: {
                 Text("templateLocalCategories.open", tableName: "TemplateLocalCategoryRemoval")
             }.accessibilityIdentifier("templateLocalCategories.open")
         }
         .cySheet(item: $presented) { field in
             Group {
-                NavigationStack { TemplateAuthoringMetadataSelector(model: model, reader: reader, field: field) }
+                NavigationStack {
+                    TemplateAuthoringMetadataSelector(model: model, reader: reader, field: field, onCategories: rememberCategories)
+                }
             }
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
+        .onChange(of: reader?.discoveryPresentationIdentity) { _, _ in categoryNames = [:] }
+    }
+    private func rememberCategories(_ rows: [DiscoveryCategory]) {
+        var names: [Int: String] = [:]
+        for row in rows where names[row.id] == nil { names[row.id] = row.name }
+        categoryNames = names
+    }
+    /// Names in selection order, only when every selected id has a known name.
+    static func selectedCategoryNames(_ raw: String?, known: [Int: String]) -> [String]? {
+        let selection = TemplateMetadataCategorySelection(raw: raw)
+        guard selection.isSupported, !selection.selectedIDs.isEmpty else { return nil }
+        let names = selection.selectedIDs.compactMap { (id: Int) -> String? in known[id] }
+        return names.count == selection.selectedIDs.count ? names : nil
     }
     static func selectedCategoryCount(_ raw: String?) -> Int? {
         let selection = TemplateMetadataCategorySelection(raw: raw)
@@ -162,8 +183,10 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
     @StateObject private var editor: TemplateAuthoringMetadataEditor
     @State private var presentationRevision = 0
     private let reader: (any DiscoveryReading)?
-    init(model: TemplateAuthoringModel, reader: (any DiscoveryReading)?, field: TemplateMetadataField) {
-        self.model = model; self.reader = reader
+    private let onCategories: ([DiscoveryCategory]) -> Void
+    init(model: TemplateAuthoringModel, reader: (any DiscoveryReading)?, field: TemplateMetadataField,
+         onCategories: @escaping ([DiscoveryCategory]) -> Void = { _ in }) {
+        self.model = model; self.reader = reader; self.onCategories = onCategories
         _editor = StateObject(wrappedValue: .init(model: model, reader: reader, field: field))
     }
     var body: some View {
@@ -217,6 +240,9 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
             }
         }
         .task { await editor.load() }
+        .onChange(of: editor.categories) { (_: [DiscoveryCategory], rows: [DiscoveryCategory]) in
+            if !rows.isEmpty { onCategories(rows) }
+        }
         .onDisappear { editor.close() }
         .onReceive(reader?.discoveryPresentationChanges ?? Empty<Void, Never>().eraseToAnyPublisher()) { presentationRevision &+= 1 }
         .onChange(of: reader?.discoveryPresentationIdentity) { _, _ in editor.close() }

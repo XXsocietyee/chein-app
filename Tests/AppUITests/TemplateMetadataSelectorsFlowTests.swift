@@ -316,7 +316,7 @@ import XCTest
         XCTAssertEqual(request.title, "New owner metadata"); bytes(request.players, exactPlayers)
         XCTAssertEqual(request.duration, 45); bytes(request.activityCategoryids, "12"); XCTAssertNil(request.categoryId)
         lockedValue("players", exactPlayers, in: app, towardTop: true)
-        lockedValue("duration", "45", in: app); lockedValue("categories", "1 selected", in: app)
+        lockedValue("duration", "45", in: app); lockedValue("categories", "Stories", in: app)
         reads(try inspect(app, requests: 1, locked: true), allReads)
         tap("templateAuthor.fixture.signOut", in: app)
         XCTAssertTrue(app.staticTexts["templateAuthor.signIn"].waitForExistence(timeout: 5))
