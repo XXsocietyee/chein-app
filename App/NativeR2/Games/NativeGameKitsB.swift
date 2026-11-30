@@ -48,7 +48,7 @@ extension PlayKitScreen {
             let options = projection.options
             guard !projection.complete, raw["currentStep"]["terminal"].bool != true, options.count > 1 else { return nil }
             let choice = selected.first ?? ""
-            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice },
+            return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice } && ChoiceBranchKit.writable(raw),
                                 title: Text("playkit.branch.confirmPick"), identifier: "playkit.submit.branch")
         case .coinFlip:
             // MP `playkit-coinflip`: the screen deliberately has no button; the coin itself is the tap target.

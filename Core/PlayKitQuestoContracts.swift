@@ -55,7 +55,8 @@ public struct PlayKitHangmanProjection: Equatable {
     public let poolMalformed: Bool
 
     public init(segment: PlayWireValue) {
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         slots = (segment["slots"].array ?? []).enumerated().map { offset, row in
             let kind = PlayKitHangmanSlot.Kind(rawValue: row["kind"].text ?? "") ?? .blank
             let index = row["i"].integer ?? offset
@@ -102,7 +103,8 @@ public struct PlayKitHangmanProjection: Equatable {
         }
         guard parsed.contains(where: \.isEditable) else { throw PlayExperienceError.malformed }
         if segment["length"] != .null { guard segment["length"].integer == parsed.count else { throw PlayExperienceError.malformed } }
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         slots = parsed
         solved = segment["solved"].bool == true
         display = solved ? (segment["display"].text ?? "") : ""
@@ -420,7 +422,8 @@ public struct PlayKitAlbumProjection: Equatable {
         let r5 = outcomeRulesVersion == 1
         done = segment["done"].bool == true
         completionEnabled = r5
-        title = segment["title"].text ?? ""
+        // MP `albumKit`: an R5 album is always titled 相册; the segment title is ignored.
+        title = r5 ? "" : (segment["title"].text ?? "")
         // Before completion, R5 images are author art; only the completion receipt is player evidence.
         let rows = r5 && !done ? [] : (segment["images"].array ?? [])
         photos = rows.enumerated().compactMap { offset, row in

@@ -123,8 +123,11 @@ extension PlayKitScreen {
 
     /// The single prominent button: continue once the game is over, otherwise the kit's own action.
     var nativeBottomAction: NativeGameSubmit? {
+        // MP accusation: the kit owns its bar — 指认 X while investigating, nothing while 结果确认中, 继续 at the ending.
+        if accusationProjection != nil { return model.isCurrent ? nativeChildSubmit : nil }
         if presentation != .inline, nativeShowsContinue {
-            return NativeGameSubmit(title: Text("playkit.story.continue"), enabled: true,
+            // MP compare: 继续 (not 继续故事) once marked right or out of tries.
+            return NativeGameSubmit(title: Text(kind == .compare ? "playkit.hangman.continue" : "playkit.story.continue"), enabled: true,
                                     identifier: "playkit.story.continue", action: { dismiss() })
         }
         if let kitSubmit = nativeKitSubmit { return kitSubmit }
@@ -248,6 +251,14 @@ extension PlayKitScreen {
             if kind != .qa, let source = PlayKitReferenceImage.source(in: raw) {
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
+            }
+            if model.state?.deadlineAt != nil, raw["writable"].bool != false {
+                // MP play-stage 限时 bar (branch, qa, estimate, …). The play payload has no server clock, so the
+                // shell names the timed round instead of ticking from the phone (same rule as the legacy screen).
+                Label("playkit.timedRound", systemImage: "timer")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.timedRound")
             }
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }

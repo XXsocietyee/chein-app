@@ -435,6 +435,8 @@ extension PlayKitScreen {
     @State private var selection = PlayCompareSelection()
     @State private var confirmReload = false
     @State private var issue: PlayExperienceError?
+    /// MP `onToggle` clears the verdict line: once the player changes a mark, the last 还没标对 line goes away.
+    @State private var editedSinceVerdict = false
 
     private var question: PlayCompareQuestion? { try? PlayCompareQuestion(segment) }
     private var stale: Bool { selection.revision != revision }
@@ -452,6 +454,7 @@ extension PlayKitScreen {
             }
         }
         .onAppear { if selection.revision == nil, let question { selection.restore(question, revision: revision) } }
+        .onChange(of: question?.attempts) { _, _ in editedSinceVerdict = false }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
         .sensoryFeedback(.selection, trigger: selection.marked)
         .confirmationDialog(Text("playkit.compare.reloadQuestion"), isPresented: $confirmReload, titleVisibility: .visible) {
@@ -466,7 +469,7 @@ extension PlayKitScreen {
     /// MP `so__fb`: 全标对了 / 次数用完了，这次不扣生命 / 还没标对，再对照一遍 once judged; a changed question and a write
     /// issue stay here too (native recovery).
     @ViewBuilder private func statusSection(_ question: PlayCompareQuestion) -> some View {
-        let judged = question.attempts > 0 || question.finished
+        let judged = question.finished || (question.attempts > 0 && !editedSinceVerdict)
         let recover = !question.finished && stale
         if judged || recover || issue != nil {
             Section {
@@ -501,6 +504,7 @@ extension PlayKitScreen {
                 let on = selection.marked.contains(item.id)
                 Button {
                     selection.toggle(item.id, question: question, revision: currentRevision())
+                    editedSinceVerdict = true
                     onDirty()
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -530,7 +534,8 @@ extension PlayKitScreen {
 
     private var primaryAction: NativeGameSubmit? {
         guard let question, !question.finished else { return nil }
-        return NativeGameSubmit(title: Text("playkit.compare.submit"), enabled: enabled && !stale, busy: busy,
+        // MP: 就标这些 stays grey until at least one row is marked.
+        return NativeGameSubmit(title: Text("playkit.compare.submit"), enabled: enabled && !stale && !selection.marked.isEmpty, busy: busy,
                                 identifier: "playkit.submit.compare",
                                 action: {
                                     do {
@@ -652,12 +657,21 @@ extension PlayKitScreen {
         }
         if let suspect {
             Section {
+                // MP: tap the card for the next suspect; swipe left / right (≥ 40 pt, mostly horizontal) for next / previous.
                 suspectCard(suspect)
                     .id(suspect.id)
                     .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.push(from: .trailing))
+                    .contentShape(Rectangle())
+                    .onTapGesture { next() }
+                    .gesture(DragGesture(minimumDistance: 20).onEnded { value in
+                        let dx = value.translation.width, dy = value.translation.height
+                        guard abs(dx) >= 40, abs(dx) > abs(dy) * 1.5 else { return }
+                        flip(by: dx < 0 ? 1 : -1)
+                    })
                 if projection.suspects.count > 1 {
+                    // MP ghost button 再想想 next to 指认 X: look at the next suspect.
                     Button(action: next) {
-                        Label("playkit.accusation.next", systemImage: "chevron.right")
+                        Label("playkit.accusation.thinkAgain", systemImage: "chevron.right")
                     }
                     .accessibilityIdentifier("playkit.accusation.next")
                 }
@@ -697,17 +711,25 @@ extension PlayKitScreen {
         .accessibilityValue(Text("playkit.accusation.position \(current + 1) \(projection.suspects.count)"))
     }
 
-    private func next() {
+    private func next() { flip(by: 1) }
+
+    /// MP `_flipBy(±1)`: wraps both ways; blocked while the confirmation is open.
+    private func flip(by step: Int) {
         let count = projection.suspects.count
         guard count > 1, !confirmOpen else { return }
-        withAnimation(reduceMotion ? nil : .smooth) { current = (current + 1) % count }
+        withAnimation(reduceMotion ? nil : .smooth) { current = ((current + step) % count + count) % count }
     }
 
     private func clueSheet(_ clue: PlayKitAccusationProjection.Clue) -> some View {
         NavigationStack {
             List {
-                if let image = clue.image {
-                    Section { PlayKitArtwork(source: image, approvedHosts: approvedHosts).frame(maxWidth: .infinity).accessibilityHidden(true) }
+                // MP clue popup: 线索 heading, then image, name, text, 收起.
+                Section {
+                    if let image = clue.image {
+                        PlayKitArtwork(source: image, approvedHosts: approvedHosts).frame(maxWidth: .infinity).accessibilityHidden(true)
+                    }
+                } header: {
+                    Text("playkit.accusation.clue").accessibilityAddTraits(.isHeader)
                 }
                 if !clue.text.isEmpty {
                     Section { Text(verbatim: clue.text).fixedSize(horizontal: false, vertical: true) }

@@ -297,6 +297,8 @@ import VisionKit
     var complete: (() -> Void)? = nil
     var close: () -> Void
     @State private var current = 0
+    @State private var pageWidth: CGFloat = 0
+    @State private var openedAt = Date()
     var body: some View {
         VStack(spacing: 16) {
             Group {
@@ -306,7 +308,11 @@ import VisionKit
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("playkit.album.title")
             if projection.photos.isEmpty {
-                ContentUnavailableView("playkit.album.title", systemImage: "photo.on.rectangle")
+                // MP: an R5 album before completion is the bare glass — no photo, no count.
+                RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous)
+                    .fill(.quaternary)
+                    .frame(minHeight: 320)
+                    .accessibilityHidden(true)
             } else {
                 TabView(selection: $current) {
                     ForEach(Array(projection.photos.enumerated()), id: \.element.id) { index, photo in
@@ -318,6 +324,13 @@ import VisionKit
                 .tabViewStyle(.page(indexDisplayMode: .automatic))
                 .indexViewStyle(.page(backgroundDisplayMode: .always))
                 .frame(minHeight: 320)
+                // MP album-glass: tap the left 30% / right 70% for the previous / next photo; the ring wraps.
+                .background(GeometryReader { geometry in
+                    Color.clear
+                        .onAppear { pageWidth = geometry.size.width }
+                        .onChange(of: geometry.size.width) { _, width in pageWidth = width }
+                })
+                .simultaneousGesture(SpatialTapGesture().onEnded { value in sideTap(value.location.x) })
                 .accessibilityLabel(Text("playkit.album.carousel"))
                 .accessibilityIdentifier("playkit.album.ring")
                 // MP `album`: page count right under the photos, then the photo's line (only when it has one).
@@ -356,6 +369,22 @@ import VisionKit
         .frame(maxWidth: .infinity)
         .accessibilityIdentifier("playkit.album.view")
         .cyDomainScreen(.game)
+        .onAppear { openedAt = Date(); current = 0 }
+        // MP: when the album finishes while open (> 0.5 s), it closes itself 1.2 s later to reveal 继续故事.
+        .onChange(of: projection.done) { old, next in
+            guard !old, next, Date().timeIntervalSince(openedAt) > 0.5 else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(1200))
+                close()
+            }
+        }
+    }
+
+    private func sideTap(_ x: CGFloat) {
+        let count = projection.photos.count
+        guard count > 1, pageWidth > 0 else { return }
+        if x < pageWidth * 0.3 { current = (current - 1 + count) % count }
+        else if x > pageWidth * 0.7 { current = (current + 1) % count }
     }
 }
 
