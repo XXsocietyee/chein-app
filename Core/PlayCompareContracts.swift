@@ -20,14 +20,20 @@ public struct PlayCompareQuestion: Equatable {
             guard let text = value.text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf16.count <= limit else { throw PlayExperienceError.malformed }
             return text
         }
+        /// MP renders a missing side label or row time as nothing (`wx:if="{{side.label}}"`, `time || ''`).
+        func optionalText(_ value: PlayWireValue, limit: Int) throws -> String {
+            if value == .null { return "" }
+            guard let text = value.text, text.utf16.count <= limit else { throw PlayExperienceError.malformed }
+            return text.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         var known = Set<String>()
         func side(_ raw: PlayWireValue) throws -> Side {
-            let label = try text(raw["label"], limit: 20)
+            let label = try optionalText(raw["label"], limit: 20)
             guard let rows = raw["items"].array, (2...20).contains(rows.count) else { throw PlayExperienceError.malformed }
             let items = try rows.map { row -> Item in
                 let id = try text(row["id"], limit: 32)
                 guard id.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) != nil, known.insert(id).inserted else { throw PlayExperienceError.malformed }
-                return Item(id: id, time: try text(row["time"], limit: 16), text: try text(row["text"], limit: 200))
+                return Item(id: id, time: try optionalText(row["time"], limit: 16), text: try text(row["text"], limit: 200))
             }
             return Side(label: label, items: items)
         }

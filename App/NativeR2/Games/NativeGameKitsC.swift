@@ -509,7 +509,9 @@ extension PlayKitScreen {
                 } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: item.time).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            if !item.time.isEmpty {
+                                Text(verbatim: item.time).font(.caption).monospacedDigit().foregroundStyle(.secondary)
+                            }
                             Text(verbatim: item.text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
@@ -522,13 +524,13 @@ extension PlayKitScreen {
                     .contentShape(Rectangle())
                 }
                 .disabled(!enabled || stale || question.finished)
-                .accessibilityLabel(Text(verbatim: side.label + ", " + item.time + ", " + item.text))
+                .accessibilityLabel(Text(verbatim: [side.label, item.time, item.text].filter { !$0.isEmpty }.joined(separator: ", ")))
                 .accessibilityValue(Text(on ? LocalizedStringKey("playkit.compare.selected") : LocalizedStringKey("playkit.compare.unselected")))
                 .accessibilityAddTraits(on ? .isSelected : [])
                 .accessibilityIdentifier("playkit.compare.item." + item.id)
             }
         } header: {
-            Text(verbatim: side.label)
+            if !side.label.isEmpty { Text(verbatim: side.label) }
         }
     }
 

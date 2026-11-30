@@ -384482,6 +384482,40 @@
           }
         }
       }
+    },
+    "playCard.spinLabel %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3D collectible card %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立体藏品卡 %@"
+          }
+        }
+      }
+    },
+    "playCard.dragHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to turn it around"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拖动转一圈"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

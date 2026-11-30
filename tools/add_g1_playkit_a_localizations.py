@@ -68,6 +68,9 @@ S = {
     'playkit.album.cta.reselect': ('Choose another photo', '重新选择照片'),
     'playkit.album.source.camera': ('Take a photo', '拍照'),
     'playkit.album.source.library': ('Choose from Photos', '从相册选择'),
+    # cy/spin-card
+    'playCard.spinLabel %@': ('3D collectible card %@', '立体藏品卡 %@'),
+    'playCard.dragHint': ('Drag to turn it around', '拖动转一圈'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }

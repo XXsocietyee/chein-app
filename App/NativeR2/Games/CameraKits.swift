@@ -414,6 +414,8 @@ import VisionKit
     @State private var frame = 0
     @State private var scope = UUID()
     @State private var appeared = false
+    /// MP spin-card turntable: the frame where the current drag started.
+    @State private var dragStartFrame: Int?
     private var card: ObjectCard { receipt.card }
     private var media: (any ObjectCardImageLoading)? {
         let origins = Set(approvedHosts.compactMap { host -> String? in
@@ -430,11 +432,29 @@ import VisionKit
                         ObjectCardArtwork(url: card.frame(at: frame).isEmpty ? card.thumbnail : card.frame(at: frame), label: card.title,
                                           media: media, expectedScope: scope, currentScope: { isCurrent() ? scope : UUID() })
                             .frame(maxWidth: .infinity, minHeight: 240)
+                            // MP `cy-spin-card`: drag sideways to turn the card, one frame per 30 pt.
+                            .gesture(DragGesture(minimumDistance: 8).onChanged { value in
+                                guard isCurrent(), card.hasRotationFrames else { return }
+                                let start = dragStartFrame ?? frame
+                                if dragStartFrame == nil { dragStartFrame = start }
+                                let count = card.frames.count
+                                let step = Int((value.translation.width / 30).rounded(.towardZero))
+                                frame = ((start + step) % count + count) % count
+                            }.onEnded { _ in dragStartFrame = nil })
+                            .accessibilityLabel(Text("playCard.spinLabel \(card.title)"))
                             .accessibilityAdjustableAction { direction in
                                 guard isCurrent(), card.hasRotationFrames else { return }
                                 switch direction { case .increment: move(1); case .decrement: move(-1); @unknown default: break }
                             }
+                        // MP `sc__cap`: the caption sits under the card title on the card.
+                        if !card.caption.isEmpty {
+                            Text(verbatim: card.caption).font(.footnote).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("playCard.caption")
+                        }
                         if card.hasRotationFrames {
+                            Text("playCard.dragHint").font(.footnote).foregroundStyle(.secondary)
+                                .frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("playCard.dragHint")
                             HStack {
                                 Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
                                     .labelStyle(.iconOnly)
