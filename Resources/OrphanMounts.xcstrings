@@ -32,6 +32,38 @@
           }
         }
       }
+    },
+    "orphanMount.orientScore.entry.issue": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Character card and score are unavailable right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "角色卡与成绩入口暂不可用"
+          }
+        }
+      }
+    },
+    "orphanMount.orientScore.entry.retry": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新加载"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

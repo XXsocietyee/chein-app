@@ -1431,3 +1431,17 @@ Rebased on `origin/mp/r3-mine` (tip `7735dfa3c`, continue 109); merged `origin/u
 
 Compile check: only removed modifiers from a `Text` in a `switch` case; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+=======
+
+## Continue 111 (11-30, hourly run): orient-score entry issue copy (k60 #705)
+
+Rebased on `origin/mp/r3-mine` (tip `f60fabae9`, continue 110); merged `origin/ui/combined-r7` (`02224f2da`; only other lanes' receipts conflicted, took combined) and `origin/mp/r3-mine-b` (run 35: #688 fixed, so the `MyProjectMutationViews` hand-off from continue 110 is closed **(B lane)**). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 22 (`f91d671c1`) closes #667 and hands one new row `→ mine`: #705 (copy-only). Split at run start (15:45 rule): one open row → A half.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 参与详情 (`subpackageMember` mycanyuinfo) → 定向成绩 entry, unavailable state, k60 #705 | `App/OrphanScreenMounts.swift:95-103`; `Resources/OrphanMounts.xcstrings` | C | **Fixed.** The MP cy-error line and its retry used inline `CoreLoopCopy.t(zh, en)`: now table keys `orphanMount.orientScore.entry.issue` (角色卡与成绩入口暂不可用 / Character card and score are unavailable right now) and `orphanMount.orientScore.entry.retry` (重新加载 / Reload) in the same `OrphanMounts` table as the entry title, same words. The now-unused `locale` environment property is removed. Identifiers `playerJourney.orientScore.entry.issue/retry` unchanged; no test or contract pins the old literals. |
+
+Compile check: `Text(_ key: LocalizedStringKey, tableName:)` is the same form as the entry label two lines below (`Text("orphanMount.orientScore.entry", tableName: "OrphanMounts")`); `locale` had no other use in the struct; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+>>>>>>> origin/ui/combined-r7

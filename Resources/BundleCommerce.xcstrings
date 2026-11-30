@@ -161,6 +161,23 @@
         }
       }
     },
+    "bundle.appeal.evidence.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Evidence attached: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已附证据 %1$lld 份，共 %2$lld 份"
+          }
+        }
+      }
+    },
     "bundle.appeal.failed": {
       "localizations": {
         "en": {
