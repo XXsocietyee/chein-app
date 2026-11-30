@@ -493,7 +493,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 ForEach(detail.tickets) { ticket in
                     ActivityTicketRow(ticket:ticket, startsExpanded: Self.onlySelectableTicketID(detail.tickets) == ticket.id)
                 }
-            } header: { E1IconHeader(systemImage: "ticket", title: CoreLoopCopy(locale: locale).t("票种", "Tickets")) }
+            } header: { E1IconHeader(systemImage: "ticket", title: appLocalized("activity.tickets", locale: locale)) }
             .id(E1ActivityAnchor.tickets.rawValue)
             // Mini-program order: reviews (count, 写评价, 还没有评价) follow the tickets on the first fold.
             ActivityReviewsSection(reviews: detail.reviews) {
@@ -751,7 +751,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     private func pinnedSummary(_ detail: ActivityDetail, includeGoing: Bool = true) -> Text? {
         let amount = detail.summary.minimumAmount
         var parts: [Text] = []
-        if let amount, amount == 0 { parts.append(Text(verbatim: CoreLoopCopy(locale: locale).t("免费", "Free"))) }
+        if let amount, amount == 0 { parts.append(Text(verbatim: appLocalized("activity.price.free", locale: locale))) }
         else if let amount, amount > 0 { let yuan = LocaleDisplay.money(amount, locale: locale)  // owner decision 9: ¥12.50
             parts.append(Text("activity.pinned.price \(yuan)")) }
         if includeGoing, let count = ActivityDetailHeaderFacts(detail: detail).registrationCount { parts.append(Text("activity.pinned.going \(count)")) }
@@ -775,7 +775,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                ActivityHostCancelRules.isHost(hostMemberID: detail.hostMemberID, accountID: access.accountID) {
                 // R7-PC-C1-4 (r1 PC-C-1-5): MP host footer is 取消活动并退款, not 立即报名.
                 Button(role: .destructive) { showsHostCancelFromFooter = true } label: {
-                    Text(verbatim: CoreLoopCopy(locale: locale).t("取消活动并退款", "Cancel event & refund"))
+                    Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
@@ -796,7 +796,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 // 取消活动并退款, never 立即报名. The refund write is money (TEST-only), so in Release it is shown disabled.
                 VStack(spacing: CYSpacing.xxs) {
                     Button(role: .destructive) {} label: {
-                        Text(verbatim: CoreLoopCopy(locale: locale).t("取消活动并退款", "Cancel event & refund"))
+                        Text(verbatim: appLocalized("activity.hostCancel.title", locale: locale))
                             .frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                     }
                     .buttonStyle(.bordered)
@@ -878,7 +878,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     }
 }
 
-/// Source detail meta rows. Unknown values stay an em dash, never zero. System text styles only.
+/// Source detail meta rows. Unknown values are never zero or a dash: no category hides 分类, no place reads 位置待确认. System text styles only.
 @MainActor private struct ActivityDetailMetaSection: View {
     let facts: ActivityDetailHeaderFacts
     /// MP `openLocation`: the 集合点 row opens Maps when the activity has coordinates.
@@ -893,11 +893,14 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     }
     var body: some View {
         Section {
-            LabeledContent {
-                Text(verbatim: facts.categoryText ?? "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: facts.categoryText))
-            } label: { factLabel("activityParity.header.category", systemImage: "tag") }
-            .font(.body)
-            .accessibilityIdentifier("activity.detail.category")
+            // OWNER GOAL P0 (no placeholder as data): MP prints 分类 「—」 when there is no category; native hides the row.
+            if let categoryText = facts.categoryText {
+                LabeledContent {
+                    Text(verbatim: categoryText)
+                } label: { factLabel("activityParity.header.category", systemImage: "tag") }
+                .font(.body)
+                .accessibilityIdentifier("activity.detail.category")
+            }
             if let onOpenLocation {
                 // Sweep 23:19 zh rep3-activity-detail: the list button tinted the label and icon too; the label reads like
                 // the other facts and only the place carries the link tint.
@@ -944,7 +947,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         switch facts.meetingPoint {
         case .named(let place): Text(verbatim: place)
         case .mapOnly: Text("activityParity.header.meetingPointOnMap")
-        case .unconfirmed: Text(verbatim: "—")
+        case .unconfirmed: Text("activityParity.header.meetingPointUnconfirmed")
         }
     }
 

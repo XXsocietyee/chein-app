@@ -398,7 +398,7 @@ struct E3VideoCard: View {
         .frame(width: 240, height: 150)
         .overlay(alignment: .bottomTrailing) {
             Text(verbatim: duration).cyText(.meta, weight: .semibold).monospacedDigit().foregroundStyle(.white)
-                .padding(.horizontal, 8).padding(.vertical, 3).background(.ultraThinMaterial, in: Capsule())
+                .padding(.horizontal, 8).padding(.vertical, 3).background(.thickMaterial, in: Capsule())
                 .environment(\.colorScheme, .dark).padding(CYSpacing.sm)
         }
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
