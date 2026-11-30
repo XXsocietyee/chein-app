@@ -51,3 +51,20 @@ final class PlayKitAlbumUploadStateTests: XCTestCase {
         XCTAssertEqual(PlayKitAlbumUploadState.failure(.malformed), .reselect)
     }
 }
+
+/// MP `utils/kit-draft.js` (G1-playkit-a).
+final class PlayKitDraftStoreTests: XCTestCase {
+    func testDraftRoundTripAndEmptyScopeStoresNothing() throws {
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: "PlayKitDraftStoreTests"))
+        defaults.removePersistentDomain(forName: "PlayKitDraftStoreTests")
+        let store = PlayKitDraftStore(defaults: defaults)
+        XCTAssertNil(PlayKitDraftStore.key(scope: nil, kind: "note"))
+        XCTAssertNil(PlayKitDraftStore.key(scope: "", kind: "note"))
+        let key = PlayKitDraftStore.key(scope: "cn:7:s1:n2", kind: "note")
+        XCTAssertEqual(key, "cy_kit_draft:cn:7:s1:n2:note")
+        store.write(key, ["text": "半句话"])
+        XCTAssertEqual(store.read(key), ["text": "半句话"])
+        store.clear(key)
+        XCTAssertEqual(store.read(key), [:])
+    }
+}

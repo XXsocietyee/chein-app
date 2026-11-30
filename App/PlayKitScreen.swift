@@ -102,6 +102,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if !open { review = nil; reviewedCompletion = nil }
         }
         .onChange(of: dirty) { _, next in reportDirty?(next) }
+        .onChange(of: text) { _, _ in saveKitDraft() }
+        .onChange(of: answers) { _, _ in saveKitDraft() }
+        .onChange(of: profileStep) { _, _ in saveKitDraft() }
+        .onChange(of: projection.complete) { _, _ in clearKitDraftIfDone() }
         .onChange(of: model.state?.sessionID) { _, next in
             if sessionIdentity != next { clearTransient(); sessionIdentity = next; loaded = false; loadInitial() }
         }
@@ -326,6 +330,42 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         if kind == .diyName { text = segment["name"].text ?? "" }
         if kind == .dailySign { text = segment["myText"].text ?? "" }
         if kind == .profile { answers = (segment["answers"].object ?? [:]).compactMapValues(\.text); avatarURL = segment["avatarUrl"].text ?? "" }
+        restoreKitDraft()
+    }
+    // MARK: Drafts (MP `utils/kit-draft.js`)
+
+    private var kitDraftKey: String? {
+        guard kind == .note || kind == .profile else { return nil }
+        return PlayKitDraftStore.key(scope: model.draftScope, kind: kind.rawValue)
+    }
+    /// Done kits drop their draft; an open note / profile picks up where the player left off.
+    private func restoreKitDraft() {
+        guard let key = kitDraftKey else { return }
+        let store = PlayKitDraftStore()
+        if projection.complete { store.clear(key); return }
+        let draft = store.read(key)
+        if kind == .note, text.isEmpty, let saved = draft["text"] { text = saved }
+        if kind == .profile {
+            for (field, value) in draft where field.hasPrefix("a.") && answers[String(field.dropFirst(2))] == nil {
+                answers[String(field.dropFirst(2))] = value
+            }
+            if let step = draft["step"].flatMap(Int.init), step >= 0 { profileStep = step }
+        }
+    }
+    func saveKitDraft() {
+        // Only the player's own edits are saved; clearing the screen on close never overwrites the draft.
+        guard loaded, dirty, let key = kitDraftKey, !projection.complete else { return }
+        var value: [String: String] = [:]
+        if kind == .note { value["text"] = text }
+        if kind == .profile {
+            for (field, answer) in answers { value["a." + field] = answer }
+            value["step"] = String(profileStep)
+        }
+        PlayKitDraftStore().write(key, value)
+    }
+    func clearKitDraftIfDone() {
+        guard projection.complete, let key = kitDraftKey else { return }
+        PlayKitDraftStore().clear(key)
     }
     private func clearTransient() {
         if kind == .photoCheck { model.clearObjectCardReceipt() }

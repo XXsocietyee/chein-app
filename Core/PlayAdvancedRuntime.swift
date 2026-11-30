@@ -366,6 +366,11 @@ extension PlayExperienceService {
         }
     }
     public var isCurrent: Bool { owner != nil && owner == currentSession() }
+    /// MP `story-resume.js#draftKey` account part: drafts are kept per signed-in account and namespace.
+    public var draftScope: String? {
+        guard isCurrent, let owner, let state else { return nil }
+        return "\(owner.namespace):\(owner.accountID):s\(state.sessionID):n\(state.nodeID)"
+    }
     public var canInteract: Bool {
         isCurrent && phase == "ready" && pending == nil && !modInstallationRecoveryRequired && state?.status == "RUNNING" &&
         (!modProofRequired || (modJournal != nil && state.flatMap { try? ModInstallationNativeRuntimeProof(state: $0) } != nil))
