@@ -70,7 +70,7 @@ public struct ChallengePOINode: Codable, Equatable, Sendable {
         self.description = description
         self.latitude = latitude
         self.longitude = longitude
-        self.radiusM = radiusM > 0 ? radiusM : 100
+        self.radiusM = radiusM > 0 ? radiusM : 80
         self.photoRequired = photoRequired
         self.question = question
         self.options = options
@@ -91,7 +91,7 @@ public struct ChallengePOINode: Codable, Equatable, Sendable {
         let desc = raw["description"].text ?? raw["desc"].text ?? ""
         let lat = raw["latitude"].double ?? raw["lat"].double
         let lng = raw["longitude"].double ?? raw["lng"].double
-        let radius = raw["radiusM"].double ?? raw["radius"].double ?? 100.0
+        let radius = raw["radiusM"].double ?? raw["radius"].double ?? 80.0  // MP poi-challenge `Number(n.radiusM || 80)`
         let photoReq = raw["photoRequired"].bool == true || raw["needPhoto"].bool == true
         let question = raw["question"].text ?? raw["quizQuestion"].text ?? ""
         let options: [String] = (raw["options"].array ?? raw["quizOptions"].array ?? []).compactMap { item in
@@ -264,12 +264,19 @@ public enum ChallengePOIRules {
             throw NSError(domain: "ChallengePOI", code: 10, userInfo: [NSLocalizedDescriptionKey: W8Text.t("上次提交结果待核对，请先刷新节点状态", "The last submission is awaiting confirmation. Refresh the station status first.")])
         }
         if node.latitude != nil && node.longitude != nil {
+            // MP poi-challenge `_submit`: wx.getLocation fail → 需要定位才能确认你到了这里.
+            guard userLat != nil, userLon != nil else {
+                throw NSError(domain: "ChallengePOI", code: 1, userInfo: [NSLocalizedDescriptionKey: W8Text.t("需要定位才能确认你到了这里", "Location is needed to confirm you're here")])
+            }
             let arrival = ChallengePOIRules.checkArrival(node: node, userLatitude: userLat, userLongitude: userLon)
             withinRange = arrival.withinRange
             distanceMeters = arrival.distanceMeters
             guard arrival.withinRange else {
-                let distStr = arrival.distanceMeters.map { W8Text.t("（当前距离约 \($0)m）", " (currently about \($0)m away)") } ?? ""
-                throw NSError(domain: "ChallengePOI", code: 1, userInfo: [NSLocalizedDescriptionKey: W8Text.t("距离地标过远，请走近后再试\(distStr)", "You are too far from the landmark. Move closer and try again\(distStr)")])
+                // MP roam-place-map `gapText(away - radius)`: 还差 N 米 (at least 1).
+                let gap = arrival.distanceMeters.map { max(1, Int((Double($0) - node.radiusM).rounded())) }
+                let text = gap.map { W8Text.t("还差 \($0) 米", "\($0) m to go") }
+                    ?? W8Text.t("需要定位才能确认你到了这里", "Location is needed to confirm you're here")
+                throw NSError(domain: "ChallengePOI", code: 1, userInfo: [NSLocalizedDescriptionKey: text])
             }
         }
         if node.photoRequired && uploadedPhotoUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
