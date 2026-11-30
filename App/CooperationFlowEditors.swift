@@ -285,7 +285,7 @@ struct CoopFlowHandleEditor: View {
     private var modalTitle: String {
         switch action {
         case .accept:
-            return MerchantAreaCopy.text("接受合作邀约", "Accept cooperation invite", locale)
+            return MerchantAreaCopy.text("接受合作", "Accept cooperation", locale)
         case .reject:
             return MerchantAreaCopy.text("拒绝这条邀约", "Reject this invite", locale)
         case .cancel:
@@ -298,13 +298,13 @@ struct CoopFlowHandleEditor: View {
     private var modalMessage: String {
         switch action {
         case .accept:
-            return MerchantAreaCopy.text("确认进入提交预览，核对无误后发送决定。", "Continue to review your acceptance before submitting.", locale)
+            return MerchantAreaCopy.text("接受后条款锁定，按这张单结算", "Once accepted, the terms lock and this order is what gets settled", locale)
         case .reject:
-            return MerchantAreaCopy.text("拒绝理由会连同决定一起发给对方。", "Your decline reason will be sent to the other party.", locale)
+            return MerchantAreaCopy.text("拒绝后对方可以改条款再邀你。", "After you decline, they can change the terms and invite you again.", locale)
         case .cancel:
             return currentStatus == 1
                 ? MerchantAreaCopy.text("锁价开卖前可取消；锁价后需联系客服协商。", "You can cancel before price lock; after price lock, contact support.", locale)
-                : MerchantAreaCopy.text("撤回后对方将无法接受这条邀约。", "Withdrawing prevents the other party from accepting this invite.", locale)
+                : MerchantAreaCopy.text("撤回后邀约结束，双方仍可查看处理记录。", "Withdrawing ends the invite; both sides can still see the history.", locale)
         }
     }
 
@@ -346,9 +346,7 @@ struct CoopFlowHandleEditor: View {
             cancelTitle: MerchantAreaCopy.text("再想想", "Reconsider", locale),
             confirmTitle: action == .cancel && currentStatus == 1
                 ? MerchantAreaCopy.text("提交取消", "Confirm cancel", locale)
-                : action == .reject
-                    ? MerchantAreaCopy.text("确认拒绝", "Decline", locale)
-                    : MerchantAreaCopy.confirm(locale),
+                : modalTitle, // MP invite-detail _confirm: confirmText repeats the title
             isDestructive: action != .accept,
             onCancel: { confirmHandle = false },
             onConfirm: {

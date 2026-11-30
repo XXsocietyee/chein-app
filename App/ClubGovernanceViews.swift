@@ -2155,6 +2155,9 @@ struct ClubGovernanceReadView: View {
                     // mp-club r3 pass 8 (MP topic-detail wxml:648 topic-name, club-topic-end-confirm js observers): the topic name
                     // heads the 结束主题 confirm. Display only: the draft keeps just the cancellationEpoch anchor.
                     edit(.endTopic, seed: ["cancellationEpoch": value["cancellationEpoch"], "topicName": value["topicName"]])
+                    // G2 pages-ops (MP topic-detail/index.wxml:535,539): row sub line + foot under 结束主题.
+                    Text("club.gov.endTopic.subtitle").font(.footnote).foregroundStyle(.secondary)
+                    Text("club.gov.endTopic.footer").font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("club.gov.chapters") { ForEach(Array((value["chapters"].array ?? []).enumerated()), id: \.offset) { _, row in
                     ClubGovernanceFactRows(value: row, fields: ["name", "category", "recruiting", "merchantCount", "finishTime"])

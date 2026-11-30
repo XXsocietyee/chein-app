@@ -1928,13 +1928,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End topic and review refunds"
+            "value": "End topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束主题并审核退款"
+            "value": "结束主题"
           }
         }
       }

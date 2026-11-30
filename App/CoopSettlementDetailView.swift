@@ -74,13 +74,13 @@ import SwiftUI
         List {
             CYHeroHeader("cooperation.settlement.title").listRowBackground(Color.clear).listRowSeparator(.hidden)
             if id <= 0 { missingParameter }
-            else if reader.session == nil { CYStatusChip("cooperation.login", tone: .neutral, systemImage: "person.crop.circle.badge.questionmark").accessibilityIdentifier("cooperation.settlement.login") }
+            else if reader.session == nil { CYStatusChip("merchantCoop.nearby.signIn", tone: .neutral, systemImage: "person.crop.circle.badge.questionmark").accessibilityIdentifier("cooperation.settlement.login") }
             else if let detail {
                 if loading { notice("cooperation.settlement.refreshing", "cooperation.settlement.refreshing.detail", id: "refreshing") }
                 if case .failed(let message)? = issue {
                     Section {
                         notice("cooperation.settlement.staleError", nil, verbatim: message, id: "stale")
-                        CYPillButton("cooperation.refresh", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
+                        CYPillButton("action.retry", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
                     }
                 }
                 content(detail)
@@ -168,7 +168,7 @@ import SwiftUI
                 notice("cooperation.settlement.failed", message == nil ? "cooperation.settlement.reload" : nil, verbatim: message, id: "permission")
             case .failed(let message):
                 notice("cooperation.settlement.failed", message == nil ? "cooperation.settlement.failed.detail" : nil, verbatim: message, id: "failed")
-                CYPillButton("cooperation.refresh", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
+                CYPillButton("action.retry", style: .secondary) { refresh = UUID() }.accessibilityIdentifier("cooperation.settlement.retry")
             }
         }
     }

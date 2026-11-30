@@ -20123,13 +20123,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "End topic and review refunds"
+            "value": "End topic"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结束主题并审核退款"
+            "value": "结束主题"
           }
         }
       }
@@ -43492,13 +43492,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This account cannot view profit share"
+            "value": "You can't view profit share with this role"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前账号无法查看分润"
+            "value": "当前身份不能查看分润"
           }
         }
       }
@@ -43524,13 +43524,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Profit share data did not load"
+            "value": "Couldn't load profit share"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "分润数据没加载出来"
+            "value": "分润数据加载失败"
           }
         }
       }
@@ -46092,13 +46092,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Settlement details did not load"
+            "value": "Couldn't load settlement details"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算详情没加载出来"
+            "value": "结算详情加载失败"
           }
         }
       }
@@ -383794,6 +383794,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "club.gov.endTopic.subtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unredeemed tickets are refunded at full price"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未核销票原价退回"
+          }
+        }
+      }
+    },
+    "club.gov.endTopic.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed orders are handed to the platform"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已核销订单转平台处理"
           }
         }
       }
