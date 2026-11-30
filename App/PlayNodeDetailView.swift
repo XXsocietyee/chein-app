@@ -124,7 +124,17 @@ struct PlayNodeDetailView: View {
                 if let reason = snapshot.lockReason(node), !reason.isEmpty { Text(verbatim: reason) }
                 if let note = snapshot.result.timeNote, snapshot.availability != .active, !note.isEmpty { Text(verbatim: note) }
                 if let hours = node.businessTime, !hours.isEmpty { LabeledContent("play.businessTime") { Text(verbatim: hours) } }
-                if let open = node.openStatus, !open.isEmpty { LabeledContent("play.openStatus") { Text(verbatim: open) } }
+                // MP play-open-state.js: 营业中 / 即将打烊 / 已打烊, from the server or the hours; nothing when unknown.
+                if let open = PlayOpenState.resolve(openStatus: node.openStatus, businessTime: node.businessTime) {
+                    LabeledContent("play.openStatus") {
+                        switch open {
+                        case .open(let text): CYStatusChip(verbatim: text, tone: .success, systemImage: "clock")
+                        case .soon(let text): CYStatusChip(verbatim: text, tone: .warning, systemImage: "clock.badge.exclamationmark")
+                        case .off(let text): CYStatusChip(verbatim: text, tone: .neutral, systemImage: "moon.zzz")
+                        }
+                    }
+                    .accessibilityIdentifier("play.node.openState")
+                }
             }
             if snapshot.isStoryLocked(node) {
                 Section {

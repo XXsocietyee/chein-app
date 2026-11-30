@@ -208,3 +208,17 @@ final class PlayLeadChapterHoldTests: XCTestCase {
         XCTAssertNil(PlayLeadChapterHold.releaseCue(previous: nil, next: two))
     }
 }
+
+/// MP pages/play/utils/play-open-state.js `resolveOpenState`.
+final class PlayOpenStateTests: XCTestCase {
+    func testServerStatusWinsThenHoursThenNothing() {
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "即将打烊", businessTime: "09:00-22:00", nowMinutes: 600), .soon("即将打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "营业中", businessTime: nil), .open("营业中"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: "已打烊", businessTime: nil), .off("已打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "09:00-22:00", nowMinutes: 600), .open("营业中"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "09:00-22:00", nowMinutes: 23 * 60), .off("已打烊"))
+        XCTAssertEqual(PlayOpenState.resolve(openStatus: nil, businessTime: "20:00-02:00", nowMinutes: 60), .open("营业中"))
+        XCTAssertNil(PlayOpenState.resolve(openStatus: nil, businessTime: "00:00-24:00", nowMinutes: 60))
+        XCTAssertNil(PlayOpenState.resolve(openStatus: nil, businessTime: "全天", nowMinutes: 60))
+    }
+}
