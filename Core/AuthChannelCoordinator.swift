@@ -14,6 +14,8 @@ public struct AuthChannelSessionSnapshot: Equatable {
 public enum AuthChannelWork: Equatable { case sendingSMS, phoneLogin, appleAuthorization, appleExchange }
 public enum AuthChannelIssue: Equatable {
     case invalidPhone, invalidCode, rateLimited, notConfigured, sessionUnavailable
+    /// The server refused the code (wrong or expired), distinct from a malformed local entry.
+    case codeRejected
     case smsDailyLimit, smsRegionUnavailable
     case invalidResponse, rejected, unauthorized, network, smsOutcomeUnknown, storage, upgradeRequired
     case appleNotConfigured, appleMissingCredential, appleIncomplete, appleFailed
@@ -21,6 +23,7 @@ public enum AuthChannelIssue: Equatable {
         switch self {
         case .invalidPhone: return "auth.channels.invalidPhone"
         case .invalidCode: return "auth.channels.invalidCode"
+        case .codeRejected: return "auth.channels.codeRejected"
         case .rateLimited: return "auth.channels.rateLimited"
         case .smsDailyLimit: return "auth.channels.smsDailyLimit"
         case .smsRegionUnavailable: return "auth.channels.smsRegionUnavailable"
@@ -139,9 +142,13 @@ public final class AuthChannelCoordinator {
         guard consume(intent, for: .phoneLogin) else { return }
         await loginWithPhone(phone: phone, code: code)
     }
-    public var smsCooldownRemaining: Int {
-        guard let date = state.nextSMSAllowedAt else { return 0 }
-        return max(0, Int(ceil(date.timeIntervalSince(now()))))
+    public var smsCooldownRemaining: Int { Self.smsCooldownRemaining(until: state.nextSMSAllowedAt, now: now()) }
+    /// Whole seconds left before a resend, from a caller-supplied clock (a view's TimelineView tick).
+    public nonisolated static func smsCooldownRemaining(until date: Date?, now: Date) -> Int {
+        guard let date else { return 0 }
+        let left = date.timeIntervalSince(now)
+        guard left.isFinite, left > 0 else { return 0 }
+        return Int(ceil(left))
     }
     private func publish() { onStateChange?() }
     private func reject(_ issue: AuthChannelIssue) { state.issue = issue; publish() }
@@ -171,6 +178,7 @@ public final class AuthChannelCoordinator {
             switch error {
             case .invalidPhone: return .invalidPhone
             case .invalidCode: return .invalidCode
+            case .codeRejected: return .codeRejected
             case .invalidAppleCredential: return .appleMissingCredential
             case .rateLimited: return .rateLimited
             case .smsDailyLimit: return .smsDailyLimit

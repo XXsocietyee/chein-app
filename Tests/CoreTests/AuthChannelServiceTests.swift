@@ -115,6 +115,18 @@ final class AuthChannelServiceTests: XCTestCase {
             XCTAssertEqual(transport.requests.count, 1)
         }
     }
+    func testPhoneLoginWrongOrExpiredCodeIsTypedButOtherBusinessErrorsStayGeneric() async throws {
+        let rejected = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
+        do { _ = try await service(rejected).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? AuthChannelError, .codeRejected) }
+        let frozen = AuthChannelFixtureTransport([(#"{"code":500,"msg":"账号已被冻结"}"#, 200)])
+        do { _ = try await service(frozen).loginWithPhone(phone: "10000000000", code: "123456"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        let sms = AuthChannelFixtureTransport([(#"{"code":500,"msg":"验证码错误或已过期"}"#, 200)])
+        do { try await service(sms).sendSMSCode(phone: "10000000000"); XCTFail("Must fail") }
+        catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+        XCTAssertEqual(AuthChannelIssue.codeRejected.localizationKey, "auth.channels.codeRejected")
+    }
     func testHTTPAndBusinessRateLimitsNeverRetry() async throws {
         for response in [("{}", 429), (#"{"code":429,"msg":"arbitrary private details"}"#, 200)] {
             let transport = AuthChannelFixtureTransport([response])

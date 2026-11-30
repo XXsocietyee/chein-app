@@ -343,11 +343,15 @@ import SwiftUI
                 case .paymentObserved(_, let observation):
                     Text(LocalizedStringKey("orderLifecycle.payment." + observation.rawValue))
                 case .responseReceived(_, let observation):
-                    if let message = coordinator.serverMessage { Text(verbatim: message) }
-                    Text("orderLifecycle.attempt.received").accessibilityIdentifier("orderLifecycle.attempt.received")
-                    OrderLifecycleField(label: "orderLifecycle.attempt.cancellation", value: observation.cancellationStatus)
-                    OrderLifecycleField(label: "orderLifecycle.attempt.cash", value: observation.cashRefundStatus)
-                    OrderLifecycleField(label: "orderLifecycle.attempt.points", value: observation.pointsRefundStatus)
+                    // MP cancellation-feedback.js: the server sentence, else the refresh hint; never raw status codes.
+                    Group {
+                        if let sentence = OrderCancellationFeedback.serverSentence(coordinator.serverMessage, observation: observation) {
+                            Text(verbatim: sentence)
+                        } else {
+                            Text(LocalizedStringKey(OrderCancellationFeedback.fallbackKey))
+                        }
+                    }
+                    .accessibilityIdentifier("orderLifecycle.attempt.received")
                 }
             }
         }
@@ -394,6 +398,11 @@ struct OrderLifecycleField: View {
                 Section {
                     OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
                     LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
+                    if review.action != .payment, let refund = review.detail.cancelRefundAmount {
+                        // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
+                        LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
+                            .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
+                    }
                     OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                     OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
                 }

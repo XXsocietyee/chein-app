@@ -1023,8 +1023,12 @@ public struct PlayCompletionReview: Equatable {
             if let old = lease.value, old.pendingRemote { value = old }
             else { value = try .init(owner: .init(session: session), record: reconciled, tombstone: tombstone) }
             if value != lease.value { lease = try await pausedStorage.write(value, replacing: lease, key: key); try check(session, request) }
+            // MP play/index.js `_restoreRunSession` returns early while `_runStarted`: re-entering the page
+            // (or returning from a pushed store) must not rewind this session's live clock to its last pause.
+            let keepsLiveRun = clock.phase == .running && pausedOwner == session
             pausedLease = lease; pausedOwner = session
-            clock.restore(value.record); localRecoveryFailed = false; publishLiveActivity()
+            if !keepsLiveRun { clock.restore(value.record) }
+            localRecoveryFailed = false; publishLiveActivity()
             remoteRunSaveFailed = value.pendingRemote
         } catch {
             #if DEBUG

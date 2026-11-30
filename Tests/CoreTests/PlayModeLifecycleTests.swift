@@ -32,6 +32,16 @@ import FoundationNetworking
         XCTAssertEqual(value.gameplayMode, .cityOrientation); XCTAssertTrue(value.canManageRun)
         XCTAssertEqual(value.clock.phase, .running); XCTAssertGreaterThan(storage.accesses, 0)
     }
+    func testRestoreOnPageReentryKeepsLiveRunClockRunning() async throws {
+        let wire = PlayRecoveryRecordingTransport(), storage = ModePauseSpy(), owner = try session()
+        wire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(PlayExperienceSyntheticFixtures.classic), 200)
+        wire.responses["/api/play/run-session"] = .reply(PlayExperienceSyntheticFixtures.envelope("null"), 200)
+        let value = try model(wire, storage, owner); await value.load(); await value.restoreRun(); value.startRun(now: 1)
+        XCTAssertEqual(value.clock.phase, .running)
+        await value.restoreRun()
+        XCTAssertEqual(value.clock.phase, .running)
+        XCTAssertEqual(value.clock.elapsed(monotonicNow: 31), 30)
+    }
     func testFreshFreeModeDiscardsOnlyInMemoryOrientationState() async throws {
         let wire = PlayRecoveryRecordingTransport(), storage = ModePauseSpy(), owner = try session()
         wire.responses["/api/play/nodes"] = .reply(PlayExperienceSyntheticFixtures.envelope(PlayExperienceSyntheticFixtures.classic), 200)

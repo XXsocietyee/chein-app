@@ -105,6 +105,7 @@
         "ClubOccurrenceCancellationReturnTests",
         "ClubOrdinaryAdmissionCompositionTests",
         "ClubOwnerFundsFlowTests",
+        "ClubPinnedNoticeReadsLogoutTests",
         "ClubPostDiscussionFullListTests",
         "ClubPostEditExitControlTests",
         "ClubPostImagePickerTests",

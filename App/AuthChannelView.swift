@@ -63,7 +63,7 @@ struct AuthChannelView: View {
             issueKey: model.state.issue?.localizationKey,
             issueIsSoft: model.state.issue == .appleIncomplete,
             requiresAppUpdate: model.state.requiresAppUpdate && model.state.issue != .upgradeRequired,
-            cooldown: model.coordinator.smsCooldownRemaining,
+            cooldown: model.coordinator.smsCooldownRemaining, cooldownUntil: model.state.nextSMSAllowedAt,
             isSending: model.state.work == .sendingSMS, isSigningIn: model.state.work == .phoneLogin,
             canStart: model.canStart, hasSentBefore: model.state.nextSMSAllowedAt != nil,
             notConfigured: !model.coordinator.isConfigured, showsApple: !embedded && model.coordinator.appleConfigurationVerified,
@@ -112,6 +112,8 @@ struct PhoneSignInForm<AppleContent: View>: View {
     var issueIsSoft = false
     var requiresAppUpdate = false
     var cooldown = 0
+    /// Live countdown source: the stored `cooldown` is a snapshot that does not change between parent redraws.
+    var cooldownUntil: Date? = nil
     var isSending = false
     var isSigningIn = false
     var canStart = true
@@ -242,15 +244,17 @@ struct PhoneSignInForm<AppleContent: View>: View {
     }
 
     private var sendButton: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { _ in
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let remaining = cooldownUntil == nil ? cooldown
+                : AuthChannelCoordinator.smsCooldownRemaining(until: cooldownUntil, now: context.date)
             Button { focus = nil; onSend() } label: {
                 HStack(spacing: 6) {
                     if isSending { ProgressView() }
-                    if cooldown > 0 { Text("auth.phone.resendIn \(cooldown)").monospacedDigit() }
+                    if remaining > 0 { Text("auth.phone.resendIn \(remaining)").monospacedDigit() }
                     else { Text(hasSentBefore ? "auth.channels.resendCode" : "auth.channels.sendCode") }
                 }
             }
-            .disabled(!canSend)
+            .disabled(!canSend(cooldown: remaining))
             .accessibilityIdentifier("auth.channels.sendCode")
         }
     }
@@ -315,7 +319,7 @@ struct PhoneSignInForm<AppleContent: View>: View {
         return (try? AuthChannelInput.phone(wire)) != nil
     }
     private var validCode: Bool { (try? AuthChannelInput.code(code)) != nil }
-    private var canSend: Bool { canStart && cooldown <= 0 && validPhone && !isSending && !locked }
+    private func canSend(cooldown: Int) -> Bool { canStart && cooldown <= 0 && validPhone && !isSending && !locked }
 }
 
 extension PhoneSignInForm where AppleContent == EmptyView {
