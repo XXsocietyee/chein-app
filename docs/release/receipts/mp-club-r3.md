@@ -1112,7 +1112,10 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | Scan, no change | every `x = true` busy/loading flag in `Club*.swift` / `ClubKit` without a reset within 40 lines | — | Remaining hits reset in a shared finish helper (`performFinishReadBack`, `ClubPostImagePicker` upload finish) |
 | Scan, no change | `E3PostCard` like button toggles only local state | — | DEBUG design fixture only (`DesignFixtures/E3Fixtures.swift`); not reachable in Release |
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 116: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0/P1 scan: dead ends into the club page, "not in this version" copy
 Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took combined's; `Localizable.xcstrings` → combined's file plus this lane's two `club.ops.visitClosed*` keys).
@@ -1122,5 +1125,17 @@ Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took
 | Scan, no change | other `ClubDetailView(` call sites in Release | — | all pass `community: session.clubCommunityContext` (non-optional), so `club.detail.posts.unavailable` only shows for the cooperation read-only profile |
 | Scan, no change | `Club*.swift` fixed widths (`E3LocationCard` / `E3VoiceCard` / `E3VideoCard` 240 pt) | — | DEBUG design fixtures only |
 | Scan, no change | `Club*.swift` date formatters | — | all take the view locale and a fixed calendar / time zone |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 117: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (k60-states #550 / #564 closed in pass 103); OWNER GOAL P0 scan: destructive club actions that skip the MP confirmation
+Merged `origin/ui/combined-r7` (already up to date).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/governance` banMember / unbanMember (js:440-520: 确认封禁 modal with the consequence line and a required 封禁原因; 解除封禁 modal with optional 复核说明), member removal (`pages/club/detail` js:3398) (level C) | `App/ClubChannelMessagingView.swift` `ClubChannelMemberRosterSheet` swipe actions + new `ChannelRosterModerationPrompts` | Unchanged (members by role, swipe 举报 / 拉黑 / 移除 / 封禁, 封禁名单 with 解除封禁) | **Fixed (P0, irreversible action on one tap).** In the channel 成员与身份组 sheet, one swipe tap on 封禁 called `POST /api/club/governance/ban` at once, which also ends the membership, with a canned reason the admin never wrote; 移除 removed the member with no question; 解除封禁 sent the English text "Unbanned by club admin" as the review note in both languages. Now 移除 asks first (consequence line, 取消 / 移出); 封禁 shows the MP copy 「封禁后对方立即失去成员身份与群聊入口；解封只恢复申请资格…」 with a required reason field, and 确认封禁 stays disabled until a reason is typed (MP `validate`); 解除封禁 asks with an optional 复核说明 that is sent as typed. Same native pattern as the club members list's consequence confirm. Prompts live in a small `ViewModifier` (compile rule 03:50). Test `Tests/ContractChecks/test_club_channel_roster_moderation_confirm.py` |
+| Scan, no change | other `role: .destructive` buttons in `Club*.swift` / `ClubKit` | — | management join-review, event-ops cancel, director end, payout unbind, refund, draft discards each sit behind an alert / confirmation dialog / consequence sheet; `ClubWelcomeNoteEditor` 清空文本 and image / material remove are local edits before save |
+| `pages/club/detail` channel chat context menus (level B) | `App/ClubChannelMessagingView.swift` message menu `onReportMessage` / `onBlockAuthor` / `onDeleteMessage` (:612-646), channel-row 举报该频道 (:533) | — | **Not done (next pass).** These act on the first tap: 撤回 / 管理员删除 is irreversible with no confirm, and the report paths send English `reason` / `detail` text ("Objectionable content", "Reported channel #…") with no reason choice, while the toolbar 举报当前频道 already offers the reason dialog. Next pass: confirm delete/recall; route both reports through the same reason choice |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 >>>>>>> origin/ui/combined-r7

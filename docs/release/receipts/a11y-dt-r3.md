@@ -1561,9 +1561,22 @@ Merged `origin/ui/combined-r7` (mp-states receipt conflicted; took combined's ve
 | club co-op topic pool (taken item) | `MPGap/Club/ClubGapManageExtensions.swift:140` | ✓ | row `.opacity(0.65)` removed; the state text (secondary) already says taken | Done |
 | co-operation list, official invites (not actionable) | `CoopListParitySections.swift:105` | ✓ | row `.opacity(0.6)` removed; the stage line already shows the state in secondary | Done |
 
+### Run 109 (11-30)
+Merged `origin/ui/combined-r7` (11 other lanes' receipts conflicted; took combined's version, this lane does not own them). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 108 Not done candidate: light text over art / maps. Scan of `.white.opacity(0.5–0.85)` text on player screens (11 hits): the image entity card (Home feed tags, eyebrow, card summary) sits on an opaque black backing (clean); the stamp flip card number, roam recap share face and blind-taste screen sit on dark scrims or black (clean); `CYArtCoverHeader` subtitle is DesignSystem (K26, not edited); `DEBUG ART` is debug-only. Two real gaps fixed.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` city orienteering finish (distance / time hero) | `NativeR2/Motion/MotionR2Metrics.swift` (`MotionR2MoodHero`), `MotionR2Hooks.swift` | ✓ (no section change) | white caption + big number sat straight on the yellow/orange or teal mesh (about 1.1–2.6:1); a black 45 % scrim (60 % with Increase Contrast) now sits over the mesh, caption full white (≥ 4.5:1 on every mood). Flame gauge VoiceOver value "3/5" ("3 slash 5") → `a11y.value.ofTotal` ("3 of 5"). Level A (mood colours kept) | Done |
+| roam city board map pins (unlit place) | `CityKit/CityMapLayer.swift` (`CityPin` `.fogged`) | ✓ | the hollow white ring + white 70 % "?" vanished on the light muted map outside fog mode (< 1.5:1); now a dark disc like the claimable pin, ring 75 %, "?" 90 % (≥ 3:1 graphic contrast on light and dark maps) | Done |
+
 ## Not done (next run starts here)
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+- Run 108 finished the faded-text scan (3 whole-row fades removed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` over photos or maps (contrast not guaranteed), and `.foregroundStyle(.white.opacity(0.7–0.85))` on dark art.
+>>>>>>> origin/ui/combined-r7
+=======
+- Run 109 finished the light-text-over-art scan (2 fixed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` capsules over photos (hero badges, image overlays) and `.foregroundStyle(.white)` text over `AsyncImage` without a scrim.
 - Run 108 finished the faded-text scan (3 whole-row fades removed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` over photos or maps (contrast not guaranteed), and `.foregroundStyle(.white.opacity(0.7–0.85))` on dark art.
 >>>>>>> origin/ui/combined-r7
 - Run 107 finished the `.tertiary` text contrast scan (13 lines, 10 files). Next: pages in the area without a row; candidate: `.opacity(0.4–0.6)` applied to informational `Text` (faded labels below 4.5:1).

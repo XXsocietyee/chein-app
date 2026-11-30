@@ -1471,7 +1471,10 @@ Rebased on `origin/mp/r3-mine` (tip `b83725cb5`, continue 113); merged `origin/u
 Compile check: one modifier line removed from a modifier chain; the chain still ends in `.accessibilityIdentifier(...)` inside the `if let`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Continue 115 (11-30, hourly run): creator center signed-out dead end (k60 #758)
 
@@ -1483,4 +1486,11 @@ Rebased on `origin/mp/r3-mine` (tip `5cdab27ce`, continue 114); merged `origin/u
 
 Compile check: two `@Environment` lines added beside the existing `scenePhase`; the helper keeps its `some View` return with one expression. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Continue 116 (11-30, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `87c01ed4a`, continue 115); merged `origin/ui/combined-r7` (`ba5249920`; only `mp-states-r3.md` conflicted, took combined; the one Me-area Swift change upstream, `MemberScoreAppealDetailView.swift:24` `.tertiary` → `.secondary`, is a contrast fix from another lane, no conflict). `origin/mp/r3-mine-b` has nothing new (`2de9f82f6`, run 37). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `origin/mp/r3-k60-states` tip still `1d2716694` (batch 24; #758 done in continue 115, #780 is the B half). Re-scan of the 113 `App/Member*` / `Profile*` / `Wallet*` / `Settings*` / `Points*` / `Ticket*` files: no signed-out `CYEmptyState` / `ContentUnavailableView` without an action; no `accessibilityValue` carrying debug or contract strings in a Release path (`ProfileFavoriteRemovalView.swift:34` lifecycle evidence is `#if DEBUG` + launch-argument gated; the other `Text(verbatim:)` English hits are in `*Fixture*` files). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change, so gates not re-run. **Half done.**
 >>>>>>> origin/ui/combined-r7
