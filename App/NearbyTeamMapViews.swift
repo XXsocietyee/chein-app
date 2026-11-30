@@ -261,6 +261,7 @@ struct NearbyMineMembersText: View {
         Group {
             if let joined, let maximum {
                 Text("nearby.w208.mine.members \(joined) \(maximum)")
+                    .accessibilityLabel(Text("nearby.w208.mine.members.a11y \(joined) \(maximum)"))
             } else if let joined {
                 Text("nearby.w208.mine.membersOnly \(joined)")
             } else if let maximum {

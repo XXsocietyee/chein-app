@@ -306,3 +306,22 @@ No test or production edits. Money switches, merchant gating, virtual goods (off
 | — | no failures in the newest run (19297/0); 1 Core change and 6 new K60 test files reviewed, no problems found | — | — |
 
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 16 (11-29)
+
+`docs/release/core-test-failures-1129.md` has no new failure list: it is still the 04:03 UTC list, which runs 1–3 closed. The newest Mac result is still the 12:40 UTC note: 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`02224f2da`) cleanly. It changes no Core production code since run 15. It adds 7 Core test files and extends 3 more, and no Mac run has covered any of them yet:
+- New: K60 ChannelManagement, ChannelMemberState, CityAcquisitionQuote, CityOriginalReceipt, FundPreflight, SupportTicket, TopicAttributeAuthor.
+- Extended: K60 Play (check bargain/momentum/rest catalog pin), TopicWrite (v2 update) and Workshop (legacy purchased v1 pin).
+
+I read them against Core without a compiler.
+- **Compile:** labels, `try`/`await` (including the throwing `APIConfiguration`, `OperationEndpointApproval`, `PlayExperienceSession`, `NativeChannelManagement*` and `CityAcquisitionApproval` inits), `@MainActor` isolation, access level and protocol conformance all check out. None of the 03:10, 12:40 or 15:00 UTC traps is present, and no helper name collides.
+- **Runtime:** every expected path, query, body, version step, receipt and route mark traces right, except for one test, which would have failed:
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| K60FundPreflightContractTests.testPreflightIsPostJSONWithAmountAndBankFieldsAndDecodesTheChallenge | The test expected the server's raw masks `****1234` / `***5678`. The app deliberately re-masks them through `BankWithdrawalDraft.mask` (`Core/BankWithdrawalContracts.swift:30-33, 107-108`), so a player sees only the last 4 digits in the app's own `•••• 1234` form, the same form `WalletCommerceTests:192` already pins | (b) test updated to `•••• 1234` / `•••• 5678`. It still asserts that only the last 4 digits show (`10ed6e0d0`) | `Tests/CoreTests/K60FundPreflightContractTests.swift` |
+
+Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
+Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
