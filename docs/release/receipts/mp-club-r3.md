@@ -1167,3 +1167,5 @@ Merged `origin/ui/combined-r7` (clean).
 | MP page | Native view | MP sections | Result |
 |---|---|---|---|
 | `pages/club/create` 步骤3 名称 name check (js:264-290 `/api/club/name-check`, P2-4; level C) | `Core/ClubPlayerFlows.swift` `ClubNameCheck`, `ClubOperationsService.checkName`, `App/ClubOperationsViews.swift` `runNameCheck` | Unchanged (name field, 正在检查名称, taken line blocks 下一步, unchecked lets the wizard go on) | **P2-4 row closed: already wired** (route admitted in `ChinaReviewedRouteCapability`, live on `us/r3-functional`). **Fixed (en):** a taken answer without a server reason showed the MP fallback 俱乐部名称已被使用，请换一个 in Chinese in the English UI; it now reads `club.player.nameTaken` ("That club name is taken. Try another." / zh unchanged). A server-sent reason is still shown verbatim. Unit test `testNameTakenFallbackFollowsTheUILanguage` |
+
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
