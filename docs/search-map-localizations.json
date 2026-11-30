@@ -626,5 +626,9 @@
   "searchMap.unified.type.post": {
     "en": "Post",
     "zh-Hans": "帖文"
+  },
+  "searchMap.category.selected": {
+    "en": "Selected category",
+    "zh-Hans": "已选分类"
   }
 }

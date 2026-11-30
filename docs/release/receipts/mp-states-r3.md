@@ -915,3 +915,21 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = non
 |---|---|---|---|
 | 我的队伍 (`TeamHomeView` in `App/TeamHomeView.swift`, from 设置 · 我的队伍 and the reviewed team page) — code read (level C) | MP `pages/team/detail` boardState `login` = the global 登录 gate | signed out: `TeamNotice` printed 登录后查看我的队伍 as an info line, then the same words again as a plain text `Button` row | one `ContentUnavailableView` 登录后查看我的队伍 / "Sign in to view your teams" (existing key `team.signIn`) with `.borderedProminent` 登录 (`mp.common.signIn`) calling the host's `onLogin`; the duplicate notice is skipped while signed out; ids `team.signedOut` / `team.signInAction`; no new keys |
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Next for a later run: the rest of the signed-out scan (pushed pages whose signed-out state is a loose text button instead of the 登录 gate).
+
+## Run 11-30 (half-hourly, A lane, sweep 8b103a0d8)
+
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed; no new `→ states` rows). Scan continued: pushed pages whose signed-out state is a loose text button instead of the 登录 gate.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 漫游 · 地点详情 你的状态 (`RoamPOIActionRows.failureRow` in `App/RoamPOIActions.swift`, the place sheet over the map) — code read (level C) | MP POI detail favorite / check-in require-login → global 登录 | plain text `auth.signIn` button that closed the sheet and only switched to the 我的 tab (the player lost the map and had to find 登录 there); hidden unless the tab switch existed | `.borderedProminent` 登录 (`mp.common.signIn`, id `roam.poi.signIn.action` kept) closes the sheet and then opens the root sign-in sheet over the map (`rootSignIn.signedOutAction`, same 450 ms after-dismiss pattern as `ChannelRedeemSheet`); 我的 tab only as the fallback; no new keys |
+| 核销码 / 城市券码 (`VerificationCodeView`, pushed from 票夹 / 漫游 城市券) — code read (level C) | MP code page require-login → global 登录 | `.borderedProminent` 登录 only switched to the 我的 tab, leaving the code page behind | same button opens the root sign-in sheet over the code page (`rootSignIn.signedOutAction`), 我的 tab only as the fallback; no new keys |
+
+Checked, no change: 漫游 home peek card (`RoamHomeTabsView` `.login`) keeps its compact inline 登录 link (card-sized, the MP peek is a card too). Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Next for a later run: the other sheet-hosted 登录 actions that only switch tabs (`rootTabSwitch(.mine)` with no root sign-in).
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 创建俱乐部 / 俱乐部资料 guest (`ClubOperationsView`, `App/ClubOperationsViews.swift`; MP `pages/club/create` wxml:16-28) — code read (level C) | 登录后创建俱乐部 · 登录 | `.borderedProminent` 登录 popped the page and switched to the 我的 tab, so the player lost the create flow | same button opens the root sign-in sheet over the page; the host passes the new identity and the page reads again; pop + 我的 tab only when no root sign-in exists; no new keys |
+| 申请成为主理人 guest (`ClubGovernanceView` `.hostStatus` `.signedOut`, `App/ClubGovernanceViews.swift`; MP apply wxml:27-28) — code read (level C) | 登录后申请成为主理人 · 登录 | same pop + 我的 tab | same fix; re-pinned the `test_club_leaderboard_member_navigation` span digest (was 214d9c86) with a note |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Remaining `rootTabSwitch(.mine)`-only actions (`PlatformConsumerSessionOwner`, `MPReviewedPageScreen` tab handoffs) are tab redirects, not 登录 states; merchant (`PlayStoreDayMerchantView`, `MerchantCityNodeCreateView`) out of scope.

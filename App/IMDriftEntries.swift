@@ -9,6 +9,7 @@ import UIKit
 /// `.environment(\.imReportProgressDestination, …)` and `.environment(\.imReportProgressUnread, …)`; nil hides the row/badge.
 private struct IMReportProgressDestinationKey: EnvironmentKey { static let defaultValue: (@MainActor () -> AnyView)? = nil }
 private struct IMReportProgressUnreadKey: EnvironmentKey { static let defaultValue: Int? = nil }
+private struct IMReportProgressRefreshKey: EnvironmentKey { static let defaultValue: (@MainActor () async -> Void)? = nil }
 extension EnvironmentValues {
     var imReportProgressDestination: (@MainActor () -> AnyView)? {
         get { self[IMReportProgressDestinationKey.self] }
@@ -18,11 +19,17 @@ extension EnvironmentValues {
         get { self[IMReportProgressUnreadKey.self] }
         set { self[IMReportProgressUnreadKey.self] = newValue }
     }
+    /// MP `onShow` re-read: the unread count is read again each time the row appears (back from 我的举报).
+    var imReportProgressRefresh: (@MainActor () async -> Void)? {
+        get { self[IMReportProgressRefreshKey.self] }
+        set { self[IMReportProgressRefreshKey.self] = newValue }
+    }
 }
 
 @MainActor struct IMReportProgressEntry: View {
     @Environment(\.imReportProgressDestination) private var destination
     @Environment(\.imReportProgressUnread) private var unread
+    @Environment(\.imReportProgressRefresh) private var refresh
     var body: some View {
         if let destination {
             NavigationLink { destination() } label: {
@@ -47,6 +54,7 @@ extension EnvironmentValues {
             .accessibilityElement(children: .combine)
             .accessibilityValue(unread.map { $0 > 0 ? Text("mpd.im.reportUnread \($0)") : Text(verbatim: "") } ?? Text(verbatim: ""))
             .accessibilityIdentifier("im.chat.reportMine")
+            .task { await refresh?() }
         }
     }
 }

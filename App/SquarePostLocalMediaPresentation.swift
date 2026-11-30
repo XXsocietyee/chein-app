@@ -168,15 +168,14 @@ enum SquarePostLocalMediaPresentationState: Equatable {
 @MainActor struct SquarePostLocalMediaPreview: View {
     let model: SquarePostLocalMediaPresentation
     @Environment(\.locale) private var locale
-    private var chinese: Bool { locale.language.languageCode?.identifier == "zh" }
-    private func text(_ chinese: String, _ english: String) -> String { self.chinese ? chinese : english }
+    private func t(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
     /// The result line appears without focus moving, so VoiceOver hears it once.
     private func announcement(for state: SquarePostLocalMediaPresentationState) -> String? {
         switch state {
-        case .imagePreview: return text("图片已就绪，仅本地预览", "Image ready, local preview only")
-        case .videoUnavailable: return text("视频暂不可用", "Video unavailable")
-        case .failed: return text("无法读取或不支持此媒体", "This media could not be read or is unsupported")
-        case .expired: return text("上次选择已失效，请重新选择", "Previous selection expired. Choose again.")
+        case .imagePreview: return t("square.localMedia.ready")
+        case .videoUnavailable: return t("square.localMedia.videoUnavailable")
+        case .failed: return t("square.localMedia.failedShort")
+        case .expired: return t("square.localMedia.expired")
         default: return nil
         }
     }
@@ -186,31 +185,29 @@ enum SquarePostLocalMediaPresentationState: Equatable {
                 Button { model.openPreview() } label: {
                     Image(uiImage: thumbnail).resizable().scaledToFit().frame(maxWidth: .infinity, maxHeight: 160)
                 }
-                .accessibilityLabel(text("预览已选图片", "Preview selected image"))
+                .accessibilityLabel(t("square.localMedia.preview"))
                 .accessibilityIdentifier("squarePostLocalMedia.preview")
             }
             switch model.state {
             case .loading:
-                ProgressView(text("正在读取所选图片", "Reading selected image"))
-                Button(text("取消读取", "Cancel loading")) { model.cancelInspection() }
+                ProgressView(t("square.localMedia.reading"))
+                Button(t("square.localMedia.cancelReading")) { model.cancelInspection() }
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("squarePostLocalMedia.cancel")
             case .videoUnavailable:
-                Label(text("视频暂不可用", "Video unavailable"), systemImage: "video.slash").font(.headline)
-                Text(text("视频的上传、解码和大小/时长规则尚未接通。未读取视频文件，也未上传。可以移除后选择图片。",
-                          "Video upload, decoding, and size/duration rules are not connected. No video file was read or uploaded. Remove it to choose an image."))
+                Label(t("square.localMedia.videoUnavailable"), systemImage: "video.slash").font(.headline)
+                Text(t("square.localMedia.videoUnavailable.detail"))
                     .font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("squarePostLocalMedia.videoUnavailable")
             case .imagePreview:
-                Text(text("仅本地图片预览，尚未上传", "Local image preview; not uploaded"))
+                Text(t("square.localMedia.notUploaded"))
                     .font(.caption).foregroundStyle(.secondary)
-            case .cancelled: Text(text("已取消选择或读取", "Selection or loading canceled")).font(.subheadline).foregroundStyle(.secondary)
-            case .failed: Text(text("无法读取或不支持此媒体。请选择 JPEG 或 PNG 图片，或移除此选择。", "This media could not be read or is unsupported. Choose a JPEG or PNG image, or remove this selection.")).font(.subheadline).foregroundStyle(CYColor.dangerText)
-            case .expired: Text(text("上次选择已失效，请重新选择", "Previous selection expired. Choose again.")).font(.subheadline).foregroundStyle(CYColor.warningText)
+            case .cancelled: Text(t("square.localMedia.cancelled")).font(.subheadline).foregroundStyle(.secondary)
+            case .failed: Text(t("square.localMedia.failed")).font(.subheadline).foregroundStyle(CYColor.dangerText)
+            case .expired: Text(t("square.localMedia.expired")).font(.subheadline).foregroundStyle(CYColor.warningText)
             case .empty, .choosing: EmptyView()
             }
             if model.hasSelection {
-                Text(text("上传图片或移除已选图片后，才能保存草稿或继续发布。未上传的图片不会随草稿保存。",
-                          "Upload the photo or remove it before you save or publish. Photos that aren't uploaded aren't saved with drafts."))
+                Text(t("square.localMedia.pendingBoundary"))
                     .font(.caption).foregroundStyle(.secondary).accessibilityIdentifier("squarePostLocalMedia.pendingBoundary")
             }
         }
@@ -225,11 +222,11 @@ enum SquarePostLocalMediaPresentationState: Equatable {
                     Group {
                         if model.previewIsCurrent(request), let thumbnail = model.thumbnail {
                             Image(uiImage: thumbnail).resizable().scaledToFit()
-                                .accessibilityLabel(text("所选图片的本地缩略预览", "Local thumbnail of the selected image"))
-                        } else { Text(text("预览已失效", "Preview expired")) }
+                                .accessibilityLabel(t("square.localMedia.thumbnail"))
+                        } else { Text(t("square.localMedia.previewExpired")) }
                     }.padding().toolbar {
                         ToolbarItem(placement: .confirmationAction) {
-                            Button(text("关闭", "Close")) { model.closePreview() }
+                            Button(t("square.localMedia.close")) { model.closePreview() }
                         }
                     }
                 }
@@ -241,7 +238,6 @@ enum SquarePostLocalMediaPresentationState: Equatable {
 @MainActor struct SquarePostLocalMediaPickerLabel: View {
     @Environment(\.locale) private var locale
     var body: some View {
-        Label(locale.language.languageCode?.identifier == "zh" ? "选择图片或视频" : "Choose image or video",
-              systemImage: "photo.on.rectangle")
+        Label(appLocalized("square.localMedia.choose", locale: locale), systemImage: "photo.on.rectangle")
     }
 }
