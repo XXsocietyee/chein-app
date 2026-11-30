@@ -968,26 +968,6 @@ Merged `origin/ui/combined-r7` (mp-roam / mp-states receipt conflicts taken from
 |---|---|---|---|---|
 | 268 | `pages/square/*` post composer (广场 › 发布, level B composer P31; MP order unchanged) → `App/SquareWorkspaceView.swift` (mounted from `SquareBrowserView.swift:170`, `SquareDetailView.swift:277`, `AccountPublishR8Mounts.swift:428`), status lines from `Core/SquareWorkspaceCoordinator.swift` | Page title "Square workspace"; post-type picker "Current composer" / "Community workflow (unverified deployment)"; photo rows "Legacy media; no v1 proof", "Existing server media", "Upload receipt available"; status "Submission acknowledged; publication is not verified", "Fresh server state loaded; inspect lifecycle", "Server draft verified", "Outcome requires verification; resubmission locked", "private workspace cleared"; "Community publication controls", "Media review", "Offline workspace" | 22 en values in plain words: "New post", "Standard post" / "Community post", "Earlier photo" / "Already uploaded" / "Uploaded", "Sent. Refresh to check it's published.", "Updated with the latest status.", "Draft saved to the cloud", "We couldn't confirm whether it was sent. Check before sending again.", "You switched accounts, so the previous account's drafts were cleared.", "Post settings", "Photos", "Offline drafts" … (`Resources/Localizable.xcstrings` + packet mirror `docs/square-journey-chat/packets/native-square-workspace-new/docs/square-workspace-localizations.json`; `communityIdentity` keeps "Club references" for `test_square_workspace.py:46`). "City code" left (raw code field). zh unchanged | Done |
 | 269 | Chat › chat info (`pages/im/*` 聊天信息, level C; MP order unchanged) → `App/IMExpandedViews.swift` (`im.full.*`) | "The server acknowledged this action.", "View the current original", "Retry unchanged request", "The outcome is unknown. Check the conversation before retrying the unchanged request.", "Upload this image to the configured service? Sending it requires a separate review.", "Upload outcome unknown." | "Done.", "View current version", "Try again", "We couldn't confirm this. Check the conversation before trying again.", "Upload this image? You'll confirm again before it's sent.", "We couldn't confirm the upload. Check before uploading again." (catalog + mirror `docs/im-expanded-localizations.json`; `test_im_expanded_integration.py` OK). zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 98 (2026-11-29, half-hourly)
 Merged `origin/ui/combined-r7` (51 files: map public layers / story spots, club enroll, city board, shared states; mp-roam / mp-states receipt conflicts taken from combined). The English of the new keys reads fine. Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("outcome is unknown", "authoritative", "server state") on player keys with a mounted call site.
@@ -995,24 +975,6 @@ Merged `origin/ui/combined-r7` (51 files: map public layers / story spots, club 
 | # | MP page → native | Problem | Fix | Status |
 |---|---|---|---|---|
 | 270 | Status lines on player screens (MP order unchanged): chat send (`App/MessageActionComposer.swift:124`), follow / social actions (`SocialActionViews.swift:299`, `SocialAccountComponents.swift:19`), official-event actions (`OfficialActionPresentationModel.swift:125`), photo picker (`RetainedImageSelectionView.swift:89`), advanced team timer (`PlayAdvancedTeamViews.swift:54`), H5 mini-game progress (`Core/H5PlatformHost.swift:32`), task answer (`PlayComponents.swift:121`) | "The outcome is unknown. The server may have accepted this message.", "The server rejected this message.", "…locked to avoid duplicates. Returning or signing in again will not retry it.", "Do not repeat this request", "Upload outcome is unknown. Do not retry automatically.", "Refresh to check the server state.", "…is not authoritative.", "Its authoritative session flow must be connected before submission." | Plain English: "We couldn't confirm this message was sent. Check the chat before sending it again.", "This message couldn't be sent.", "We couldn't confirm this. It's paused so it doesn't happen twice…", "Don't submit it again yet", "We couldn't confirm the upload. Check before uploading again.", "Time's up. Refresh to see the latest status.", "Progress is saved on this device only and may not count yet.", "This task needs a game mode that isn't available yet, so answers can't be submitted." Catalog + mirrors (`docs/message-action-`, `social-account-`, `official-action-`, `play-localizations.json`, `RetainedImages` / `PlayAdvancedTeam` fragments, `tools/add_social_localizations.py`); `test_official_action_contracts`, `test_retained_image_localization`, `test_reference_chat_task` OK. zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 99 (2026-11-30, hourly)
 Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combined). Brief unchanged since the 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the developer-jargon scan ("server", "frozen", "revision", "checksum", "cursor") on player catalogs with a mounted call site; `cityValue.issue.PAGE_FAILED` "cursor" is merchant-only (`CityMerchantValueController`), left.
@@ -1022,21 +984,6 @@ Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combin
 | 271 | `pages/play/*` run downloads, arrival-not-recorded and submit status (level C; MP order unchanged) → `App/PlayRecoveryViews.swift` (`Resources/PlayRecovery.xcstrings`) | "This run's frozen content", "Published revision" / "Revision", a bare "Server checksum" label on verified files, "…so offline reading is not declared.", "The content list could not be read.", "The server did not record this arrival", "No location reached the server", "The server recorded this try as not completed. A new try is a new submission.", "The server has not confirmed this submission yet. It is not a failure, and it will not be sent again." | 10 en values in plain words: "Locked for this run", "Published version" / "Version", "Verified", "Files are downloaded but not verified yet, so they can't be read offline.", "Couldn't load the file list. Nothing was changed.", "Your arrival wasn't recorded", "No location was received", "This try wasn't counted. Trying again counts as a new submission.", "Your submission isn't confirmed yet. That doesn't mean it failed, and it won't be sent twice." `ARRIVE_ACCURACY_MISSING` left (pinned by `BackendErrorCatalogTests.swift:54` / `tools/backend_error_catalog.py`). No other pins. zh unchanged | Done |
 | 272 | Me › edit profile › nickname check and suggestions (`subpackageMember` profile edit; MP order unchanged) → `App/ProfileNicknameSuggestionsSection.swift` (`Resources/ProfileNicknameRead.xcstrings`) | "Use at least 2 Unicode characters.", "…for the server to decide.", "The server will check it again when you save.", "Availability is only the result of this check. It does not reserve the nickname; the server decides…", "No suggestion was available in this search.", "…before requesting another batch." | 8 en values: "Use at least 2 characters." / "Use 24 characters or fewer.", "This nickname is available. We'll check again when you save.", "Couldn't check this nickname. Try again, or save and we'll check it then.", "No suggestions right now. Try again.", "No suggestions available. Try a different name.", "Fix your nickname first, then get more suggestions.", "Checking doesn't reserve the nickname. It's confirmed when you save." No pins. zh unchanged | Done |
 | 273 | Me › NPC chat data › delete logs (level C; MP order unchanged) → `App/NPCChatDataView.swift:274-330` (`Resources/NPCChatLogDeletion.xcstrings`) | "Log rows the server reported deleted", "The records below were read again after deletion. Anything still shown remains on the server.", "Read the records again to check what remains.", "The server did not accept this deletion.", "The account, session, or authorization changed…", "…not currently approved for this account and service.", "The request is sent once and won't retry automatically." | 11 en values: "Logs deleted", "The list below was refreshed after deleting. Anything still shown is still saved.", "We couldn't confirm the deletion. Refresh the list to see what's left.", "Sign in again. Nothing was deleted.", "Your account or sign-in changed, so this result was discarded…", "Deleting NPC chat logs isn't available for this account yet. Nothing was sent.", "…A record of this request is kept. It's sent only once." No pins. zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 100 (2026-11-30, half-hourly)
 Merged `origin/ui/combined-r7` (52 files: "n of m" accessibility counts, coop redemption station, my-project mutation state; mp-states receipt conflict taken from combined). Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Checked the English of every new key (fine except row 274); continued the "server" jargon scan on player catalogs.
@@ -1045,18 +992,6 @@ Merged `origin/ui/combined-r7` (52 files: "n of m" accessibility counts, coop re
 |---|---|---|---|---|
 | 274 | My projects › action not available (`subpackageA/pages/myproject/index`; MP order unchanged) → `App/MyProjectMutationViews.swift:50` (`Resources/Localizable.xcstrings`) | New key `myProject.mutation.unavailable` read "Not available yet: this action can't be done in the app yet." (double "yet") | "This action isn't available in the app yet." No pins. zh unchanged | Done |
 | 275 | Me › edit profile › avatar review notice (level C; MP order unchanged) → `App/ProfileCurrentReviewNotice.swift` (`Resources/ProfileCurrentReview.xcstrings`) | "Your latest recorded avatar submission did not pass…", "The server reported that submission as displayed / not displayed when checked.", "This is a submission record, not a review label for…" | 4 en values: "Your last avatar didn't pass the image safety review.", "That avatar is still showing on your profile." / "That avatar isn't showing on your profile.", "This is about your last submitted avatar, not the image shown here or an unsaved change." No pins (Core tests read the Bool, not the copy). zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 101 (2026-11-30, hourly)
 Merged `origin/ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken from combined; 33 new / changed keys: "n of m" accessibility labels, voice mic denied, US Stripe / Apple Pay pay section, orient score entry). Every new `Text` / `Button` key of the merge resolves to a catalog entry with en. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions).
@@ -1064,15 +999,6 @@ Merged `origin/ui/combined-r7` (c1a3890ab; other lanes' receipt conflicts taken 
 | # | MP page → native | Problem | Fix | Status |
 |---|---|---|---|---|
 | 276 | Activity registration › US pay (`pages/activity/baoming` pay step, P32; level A payment moment; MP order unchanged) → `App/RegistrationStripePaySection.swift:281,389` (`Resources/Localizable.xcstrings`) | New US checkout errors read "Apple Pay could not open." (no next step, unlike the rest of the app's "Couldn't …" copy) and "Payment request was not accepted." (system wording) | "Couldn't open Apple Pay. Try again or pay with a card." (the section's card button sits under it) and "The payment wasn't accepted. Try again." No pins. zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 102 (11-30)
 Merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts taken from combined; new keys: WeChat app pay, pay-with picker, daily sign, "n/m" dates with spoken a11y labels). Every new `Text` / `Button` key of the merge resolves to a catalog entry with en, and the English reads fine. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions).
@@ -1080,12 +1006,6 @@ Merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts taken
 | # | MP page → native file | Seen | Fix | Status |
 |---|---|---|---|---|
 | 277 | `pages/club/checkin-detail` state lines (MP order unchanged) → `App/ClubCheckinRailView.swift:121-122` | Fallback copy "This check-in record isn't visible" (engineering word) and "…doesn't exist." (period on one line only of three) | "You don't have access to this check-in record", "This check-in record no longer exists" (same punctuation as the error line). No pins. zh unchanged | Done |
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ### Run 103 (11-30)
 Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combined; 11 new keys: activity list states, ticket price / stock lines, official-event spoken time ranges). The English of every new key reads fine. Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Continued the "server" jargon scan on player catalogs with a mounted call site.
@@ -1094,9 +1014,6 @@ Merged `origin/ui/combined-r7` (other lanes' receipt conflicts taken from combin
 |---|---|---|---|---|
 | 278 | `subpackageRoam` roam history › account history + record detail (MP `scene-roam-history`, order unchanged; level B) → `App/RoamPassportHistoryView.swift:94-235` (`Resources/RoamPassportHistory.xcstrings`) | Section header "Server passport totals", "Totals have not been read", "Settled sessions" / "No settled sessions found for this account", "Local photo count", "Local supplement for this session", "…No upload, photo-library access, or addition to server totals.", "…not proof of presence or settlement. Server tracks may expire.", title "Session record" | 10 en values: "Passport totals", "Totals haven't loaded yet", "Finished roams" / "No finished roams yet", "Photos on this device", "Saved on this device", "Only shows what's already on this device. Nothing is uploaded, your photo library isn't opened, and these aren't added to your totals.", "The route sketch is for reference only. It doesn't prove you were there. Older routes may no longer be kept.", "Roam record"; boundary line in plain words. No pins (only the two catalogs carry these values). zh unchanged | Done |
 | 279 | `subpackageRoam` stamp album › received stamps (order unchanged; level B) → `App/RoamReceivedStampMetadataView.swift:168-324` (`Resources/RoamReceivedStamp.xcstrings`) | "Server stamp total", "Shows received-stamp metadata only. Images are not authorized. …", "The viewing session or permission changed. Go back and reopen.", button "Read again" | "Stamps received", "Shows details of the stamps you've received. Stamp images aren't shown here, your photo library isn't opened, and nothing is exchanged or created.", "Your account or access changed. Go back and open this page again.", "Reload". No pins. zh unchanged | Done |
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ### Run 104 (11-30)
 Merged `origin/ui/combined-r7` (48 files; mp-states receipt conflict taken from combined; new keys: activity detail facts / info rows, bundle refund progress, club edit visit closed, route-mapping stop names). Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Checked the English of every new key.
@@ -1107,7 +1024,14 @@ Merged `origin/ui/combined-r7` (48 files; mp-states receipt conflict taken from 
 | 281 | Bundle refund progress (MP order unchanged) → `App/BundleRefundProgressView.swift:38` | "Not refunded yet. Processing, an unknown outcome, or a manual payout is not a refund." | "Not refunded yet. A refund that's still processing, has an unclear result, or is paid out by hand doesn't count as refunded." No pins. zh unchanged | Done |
 | 282 | `pages/club` edit profile sheet › visit closed row → `App/ClubOperationsViews.swift:1782` | "You left the app, so this form was closed. Your changes are kept on this device; close it and tap Edit profile again to continue." (semicolon splice) | "This form closed when you left the app. Your changes are saved on this device. Close it, then tap Edit profile to pick up where you left off." (button name matches `club.ops.manage`). Pin `test_club_operations_visit_closed.py` checks keys only. zh unchanged | Done |
 | 283 | Play backpack load / lead bar ended (a11y-dt "n of m" labels, new in this merge) → `App/PlayTeamBackpackView.swift:72`, `App/PlayThemeBackpackView.swift:115`, `App/MPGap/PlayRoam/PlayLeadBar.swift:65` | `check_locale_format.py` FAIL on the merged base: `playx.backpack.slots.a11y %lld %lld` "%1$lld of %2$lld slots used" and `playx.leadBar.ended.a11y %lld %lld` "Session ended, you finished %1$lld of %2$lld stops" had no plural ("1 of 1 slots used") | en plural substitution on the total: "%1$lld of %#@total@" → "1 of 1 slot used" / "2 of 5 slots used"; "Session ended. You finished %1$lld of %#@total@" (stop / stops). Locale format PASS. No pins. zh unchanged | Done |
->>>>>>> origin/ui/combined-r7
+
+### Run 105 (11-30)
+Merged `origin/ui/combined-r7` (30 files; other lanes' receipt conflicts taken from combined; new keys: activity ticket lineup / registrants, ticket present screen, coop "Go to Clubs", play MOD answer receipt). Brief unchanged since the 11-29 12:40 / 15:00 Core-test notes; sweep index still build 8b103a0d8: no coordinator finding for en-layout after 01:30. Not done rows unchanged (owner / coordinator decisions). Checked the English of every new key: ticket / lineup copy reads fine.
+
+| # | MP page → native file | Seen | Fix | Status |
+|---|---|---|---|---|
+| 284 | `pages/play/*` play list › earlier MOD answer (new in this merge; MP order unchanged; level A play) → `App/ModInstallationNativeActionReceiptView.swift` (mounted from `PlayAdvancedView.swift:88`; `Resources/ModInstallation.xcstrings` `modInstallation.nativeReceipt.*`) | Header "Original action receipt (not current state)", note "This is the original request's server receipt, not permission to submit in the latest state below. Exhausted attempts do not mean a correct answer.", rows "Server verdict: correct / not correct", "Recorded server step", "Receipt version", "Attempts used", "Choice step finished" | 12 en values in plain words: "Your earlier answer (may have changed since)", "This is the result of your earlier answer. It doesn't mean you can still answer below, and using up your tries doesn't mean you got it right.", "Your answer was correct" / "wasn't correct", "Current step", "Version", "Request ID", "Tries used", "This question is finished" / "isn't finished yet", "This choice is finished" / "isn't finished yet". No pins. The rest of `ModInstallation.xcstrings` is store MOD installation (merchant / creator, out of scope). zh unchanged | Done |
+| 285 | `pages/topic/index` 自玩通行证 checkout (self-play pass sheet, P32; MP order unchanged) → `App/TopicSelfPlaySheet.swift` (`Resources/Localizable.xcstrings` `contextSelfPlay.*`) | "Checking the order with the server…", "Pass confirmed by the server" / "Payment confirmed by the server", "The server reports an unsuccessful or closed order.", "The server confirmed the old order is closed.", "An existing intent is retained.", "Processing the reviewed order…", "The current notice has not been verified.", "Review a new pass after order closure" | 10 en values: "Checking your order…", "Pass confirmed" / "Payment confirmed", "This order didn't go through or was closed. Check My orders for what to do next.", "Your earlier order is closed. Enter your details and review a new order before you submit.", "You already have an order in progress. Check its status before doing anything else.", "Creating your order…", "We couldn't load the current notice, so checkout isn't available.", "Review a new pass order", consent line in plain words. Mirror `Resources/ContextPublishingLocalizations.fragment.json` (`test_contextual_publishing_groupb.py` OK; `test_contextual_selfplay_payment`, `test_payment_return_accepted_copy`, `test_w2_07_topic_parity` OK). zh unchanged | Done |
 
 ## Not done
 

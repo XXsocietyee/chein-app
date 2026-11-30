@@ -508,26 +508,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | k60 #694 `pages/play` 游玩工具 → 入场码 (MP `scene-qr-ticket`), no verification-code factory — level C | `App/PlayEntryCodeSection.swift` `PlayEntryCodeDestination` | the pushed page showed a bare `ContentUnavailableView` (入场码 · 当前账号暂不可出码。) with no way forward → the F11 not-available layout (`CYStateLayout` as in `RouteUnavailableState`): same title + reason, plus 返回 (`action.back`, id `verificationCode.disabled.back`) when pushed; container keeps id `verificationCode.disabled` (`PlayEntryCodeFlowTests` now finds it with `descendants(matching: .any)`) | done |
 - 11-29 (k60 #694): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `verificationCode.ticket.title`, `verificationCode.phase.disabled`, `action.back`). **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 half-hourly run (after the #694 run):** merged `origin/ui/combined-r7` (`f8864fbf2`; mp-roam / mp-states receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). `origin/mp/r3-k60-states` still batch 21 (nothing new for journey); B half has nothing open. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued into the playkit games:
 
@@ -536,24 +516,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-accusation` 指认 button (`current.name`) — level A (game) | `App/PlayKitQuestoViews.swift` accusation `bar` | with no current suspect or an unnamed one the button read 指认 — / Accuse — → `accuseName` uses the confirm panel's existing fallback 所选人物 / the chosen person (`playkit.accusation.someone`); a named suspect is unchanged | done |
 | `pages/playkit/components/playkit-walk` stats row (`index.wxml` `wk__stats`: 目标 · 已走 · 少排 `wx:if="{{co2 > 0}}"`) — level A (game) | `App/PlayKitDecisionProgressViews.swift` walk tiles | an unread goal or CO₂ printed a "—" tile → MP rule: 少排 only when `co2Kg > 0`, 目标 only when the server sent a goal; 已走 always | done |
 - 11-29 (playkit "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · no new strings (existing `playkit.accusation.someone`, `playkit.walk.*`). **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 hourly run:** merged `origin/ui/combined-r7` (`02224f2da`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 22 (`f91d671c1`): #720 play HUD and #724 answer kits pass, no `→ journey` row; #694 confirmed closed. B half has nothing open. Every MP page in the area has a row; OWNER GOAL P0/P1 "—"-as-data re-scan continued (play board `me.rank` "—" kept: MP `board__me-rank` prints '—' too):
 
@@ -563,21 +525,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-profile` 登记表 summary (`index.wxml:13-15`: unfilled `pf__row-answer` stays blank) — level A (game) | `App/PlayKitPersonalForms.swift` `profileSummary` | an unanswered row read "—" → tertiary 未填写 / Not set (existing `profile.fieldEdit.empty`, iOS Settings pattern), spoken the same | done |
 | `pages/playkit` action review sheet (`PlayKitPayloadReadback`, before 确认提交) — level A (game) | `App/PlayKitScreen.swift` | a yes/no answer showed raw `true` / `false` (English in the zh UI) and a null list item "—" → 是 / 否 · Yes / No (existing `creator.yes|no` via `appLocalized`), null items dropped | done |
 - 11-30 (journey check / profile / review readback): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens`, `test_journey_check_cancelled_entry`, `test_journey_role_view`, `test_reasoning_feedback_lifecycle`, `test_playkit_*` OK · no new strings (existing `profile.fieldEdit.empty`, `creator.yes|no`). **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 half-hourly run (after the journey-check run):** merged `origin/ui/combined-r7` (`832872ef5`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). `origin/mp/r3-k60-states` still batch 22 (nothing new for journey); B half has nothing open. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued:
 
@@ -586,18 +533,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-dailysign` 今日城市签 ticket (`index.wxml`: address `wx:if`, 签号 column `wx:if="{{serialLabel}}"`, `signer \|\| '这一站的发起人'`, `leftAt \|\| '这一站开场'`) — level A (game) | `App/PlayKitDecisionProgressViews.swift` `PlayKitDailySignTicket` | every unsent field printed "—" (date, address, a giant "—" 签号, signer, left-at, the line) → MP rules: date / address / 签号 column hidden when unsent, 留签人 / 留于 use the MP fallbacks (existing `playkit.daily.signerDefault` / `leftAtDefault`, same as `NativeR2/Games/ChoiceKits.swift`), empty line list prints nothing | done |
 | `pages/play` scene weather events sheet — level B (no MP `ruleName` field; native-only list) | `App/PlaySceneWeather.swift` `PlayWeatherEventRow` | an unnamed rule showed "—" as the row title → 场景事件 / Scene event (new key `weather.events.unnamed`) | done |
 - 11-30 (daily-sign / weather "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · one new string `weather.events.unnamed` (en + zh-Hans). **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 hourly run (after the daily-sign run):** merged `origin/ui/combined-r7` (`832872ef5`+; mp-roam / mp-states receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` (`bd7ce1eb4`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 23 (`4e35664e0`, #726 free-explore arrival ✓) hands nothing to journey. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued (`CityKit/*` "—" readings are the roam city game, not this area):
 
@@ -605,15 +540,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | `pages/play/components/advanced-game` 排行榜 (`index.js:542-543` `metricValue: … ${row.elapsedSeconds \|\| 0}s / completedUnits \|\| 0 / score \|\| 0`) — level A (game) | `App/PlayAdvancedTeamViews.swift` `PlayAdvancedLeaderboardView` row | a row without its metric showed "—" (spoken 未知) where the MP prints 0 / 0s → reads 0 or "0 s" like the MP; rank "—" kept (spoken 未知; MP prints the server rank) | done |
 - 11-30 (advanced leaderboard metric): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_advanced_team_ui_contract` OK (6) · no new strings. **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 half-hourly run (after the advanced-leaderboard run):** merged `origin/ui/combined-r7` (other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` still batch 23 (nothing for journey). No Not done row left; next page without a row:
 
@@ -621,12 +547,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | `pages/play/merchant/components/safety-rating-sheet` 评价安全感受 (BL-89, opened from the 已核销 branch) — level B | `App/CommunityTrustPlayerViews.swift` `MerchantSafetyRatingSheet` (entry `PlayStoreDaySafetyRatingEntry`) | sections were there (levels, reason, submit, result) but not the MP copy/states: title read 安全感受评价, no 评价仅平台可见 intro, a bare 正在加载, no 评价选项没有加载 title over the error, no reason hint or 0/1000 count (no 1000 cap), submit error without 评价没有提交成功, and the result had no 知道了 → MP order and copy (zh + en inline), intro as the form header, reason capped at 1000 with a count, result = 评价已提交 + server receipt + 知道了 (dismiss) | done |
 - 11-30 (safety-rating sheet): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · copy inline `PlayerCapabilityCopy.text(zh, en)` (no catalog keys). Remaining rows without a receipt entry are story-flow (`play-stage`, `play-topbar`, `theme-*`, `cast-play`, `role-card`, `story-sheet`, `chapter-flip`, `fragment`, `roadmap`) or decorative MP components (`cy-illus`, `cy-frames`, `ring-meter`, `album-glass`, `spin-card`, `play-countin`, `*/body` splits) with no native page.
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 hourly run (after the safety-rating run):** merged `origin/ui/combined-r7` (39 commits; other lanes' receipt conflicts resolved to combined's side) and `origin/mp/r3-journey-b` (`77126901e`, B half has nothing open). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 24 (`1d2716694`) hands one copy-only row to journey:
 
@@ -634,9 +554,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | k60 #761 模组动作回执 (play → 高级玩法, MOD native action receipt) — level C | `App/ModInstallationNativeActionReceiptView.swift` | 12 strings were inline `copy(zh, en)` picked by locale code (k60 ⚠ `:12–70`) → catalog keys `modInstallation.nativeReceipt.*` in `Resources/ModInstallation.xcstrings` (en + zh-Hans, same text) read through the existing `installationString(_:locale:)`; also OWNER GOAL P0 "—"-as-data: a blank request id, feedback, step id or step title printed "—" → the row is hidden instead; the header no longer goes through `LocalizedStringKey(stringLiteral:)` of an already-translated string | done |
 - 11-30 (k60 #761): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · check_typography_lint PASS · 12 new strings `modInstallation.nativeReceipt.*` (en + zh-Hans). **A half done**, run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 **A lane, 11-30 half-hourly run (after the k60 #761 run):** merged `origin/ui/combined-r7` (mp-states receipt conflict resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` still batch 24 (nothing new for journey); contract-cleanup row `/api/ai/npc/dialogue` already gone (only a test comment remains). Every MP page in the area has a row (only the paused story-flow `theme-plan-list`, `theme-plan-sheet`, `theme-player-ops-entry` remain). OWNER GOAL P0 "—"-as-data re-scan continued (play leaderboard 我的排名 "—" matches MP `index.wxml:2043`, left):
 
@@ -644,4 +561,10 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | `pages/play/components/advanced-game` summary strip (`index.wxml:20`: RUNNING 进行中 / COMPLETED 已完成 / FAILED 未通过 / EXPIRED 已超时, else nothing; 得分 only `wx:if="{{state.score > 0}}"`) — level A (game) | `App/PlayAdvancedView.swift` authority section, `PlayAdvancedStatusWord.key(for:)` | an empty status printed "—", an unknown status printed the raw server enum (English in the zh UI), FAILED read 暂时无法确认 (request-phase word), EXPIRED printed `EXPIRED`, and a 0 score showed 得分 0 → MP words for the four states (new keys `playx.advanced.status.*`), nothing otherwise, score only when > 0; the row is skipped when neither shows | done |
 - 11-30 (advanced-game status strip): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · check_typography_lint PASS · 4 new strings `playx.advanced.status.*` (en + zh-Hans). **A half done**, run stopped.
->>>>>>> origin/ui/combined-r7
+
+**A lane, 11-30 hourly run (after the advanced-game status run):** merged `origin/ui/combined-r7` (`fbdc2f827`; other lanes' receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` (`750be3663`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 25 (`88fd3fa5f`) hands one copy-only row to journey:
+
+| MP page | Native view | Difference | Status |
+|---|---|---|---|
+| k60 #826 团队共享提示 (play → team run hint dialog + run header, contract §4 / §25.1) — level A (game) | `App/TeamPoolHintSection.swift` `TeamPoolHintSection`, `TeamPoolRunStatusSection` | 16 strings were inline `c.t(zh, en)` (k60 ⚠ `:25–143,174,178,179`: rules hint, team score, solved counts, team skip + confirm dialog, skip results, timer remaining / start, 3 notices) → catalog keys `teamPool.*` in `Resources/Localizable.xcstrings` (en + zh-Hans, same text) read through `appLocalized(_:locale:)`; Cancel reuses `action.cancel`. `:179` 请求标识冲突，请刷新后重试 told the player to reload with no reload here (dead-end wording) → 这次请求没有生效，请再点一次 / "That request didn't go through. Tap it again." (the model clears the pending id on REQUEST_ID_CONFLICT, so the Use hint / Team skip buttons under it send a fresh request). The run-row score "—" before the first solve stays (pinned by `Cur3OfflineUITests`) | done |
+- 11-30 (k60 #826 team pool copy): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · check_typography_lint PASS · `test_rm02_team_shared` OK · 16 new strings `teamPool.*` (en + zh-Hans). **A half done**, run stopped.

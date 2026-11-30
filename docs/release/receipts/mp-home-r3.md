@@ -1063,26 +1063,6 @@ On `origin/mp/r3-home` (continue 107) with `origin/ui/combined-r7` merged (recei
 | `pages/searchmap/index.wxml:134-218` 筛选 cy-sheet 日期 (今天 / 明天 rows with `cy-icon check` on the active one) → `App/SearchMapFilterSheet.swift` | Tapping 今天 / 明天 filled the dates but the row itself never showed which shortcut was chosen (MP draws a check). | **Fixed**: a trailing tinted `checkmark` on 今天 / 明天 when the draft range is exactly that day (`isPresetSelected` re-derives the preset with the same `SearchMapDateFilterDraft.select`), `.isSelected` trait for VoiceOver; buttons, ids and order unchanged. Level C (Utility form). |
 | same sheet, 商家发现 分类 picker | OWNER GOAL P1 (debug text): a selected category missing from a reloaded directory showed as 「分类 #12」 / "Category #12" (raw id). | **Fixed**: the kept tag reads 已选分类 / "Selected category" (new key `searchMap.category.selected`, en + zh-Hans); the selection itself is still kept until the player changes it. `test_global_search_category_recovery` view hash re-pinned with a one-line reason. Needs a simulator pass (en + zh-Hans, AX5). |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (109) — topic 移交给俱乐部: 去配置 opens the new topic
 
 On `origin/mp/r3-home` (continue 108) with `origin/ui/combined-r7` merged (receipt conflicts only in `mp-roam-r3.md` / `mp-states-r3.md`: took combined-r7; `Localizable.xcstrings` kept both sides). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows. OWNER GOAL P0 re-scan of the topic page owner actions.
@@ -1091,24 +1071,6 @@ On `origin/mp/r3-home` (continue 108) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/topic/index/index.js:1420-1460` 移交给俱乐部 (confirm text 「原主题会下架，历史票不受影响」; result modal 已移交 → 去配置 `navigateTo topic/index?id=newTopicId` / 稍后) → `App/TopicDetailView.swift` | OWNER GOAL P0 wrong target: after a transfer, 去配置票种 opened 定价 for the OLD topic (`pricingDestination(value.id)`), which is now off sale; without a pricing destination it only toasted 「已生成新草稿 #123」 (raw id, dead end). The confirm copy said the original draft is kept, while the MP (and backend) take it off sale. | **Fixed**: 去配置 pushes the new topic (`TopicDetailView(id: newTopicID, …)` with the same injected destinations), where the owner configures it as in the MP; 稍后 closes. Confirm message now matches the MP (en: "This topic comes off sale; tickets already sold stay valid."). No test pins the copy; id `topic.transferred.configure` unchanged. Needs a simulator pass (owner fixture, en + zh-Hans). |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (110) — topic 移交给俱乐部: one transfer per page, MP empty copy
 
 On `origin/mp/r3-home` (continue 109) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; `Localizable.xcstrings` kept both sides; `App/TopicDetailView.swift` conflict on the 已移交 → 去配置 action: kept ours, because MP `topic/index.js:1446-1448` `navigateTo topic/index?id=newTopicId`, while combined-r7 opened 定价 for the old, now off-sale topic). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows. OWNER GOAL P0 re-scan of the topic page owner actions, continued.
@@ -1117,21 +1079,6 @@ On `origin/mp/r3-home` (continue 109) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `pages/topic/index/index.js:1386-1410` `onTransferToClub` (BL-201: `_transferredToClub` → 「已移交，请到新主题继续配置」; `_clubLookup` blocks double taps; no clubs → 「你还没有可承接的俱乐部」) → `App/TopicDetailView.swift` `loadClubsForTransfer` / `performTopicClubTransfer` | OWNER GOAL P0 (duplicate write): after a successful transfer the 移交给俱乐部 button stayed live, and a second pass through picker + confirm called `transfer-to-club` again, which copies one more draft each time. A tap while the club list was still loading started a second lookup. Empty copy differed from the MP. | **Fixed**: once `transferredTopicID` is set, the entry only toasts 已移交，请到新主题继续配置 / "Already transferred. Continue in the new topic."; lookup and transfer both return early while `popupBusy`; the transfer itself also refuses when a transfer already succeeded. Empty list: 你还没有可承接的俱乐部 / "You don't have a club that can host this yet." No test pins the old copy; ids unchanged. Level C (owner action). Needs a simulator pass (owner fixture, en + zh-Hans). |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (111) — combined-r7 TopicDetailView conflict markers (OWNER GOAL P0 build)
 
 On `origin/mp/r3-home` (continue 110) with `origin/ui/combined-r7` 832872ef5 merged (receipt conflicts only in `mp-roam-r3.md` / `mp-states-r3.md`: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); no new `→ home` rows.
@@ -1140,18 +1087,6 @@ On `origin/mp/r3-home` (continue 110) with `origin/ui/combined-r7` 832872ef5 mer
 |---|---|---|
 | `pages/topic/index/index.js:1446-1448` 已移交 → 去配置 `navigateTo topic/index?id=newTopicId` → `App/TopicDetailView.swift:284-288` | OWNER GOAL P0 (build break): `origin/ui/combined-r7` (merge 764448200 of continue 109) committed raw `<<<<<<< HEAD` / `=======` / `>>>>>>> origin/ui/combined-r7` lines into the 已移交 alert, so the app target does not compile on the integration branch. | **Fixed**: markers removed, kept the MP target (去配置 opens the new topic, not 定价 of the old off-sale topic, continue 109). Coordinator: take `mp/r3-home` for this file when merging. |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (112) — merge keeps the BL-201 transfer guard; host-cancel unknown count in zh
 
 On `origin/mp/r3-home` (continue 111) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; `App/TopicDetailView.swift` conflicted, see below). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Area re-scan: every literal key in the home / topic / activity / search / searchmap files has en + zh-Hans in `Resources/Localizable.xcstrings`.
@@ -1161,15 +1096,6 @@ On `origin/mp/r3-home` (continue 111) with `origin/ui/combined-r7` merged (recei
 | `pages/topic/index/index.js` onTransferToClub (BL-201) → `App/TopicDetailView.swift` `loadClubsForTransfer` / `performTopicClubTransfer` | combined-r7 replaced the 已移交 alert (去配置票种 → 定价 when a pricing destination is injected, else the new topic) and in the same hunk dropped the continue-110 guards: a second 移交给俱乐部 tap copied another draft, and the empty copy went back to 暂无可移交的俱乐部. | **Fixed**: kept combined's alert button; restored the `transferredTopicID` / `popupBusy` guards, the 已移交，请到新主题继续配置 toast and the MP empty copy 你还没有可承接的俱乐部. Coordinator: when merging, keep both (alert from combined, guards from `mp/r3-home`). |
 | `scene-play-activity-detail` host 取消活动并退款 confirm → `App/ActivityHostCancelView.swift` `confirmMessage` | Unknown paid count: en read "The paid attendee count is unknown…", zh read 将给 — 位已付款玩家全额退款 (placeholder as data). | **Fixed**: zh now reads 已付款人数未知，暂不能确认退款。 Known counts unchanged. |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (113) — host-cancel summary read Chinese in en
 
 On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; the BL-201 `transferredTopicID` guard in `App/TopicDetailView.swift` survived). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). Area re-scan of em-dash values: activity 分类 / 集合点 and topic duration "—" match MP `scene-play-activity-detail/index.wxml:34-36` and `pages/topic`.
@@ -1178,12 +1104,6 @@ On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `scene-play-activity-detail` [C8-05] 取消活动并退款 summary → `App/ActivityHostCancelView.swift:268` via `App/CoreLoopCopy.swift` `tr` | The summary passes 将给 N 位已付款玩家全额退款，不可撤销。… (full-width comma) to `CoreLoopCopy.tr`, whose matcher only knew the half-width-comma sentence, so the **English UI showed the raw Chinese sentence** (P0: untranslated text). | **Fixed**: `tr` accepts both commas; `CoreLoopCopyPluralTests.testPaidAttendeeRefundSentence` adds the full-width case. The confirm dialog zh copy (`:253`) now uses the full-width comma too, matching `:268`. |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 ## Round 3 continue (114) — 首页 stream card: no "地点 —" placeholder
 
 On `origin/mp/r3-home` (continue 113) with `origin/ui/combined-r7` a55a84742 merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Level B (Crafted).
@@ -1192,9 +1112,6 @@ On `origin/mp/r3-home` (continue 113) with `origin/ui/combined-r7` a55a84742 mer
 |---|---|---|
 | `pages/index/index.wxml:234-236` / `:271-273` `v2-status` 地点 (`addressName \|\| address \|\| ''`) → `App/HomeFeedView.swift` `HomeFeedCard.placeRow`, `feedCardLabel` | A stream card without an address printed 地点 — / Place — (placeholder shown as data, OWNER GOAL P0); VoiceOver read "Place unknown". The MP leaves the value blank. | **Fixed**: the 地点 row is hidden when the card has no place (an empty trailing value would read as broken), and the card's VoiceOver label drops the place part too. Cards with a place keep the tappable Maps row (R7-PC-A1-4); 价格 / 时间 unchanged (时间 still falls back to 长期开放). |
 
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 ## Round 3 continue (115) — k60-states #787: meeting-point map copy in the catalog
 
 On `origin/mp/r3-home` (continue 114) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; the BL-201 transfer guard in `App/TopicDetailView.swift` survived). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). k60-states batch 24 handed one copy-only row to home (#787).
@@ -1203,8 +1120,16 @@ On `origin/mp/r3-home` (continue 114) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `scene-play-activity-detail` 集合点 + 首页 Today card (P28 map snippet) → `App/HomeTodayMeetingPointMap.swift` | k60-states #787: marker title fallback, VoiceOver label and hint were inline `copy(en, zh)` strings outside the catalog (not translatable, label joined with ", " in zh). | **Fixed**: `homeToday.meetingPoint.title` 集合点 / "Meeting point", `homeToday.meetingPoint.label %@` 集合点，%@ / "Meeting point, %@", `homeToday.meetingPoint.openHint` 在地图中打开 / "Opens in Maps" (en + zh-Hans, `Resources/Localizable.xcstrings`) via `appLocalized`; map, marker, hit testing and ids unchanged (`test_accessibility_hardening_wave`, `test_activity_design_structure` pass). Level B. |
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (116) — activity detail facts: no bare dash
+
+On `origin/mp/r3-home` (continue 115) with `origin/ui/combined-r7` merged (conflicts: `mp-roam-r3.md`, `mp-states-r3.md` took combined-r7; `Resources/Localizable.xcstrings` kept both sides' keys, +3 home keys from continue 115). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states has no open `→ home` row (#787 closed in 115). Area re-scan for bare-dash placeholders in Home-reachable files.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:34-36` activity-meta 分类 (`categoryText ‖ '—'`) and 集合点 without coordinates (`addressName ‖ address ‖ '—'`) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` | OWNER GOAL P0 / coordinator 18:15 rule ("placeholder as data: use the MP empty copy, or hide the row"): an activity with no category printed 分类 「—」, and one with no place and no coordinates printed 集合点 「—」. | **Fixed** — no category hides the 分类 row (it shows whenever the MP has a value); an unconfirmed meeting point reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`; the MP's earlier 位置待定 wording). 集合点 with a place or map-only, 已报名 (0 人 per MP UI-04), 主题路线 and ids unchanged. Pin `test_activity_registration_parity_w2_06.py` moved with a one-line reason and now forbids `"—"` in the section. Level B (Crafted). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 116): `rep3-activity-detail` with no category shows no 分类 row; no place reads 位置待确认 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 113): host 取消活动并退款 sheet in en reads "N paid attendees will receive a full refund…" (no Chinese); zh unchanged.
 - Needs a simulator pass (continue 112): topic owner 移交给俱乐部 twice → second tap shows 已移交，请到新主题继续配置; 已移交 alert 去配置票种 opens 定价 (en + zh-Hans).
 - Needs a simulator pass (continue 110): topic owner transfers once, a second tap on 移交给俱乐部 shows 已移交，请到新主题继续配置; no clubs shows 你还没有可承接的俱乐部 (en + zh-Hans).

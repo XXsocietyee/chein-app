@@ -103,7 +103,7 @@ MP `subpackageB/pages/im/chat/system-card-target.js` + `index.js` `onCardTap` / 
 | chat system card → `pages/topic/index/index?id=` | same, hidden | `.topic(id)` → pushed topic detail (existing route) | fixed |
 | chat activity notice (msgType 1, `activityNoticeUrl`) | plain notice, no way to the activity | one answer 查看活动 / View event (`im.full.viewActivity`) under the notice → pushed activity detail | fixed |
 | non-system sender with an MP path | — | stays `.unsupported` (MP opens page paths only for senderId 0) | OK |
-| `/subpackageMember/coupon-wallet/index` | recognized, refused (L5 money surface) | unchanged | n/a |
+| `/subpackageMember/coupon-wallet/index` | recognized, refused (L5 money surface) | opens 我的优惠券 since row (36) (11-30 run) | fixed (36) |
 | review result 查看原单 (`onCurrentCard` → `originalUrl`) | review sheet only | was recorded as dead; the MP now binds it (chat index.wxml:133 查看当前原单 → `onCardBtn` mode original). Fixed in the 11-28 04:xx re-scan below | fixed (04:xx) |
 | pages/userinfo/userinfo share link `?userId=&tab=about` (onShareTimeline / merchant home) | — | `tab` honoured (`SocialPublicProfileView(initialTab:)`, MPReviewedPageScreen.swift:831); missing id → MPUserInfoMissingView with 返回 | OK |
 | system chat 举报进度 entry (`openReportMine` → subpackageMember/report-mine, wxml:25) | — | pushed from the chat (IMDriftEntries.swift:49) | OK |
@@ -1058,26 +1058,6 @@ Re-scan, notification destinations in the system chat (MP `subpackageB/pages/im/
 
 Not done in (31): the MP also marks the REPORT_* notices read when 我的举报 opens. Native keeps mark-read inside `SquareGovernanceCoordinator` (review → confirm, dispatch journal; `ReportProgressUnreadReader.markOpened` deliberately never writes), so an automatic mark-read on tap is a governance decision, not a nav edge → For other lanes (square governance owner / coordinator): decide whether the 我的举报 entry may mark its REPORT_* notices read on open as the MP does.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~00:xx UTC (half-hourly, A lane) — merged combined-r7 f8864fbf2 (clean)
 Fetched; branch at `origin/mp/r3-nav` 9f38b3ae6, merged `origin/ui/combined-r7` f8864fbf2 (clean, 54 files from the area lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows all done. Re-read last run's (31) code: types and actor isolation match the existing `.task` read.
@@ -1087,24 +1067,6 @@ Re-scan, notification destinations → return edges (MP `onShow` re-reads, conti
 |---|---|---|---|---|
 | (32) 消息 → 聊天 → Back: unread count | MP `subpackageB/pages/im/list/index.js:54` `onShow` (`loadConversations(true)` on return; comment "从聊天页返回时刷新未读/最后一条") after `chat/index.js` `markRead` (`api/im/read`) → App/MessagingHistoryView.swift `markReadAfterFirstPage`, App/MessagingHomeView.swift `conversationInvalidation(for:)`, App/MessagingComponents.swift `MessagingReadScreenModel.appear` | the list keeps its completed snapshot on Back; the chat's read-on-open (plain MP `api/im/read` and the reviewed read) never told the list, so the row's unread badge stayed after reading (wrong number, OWNER GOAL P0). Only the Controls sheet's 标为已读 invalidated it | a successful plain read, and a reviewed read that ends `.acknowledged(.read)`, call the chat's `onConversationMutationAccepted(scope)` (same hook as the Controls sheet), so the list marks itself stale and re-reads on Back. Failures stay silent like the MP. Test `Tests/ContractChecks/test_mp_nav_inbox_unread_after_chat.py` (3). Level B. Not compiled here | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK. Not compiled here. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~hourly (A lane) — merged combined-r7 02224f2da (clean)
 Fetched; branch at `origin/mp/r3-nav` e6a1a3b58, merged `origin/ui/combined-r7` 02224f2da (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows all done; no new ones. `mp-nav-b`: half empty.
@@ -1114,21 +1076,6 @@ Re-scan, MP system-settings edges (`wx.openSetting` / 去设置) on screens in t
 |---|---|---|---|---|
 | (33) 私信语音 → microphone off → 去设置 (level C) | MP pattern `wx.openSetting` (去设置) for a denied permission (`pages/play/utils/play-location-once.js`, `playkit/utils/media-denied.js`); the MP chat has no recorder, the voice compose is app-only → App/IMVoiceViews.swift `IMVoiceComposeView` (`microphoneSettings`, `beginRecording`, `clearMicrophoneDeniedIfGranted`), App/IMVoiceDevice.swift `microphoneDenied` | a denied microphone threw `IMVoiceFailure.unavailable` and showed the red "无法录音或播放，未发送任何内容。" line on every 开始录音 tap, with no way to turn the microphone on (OWNER GOAL P0 dead end) | a failed record reads `AVAudioApplication.shared.recordPermission`; when denied the screen shows "麦克风权限已关闭，请在设置中开启后再录音。 / Microphone access is off. Turn it on in Settings to record a voice message." (secondary, `mic.slash`) and a `.bordered` 打开设置 / Open Settings button (`CYPermissionPrimer.openSettings`, the app's own Settings page); coming back active with the microphone on clears the note. Other device failures keep the red line. New key `d7.imVoice.micDenied` (en + zh-Hans); button reuses `d7.notifyPermission.settings`. Test `Tests/ContractChecks/test_mp_nav_im_voice_microphone_settings.py` (4 OK) | done |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 4 OK. Not compiled here. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~00:3x UTC (half-hourly, A lane) — merged combined-r7 832872ef5 (clean)
 Fetched; branch at `origin/mp/r3-nav` edebf9870, merged `origin/ui/combined-r7` 832872ef5 (clean, area-lane merges, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8); contract-cleanup row `/api/compliance/usage-records` and the round-4 `read_to` row stay closed (rows at lines 157 / 232).
@@ -1144,18 +1091,6 @@ Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照�
 
 ### For other lanes
 - **→ mp-roam (34):** settle 漫游记录 should close the report before pushing the history page so Back lands on the roam home (MP V-08, pages/roam/index.js:5545).
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~01:xx UTC (hourly, A lane): merged combined-r7 c1a3890ab (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 7170429ae; merged `origin/ui/combined-r7` c1a3890ab (clean, 40 files from area / k60 lanes, none in the nav area). Re-read the brief up to the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav. The sweep index is still build 8b103a0d8, and the mp-nav sheets were re-viewed: inbox / home skeleton / login / onboarding / welcome all look right. The inbox preview line is the known coordinator item at line 623. `k60-states-r3.md` has no new `→ nav` rows. `mp-nav-b` (87a673220): half done.
@@ -1163,15 +1098,6 @@ Re-scan, edges without a row:
 - **Subscribe-message destinations** (MP `utils/subscribe.js`: signupSuccess / activityStart / refund / coopInvited / coopStatus / recruit; roamRecall and clubInterest are not configured). The `page` of each template is set by the backend `WxSubscribeMsgService`, which is not in `origin/mp-source` (xcx only), so it can't be checked from here. On the app side, `MPNotificationTapRouter` routes any reviewed MP page in the `page` key, and an unknown page falls back to home (rows (26), (28)). Local reminders (`AppleLocalReminderProvider.topicPage`) and City notices (`CityNotifications`, territory + `page`) both carry a page. No change.
 - **Dead ends** (OWNER GOAL P0): the hidden back button / nav bar appears only in live roam, free explore, the City roam root and the story-walking author (all audited before). In the nav area, `interactiveDismissDisabled` is conditional (`busy` / `isWorking` / `isInFlight` / dirty) everywhere except the consent gate (row (14), which has its own agree / leave actions) and `PaymentProviderReturnSheet`. That sheet's `.checking` state ends once `verifier.verify` returns, and `.unknown` / `.accessDenied` close it on their own, so no edge is missing.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~01:3x UTC (half-hourly, A lane): merged combined-r7 b2f1a983e (clean)
 Fetched. The branch was at `origin/mp/r3-nav` eec9cf906; merged `origin/ui/combined-r7` b2f1a983e (clean, 52 files from area / k60 lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). New `k60-states-r3.md` rows: #748 `NativeRouteErrorView` (deep link can't open) is ✓ in every state, no hand-off; no new `→ nav` row. (34) still open on the mp-roam side (its continue 119 has no roam input).
@@ -1184,12 +1110,6 @@ Re-scan, system entry points without a row (widgets, Control Center, Siri / App 
 |---|---|---|---|---|
 | (35) Control Center 签到 control → 票夹 | MP 票夹 `subpackageMember/signup/index` (入场码) → Core/QuestWidgetControlIntent.swift `QuestControlRoute.pagePath` | the doc comment still named the old target (`pages/activity/list/index`, activity list) while the code opens 票夹, which misleads the next lane | comment corrected to 票夹 (same target as `QuestWidgetBoard.myActivities`); no behaviour change | done |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS (comment-only Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~hourly (A lane): merged combined-r7 a55a84742 (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 13b40479f; merged `origin/ui/combined-r7` a55a84742 (clean, 32 files from activity / publish / club / journey lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows #358, #458 (A) and #469 (B lane) are all done; no new ones.
@@ -1197,9 +1117,6 @@ Re-scan, edges without a row:
 - MP tab-bar badges (`wx.setTabBarBadge` / `showTabBarRedDot`): not used anywhere in `origin/mp-source`, so no native tab badge is owed; the app-icon badge (`NativeNotificationPermissionAdapter`) only sets a server-returned unread total and clears only on a returned zero. No change.
 - Notification tap / foreground island / iOS notification-settings link (`MPNotificationTapRouter`, App/MPParityDeepLinkEntry.swift:123-235): page key, non-opening actions, City place and `onPageNotFound` fallback all match rows (26)-(28). No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Run 11-30 ~02:xx UTC (half-hourly, A lane): merged combined-r7 ba5249920 (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 4af226543; merged `origin/ui/combined-r7` ba5249920 (clean, 48 files from states / roam / publish / mine / k60 lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` has no new `→ nav` rows. (34) is still open on the mp-roam side (`RoamFinishReportView.swift:337` unchanged).
@@ -1207,4 +1124,12 @@ Re-scan, MP query-scene edges without a row:
 - Home 小程序码 scenes (MP `utils/game-door-entry.js`: `tp.` topic, `ac.` official activity, `sh.` shop profile, `tm.` / `th.` team invite incl. base64url → hex): `NativeNavigationContract.homeScenePath` (Core/NativeNavigationCompletion.swift:95-136) maps each to the same MP page as `consumeDoorScene` (pages/index/index.js:353-372); 32-hex door codes are row (20); `rc.` 招商码 is merchant (deferred-merchant). No change.
 - `pages/shezhi/shezhi?scene=<id>` (shezhi.js:50) and `pages/roam/index?scene=roam-settings` (roam/index.js:989): no MP page links to either any more (only the registry and a comment reference them), so no edge is owed. In-app the roam settings sheet is `RoamSessionToolsSheetView` (mp-roam). No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
->>>>>>> origin/ui/combined-r7
+
+## Run 11-30 ~04:xx UTC (hourly, A lane): merged combined-r7 (clean)
+Fetched. The branch was at `origin/mp/r3-nav` fd5c5fb58; merged `origin/ui/combined-r7` (clean, 32 files from other lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows all done; no new ones. `mp-nav-b`: half done, nothing in progress. (34) still open on the mp-roam side.
+Re-scan, chat system-card edges (MP `subpackageB/pages/im/chat/system-card-target.js` `genericActionInfo`): one target was still refused.
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (36) 聊天 system card / button → 我的优惠券 | MP `system-card-target.js:62` (`action === '/subpackageMember/coupon-wallet/index'` on a senderId 0 generic card) → chat `onCardTap` / `onCardBtn` navigateTo → Core/IMChatCardReport.swift `openURL`, Core/IMExpandedContracts.swift `IMCardAction.destination`, App/MessagingHistoryView.swift `answerCard` / `cardRouteDestination`, App/MessagingMessageDetailView.swift | recognized as `blockedCouponWallet` (an 11-27 "L5 money surface" refusal) and mapped to `.unsupported`, so the card's button was hidden: a coupon notice in 消息 had no way to the coupons it announced, although the wallet is a player page (`MPReviewedPageScreen` → `AccountCollectionCouponsView`, also reached from Roam and by link). It only lists the owner's own coupons; nothing is bought | `IMSystemCardTarget.Open.couponWallet` → new `IMCardDestination.couponWallet` → `MessagingCardRoute.couponWallet` push of the reviewed page `subpackageMember/coupon-wallet/index` above the chat (inline title, system back), and the same push from the message detail. Non-system senders stay `.unsupported` as in the MP. Tests: `IMExpandedTests.testSystemCardMiniProgramPagesOpen` (system → `.couponWallet`, sender 7 → `.unsupported`), `CloudL5IMSquareTests` renamed case, `Tests/ContractChecks/test_mp_nav_chat_coupon_wallet_card.py` (3). Level C. Not compiled here | fixed (not compiled here) |
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK. Not compiled here. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
