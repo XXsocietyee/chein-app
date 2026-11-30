@@ -116,6 +116,7 @@ enum CYPassCardPick {
                             let position = (openable.firstIndex(where: { $0.id == ticket.id }) ?? 0) + 1
                             Text("ticketPass.pager.position \(position) \(openable.count)")
                                 .font(.footnote).foregroundStyle(.secondary).monospacedDigit()
+                                .accessibilityLabel(Text("ticketPass.pager.position.a11y \(position) \(openable.count)"))
                                 .accessibilityIdentifier("ticketPass.pager.position")
                         } else {
                             TicketPassCard(ticket: ticket, onVerified: { glowTick += 1 })

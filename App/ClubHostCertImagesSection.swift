@@ -60,6 +60,7 @@ import PhotosUI
             }
         } header: {
             Text("club.host.cert.title \(urls.count) \(Self.maximumCount)")
+                .accessibilityLabel(Text("club.host.cert.title.a11y \(urls.count) \(Self.maximumCount)"))
         } footer: {
             if failedCount > 0 {
                 Text("club.host.cert.failed \(failedCount) \(failureMessage ?? "")")
