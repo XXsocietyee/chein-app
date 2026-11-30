@@ -83,6 +83,7 @@ struct SquareXcxPostCard: View {
             switch facts.playSubtitle {
             case .completedNodes(let total)?: Text("square.xcx.play.completedNodes \(total)").font(.caption).foregroundStyle(.secondary)
             case .progress(let done, let total)?: Text("square.xcx.play.progress \(done) \(total)").font(.caption).foregroundStyle(.secondary)
+                .accessibilityLabel(Text("square.xcx.play.progress.a11y \(done) \(total)"))
             case .completed?: Text("square.xcx.play.completed").font(.caption).foregroundStyle(.secondary)
             case .inProgress?: Text("square.xcx.play.inProgress").font(.caption).foregroundStyle(.secondary)
             case nil: EmptyView()

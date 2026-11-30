@@ -133,8 +133,10 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
             ForEach(controller.operations) { record in
                 Button { schedule(controller.offerInspect(record, displayed: displayed)) } label: {
                     VStack(alignment: .leading) {
-                        Text(verbatim: record.command.requestId)
-                        Text(verbatim: "#\(record.command.targetTopicId) · \(record.command.purchasedVersionId)").font(.subheadline).foregroundStyle(.secondary)
+                        if let name = controller.targets.first(where: { $0.topicId == record.command.targetTopicId })?.name { Text(verbatim: name) }
+                        if let created = try? Date(record.createdAt, strategy: .iso8601) {
+                            Text(created, format: .dateTime.year().month().day().hour().minute()).font(.subheadline).foregroundStyle(.secondary)
+                        }
                         professionalText("mode." + record.command.confirmedMode.rawValue)
                     }
                 }.accessibilityIdentifier("workshopPaidProfessional.history." + record.command.requestId)
@@ -156,7 +158,6 @@ typealias WorkshopPaidProfessionalControllerFactory = @MainActor (WorkshopPaidIn
                 Button { schedule(controller.offerSelect(target, displayed: displayed)) } label: {
                     VStack(alignment: .leading) {
                         Text(verbatim: target.name)
-                        Text(verbatim: "#\(target.topicId)").font(.subheadline).foregroundStyle(.secondary)
                         professionalText("mode." + target.mode.rawValue)
                     }
                 }.disabled(target.mode == .unresolved)
