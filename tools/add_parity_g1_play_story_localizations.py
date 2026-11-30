@@ -81,6 +81,9 @@ S = {
     # pages/play/index.wxml:287 + story-kit-card.js (V3-15 extension tasks)
     'storyTasks.title': ('Extension tasks', '延伸任务'),
     'storyTasks.a11y %lld': ('Extension tasks, %lld', '延伸任务，%lld 个'),
+    # pages/play/utils/cast-play.js:471, :492
+    'cast.voice.offline': ('The network is weak. Try again.', '网络不太好，请再试一次'),
+    'cast.voice.playFailed': ("This line can't play right now", '这句暂时放不了'),
 }
 
 

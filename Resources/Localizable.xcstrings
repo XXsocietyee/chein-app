@@ -384409,6 +384409,40 @@
           }
         }
       }
+    },
+    "cast.voice.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The network is weak. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络不太好，请再试一次"
+          }
+        }
+      }
+    },
+    "cast.voice.playFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This line can't play right now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这句暂时放不了"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
