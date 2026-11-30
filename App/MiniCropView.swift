@@ -124,7 +124,7 @@ import UIKit
         Group {
             if text.isEmpty { EmptyView() }
             else if text == CropPageModel.unknownDisplay { Text(verbatim: text) }
-            else { Text("publishParity.crop.progress \(index + 1) \(images.count)") }
+            else { Text("publishParity.crop.progress \(index + 1) \(images.count)").accessibilityLabel(Text("publishParity.crop.progress.a11y \(index + 1) \(images.count)")) }
         }
     }
 
