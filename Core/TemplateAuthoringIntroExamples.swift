@@ -1,6 +1,7 @@
 import Foundation
 
-/// P040 selects a single real home-data pool before taking three examples; it never mixes or seeds drafts.
+/// MP pages/publish/template-intro/index.js `applyCards`: 精选 → 热门 → 最新 fill in order, de-duplicated by id, at most 14
+/// (POOL_MAX). Only real home-data rows are used; nothing is seeded.
 public struct TemplateAuthoringIntroExamples: Equatable {
     public enum Pool: String, Equatable { case recommended, hot, latest }
     public struct SysCategory: Codable, Equatable, Sendable {
@@ -8,22 +9,22 @@ public struct TemplateAuthoringIntroExamples: Equatable {
         public init(categoryName: String? = nil) { self.categoryName = categoryName }
     }
     private struct CategoryEnvelope: Decodable {
-        struct Item: Decodable { let sysCategoryList: [SysCategory]? }
+        struct Item: Decodable { let id: Int?; let sysCategoryList: [SysCategory]? }
         let recommendList: [Item]?
         let hotList: [Item]?
         let latestList: [Item]?
     }
-    public static let maximum = 3
+    public static let maximum = 14
     public static let defaultCategoryName = "节点玩法"
     public let pool: Pool
     public let rows: [DiscoveryPlayTemplate]
     public let categoryNames: [String]
     public init(home: DiscoveryTemplateHome, categoryNames: [String]? = nil) {
-        let source: [DiscoveryPlayTemplate]
-        if !home.recommended.isEmpty { pool = .recommended; source = home.recommended }
-        else if !home.hot.isEmpty { pool = .hot; source = home.hot }
-        else { pool = .latest; source = home.latest }
-        let selected = Array(source.prefix(Self.maximum))
+        // `pool` names the first non-empty list, the one the merge starts from.
+        if !home.recommended.isEmpty { pool = .recommended }
+        else if !home.hot.isEmpty { pool = .hot }
+        else { pool = .latest }
+        let selected = Self.merged([home.recommended, home.hot, home.latest]) { Optional($0.id) }
         rows = selected
         self.categoryNames = (0..<selected.count).map { index in
             Self.normalizedCategoryName(categoryNames?.indices.contains(index) == true ? categoryNames?[index] : nil)
@@ -31,8 +32,7 @@ public struct TemplateAuthoringIntroExamples: Equatable {
     }
     public init(homeData: Data) throws {
         let home = try JSONDecoder().decode(DiscoveryTemplateHome.self, from: homeData)
-        let selectedPool: Pool = !home.recommended.isEmpty ? .recommended : (!home.hot.isEmpty ? .hot : .latest)
-        let decodedCategories = Self.decodeCategoryNames(from: homeData, pool: selectedPool)
+        let decodedCategories = Self.decodeCategoryNames(from: homeData)
         self.init(home: home, categoryNames: decodedCategories)
     }
     public func categoryName(at index: Int) -> String {
@@ -45,15 +45,25 @@ public struct TemplateAuthoringIntroExamples: Equatable {
         let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? defaultCategoryName : trimmed
     }
-    public static func decodeCategoryNames(from homeData: Data, pool: Pool) -> [String] {
+    public static func decodeCategoryNames(from homeData: Data) -> [String] {
         guard let envelope = try? JSONDecoder().decode(CategoryEnvelope.self, from: homeData) else { return [] }
-        let items: [CategoryEnvelope.Item]
-        switch pool {
-        case .recommended: items = envelope.recommendList ?? []
-        case .hot: items = envelope.hotList ?? []
-        case .latest: items = envelope.latestList ?? []
+        let items = merged([envelope.recommendList ?? [], envelope.hotList ?? [], envelope.latestList ?? []]) { $0.id }
+        return items.map { categoryName(from: $0.sysCategoryList) }
+    }
+    /// MP `applyCards`: lists in order, skip an id already taken (a row without an id is never a duplicate), stop at 14.
+    public static func merged<T>(_ lists: [[T]], id: (T) -> Int?) -> [T] {
+        var seen = Set<Int>()
+        var out: [T] = []
+        for list in lists {
+            for item in list {
+                guard out.count < maximum else { return out }
+                if let key = id(item) {
+                    guard seen.insert(key).inserted else { continue }
+                }
+                out.append(item)
+            }
         }
-        return items.prefix(maximum).map { categoryName(from: $0.sysCategoryList) }
+        return out
     }
 }
 
@@ -155,7 +165,7 @@ public struct TemplateAuthoringIntroReadModel: Equatable {
         if examples.rows.isEmpty {
             return TemplateAuthoringIntroReadModel(phase: .empty, examples: examples, cards: [], total: total)
         }
-        guard let raw = rawPoolRows(root, pool: examples.pool), raw.count == examples.rows.count else { return nil }
+        guard let raw = rawMergedRows(root), raw.count == examples.rows.count else { return nil }
         var cards: [TemplateAuthoringIntroCardFact] = []
         for index in examples.rows.indices {
             let row = examples.rows[index]
@@ -171,21 +181,20 @@ public struct TemplateAuthoringIntroReadModel: Equatable {
         return TemplateAuthoringIntroReadModel(phase: .ready, examples: examples, cards: cards, total: total)
     }
 
-    private static func rawPoolRows(_ root: [String: Any], pool: TemplateAuthoringIntroExamples.Pool) -> [[String: Any]]? {
-        let key: String
-        switch pool {
-        case .recommended: key = "recommendList"
-        case .hot: key = "hotList"
-        case .latest: key = "latestList"
+    /// The same merge over the raw lists, so each card keeps its original count tokens.
+    private static func rawMergedRows(_ root: [String: Any]) -> [[String: Any]]? {
+        var lists: [[[String: Any]]] = []
+        for key in ["recommendList", "hotList", "latestList"] {
+            guard let value = root[key], !(value is NSNull) else { lists.append([]); continue }
+            guard let list = value as? [Any] else { return nil }
+            var rows: [[String: Any]] = []
+            for item in list {
+                guard let row = item as? [String: Any] else { return nil }
+                rows.append(row)
+            }
+            lists.append(rows)
         }
-        guard let list = root[key] as? [Any] else { return nil }
-        var rows: [[String: Any]] = []
-        for item in list {
-            guard let row = item as? [String: Any] else { return nil }
-            rows.append(row)
-            if rows.count == TemplateAuthoringIntroExamples.maximum { break }
-        }
-        return rows
+        return TemplateAuthoringIntroExamples.merged(lists) { TemplateAuthoringIntroCountState.parse($0["id"]).literal }
     }
 
     /// Lets the existing decoder accept a row whose count is not an integer, then the original token stays unknown.

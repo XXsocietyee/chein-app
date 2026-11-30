@@ -6,15 +6,16 @@ R=Path(sys.argv.pop(1)).resolve() if len(sys.argv)>1 and (Path(sys.argv[1])/'Cor
 C=(R/'Core/TemplateAuthoringIntroExamples.swift').read_text();A=(R/'App/TemplateAuthoringIntroExperience.swift').read_text();H=(R/'App/TemplateAuthoringView.swift').read_text();D=(R/'docs/template-intro-experience.md').read_text();L=json.loads((R/'Resources/CreatorIntroExamples.xcstrings').read_text())['strings'];G=json.loads((R/'docs/registration/template-intro-experience.json').read_text());CT=(R/'Tests/CoreTests/TemplateAuthoringIntroExamplesTests.swift').read_text();AT=(R/'Tests/AppUnitTests/TemplateIntroExperienceTests.swift').read_text()
 class IntroSourceContracts(unittest.TestCase):
  def test_priority_and_prefix_are_source_ordered(self):
-  self.assertLess(C.index('!home.recommended.isEmpty'),C.index('!home.hot.isEmpty'));self.assertLess(C.index('!home.hot.isEmpty'),C.index('source = home.latest'))
-  self.assertIn('maximum = 3',C);self.assertIn('source.prefix(Self.maximum)',C);self.assertNotIn('.filter',C)
+  # parity/g1-template: MP template-intro applyCards merges 精选 → 热门 → 最新, de-duplicated by id, up to 14.
+  self.assertIn('merged([home.recommended, home.hot, home.latest])',C)
+  self.assertIn('maximum = 14',C);self.assertIn('guard seen.insert(key).inserted else { continue }',C);self.assertNotIn('.filter',C)
  def test_normal_intro_has_one_entry_and_keeps_name_and_editor(self):
   self.assertEqual(H.count('TemplateAuthoringIntroExperience('),1);self.assertIn('onContinue: { step = .name }',H)
   # native r2: CYPillButton became a plain system Button with the same save action
   for x in ['private var name: some View','step = .edit','Button { model.save() } label: { Text("templateAuthor.saveLocal") }']:self.assertIn(x,H)
   self.assertIn('Text("publishParity.intro.lead")',A);self.assertIn('Text("publishParity.intro.tail")',A)
  def test_uses_only_existing_home_read_and_artwork(self):
-  self.assertEqual(A.count('reader.discoveryTemplateHome()'),1);self.assertIn('DiscoveryArtwork(source:item.imgUrl,height:150)',A)
+  self.assertEqual(A.count('reader.discoveryTemplateHome()'),1);self.assertIn('DiscoveryArtwork(source:item.imgUrl,height:circleSide)',A)
   self.assertNotRegex(A+C,r'URLSession|https?://|requestAuthorization|grant|Authorization|transport\.send')
  def test_never_mutates_draft_or_persistence(self):
   self.assertNotRegex(A,r'model\.draft\s*=|model\.(changed|save|prepare|confirm|discard|restore)\(|store\.(save|discard)|beginNewDraft')

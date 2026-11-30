@@ -6,23 +6,25 @@ final class TemplateAuthoringIntroExamplesTests: XCTestCase {
         try JSONDecoder().decode(DiscoveryTemplateHome.self,from:JSONSerialization.data(withJSONObject:value))
     }
     private func rows(_ ids: [Int]) -> [[String:Any]] { ids.map { ["id":$0,"title":"Real \($0)","imgUrl":"https://example.invalid/\($0).jpg"] } }
-    func testRecommendedPrecedesHotAndLatestWithoutMixing() throws {
+    /// parity/g1-template: MP template-intro `applyCards` fills 精选 → 热门 → 最新 in order.
+    func testRecommendedThenHotThenLatestFillInOrder() throws {
         let examples = TemplateAuthoringIntroExamples(home:try home(["recommendList":rows([5]),"hotList":rows([8,9]),"latestList":rows([10])]))
-        XCTAssertEqual(examples.pool,.recommended); XCTAssertEqual(examples.rows.map(\.id),[5])
+        XCTAssertEqual(examples.pool,.recommended); XCTAssertEqual(examples.rows.map(\.id),[5,8,9,10])
     }
     func testEmptyRecommendedFallsBackToHotThenLatest() throws {
         let hot = TemplateAuthoringIntroExamples(home:try home(["recommendList":[],"hotList":rows([8]),"latestList":rows([10])]))
-        XCTAssertEqual(hot.pool,.hot); XCTAssertEqual(hot.rows.map(\.id),[8])
+        XCTAssertEqual(hot.pool,.hot); XCTAssertEqual(hot.rows.map(\.id),[8,10])
         let latest = TemplateAuthoringIntroExamples(home:try home(["latestList":rows([10])]))
         XCTAssertEqual(latest.pool,.latest); XCTAssertEqual(latest.rows.map(\.id),[10])
     }
-    func testPrefixThreeRetainsServerOrderAndDuplicateIDs() throws {
-        let examples = TemplateAuthoringIntroExamples(home:try home(["recommendList":rows([8,8,2,9])]))
-        XCTAssertEqual(examples.rows.map(\.id),[8,8,2]); XCTAssertEqual(TemplateAuthoringIntroExamples.maximum,3)
+    /// MP POOL_MAX 14, de-duplicated by id across all three lists.
+    func testMergeDeduplicatesByIDAndStopsAtFourteen() throws {
+        let examples = TemplateAuthoringIntroExamples(home:try home(["recommendList":rows([8,8,2,9]),"hotList":rows(Array(9...30))]))
+        XCTAssertEqual(examples.rows.map(\.id),[8,2,9,10,11,12,13,14,15,16,17,18,19,20]); XCTAssertEqual(TemplateAuthoringIntroExamples.maximum,14)
     }
     func testEmptyTitlesDoNotDiscardRowsOrFallThroughToAnotherPool() throws {
         let examples = TemplateAuthoringIntroExamples(home:try home(["recommendList":[["id":3,"title":""]],"hotList":rows([8])]))
-        XCTAssertEqual(examples.pool,.recommended); XCTAssertEqual(examples.rows.map(\.id),[3]); XCTAssertEqual(examples.rows.first?.title,"")
+        XCTAssertEqual(examples.pool,.recommended); XCTAssertEqual(examples.rows.map(\.id),[3,8]); XCTAssertEqual(examples.rows.first?.title,"")
     }
     func testAllEmptyHasNoInventedExample() throws {
         let examples = TemplateAuthoringIntroExamples(home:try home([:]))
