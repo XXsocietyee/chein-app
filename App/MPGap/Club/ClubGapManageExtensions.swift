@@ -137,7 +137,7 @@ public struct ClubGapCoopPoolSection: View {
                             }
                         }
                     }
-                    .opacity(item.isTaken ? 0.65 : 1.0)
+                    // a11y-dt r3 run 108: no whole-row fade (text fell below 4.5:1); the state text already says taken.
                 }
             }
         }

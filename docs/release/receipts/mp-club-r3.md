@@ -1066,7 +1066,10 @@ Gates: generate OK, scaffold OK, a11y 0 new, ratchet new 0, design consistency P
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1089,8 +1092,11 @@ Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consist
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1109,8 +1115,11 @@ Gates: scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1130,8 +1139,11 @@ The in-app switcher (`LanguageSwitcher` → `AppLanguageRuntime.active`) changes
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; the 42 contract checks that read these files pass.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1145,8 +1157,11 @@ Merged `origin/ui/combined-r7` (conflicts only in mp-roam / mp-states receipts: 
 | Scan, no change | fixture / 示例 / test strings in club files | — | all inside `#if DEBUG` (`ClubCommunityFixture`, `ClubCheckinPreview`, governance fixture host, discussion probe) |
 | Scan, no change | `.sheet` / `.fullScreenCover` in club files | — | apply form, director team sheet and generic ops sheet each have a cancellation toolbar item |
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 115: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (ds-consistency's `ClubChannelMessagingView` 频道加载失败 already in code); OWNER GOAL P0 scan: loading flags that never clear, dead buttons
 Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's).
@@ -1155,4 +1170,17 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | `pages/club/edit` 编辑资料 sheet after the app goes to the background (level C) | `App/ClubOperationsViews.swift` `ClubOperationsWorkspaceView` (scenePhase handler, retry row), new `ClubOperationsVisitClosedRow`; catalog `club.ops.visitClosed`, `club.ops.visitClosed.reopen` | Unchanged | **Fixed (P0, dead control + endless skeleton).** Leaving the app retires the profile-draft visit on purpose (draft kept on device; a retired visit never reads or writes again, `ClubProfileDraftVisitTests`). Afterwards the sheet showed 重试, which called `load()` and returned at the visit guard: a button that did nothing. If the first read was still running, `loading` stayed true, so the skeleton never ended and no button showed. Now the background path clears `loading`, and a retired visit shows one line (「离开应用后，这个表单已关闭…」 / "You left the app, so this form was closed…") with a prominent 关闭 that dismisses; reopening 编辑资料 restores the kept draft. Test `Tests/ContractChecks/test_club_operations_visit_closed.py` |
 | Scan, no change | every `x = true` busy/loading flag in `Club*.swift` / `ClubKit` without a reset within 40 lines | — | Remaining hits reset in a shared finish helper (`performFinishReadBack`, `ClubPostImagePicker` upload finish) |
 | Scan, no change | `E3PostCard` like button toggles only local state | — | DEBUG design fixture only (`DesignFixtures/E3Fixtures.swift`); not reachable in Release |
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 116: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0/P1 scan: dead ends into the club page, "not in this version" copy
+Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took combined's; `Localizable.xcstrings` → combined's file plus this lane's two `club.ops.visitClosed*` keys).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/detail` opened from a members-only event (`pages/activity/baoming` `goGateClub`, js:895-904: "joining the club is the only way to unlock registration") (level B) | `App/ActivityDetailView.swift` `requiredClubDestination` (one composition line; the club page is this lane's) | Club detail unchanged (hero, tabs, 加入 / 申请, posts) | **Fixed (P0 dead end + P1 copy).** 「查看所属俱乐部」 opened `CoopRelationClubProfileHost`, a read-only profile with no action coordinator and no community: no 加入 / 申请 button, and the 帖子 tab said 「当前版本暂不可查看俱乐部帖子」. The player could not do the one thing the gate asks. It now opens the same `ClubDetailView` as search / deep links (session action coordinator, management, community, public roster), still fenced by the selection, signed-in account and both identities (stale → 「活动访问状态已变化」). Coming back to the event re-reads the gate (MP `onShow`), so 报名 unlocks after joining. `CoopRelationClubProfileHost` stays for the cooperation flow. Test `Tests/ContractChecks/test_activity_required_club_joinable.py` |
+| Scan, no change | other `ClubDetailView(` call sites in Release | — | all pass `community: session.clubCommunityContext` (non-optional), so `club.detail.posts.unavailable` only shows for the cooperation read-only profile |
+| Scan, no change | `Club*.swift` fixed widths (`E3LocationCard` / `E3VoiceCard` / `E3VideoCard` 240 pt) | — | DEBUG design fixtures only |
+| Scan, no change | `Club*.swift` date formatters | — | all take the view locale and a fixed calendar / time zone |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 >>>>>>> origin/ui/combined-r7

@@ -1068,7 +1068,10 @@ On `origin/mp/r3-home` (continue 107) with `origin/ui/combined-r7` merged (recei
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1089,8 +1092,11 @@ On `origin/mp/r3-home` (continue 108) with `origin/ui/combined-r7` merged (recei
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1108,8 +1114,11 @@ On `origin/mp/r3-home` (continue 109) with `origin/ui/combined-r7` merged (recei
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1124,8 +1133,11 @@ On `origin/mp/r3-home` (continue 110) with `origin/ui/combined-r7` 832872ef5 mer
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ## Round 3 continue (112) — merge keeps the BL-201 transfer guard; host-cancel unknown count in zh
@@ -1138,8 +1150,11 @@ On `origin/mp/r3-home` (continue 111) with `origin/ui/combined-r7` merged (recei
 | `scene-play-activity-detail` host 取消活动并退款 confirm → `App/ActivityHostCancelView.swift` `confirmMessage` | Unknown paid count: en read "The paid attendee count is unknown…", zh read 将给 — 位已付款玩家全额退款 (placeholder as data). | **Fixed**: zh now reads 已付款人数未知，暂不能确认退款。 Known counts unchanged. |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ## Round 3 continue (113) — host-cancel summary read Chinese in en
 
 On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; the BL-201 `transferredTopicID` guard in `App/TopicDetailView.swift` survived). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). Area re-scan of em-dash values: activity 分类 / 集合点 and topic duration "—" match MP `scene-play-activity-detail/index.wxml:34-36` and `pages/topic`.
@@ -1147,6 +1162,17 @@ On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (recei
 | MP page → native | Difference | Status |
 |---|---|---|
 | `scene-play-activity-detail` [C8-05] 取消活动并退款 summary → `App/ActivityHostCancelView.swift:268` via `App/CoreLoopCopy.swift` `tr` | The summary passes 将给 N 位已付款玩家全额退款，不可撤销。… (full-width comma) to `CoreLoopCopy.tr`, whose matcher only knew the half-width-comma sentence, so the **English UI showed the raw Chinese sentence** (P0: untranslated text). | **Fixed**: `tr` accepts both commas; `CoreLoopCopyPluralTests.testPaidAttendeeRefundSentence` adds the full-width case. The confirm dialog zh copy (`:253`) now uses the full-width comma too, matching `:268`. |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+## Round 3 continue (114) — 首页 stream card: no "地点 —" placeholder
+
+On `origin/mp/r3-home` (continue 113) with `origin/ui/combined-r7` a55a84742 merged (receipt conflicts only in other lanes' files: took combined-r7). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Gates: generate_project OK · scaffold PASS · a11y lint 0 new · contract ratchet new 0 (46/46) · design consistency PASS. Level B (Crafted).
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `pages/index/index.wxml:234-236` / `:271-273` `v2-status` 地点 (`addressName \|\| address \|\| ''`) → `App/HomeFeedView.swift` `HomeFeedCard.placeRow`, `feedCardLabel` | A stream card without an address printed 地点 — / Place — (placeholder shown as data, OWNER GOAL P0); VoiceOver read "Place unknown". The MP leaves the value blank. | **Fixed**: the 地点 row is hidden when the card has no place (an empty trailing value would read as broken), and the card's VoiceOver label drops the place part too. Cards with a place keep the tappable Maps row (R7-PC-A1-4); 价格 / 时间 unchanged (时间 still falls back to 长期开放). |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done / follow-ups
@@ -1275,6 +1301,8 @@ On `origin/mp/r3-home` (continue 112) with `origin/ui/combined-r7` merged (recei
 
 - Needs a simulator pass (continue 106): signed-in search map 地图上的更多地点 panel shows localized chips / statuses (no raw keys) and no panel when signed out (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 94): `cur2-unified-search` shows redacted rows then results; a zero-result keyword shows the system search empty state; a failing page shows 重试 (en + zh-Hans, AX5).
+
+- Needs a simulator pass (continue 114): 首页 stream card with no address shows 价格 + 时间 only (en + zh-Hans, AX5).
 
 ## For other lanes
 - mp-activity: `App/OfficialEventDetailView.swift:27-40` collective progress prints "—%" and "— / —" when `percent` / `current` / `threshold` are missing (placeholder as data); hide the number or use the MP copy (continue 102).

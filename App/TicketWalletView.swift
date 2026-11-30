@@ -381,8 +381,13 @@ private struct TicketWalletRow: View {
     var body: some View {
         let dimmed = ticket.status == .cancelled || ticket.status == .expired || ticket.isWalletLocked
         VStack(alignment: .leading, spacing: 12) {
-            coverBand
-            TicketWalletPerforation()
+            // a11y-dt r3 run 108: only the art dims on a cancelled / expired card; the text keeps full contrast.
+            Group {
+                coverBand
+                TicketWalletPerforation()
+            }
+            .saturation(dimmed ? 0 : 1)
+            .opacity(dimmed ? 0.5 : 1)
             VStack(alignment: .leading, spacing: 4) {
                 // Owner rule (MP 2026-10-28): no status on the card. Only the MP tag: M月D日开始 / 退款中 / 已通关 / 未通关.
                 TicketWalletCardTag(ticket: ticket)
@@ -423,7 +428,6 @@ private struct TicketWalletRow: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(.vertical, 6)
-        .opacity(dimmed ? 0.6 : 1)
         .accessibilityElement(children: .combine)
         .accessibilityValue(dimmedStatusText)
     }

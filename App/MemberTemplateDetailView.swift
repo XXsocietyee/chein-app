@@ -55,22 +55,15 @@ import SwiftUI
                     .accessibilityIdentifier("memberTemplate.signedOut")
                 }
             } else if let failure {
+                // mp-states r3 (MP cy-error 加载失败 · 重试): one state with its own retry instead of a label plus a
+                // loose retry row. Not-configured has no retry (it would fail the same way).
                 Section {
-                    if let message {
-                        Label {
-                            Text(verbatim: message)
-                                .fixedSize(horizontal: false, vertical: true)
-                        } icon: {
-                            Image(systemName: "exclamationmark.triangle").foregroundStyle(CYColor.warningText)
-                        }
-                        .foregroundStyle(.secondary)
-                    } else {
-                        ContentUnavailableView(LocalizedStringKey(failure), systemImage: "exclamationmark.triangle")
-                    }
-                    Button { Task { await load() } } label: {
-                        Label("action.retry", systemImage: "arrow.clockwise")
-                    }
-                    .disabled(loading)
+                    CYEmptyState(systemImage: "exclamationmark.triangle", LocalizedStringKey(failure),
+                                 detailVerbatim: message, messageIdentifier: "memberTemplate.failed",
+                                 actionTitle: failure == "memberTemplate.notConfigured" ? nil : "action.retry",
+                                 actionIdentifier: "memberTemplate.retry",
+                                 kind: .failure) { Task { await load() } }
+                        .listRowBackground(Color.clear)
                 }
             }
             if let detail {

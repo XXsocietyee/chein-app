@@ -905,7 +905,10 @@ Fetched; checked out `origin/mp/r3-activity` (37015b12a) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -926,8 +929,11 @@ Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -943,8 +949,11 @@ Fetched; checked out `origin/mp/r3-activity` (f6782ebe7) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -959,8 +968,11 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after e85b636ad, activity list + ticket card copy)
@@ -971,8 +983,11 @@ Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/c
 | `pages/activity/list` card state + price line, `pages/activity/detail` 票种 ticket__meta (index.wxml:85) | `App/ActivityPresentationComponents.swift` (`ActivityListCard`, `ActivityTicketCard`), catalog `activity.list.state.*`, `activity.price.free`, `activity.price.from %@`, `activity.ticket.{sessionTbd,soldOut,left %lld,inventoryUnknown}` (9 new keys, en + zh-Hans) | card: cover → title → date · place → state + price ✓; ticket: name + price → 场次时间 / 场次时间待定 → 已售罄 / 剩余 N / 余票待确认 → window ✓ (unchanged) | Every inline `copy.t(zh, en)` (10 sites) moved to catalog keys via `appLocalized`; unused `CoreLoopCopy` dropped. Wording, ids, order and colours unchanged. Pin in `test_activity_design_structure.py` moved to the keys. Level B; unbuilt here |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after 80ecf340d, k60-states #715 #719)
 Fetched; checked out `origin/mp/r3-activity` (80ecf340d) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: one hunk, combined side empty, kept this lane's 9 list/ticket keys; JSON has no duplicate keys). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. `k60-states-r3.md` (4e35664e0, batches 22–23) hands four new rows to activity, in neither receipt. Split by half: **A takes #715 and #719; B lane: #729 (co-op directory, low) and #754 (`E1CommerceComponents:151–153` status chip `copy.t`) are yours.**
 
@@ -980,6 +995,17 @@ Fetched; checked out `origin/mp/r3-activity` (80ecf340d) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #719, `pages/activity/detail` hero + statbar + tabs + info card | `App/E1ActivityDetailParts.swift` (`E1ActivityHero`, `E1ActivityStatsRow`, `E1ActivitySectionTabs`, `E1ActivityInfoCard`), catalog `activity.facts.*` (19 new keys, en + zh-Hans) + reused `activity.list.state.ended`, `activity.price.free`, `activity.price.from %@`, `activity.tickets` | hero → statbar (类型 · 集合点 · 时长 · 起步价 · 已报名) → tabs 详情 / 票种 / 评价与更多 → info card ✓ (unchanged) | All 23 inline `copy.t(zh, en)` moved to catalog keys via `appLocalized`; the decimal-hours duration now formats the number with the locale instead of `String(format:)`. Unused `CoreLoopCopy` dropped from three views (the hero keeps it for `state.chip`). Ids, order and look unchanged. Level B; unbuilt here |
 | k60-states #715, bundle refund progress (IWP-R, unmounted) | `App/BundleRefundProgressView.swift`, catalog `bundleRefund.progress.{status,refundNumber,notRefunded}` | 当前状态 · 退款单号 · not-refunded note ✓ | Three inline `W8Text.t` labels moved to catalog keys; the 当前状态 value now shows the localized state title (已退款 / 处理中 …) instead of the raw server code (`PROCESSING`). Level C |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+### Session (11-30 run after e1b1bc124, k60-states batch 24 #766 #775)
+Fetched; checked out `origin/mp/r3-activity` (e1b1bc124) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: git's virtual base held conflict markers, so the per-key 3-way used the real base b2f1a983e; no key changed on both sides, only this lane's keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. `k60-states-r3.md` batch 24 (1d2716694) hands two copy-only rows to activity, in neither receipt; both taken here.
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #766, `pages/activity/detail` 票种 ticket__more (scene-play-activity-detail wxml:81-98) | `App/ActivityTicketRegistrantRows.swift` (`ActivityTicketRow`, `ActivityTicketRegistrantRows`), catalog `activity.ticket.{lineup.show,lineup.hide,deadline %@,registrants.empty,registrant.unnamed}` (5 new keys, en + zh-Hans) | ticket card → 查看阵容与截止时间 / 收起阵容 → description · 报名截止 · meeting point → lineup (avatar + name → member page) / 这个票种还没有人报名 ✓ (unchanged) | All 6 inline `copy.t(zh, en)` moved to catalog keys via `appLocalized`; unused `CoreLoopCopy` dropped from both views. Ids, order and look unchanged. Level B; unbuilt here |
+| k60-states #775, ticket present mode (票夹 → 出示; `subpackagePass` ticket code) | `App/TicketPassPresentView.swift`, catalog `ticketWallet.present.{checkedIn,brightnessNote,numberLabel,showAtVenue,staffNote}` (5 new keys) | summary → code tile / staff tile (票号, 到场出示, staff note) → 已入场 line → brightness note ✓ (unchanged) | All 5 inline `c.t(zh, en)` moved to catalog keys; `CoreLoopCopy` dropped. Black backdrop, brightness boost, haptic and check-in motion unchanged. Level B; unbuilt here |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done
@@ -1003,6 +1029,7 @@ Fetched; checked out `origin/mp/r3-activity` (80ecf340d) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run after e1b1bc124 (#766 #775): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0 · `test_activity_design_structure` + `test_remaining_native_clients` OK
 - 11-30 run after 80ecf340d (#715 #719): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_remaining_native_clients`, `test_activity_design_structure`, `test_activity_detail_page_ready` OK (26) · xcstrings JSON ok, no duplicate keys
 - Session after e85b636ad (activity list + ticket card copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure`, `test_activity_detail_page_ready`, `test_remaining_native_clients` OK
 - 11-30 run, pay-with row copy: `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_rm02_registration_pay` + `test_remaining_native_clients` OK

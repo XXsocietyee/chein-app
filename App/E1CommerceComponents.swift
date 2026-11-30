@@ -148,9 +148,9 @@ enum E1ActivityState {
     }
     func chip(_ copy: CoreLoopCopy) -> CYStatusChip {
         switch self {
-        case .upcoming: return CYStatusChip(verbatim: copy.t("即将开始", "Upcoming"), tone: .info, systemImage: "clock")
-        case .live: return CYStatusChip(verbatim: copy.t("进行中", "Happening now"), tone: .success, systemImage: "dot.radiowaves.left.and.right")
-        case .ended: return CYStatusChip(verbatim: copy.t("已结束", "Ended"), tone: .neutral, systemImage: "checkmark")
+        case .upcoming: return CYStatusChip(verbatim: appLocalized("activity.list.state.upcoming", locale: copy.locale), tone: .info, systemImage: "clock")
+        case .live: return CYStatusChip(verbatim: appLocalized("activity.list.state.live", locale: copy.locale), tone: .success, systemImage: "dot.radiowaves.left.and.right")
+        case .ended: return CYStatusChip(verbatim: appLocalized("activity.list.state.ended", locale: copy.locale), tone: .neutral, systemImage: "checkmark")
         }
     }
 }
