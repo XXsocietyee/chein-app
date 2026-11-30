@@ -11,12 +11,18 @@ import SwiftUI
                 .accessibilityIdentifier("topicReview.current.notice")
             switch model.flow.observation {
             case .notRequested: EmptyView()
-            case .loading: ProgressView()
+            case .loading: CYSkeleton(variant: .row, label: "cy.state.loading")
             case .unauthorized:
                 CYSignInRequiredState(identifier: "topicReview.current.unauthorized", title: Text("topicReview.unauthorized"))
             case .failed:
-                Text(String(localized: LocalizedStringResource("topicReview.currentFailed", defaultValue: "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this.", locale: locale)))
-                    .accessibilityIdentifier("topicReview.current.failed")
+                CYSectionFailure {
+                    Text(String(localized: LocalizedStringResource("topicReview.currentFailed", defaultValue: "We couldn't check the review status. Your request hasn't changed. Try again later, or close and reopen this.", locale: locale)))
+                } actions: {
+                    Button("common.retry") { model.observe(original) }
+                        .disabled(!model.flow.canObserve)
+                        .accessibilityIdentifier("topicReview.current.retry")
+                }
+                .accessibilityIdentifier("topicReview.current.failed")
             case .ready(let value):
                 field(String(localized: LocalizedStringResource("topicReview.currentTask", defaultValue: "Observed task ID", locale: locale)), String(value.auditTaskID), "task")
                 field(String(localized: LocalizedStringResource("topicReview.currentVersion", defaultValue: "Current review version", locale: locale)), String(value.observedTaskVersion), "version")
