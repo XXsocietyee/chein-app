@@ -19,6 +19,10 @@ public struct GlobalSearchQuery: Equatable, Hashable {
         self.minimumPrice = minimumPrice; self.maximumPrice = maximumPrice
     }
     public var canSearch: Bool { !keyword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (categoryID ?? 0) > 0 }
+    /// MP wave2 4bbf1363 (search2 onShow `_backFromSearch`): once a filtered search has run, the next search typed in
+    /// the field is keyword-only: category, dates and price go back to their defaults.
+    public func keywordOnly() -> GlobalSearchQuery { GlobalSearchQuery(keyword: keyword) }
+    public var isNarrowed: Bool { categoryID != nil || startDate != nil || endDate != nil || minimumPrice != nil || maximumPrice != nil }
     public func validate() throws {
         if let categoryID, categoryID <= 0 { throw APIError.invalidRequest }
         if let minimumPrice, !minimumPrice.isFinite || minimumPrice < 0 || minimumPrice > 1000 { throw APIError.invalidRequest }

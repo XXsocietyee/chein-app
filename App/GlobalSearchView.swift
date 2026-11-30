@@ -40,6 +40,8 @@ import SwiftUI
     @State private var categoryPresentationID = UUID()
     @State private var filterPresentationID = UUID()
     @State private var filterSheetVisible = false
+    /// MP wave2 4bbf1363: a filtered search ran; the next search from the field drops category/date/price.
+    @State private var filtersConsumed = false
     @State private var retainedResults = GlobalSearchRetainedResults()
     @State private var isVisible = false
     /// Search lifecycle (docs/release/state-machines/views.md); results live in `retainedResults`.
@@ -575,7 +577,7 @@ import SwiftUI
     }
     private func applyFilter(_ next: GlobalSearchQuery) {
         // Invalidate synchronously, including category-only searches cleared to an empty query.
-        filter = next; invalidate(); Task { await search() }
+        filter = next; invalidate(); filtersConsumed = next.isNarrowed; Task { await search() }
     }
     private func setKeyword(_ value: String) {
         if !searchModel.keyword.utf8.elementsEqual(value.utf8) { searchModel.keyword = value }
@@ -596,6 +598,7 @@ import SwiftUI
     }
     /// Keyboard Search and the search button. No keyword and no category is a prompt, not a request.
     private func submitSearch() {
+        if filtersConsumed, filter.isNarrowed { filtersConsumed = false; filter = filter.keywordOnly(); invalidate() }
         guard filter.canSearch else {
             emptySearchNotice = LocalizedStringKey("searchMap.needKeywordOrCategory")
             return
