@@ -101,7 +101,10 @@ class NativeUIAccessibilitySemanticsChecks(unittest.TestCase):
         # disabled, and the container keeps its own id (native r2 ContentUnavailableView).
         self.assertRegex(view, r'ContentUnavailableView \{\s*Label \{ Text\("verificationCode\.ticket\.title"\)\.accessibilityIdentifier\("orderLifecycle\.pass\.preview"\) \}'
                                r' icon: \{ Image\(systemName: "ticket"\) \}\s*\} description: \{\s*Text\("verificationCode\.phase\.disabled"\)\s*\}'
+                               r' actions: \{[\s\S]*?\}\s*\}'
                                r'\s*\.accessibilityIdentifier\("verificationCode\.disabled"\)')
+        # k60-states #827: the pushed disabled state offers 返回 / Back (F11), never a dead end.
+        self.assertIn('accessibilityIdentifier("verificationCode.disabled.back")', view)
 
     def test_shelf_account_event_is_delivered_inside_active_review(self):
         fixture = source('App/TemplateAuthoringFixtureSupport.swift')
