@@ -97,9 +97,14 @@ public struct CoopFlowInvitation: Equatable {
     public let scope: String?
     /// Merchant invites only. Wire key `supplyStationId`. Absent stays off the body.
     public let supplyStationID: Int?
+    /// MP coop/invite/index.js:865 adds `requestId` so the server deduplicates a resent invite and lists it in
+    /// `invite/requests`. One identity per prepared invitation; never shown as a review row.
+    public let requestID: String?
     public init(kind: CoopFlowTargetKind, recipient: CoopFlowIdentity, topicID: Int, message: String,
                 compensation: CoopFlowCompensation = .traffic, originApplyID: Int? = nil, scope: String? = nil,
-                supplyStationID: Int? = nil) throws {
+                supplyStationID: Int? = nil, requestID: String? = nil) throws {
+        if let requestID { guard CoopFlowRead.validInviteRequestID(requestID) else { throw CoopFlowFailure.invalid("requestId") } }
+        self.requestID = requestID
         guard recipient.domain == (kind == .merchant ? .member : .club), topicID > 0,
               originApplyID == nil || (kind == .club && originApplyID! > 0),
               supplyStationID == nil || (kind == .merchant && supplyStationID! > 0) else { throw CoopFlowFailure.invalid("recipient") }
@@ -159,7 +164,8 @@ public struct CoopFlowInvitationContext: Identifiable, Equatable {
         guard currentSession == session else { throw CoopFlowFailure.stale }
         return try CoopFlowInvitation(kind: kind, recipient: recipient, topicID: topicID, message: message,
                                       compensation: compensation, originApplyID: originApplyID, scope: scope,
-                                      supplyStationID: kind == .merchant ? supplyStationID : nil)
+                                      supplyStationID: kind == .merchant ? supplyStationID : nil,
+                                      requestID: UUID().uuidString.lowercased())
     }
 }
 
@@ -206,7 +212,8 @@ public struct CoopFlowRequestReviewContext: Equatable {
         self.operation = operation; self.requestBody = body
         // Show who/what first; retain every remaining serialized field, including source IDs.
         let priority = ["toId", "toType", "inviteType", "shareMode", "fixedFee", "scope", "originApplyId", "topicId"]
-        let keys = priority.filter { fields[$0] != nil } + fields.keys.filter { !priority.contains($0) }.sorted()
+        // `requestId` is transport identity, not something the user reviews.
+        let keys = priority.filter { fields[$0] != nil } + fields.keys.filter { !priority.contains($0) && $0 != "requestId" }.sorted()
         self.rows = keys.flatMap { key -> [CoopFlowRequestReviewRow] in
             if key == "circleSupplyProfile", case .enrollOffer = operation,
                let profileRaw = fields[key], case .object(let profile) = profileRaw {
@@ -330,6 +337,7 @@ public enum CoopFlowMutation: Equatable {
             if let origin = f.originApplyID { b["originApplyId"] = .id(origin) }
             if let scope = f.scope, !scope.isEmpty { b["scope"] = .string(scope) }
             if let station = f.supplyStationID { b["supplyStationId"] = .id(station) }
+            if let requestID = f.requestID { b["requestId"] = .string(requestID) }
         case .handle(let id, let action, let reason):
             b = ["id": try positive(id), "status": .id(action.rawValue)]
             if let reason, !reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { b[action == .cancel ? "message" : "handleReason"] = .string(reason) }

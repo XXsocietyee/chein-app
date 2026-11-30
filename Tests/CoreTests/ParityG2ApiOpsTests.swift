@@ -99,4 +99,20 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertNil(MerchantDeskArrivalsToday(data: .object([:])))
         XCTAssertEqual(MerchantDeskArrivalsToday.path, "api/merchant/desk/arrivals/today")
     }
+
+    /// MP coop/invite/index.js:865: the invite body carries `requestId`; the review never lists it.
+    func testCoopInviteCarriesRequestIDButNotAsAReviewRow() throws {
+        let invitation = try CoopFlowInvitation(kind: .merchant, recipient: CoopFlowIdentity(domain: .member, id: 2), topicID: 3,
+                                                message: "Synthetic invitation", requestID: "req-g2-1")
+        let operation = CoopFlowMutation.invite(invitation)
+        let body = try operation.body()
+        XCTAssertEqual(body["requestId"], .string("req-g2-1"))
+        let review = try CoopFlowRequestReviewContext(operation: operation)
+        XCTAssertFalse(review.rows.contains { $0.id == "requestId" })
+        XCTAssertEqual(review.requestBody["requestId"], .string("req-g2-1"))
+        XCTAssertThrowsError(try CoopFlowInvitation(kind: .merchant, recipient: CoopFlowIdentity(domain: .member, id: 2), topicID: 3,
+                                                    message: "x", requestID: "bad id!"))
+        let legacy = try CoopFlowInvitation(kind: .merchant, recipient: CoopFlowIdentity(domain: .member, id: 2), topicID: 3, message: "x")
+        XCTAssertEqual(try CoopFlowMutation.invite(legacy).body()["requestId"], .null)
+    }
 }
