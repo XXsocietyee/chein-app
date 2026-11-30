@@ -1520,7 +1520,18 @@ Rebased onto `origin/design/r3-a11y`, merged `origin/ui/combined-r7` (11 other l
 | bundle appeal evidence count | `BundleAppealView.swift` | ✓ | "Evidence attached 1/3" → "Evidence attached: 1 of 3" | Done |
 | `ClubGapApplyCertImagesSection` | `MPGap/Club/ClubGapRound4Views.swift` | — | no caller; not edited | Skipped |
 
+### Run 105 (11-30)
+Merged `origin/ui/combined-r7` (11 other lanes' receipts conflicted; took combined's version of those files, this lane does not own them). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 104 Not done item: month/day "n/n" dates. The visible text is unchanged (MP copy); in en VoiceOver read "12/5" as "12 slash 5", now it hears "December 5" (zh already read 12月5日, now the same date style). New helper `PageTemplateVoiceOver.monthDay(month:day:)` (wide month + day, UTC so the wall date never shifts); 2 new Localizable keys.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/member` 票夹 card tag (未开始) | `TicketWalletView.swift` (`TicketWalletCardTag`) | ✓ | "Starts 12/5" → spoken "Starts December 5" (`ticketWallet.tag.startsOn.a11y`) | Done |
+| `subpackageRoam` session list route name (date fallback) | `RoamSubpageParityViews.swift` (`RoamSessionRouteNameText`) | ✓ | "City roam footprints, 12/5" → "…, December 5" (`roamSub.w208.session.route.date.a11y`) | Done |
+| `pages/im` inbox row time (older than a week) | `IMInboxViews.swift` (`IMInboxTimeLabel`) | ✓ | "12/5" → "December 5" | Done |
+| chat history / channel history date divider | `IMInboxViews.swift` (`IMChatDividerLabel`, used by `MessagingHistoryView`, `NativeChannelHistoryView`) | ✓ | "12/5 2:00 PM" → "December 5 2:00 PM" | Done |
+
 ## Not done (next run starts here)
+- Run 105 finished the month/day spoken dates (ticket tag, roam route name, IM row time, chat divider). Left: `OfficialPrivateFactsText.window` (Text concatenation "12/5 2:00 PM (Beijing time)" — needs a parallel spoken builder), `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
 - Run 104 finished the player "n/N" counter list (9 fixed). Left, lower priority: month/day "%lld/%lld" dates read as dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`); `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
 - Run 103 did the `LabeledContent` scan (clean) and 9 files of the "n/N" catalog-string scan. Left from that scan (player, no spoken form yet): `NearbyTeamViews:442` leader line, `MiniCropView:127/245` crop progress, `TicketPassSheet:117` pager position, `PlayLeadBar:66` arrived, `TeamOrientBoardView:84` summary, `NativeChannelChainView:94` chain slots, `ClubHostCertImagesSection:62` / `ClubGapRound4Views:96` cert photo count, `PlayDirectorBroadcastForm:120` length, `BundleAppealView:67` evidence; month/day "%lld/%lld" dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`) read as dates, lower priority.
 - Run 102 finished the leading-glyph-in-text-button scan (4 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), (the `Toggle` leading-glyph scan is clean: the one hit is a `Label` icon in merchant).

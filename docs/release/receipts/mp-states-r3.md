@@ -926,3 +926,17 @@ Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (clean). Open
 | 核销码 / 城市券码 (`VerificationCodeView`, pushed from 票夹 / 漫游 城市券) — code read (level C) | MP code page require-login → global 登录 | `.borderedProminent` 登录 only switched to the 我的 tab, leaving the code page behind | same button opens the root sign-in sheet over the code page (`rootSignIn.signedOutAction`), 我的 tab only as the fallback; no new keys |
 
 Checked, no change: 漫游 home peek card (`RoamHomeTabsView` `.login`) keeps its compact inline 登录 link (card-sized, the MP peek is a card too). Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Next for a later run: the other sheet-hosted 登录 actions that only switch tabs (`rootTabSwitch(.mine)` with no root sign-in).
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 创建俱乐部 / 俱乐部资料 guest (`ClubOperationsView`, `App/ClubOperationsViews.swift`; MP `pages/club/create` wxml:16-28) — code read (level C) | 登录后创建俱乐部 · 登录 | `.borderedProminent` 登录 popped the page and switched to the 我的 tab, so the player lost the create flow | same button opens the root sign-in sheet over the page; the host passes the new identity and the page reads again; pop + 我的 tab only when no root sign-in exists; no new keys |
+| 申请成为主理人 guest (`ClubGovernanceView` `.hostStatus` `.signedOut`, `App/ClubGovernanceViews.swift`; MP apply wxml:27-28) — code read (level C) | 登录后申请成为主理人 · 登录 | same pop + 我的 tab | same fix; re-pinned the `test_club_leaderboard_member_navigation` span digest (was 214d9c86) with a note |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Remaining `rootTabSwitch(.mine)`-only actions (`PlatformConsumerSessionOwner`, `MPReviewedPageScreen` tab handoffs) are tab redirects, not 登录 states; merchant (`PlayStoreDayMerchantView`, `MerchantCityNodeCreateView`) out of scope.
+
+### Run 11-30 ~00:50 UTC (hourly twin, A lane)
+Merged `origin/ui/combined-r7` (clean). The twin run had already pushed the create / host-apply 登录 rows above (a4f7763d7); this run only adds the case it left open.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 创建俱乐部 / 管理 sheet (`ClubOperationsEntryButton` sheet in `App/ClubOperationsViews.swift`, from 俱乐部 home / detail) — code read (level C) | MP `club/create` guest → 登录 (global login) | inside the create / manage **sheet** the root sign-in sheet cannot present (a sheet is already up), so the new 登录 did nothing there | the entry button injects a `rootSignIn` into its sheet that closes the sheet first and opens the root sign-in sheet 450 ms later (same as `MPReviewedPageScreen.entrySignIn`); covers 申请成为主理人 pushed inside that sheet too; pushed pages unchanged; no new keys |
