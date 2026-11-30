@@ -9,6 +9,8 @@ public struct ClubGapFEReferenceSettlementSection: View {
     public let allowsMoneyWrite: Bool
     public let onMarkSettled: (_ ids: [Int], _ voucherNo: String?) -> Void
     public let onDispute: (Int) -> Void
+    /// MP `disabled="{{busy}}"`: no second 标记已结清 while one is in flight.
+    public var busy: Bool = false
 
     @State private var settlingIDs: [Int]?
     @Environment(\.locale) private var locale
@@ -18,9 +20,11 @@ public struct ClubGapFEReferenceSettlementSection: View {
         role: FEReferenceSettlementRole = .payer,
         items: [FEReferenceSettlementItem],
         allowsMoneyWrite: Bool = false,
+        busy: Bool = false,
         onMarkSettled: @escaping (_ ids: [Int], _ voucherNo: String?) -> Void,
         onDispute: @escaping (Int) -> Void
     ) {
+        self.busy = busy
         self.role = role
         self.items = items
         self.allowsMoneyWrite = allowsMoneyWrite
@@ -31,7 +35,7 @@ public struct ClubGapFEReferenceSettlementSection: View {
     public var body: some View {
         Section {
             if items.isEmpty {
-                ContentUnavailableView(FEReferenceSettlementCopy.emptyTitle, systemImage: "doc.text")
+                ContentUnavailableView { Label { Text("feReference.empty", tableName: "PayoutReceiver") } icon: { Image(systemName: "doc.text") } }
             } else {
                 ForEach(items) { item in
                     VStack(alignment: .leading, spacing: 4) {
@@ -53,17 +57,18 @@ public struct ClubGapFEReferenceSettlementSection: View {
                                 .monospacedDigit()
                             Spacer()
                             if role == .payer && allowsMoneyWrite && item.canSettle {
-                                Button(FEReferenceSettlementCopy.markSettled) {
+                                Button {
                                     voucherNo = ""
                                     settlingIDs = [item.id]
-                                }
+                                } label: { Text("feReference.markSettled", tableName: "PayoutReceiver") }
                                 .buttonStyle(.borderedProminent)
+                                .disabled(busy)
                                 .controlSize(.small)
                             }
                             if role == .merchant && item.canDispute {
-                                Button(FEReferenceSettlementCopy.dispute) {
+                                Button {
                                     onDispute(item.id)
-                                }
+                                } label: { Text("feReference.dispute", tableName: "PayoutReceiver") }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
                             }
@@ -72,28 +77,27 @@ public struct ClubGapFEReferenceSettlementSection: View {
                 }
             }
         } header: {
-            Text(verbatim: FEReferenceSettlementCopy.sectionTitle)
+            Text("feReference.title", tableName: "PayoutReceiver")
         } footer: {
-            if !allowsMoneyWrite {
-                Text(verbatim: FEReferenceSettlementCopy.moneyGateNote)
-            }
+            // MP fe-ref-sub: the reference line, always shown (no environment note in Release).
+            Text("feReference.subtitle", tableName: "PayoutReceiver")
         }
         .alert(
-            "标记已线下结清？",
+            Text("feReference.settle.confirmTitle", tableName: "PayoutReceiver"),
             isPresented: Binding(
                 get: { settlingIDs != nil },
                 set: { if !$0 { settlingIDs = nil } }
             )
         ) {
             TextField("club.settlement.voucherOptional", text: $voucherNo)
-            Button("取消", role: .cancel) { settlingIDs = nil }
-            Button(FEReferenceSettlementCopy.markSettled) {
+            Button(role: .cancel) { settlingIDs = nil } label: { Text("feReference.cancel", tableName: "PayoutReceiver") }
+            Button {
                 if let ids = settlingIDs {
                     let trimmed = voucherNo.trimmingCharacters(in: .whitespacesAndNewlines)
                     onMarkSettled(ids, trimmed.isEmpty ? nil : trimmed)
                 }
                 settlingIDs = nil
-            }
+            } label: { Text("feReference.markSettled", tableName: "PayoutReceiver") }
         }
     }
 }

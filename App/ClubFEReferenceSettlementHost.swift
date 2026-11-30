@@ -80,6 +80,9 @@ enum ClubFEReferenceMoneyWriteGate {
     @State private var range = FEReferenceRangeFilter()
     @State private var exporting = false
     @State private var exportFailed = false
+    @State private var settling = false
+    /// MP toast after the settle write: 已标记结清 on a confirmed 200, else 结果未确认，请刷新后查看.
+    @State private var settleNotice: String?
 
     var body: some View {
         if ClubFEReferenceBridge.open(session) {
@@ -104,8 +107,16 @@ enum ClubFEReferenceMoneyWriteGate {
                         if exportFailed {
                             Section { Text("feReference.exportFailed", tableName: "PayoutReceiver").font(.subheadline).foregroundStyle(CYColor.dangerText) }
                         }
+                        if let settleNotice {
+                            Section {
+                                Text(LocalizedStringKey(settleNotice), tableName: "PayoutReceiver").font(.subheadline)
+                                    .foregroundStyle(settleNotice == "feReference.settled" ? Color.secondary : CYColor.dangerText)
+                                    .accessibilityIdentifier("feReference.settleNotice")
+                            }
+                        }
                         ClubGapFEReferenceSettlementSection(role: .payer, items: items,
                             allowsMoneyWrite: ClubFEReferenceMoneyWriteGate.allowsSettle,
+                            busy: settling,
                             onMarkSettled: { ids, voucher in Task { await settle(ids, voucher) } },
                             onDispute: { _ in })
                     }
@@ -132,7 +143,14 @@ enum ClubFEReferenceMoneyWriteGate {
     }
 
     private func settle(_ ids: [Int], _ voucher: String?) async {
-        do { if try await ClubFEReferenceBridge.settle(session, ids: ids, voucherNo: voucher) { await load() } }
-        catch { await load() }
+        guard !settling else { return }
+        settling = true; settleNotice = nil
+        defer { settling = false }
+        var confirmed = false
+        do { confirmed = try await ClubFEReferenceBridge.settle(session, ids: ids, voucherNo: voucher) }
+        catch is CancellationError { return }
+        catch { confirmed = false }
+        settleNotice = confirmed ? "feReference.settled" : "feReference.unconfirmed"
+        await load()
     }
 }
