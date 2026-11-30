@@ -299,7 +299,8 @@ extension EnvironmentValues {
                 Section {
                     if let projection = flow.projection {
                         Label {
-                            Text(verbatim: projection.status)
+                            // MP director statusText: show the session label (已结束 / 已取消 …), never the raw code.
+                            Text(LocalizedStringKey(ClubGovernanceReadView.sessionStatusKey(projection.status)))
                         } icon: {
                             Image(systemName: statusSymbol(projection.status))
                                 .foregroundStyle(statusColor(projection.status))
@@ -387,14 +388,14 @@ extension EnvironmentValues {
         return label
     }
     private func statusColor(_ status: String) -> Color {
-        switch status {
+        switch status.uppercased() {
         case "FINISHED": return .green
         case "CANCELLED": return .orange
         default: return .secondary
         }
     }
     private func statusSymbol(_ status: String) -> String {
-        switch status {
+        switch status.uppercased() {
         case "FINISHED": return "checkmark.circle.fill"
         case "CANCELLED": return "xmark.circle.fill"
         default: return "circle"

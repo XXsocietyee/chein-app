@@ -1195,6 +1195,17 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Base `origin/mp/r3-roam` (43421e7c4) + merged `ui/combined-r7` (f8864fbf2; mp-nav / mp-states receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 21 (cf5666d2a; #551 closed in continue 108/116, no other `→ roam` row). B lane head aa8d71bbf (B half done).
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
+## Round 3 continue (118) — merge `ui/combined-r7`; k60-states batch 22 hand-offs #699 #723
+
+- Base `origin/mp/r3-roam` (24c6d6e0e) + merged `ui/combined-r7` (02224f2da; other lanes' receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 22 (f91d671c1) hands roam #699 and #723 (both low); #551 stays closed (continue 108/116).
+
+| MP page → native | Finding | Fix |
+|---|---|---|
+| City arrival evidence (city → 到达核验, player) → `App/CityArrivalEvidenceRuntimeHostView.swift` `CityArrivalDisabledScreen` | k60 #699: the disabled state was a bare `CYEmptyState` with no action on a pushed page (system back only). | **Fixed:** the shared F11 `RouteUnavailableState(identifier: "cityArrival.disabled", title: Text("cityArrival.status.disabled", tableName: "CityArrivalEvidence"))` under the existing hero header, so a pushed / presented page gets 返回 / Back. Same words (existing key), merchant audience uses the same screen unchanged otherwise. No new strings. |
+| City deed card (city game) → `App/CityKit/CityDeedCard.swift` `CityNoPhotoCover` | k60 #723: place name `lineLimit(1)` truncates long names at AX sizes. | **Fixed:** `lineLimit(typeSize.isAccessibilitySize ? 2 : 1)` (keeps `minimumScaleFactor(0.8)`), same pattern as the card's other rows. The `:253` compact title is the one-line branch of a `ViewThatFits` whose fallback already wraps (`fixedSize(vertical:)`), so no change there. |
+
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**.
+
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).
@@ -1218,7 +1229,7 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Live map bottom strip P-32: done in continue (21) for the map home (shipping tab root); the legacy `RoamBrowserView` live cover (flag off) gets no feed.
 - k60 batch 10 F17 location-settings spinner: done (continue 94).
 - k60 batch 11: #333–#335 done (continue 95); #336 arrival-evidence skeleton and #342 HUD pill wrap done (continue 97).
-- k60 batch 12: #385 #386 #388 #392 #393 done (continue 98). Batch 17 #551 done (continue 108).
+- k60 batch 12: #385 #386 #388 #392 #393 done (continue 98). Batch 17 #551 done (continue 108). Batch 22 #699 #723 done (continue 118).
 - P47 official route numerals strip done (continue 99). P45 pin place card done (continue 100; map walking line left for a compiled pass). P46 team lobby: B lane (b0895c325). P48 already met on 结算. P40 location priming done (continue 101).
 - Map POI 点亮 (P2-7, `/api/roam/checkin`): Core feedback ready (`RoamCheckinFeedback`); the MapKit `MapFeature` tap + a checkin write lease (`productionEnabled` false) stay for a compiled pass.
 - No Swift build ran here; integrator compiles.
