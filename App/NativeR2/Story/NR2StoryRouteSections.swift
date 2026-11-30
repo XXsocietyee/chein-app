@@ -129,7 +129,7 @@ enum NR2StoryRoute {
     static func symbol(_ state: PlayChapterPickRow.State, current: Bool) -> String {
         switch state {
         case .completed: return "checkmark.circle.fill"
-        case .locked: return "lock"
+        case .locked, .visit: return "lock"
         case .open: return current ? "circle.inset.filled" : "circle"
         }
     }
@@ -137,6 +137,7 @@ enum NR2StoryRoute {
         switch state {
         case .completed: return "play.nr2.route.state.done"
         case .locked: return "play.nr2.route.state.locked"
+        case .visit: return "mpd.chapters.state.visit"
         case .open: return current ? "play.nr2.route.state.current" : "play.nr2.route.state.open"
         }
     }
