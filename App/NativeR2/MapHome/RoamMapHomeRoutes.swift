@@ -47,7 +47,8 @@ import QuestifyCore
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(Text("nativeR2.mapHome.officialRoutes"))
+        // MP official-routes cy-page-title 官方线路 (the passport/sheet entry stays 官方路线, as the MP card).
+        .navigationTitle(Text("officialRoute.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await load() }
         .refreshable { await load(refreshing: true) }

@@ -605,12 +605,21 @@ import SwiftUI
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: application.status == .pending ? .pending : .rejected)
                 }
-                if application.status == .pending, !application.activityName.isEmpty { Text(verbatim: application.activityName).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
+                // MP my-teams `_render`: pending sub = activityName, else 队长 <leaderName|玩家>; rejected sub = 不能再申请这支队伍.
+                // The badge (审核中 / 未通过) is the only status mark, as in the MP card.
+                Group {
+                    if application.status == .pending {
+                        if !application.activityName.isEmpty { Text(verbatim: application.activityName) }
+                        else if !application.leaderName.isEmpty { Text("nearby.mine.leaderSub \(application.leaderName)") }
+                        else { Text("nearby.mine.leaderSub.player") }
+                    } else {
+                        Text("nearby.mine.rejectedSub")
+                    }
+                }
+                .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 NearbyMineMembersText(joined: application.joinedCount, maximum: application.maxMembers)
-                CYStatusChip(LocalizedStringKey(application.status.key), tone: application.status == .pending ? .warning : .danger)
-                if !application.leaderName.isEmpty { LabeledContent("nearby.leader") { Text(verbatim: application.leaderName) } }
                 if application.status == .pending { expiry(application.applyExpireTime); actionButton(.withdraw(application.id)) }
-                else { Text("nearby.rejected.foot").cyText(.meta).foregroundStyle(CYColor.textTertiary); CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
+                else { CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
             }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("nearby.application.\(application.id.rawValue)")
         }

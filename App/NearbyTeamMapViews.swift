@@ -289,7 +289,8 @@ struct NearbyRecruitingSection: View {
             case .idle: EmptyView()
             case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")
             case .failed:
-                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.issue.failed", messageIdentifier: "nearby.w208.recruit.failed",
+                // MP my-teams `openError`: 附近的队伍获取失败 (· 轻点重试 is the retry button).
+                CYEmptyState(systemImage: "exclamationmark.triangle", "nearby.w208.recruit.failedTitle", messageIdentifier: "nearby.w208.recruit.failed",
                              actionTitle: "action.retry", actionIdentifier: "nearby.w208.recruit.retry", kind: .failure, action: retry)
             case .noArea:
                 CYEmptyState(systemImage: "location.slash", "nearby.w208.recruit.noAreaTitle", messageIdentifier: "nearby.w208.recruit.noArea",
