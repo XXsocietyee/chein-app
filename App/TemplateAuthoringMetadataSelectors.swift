@@ -126,7 +126,10 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
                 if field != .players { Divider() }
                 Button { presented = field } label: {
                     LabeledContent {
-                        if let value = field.rawValue(in: model.draft) { Text(verbatim: value).foregroundStyle(.secondary) }
+                        if field == .categories, let count = Self.selectedCategoryCount(model.draft.activityCategoryids) {
+                            // MP temp/index.wxml:1292 shows category names, never the raw id list.
+                            Text("templateMetadata.categoriesSelected \(count)").foregroundStyle(.secondary)
+                        } else if let value = field.rawValue(in: model.draft) { Text(verbatim: value).foregroundStyle(.secondary) }
                         else { Text("templateMetadata.choose").foregroundStyle(.secondary) }
                     } label: { Text(LocalizedStringKey(field.titleKey)) }
                         .frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())
@@ -145,6 +148,11 @@ enum TemplateMetadataField: String, CaseIterable, Identifiable {
             }
             .presentationDetents([.large]).presentationDragIndicator(.visible)
         }
+    }
+    static func selectedCategoryCount(_ raw: String?) -> Int? {
+        let selection = TemplateMetadataCategorySelection(raw: raw)
+        guard selection.isSupported, !selection.selectedIDs.isEmpty else { return nil }
+        return selection.selectedIDs.count
     }
 }
 
