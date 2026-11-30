@@ -8,6 +8,12 @@ import QuestifyCore
 /// writer once a write route and grant are approved; no view code changes.
 @MainActor enum StoryParticipationWriterFactory {
     static var makeWriter: () -> StoryParticipationWriting = { GatedStoryParticipationWriter() }
+
+    /// False while composition still installs the gated writer: entry points stay hidden instead of
+    /// opening a screen whose join / answer can only say "Not available yet" (OWNER GOAL P0 dead end).
+    static var isAvailable: Bool {
+        !(makeWriter() is GatedStoryParticipationWriter)
+    }
 }
 
 enum StoryParticipationFeedbackMapping {

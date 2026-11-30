@@ -12,7 +12,8 @@ import QuestifyCore
     let chapters: [TopicChapter]
 
     var body: some View {
-        if !chapters.isEmpty {
+        // mp-home r3 continue 121: MP pages/topic/index has no story entry, and the writer is gated in Release.
+        if !chapters.isEmpty && StoryParticipationWriterFactory.isAvailable {
             Section {
                 NavigationLink {
                     TopicStoryParticipationScreen(topicID: topicID, chapters: chapters)

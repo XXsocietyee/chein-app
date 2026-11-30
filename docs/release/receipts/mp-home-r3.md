@@ -1160,6 +1160,14 @@ On `origin/mp/r3-home` (continue 119) with `origin/ui/combined-r7` merged. The m
 |---|---|---|
 | `pages/topic/index/index.wxml:148` statbar → `App/TopicXcxSections.swift` `TopicXcxStatBar` | OWNER GOAL P0 (layout clipped) / "fix truncation by stacking, never by shrinking type": every tile sat in an equal 1/N column with `.lineLimit(1)` + `.minimumScaleFactor(0.8)`, so 营业时间 「09:00–18:00」 (title3 monospaced, ~130 pt) in a quarter of 375 pt was shrunk and still cut to 「09:0…」; long en units did the same. | **Fixed** — `ViewThatFits(in: .horizontal)`: one row of tiles at their full size when they all fit (non-AX), else a two-column grid where values may wrap; no scale factor, no line limit. Tile content, order, labels, VoiceOver (`.combine`) and id `topic.statBar` unchanged. Level B (Crafted). Needs a simulator pass: topic with 营业时间 + 3 more facts at 375 pt (zh-Hans + en, AX5). |
 
+## Round 3 continue (121) — topic page: no dead-end 参与剧情 entry
+
+On `origin/mp/r3-home` (continue 120) with `origin/ui/combined-r7` merged (conflicts only in other lanes' receipts: `mp-states`, `a11y-dt`, `ds-consistency`, `mp-activity`, `mp-club`, `mp-journey`, `mp-mine`, `mp-nav` took combined-r7; `Localizable.xcstrings` merged clean). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Not done rows are all simulator / device / coordinator items.
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/topic/index/index.wxml` (no story-join entry; `topic-story` is the club page) → `App/TopicDetailView.swift:645` `TopicStoryParticipationLink` (`App/TopicStoryParticipationHost.swift`) | Extra section vs the MP and OWNER GOAL P0 dead end: every topic with chapters showed 参与剧情 / "Join the story", but `StoryParticipationWriterFactory.makeWriter` is never replaced, so join and answer could only say "Not available yet". Story-flow is on hold. | **Fixed** — new `StoryParticipationWriterFactory.isAvailable` (false while the gated writer is installed); the link shows only when a live writer is composed, so the screen and its id `topic.storyParticipation` come back unchanged the day the route is approved. Nothing else on the topic page moves. Level B (Crafted). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 118): `wave-today-club` Today card reads the same in en + zh-Hans after the catalog move (eyebrow, button).
 - Needs a simulator pass (continue 117): `premerge-*` activity stat bar with no category / duration / price / count shows only 地点 (位置待确认 when unknown) (en + zh-Hans, AX5).
