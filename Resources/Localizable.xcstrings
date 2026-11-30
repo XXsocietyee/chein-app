@@ -162535,13 +162535,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review cancellation"
+            "value": "Cancel order"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看取消信息"
+            "value": "取消订单"
           }
         }
       }
@@ -162603,13 +162603,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review refund request"
+            "value": "Cancel and refund"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看退款申请信息"
+            "value": "取消并退款"
           }
         }
       }
