@@ -70,6 +70,27 @@ S = {
     'g1tj.circle.memoryStage.NEXT_PICK': ('Coming back for', '下次还会来'),
     'g1tj.circle.memoryLine %@ %@': ('%1$@: %2$@', '%1$@：%2$@'),
     'g1tj.circle.memoryTitle %@': ('%@ shared memory card', '%@共同记忆卡'),
+    # pages/play/circle/index.js loadOnce state shell
+    'g1tj.circle.openFailed': ("Couldn't start this exploration", '无法开始本次探索'),
+    'g1tj.circle.offersFailed': ('Merchant information is unavailable for now', '商家信息暂时不可用'),
+    'g1tj.circle.cardFailed': ('The exploration card is unavailable for now', '探索卡暂时不可用'),
+    'g1tj.circle.retryLater': ('Try again later', '请稍后重试'),
+    'g1tj.circle.reloadLater': ('Reload later', '请稍后重新加载'),
+    'g1tj.circle.reload': ('Reload', '重新加载'),
+    # pages/play/circle/index.js write feedback and SHANGHAI keywords
+    'g1tj.circle.recorded': ('Added to your private record card', '已加入私人记录卡'),
+    'g1tj.circle.answerSaved': ('Saved', '轻互动已保存'),
+    'g1tj.circle.fillFirst': ('Write or choose something first', '请先填写或选择'),
+    'g1tj.circle.recordFirst': ('Record a merchant yourself first', '请先自助记录一家商家'),
+    'g1tj.circle.keywordEach': ('Choose one word for each recorded merchant', '请为每家已记录商家选一个词'),
+    'g1tj.circle.stillUnknown': ("Still not confirmed. Tap here to try again when you're back online, and don't submit it again meanwhile.", '还是没确认上，网络恢复后点这里再试 · 期间请勿重复提交'),
+    'g1tj.circle.landed': ('That one was recorded', '刚才那一笔已经记下了'),
+    'g1tj.circle.keyword.味道': ('Flavour', '味道'),
+    'g1tj.circle.keyword.穿搭': ('Style', '穿搭'),
+    'g1tj.circle.keyword.声音': ('Sound', '声音'),
+    'g1tj.circle.keyword.夜色': ('Night', '夜色'),
+    'g1tj.circle.keyword.人情': ('Warmth', '人情'),
+    'g1tj.circle.keywordFor %@ %@': ('Choose %2$@ for %1$@', '为%1$@选择关键词%2$@'),
 }
 
 

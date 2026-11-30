@@ -120,6 +120,40 @@
         }
       }
     },
+    "g1tj.circle.answerSaved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻互动已保存"
+          }
+        }
+      }
+    },
+    "g1tj.circle.cardFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The exploration card is unavailable for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索卡暂时不可用"
+          }
+        }
+      }
+    },
     "g1tj.circle.disclaimer": {
       "extractionState": "manual",
       "localizations": {
@@ -133,6 +167,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "本卡仅记录玩家自己的选择"
+          }
+        }
+      }
+    },
+    "g1tj.circle.fillFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Write or choose something first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先填写或选择"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keyword.人情": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warmth"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "人情"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keyword.味道": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Flavour"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "味道"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keyword.声音": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "声音"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keyword.夜色": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Night"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "夜色"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keyword.穿搭": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Style"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "穿搭"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keywordEach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose one word for each recorded merchant"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请为每家已记录商家选一个词"
+          }
+        }
+      }
+    },
+    "g1tj.circle.keywordFor %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose %2$@ for %1$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为%1$@选择关键词%2$@"
+          }
+        }
+      }
+    },
+    "g1tj.circle.landed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That one was recorded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刚才那一笔已经记下了"
           }
         }
       }
@@ -290,6 +477,40 @@
         }
       }
     },
+    "g1tj.circle.offersFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant information is unavailable for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家信息暂时不可用"
+          }
+        }
+      }
+    },
+    "g1tj.circle.openFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't start this exploration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法开始本次探索"
+          }
+        }
+      }
+    },
     "g1tj.circle.readOnlySupply": {
       "extractionState": "manual",
       "localizations": {
@@ -303,6 +524,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前有效商家不足3家，本次记录暂不可继续；已有记录仍会保留。"
+          }
+        }
+      }
+    },
+    "g1tj.circle.recordFirst": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record a merchant yourself first"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先自助记录一家商家"
+          }
+        }
+      }
+    },
+    "g1tj.circle.recorded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added to your private record card"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已加入私人记录卡"
+          }
+        }
+      }
+    },
+    "g1tj.circle.reload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新加载"
+          }
+        }
+      }
+    },
+    "g1tj.circle.reloadLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reload later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请稍后重新加载"
+          }
+        }
+      }
+    },
+    "g1tj.circle.retryLater": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try again later"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请稍后重试"
           }
         }
       }
@@ -541,6 +847,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "一句话记忆"
+          }
+        }
+      }
+    },
+    "g1tj.circle.stillUnknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still not confirmed. Tap here to try again when you're back online, and don't submit it again meanwhile."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还是没确认上，网络恢复后点这里再试 · 期间请勿重复提交"
           }
         }
       }

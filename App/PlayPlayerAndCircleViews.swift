@@ -177,10 +177,12 @@ import SwiftUI
 /// `PlayCircleLegacyLink`). This screen is the card the play page opens: offers, record, answer, city keywords.
 @MainActor struct PlayCircleView: View {
     @Bindable var model: PlayCircleCoordinator
-    @State private var invite = ""
+    /// MP loadOnce opens (or recovers) the session itself; one automatic attempt per appearance or 重新加载.
+    @State private var autoOpenAttempted = false
     @State private var notes: [String: String] = [:]
     @State private var answers: [String: String] = [:]
-    @State private var keywords: Set<String> = []
+    @State private var shanghaiDrafts: [String: String] = [:]
+    @State private var toast: String?
     @State private var actionNotice: (id: String, copied: Bool)?
     @Environment(\.locale) private var locale
 
@@ -188,7 +190,7 @@ import SwiftUI
         ScrollView {
             VStack(alignment: .leading, spacing: CYSpacing.lg) {
                 status
-                if model.card == nil, (model.phase == "ready" || model.phase == "failed") { openSection }
+                if model.card == nil, (model.phase == "ready" || model.phase == "failed") { loadState }
                 if let card = model.card {
                     hero(card)
                     offers(card)
@@ -207,7 +209,8 @@ import SwiftUI
         .privacySensitive()
         .cyPageTitle("playx.circle.title")
         .accessibilityIdentifier("playx.circle.view")
-        .task { await model.loadOffers() }
+        .task { await loadAndOpen() }
+        .cyToast(verbatimMessage: $toast)
     }
 
     @ViewBuilder private var status: some View {
@@ -221,14 +224,26 @@ import SwiftUI
             }
             .accessibilityIdentifier("playx.circle.confirming")
         }
-        if let issue = model.issue { PlayExperienceIssueView(issue: issue) }
+        // Before a card exists the MP state shell (loadState) speaks for a failure; sign-in and refusals keep the issue view.
+        if let issue = model.issue, model.card != nil || issue == .unauthorized || Self.isRejection(issue) {
+            PlayExperienceIssueView(issue: issue)
+        }
         if model.phase == "unknown" || model.phase == "unknownOpen" {
             if model.phase == "unknownOpen" {
                 Text("playx.circle.openUnknown").cyText(.caption).foregroundStyle(CYColor.textSecondary)
             }
+            if model.phase == "unknown" {
+                // MP `_resolveUnknown` when the readback did not settle it.
+                G1TJ.text("g1tj.circle.stillUnknown").cyText(.caption).foregroundStyle(CYColor.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Button("playx.circle.recheck") {
                 Task {
-                    if model.phase == "unknown" { await model.recover() } else { await model.loadOffers() }
+                    if model.phase == "unknown" {
+                        await model.recover()
+                        // MP: 刚才那一笔已经记下了 once the card shows the write.
+                        if model.pending == nil, model.phase == "ready" { toast = G1TJ.string("g1tj.circle.landed", locale: locale) }
+                    } else { await loadAndOpen() }
                 }
             }
             .buttonStyle(.cySecondary(fullWidth: true))
@@ -236,17 +251,37 @@ import SwiftUI
         }
     }
 
-    @ViewBuilder private var openSection: some View {
-        TextField("playx.circle.invite", text: $invite).textInputAutocapitalization(.characters).autocorrectionDisabled()
-            .accessibilityIdentifier("playx.circle.invite")
-        if model.offers.count < 3 {
-            // MP circle loadOnce `supplyClosedText` fallback.
-            G1TJ.text("g1tj.circle.supplyClosed").cyText(.label).foregroundStyle(CYColor.textTertiary)
-        } else {
-            Button("playx.circle.open") { Task { await model.open(inviteCode: invite.isEmpty ? nil : invite) } }
-                .buttonStyle(.cyPrimary(fullWidth: true))
-                .disabled(model.phase != "ready")
-                .accessibilityIdentifier("playx.circle.open")
+    /// MP circle `loadOnce`: offers, then the stored session's card, else create a session when at least 3 merchants
+    /// are open. The app keeps the opened session in the per-account coordinator (MP keeps it in storage).
+    private func loadAndOpen() async {
+        await model.loadOffers()
+        guard !autoOpenAttempted, model.card == nil, model.phase == "ready", model.offers.count >= 3 else { return }
+        autoOpenAttempted = true
+        await model.open(inviteCode: nil)
+    }
+
+    private static func isRejection(_ issue: PlayExperienceError) -> Bool {
+        if case .rejected = issue { return true }
+        return false
+    }
+
+    /// MP `cy-state-shell` before a card exists: 当前有效商家不足3家… / 无法开始本次探索 / 商家信息暂时不可用 /
+    /// 探索卡暂时不可用, each with its MP sub line and 重新加载.
+    @ViewBuilder private var loadState: some View {
+        let failed = model.phase == "failed"
+        if failed, let issue = model.issue, issue == .unauthorized || Self.isRejection(issue) {
+            EmptyView()
+        } else if failed || model.offers.count < 3 {
+            let title: LocalizedStringKey = !failed ? "g1tj.circle.supplyClosed"
+                : autoOpenAttempted && model.offers.count >= 3 ? "g1tj.circle.openFailed"
+                : model.offers.isEmpty ? "g1tj.circle.offersFailed" : "g1tj.circle.cardFailed"
+            let detail: LocalizedStringKey = failed && autoOpenAttempted && model.offers.count >= 3 ? "g1tj.circle.retryLater" : "g1tj.circle.reloadLater"
+            CYStateLayout(kind: failed ? .failure : .empty, title: G1TJ.text(title), detail: G1TJ.text(detail),
+                          primaryVerbatim: (title: G1TJ.string("g1tj.circle.reload"), action: {
+                              autoOpenAttempted = false
+                              Task { await loadAndOpen() }
+                          }))
+                .accessibilityIdentifier("playx.circle.loadState")
         }
     }
 
@@ -339,7 +374,7 @@ import SwiftUI
                 TextField("playx.circle.note", text: noteBinding(id), axis: .vertical)
                     .accessibilityIdentifier("playx.circle.note." + id)
                 Button {
-                    Task { await model.submit(.record(offerID: id, note: notes[id] ?? "")) }
+                    send(.record(offerID: id, note: notes[id] ?? ""), success: "g1tj.circle.recorded")
                 } label: {
                     Text("playx.circle.recordOne")
                 }
@@ -499,10 +534,13 @@ import SwiftUI
                         }
                         if stage != "CITY_KEYWORDS", card.themeCode != "SHANGHAI" {
                             Button("playx.circle.save") {
-                                Task { await model.submit(.answer(stage: stage, value: answers[stage] ?? "")) }
+                                let value = (answers[stage] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                                // MP submitAnswer: an empty draft toasts 请先填写或选择 instead of a disabled button.
+                                guard !value.isEmpty else { toast = G1TJ.string("g1tj.circle.fillFirst", locale: locale); return }
+                                send(.answer(stage: stage, value: value), success: "g1tj.circle.answerSaved")
                             }
                             .buttonStyle(.cySecondary(fullWidth: true))
-                            .disabled(model.phase != "ready" || (answers[stage] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .disabled(model.phase != "ready")
                             .accessibilityIdentifier("playx.circle.save." + stage)
                         }
                     }
@@ -511,33 +549,59 @@ import SwiftUI
         }
     }
 
-    /// `chooseShanghaiKeyword` / `submitShanghaiKeywords`: pick recorded shops, then save the city keywords.
+    /// MP `chooseShanghaiKeyword` / `submitShanghaiKeywords` (circle-theme.js SHANGHAI `perRecordedOffer`): one row per
+    /// recorded merchant, one keyword each from 味道 / 穿搭 / 声音 / 夜色 / 人情, saved as `code:keyword,…`.
     @ViewBuilder private func shanghaiKeywords(_ card: PlayCircleCard) -> some View {
-        let choices = recordedChoices(card)
-        if choices.isEmpty {
-            Text("playx.circle.shanghaiGate").cyText(.label).foregroundStyle(CYColor.textTertiary)
-        } else {
-            ForEach(choices) { choice in
-                Button {
-                    if keywords.contains(choice.id) { keywords.remove(choice.id) } else { keywords.insert(choice.id) }
-                } label: {
-                    HStack {
-                        Text(verbatim: choice.name).frame(maxWidth: .infinity, alignment: .leading)
-                        if keywords.contains(choice.id) { Image(systemName: "checkmark").accessibilityHidden(true) }
+        let rows = shanghaiRecordedOffers(card)
+        ForEach(rows, id: \.code) { row in
+            VStack(alignment: .leading, spacing: CYSpacing.xs) {
+                Text(verbatim: row.name).cyText(.label).foregroundStyle(CYColor.textPrimary)
+                HStack(spacing: CYSpacing.xs) {
+                    ForEach(Self.shanghaiKeywords, id: \.self) { keyword in
+                        let on = shanghaiDrafts[row.code] == keyword
+                        Button { shanghaiDrafts[row.code] = keyword } label: {
+                            G1TJ.text(LocalizedStringKey("g1tj.circle.keyword." + keyword))
+                        }
+                        .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                        .tint(on ? CYColor.brand : Color.secondary)
+                        .accessibilityLabel(G1TJ.text("g1tj.circle.keywordFor \(row.name) \(G1TJ.string(String.LocalizationValue("g1tj.circle.keyword." + keyword), locale: locale))"))
+                        .accessibilityAddTraits(on ? .isSelected : [])
+                        .accessibilityIdentifier("playx.circle.keyword." + row.code + "." + keyword)
                     }
-                    .frame(minHeight: CYSpacing.minTouchTarget)
                 }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(keywords.contains(choice.id) ? .isSelected : [])
-                .accessibilityIdentifier("playx.circle.keyword." + choice.id)
             }
-            Button("playx.circle.saveKeywords") {
-                let value = keywords.sorted().joined(separator: ",")
-                Task { await model.submit(.answer(stage: "CITY_KEYWORDS", value: value)) }
+        }
+        Button("playx.circle.saveKeywords") {
+            guard !rows.isEmpty else { toast = G1TJ.string("g1tj.circle.recordFirst", locale: locale); return }
+            guard rows.allSatisfy({ shanghaiDrafts[$0.code] != nil }) else {
+                toast = G1TJ.string("g1tj.circle.keywordEach", locale: locale); return
             }
-            .buttonStyle(.cySecondary(fullWidth: true))
-            .disabled(model.phase != "ready" || keywords.isEmpty)
-            .accessibilityIdentifier("playx.circle.saveKeywords")
+            let value = rows.map { $0.code + ":" + (shanghaiDrafts[$0.code] ?? "") }.joined(separator: ",")
+            send(.answer(stage: "CITY_KEYWORDS", value: value), success: "g1tj.circle.answerSaved")
+        }
+        .buttonStyle(.cySecondary(fullWidth: true))
+        .disabled(model.phase != "ready")
+        .accessibilityIdentifier("playx.circle.saveKeywords")
+    }
+
+    /// MP keyword values are the Chinese words themselves (the server stores them as sent).
+    private static let shanghaiKeywords = ["味道", "穿搭", "声音", "夜色", "人情"]
+
+    /// MP buildInteractions SHANGHAI: offers whose offerId is in the card's records.
+    private func shanghaiRecordedOffers(_ card: PlayCircleCard) -> [(code: String, name: String)] {
+        let recorded = Set(card.records.compactMap { PlayCircleCard.identifier($0["offerId"]) })
+        return model.offers.compactMap { offer in
+            guard let id = PlayCircleCard.identifier(offer["offerId"]) ?? PlayCircleCard.identifier(offer["id"]), recorded.contains(id),
+                  let code = offer["candidateCode"].text, !code.isEmpty else { return nil }
+            return (code, offer["candidateName"].text ?? code)
+        }
+    }
+
+    /// MP recordOffer / saveAnswer: success toasts 已加入私人记录卡 / 轻互动已保存 once the card reads the write back.
+    private func send(_ intent: PlayCircleIntent, success: String.LocalizationValue) {
+        Task {
+            await model.submit(intent)
+            if model.pending == nil, model.phase == "ready", model.issue == nil { toast = G1TJ.string(success, locale: locale) }
         }
     }
 
@@ -645,16 +709,6 @@ import SwiftUI
     private func isReadOnly(_ card: PlayCircleCard) -> Bool {
         card.raw["completed"].bool == true || model.offers.count < 3
             || card.raw["readOnly"].bool == true || card.raw["readonly"].bool == true
-    }
-    private struct KeywordChoice: Identifiable {
-        let id: String
-        let name: String
-    }
-    private func recordedChoices(_ card: PlayCircleCard) -> [KeywordChoice] {
-        card.records.compactMap { record in
-            guard let id = PlayCircleCard.identifier(record["offerId"]) ?? record["candidateCode"].text, !id.isEmpty else { return nil }
-            return KeywordChoice(id: id, name: record["candidateName"].text ?? record["supplyName"].text ?? id)
-        }
     }
     private func answerBinding(_ stage: String) -> Binding<String> {
         Binding(get: { answers[stage] ?? "" }, set: { answers[stage] = $0 })
