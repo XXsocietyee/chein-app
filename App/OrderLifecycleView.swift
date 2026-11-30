@@ -394,6 +394,11 @@ struct OrderLifecycleField: View {
                 Section {
                     OrderLifecycleField(label: "orderLifecycle.number", value: review.detail.registrationNumber)
                     LabeledContent("orderLifecycle.amount") { AmountLabel(amount: review.detail.payableAmount) }
+                    if review.action != .payment, let refund = review.detail.cancelRefundAmount {
+                        // MP order-refund-amount.js `cancelConfirmDeadline`: the server's amount for this cancellation.
+                        LabeledContent("orderLifecycle.refund.returnAmount") { AmountLabel(amount: refund) }
+                            .accessibilityIdentifier("orderLifecycle.refund.returnAmount")
+                    }
                     OrderLifecycleField(label: "orderLifecycle.refund.reason", value: review.detail.refundReason)
                     OrderLifecycleField(label: "orderLifecycle.refund.deadline", value: review.detail.refundDeadline)
                 }

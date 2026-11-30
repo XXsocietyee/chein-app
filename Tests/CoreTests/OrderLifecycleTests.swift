@@ -8,6 +8,17 @@ final class OrderLifecycleTests: XCTestCase {
     private func detail(_ extra: String) throws -> OrderLifecycleDetail {
         try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
     }
+    func testCancelRefundAmountIsTheServerQuoteAndOnlyWhenPositive() throws {
+        func decode(_ extra: String) throws -> OrderLifecycleDetail {
+            try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
+        }
+        let half = try decode("\"payableAmount\":100,\"cancelRefundAmount\":50")
+        XCTAssertEqual(half.payableAmount, 100); XCTAssertEqual(half.cancelRefundAmount, 50)
+        XCTAssertNil(try decode("\"payableAmount\":100,\"cancelRefundAmount\":0").cancelRefundAmount)
+        XCTAssertNil(try decode("\"payableAmount\":100").cancelRefundAmount)
+        // A malformed quote never breaks the order detail; it is simply not shown.
+        XCTAssertNil(try decode("\"payableAmount\":100,\"cancelRefundAmount\":\"50\"").cancelRefundAmount)
+    }
     func testOwnerFieldsRemainBoundToExactRegistration() throws {
         let d = try OrderLifecycleSyntheticFixtures.detail(OrderLifecycleSyntheticFixtures.paid)
         XCTAssertEqual(d.id, 9701); XCTAssertEqual(d.ownerID, 9801); XCTAssertEqual(d.ownerType, 2)

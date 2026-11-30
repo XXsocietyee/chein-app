@@ -161242,6 +161242,23 @@
         }
       }
     },
+    "orderLifecycle.refund.returnAmount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refunded to your original payment"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次取消将原路退回"
+          }
+        }
+      }
+    },
     "orderLifecycle.amount": {
       "extractionState": "manual",
       "localizations": {

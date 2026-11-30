@@ -12,6 +12,9 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
     public let paymentStatus: Int?
     public let verificationStatus: Int?
     public let payableAmount: Decimal?
+    /// Server `cancelRefundAmount` (`attachRefundVerdict`, same formula as the real refund — 50% inside 24 h of the
+    /// start). MP order-refund-amount.js shows it as 本次取消将原路退回 ¥X; nil unless positive, never computed here.
+    public let cancelRefundAmount: Decimal?
     public let title: String?
     public let ticketName: String?
     public let purchaseKind: String?
@@ -41,7 +44,7 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
 
     enum CodingKeys: String, CodingKey {
         case id, memberId, ownerType, ownerId, registrationNo, registrationStatus, paymentStatus, verificationStatus
-        case payableAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
+        case payableAmount, cancelRefundAmount, ticketName, purchaseKind, createTime, paymentTime, verificationTime, payExpireTime
         case cmsActivity, cmsTopic, refundInfo, refundApplication, manualRefundCaseStatus, entitlements
         case delivery, settlementSummary, paymentChannels, currency
     }
@@ -68,6 +71,8 @@ public struct OrderLifecycleDetail: Decodable, Equatable, Identifiable {
         paymentStatus = try c.decodeIfPresent(Int.self, forKey: .paymentStatus)
         verificationStatus = try c.decodeIfPresent(Int.self, forKey: .verificationStatus)
         payableAmount = try c.lifecycleMoney(.payableAmount)
+        let refundQuote = (try? c.lifecycleMoney(.cancelRefundAmount)) ?? nil
+        cancelRefundAmount = refundQuote.flatMap { $0 > 0 ? $0 : nil }
         ticketName = try c.decodeIfPresent(String.self, forKey: .ticketName)
         if let raw = try? c.decode(Int.self, forKey: .purchaseKind) {
             purchaseKind = [1: "GUIDED_TICKET", 2: "SELF_PASS", 3: "EXPLORE_PASS"][raw]
