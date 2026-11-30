@@ -77,6 +77,9 @@ S = {
     'playScore.dim.PENALTY': ('Penalty', '处罚'),
     'playScore.dim.ADJUSTMENT': ('Adjustment', '调整'),
     'playTools.character': ('My character', '我的角色'),
+    # index.wxml finsheet
+    'playx.finish.photos': ('My trip photos', '我的旅途照片'),
+    'playx.finish.journal': ('Look back at the journey notes', '回看旅程手记'),
 }
 
 

@@ -171,6 +171,33 @@ import MapKit
                     }
                 }
                 rankingSection
+                // MP finsheet 我的旅途照片 (`recap.photos`: finished stations with a photo, at most twelve).
+                if let snapshot = model.snapshot {
+                    let photos = Array(PlayRunKeepsakes.photos(in: snapshot).prefix(12))
+                    if !photos.isEmpty {
+                        Section("playx.finish.photos") {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: CYSpacing.sm) {
+                                    ForEach(photos) { photo in
+                                        PlayStationArtwork(image: PlayStationImage(source: photo.url, tier: .station), title: photo.title ?? "")
+                                            .frame(width: 120, height: 120)
+                                            .clipShape(.rect(cornerRadius: CYRadius.card))
+                                            .accessibilityIdentifier("playx.finish.photo.\(photo.id)")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    // MP 回看旅程手记 (`recap.canReplayJournal`: at least one finished station).
+                    if snapshot.visibleNodes.contains(where: snapshot.isDone) {
+                        Section {
+                            NavigationLink {
+                                PlayJournalListView(rows: PlayJournal.rows(in: snapshot), attributes: PlayJournal.attributes(in: snapshot))
+                            } label: { Label("playx.finish.journal", systemImage: "book.pages") }
+                                .accessibilityIdentifier("playx.finish.journal")
+                        }
+                    }
+                }
                 if let scoreDestination {
                     Section {
                         NavigationLink { scoreDestination } label: {

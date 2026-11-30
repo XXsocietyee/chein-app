@@ -384800,6 +384800,40 @@
           }
         }
       }
+    },
+    "playx.finish.photos": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "My trip photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的旅途照片"
+          }
+        }
+      }
+    },
+    "playx.finish.journal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look back at the journey notes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回看旅程手记"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
