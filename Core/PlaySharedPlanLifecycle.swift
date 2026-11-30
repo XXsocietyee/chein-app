@@ -92,7 +92,8 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
             && op["epoch"].integer == player["authorityEpoch"].integer && (op["receiptId"].integer ?? 0) > 0
         canFund = fund; canVote = vote; canAccept = accept; canExecute = execute
         canStart = selected && (operationNodeID ?? 0) > 0 && (bindingVersion ?? 0) > 0 && tool["enabled"].bool == true && tool["operation"].text == "OPERATION_START"
-        reason = plan["actions"]["disabledReason"].text ?? tool["disabledReason"].text
+        // MP theme-plans.js:8 reasonText(PLAN_WORDING): player words, never the raw code.
+        reason = (plan["actions"]["disabledReason"].text ?? tool["disabledReason"].text).map(PlayThemeGameplayReasons.planText)
     }
 }
 public struct PlaySharedPlanProjection: Equatable {

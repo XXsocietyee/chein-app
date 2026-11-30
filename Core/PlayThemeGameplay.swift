@@ -192,7 +192,7 @@ public enum PlayThemeGameplayRules {
                 "COST": W8Text.t("费用不足", "Insufficient cost"),
                 "FULL_HP": W8Text.t("\(labels(view).hp)已满", "\(labels(view).hp) is full"),
             ]
-            parts.append(reasonMap[reason] ?? reason)
+            parts.append(reasonMap[reason] ?? PlayThemeGameplayReasons.base[reason] ?? reason)
         }
         return parts.joined(separator: " · ")
     }
@@ -284,7 +284,7 @@ public enum PlayThemeGameplayRules {
                 operationKind: nil,
                 operationKey: nil,
                 title: nodeName,
-                statusText: done ? W8Text.t("已完成", "Completed") : (active ? W8Text.t("进行中", "In progress") : (q["disabledReason"].text ?? W8Text.t("可接取", "Available"))),
+                statusText: done ? W8Text.t("已完成", "Completed") : (active ? W8Text.t("进行中", "In progress") : (PlayThemeGameplayReasons.text(q["disabledReason"].text) ?? W8Text.t("可接取", "Available"))),
                 costText: cost.costText,
                 costOptions: cost.costOptions,
                 frozenIndex: cost.frozenIndex,
@@ -668,7 +668,7 @@ public enum PlayThemeTradeRules {
             let enabled = !disabled && canOpen
             let reason: String
             if disabled {
-                reason = row["disabledReason"].text ?? W8Text.t("交易暂不可用", "Trading unavailable")
+                reason = PlayThemeGameplayReasons.text(row["disabledReason"].text) ?? W8Text.t("交易暂不可用", "Trading unavailable")
             } else if !canOpen {
                 reason = W8Text.t("仅当前队长可操作", "Only the current captain can do this")
             } else {
@@ -1259,6 +1259,50 @@ public struct PlayThemePlanEndingBanner: Equatable, Sendable {
     public let badges: [String]
 }
 
+/// MP pages/play/utils/theme-gameplay.js:43-49 `reasons` and `reasonText(code, overrides, fallback)`:
+/// one table of player-facing words for server disabled-reason codes, so a raw code never reaches the screen.
+public enum PlayThemeGameplayReasons {
+    public static let base: [String: String] = [
+        "LIMIT_REACHED": W8Text.t("次数已用完", "No uses left"),
+        "INSUFFICIENT_RESOURCES": W8Text.t("资源不足", "Not enough resources"),
+        "NOT_ARRIVED": W8Text.t("尚未到达", "Not arrived yet"),
+        "PROOF_PENDING": W8Text.t("待核验", "Awaiting verification"),
+        "NOT_CAPTAIN": W8Text.t("仅队长可操作", "Captain only"),
+        "SESSION_ENDED": W8Text.t("本局已结束", "This run has ended"),
+        "CHALLENGE_LIMIT": W8Text.t("挑战次数已用完", "No challenges left"),
+        "TEAM_COMPLETED": W8Text.t("本队已完成", "Your team has finished"),
+        "COUNTERPART_COMPLETED": W8Text.t("对方已完成", "The other side has finished"),
+        "RULE_BLOCKED": W8Text.t("前置条件未满足", "Prerequisites not met"),
+        "TASK_ACTIVE": W8Text.t("请先完成或取消当前任务", "Finish or cancel the current task first"),
+        "SESSION_PAUSED": W8Text.t("本局已暂停", "This run is paused"),
+        "WORLD_LOCKED": W8Text.t("当前表决已锁定", "The current vote is locked"),
+    ]
+
+    /// MP theme-plans.js:7 `PLAN_WORDING`: shared-plan wording that overrides the base table.
+    public static let planWording: [String: String] = [
+        "NOT_CAPTAIN": W8Text.t("仅当前队长可操作", "Only the current captain can do this"),
+        "RULE_BLOCKED": W8Text.t("方案前置条件尚未满足", "The plan's prerequisites are not met yet"),
+        "NOT_ARRIVED": W8Text.t("尚未到达操作节点", "Not at the operation station yet"),
+        "PROOF_PENDING": W8Text.t("操作任务尚未通过", "The operation task has not passed yet"),
+        "WORLD_LOCKED": W8Text.t("当前票轮已锁定，请先改案", "This voting round is locked. Revise the plan first."),
+        "INSUFFICIENT_RESOURCES": W8Text.t("可用物资不足", "Not enough supplies available"),
+        "LIMIT_REACHED": W8Text.t("该操作已完成", "This action is already done"),
+        "CHALLENGE_LIMIT": W8Text.t("挑战次数已达上限", "Challenge limit reached"),
+    ]
+
+    /// `reasonText(code)`: base word, else the code itself (MP keeps unknown codes visible).
+    public static func text(_ code: String?) -> String? {
+        guard let code, !code.isEmpty else { return nil }
+        return base[code] ?? code
+    }
+
+    /// theme-plans.js `reasonText`: plan wording, then base, then code, then 信息尚未更新.
+    public static func planText(_ code: String?) -> String {
+        guard let code, !code.isEmpty else { return W8Text.t("信息尚未更新", "Not updated yet") }
+        return planWording[code] ?? base[code] ?? code
+    }
+}
+
 public enum PlayThemePlansRules {
     private static let phaseLabels: [String: String] = [
         "OPEN": W8Text.t("募集中", "Collecting"),
@@ -1284,7 +1328,6 @@ public enum PlayThemePlansRules {
         "FUNDING_INCOMPLETE": W8Text.t("计划投入尚未凑齐", "Plan contributions incomplete"),
         "UNCONFIRMED_TEAMS": W8Text.t("仍有参与队伍未确认", "Some teams have not confirmed"),
         "ALREADY_LOCKED": W8Text.t("计划已锁定，不可更改", "Plan is locked and cannot change"),
-        "INSUFFICIENT_RESOURCES": W8Text.t("队伍物资或数值不足", "Team supplies or values insufficient"),
     ]
 
     public static func phaseText(_ phase: String?) -> String {
@@ -1299,7 +1342,7 @@ public enum PlayThemePlansRules {
 
     public static func reasonText(_ code: String?) -> String {
         guard let code, !code.isEmpty else { return "" }
-        return reasonLabels[code] ?? code
+        return PlayThemeGameplayReasons.planWording[code] ?? reasonLabels[code] ?? PlayThemeGameplayReasons.base[code] ?? code
     }
 
     public static func endingResult(_ view: PlayWireValue) -> PlayThemePlanEndingBanner? {
