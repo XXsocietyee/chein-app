@@ -192,6 +192,22 @@
           }
         }
       }
+    },
+    "club.projects.sessionsLoadFailed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load sessions. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "场次没能加载，请重试"
+          }
+        }
+      }
     }
   }
 }
