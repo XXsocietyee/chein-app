@@ -1,6 +1,74 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "club.host.cert.title.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials and case photos, %1$lld of %2$lld added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "资质和案例图，已添加 %1$lld 张，共 %2$lld 张"
+          }
+        }
+      }
+    },
+    "nearby.w208.leaderSub.a11y %lld %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You lead, %1$lld of %2$lld joined, room for %3$lld more"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你是队长，已组 %1$lld 人，共 %2$lld 人，还能再加 %3$lld 人"
+          }
+        }
+      }
+    },
+    "playx.leadBar.arrived.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld on site"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到场 %1$lld 人，共 %2$lld 人"
+          }
+        }
+      }
+    },
+    "playx.leadBar.ended.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session ended, you finished %1$lld of %2$lld stops"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场已结束，你完成了 %1$lld 站，共 %2$lld 站"
+          }
+        }
+      }
+    },
     "publishModes.request.header": {
       "extractionState": "manual",
       "localizations": {
@@ -219220,6 +219288,23 @@
         }
       }
     },
+    "publishParity.crop.progress.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop, image %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "裁剪，第 %1$lld 张，共 %2$lld 张"
+          }
+        }
+      }
+    },
     "publishParity.crop.ratio": {
       "localizations": {
         "en": {
@@ -258124,6 +258209,23 @@
         }
       }
     },
+    "team.orient.summary.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stops done by the team: %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全队已完成 %1$lld 个节点，共 %2$lld 个"
+          }
+        }
+      }
+    },
     "team.page.changed.detail": {
       "extractionState": "manual",
       "localizations": {
@@ -275566,6 +275668,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "商圈街区"
+          }
+        }
+      }
+    },
+    "ticketPass.pager.position.a11y %lld %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe to switch, ticket %1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右滑动切换票券，第 %1$lld 张，共 %2$lld 张"
           }
         }
       }
