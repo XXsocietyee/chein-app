@@ -47,6 +47,28 @@ import SwiftUI
         }
     }
 }
+/// MP publish/temp/index.wxml:1322-1331 + `editor-layout.js` `answerRuleRows` (owner 2026-11-19): 作答规则 (奖励分 ·
+/// 次数上限 · 次数用完后) is the first block of the folded 高级设置 group; the gameplay's own page no longer shows them.
+@MainActor struct TemplateAuthoringAnswerRuleFields: View {
+    @ObservedObject var model: TemplateAuthoringModel
+    var body: some View {
+        if model.draft.finishEnabled {
+            let families = TemplateCreatorAnswerRules.families(model.draft.advanced)
+            ForEach(families) { family in
+                Section {
+                    TemplateCreatorFieldsView(model: model, family: family, fields: TemplateCreatorAnswerRules.fields(family, advanced: model.draft.advanced), path: [])
+                } header: {
+                    if families.count > 1 {
+                        Text("templateAuthor.answerRules") + Text(verbatim: " · ") + Text(LocalizedStringKey(family.labelKey))
+                    } else {
+                        Text("templateAuthor.answerRules")
+                    }
+                }
+                .disabled(!model.canEdit)
+            }
+        }
+    }
+}
 /// Shared choice attachment fields for local editing and owner-scoped inspection.
 /// References stay as text: rendering, playback and uploading require separate capabilities.
 @MainActor struct TemplateChoiceOptionMediaFields: View {

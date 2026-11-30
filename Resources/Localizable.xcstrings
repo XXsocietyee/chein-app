@@ -261579,6 +261579,23 @@
         }
       }
     },
+    "templateAuthor.answerRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作答规则"
+          }
+        }
+      }
+    },
     "templateAuthor.hintsGroup": {
       "extractionState": "manual",
       "localizations": {
