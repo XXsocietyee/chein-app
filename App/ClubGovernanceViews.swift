@@ -2024,7 +2024,7 @@ struct ClubGovernanceReadView: View {
                                     // CLB-r8-topic-detail-02 (MP wxml:142-148, js:783-785): the eta line is the session's addressName;
                                     // the kind chip stays out because the server sends no session kind (MP kindText '').
                                     if let eta = row["addressName"].string?.trimmingCharacters(in: .whitespacesAndNewlines), !eta.isEmpty {
-                                        Text(verbatim: eta).font(.subheadline).foregroundStyle(.tertiary)
+                                        Text(verbatim: eta).font(.subheadline).foregroundStyle(.secondary)
                                     }
                                     if when.isEmpty && who.isEmpty { Text("club.gov.eventID \(id.description)") }
                                 }
