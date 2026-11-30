@@ -464,7 +464,7 @@ extension EnvironmentValues {
         case 0: Text("club.enroll.teamStatus.0")
         case 1: Text("club.enroll.teamStatus.1")
         case 2: Text("club.enroll.teamStatus.2")
-        default: Text(verbatim: "—")
+        default: Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
     private func fact(_ title: LocalizedStringKey, value: some View) -> some View {
