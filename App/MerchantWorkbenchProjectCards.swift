@@ -28,8 +28,8 @@ struct MerchantWorkbenchProjectCards<Reader: MerchantReading>: View {
                                     .buttonStyle(.plain)
                                     .accessibilityIdentifier("merchant.workbench.project.\(project.id)")
                             }
-                            if page.total > cards.count {
-                                NavigationLink { allProjects() } label: { moreCard(page.total - cards.count) }
+                            if let known = page.reportedTotal, known > cards.count {
+                                NavigationLink { allProjects() } label: { moreCard(known - cards.count) }
                                     .buttonStyle(.plain)
                                     .accessibilityIdentifier("merchant.workbench.projects.more")
                             }
@@ -41,7 +41,9 @@ struct MerchantWorkbenchProjectCards<Reader: MerchantReading>: View {
                     HStack {
                         Text("merchantR8.projects.title")
                         Spacer()
-                        NavigationLink { allProjects() } label: { Text("merchantR8.projects.all \(page.total)") }
+                        NavigationLink { allProjects() } label: {
+                            if let known = page.reportedTotal { Text("merchantR8.projects.all \(known)") } else { Text("merchantR8.projects.allUnknown") }
+                        }
                             .accessibilityIdentifier("merchant.workbench.projects.all")
                     }
                 }
