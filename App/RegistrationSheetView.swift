@@ -1367,10 +1367,12 @@ private struct RegistrationOperationSections: View {
             }
         case .submitting:
             Section { CYLoadingStateView(rows: 1, label: "registration.form.creating") }
-        case .outcomeUnknown:
+        case .outcomeUnknown(_, let reason):
             Section("registration.form.outcomeUnknown") {
                 Text("registration.form.outcomeUnknownHint")
                     .accessibilityIdentifier("registration.form.outcomeUnknown")
+                // MP baoming.wxml:317 cy-inline-error sub = submitError: the server's own sentence, when it sent one.
+                if case .requestDidNotProduceUsableResponse(let issue) = reason { RegistrationIssueText(issue: issue) }
                 if let row = RequestReferenceRow(pathFragment: "/api/registration/create") { row }
                 Text("registration.form.retainedIntentHint").cyText(.meta).foregroundStyle(.secondary)
                 if let orderReader { RegistrationUncertainOrdersCheck(flow: flow, reader: orderReader) }
