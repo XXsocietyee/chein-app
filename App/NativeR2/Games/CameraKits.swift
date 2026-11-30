@@ -491,7 +491,7 @@ extension PlayKitScreen {
             if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
                 Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary)
             }
-            if verdict == nil, reason == nil, cap > 0, !recordOnly {
+            if verdict == nil, reason == nil, cap > 0, !recordOnly, raw["mode"].text != "CARD" {
                 Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
         }
@@ -534,25 +534,40 @@ extension PlayKitScreen {
                 isCurrent: { model.isCurrent && model.objectCardReceipt == receipt })
                 .id("\(receipt.sessionID):\(receipt.nodeID):\(receipt.version):\(receipt.card.id)")
         } else if model.phase == "submitting" {
+            // MP 处理中… · 背景越干净，效果越好.
             Section {
                 ProgressView("nativeR2.gamesB.objectCard.processing")
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text("playCard.processing"))
                     .accessibilityIdentifier("playCard.processing")
+            } footer: {
+                Text("playCard.processingTip")
             }
         } else if raw["passed"].bool == true || raw["flagged"].bool == true {
             // Completion and minting are different server facts; never fake a reveal.
+            // MP `_note`: degraded pass 这次没能审，先往下走 · passed without a card 这张过了 · out of tries 机会用完了 (这张先算过).
             Section {
-                Label("playCard.noReceipt", systemImage: "rectangle.badge.questionmark")
-                    .accessibilityIdentifier("playCard.noReceipt")
-            } footer: {
-                Text("playCard.noReceiptDetail")
+                if raw["degraded"].bool == true, raw["passed"].bool == true {
+                    Label("playkit.photo.verdict.degradedPass", systemImage: "questionmark.circle")
+                        .accessibilityIdentifier("playCard.degraded")
+                } else if raw["passed"].bool == true, raw["flagged"].bool != true {
+                    Label("playkit.photo.verdict.passed", systemImage: "checkmark.circle.fill")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                } else {
+                    Label("playCard.outOfTries", systemImage: "info.circle")
+                        .accessibilityIdentifier("playCard.noReceipt")
+                    if raw["fallback"].text == "pass" { Text("playCard.countsForNow").foregroundStyle(.secondary) }
+                }
             }
         } else {
             Section {
-                if raw["degraded"].bool == true { Text("playCard.degraded").accessibilityIdentifier("playCard.degraded") }
+                if raw["degraded"].bool == true {
+                    Text("playkit.photo.verdict.degradedRetry").accessibilityIdentifier("playCard.degraded")
+                }
             } header: {
-                Text("playCard.capture")
+                Text("playCard.frameHint")
+            } footer: {
+                Text("playCard.tips")
             }
             cameraOrdinaryPhotoCheck
         }

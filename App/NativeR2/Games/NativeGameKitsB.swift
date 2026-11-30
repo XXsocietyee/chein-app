@@ -95,6 +95,11 @@ extension PlayKitScreen {
                   ChoiceBlindTasteKit.stage(raw, local: profileStep) == 2 else { return nil }
             return nativeSubmit("SUBMIT_BLIND_TASTE", ["key": .string(selected.first ?? "")], valid: !selected.isEmpty,
                                 title: Text("playkit.branch.confirmPick"))
+        case .photoCheck:
+            // MP objectcard pill: 完成 under the card, 继续 under a note; both close the kit.
+            guard raw["mode"].text == "CARD", projection.complete, presentation != .inline else { return nil }
+            return NativeGameSubmit(title: Text(LocalizedStringKey(model.objectCardReceipt != nil ? "playCard.done" : "playkit.music.continue")),
+                                    enabled: true, identifier: "playCard.finish", action: { dismiss() })
         default:
             return nil
         }

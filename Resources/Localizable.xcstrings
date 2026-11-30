@@ -171444,6 +171444,40 @@
         }
       }
     },
+    "playCard.frameHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Put the object in the frame"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把物品放进框里"
+          }
+        }
+      }
+    },
+    "playCard.tips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Centered · Bright · Sharp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "居中 · 明亮 · 清晰"
+          }
+        }
+      }
+    },
     "playCard.collectionHint": {
       "extractionState": "manual",
       "localizations": {
@@ -171512,6 +171546,40 @@
         }
       }
     },
+    "playCard.outOfTries": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Out of tries"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "机会用完了"
+          }
+        }
+      }
+    },
+    "playCard.countsForNow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This one counts for now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张先算过"
+          }
+        }
+      }
+    },
     "playCard.noReceiptDetail": {
       "extractionState": "manual",
       "localizations": {
@@ -171542,6 +171610,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在审核并生成藏品卡…"
+          }
+        }
+      }
+    },
+    "playCard.processingTip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A cleaner background works better"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "背景越干净，效果越好"
           }
         }
       }
@@ -326914,13 +326999,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Making the card…"
+            "value": "Processing…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在制卡…"
+            "value": "处理中…"
           }
         }
       }
@@ -360245,6 +360330,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已收进藏品册"
+          }
+        }
+      }
+    },
+    "playCard.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成"
           }
         }
       }
