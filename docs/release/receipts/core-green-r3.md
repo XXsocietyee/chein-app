@@ -351,3 +351,27 @@ I read each test against the Core code it drives, without a compiler.
 
 No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 18 (11-30)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. No newer Mac failure list exists, and the brief's newest result is still 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`a55a84742`) cleanly. It changes no Core production code since run 17; the rest of the merge is App/Resources UI work. It adds 8 new Core test files from K60-B slice 23 (`2c0096870`), and no Mac run has covered any of them yet: K60 ActivityCreateRequest (7 tests), Cart (6), ClubSettlementReceiver (8), ClubWelcomeNote (3), CoopDeposit (5), CouponPass (7), ShopNPCChat (4) and UploadReceipt (2).
+
+I read each test against the Core code it drives, without a compiler.
+- **Compile:** labels, `try`/`await`, `@MainActor` isolation, internal members reached through `@testable` (`WalletCheckoutSnapshot` memberwise init, `CouponCodeReceipt.token`/`imageURL`), protocol conformance (`HTTPTransport`, `OperationPendingJournal`, `ProjectEditDataStorage`, `ClubWelcomeNoteDispatching`, `ClubOperationsAccess`) and throwing inits all check out. None of the 03:10, 12:40 or 15:00 UTC traps is present: no raw string has a `"#` inside it, and every test and recorder class name is unique.
+- **Runtime:** every expected path, method, header, body key set, receipt field and error traces right. The cases I checked closely:
+  - Cart: the multipart field names are what `WalletCommerceCommand.fields()` sends. The redemption snapshot passes `review` (address 8, 500 ≥ 300 points). A `"9031"` string receipt decodes to 9031. With no approval, nothing is sent and the call throws `notConfigured`.
+  - Coop deposit: `/app` from an invite is a form POST and from a coop is a JSON `{"id"}` POST. Both send nothing while `allowsMoneyWrite` is false.
+  - Coupon pass: the issue and status reads are multipart with `couponHistoryId` only. A missing `expiresIn` shows `—`. Code 500 with `无权查看该券` maps to `notMine`. The disabled service sends nothing.
+  - Shop NPC: the JSON body keys are exactly `requestId`/`nodeId`/`message`. The voice multipart has `file`/`nodeId`/`requestId`. Voice under text-only grants is `disabled` before any send.
+  - Welcome note: the receipt read is a JSON POST with `clubId`/`requestId`/`sourceSHA256`. The data key sets for APPLIED and REJECTED match the strict decoder. The history entry stays `UNKNOWN` and the journal settles. Without read approval, nothing is sent.
+  - Settlement receiver: bind and unbind go only through the test's own `payoutEnabled` closure. `/api/club/settlement/withdraw` has no route, stays `.payout`, stays forced off as `bank-withdrawal`, and is refused on China production.
+  - Activity create: the request order is home, home, submit, as `PublishingModesTests` pins. Receipt `matches` holds with `processing` (v1 postprocess, same id and digest). A terminal read clears the journal lock. Resume needs a committed receipt with `canResume`. The quota read is a bodyless POST.
+  - Upload receipt: `recoverImageUpload` always throws `notConfigured` and sends nothing.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| — | No failures in the newest run (19297/0). No Core production change. 8 new K60-B slice-23 test files reviewed, no problems found | — | — |
+
+No test or production edits. Money switches, merchant gating, virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm the new files.
