@@ -1190,6 +1190,14 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - `mp/r3-k60-states` batch 21 (cf5666d2a) still lists #551 (`NearbyTeamMapViews:297` recruiting empty has no action) → roam. Answer for k60-states: closed in continue 108 by MP ruling. `subpackageRoam/my-teams` shows the recruiting empty as one `mt-state` line, with no 发起组队 (9-08 ruling: no start entry on the map page). The next step is the 去地图找队伍 action right above it (`nearby.mine.findOnMap`). Re-checked on combined 1748c70aa: unchanged and correct. **no change needed**
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
 
+<<<<<<< HEAD
+=======
+## Round 3 continue (117) — merge `ui/combined-r7`; no new roam input; A half done
+
+- Base `origin/mp/r3-roam` (43421e7c4) + merged `ui/combined-r7` (f8864fbf2; mp-nav / mp-states receipt conflicts taken from combined). Brief re-read (handoff-r2 fceaa6afd; last section 11-29 15:00; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` still batch 21 (cf5666d2a; #551 closed in continue 108/116, no other `→ roam` row). B lane head aa8d71bbf (B half done).
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, history server merge; owner value: P1-22). **A half done**, no code change this run.
+
+>>>>>>> origin/ui/combined-r7
 ## Not done / next
 
 - Planning audit R-02f+ (finish track): done (continue 40). R-04c nearby 活动/主题 layer = P1-23 lease (done continue 36/P1-23).

@@ -378,3 +378,14 @@ Merged `origin/mp/r3-mine` (A continue 106, `6d434a5a9`; clean, includes combine
 ## Run 34 (11-29, hourly): no new input, half done
 
 Merged `origin/mp/r3-mine` (A continue 108, `2efd9a1f0`; clean, includes combined `92a6b3daf`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `8d6e1a18e` (batch 20, no new `→ mine` row; #619 closed by A in continue 106). Continue 107 / 108 rows are A's and done. Open rows in the A receipt, bottom up: P2-5c (backend + legal, blocked), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`, blocked), `CharacterCardReadbackView` byte pin (A, blocked). Nothing open and unblocked for B. No code change, so gates were not re-run. **Half done.**
+
+## Run 35 (11-29, hourly): k60 #688 (B half of batch 21)
+
+Merged `origin/mp/r3-mine` (A continue 110, `f60fabae9`; fast-forward, includes combined `f8864fbf2`). Brief tip still `fceaa6afd`: no new mp-mine coordinator row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 21 (`cf5666d2a`) hands #667 + #688 `→ mine`; A's continue 109 split them: A #667 (done), **B #688**. A continue 110 also left the `MyProjectMutationViews.swift:40/53/63` label = value = hint hits to B (same file).
+
+| A row | MP page | Native file | Level | Result |
+|---|---|---|---|---|
+| k60 #688 我的项目操作状态 (continue 109 / 110 hand-off) | `subpackageMember` 我的项目 row actions (status strip) | `App/MyProjectMutationViews.swift:33-55`; `Resources/Localizable.xcstrings` | C | **Fixed.** The done chip and the unavailable line used inline `W8Text.t(zh, en)`: now catalog keys `myProject.mutation.done` (已完成 / Done) and `myProject.mutation.unavailable` (暂未开放：此操作暂时无法在 App 内完成。 / Not available yet: this action can't be done in the app yet.), same words. **P0 a11y:** all three states (done, failed, unavailable) set label = value = hint to the same text, so VoiceOver read it three times; the overrides are gone, the failed and unavailable `Label`s use `.accessibilityElement(children: .combine)` and read once. Identifiers `myProject.mutation.done/failed/unavailable` unchanged; no test or contract pins the removed text. |
+
+Compile check: `CYStatusChip(_ text: LocalizedStringKey, tone:systemImage:)` (`App/DesignSystem/CYStatusChip.swift:17`); `Label(_ titleKey: LocalizedStringKey, systemImage:)` is the SwiftUI initialiser; no `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. B half done; open A rows bottom up stay blocked: P2-5c (backend + legal), `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`), `CharacterCardReadbackView` byte pin (A). **Half done.**

@@ -187,7 +187,7 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
                 })) {
                     installText("chooseTarget").tag(Int64?.none)
                     ForEach(controller.targets) { target in
-                        Text(verbatim: "\(target.businessType) #\(target.id) · v\(target.targetRevision)").tag(Optional(target.id))
+                        Text(verbatim: target.title.isEmpty ? "v\(target.targetRevision)" : "\(target.title) · v\(target.targetRevision)").tag(Optional(target.id))
                     }
                 } label: { installText("target") }
                 if let target = controller.target {
