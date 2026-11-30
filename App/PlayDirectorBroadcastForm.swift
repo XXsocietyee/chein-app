@@ -119,6 +119,7 @@ enum PlayDirectorBroadcastAudience {
                 Spacer()
                 Text("playx.director.broadcast.length \(content.count) \(PlayDirectorBroadcastAudience.contentLimit)")
                     .monospacedDigit()
+                    .accessibilityLabel(Text("mp.feedback.count.a11y \(content.count) \(PlayDirectorBroadcastAudience.contentLimit)"))
             }
         }
     }
