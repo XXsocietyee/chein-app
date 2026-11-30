@@ -56,6 +56,21 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertIn('ContentUnavailableView("club.tab.feed.empty"', block)
         self.assertCopy({'club.tab.feed.empty': '还没有帖文'})
 
+    # subpackageMember order / invoice / points-history.
+    def test_member_order_invoice_points_routes(self):
+        screen = read('App/MPReviewedPageScreen.swift')
+        order = screen.split('case "subpackageMember/order/order":', 1)[1].split('case "', 1)[0]
+        self.assertIn('reviewedID(query, key: "detailId") { SessionOwnedOrderDetailView(session: session, id: id) }', order)
+        edit = screen.split('case "subpackageMember/invoice-title-edit/index":', 1)[1].split('default:', 1)[0]
+        self.assertIn('InvoiceLaunchTitleEditLink(model: $0, titleID: Int64(id)', edit)
+        history = read('App/InvoiceLaunchHistoryView.swift')
+        self.assertIn('row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey', history)
+        wallet = read('App/WalletCommerceViews.swift')
+        self.assertIn('if points, let change = row.changePoints, change.value == 0 { return false }', wallet)
+        self.assertCopy({'orderLifecycle.state.refunding': '正在退款',
+                         'profile.orderParity.refundApplication.review': '退款审核中',
+                         'playerJourney.parity.state.activityCancelled': '活动已取消'})
+
 
 if __name__ == '__main__':
     unittest.main()

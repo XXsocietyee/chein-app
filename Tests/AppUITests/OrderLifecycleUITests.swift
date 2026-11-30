@@ -71,7 +71,7 @@ final class OrderLifecycleUITests: XCTestCase {
     }
     func testChineseRefundStateAndUnknownResult() {
         let app = launch("refunding", language: "zh-Hans")
-        XCTAssertTrue(app.staticTexts["退款处理中"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["正在退款"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["orderLifecycle.review.refund"].exists)
     }
     func testPaidOrderRefreshAndRefundStateTransitionPreserveCoreLoopIntegrity() {

@@ -88,6 +88,18 @@ final class ProfileOrderHistoryFilterTests: XCTestCase {
         XCTAssertEqual(try order(#""payableAmount":30"#).actualPaidAmount, 30)
         XCTAssertNil(try order().actualPaidAmount)
     }
+    func testHistoryTagFollowsMiniProgramOrderStatusText() throws {
+        let paid = #""registrationStatus":2,"paymentStatus":2"#
+        // order-status.js:42-43: status 0 reads 退款审核中.
+        XCTAssertEqual(try order(#""refundApplication":{"status":0,"refundAmount":5},"# + paid).historyTagKey(now: now), "profile.orderParity.refundApplication.review")
+        XCTAssertEqual(try order(#""refundApplication":{"status":0,"payoutStatus":0,"refundAmount":5},"# + paid).historyTagKey(now: now), "profile.orderParity.refundApplication.review")
+        // payout 2/3 and approved applications read 正在退款.
+        XCTAssertEqual(try order(#""refundApplication":{"status":0,"payoutStatus":2,"refundAmount":5},"# + paid).historyTagKey(now: now), "orderLifecycle.state.refunding")
+        XCTAssertEqual(try order(#""refundApplication":{"status":1,"payoutStatus":0,"refundAmount":5},"# + paid).historyTagKey(now: now), "orderLifecycle.state.refunding")
+        // order-status.js:82-85: host cancel reads 活动已取消; a cancelled registration keeps 已取消.
+        XCTAssertEqual(try order(paid + #","cmsActivity":{"cancelTime":"2026-10-09 10:00:00","startDate":"2026-10-20"}"#).historyTagKey(now: now), "playerJourney.parity.state.activityCancelled")
+        XCTAssertEqual(try order(#""registrationStatus":3"#).historyTagKey(now: now), "orderLifecycle.state.cancelled")
+    }
     func testUnusedSelfPlayPassReadsReadyInsteadOfInProgress() throws {
         let window = #""registrationStatus":2,"paymentStatus":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-12-01"}"#
         let pass = try order(window + #","purchaseKind":2"#)

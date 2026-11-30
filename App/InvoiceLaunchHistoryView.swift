@@ -133,7 +133,8 @@ import SwiftUI
                 invoiceText("historyCardKind").font(.subheadline).foregroundStyle(.secondary)
                 Spacer(minLength: 8)
                 Label {
-                    Text(verbatim: invoiceString(row.status.labelKey))
+                    // MP invoice/base.js:18-20: SUBMITTED/CLAIMED/PROCESSING/ISSUE_UNKNOWN read 开具中 on the row; the tab chip keeps 处理中.
+                    Text(verbatim: invoiceString(row.status.playerState == .issuing ? "detailTag.issuing" : row.status.labelKey))
                 } icon: {
                     Image(systemName: row.status.chipSymbol).foregroundStyle(row.status.chipTint)
                 }

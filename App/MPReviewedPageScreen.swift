@@ -931,6 +931,8 @@ import SwiftUI
         case "subpackageMember/order/order":
             // Round 4: MP order.js:20-21 redirects to myproject?scope=MERCHANT.
             if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" { SubscribeMessageProjectsEntry(session: session, entryScope: "MERCHANT") }
+            // MP order.js:24-28: `?detailId=` opens that order's detail (the profile page links orders this way).
+            else if let id = reviewedID(query, key: "detailId") { SessionOwnedOrderDetailView(session: session, id: id) }
             else { SessionOwnedOrdersView(session: session) }
         case "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo", "subpackageMember/signupInfo2/signupInfo2":
             // One shared wallet host: 开始游戏, pending orders, sign-in; `focusId` lands on that registration.
@@ -970,7 +972,9 @@ import SwiftUI
         case "subpackageMember/invoice-titles/index":
             invoice { InvoiceLaunchTitlesView(model: $0, onSignIn: signIn) }
         case "subpackageMember/invoice-title-edit/index":
-            invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) }
+            // MP invoice-title-edit/index.js:45-51: `?id=` edits that saved title instead of creating a new one.
+            if let id = reviewedID(query) { invoice { InvoiceLaunchTitleEditLink(model: $0, titleID: Int64(id), onSignIn: signIn) } }
+            else { invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) } }
         default:
             unavailable
         }

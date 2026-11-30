@@ -170,7 +170,17 @@ public extension ProfileOrder {
     }
 
     public func historyTagKey(now: Date = Date()) -> String {
-        showsUnusedPass(now: now) ? "orderLifecycle.state.passReady" : "orderLifecycle.state." + historyState(now: now).rawValue
+        if showsUnusedPass(now: now) { return "orderLifecycle.state.passReady" }
+        let state = historyState(now: now)
+        // order-status.js payoutSummary: an application still under review (status 0, no manual payout) reads 退款审核中.
+        if state == .refunding, refundApplicationStatus == 0, refundPayoutStatus != 2, refundPayoutStatus != 3 {
+            return "profile.orderParity.refundApplication.review"
+        }
+        // order-status.js:82-85: a host-cancelled activity reads 活动已取消, not the registration's 已取消.
+        if state == .cancelled, let cancel = OrderLifecycleTime.date(historyFacts.activityCancelTime), cancel.timeIntervalSince1970 > 0 {
+            return "playerJourney.parity.state.activityCancelled"
+        }
+        return "orderLifecycle.state." + state.rawValue
     }
 }
 
