@@ -178,8 +178,8 @@ struct DiscoveryTopicMetadata: View {
             TopicTotalStops(count: item.locationCount, identifier: "discovery.totalStops.\(item.id)")
             if let seconds = item.totalTime { LabeledContent("discovery.publicSeconds", value: String(seconds)) }
             // Screens r4 · Figma 243:1964 (SR2-20): monochrome, text-only status in the meta line (no flask glyph).
-            if item.previewOnly { Text("discovery.preview").foregroundStyle(.tertiary) }
-            else if !item.isVerified { Text("discovery.experimental").foregroundStyle(.tertiary) }
+            if item.previewOnly { Text("discovery.preview").foregroundStyle(.secondary) }
+            else if !item.isVerified { Text("discovery.experimental").foregroundStyle(.secondary) }
         }.font(.subheadline).foregroundStyle(.secondary)
     }
 }

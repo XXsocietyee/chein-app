@@ -191,4 +191,53 @@ import FoundationNetworking
         XCTAssertEqual(body["description"] as? String, "私信里反复骚扰")
         XCTAssertEqual(body["requestId"] as? String, "rpt-member-4021-k60-abcd")
     }
+
+    // MARK: Merchant safety summary (BL-66, `subpackageMember/components/cy/profile/merchant-safety-summary`)
+
+    func testMerchantSafetyIsGetOnMerchantIDPathAndDecodesSummaryNote() async throws {
+        let t = TrustRecorder()
+        t.replies = [ok("{\"merchantId\":12,\"sampleStatus\":\"SUFFICIENT\",\"level\":\"UNSAFE\",\"sampleCount\":\"9\",\"windowDays\":30,\"policyVersion\":\"safety-v1\"}")]
+        let summary = await trustService(t).merchantSafety(merchantID: 12)
+        XCTAssertEqual(t.requests.count, 1)
+        let request = try XCTUnwrap(t.requests.first)
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/api/community-trust/safety/merchants/12")
+        XCTAssertNil(request.url?.query)
+        XCTAssertNil(request.httpBody)
+        XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "synthetic-trust-token")
+        let shown = try XCTUnwrap(summary)
+        XCTAssertEqual(shown.level, "UNSAFE")
+        XCTAssertEqual(shown.text, "部分到访用户感到不安全")
+        XCTAssertEqual(shown.note, "近 30 天 9 人反馈，仅代表用户感受，不构成安全保证")
+    }
+
+    func testMerchantSafetyWithoutWindowDropsScopeDaysAndInsufficientSampleShowsNothing() async throws {
+        let t = TrustRecorder()
+        t.replies = [
+            ok("{\"sampleStatus\":\"SUFFICIENT\",\"level\":\"SAFE\",\"sampleCount\":4}"),
+            ok("{\"sampleStatus\":\"INSUFFICIENT\",\"level\":\"SAFE\",\"sampleCount\":2,\"windowDays\":30}"),
+            ok("{\"sampleStatus\":\"SUFFICIENT\",\"level\":\"UNKNOWN\",\"sampleCount\":5}")
+        ]
+        let service = trustService(t)
+        let noWindow = await service.merchantSafety(merchantID: 7)
+        XCTAssertEqual(noWindow?.note, "4 人反馈，仅代表用户感受，不构成安全保证")
+        XCTAssertEqual(noWindow?.text, "到访用户感到安全")
+        let insufficient = await service.merchantSafety(merchantID: 7)
+        XCTAssertNil(insufficient)
+        let unknownLevel = await service.merchantSafety(merchantID: 7)
+        XCTAssertNil(unknownLevel)
+        XCTAssertEqual(t.requests.map { $0.url?.path ?? "" }, Array(repeating: "/api/community-trust/safety/merchants/7", count: 3))
+    }
+
+    func testMerchantSafetyWithoutPositiveIDSendsNothingAndFailureShowsNothing() async throws {
+        let t = TrustRecorder()
+        let service = trustService(t)
+        let zero = await service.merchantSafety(merchantID: 0)
+        XCTAssertNil(zero)
+        XCTAssertTrue(t.requests.isEmpty)
+        t.replies = ["{\"code\":500,\"msg\":\"policy off\"}"]
+        let failed = await service.merchantSafety(merchantID: 12)
+        XCTAssertNil(failed)
+        XCTAssertEqual(t.requests.count, 1)
+    }
 }
