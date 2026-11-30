@@ -366,7 +366,8 @@ private final class K60IMMediaQueue: HTTPTransport {
     }
 
     func testUnreadTotalNullDataIsZeroAndNegativeIsRefused() throws {
-        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)), 0)
+        // MP wave2 6bb7318d: null is a failed read (the badge keeps its last count), not 0.
+        XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)))
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":-1}"#.utf8)))
     }
 }

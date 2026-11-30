@@ -199,7 +199,10 @@ struct IMInboxRow: View {
             IslandUnreadBridge.observe(source: "imTotal", total: value, title: { .localized("island.message.new \($0)") }) {
                 MPNotificationTapRouter.shared.open(pagePath: IslandRoutes.messageCenter)
             }
-        } catch { if reader.identity == identity { total = nil } }
+        } catch {
+            // MP wave2 6bb7318d: a failed or malformed read keeps the count already shown for this account.
+            if reader.identity == identity, loadedFor != identity { total = nil }
+        }
     }
 }
 

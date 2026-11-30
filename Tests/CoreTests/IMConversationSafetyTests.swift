@@ -189,7 +189,14 @@ import FoundationNetworking
     }
     func testUnreadTotalDecodesSourceEnvelopeAndStaysDormantWithoutGrant() async throws {
         XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":12}"#.utf8)), 12)
-        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)), 0)
+        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":"7"}"#.utf8)), 7)
+        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":{"total":3}}"#.utf8)), 3)
+        XCTAssertEqual(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":{"unread":4}}"#.utf8)), 4)
+        for bad in [#"{"code":200}"#, #"{"code":200,"data":""}"#, #"{"code":200,"data":true}"#, #"{"code":200,"data":"07"}"#, #"{"code":200,"data":1.5}"#] {
+            XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(bad.utf8)), bad)
+        }
+        // MP wave2 6bb7318d: null is a failed read (the badge keeps its last count), not 0.
+        XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":null}"#.utf8)))
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":200,"data":-1}"#.utf8)))
         XCTAssertThrowsError(try IMUnreadTotalService.decode(Data(#"{"code":401}"#.utf8)))
         let configuration = try APIConfiguration(baseURL: URL(string: "https://example.com/fixture/")!)
