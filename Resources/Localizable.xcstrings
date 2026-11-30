@@ -83618,7 +83618,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server acknowledged this action."
+            "value": "Done."
           }
         },
         "zh-Hans": {
@@ -83703,7 +83703,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View the current original"
+            "value": "View current version"
           }
         },
         "zh-Hans": {
@@ -83941,7 +83941,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Retry unchanged request"
+            "value": "Try again"
           }
         },
         "zh-Hans": {
@@ -84111,7 +84111,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The outcome is unknown. Check the conversation before retrying the unchanged request."
+            "value": "We couldn't confirm this. Check the conversation before trying again."
           }
         },
         "zh-Hans": {
@@ -84179,7 +84179,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload this image to the configured service? Sending it requires a separate review."
+            "value": "Upload this image? You'll confirm again before it's sent."
           }
         },
         "zh-Hans": {
@@ -84196,7 +84196,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload outcome unknown. Check before starting another upload."
+            "value": "We couldn't confirm the upload. Check before uploading again."
           }
         },
         "zh-Hans": {
@@ -254444,7 +254444,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "I accept this current guideline for this publication"
+            "value": "I accept the current community guidelines for this post"
           }
         },
         "zh-Hans": {
@@ -254460,7 +254460,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Submission acknowledged; publication is not verified"
+            "value": "Sent. Refresh to check it's published."
           }
         },
         "zh-Hans": {
@@ -254524,7 +254524,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Live posting, uploads and guideline acceptance are off by default. Local drafts stay on this device."
+            "value": "Posting, uploads and accepting the guidelines are off until you turn them on. Drafts saved on this device stay here."
           }
         },
         "zh-Hans": {
@@ -254588,7 +254588,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear local location"
+            "value": "Clear place"
           }
         },
         "zh-Hans": {
@@ -254636,7 +254636,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Club references do not grant community membership or identify a community."
+            "value": "Club references don't make this a club or community post."
           }
         },
         "zh-Hans": {
@@ -254732,7 +254732,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Existing server media"
+            "value": "Already uploaded"
           }
         },
         "zh-Hans": {
@@ -254748,7 +254748,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Action unavailable"
+            "value": "Couldn't finish"
           }
         },
         "zh-Hans": {
@@ -254764,7 +254764,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your draft is retained. Check the current account, feature availability and required fields. An uncertain write must be checked before any new submission."
+            "value": "Your draft is kept. Check your account and the required fields. If an earlier send wasn't confirmed, check it before sending again."
           }
         },
         "zh-Hans": {
@@ -254796,7 +254796,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Current composer"
+            "value": "Standard post"
           }
         },
         "zh-Hans": {
@@ -254812,7 +254812,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Legacy media; no v1 proof"
+            "value": "Earlier photo"
           }
         },
         "zh-Hans": {
@@ -254828,7 +254828,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load reference choices"
+            "value": "Show content to link"
           }
         },
         "zh-Hans": {
@@ -254876,7 +254876,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Media review"
+            "value": "Photos"
           }
         },
         "zh-Hans": {
@@ -254940,7 +254940,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offline workspace"
+            "value": "Offline drafts"
           }
         },
         "zh-Hans": {
@@ -254956,7 +254956,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome unresolved or already submitted. Automatic resubmission is locked."
+            "value": "This may already have been sent, so it won't be sent again automatically."
           }
         },
         "zh-Hans": {
@@ -254988,7 +254988,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community publication controls"
+            "value": "Post settings"
           }
         },
         "zh-Hans": {
@@ -255212,7 +255212,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload receipt available"
+            "value": "Uploaded"
           }
         },
         "zh-Hans": {
@@ -255228,7 +255228,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fresh server state loaded; inspect lifecycle"
+            "value": "Updated with the latest status."
           }
         },
         "zh-Hans": {
@@ -255612,7 +255612,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Server draft verified"
+            "value": "Draft saved to the cloud"
           }
         },
         "zh-Hans": {
@@ -255676,7 +255676,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Account changed; private workspace cleared"
+            "value": "You switched accounts, so the previous account's drafts were cleared."
           }
         },
         "zh-Hans": {
@@ -255724,7 +255724,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Square workspace"
+            "value": "New post"
           }
         },
         "zh-Hans": {
@@ -255820,7 +255820,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Outcome requires verification; resubmission locked"
+            "value": "We couldn't confirm whether it was sent. Check before sending again."
           }
         },
         "zh-Hans": {
@@ -255868,7 +255868,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Community workflow (unverified deployment)"
+            "value": "Community post"
           }
         },
         "zh-Hans": {
@@ -322829,7 +322829,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld people"
+            "value": "%lld"
           }
         },
         "zh-Hans": {
@@ -379789,6 +379789,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "核销据点：%@"
+          }
+        }
+      }
+    },
+    "square.localMedia.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo ready, not uploaded yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片已就绪，尚未上传"
+          }
+        }
+      }
+    },
+    "square.localMedia.videoUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video unavailable"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频暂不可用"
+          }
+        }
+      }
+    },
+    "square.localMedia.failedShort": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This media can't be read or isn't supported"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取或不支持此媒体"
+          }
+        }
+      }
+    },
+    "square.localMedia.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your last selection expired. Choose again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次选择已失效，请重新选择"
+          }
+        }
+      }
+    },
+    "square.localMedia.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview selected photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览已选图片"
+          }
+        }
+      }
+    },
+    "square.localMedia.reading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reading the selected photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取所选图片"
+          }
+        }
+      }
+    },
+    "square.localMedia.cancelReading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消读取"
+          }
+        }
+      }
+    },
+    "square.localMedia.videoUnavailable.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videos can't be posted yet. No video file was read or uploaded. Remove it and choose a photo."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不支持发布视频，视频文件未被读取或上传。请移除后选择图片。"
+          }
+        }
+      }
+    },
+    "square.localMedia.notUploaded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo not uploaded yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片尚未上传"
+          }
+        }
+      }
+    },
+    "square.localMedia.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selection canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消选择"
+          }
+        }
+      }
+    },
+    "square.localMedia.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This media can't be read or isn't supported. Choose a JPEG or PNG photo, or remove it."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取或不支持此媒体。请选择 JPEG 或 PNG 图片，或移除此选择。"
+          }
+        }
+      }
+    },
+    "square.localMedia.pendingBoundary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upload the photo or remove it before you save or publish. Photos that aren't uploaded aren't saved with drafts."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上传图片或移除已选图片后，才能保存草稿或继续发布。未上传的图片不会随草稿保存。"
+          }
+        }
+      }
+    },
+    "square.localMedia.thumbnail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected photo preview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所选图片预览"
+          }
+        }
+      }
+    },
+    "square.localMedia.previewExpired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preview expired"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预览已失效"
+          }
+        }
+      }
+    },
+    "square.localMedia.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
+          }
+        }
+      }
+    },
+    "square.localMedia.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose a photo or video"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择图片或视频"
+          }
+        }
+      }
+    },
+    "searchMap.category.selected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected category"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选分类"
           }
         }
       }

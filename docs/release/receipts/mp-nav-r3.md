@@ -1047,3 +1047,14 @@ Re-scan, iOS system entry points without a row:
 - Home-screen quick actions (`UIApplicationShortcutItems` / `shortcutItem`), Spotlight (`CSSearchableItem`) and Handoff activity types (`NSUserActivityTypes`): none in the app, and the MP has no equivalent entry (no `wx.addShortcut` / desktop entry). OWNER RULE: no entry the MP does not have, so none added.
 - Universal-link continuation: `App/QuestifyApp.swift:922` `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` → `receiveUniversalLink` (rows (22), (25) fallback) is the only activity type; nothing else to route.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
+
+## Run 11-29 ~hourly (A lane) — merged combined-r7 1748c70aa (clean)
+Fetched; branch at `origin/mp/r3-nav` a5af82137, merged `origin/ui/combined-r7` 1748c70aa (clean; K60 Core contract tests, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 137 / 190 / 191 / 358 / 458 / 469 all done; no new ones.
+Re-scan, notification destinations in the system chat (MP `subpackageB/pages/im/chat` type 2 `loadReportEntry` / `openReportMine`, `list/report-notices.js`):
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (31) 城瘾小助手 → 我的举报 unread count | MP chat.js:190 `onShow` → `loadReportEntry` (GET `/api/v1/community/notifications`, REPORT_* unread) and :219 `openReportMine` (POST `…/{id}/read` per unread notice, then re-read on return) → App/IMDriftEntries.swift `IMReportProgressEntry`, App/CloudB3Production.swift `CloudB3RootModifier` | the count was read once per account at root mount; coming back from 我的举报 (or after 标为已读 on the governance page) the badge kept the old number until relaunch (wrong number, OWNER GOAL P0) | new `imReportProgressRefresh` environment action; the row's `.task` re-reads the count every time it appears (same account guard as the first read), so the badge follows the server `read_at`. Level B, navigation only. Not compiled here | fixed (partial) |
+
+Not done in (31): the MP also marks the REPORT_* notices read when 我的举报 opens. Native keeps mark-read inside `SquareGovernanceCoordinator` (review → confirm, dispatch journal; `ReportProgressUnreadReader.markOpened` deliberately never writes), so an automatic mark-read on tap is a governance decision, not a nav edge → For other lanes (square governance owner / coordinator): decide whether the 我的举报 entry may mark its REPORT_* notices read on open as the MP does.
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**
