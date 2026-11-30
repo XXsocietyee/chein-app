@@ -1121,8 +1121,6 @@ Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took
 | Scan, no change | `Club*.swift` fixed widths (`E3LocationCard` / `E3VoiceCard` / `E3VideoCard` 240 pt) | — | DEBUG design fixtures only |
 | Scan, no change | `Club*.swift` date formatters | — | all take the view locale and a fixed calendar / time zone |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
-=======
 
 ## Pass 117: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (k60-states #550 / #564 closed in pass 103); OWNER GOAL P0 scan: destructive club actions that skip the MP confirmation
 Merged `origin/ui/combined-r7` (already up to date).
@@ -1132,4 +1130,10 @@ Merged `origin/ui/combined-r7` (already up to date).
 | Scan, no change | other `role: .destructive` buttons in `Club*.swift` / `ClubKit` | — | management join-review, event-ops cancel, director end, payout unbind, refund, draft discards each sit behind an alert / confirmation dialog / consequence sheet; `ClubWelcomeNoteEditor` 清空文本 and image / material remove are local edits before save |
 | `pages/club/detail` channel chat context menus (level B) | `App/ClubChannelMessagingView.swift` message menu `onReportMessage` / `onBlockAuthor` / `onDeleteMessage` (:612-646), channel-row 举报该频道 (:533) | — | **Not done (next pass).** These act on the first tap: 撤回 / 管理员删除 is irreversible with no confirm, and the report paths send English `reason` / `detail` text ("Objectionable content", "Reported channel #…") with no reason choice, while the toolbar 举报当前频道 already offers the reason dialog. Next pass: confirm delete/recall; route both reports through the same reason choice |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
->>>>>>> origin/ui/combined-r7
+
+## Pass 118: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); Not done row from pass 117 (channel chat context menus); no open `→ mp-club` hand-offs
+Merged `origin/ui/combined-r7` (clean).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/detail` channel chat context menus (MP `onReportPost` / `onReportComment` js:1857 / 2925: 确认举报？平台将尽快处理。; deletes behind a confirm) (level B) | `App/ClubChannelMessagingView.swift` new `ChannelMessageModerationPrompts` (message 举报 / 拉黑 / 撤回·删除), channel-row 举报该频道, toolbar report dialog | Unchanged (menu items, order) | **Fixed (P0, irreversible first-tap action + P1 English report text).** 撤回 / 管理员删除 now asks first ("频道里的所有人都将看不到这条消息，此操作无法撤销"); 拉黑 asks "拉黑 {name}？"; 举报该消息 offers the three reasons (垃圾广告或诈骗 / 骚扰或辱骂 / 违法或令人反感的内容) with the MP line, and sends the Chinese label instead of "Objectionable content". The channel-row 举报该频道 now opens the same reason dialog for that row's channel (not the open one) instead of sending "Reported channel #…"; the channel report `detail` strings are Chinese too |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.

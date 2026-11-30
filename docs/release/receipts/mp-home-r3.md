@@ -1112,8 +1112,6 @@ On `origin/mp/r3-home` (continue 113) with `origin/ui/combined-r7` a55a84742 mer
 |---|---|---|
 | `pages/index/index.wxml:234-236` / `:271-273` `v2-status` 地点 (`addressName \|\| address \|\| ''`) → `App/HomeFeedView.swift` `HomeFeedCard.placeRow`, `feedCardLabel` | A stream card without an address printed 地点 — / Place — (placeholder shown as data, OWNER GOAL P0); VoiceOver read "Place unknown". The MP leaves the value blank. | **Fixed**: the 地点 row is hidden when the card has no place (an empty trailing value would read as broken), and the card's VoiceOver label drops the place part too. Cards with a place keep the tappable Maps row (R7-PC-A1-4); 价格 / 时间 unchanged (时间 still falls back to 长期开放). |
 
-<<<<<<< HEAD
-=======
 ## Round 3 continue (115) — k60-states #787: meeting-point map copy in the catalog
 
 On `origin/mp/r3-home` (continue 114) with `origin/ui/combined-r7` merged (receipt conflicts only in other lanes' files: took combined-r7; the BL-201 transfer guard in `App/TopicDetailView.swift` survived). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered). k60-states batch 24 handed one copy-only row to home (#787).
@@ -1122,8 +1120,16 @@ On `origin/mp/r3-home` (continue 114) with `origin/ui/combined-r7` merged (recei
 |---|---|---|
 | `scene-play-activity-detail` 集合点 + 首页 Today card (P28 map snippet) → `App/HomeTodayMeetingPointMap.swift` | k60-states #787: marker title fallback, VoiceOver label and hint were inline `copy(en, zh)` strings outside the catalog (not translatable, label joined with ", " in zh). | **Fixed**: `homeToday.meetingPoint.title` 集合点 / "Meeting point", `homeToday.meetingPoint.label %@` 集合点，%@ / "Meeting point, %@", `homeToday.meetingPoint.openHint` 在地图中打开 / "Opens in Maps" (en + zh-Hans, `Resources/Localizable.xcstrings`) via `appLocalized`; map, marker, hit testing and ids unchanged (`test_accessibility_hardening_wave`, `test_activity_design_structure` pass). Level B. |
 
->>>>>>> origin/ui/combined-r7
+## Round 3 continue (116) — activity detail facts: no bare dash
+
+On `origin/mp/r3-home` (continue 115) with `origin/ui/combined-r7` merged (conflicts: `mp-roam-r3.md`, `mp-states-r3.md` took combined-r7; `Resources/Localizable.xcstrings` kept both sides' keys, +3 home keys from continue 115). No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states has no open `→ home` row (#787 closed in 115). Area re-scan for bare-dash placeholders in Home-reachable files.
+
+| MP page → native | Difference | Status |
+|---|---|---|
+| `subpackageMember/components/cy/scene-play-activity-detail/index.wxml:34-36` activity-meta 分类 (`categoryText ‖ '—'`) and 集合点 without coordinates (`addressName ‖ address ‖ '—'`) → `App/ActivityDetailView.swift` `ActivityDetailMetaSection` | OWNER GOAL P0 / coordinator 18:15 rule ("placeholder as data: use the MP empty copy, or hide the row"): an activity with no category printed 分类 「—」, and one with no place and no coordinates printed 集合点 「—」. | **Fixed** — no category hides the 分类 row (it shows whenever the MP has a value); an unconfirmed meeting point reads 位置待确认 / "Location to be confirmed" (existing key `activityParity.header.meetingPointUnconfirmed`; the MP's earlier 位置待定 wording). 集合点 with a place or map-only, 已报名 (0 人 per MP UI-04), 主题路线 and ids unchanged. Pin `test_activity_registration_parity_w2_06.py` moved with a one-line reason and now forbids `"—"` in the section. Level B (Crafted). |
+
 ## Not done / follow-ups
+- Needs a simulator pass (continue 116): `rep3-activity-detail` with no category shows no 分类 row; no place reads 位置待确认 (en + zh-Hans, AX5).
 - Needs a simulator pass (continue 113): host 取消活动并退款 sheet in en reads "N paid attendees will receive a full refund…" (no Chinese); zh unchanged.
 - Needs a simulator pass (continue 112): topic owner 移交给俱乐部 twice → second tap shows 已移交，请到新主题继续配置; 已移交 alert 去配置票种 opens 定价 (en + zh-Hans).
 - Needs a simulator pass (continue 110): topic owner transfers once, a second tap on 移交给俱乐部 shows 已移交，请到新主题继续配置; no clubs shows 你还没有可承接的俱乐部 (en + zh-Hans).

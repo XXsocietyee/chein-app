@@ -126,7 +126,7 @@ final class CloudL5IMSquareTests: XCTestCase {
         XCTAssertNil(IMSystemCardTarget.routeCache(kind: .signup, content: nil, topicID: "31", cached: .unavailable))
         XCTAssertEqual(IMSystemCardTarget.openURL("/pages/square/detail/index?id=41"), .some(.squarePost(41)))
         XCTAssertEqual(IMSystemCardTarget.openURL("/pages/topic/index/index?id=8"), .some(.topic(8)))
-        XCTAssertEqual(IMSystemCardTarget.openURL("/subpackageMember/coupon-wallet/index"), .some(.blockedCouponWallet))
+        XCTAssertEqual(IMSystemCardTarget.openURL("/subpackageMember/coupon-wallet/index"), .some(.couponWallet))
         XCTAssertNil(IMSystemCardTarget.openURL("/pages/wallet/index?id=1"))
         let notice = IMSystemCardTarget.activityNoticeOpen(senderID: "0", messageType: "1", extraJSON: "{\"type\":\"ACTIVITY_CANCELLED\",\"activityId\":9}")
         XCTAssertEqual(notice, .some(.activity(9)))
@@ -134,7 +134,7 @@ final class CloudL5IMSquareTests: XCTestCase {
         let action = IMSystemCardTarget.genericAction(senderID: "0", messageType: "3", card: ["cardType": "generic", "action": "/pages/activity/detail/index?id=6"])
         XCTAssertEqual(action.flatMap(\.open), .some(.activity(6)))
         let wallet = IMSystemCardTarget.genericAction(senderID: "0", messageType: "3", card: ["cardType": "generic", "action": "/subpackageMember/coupon-wallet/index"])
-        XCTAssertEqual(wallet.flatMap(\.open), .some(.blockedCouponWallet))
+        XCTAssertEqual(wallet.flatMap(\.open), .some(.couponWallet))
         XCTAssertNil(IMSystemCardTarget.genericAction(senderID: "0", messageType: "3", card: ["cardType": "generic", "result": ["bizId": 1], "action": "/pages/topic/index/index?id=1"]))
     }
 
