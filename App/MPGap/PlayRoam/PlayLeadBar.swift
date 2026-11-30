@@ -6,8 +6,35 @@ import SwiftUI
 struct PlayLeadBar: View {
     @Bindable var model: PlayExperienceCoordinator
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// MP lead-chapter-hold.js `releaseCue` → `diegetic(cue)`: one short line for a member when a chapter is released.
+    @State private var releaseCue: String?
 
     var body: some View {
+        VStack(spacing: 0) {
+            barContent
+            if let releaseCue {
+                Label { Text(verbatim: releaseCue) } icon: { Image(systemName: "flag.fill") }
+                    .font(.footnote.weight(.medium))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.vertical, 6)
+                    .background(.regularMaterial)
+                    .transition(.opacity)
+                    .accessibilityIdentifier("playx.leadBar.releaseCue")
+            }
+        }
+        .onChange(of: model.leadReleaseCueCount) { _, _ in
+            guard let cue = model.leadReleaseCue else { return }
+            withAnimation(CYMotion.standard) { releaseCue = cue }
+            AccessibilityNotification.Announcement(cue).post()
+            let shown = model.leadReleaseCueCount
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if model.leadReleaseCueCount == shown { withAnimation(CYMotion.standard) { releaseCue = nil } }
+            }
+        }
+    }
+
+    @ViewBuilder private var barContent: some View {
         if model.leadReadFailed {
             Button {
                 Task { await model.probeLead(context: model.interactionContext) }

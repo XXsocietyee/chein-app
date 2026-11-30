@@ -150,6 +150,13 @@ public struct PlayCompletionReview: Equatable {
     /// is not failed by the free-exploration ending read.
     public private(set) var freeEndingUnavailable = false
     public private(set) var lead: PlayLeadProgress?
+    /// Latest 队长放行 line for a member, and a counter so the same line twice still shows (MP `diegetic(cue)`).
+    public private(set) var leadReleaseCue: String?
+    public private(set) var leadReleaseCueCount = 0
+    /// MP `_leadHolds(chapterId)`: the captain has not released this chapter yet.
+    public func leadHolds(chapterID: Int) -> Bool {
+        PlayLeadChapterHold.holds(lead: lead, chapterID: chapterID, chapterOrder: snapshot?.result.chapters.map(\.id) ?? [])
+    }
     public private(set) var clock = PlayRunClock()
     public private(set) var remoteRunSaveFailed = false
     public private(set) var unresolved = false
@@ -890,7 +897,12 @@ public struct PlayCompletionReview: Equatable {
             // newer than the one already applied lands; "latest issued" would starve
             // every response once a GET is slower than the poll interval.
             guard claimLeadRead(epoch) else { return }
+            let previous = lead
             lead = result; leadReadFailed = false
+            // MP index.js:5736 (P-35): a member hears when the captain releases a new chapter.
+            if !result.isLeader, let cue = PlayLeadChapterHold.releaseCue(previous: previous, next: result) {
+                leadReleaseCue = cue; leadReleaseCueCount &+= 1
+            }
         } catch {
             guard generation == request, currentSession() == session else { fail(error, session: session, generation: request); return }
             if polling && Task.isCancelled { return }

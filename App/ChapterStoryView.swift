@@ -299,7 +299,9 @@ import UIKit
     /// Same column (leading, 28 pt). Each child is its own expression; empty pieces add no row.
     private var chapterColumn: some View {
         VStack(alignment: .leading, spacing: 28) {
-            if visible, let chapter {
+            if visible, chapter != nil, model.leadHolds(chapterID: chapterID) {
+                chapterLeadHold
+            } else if visible, let chapter {
                 chapterFlowOpener(chapter)
                 chapterFlowEmpty
                 chapterSegments
@@ -316,6 +318,28 @@ import UIKit
                 chapterMissing
             }
         }
+    }
+
+    /// MP pages/play/index.wxml:556-561 (P-08): the captain has not released this chapter — 等待放行, three breathing dots
+    /// (still under Reduce Motion) and 返回地图. When the release lands the chapter opens in place.
+    private var chapterLeadHold: some View {
+        VStack(spacing: CYSpacing.lg) {
+            Text("chapterHold.title").cyText(.sectionTitle).accessibilityAddTraits(.isHeader)
+            Image(systemName: "ellipsis")
+                .font(.title)
+                .foregroundStyle(.secondary)
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: !reduceMotion)
+                .accessibilityHidden(true)
+            Text("chapterHold.detail").cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
+            Button { leave() } label: { Text("chapterHold.backToMap").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+                .controlSize(.large)
+                .accessibilityIdentifier("chapterHold.back")
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, CYSpacing.xl)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chapterHold")
     }
 
     @ViewBuilder private func chapterFlowOpener(_ chapter: ChapterStoryDocument) -> some View {

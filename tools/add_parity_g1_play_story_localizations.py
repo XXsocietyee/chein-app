@@ -58,6 +58,10 @@ S = {
     # pages/play/utils/play-help-panel.js:93, :199, :264
     'playHelp.receipt.detailMissing': ('Details to follow', '明细待补'),
     'playHelp.storageUnavailable': ("This device's storage is unavailable, so nothing was sent", '本机存储不可用，暂不提交'),
+    # pages/play/index.wxml:556-561, index.js:6093 (lead chapter hold, P-08)
+    'chapterHold.title': ('Waiting for release', '等待放行'),
+    'chapterHold.detail': ('This chapter has not opened yet. Wait for the captain to release it.', '本章还没开启，等队长放行'),
+    'chapterHold.backToMap': ('Back to map', '返回地图'),
 }
 
 

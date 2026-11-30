@@ -182,3 +182,29 @@ final class PlayMilestoneTests: XCTestCase {
         XCTAssertNil(PlayMilestone.completedTopicCount(.null, currentTopicID: 9, currentCompleted: true))
     }
 }
+
+/// MP pages/play/utils/lead-chapter-hold.js.
+final class PlayLeadChapterHoldTests: XCTestCase {
+    private func lead(_ json: String) throws -> PlayLeadProgress {
+        try PlayLeadProgress(JSONDecoder().decode(PlayWireValue.self, from: Data(json.utf8)))
+    }
+    func testHoldOnlyForLaterChapterOfRunningTeam() throws {
+        let running = try lead(#"{"exists":true,"status":2,"currentChapterId":2}"#)
+        XCTAssertTrue(PlayLeadChapterHold.holds(lead: running, chapterID: 3, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 2, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 1, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: running, chapterID: 9, chapterOrder: [1, 2, 3]))
+        let gathering = try lead(#"{"exists":true,"status":1,"currentChapterId":2}"#)
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: gathering, chapterID: 3, chapterOrder: [1, 2, 3]))
+        XCTAssertFalse(PlayLeadChapterHold.holds(lead: nil, chapterID: 3, chapterOrder: [1, 2, 3]))
+    }
+    func testReleaseCueOnlyWhenTheReleasedChapterChanges() throws {
+        let one = try lead(#"{"exists":true,"status":2,"currentChapterId":1}"#)
+        let two = try lead(#"{"exists":true,"status":2,"currentChapterId":2,"chapterName":"码头"}"#)
+        let twoUnnamed = try lead(#"{"exists":true,"status":2,"currentChapterId":2}"#)
+        XCTAssertEqual(PlayLeadChapterHold.releaseCue(previous: one, next: two), "队长放行了「码头」")
+        XCTAssertEqual(PlayLeadChapterHold.releaseCue(previous: one, next: twoUnnamed), "队长放行了下一章")
+        XCTAssertNil(PlayLeadChapterHold.releaseCue(previous: two, next: two))
+        XCTAssertNil(PlayLeadChapterHold.releaseCue(previous: nil, next: two))
+    }
+}

@@ -434,6 +434,26 @@ public struct PlayCompanionLeaderboard: Equatable {
         } else if me.rank != nil { throw PlayExperienceError.malformed }
     }
 }
+/// MP pages/play/utils/lead-chapter-hold.js (P-08 / P-35). The real gate stays on the server; this only says it first.
+public enum PlayLeadChapterHold {
+    /// A running led team (status 2) whose released chapter is earlier than `chapterID` in the route's chapter order.
+    public static func holds(lead: PlayLeadProgress?, chapterID: Int?, chapterOrder: [Int]) -> Bool {
+        guard let lead, lead.exists, lead.status == 2, let current = lead.currentChapterID, let chapterID,
+              current != chapterID, let mine = chapterOrder.firstIndex(of: chapterID),
+              let released = chapterOrder.firstIndex(of: current) else { return false }
+        return mine > released
+    }
+
+    /// 队长放行了「name」 / 队长放行了下一章 when the released chapter changed between two reads. A first read is not a release.
+    public static func releaseCue(previous: PlayLeadProgress?, next: PlayLeadProgress?) -> String? {
+        guard let previous, let next, previous.exists, next.exists, let before = previous.currentChapterID,
+              let after = next.currentChapterID, before != after else { return nil }
+        let name = (next.chapterName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? W8Text.t("队长放行了下一章", "The captain opened the next chapter")
+                            : W8Text.t("队长放行了「\(name)」", "The captain opened “\(name)”")
+    }
+}
+
 public struct PlayLeadProgress: Equatable {
     public struct Member: Equatable, Identifiable {
         public let id: Int; public let name: String?; public let done: Int?; public let arrived: Bool; public let isLeader: Bool
