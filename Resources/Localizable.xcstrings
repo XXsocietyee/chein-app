@@ -381771,8 +381771,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在地图中打开"
-<<<<<<< HEAD
-=======
           }
         }
       }
@@ -382181,7 +382179,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "稍后重试"
->>>>>>> origin/ui/combined-r7
           }
         }
       }

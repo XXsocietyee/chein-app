@@ -1110,11 +1110,6 @@ Re-scan, system entry points without a row (widgets, Control Center, Siri / App 
 |---|---|---|---|---|
 | (35) Control Center 签到 control → 票夹 | MP 票夹 `subpackageMember/signup/index` (入场码) → Core/QuestWidgetControlIntent.swift `QuestControlRoute.pagePath` | the doc comment still named the old target (`pages/activity/list/index`, activity list) while the code opens 票夹, which misleads the next lane | comment corrected to 票夹 (same target as `QuestWidgetBoard.myActivities`); no behaviour change | done |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS (comment-only Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~hourly (A lane): merged combined-r7 a55a84742 (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 13b40479f; merged `origin/ui/combined-r7` a55a84742 (clean, 32 files from activity / publish / club / journey lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows #358, #458 (A) and #469 (B lane) are all done; no new ones.
@@ -1122,9 +1117,6 @@ Re-scan, edges without a row:
 - MP tab-bar badges (`wx.setTabBarBadge` / `showTabBarRedDot`): not used anywhere in `origin/mp-source`, so no native tab badge is owed; the app-icon badge (`NativeNotificationPermissionAdapter`) only sets a server-returned unread total and clears only on a returned zero. No change.
 - Notification tap / foreground island / iOS notification-settings link (`MPNotificationTapRouter`, App/MPParityDeepLinkEntry.swift:123-235): page key, non-opening actions, City place and `onPageNotFound` fallback all match rows (26)-(28). No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Run 11-30 ~02:xx UTC (half-hourly, A lane): merged combined-r7 ba5249920 (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 4af226543; merged `origin/ui/combined-r7` ba5249920 (clean, 48 files from states / roam / publish / mine / k60 lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` has no new `→ nav` rows. (34) is still open on the mp-roam side (`RoamFinishReportView.swift:337` unchanged).
@@ -1132,4 +1124,3 @@ Re-scan, MP query-scene edges without a row:
 - Home 小程序码 scenes (MP `utils/game-door-entry.js`: `tp.` topic, `ac.` official activity, `sh.` shop profile, `tm.` / `th.` team invite incl. base64url → hex): `NativeNavigationContract.homeScenePath` (Core/NativeNavigationCompletion.swift:95-136) maps each to the same MP page as `consumeDoorScene` (pages/index/index.js:353-372); 32-hex door codes are row (20); `rc.` 招商码 is merchant (deferred-merchant). No change.
 - `pages/shezhi/shezhi?scene=<id>` (shezhi.js:50) and `pages/roam/index?scene=roam-settings` (roam/index.js:989): no MP page links to either any more (only the registry and a comment reference them), so no edge is owed. In-app the roam settings sheet is `RoamSessionToolsSheetView` (mp-roam). No change.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
->>>>>>> origin/ui/combined-r7

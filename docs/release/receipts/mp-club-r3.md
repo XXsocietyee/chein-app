@@ -1111,11 +1111,6 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | `pages/club/edit` 编辑资料 sheet after the app goes to the background (level C) | `App/ClubOperationsViews.swift` `ClubOperationsWorkspaceView` (scenePhase handler, retry row), new `ClubOperationsVisitClosedRow`; catalog `club.ops.visitClosed`, `club.ops.visitClosed.reopen` | Unchanged | **Fixed (P0, dead control + endless skeleton).** Leaving the app retires the profile-draft visit on purpose (draft kept on device; a retired visit never reads or writes again, `ClubProfileDraftVisitTests`). Afterwards the sheet showed 重试, which called `load()` and returned at the visit guard: a button that did nothing. If the first read was still running, `loading` stayed true, so the skeleton never ended and no button showed. Now the background path clears `loading`, and a retired visit shows one line (「离开应用后，这个表单已关闭…」 / "You left the app, so this form was closed…") with a prominent 关闭 that dismisses; reopening 编辑资料 restores the kept draft. Test `Tests/ContractChecks/test_club_operations_visit_closed.py` |
 | Scan, no change | every `x = true` busy/loading flag in `Club*.swift` / `ClubKit` without a reset within 40 lines | — | Remaining hits reset in a shared finish helper (`performFinishReadBack`, `ClubPostImagePicker` upload finish) |
 | Scan, no change | `E3PostCard` like button toggles only local state | — | DEBUG design fixture only (`DesignFixtures/E3Fixtures.swift`); not reachable in Release |
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Pass 116: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0/P1 scan: dead ends into the club page, "not in this version" copy
 Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took combined's; `Localizable.xcstrings` → combined's file plus this lane's two `club.ops.visitClosed*` keys).
@@ -1126,9 +1121,6 @@ Merged `origin/ui/combined-r7` (conflicts: mp-roam / mp-states receipts → took
 | Scan, no change | `Club*.swift` fixed widths (`E3LocationCard` / `E3VoiceCard` / `E3VideoCard` 240 pt) | — | DEBUG design fixtures only |
 | Scan, no change | `Club*.swift` date formatters | — | all take the view locale and a fixed calendar / time zone |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Pass 117: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (k60-states #550 / #564 closed in pass 103); OWNER GOAL P0 scan: destructive club actions that skip the MP confirmation
 Merged `origin/ui/combined-r7` (already up to date).
@@ -1138,4 +1130,3 @@ Merged `origin/ui/combined-r7` (already up to date).
 | Scan, no change | other `role: .destructive` buttons in `Club*.swift` / `ClubKit` | — | management join-review, event-ops cancel, director end, payout unbind, refund, draft discards each sit behind an alert / confirmation dialog / consequence sheet; `ClubWelcomeNoteEditor` 清空文本 and image / material remove are local edits before save |
 | `pages/club/detail` channel chat context menus (level B) | `App/ClubChannelMessagingView.swift` message menu `onReportMessage` / `onBlockAuthor` / `onDeleteMessage` (:612-646), channel-row 举报该频道 (:533) | — | **Not done (next pass).** These act on the first tap: 撤回 / 管理员删除 is irreversible with no confirm, and the report paths send English `reason` / `detail` text ("Objectionable content", "Reported channel #…") with no reason choice, while the toolbar 举报当前频道 already offers the reason dialog. Next pass: confirm delete/recall; route both reports through the same reason choice |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
->>>>>>> origin/ui/combined-r7

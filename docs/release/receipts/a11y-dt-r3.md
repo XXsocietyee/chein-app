@@ -1570,15 +1570,8 @@ Merged `origin/ui/combined-r7` (11 other lanes' receipts conflicted; took combin
 | roam city board map pins (unlit place) | `CityKit/CityMapLayer.swift` (`CityPin` `.fogged`) | ✓ | the hollow white ring + white 70 % "?" vanished on the light muted map outside fog mode (< 1.5:1); now a dark disc like the claimable pin, ring 75 %, "?" 90 % (≥ 3:1 graphic contrast on light and dark maps) | Done |
 
 ## Not done (next run starts here)
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-- Run 108 finished the faded-text scan (3 whole-row fades removed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` over photos or maps (contrast not guaranteed), and `.foregroundStyle(.white.opacity(0.7–0.85))` on dark art.
->>>>>>> origin/ui/combined-r7
-=======
 - Run 109 finished the light-text-over-art scan (2 fixed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` capsules over photos (hero badges, image overlays) and `.foregroundStyle(.white)` text over `AsyncImage` without a scrim.
 - Run 108 finished the faded-text scan (3 whole-row fades removed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` over photos or maps (contrast not guaranteed), and `.foregroundStyle(.white.opacity(0.7–0.85))` on dark art.
->>>>>>> origin/ui/combined-r7
 - Run 107 finished the `.tertiary` text contrast scan (13 lines, 10 files). Next: pages in the area without a row; candidate: `.opacity(0.4–0.6)` applied to informational `Text` (faded labels below 4.5:1).
 - Run 106 closed the month/day spoken dates (official service window). Next: pages in the area without a row.
 - Run 105 finished the month/day spoken dates (ticket tag, roam route name, IM row time, chat divider). Left: `OfficialPrivateFactsText.window` (Text concatenation "12/5 2:00 PM (Beijing time)" — needs a parallel spoken builder), `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
