@@ -1311,3 +1311,11 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Roam-area files touched by the merge: `App/NearbyTeamReportEntry.swift` (mp-activity-b moved 举报队伍 copy to catalog keys `nearby.team.report` / `nearby.team.reportA11y`; both keys present, catalog parses) and `CityOrientationEventDetailList.swift` (city lane). No regression to roam screens.
 - Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8.
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
+
+## Round 3 continue (129) — merge `ui/combined-r7`; k60-states batch 27 roam rows re-checked
+
+- Base `origin/mp/r3-roam` (464fe4d04) + merged `ui/combined-r7` (f2dec317e). Conflicts only in other lanes' receipts (ds-consistency, mp-activity, mp-club, mp-home, mp-journey, mp-mine, mp-nav, mp-states) → taken from combined.
+- Roam-area file touched by the merge: `App/SocialRoamMounts.swift` (mp-states: unified search-map failed page now a `CYSectionFailure` with `searchMap.failed` + retry; key present, type exists). No regression.
+- Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8.
+- `mp/r3-k60-states` batch 27 (1500e9d04): #551 still listed → roam; closed in continue 108/116 (MP one-line `mt-state`, unchanged). #879 `RoamCityStripTabView` "zh-only keys not in the catalog": both `附近活动 · %@` and `%lld 支队伍在线` ARE in `Localizable.xcstrings` with en (`Nearby activities · %@`, `Teams online: %lld`); view not mounted → **no change needed**. #887 end-roam modal copy: owned by activity (`PlayAreaPopupSurfaces`).
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
