@@ -840,7 +840,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the team information. Try again later."
+            "value": "Couldn't load the team information. Try again later."
           }
         },
         "zh-Hans": {
@@ -2266,7 +2266,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not join right now"
+            "value": "Couldn't join right now"
           }
         },
         "zh-Hans": {
