@@ -1152,6 +1152,14 @@ On `origin/mp/r3-home` (continue 118) with `origin/ui/combined-r7` 04ed58d12 mer
 |---|---|---|
 | `subpackageMember/components/cy/scene-play-activity-detail` hero name → `App/E1ActivityDetailParts.swift` `E1ActivityHero`; share card → `App/ActivityDetailView.swift` `shareContent` | OWNER GOAL P0 placeholder as data: an activity with a blank name showed a bare "—" as the large hero title and as the share card title (VoiceOver read "dash"). | **Fixed** — both fall back to the existing key `activity.untitled` 未命名活动 / "Unnamed activity" (en + zh-Hans); named activities, fonts, ids and the header trait unchanged. Activity contract checks pass. Level B (Crafted). |
 
+## Round 3 continue (120) — topic stat bar: stack, never shrink
+
+On `origin/mp/r3-home` (continue 119) with `origin/ui/combined-r7` merged. The merge again left conflict markers: `Resources/Localizable.xcstrings` (HEAD side empty; took combined-r7, JSON parses, 22792 keys, none of ours or combined's lost) and seven other lanes' receipts (`a11y-dt`, `ds-consistency`, `mp-activity`, `mp-club`, `mp-journey`, `mp-mine`, `mp-nav`: reset to combined-r7); `mp-states-r3.md` took combined-r7. No new mp-home coordinator item (brief last entry 11-29 15:00); sweep still build 8b103a0d8 (covered); k60-states `→ home` rows all closed. Not done rows are all simulator / device / coordinator items.
+
+| MP page → native view | Difference | Status |
+|---|---|---|
+| `pages/topic/index/index.wxml:148` statbar → `App/TopicXcxSections.swift` `TopicXcxStatBar` | OWNER GOAL P0 (layout clipped) / "fix truncation by stacking, never by shrinking type": every tile sat in an equal 1/N column with `.lineLimit(1)` + `.minimumScaleFactor(0.8)`, so 营业时间 「09:00–18:00」 (title3 monospaced, ~130 pt) in a quarter of 375 pt was shrunk and still cut to 「09:0…」; long en units did the same. | **Fixed** — `ViewThatFits(in: .horizontal)`: one row of tiles at their full size when they all fit (non-AX), else a two-column grid where values may wrap; no scale factor, no line limit. Tile content, order, labels, VoiceOver (`.combine`) and id `topic.statBar` unchanged. Level B (Crafted). Needs a simulator pass: topic with 营业时间 + 3 more facts at 375 pt (zh-Hans + en, AX5). |
+
 ## Not done / follow-ups
 - Needs a simulator pass (continue 118): `wave-today-club` Today card reads the same in en + zh-Hans after the catalog move (eyebrow, button).
 - Needs a simulator pass (continue 117): `premerge-*` activity stat bar with no category / duration / price / count shows only 地点 (位置待确认 when unknown) (en + zh-Hans, AX5).

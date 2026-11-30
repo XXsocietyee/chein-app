@@ -1500,8 +1500,6 @@ Rebased on `origin/mp/r3-mine` (tip `1a459c552`, continue 117); merged `origin/u
 
 Compile check: `CYSkeleton(variant:label:)` (`App/DesignSystem/CYSkeleton.swift:27`), same call as `ClubStoryHostAnswer.swift:62`; the `else if` branch keeps one view-builder block. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 119 (11-30, hourly run): own-profile Archetype row showed "—" as data
 
@@ -1514,4 +1512,3 @@ Branch reset to `origin/mp/r3-mine` (tip `f939a8e78`, continue 118); merged `ori
 Other `"—"` hits checked and left: order amounts / balance / counts already speak "未知" via `topic.countUnknown` (a11y-dt r3) and stand in table cells where hiding would shift columns; `MemberHomeHeader` 积分 "—" is the documented unknown-before-read state.
 Compile check: `CityMonopolyLabel.display(chinese:)` (`Core/CityMonopolyContracts.swift:88`, public, non-throwing); static func on a `@MainActor` struct called from `body`; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7

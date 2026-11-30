@@ -3825,8 +3825,6 @@ Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, han
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
-<<<<<<< HEAD
-=======
 
 ### Run 117 (2026-11-30): merge + re-scan, no gate-flagged file left in the lane
 Merged combined-r7 (clean; 14 App files from club channel messaging / team pool / activity detail / order pass / play prefs / roam passport
@@ -3839,4 +3837,3 @@ Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, han
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
->>>>>>> origin/ui/combined-r7

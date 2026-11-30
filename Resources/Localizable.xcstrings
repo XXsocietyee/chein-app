@@ -383458,8 +383458,6 @@
         }
       }
     },
-<<<<<<< HEAD
-=======
     "team.invite.shareCode": {
       "extractionState": "manual",
       "localizations": {
@@ -383528,7 +383526,6 @@
         }
       }
     },
->>>>>>> origin/ui/combined-r7
     "homeToday.eyebrow.ticket": {
       "extractionState": "manual",
       "localizations": {

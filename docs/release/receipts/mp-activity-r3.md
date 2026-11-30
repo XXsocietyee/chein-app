@@ -969,8 +969,6 @@ Fetched; checked out `origin/mp/r3-activity` (a4999239d) and merged `origin/ui/c
 | `pages/activity/official-organizer/index` (wxml:8-60 recovery card, oo-head, result, 发布活动, 暂停与恢复) | `App/OfficialOrganizerConsoleView.swift`, catalog `activityR3.official.organizer.*` (51 new keys, en + zh-Hans) | recovery card (复制请求号 / 查询原请求 / 按原输入重试 / 终止尚未执行的请求 / note / 确认结果) → head (title, control badge, 生命周期, 暂停原因 / 最近恢复说明) → result → 发布活动 (intro, check, risks) → 暂停与恢复 ✓ (unchanged) | 51 inline `c.t(zh, en)` moved to catalog keys via `appLocalized` (interpolated titles / limits through `%@` / `%lld` format keys). MP copy: 发布检查已通过 → **发布检查已通过。** (wxml:55). The pause preset menu's clear row showed a bare "—"; now 不选 / None (MP: tapping the chip again clears it). `c.tr` for server messages and the en preset labels kept. The two `CoreLoopCopy` strings outside the console (主办控制台 entry, 去漫游完成) are pinned by `test_cb212` and stay. Ids, order and look unchanged. Level C; unbuilt here |
 | `subpackagePass` bundle shelf row (validity line) | `App/BundleShelfView.swift:113` (`BundleShelfRow`), `BundleCommerce` `shelf.card.validDays %lld` (en plural) | cover → name → from price → validity → chevron ✓ (unchanged) | P0 wrong text: a 1-day bundle read "Valid 1 days" in English. Now a plural catalog key (Valid 1 day / Valid N days; zh N 天有效 unchanged). Level C; unbuilt here |
 
-<<<<<<< HEAD
-=======
 
 ## Session (11-30 half-hourly, registration order 场次已开始 team rule)
 Fetched; checked out `origin/mp/r3-activity` (d67f2b14e) and merged `origin/ui/combined-r7` (9c68ef743; `Localizable.xcstrings`: per-key 3-way against base a4999239d, no key changed on both sides, combined's order and formatting kept, only this lane's organizer / bundle keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. `k60-states-r3.md` batch 26 (#828–#860) hands nothing to activity. Not done rows are blocked or documented keeps. Taken: the mp-mine receipt's "For other lanes (mp-activity)" row — the registration order lifecycle (`OrderLifecycleView`, opened from the ticket wallet / pay result) opened team creation without the MP started rule.
@@ -981,7 +979,6 @@ Fetched; checked out `origin/mp/r3-activity` (d67f2b14e) and merged `origin/ui/c
 
 Branch note: a `git rebase` onto the remote before push tried to linearize the combined-r7 merge, stopped on a conflict, and the push in the same command sent the partial rebase (3c4feb453, combined commits replayed without this run's merge or fix). Force-push was not allowed, so a364fe68d merges it with `-s ours`; the branch tree equals the gated 67376ff09 (`git diff` empty). Later runs: rebase only when the branch has no merge commits ahead of the remote, otherwise `git merge`.
 
->>>>>>> origin/ui/combined-r7
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.

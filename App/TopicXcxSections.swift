@@ -151,31 +151,50 @@ struct TopicXcxStatBar: View {
     var body: some View {
         let tiles = tiles
         if !tiles.isEmpty {
-            let columns = typeSize.isAccessibilitySize ? 2 : tiles.count
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: columns),
-                      alignment: .leading, spacing: CYSpacing.md) {
-                ForEach(tiles) { tile in
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 2) {
-                            Text(verbatim: tile.value)
-                                .cyText(.numericTitle)
-                                .foregroundStyle(.primary)
-                            if let unit = tile.unit {
-                                Text(unit).font(.footnote).foregroundStyle(.primary)
-                            }
+            // mp-home r3 continue 120 (OWNER GOAL P0): one row only when every value fits at its full size;
+            // otherwise two columns (never shrunk or truncated, e.g. 营业时间 09:00–18:00 at 375 pt).
+            ViewThatFits(in: .horizontal) {
+                if !typeSize.isAccessibilitySize {
+                    HStack(alignment: .top, spacing: CYSpacing.sm) {
+                        ForEach(tiles) { tile in
+                            tileView(tile)
+                                .fixedSize(horizontal: true, vertical: false)
+                                .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        Text(tile.label).font(.footnote).foregroundStyle(.secondary)
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityElement(children: .combine)
                 }
+                grid(tiles, columns: min(2, tiles.count))
             }
             .padding(.vertical, CYSpacing.xs)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("topic.statBar")
         }
+    }
+
+    private func grid(_ tiles: [Tile], columns: Int) -> some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYSpacing.sm, alignment: .topLeading), count: max(1, columns)),
+                  alignment: .leading, spacing: CYSpacing.md) {
+            ForEach(tiles) { tile in
+                tileView(tile)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+    }
+
+    private func tileView(_ tile: Tile) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(verbatim: tile.value)
+                    .cyText(.numericTitle)
+                    .foregroundStyle(.primary)
+                if let unit = tile.unit {
+                    Text(unit).font(.footnote).foregroundStyle(.primary)
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Text(tile.label).font(.footnote).foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }
 
