@@ -192,6 +192,8 @@ extension PlayKitScreen {
     @Binding var stage: Int
     @State private var eyesClosed = false
     @State private var peeked = false
+    /// When the 按住，闭上眼 press began (nil = eyes open).
+    @State private var holdStart: Date?
     private var raw: PlayWireValue { context.segment }
 
     /// MP `startStage`: only a solved kit (`selectedKey || locked`) opens on the answer step; a remount after a
@@ -260,17 +262,46 @@ extension PlayKitScreen {
                 .sensoryFeedback(.impact(weight: .light), trigger: stage)
                 .accessibilityIdentifier("playkit.blindTaste.got")
             } else {
-                Button {
-                    peeked = false
-                    eyesClosed = true
-                } label: {
-                    Label("playkit.blind.closeEyes", systemImage: "eye.slash").frame(maxWidth: .infinity)
+                // MP `bt__dark`: while the button is held the eyes stay closed — 3 → 好, 别睁眼，慢慢尝 / 尝好了，松手睁眼.
+                if let holdStart {
+                    TimelineView(.periodic(from: holdStart, by: 1)) { timeline in
+                        let left = max(0, 3 - Int(timeline.date.timeIntervalSince(holdStart)))
+                        VStack(spacing: 12) {
+                            Text(verbatim: left > 0 ? "\(left)" : "").font(.largeTitle.bold()).monospacedDigit()
+                            if left == 0 { Text("playkit.blind.ready").font(.largeTitle.bold()) }
+                            Text(left > 0 ? LocalizedStringKey("playkit.blind.dontPeek") : LocalizedStringKey("playkit.blind.releaseOpen"))
+                                .font(.headline)
+                        }
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity, minHeight: 180)
+                        .background(Color.black, in: RoundedRectangle(cornerRadius: CYRadius.card, style: .continuous))
+                        .sensoryFeedback(.impact(weight: .medium), trigger: left == 0)
+                    }
+                    .accessibilityHidden(true)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .disabled(!context.enabled)
-                .accessibilityIdentifier("playkit.blindTaste.closeEyes")
-                .fullScreenCover(isPresented: $eyesClosed) {
+                // MP: 按住，闭上眼 is a press-and-hold (touchstart closes, touchend opens; letting go early is a peek).
+                // Screen readers take the MP `onEyesTap` path: activate to close, activate again to open.
+                Text("playkit.blind.holdClose")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity, minHeight: 50)
+                    .foregroundStyle(.white)
+                    .background(context.enabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.gray), in: Capsule())
+                    .contentShape(Capsule())
+                    .onLongPressGesture(minimumDuration: 600, maximumDistance: 80, perform: {}, onPressingChanged: { pressing in
+                        guard context.enabled else { return }
+                        if pressing { peeked = false; holdStart = Date() }
+                        else if let start = holdStart {
+                            holdStart = nil
+                            if Date().timeIntervalSince(start) >= 3 { stage = 2 } else { peeked = true }
+                        }
+                    })
+                    .sensoryFeedback(.impact(weight: .light), trigger: holdStart != nil)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playkit.blind.holdClose.a11y"))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { guard context.enabled else { return }; peeked = false; eyesClosed = true }
+                    .accessibilityIdentifier("playkit.blindTaste.closeEyes")
+                    .fullScreenCover(isPresented: $eyesClosed) {
                     BlindTasteEyesClosedView { tasted in
                         eyesClosed = false
                         if tasted { stage = 2 } else { peeked = true }

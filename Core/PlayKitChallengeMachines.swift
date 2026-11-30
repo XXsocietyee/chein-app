@@ -184,6 +184,8 @@ public struct PlayKitBallRun: Equatable {
     }
     public mutating func interrupt() { if phase != .measured { phase = .interrupted; samples = []; firstAt = nil; lastAt = nil; runAt = nil; hits = 0 } }
 
+    /// MP `onSubmitHits` (team challenge): end the run now and hand in the hits so far.
+    public mutating func finishNow() { if phase == .running { phase = .measured } }
     /// MP `utils/play-shake.js`: a shake is |x|+|y|+|z| above 26 m/s² (26/9.80665 g).
     public static let shakeMagnitude = 26.0
     /// MP ballshake `KICK` px/frame and `KICK_GAP_MS`.

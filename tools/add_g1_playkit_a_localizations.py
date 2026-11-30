@@ -18,6 +18,9 @@ S = {
     # playkit-blindtaste (+ utils/playkit-steps.js fallback aria-label)
     'playkit.blind.stepsA11y': ('Steps: 1 get the samples, 2 taste with eyes closed, 3 answer', '玩法步骤：1 领小样,2 闭眼尝,3 作答'),
     'playkit.blind.xp %lld': ('+%lld XP for a correct answer', '答对 +%lld XP'),
+    'playkit.blind.holdClose': ('Hold to close your eyes', '按住，闭上眼'),
+    'playkit.blind.holdClose.a11y': ('Hold to close your eyes, let go after tasting', '按住闭眼，尝完松手'),
+    'playkit.blind.releaseOpen': ('Done tasting. Let go to open your eyes', '尝好了，松手睁眼'),
     # playkit-ballshake
     'playkit.ball.kicker %lld': ('Hit the edges %lld times', '撞够 %lld 次'),
     'playkit.ball.limitSeconds %lld': ('Fill it within %lld seconds', '%lld 秒内撞满'),
@@ -29,6 +32,7 @@ S = {
     'playkit.ball.teamUnit': ('hits (team)', '次（本队）'),
     'playkit.ball.sharedLine %lld': ('This run: %lld hits · counts toward your team once submitted', '本次撞击 %lld · 提交后计入全队进度'),
     'playkit.ball.limitUsed': ('No attempts left', '挑战次数已用完'),
+    'playkit.ball.submitHits': ('Submit these hits', '提交本次撞击'),
     'playkit.ball.retryFree': ('Retry free', '免费重试'),
     'playkit.ball.challengeDone': ('Challenge complete', '挑战已完成'),
     # playkit-compass

@@ -62,6 +62,12 @@ import SwiftUI
                 .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
                 .onDisappear { stage.interrupt(.interrupted) }
                 .onChange(of: stage.phase) { _, next in autoAdvance(next) }
+                // MP: before a ballshake run, one shake = 开始 (same shake reader as the coin and dice).
+                .cyOnShake(enabled: kind == .ballShake && enabled && active && stage.supported
+                           && (stage.phase == .idle || stage.phase == .interrupted) && segment["skipped"].bool != true
+                           && challenge["success"].bool != true && (challenge["disabledReason"].text ?? "").isEmpty) {
+                    onDirty(); stage.begin(active: active)
+                }
             if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable || issue == .configurationUnavailable {
                 Section { permissionView(issue) }
             } else if !stage.supported {
@@ -393,6 +399,9 @@ import SwiftUI
                 guard let payload = stage.payload else { return }
                 requestReview(stage.submitAction, payload, {})
             })
+        case .running where kind == .ballShake && sharedChallenge && challenge.object != nil:
+            return NativeGameSubmit(title: Text("playkit.ball.submitHits"), enabled: enabled && active,
+                                    identifier: "playkit.ball.submitHits", action: { stage.finishBallRun() })
         case .ready:
             return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
                                     identifier: "playkit.sensor.start", action: {

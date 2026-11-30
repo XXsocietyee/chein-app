@@ -286,6 +286,11 @@ import UIKit
         self.revisionIdentity = revisionIdentity
         openStream(afterAcknowledgement: true); return true
     }
+    /// MP 提交本次撞击: a team ballshake run can be handed in before its goal or time is up.
+    func finishBallRun() {
+        guard kind == .ballShake, phase == .running else { return }
+        ball.finishNow(); phase = .measured
+    }
     /// The compass START_CHALLENGE acknowledgement belongs to the open run: take its revision without restarting.
     func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
