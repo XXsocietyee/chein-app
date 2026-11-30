@@ -532,7 +532,7 @@ public enum PlayKitInputContract {
 
 /// CG-09 / CG-10: an optional reference picture attached to a puzzle. Absent means no entry.
 public enum PlayKitReferenceImage {
-    public static let keys = ["referenceImage", "referenceImageUrl"]
+    public static let keys = ["referenceImage", "referenceImageUrl", "remoteFallbackImage"]
     public static func source(in segment: PlayWireValue) -> String? {
         for key in keys {
             if let value = segment[key].text?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty { return value }
