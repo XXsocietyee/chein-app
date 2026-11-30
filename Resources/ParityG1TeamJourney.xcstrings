@@ -205,6 +205,40 @@
         }
       }
     },
+    "g1tj.merchant.arriveOpenCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I'm here, open the redemption code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我已到店，打开核销码"
+          }
+        }
+      }
+    },
+    "g1tj.merchant.code": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redemption code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销码"
+          }
+        }
+      }
+    },
     "g1tj.rank.teamFailed": {
       "extractionState": "manual",
       "localizations": {

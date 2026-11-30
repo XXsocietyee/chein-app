@@ -109,6 +109,8 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
     // MARK: Experience layer
     public func maybeAutoPopup() {
         guard let node else { return }
+        // MP `_maybeAutoPopup`: a perk-only store has no play; after arrival it opens the 核销码 directly.
+        if node.perkOnly, node.arrived, !node.done { openVerifyCode(); return }
         switch PlayStoreDayPopup.resolve(node) {
         case .none: break
         case .advancedHandoff: handOff(node) { [weak self] in self?.openTaskCard() }
@@ -187,9 +189,9 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
             case .locationMissing: notice = .arriveLocationMissing
             case .scanRequired: notice = .arriveScanRequired
             }
-        case .write(.unknown): await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced)
+        case .write(.unknown): await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced || node.perkOnly)
         case .write(.notedUnknown(let message)):
-            await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced)
+            await resolveProofUnknown(autoPopup: node.hasGame || node.hasAdvanced || node.perkOnly)
             if receipt != .confirmed { notice = .server(message) }
         case .write(.rejected(let message)):
             busy = false; receipt = .failed; arriveRetry = .locate
@@ -197,7 +199,7 @@ public enum PlayStoreDayPreparedProof: Equatable { case scan(code: String), phot
         case .write(.confirmed(_, let data)):
             let merged = node.merging(data)
             self.node = merged; busy = false; receipt = .confirmed; notice = .arrivalRecorded; arriveRetry = nil
-            if node.hasGame || node.hasAdvanced { maybeAutoPopup() }
+            if node.hasGame || node.hasAdvanced || node.perkOnly { maybeAutoPopup() }
             onNodeChanged?(merged)
         }
     }

@@ -41,6 +41,9 @@ S = {
     'g1tj.team.copyCode %@': ('Copy join code %@', '复制加入码 %@'),
     'g1tj.team.codeCopied': ('Join code copied', '加入码已复制'),
     'g1tj.team.qrImage': ('Team mini-program code', '队伍小程序码'),
+    # pages/play/merchant perk-only store (FIXA 2026-11-25)
+    'g1tj.merchant.code': ('Redemption code', '核销码'),
+    'g1tj.merchant.arriveOpenCode': ("I'm here, open the redemption code", '我已到店，打开核销码'),
 }
 
 
