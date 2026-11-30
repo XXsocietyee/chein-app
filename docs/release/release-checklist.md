@@ -35,6 +35,27 @@ These commands do not take a team, a profile, or an upload flag.
 - [ ] Decide export compliance, the privacy-policy URL, screenshots, and the account-deletion answer. Those items are still open in `docs/release/app-store-metadata-checklist.md`.
 - [ ] Submit. Do not submit from this branch.
 
+## Release-candidate sign-off in layers (`OWN-OPT-092`)
+
+Each layer is signed separately, in this order. A layer is not signed until the one above it is. The candidate SHA in
+layer 1 must equal the SHA every later layer tested; if any layer ran on a different SHA, start again from layer 1.
+Production money (payments, payout, withdrawal, `ReleaseMoneyWriteSwitch`) is **not** part of this sign-off; it is a
+separate owner sign-off.
+
+| layer | what is checked | evidence to paste | SHA tested | signed by / date |
+|---|---|---|---|---|
+| 1. code | `tools/check_scaffold.py`, contract checks, and the Swift test plan pass on the candidate | CI run link or local log | | |
+| 2. PR | the candidate's PR is reviewed and every WP-01…WP-11 row it claims has a citing test | PR link | | |
+| 3. merge | the merge commit equals the candidate SHA (no extra commits after review) | `git rev-parse` output | | |
+| 4. TestFlight build | the uploaded build number was archived from that SHA | build number + archive log | | |
+| 5. real-entry readback | on a TestFlight install: sign in, open each entry in the multi-identity report (`OWN-OPT-090`) and the device matrix (`OWN-OPT-091`), and read the result back from the server | dated reports under `docs/release/e2e/` | | |
+
+- [ ] Layers 1–5 signed with one SHA.
+- [ ] `OWN-OPT-090` report: `docs/release/e2e/E2E-<date>-multi-identity.md` (player, creator, club owner 9003, merchant
+  9002), with HTTP status, business code and identity scope recorded in separate columns. Base: `E2E-20261113b.md`.
+- [ ] `OWN-OPT-091` report: `docs/release/e2e/WP11-device-matrix-<date>.md`, filled from `WP11-device-matrix-TEMPLATE.md`.
+- [ ] Production money: separate owner sign-off (not this table).
+
 ## Not in this checklist
 
 - No deploy. Backend deploy stays `docs/release/backend-deploy-plan.md`, and that plan is not approval.
