@@ -17,8 +17,8 @@ public enum QuestControlRoute: String, AppEnum {
         .checkIn: "widget.control.checkIn",
     ]
 
-    /// MP page: roam home (`pages/roam/index`) and the activity list whose 我的 bucket holds the joined activities and
-    /// their tickets, where 签到 happens (`pages/activity/list/index`).
+    /// MP page: roam home (`pages/roam/index`) and 票夹 (`subpackageMember/signup/index`), the activities I joined with
+    /// their 入场码, where 签到 happens (same target as `QuestWidgetBoard.myActivities`).
     public var pagePath: String {
         switch self {
         case .roam: return "pages/roam/index"
