@@ -1010,17 +1010,6 @@ Fetched; branch at `origin/mp/r3-nav` 116ee0ab2, merged `origin/ui/combined-r7` 
 |---|---|---|---|---|
 | (30) 队伍详情 › 加入队伍 › 加入成功 › 查看队伍 | MP `pages/team/join/index.js:229-237` `goDetail`: page under join is `pages/team/detail/index` → `navigateBack` (detail re-reads in `onShow`, detail.js:82), else `redirectTo` detail → App/TeamHomeView.swift `TeamDetailView` (`teamPage.joinRoute` push, `invitationActions`) | from a team detail, 加入队伍 pushed the invitation; after joining, 查看队伍 pushed a second `TeamDetailView` on top (detail → join → detail): back went to the stale join page, then to the old detail | the invitation pushed by `teamPage.joinRoute` carries `returnsToTeamDetail: true`; once joined (post-join id or `joined == true`) its 查看队伍 is a `dismiss()` button (`team.invitation.backToDetail`), and the detail below reads again as it reappears (`.task`). Link / door / QR entries (`NativeEntryLandingView`, `NativeNavigationCompletionViews`) keep the push, matching MP `redirectTo`. Test `Tests/ContractChecks/test_mp_nav_team_join_back_to_detail.py` (3); the 9 other team contract files OK. Level C | fixed (not compiled here) |
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS; new contract test 3 OK. Not compiled here. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~21:xx UTC (hourly, A lane) — merged combined-r7 (receipt conflict only: kept both runs)
 Fetched; branch at `origin/mp/r3-nav` 07aae5caf, merged `origin/ui/combined-r7` 15b76d486 (conflict only in this receipt; kept the row (30) run). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row. `mp-nav-b`: half done, nothing in progress.
@@ -1034,15 +1023,6 @@ Continued the `wx.navigateBack`-after-action sweep from row (30), every non-merc
 - `pages/privacy`, `pages/agreement`, `pages/addressinfo`, `pages/club/notify|roles|topic-detail`, `subpackageRoam/citynode-code`: root-stack fallbacks only (MP has no native back on a deep-linked first page); the native stack always has system back or the landing's own close, so no edge.
 Router coverage re-checked: all 168 MP pages in `app.json` are named in `Core/MiniProgramPageLink.swift` except `pages/club/settlement|payout-receiver` (owner money pages) and three `pages/merchant/*` pages (merchant, out of scope); `pages/club/badges|customers|edit|workbench` are keyed by the `clubKeyed` loop (line 66). Pattern re-scan after the merge: `.navigationBarTitleDisplayMode(.large)` only on the 首页 root and `CYPlayerKit` root header; no player view with a title lacks a display mode / pushed chrome. Contract checks: `test_mp_nav*` 42 OK, plus the deep-link / universal-link / push-tap / team files OK.
 Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~21:3x UTC (half-hourly, A lane) — `origin/mp/r3-nav` 36d8dbf7a (holds combined-r7 80f25aa02)
 Fetched; branch already at `origin/mp/r3-nav` 36d8dbf7a, combined-r7 80f25aa02 already merged (nothing to rebase). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (aef379415): half done, nothing in progress.
@@ -1051,12 +1031,6 @@ Re-scan for edges without a row:
 - MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
 - MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
 No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~22:xx UTC (hourly, A lane) — merged combined-r7 a0ed12c5c (clean)
 Fetched; branch at `origin/mp/r3-nav` dfa7562c1, merged `origin/ui/combined-r7` a0ed12c5c (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (21:5x): half done, nothing in progress. No new `→ nav` rows.
@@ -1066,9 +1040,6 @@ Re-scan, MP result-passing edges (`navigateTo` `events:` / `getOpenerEventChanne
 - `pages/topic/index` self-play checkout 去补全 → `pages/address?mode=participant` `addressSelected` (stores the selected id): native follows the MP 1122 in-sheet path (`TopicDetailView` 还差姓名和手机号 → 去填写 contact sheet, no page switch, order resumes). No change.
 - `pages/crop`, `pages/publish/*`, `pages/play/index`, `pages/club/customers|customer-detail|join-requests`: in-page tool returns of mp-publish / mp-journey / mp-club (customers = merchant); not navigation edges.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Run 11-29 ~23:xx UTC (half-hourly, A lane) — merged combined-r7 92a6b3daf (clean)
 Fetched; branch at `origin/mp/r3-nav` 691e165cf, merged `origin/ui/combined-r7` 92a6b3daf (clean; K60 Core contract tests and area-lane merges, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 358 / 458 / 469 already done; no new ones. `mp-nav-b` (b9446b629): half empty.
@@ -1076,4 +1047,14 @@ Re-scan, iOS system entry points without a row:
 - Home-screen quick actions (`UIApplicationShortcutItems` / `shortcutItem`), Spotlight (`CSSearchableItem`) and Handoff activity types (`NSUserActivityTypes`): none in the app, and the MP has no equivalent entry (no `wx.addShortcut` / desktop entry). OWNER RULE: no entry the MP does not have, so none added.
 - Universal-link continuation: `App/QuestifyApp.swift:922` `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` → `receiveUniversalLink` (rows (22), (25) fallback) is the only activity type; nothing else to route.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
->>>>>>> origin/ui/combined-r7
+
+## Run 11-29 ~hourly (A lane) — merged combined-r7 1748c70aa (clean)
+Fetched; branch at `origin/mp/r3-nav` a5af82137, merged `origin/ui/combined-r7` 1748c70aa (clean; K60 Core contract tests, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 137 / 190 / 191 / 358 / 458 / 469 all done; no new ones.
+Re-scan, notification destinations in the system chat (MP `subpackageB/pages/im/chat` type 2 `loadReportEntry` / `openReportMine`, `list/report-notices.js`):
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (31) 城瘾小助手 → 我的举报 unread count | MP chat.js:190 `onShow` → `loadReportEntry` (GET `/api/v1/community/notifications`, REPORT_* unread) and :219 `openReportMine` (POST `…/{id}/read` per unread notice, then re-read on return) → App/IMDriftEntries.swift `IMReportProgressEntry`, App/CloudB3Production.swift `CloudB3RootModifier` | the count was read once per account at root mount; coming back from 我的举报 (or after 标为已读 on the governance page) the badge kept the old number until relaunch (wrong number, OWNER GOAL P0) | new `imReportProgressRefresh` environment action; the row's `.task` re-reads the count every time it appears (same account guard as the first read), so the badge follows the server `read_at`. Level B, navigation only. Not compiled here | fixed (partial) |
+
+Not done in (31): the MP also marks the REPORT_* notices read when 我的举报 opens. Native keeps mark-read inside `SquareGovernanceCoordinator` (review → confirm, dispatch journal; `ReportProgressUnreadReader.markOpened` deliberately never writes), so an automatic mark-read on tap is a governance decision, not a nav edge → For other lanes (square governance owner / coordinator): decide whether the 我的举报 entry may mark its REPORT_* notices read on open as the MP does.
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**

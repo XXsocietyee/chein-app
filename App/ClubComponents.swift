@@ -233,8 +233,8 @@ struct E3FollowButton: View {
     private var button: some View {
         Button(action: action) {
             HStack(spacing: 4) {
-                if state == .following || state == .mutual { Image(systemName: state == .mutual ? "arrow.left.arrow.right" : "checkmark") }
-                if state == .requested { Image(systemName: "clock") }
+                if state == .following || state == .mutual { Image(systemName: state == .mutual ? "arrow.left.arrow.right" : "checkmark").accessibilityHidden(true) }
+                if state == .requested { Image(systemName: "clock").accessibilityHidden(true) }
                 Text(verbatim: title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
             }
         }

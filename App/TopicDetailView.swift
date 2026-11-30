@@ -274,8 +274,8 @@ struct TopicDetailView: View {
                 showingTransferredResult = false
                 if pricingDestination != nil {
                     showsPricing = true
-                } else if let transferredTopicID {
-                    topicToastMessage = PlayCloseCopy.text("已生成新草稿 #\(transferredTopicID)", "Created draft #\(transferredTopicID)", locale)
+                } else if transferredTopicID != nil {
+                    topicToastMessage = PlayCloseCopy.text("已生成新草稿", "New draft created", locale)
                 }
             } label: { Text(verbatim: PlayCloseCopy.text("去配置票种", "Configure tickets", locale)) }
                 .accessibilityIdentifier("topic.transferred.configure")

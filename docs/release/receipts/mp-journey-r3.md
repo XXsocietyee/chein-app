@@ -473,17 +473,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | `pages/playkit/*` 问答 PICK with picture options (UG-02 two-up picture cards) — level A (game) | `App/PlayKitQuestionForms.swift` `PlayKitImageOptionCard` | picking a picture card gave no haptic and the 2 pt lift jumped, while the text options (`CYChoiceRow`) tick → `.sensoryFeedback(.selection, trigger: selected)` and the lift animates with `CYMotion.standard` (nil under Reduce Motion, where the lift is already off). Selection, payload and VoiceOver unchanged | done |
 - 11-29 ~20:3x (picture option haptic): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings. **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~21:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`15b76d486`; other lanes' receipt conflicts resolved to combined's side; tree = combined + journey receipts) and `origin/mp/r3-journey-b`. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 19 (`d17064009`) hands nothing new to journey (#606–#610 play rows all ✓; its still-open #521 is done here: `PlayHelpLadderPanel.swift:292` is `CYSkeleton(.row)`). Pages without a row are the MP effect components (`cy-frames`, `look-transition`, `album-glass`, `cy/spin-card`, `cy/dot-qr` inside the done `scene-qr-ticket` row) and the story-flow `cy/theme-records` (paused). Took a Not done item from the 问答 row (line ~91, "picture cards do not carry the tags yet"):
 | MP page | Native view | Change | Status |
@@ -491,27 +480,12 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-qa` PICK with picture options, finished (`index.wxml:72-73` `qa__pic-tag` 你的选择 / 正确答案; `index.js:182-193`) — level A (game) | `App/NativeR2/Games/NativeGameAnswerKits.swift` `nativePictureOption`, `nativeQATags`, `nativeChoiceRow` | finished picture cards had no tags (the player could not see which picture was right or which one they picked) → 你的选择 / 正确答案 under the card label, also spoken as the card's VoiceOver value; text option rows now show both tags when both apply (MP sets `chosen` and `answer` separately; was only 正确答案 on a right pick). Same rules: nothing before finish, 正确答案 only when judging is on and the server sent `answerId(s)` | done (closes the 问答 row's picture-tag Not done) |
 
 - 11-29 ~21:xx (QA picture tags): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `playkit.qa.tag.chosen|answer`). **A half done**, run stopped.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~22:xx UTC run (half-hourly):** merged `origin/ui/combined-r7` (58 commits; other lanes' receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). Re-checked every open k60-states `→ journey` hand-off against the code: #363 (`PlayPlayerView` `.detail` skeleton), #365 (`PlayDirectorView`), #373 / #374 (`PlaySharedPlanLifecycleView` `.row` / `.detail`), #376 (`PlayPrefabRuntimeView`), #400 (`H5PlatformShellView` skeleton + `CYSectionFailure` 重试), #427 (`ExternalGameReviewScreens` `CYSectionFailure`), #438 (`cy.state.loading`) are already fixed; `ShopNPCSessionHost:51` is the merchant 店铺分身 (deferred-merchant). One left open:
 | MP page | Native view | Change | Status |
 |---|---|---|---|
 | k60-states #378 原题组 (shared plan R5 host) first read | `App/PlaySharedPlanR5HostView.swift` `PlaySharedPlanR5HostView` | first read showed a bare `ProgressView()` above the default 开始当前方案的原高级题组 text and a disabled start button → `CYSkeleton(variant: .row, label: "sharedPlan.loading")` with `.listRowBackground(Color.clear)` while `busy && phase == "idle"`, the phase text and button only after the read; later reloads keep the inline `ProgressView`. `:14` 原题组暂不可用 already uses `RouteUnavailableState` (返回 on a pushed page, F11) | done (closes #378) |
 - 11-29 ~22:xx (#378 R5 skeleton): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `sharedPlan.loading`). k60-states journey hand-offs: all closed.
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 **A lane, 11-29 ~23:xx UTC run (hourly):** merged `origin/ui/combined-r7` (`a0ed12c5c`; mp-roam / mp-states receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` (`df75d2cad`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 20 (`8d6e1a18e`) hands nothing to journey. No Not done row left; OWNER GOAL P0/P1 re-scan of placeholder "—" shown as data in the play / journey / city / free-explore files:
 | MP page | Native view | Change | Status |
@@ -520,9 +494,6 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/play` 角色视角 (role view) items — level B | `App/JourneyRoleViewSection.swift` item rows | an item with an empty text showed "—" as its meta line → `meta: Self.itemMeta(item.text)` (nil = label only). `Tests/ContractChecks/test_journey_role_view.py` pin updated (reason: the "—" fallback is the bug fixed here) | done |
 | `subpackageJourney` free-explore 章节目录 (`free-explore/index.wxml:23` `merchantName`) — level B | `App/FreeExploreTopicCatalogScreen.swift` store rows | unnamed store read "—" → MP fallback 合作商家 / Partner store (existing key `nativeR2.freeExplore.bundle.store.unnamed`, same as the bundle detail) | done |
 - 11-29 ~23:xx (three "—" placeholders): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_journey_role_view` OK (12) · no new strings (existing `nativeR2.freeExplore.bundle.store.unnamed`). **A half done**, run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 **A lane, 11-29 ~23:3x UTC run (half-hourly):** merged `origin/ui/combined-r7` (`92a6b3daf`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued into the play-area popups (`PlayGapMiscSurfaces` "—" lines are `#if DEBUG` only, left):
 | MP page | Native view | Change | Status |
@@ -530,4 +501,10 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | play-area host cancel-and-refund confirm — level B | `App/PlayAreaPopupSurfaces.swift` `PlayAreaHostCancelModal` | with no paid count the zh message read 将给 — 位已付款玩家全额退款 (en already had an unknown-count sentence) → zh 已付款人数暂未读到，退款尚未确认。 | done |
 | play-area nearby team accept-application confirm — level B | `App/PlayAreaPopupSurfaces.swift` `PlayAreaTeamReviewModal` `.handle(approved)` | an applicant with no name showed a lone "—" as the dialog message → 通过后这位玩家会加入队伍。/ This player joins the team once you accept.; a named applicant is unchanged | done |
 - 11-29 ~23:3x (play-area popup "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · copy is inline `PlayAreaPopupCopy.text(zh, en)` (no catalog keys). **A half done**, run stopped.
->>>>>>> origin/ui/combined-r7
+
+**A lane, 11-29 ~hourly run (after the 23:3x run):** merged `origin/ui/combined-r7` (`1748c70aa`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 21 (`cf5666d2a`) hands one row to journey (#694, A half); B half has nothing open.
+
+| MP page → native | File | Change | Status |
+|---|---|---|---|
+| k60 #694 `pages/play` 游玩工具 → 入场码 (MP `scene-qr-ticket`), no verification-code factory — level C | `App/PlayEntryCodeSection.swift` `PlayEntryCodeDestination` | the pushed page showed a bare `ContentUnavailableView` (入场码 · 当前账号暂不可出码。) with no way forward → the F11 not-available layout (`CYStateLayout` as in `RouteUnavailableState`): same title + reason, plus 返回 (`action.back`, id `verificationCode.disabled.back`) when pushed; container keeps id `verificationCode.disabled` (`PlayEntryCodeFlowTests` now finds it with `descendants(matching: .any)`) | done |
+- 11-29 (k60 #694): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · no new strings (existing `verificationCode.ticket.title`, `verificationCode.phase.disabled`, `action.back`). **A half done**, run stopped.
