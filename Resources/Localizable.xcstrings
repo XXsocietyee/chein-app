@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "ticketWallet.tag.startsOn.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@开始"
+          }
+        }
+      }
+    },
+    "roamSub.w208.session.route.date.a11y %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City roam footprints, %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@城市漫游足迹"
+          }
+        }
+      }
+    },
     "club.host.cert.title.a11y %lld %lld": {
       "extractionState": "manual",
       "localizations": {
@@ -269731,6 +269765,23 @@
         }
       }
     },
+    "templateMetadata.categoriesSelected %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld selected"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %lld 项"
+          }
+        }
+      }
+    },
     "templateMetadata.choose": {
       "extractionState": "manual",
       "localizations": {
@@ -338883,7 +338934,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not available yet: this action can't be done in the app yet."
+            "value": "This action isn't available in the app yet."
           }
         },
         "zh-Hans": {
@@ -363375,6 +363426,23 @@
         }
       }
     },
+    "weather.events.unnamed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scene event"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "场景事件"
+          }
+        }
+      }
+    },
     "weather.events.footer": {
       "extractionState": "manual",
       "localizations": {
@@ -380605,6 +380673,159 @@
           "stringUnit": {
             "state": "translated",
             "value": "支付请求暂未成功"
+          }
+        }
+      }
+    },
+    "registration.appPay.launching": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening WeChat Pay…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在打开微信支付…"
+          }
+        }
+      }
+    },
+    "registration.appPay.paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paid. Your ticket is in the wallet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付成功，票已放入票夹"
+          }
+        }
+      }
+    },
+    "registration.appPay.viewTicket": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View ticket"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看门票"
+          }
+        }
+      }
+    },
+    "registration.appPay.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付已取消"
+          }
+        }
+      }
+    },
+    "registration.appPay.payAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pay again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新支付"
+          }
+        }
+      }
+    },
+    "registration.appPay.checking": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking payment…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认支付结果…"
+          }
+        }
+      }
+    },
+    "registration.appPay.refresh": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新"
+          }
+        }
+      }
+    },
+    "registration.appPay.weChatUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat isn't available. Install or update WeChat, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未检测到可用的微信，请安装或更新微信后重试。"
+          }
+        }
+      }
+    },
+    "registration.payWith.comingSoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即将上线"
           }
         }
       }

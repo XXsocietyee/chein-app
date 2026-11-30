@@ -96,6 +96,8 @@ struct AccountCollectionIssueView: View {
     var favorites = false
     var retryIdentifier = "accountCollection.retry"
     @Environment(\.profileReadSignIn) var signIn
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     private var favoritesFailed: Bool {
         favorites && issue != .login && issue != .notConfigured && issue != .unavailable
     }
@@ -137,7 +139,9 @@ struct AccountCollectionIssueView: View {
             if case .server(let message) = issue, !message.isEmpty { layout.detail = Text(verbatim: message) }
             else { layout.detail = Text(LocalizedStringKey(issue.localizationKey)) }
         }
-        if favorites || couponWallet, issue == .login, let signIn {
+        // k60-states F30: every signed-out collection (rewards, pledges …) gets 登录, not only favorites / coupons;
+        // the page's own sign-in wins, then the root sheet / 我的 tab, else no button (no dead control).
+        if issue == .login, let signIn = signIn ?? rootSignIn.signedOutAction(fallback: rootTabSwitch) {
             layout.primary = (title: LocalizedStringKey("auth.signIn"), action: signIn)
             layout.primaryStyle = .primary
         }

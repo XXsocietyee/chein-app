@@ -482,7 +482,10 @@ private struct TicketWalletCardTag: View {
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("ticketWallet.startsIn.\(ticket.id)")
             } else if let start = ticket.upcomingStartMonthDay {
-                Label { Text("ticketWallet.tag.startsOn \(start.month) \(start.day)") } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
+                Label {
+                    Text("ticketWallet.tag.startsOn \(start.month) \(start.day)")
+                        .accessibilityLabel(Text("ticketWallet.tag.startsOn.a11y \(PageTemplateVoiceOver.monthDay(month: start.month, day: start.day))"))
+                } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
                 Label { Text("ticketWallet.tag.upcoming") } icon: { Image(systemName: "calendar").foregroundStyle(CYColor.infoText) }

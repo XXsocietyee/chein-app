@@ -77,7 +77,9 @@ private struct PlayWeatherEventRow: View {
                 .foregroundStyle(event.active ? CYColor.successText : CYColor.textTertiary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                Text(verbatim: event.ruleName.isEmpty ? "—" : event.ruleName)
+                Group {
+                    if event.ruleName.isEmpty { Text("weather.events.unnamed") } else { Text(verbatim: event.ruleName) }
+                }
                     .cyText(.bodyMedium)
                     .foregroundStyle(CYColor.textPrimary)
                 if event.active, let hint = event.taskLabel {

@@ -1063,7 +1063,10 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet new 0, design consistency PASS; club contract checks (member count, ops customer / event / governance / join-notify) OK.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1077,8 +1080,11 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | Scan, no change | `ClubManagedProjectsSection:278` (`startLabel(locale:)`), `ClubComponents:297` (caller-formatted), `ClubTopicDetailRows:46` (server display string), `ClubInvitationFeedbackView:418` (服务器时间) | — | Already locale-formatted or deliberately exact |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 112: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0 scan: raw server codes shown as text
 Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; club changes checked: `E3FollowButton` state icons now hidden from VoiceOver, `ClubPublicRoster` catalog wording).
@@ -1088,4 +1094,20 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | Scan, no change | `ClubAccessAndSettlementSectionView:176` `[code] title`, `ClubAndTeamCoopGovernanceSectionView:228` invariants | — | Not reachable: neither view is referenced anywhere in `App/` (audit scaffolds, left for the ds/cleanup lane) |
 | Scan, no change | `ClubStoryViews.duration` `1h 30min`, `ClubAIDesignView:73` minutes, `ClubDetailR8Mounts:627` leaderboard time | — | Match the MP (`topic-story` `durationText` prints `h` / `min` in zh too) or already localized (`clubR8.lb.*`) |
 Gates: scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 113: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0 scan: text that ignores the in-app language switch
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; no club file changed).
+The in-app switcher (`LanguageSwitcher` → `AppLanguageRuntime.active`) changes the language without a restart, but `String(localized:)` with no locale resolves in the process language. So after switching 中文 → English (or back), these club strings stayed in the old language.
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/detail` 加入 / 申请 / 退出 confirmation (level B) | `App/ClubActionPanel.swift:177,182,189,447` | Unchanged (club name, question, consequences, confirm) | **Fixed (P0, wrong language).** Dialog title, confirm button and message now `appLocalized(…, locale: CYKitCopy(locale:).resourceLocale)`, the same lookup the state kit uses |
+| `pages/club/checkin-detail` missing / not visible / load-failed state (level C) | `App/ClubCheckinRailView.swift:114` | Unchanged | **Fixed (P0, wrong language).** Same lookup; the en fallback now matches the catalog ("doesn't exist", "isn't visible") |
+| `pages/club/governance` workspace row one-line descriptions (level C) | `App/ClubGovernanceViews.swift:1395,1403` | Unchanged | **Fixed (P0, wrong language).** `subline` returns the catalog key and the row resolves it with `Text(LocalizedStringKey:)`, which follows the environment locale |
+| `pages/club/customers` 记录 status label (level C) | `App/ClubOpsCustomerViews.swift:404` | Unchanged | **Fixed (P0, wrong language).** `Text(LocalizedStringKey(…), tableName: "ClubOpsCustomer")` instead of a process-language `String(localized:)` |
+| `pages/club/detail` 带队进度 collapsed summary 「带队进度 · 当前站」 (level B) | `App/ClubLeadProgressView.swift:238` | Unchanged | **Fixed (P0, wrong language).** The station name now resolves with the view's locale (`@Environment(\.locale)` added) |
+| Scan, no change | other `Club*.swift` (no `NSLocalizedString` / `localizedString(forKey:)`; remaining `String(localized:)` calls all pass a locale) | — | — |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; the 42 contract checks that read these files pass.
 >>>>>>> origin/ui/combined-r7
