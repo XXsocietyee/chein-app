@@ -61,7 +61,11 @@ public struct TopicService {
     /// the body is kept so a caller can verify it without a second read.
     public func detailDocument(id: Int, token: String? = nil) async throws -> TopicDetailDocument {
         guard id > 0 else { throw APIError.invalidRequest }
-        let data = try await post("api/topic/info-to-user", fields: ["id": String(id)], token: token)
+        let data: Data
+        // Backend ApiTopicController info-to-user returns `{code:404,"主题活动不存在"}` for a hidden, delisted or
+        // under-review topic; MP topic/index.js:2412 shows the terminal refused page, not a retryable failure.
+        do { data = try await post("api/topic/info-to-user", fields: ["id": String(id)], token: token) }
+        catch APIError.businessCode(404) { throw TopicReadFailure.unavailable }
         let result = try decode(TopicDetailEnvelope.self, data).data
         guard let result, result.id == id, !result.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw TopicReadFailure.unavailable

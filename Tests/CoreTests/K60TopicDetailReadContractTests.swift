@@ -73,4 +73,14 @@ import FoundationNetworking
         XCTAssertEqual(detail.reviews.commentCount, 28)
         XCTAssertTrue(detail.chapters.isEmpty)
     }
+    /// Backend `new AjaxResult(404, "主题活动不存在")` (hidden/delisted/under review) is the refused state, like MP topic/index.js:2412.
+    func testBusiness404IsUnavailableRefusal() async throws {
+        let t = DetailRecorder(#"{"code":404,"msg":"主题活动不存在"}"#)
+        let service = TopicService(configuration: try APIConfiguration(baseURL: detailBase), transport: t)
+        do { _ = try await service.detail(id: 4102, token: "k60-topic-token"); XCTFail("refusal accepted") }
+        catch { XCTAssertEqual(error as? TopicReadFailure, .unavailable) }
+        let other = TopicService(configuration: try APIConfiguration(baseURL: detailBase), transport: DetailRecorder(#"{"code":500,"msg":"x"}"#))
+        do { _ = try await other.detail(id: 4102, token: "k60-topic-token"); XCTFail("failure accepted") }
+        catch { XCTAssertEqual(error as? APIError, .businessCode(500)) }
+    }
 }
