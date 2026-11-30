@@ -15,7 +15,7 @@ import XCTest
         var scope = ClubGovernanceScope(clubID: 81, topicID: 91)
         func response() throws -> ClubGovernanceSnapshot {
             let permissions = try ClubGovernancePermissions(value: .object(["active": .bool(true), "club": .object(["id": .integer(81)]), "roleCodes": .array([]),
-                "permissions": .array(allowed ? [.string("club:content:manage")] : []), "canManageRoles": .bool(false)]), scope: scope)
+                "permissions": .array(allowed ? [.string("club:activity:read")] : []), "canManageRoles": .bool(false)]), scope: scope)
             return .init(operation: .recruit, scope: scope, permissions: permissions, value: .object(["nodes": .array(nodes)]))
         }
         func read(_ operation: ClubGovernanceRead, scope: ClubGovernanceScope, options: [String: ClubGovernanceValue]) async throws -> ClubGovernanceSnapshot {

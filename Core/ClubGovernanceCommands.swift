@@ -46,7 +46,9 @@ public enum ClubGovernanceMutation: String, CaseIterable {
         case .ban, .unban: return "club:member:manage"
         case .assignRole, .revokeRole: return "ROLES"
         case .sendNotification, .retryNotification: return "club:notify:send"
-        case .saveTopicSettings, .endTopic, .chapterRecruit, .chapterFinish: return "club:content:manage"
+        // G2-api-ops: topic-setting/save and /end require ACTIVITY_MANAGE (ClubTopicSettingServiceImpl.java:181,186,259).
+        case .saveTopicSettings, .endTopic: return "club:activity:manage"
+        case .chapterRecruit, .chapterFinish: return "club:content:manage"
         }
     }
     /// These remain independent of the ordinary administrative write gate.

@@ -96,6 +96,8 @@ public struct ClubGovernancePermissions: Equatable {
             return granted && (roleCodes.contains("CLUB_OWNER") || roleCodes.contains("CLUB_CO_OWNER"))
         }
         if permissions.contains(permission) { return true }
+        // Every server role with ACTIVITY_MANAGE also carries ACTIVITY_READ (ClubPermissionPolicy.java:22).
+        if permission == "club:activity:read", allows("club:activity:manage", scope: scope) { return true }
         guard let activityID = scope.activityID else { return false }
         return eventAccesses.contains { $0["activityId"].int == activityID && ($0["permissions"].array ?? []).contains(.string(permission)) }
     }
@@ -159,7 +161,10 @@ public enum ClubGovernanceRead: String, CaseIterable {
         case .bans: return "club:member:manage"
         case .roles: return "ROLES"
         case .audienceCounts, .notificationPreview, .notificationStatus: return "club:notify:send"
-        case .topicSettings, .recruit, .nodeAnswer: return "club:content:manage"
+        // G2-api-ops: topic-setting/detail and recruit/overview require ACTIVITY_READ on the server
+        // (ClubTopicSettingServiceImpl.java:61, ClubChapterRecruitServiceImpl.java:65), not CONTENT_MANAGE.
+        case .topicSettings, .recruit: return "club:activity:read"
+        case .nodeAnswer: return "club:content:manage"
         default: return nil
         }
     }
