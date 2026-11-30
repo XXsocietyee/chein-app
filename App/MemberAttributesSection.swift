@@ -15,14 +15,22 @@ import SwiftUI
     private var chinese: Bool { ChannelCopy.isChinese(locale) }
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
+    /// mp-mine r3: an archetype the server has not assigned yet hides the row (P-states), never "—" as data.
+    static func archetypeName(_ label: CityMonopolyLabel?, chinese: Bool) -> String? {
+        guard let label else { return nil }
+        let name = label.display(chinese: chinese).trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == "—" ? nil : name
+    }
+
     var body: some View {
         Section {
             if let attributes = model.attributes {
-                LabeledContent {
-                    Text(verbatim: attributes.archetype?.display(chinese: chinese) ?? "—")
-                        .accessibilityLabel(Text(verbatim: attributes.archetype?.display(chinese: chinese) ?? copy("未知", "Unknown")))
-                } label: {
-                    Text(verbatim: copy("原型", "Archetype"))
+                if let archetype = Self.archetypeName(attributes.archetype, chinese: chinese) {
+                    LabeledContent {
+                        Text(verbatim: archetype)
+                    } label: {
+                        Text(verbatim: copy("原型", "Archetype"))
+                    }
                 }
                 LabeledContent {
                     Text(verbatim: attributes.equippedTitle?.display(chinese: chinese) ?? copy("未佩戴", "None"))

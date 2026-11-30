@@ -88,7 +88,7 @@ struct ClubOperationsReviewView: View {
             row("description", draft.description); row("keywords", draft.keywords); row("style", draft.style)
             LabeledContent("club.ops.directions") {
                 if draft.activityPrefs.isEmpty {
-                    Text(verbatim: "—").foregroundStyle(.secondary)
+                    Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
                 } else {
                     VStack(alignment: .trailing) { ForEach(draft.activityPrefs, id: \.self) { canonical($0) } }
                 }
@@ -108,7 +108,7 @@ struct ClubOperationsReviewView: View {
     }
     @ViewBuilder private func canonical(_ value: String) -> some View {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { Text(verbatim: "—").foregroundStyle(.secondary) }
+        if trimmed.isEmpty { Text(verbatim: "—").foregroundStyle(.secondary).accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil)) }
         else if ClubOperationsCatalog.types.contains(trimmed) || ClubOperationsCatalog.directions.contains(trimmed) { Text(LocalizedStringKey("club.ops.value." + trimmed)) }
         else { Text(verbatim: trimmed) }
     }
@@ -119,6 +119,7 @@ struct ClubOperationsReviewView: View {
             Text(verbatim: trimmed.isEmpty ? "—" : trimmed)
                 .font(numeric ? Font.body.monospacedDigit() : .body)
                 .textSelection(.enabled)
+                .accessibilityLabel(PageTemplateVoiceOver.spoken(optional: trimmed.isEmpty ? nil : trimmed))
         }
     }
 }
