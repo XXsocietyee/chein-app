@@ -381883,7 +381883,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delivery"
+            "value": "What you get"
           }
         },
         "zh-Hans": {
@@ -381900,7 +381900,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Who benefits"
+            "value": "For"
           }
         },
         "zh-Hans": {
@@ -381985,7 +381985,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check the order after payment"
+            "value": "Payment status"
           }
         },
         "zh-Hans": {
@@ -382002,7 +382002,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The order has been received."
+            "value": "Your payment went through."
           }
         },
         "zh-Hans": {
@@ -382019,7 +382019,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A payment return that succeeds while the order is still pending does not unlock the purchase."
+            "value": "Your purchase unlocks once the payment is confirmed."
           }
         },
         "zh-Hans": {
@@ -382036,7 +382036,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Partial refund"
+            "value": "Refund"
           }
         },
         "zh-Hans": {
@@ -382053,7 +382053,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Stage"
+            "value": "Status"
           }
         },
         "zh-Hans": {
@@ -382138,7 +382138,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The total is not complete"
+            "value": "Not available yet"
           }
         },
         "zh-Hans": {
