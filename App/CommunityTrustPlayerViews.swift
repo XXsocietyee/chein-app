@@ -233,33 +233,62 @@ struct MerchantSafetyRatingSheet: View {
 
     var body: some View {
         NavigationStack {
+            // mp-journey r3 (MP `pages/play/merchant/components/safety-rating-sheet`): intro 评价仅平台可见 first,
+            // 正在读取评价选项… / 评价选项没有加载 + 重试, levels, 说说原因 with its hint and count, 评价没有提交成功,
+            // then the 评价已提交 result with 知道了.
             Form {
                 if let receipt {
-                    Label { Text(verbatim: receipt.isEmpty ? PlayerCapabilityCopy.text("评价已提交", "Rating sent", locale) : receipt) } icon: { Image(systemName: "checkmark.circle") }
-                        .accessibilityIdentifier("merchant.safety.receipt")
-                } else if loading {
-                    ProgressView { Text("cy.state.loading") }.frame(maxWidth: .infinity).listRowBackground(Color.clear)
-                } else if levels.isEmpty {
-                    Text(verbatim: error.isEmpty ? PlayerCapabilityCopy.text("评价选项暂时不可用", "Rating options aren't available right now", locale) : error).foregroundStyle(CYColor.textSecondary)
-                    Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
-                } else {
-                    Section(PlayerCapabilityCopy.text("到访安全感受", "How safe did it feel", locale)) {
-                        Picker(PlayerCapabilityCopy.text("感受", "Feeling", locale), selection: Binding(
-                            get: { level }, set: { key = ""; level = $0 })) {
-                            ForEach(levels, id: \.key) { item in Text(verbatim: item.label).tag(item.key) }
-                        }
-                        .cyAdaptiveSegmented()
-                        TextField(PlayerCapabilityCopy.text("说说原因", "Why", locale),
-                                  text: Binding(get: { reason }, set: { key = ""; reason = $0 }), axis: .vertical)
-                            .lineLimit(3...6)
+                    Section {
+                        Label { Text(verbatim: PlayerCapabilityCopy.text("评价已提交", "Rating sent", locale)) } icon: { Image(systemName: "checkmark.circle") }
+                            .accessibilityIdentifier("merchant.safety.receipt")
+                        if !receipt.isEmpty { Text(verbatim: receipt).foregroundStyle(CYColor.textSecondary) }
+                        Button(PlayerCapabilityCopy.text("知道了", "Got it", locale)) { dismiss() }
+                            .accessibilityIdentifier("merchant.safety.done")
                     }
-                    if !error.isEmpty { Text(verbatim: error).foregroundStyle(CYColor.dangerText) }
-                    Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
-                        .disabled(!canSubmit)
-                        .accessibilityIdentifier("merchant.safety.submit")
+                } else {
+                    Section {
+                        if loading {
+                            ProgressView { Text(verbatim: PlayerCapabilityCopy.text("正在读取评价选项…", "Loading rating options…", locale)) }
+                                .frame(maxWidth: .infinity)
+                        } else if levels.isEmpty {
+                            Text(verbatim: PlayerCapabilityCopy.text("评价选项没有加载", "Rating options didn't load", locale))
+                            if !error.isEmpty { Text(verbatim: error).foregroundStyle(CYColor.textSecondary) }
+                            Button(PlayerCapabilityCopy.text("重试", "Retry", locale)) { Task { await load() } }
+                        } else {
+                            Picker(PlayerCapabilityCopy.text("感受", "Feeling", locale), selection: Binding(
+                                get: { level }, set: { key = ""; level = $0 })) {
+                                ForEach(levels, id: \.key) { item in Text(verbatim: item.label).tag(item.key) }
+                            }
+                            .cyAdaptiveSegmented()
+                            TextField(PlayerCapabilityCopy.text("说说原因", "Why", locale),
+                                      text: Binding(get: { reason }, set: { key = ""; reason = String($0.prefix(1000)) }),
+                                      prompt: Text(verbatim: PlayerCapabilityCopy.text("例如：照明、店员引导、周边环境", "For example: lighting, staff help, the street around it", locale)),
+                                      axis: .vertical)
+                                .lineLimit(3...6)
+                                .accessibilityLabel(Text(verbatim: PlayerCapabilityCopy.text("说说原因", "Why", locale)))
+                            Text(verbatim: "\(reason.count)/1000")
+                                .font(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    } header: {
+                        Text(verbatim: PlayerCapabilityCopy.text("评价仅平台可见", "Only the platform sees your rating", locale)).textCase(nil)
+                    }
+                    if !levels.isEmpty {
+                        if !error.isEmpty {
+                            Section {
+                                Text(verbatim: PlayerCapabilityCopy.text("评价没有提交成功", "Your rating wasn't sent", locale)).foregroundStyle(CYColor.dangerText)
+                                Text(verbatim: error).foregroundStyle(CYColor.textSecondary)
+                            }
+                        }
+                        Section {
+                            Button(PlayerCapabilityCopy.text("提交评价", "Submit", locale)) { Task { await submit() } }
+                                .disabled(!canSubmit)
+                                .accessibilityIdentifier("merchant.safety.submit")
+                        }
+                    }
                 }
             }
-            .navigationTitle(PlayerCapabilityCopy.text("安全感受评价", "Safety rating", locale))
+            .navigationTitle(PlayerCapabilityCopy.text("评价安全感受", "Rate how safe it felt", locale))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
