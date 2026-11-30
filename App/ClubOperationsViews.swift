@@ -47,6 +47,21 @@ struct ClubOperationsEntryButton: View {
     @State private var pendingWelcomeReturn: ClubWelcomeNoteConfirmedReturn?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var entryTypeSize
+    @Environment(\.rootSignIn) private var rootSignIn
+    /// mp-states r3 (MP create wxml:20 · 登录): the root sign-in sheet cannot open over this sheet, so 登录 inside it
+    /// closes the create / manage sheet first and opens the sign-in sheet once it is gone.
+    private var sheetSignIn: RootSignIn {
+        guard rootSignIn.isAvailable else { return rootSignIn }
+        let signIn = rootSignIn
+        let close = $visit
+        return RootSignIn { resume in
+            close.wrappedValue = nil
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 450_000_000)
+                signIn(then: resume)
+            }
+        }
+    }
     var body: some View {
         Button {
             guard visit == nil else { return }
@@ -83,6 +98,7 @@ struct ClubOperationsEntryButton: View {
                             pendingWelcomeReturn = result
                         })
                 }.id(opened.id)
+                .environment(\.rootSignIn, sheetSignIn)
             }.cySheet(detents: [.large])
             }
             .onChange(of: identity) { _, _ in visit?.retire(); lastVisit?.retire(); pendingReturn = nil; pendingWelcomeReturn = nil; visit = nil }
@@ -102,6 +118,7 @@ struct ClubOperationsWorkspaceView: View {
     var onEnterClubManagement: ((ClubCreateToManageDestination) -> Void)? = nil
     @Environment(\.dismiss) private var dismiss
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @StateObject private var profileChoice = ClubProfileChoiceController()
@@ -231,8 +248,10 @@ struct ClubOperationsWorkspaceView: View {
                 ContentUnavailableView {
                     Label(LocalizedStringKey(target == .create ? "club.ops.create.signedOut" : "club.ops.signedOut"), systemImage: "person.crop.circle")
                 } actions: { CYStateActions {
-                    if rootTabSwitch.isAvailable {
-                        Button { dismiss(); rootTabSwitch(.mine) } label: { Text("club.host.signIn.action") }
+                    // mp-states r3: 登录 opens the root sign-in sheet over this page (it re-reads with the new identity);
+                    // leaving for the 我的 tab is only the fallback when no root sign-in exists.
+                    if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                        Button { if rootSignIn.isAvailable { rootSignIn() } else { dismiss(); rootTabSwitch(.mine) } } label: { Text("club.host.signIn.action") }
                             .buttonStyle(.borderedProminent)
                             .accessibilityIdentifier("club.host.signIn.action")
                     }
