@@ -87610,13 +87610,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Received"
+            "value": "Claimed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已到手"
+            "value": "已领"
           }
         }
       }
@@ -383828,6 +383828,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "跳过这一关"
+          }
+        }
+      }
+    },
+    "journey.record.casebookFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The case book didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "案件册暂时没有读到"
+          }
+        }
+      }
+    },
+    "journey.record.backpackFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rewards didn't load"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "奖励暂时没有读到"
+          }
+        }
+      }
+    },
+    "journey.record.reward.claimable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to claim"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待领取"
+          }
+        }
+      }
+    },
+    "journey.record.reward.afterFinish": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Claimable after finishing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后可领"
           }
         }
       }

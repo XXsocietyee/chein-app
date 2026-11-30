@@ -16,6 +16,12 @@ S = {
     'playHelp.type.skip': ('Skip and continue the story', '跳过，继续剧情'),
     'playHelp.skip.title': ('Skip this stage', '跳过这一关'),
     'playHelp.skip.consequence': ('This stage scores 0.', '这一关记 0 分'),
+    # pages/play/utils/play-topbar.js:113, :130, :135
+    'journey.record.casebookFailed': ("The case book didn't load", '案件册暂时没有读到'),
+    'journey.record.backpackFailed': ("Rewards didn't load", '奖励暂时没有读到'),
+    'journey.record.reward.claimed': ('Claimed', '已领'),
+    'journey.record.reward.claimable': ('Ready to claim', '待领取'),
+    'journey.record.reward.afterFinish': ('Claimable after finishing', '完成后可领'),
 }
 
 

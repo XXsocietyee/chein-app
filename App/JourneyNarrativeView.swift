@@ -62,7 +62,7 @@ import SwiftUI
                 Label("mp.common.loadFailed", systemImage: "exclamationmark.triangle")
                     .accessibilityIdentifier("journey.record.error")
             } description: {
-                Text(LocalizedStringKey(issue))
+                Text(LocalizedStringKey(Self.failureKey(issue, query: model.query)))
             } actions: { CYStateActions {
                 Button("action.retry") { Task { await model.load() } }
                     .buttonStyle(.borderedProminent)
@@ -77,6 +77,20 @@ import SwiftUI
             }
             .listRowBackground(Color.clear)
         }
+    }
+    /// MP play-topbar.js:113, :130: a failed read of the case book / rewards says which record did not arrive.
+    static func failureKey(_ issue: String, query: JourneyNarrativeQuery) -> String {
+        guard issue == "journey.record.failed" else { return issue }
+        switch query {
+        case .casebook: return "journey.record.casebookFailed"
+        case .backpack: return "journey.record.backpackFailed"
+        default: return issue
+        }
+    }
+    /// MP play-topbar.js:135: 已领 / 待领取 (a claim time is set) / 完成后可领.
+    static func rewardStateKey(_ item: JourneyBackpackItem) -> String {
+        if item.status == "claimed" { return "journey.record.reward.claimed" }
+        return item.claimableAt != nil ? "journey.record.reward.claimable" : "journey.record.reward.afterFinish"
     }
     /// An action result that needs the server record again, with 刷新记录 beside its sentence.
     @ViewBuilder private func inlineIssue(_ key: LocalizedStringKey, identifier: String, retry: Bool) -> some View {
@@ -111,14 +125,16 @@ import SwiftUI
                         .accessibilityElement(children: .combine)
                 }
             }
-        case .backpack(let items):
+        case .backpack(let all):
+            // MP play-topbar.js:133: only stops with a reward whose status is not none are listed.
+            let items = all.filter { ($0.reward?.isEmpty == false) && $0.status != "none" }
             Text("journey.record.rewardAuthority").cyText(.meta).foregroundStyle(CYColor.textTertiary)
             if items.isEmpty { Text("journey.record.empty") }
             ForEach(items) { item in
                 Section {
                     LabeledContent("journey.record.node", value: String(item.id))
                     if let reward = item.reward { Text(verbatim: reward) }
-                    Text(LocalizedStringKey("journey.record.reward." + item.status))
+                    Text(LocalizedStringKey(Self.rewardStateKey(item)))
                     if let at = item.claimableAt { Text(Date(timeIntervalSince1970: Double(at) / 1000), style: .date) }
                 }.accessibilityIdentifier("journey.record.reward.\(item.id)")
             }
