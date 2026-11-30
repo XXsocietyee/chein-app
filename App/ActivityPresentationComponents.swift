@@ -20,7 +20,6 @@ struct ActivityListCard: View {
     @Environment(\.locale) private var locale
     @Environment(\.timeZone) private var timeZone
 
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private var title: Text { ActivityPresentation.nonempty(item.name).map { Text(verbatim: $0) } ?? Text("activity.untitled") }
     private var metaLine: String? {
         QuestifyCardText.metaLine(date: QuestifyCardText.date(item.startDate, locale: locale, displayTimeZone: timeZone),
@@ -77,17 +76,17 @@ struct ActivityListCard: View {
 
     private func stateLabel(_ state: E1ActivityState) -> some View {
         switch state {
-        case .upcoming: return Label { Text(verbatim: copy.t("即将开始", "Upcoming")) } icon: { Image(systemName: "clock") }
-        case .live: return Label { Text(verbatim: copy.t("进行中", "Happening now")) } icon: { Image(systemName: "dot.radiowaves.left.and.right") }
-        case .ended: return Label { Text(verbatim: copy.t("已结束", "Ended")) } icon: { Image(systemName: "checkmark") }
+        case .upcoming: return Label { Text(verbatim: appLocalized("activity.list.state.upcoming", locale: locale)) } icon: { Image(systemName: "clock") }
+        case .live: return Label { Text(verbatim: appLocalized("activity.list.state.live", locale: locale)) } icon: { Image(systemName: "dot.radiowaves.left.and.right") }
+        case .ended: return Label { Text(verbatim: appLocalized("activity.list.state.ended", locale: locale)) } icon: { Image(systemName: "checkmark") }
         }
     }
 
     @ViewBuilder private var priceLabel: some View {
         if let amount = item.minimumAmount, amount >= 0 {
-            if amount == 0 { Text(verbatim: copy.t("免费", "Free")).foregroundStyle(CYColor.successText) }
+            if amount == 0 { Text(verbatim: appLocalized("activity.price.free", locale: locale)).foregroundStyle(CYColor.successText) }
             else { let p = LocaleDisplay.money(amount, locale: locale)  // owner decision 9: ¥12.50
-                Text(verbatim: copy.t("\(p) 起", "From \(p)")).monospacedDigit() }
+                Text(verbatim: appLocalized("activity.price.from \(p)", locale: locale)).monospacedDigit() }
         }
     }
 }
@@ -147,7 +146,6 @@ private struct ActivitySummaryMetadata: View {
 struct ActivityTicketCard: View {
     let ticket: ActivityTicket
     @Environment(\.locale) private var locale
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     var body: some View {
         VStack(alignment:.leading,spacing:6) {
             ViewThatFits(in: .horizontal) {
@@ -160,16 +158,16 @@ struct ActivityTicketCard: View {
                     Label { Text(verbatim: session).monospacedDigit() } icon: { Image(systemName: "clock") }
                         .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
                 } else {
-                    Label { Text(verbatim: copy.t("场次时间待定", "Session time to be confirmed")) } icon: { Image(systemName: "clock") }
+                    Label { Text(verbatim: appLocalized("activity.ticket.sessionTbd", locale: locale)) } icon: { Image(systemName: "clock") }
                         .accessibilityIdentifier("activity.ticket.session.\(ticket.id)")
                 }
                 if ticket.isSoldOut {
-                    Label { Text(verbatim: copy.t("已售罄", "Sold out")) } icon: { Image(systemName: "xmark.circle").foregroundStyle(CYColor.dangerText) }
+                    Label { Text(verbatim: appLocalized("activity.ticket.soldOut", locale: locale)) } icon: { Image(systemName: "xmark.circle").foregroundStyle(CYColor.dangerText) }
                         .accessibilityIdentifier("activity.ticket.soldOut.\(ticket.id)")
                 } else if let left = ticket.remainingInventory {
-                    Label { Text(verbatim: copy.t("剩余 \(left)", "\(left) left")) } icon: { Image(systemName: "ticket").foregroundStyle(left <= 10 ? CYColor.warningText : CYColor.successText) }
+                    Label { Text(verbatim: appLocalized("activity.ticket.left \(left)", locale: locale)) } icon: { Image(systemName: "ticket").foregroundStyle(left <= 10 ? CYColor.warningText : CYColor.successText) }
                 } else {
-                    Label { Text(verbatim: copy.t("余票待确认", "Availability unconfirmed")) } icon: { Image(systemName: "questionmark.circle") }
+                    Label { Text(verbatim: appLocalized("activity.ticket.inventoryUnknown", locale: locale)) } icon: { Image(systemName: "questionmark.circle") }
                         .accessibilityIdentifier("activity.ticket.inventoryUnknown.\(ticket.id)")
                 }
                 // R7-PC-C1-5 (r8, MP utils/ticket-window.js): a session that has started / ended / closed says so on its card.
@@ -189,7 +187,7 @@ struct ActivityTicketCard: View {
     }
     /// Unknown price reads 价格待确认 / "Price unavailable" in secondary (same key as the activity list), never a bare dash.
     private var price: some View {
-        let figure: String? = ticket.price == 0 ? copy.t("免费", "Free") : E1Money.yuan(ticket.price, locale: locale)
+        let figure: String? = ticket.price == 0 ? appLocalized("activity.price.free", locale: locale) : E1Money.yuan(ticket.price, locale: locale)
         return Text(verbatim: figure ?? appLocalized("activity.priceUnknown", locale: locale))
             .font(figure == nil ? .subheadline : .headline).monospacedDigit()
             .foregroundStyle(figure == nil ? Color.secondary : Color.primary)
