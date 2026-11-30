@@ -18,6 +18,20 @@ public struct MessagingHistory: Equatable {
         hasMore = page.hasMore
         consumedCursors = []
     }
+    /// MP im/chat `pollNew` (index.js:1245-1320): a visible chat re-reads the newest page every 8 s. The latest page
+    /// updates or appends its messages in place; earlier pages already loaded and their cursor stay untouched.
+    /// Returns whether the visible transcript changed.
+    @discardableResult public mutating func mergeLatest(_ page: MessagingPage) throws -> Bool {
+        try validate(page)
+        let incoming = Self.unique(page.messages)
+        guard !incoming.isEmpty else { return false }
+        if messages.isEmpty { messages = incoming; nextCursor = page.nextCursor; hasMore = page.hasMore; return true }
+        let incomingIDs = Set(incoming.map(\.id))
+        let merged = messages.filter { !incomingIDs.contains($0.id) } + incoming
+        guard merged != messages else { return false }
+        messages = merged
+        return true
+    }
     public mutating func prepend(_ page: MessagingPage, requestedCursor: Int) throws {
         guard hasMore, requestedCursor > 0, requestedCursor == nextCursor else { throw APIError.invalidRequest }
         try validate(page)

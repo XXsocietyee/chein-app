@@ -143,6 +143,18 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertCopy({'reportAppeal.gotIt': '知道了', 'im.full.read': '标已读',
                          'im.full.mute': '免打扰', 'im.full.unmute': '恢复提醒'})
 
+    # im/chat polling (index.js:1245-1320) and composer placeholder variants (index.wxml:198).
+    def test_chat_poll_and_placeholder(self):
+        history = read('App/MessagingHistoryView.swift')
+        self.assertIn('.task(id: scenePhase == .active && currentHistoryReady) { await pollWhileVisible() }', history)
+        self.assertIn('static let pollInterval: Duration = .seconds(8)', history)
+        self.assertIn('guard try next.mergeLatest(page) else { return true }', history)
+        self.assertIn('public mutating func mergeLatest(_ page: MessagingPage) throws -> Bool', read('Core/MessagingHistory.swift'))
+        composer = read('App/MessageActionComposer.swift')
+        self.assertIn('TextField(placeholderKey,text:$model.draft,axis:.vertical)', composer)
+        self.assertCopy({'message.send.placeholder.noReply': '不可回复',
+                         'message.send.placeholder.unavailable': '会话不可用'})
+
 
 if __name__ == '__main__':
     unittest.main()

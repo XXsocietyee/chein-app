@@ -87,6 +87,7 @@ struct MessagingHistoryView: View {
     @State private var cardChoices: [Int: String] = [:]
     @State private var pollVotes: [Int: String] = [:]
     @Environment(\.dismiss) private var dismissHistory
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.ugcSafetyContext) private var ugcSafety
     /// Continuity (r1 item 9): carries the sent text from the composer into its bubble. Presentation only.
     @StateObject private var sendFlight = IMSendFlight()
@@ -307,7 +308,45 @@ struct MessagingHistoryView: View {
             // Only a new account epoch or an unfinished first load starts an automatic read.
             if !currentHistoryReady { await reload() }
         }
+        // MP im/chat startPoll/pollNew (index.js:1245-1320): while the chat is visible and in the foreground it
+        // re-reads the newest page every 8 s, backing off 1/3/7 ticks after failures; leaving stops the timer.
+        .task(id: scenePhase == .active && currentHistoryReady) { await pollWhileVisible() }
         .onDisappear { generation &+= 1; settleLoadingEarlier() }
+    }
+    static let pollInterval: Duration = .seconds(8)
+    private func pollWhileVisible() async {
+        guard scenePhase == .active, currentHistoryReady else { return }
+        var skip = 0, failures = 0
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.pollInterval)
+            guard !Task.isCancelled, scenePhase == .active, currentHistoryReady, !isLoadingEarlier,
+                  sendFlight.ghost == nil else { continue }
+            if skip > 0 { skip -= 1; continue }
+            if await pollNewest() { failures = 0 } else { failures = min(failures + 1, 3); skip = (1 << failures) - 1 }
+        }
+    }
+    /// One quiet poll: a failure keeps the transcript (it only backs off); new messages merge in place and the
+    /// view follows them only when the newest message was already the one in view (MP NEAR_BOTTOM_PX).
+    private func pollNewest() async -> Bool {
+        let request = generation, identity = reader.identity, source = ObjectIdentifier(reader)
+        let followsLatest = visibleMessageID == nil || visibleMessageID == history.messages.last?.id
+        do {
+            let page = try await reader.messagingMessages(conversationID: conversationID, cursor: 0)
+            guard isCurrent(request, identity, source: source), currentHistoryReady, !isLoadingEarlier,
+                  sendFlight.ghost == nil else { return true }
+            var next = history
+            guard try next.mergeLatest(page) else { return true }
+            if page.blocked != pageBlocked || page.blockedByMe != pageBlockedByMe { replyAuthority.invalidate() }
+            withAnimation(CYMotion.resolve(.easeInOut(duration: CYMotion.Duration.standard), reduceMotion: reduceMotion)) {
+                history = next
+                pageBlocked = page.blocked; pageBlockedByMe = page.blockedByMe
+                sessionPage = IMChatSessionWire.fromReader(conversation: conversation, page: page)
+                if followsLatest { visibleMessageID = history.messages.last?.id }
+            }
+            return true
+        } catch {
+            return false
+        }
     }
     private var transcript: some View {
         ScrollView {
