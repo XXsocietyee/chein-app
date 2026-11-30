@@ -12,6 +12,8 @@ enum MessagingCardRoute: Hashable {
     /// community cards `pages/square/detail/index` (navigateTo, pushed above the chat).
     case activity(Int)
     case squarePost(Int)
+    /// MP `genericActionInfo`: a system card action `/subpackageMember/coupon-wallet/index` opens 我的优惠券.
+    case couponWallet
     /// System review cards (MP 「查看生成时记录」) open the message detail, which owns the review sheet.
     case detail(messageID: Int)
     /// A group poll message opens the poll itself (vote / results) in one tap.

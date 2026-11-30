@@ -106,7 +106,8 @@ struct E1GlassChip: View {
             .lineLimit(1)
             .foregroundStyle(.white)
             .padding(.horizontal, 10).padding(.vertical, 5)
-            .background(.ultraThinMaterial, in: Capsule(style: .continuous))
+            // a11y-dt r3: dark ultra-thin glass let white caption text fall near 2:1 on bright covers; dark thick glass keeps it at 4.5:1 or more.
+            .background(.thickMaterial, in: Capsule(style: .continuous))
             .environment(\.colorScheme, .dark)
     }
 }
