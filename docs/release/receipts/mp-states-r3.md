@@ -956,3 +956,12 @@ Merged `origin/ui/combined-r7` (clean). Open rows at start: none (Not done = non
 | 频道 · 打卡榜 (`NativeChannelCheckinRankView` in `App/NativeChannelCheckinView.swift`, from 频道打卡 · 打卡排行) — code read (level C) | MP cy-error load-failure (加载失败 · 重新加载, e.g. `pages/club/checkin-detail/index.wxml:15-16`) | `ContentUnavailableView` 打卡榜加载失败 with no action; the only way out was a separate 刷新 row further down | the failure carries its own `.bordered` 重试 (`d7.channelActivity.retry`, same as the 频道打卡 failure above it) that reloads the top 10, disabled while busy; the 刷新 row is hidden while failed (one action); ids `checkinRank.failed` / `checkinRank.retry`; no new keys |
 
 Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS. Next for a later run: other list-page failures whose only way out is a separate refresh row.
+
+### Run 11-30 ~02:45 UTC (half-hourly, A lane)
+Rebased onto `origin/mp/r3-states`, merged `origin/ui/combined-r7` (40 commits, clean). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed; `k60-states-r3.md` `→ states` #431 closed). Scan continued from last run's note: page failures whose way out is a loose retry row.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 玩法详情 failure (`MemberTemplateDetailView` in `App/MemberTemplateDetailView.swift`, MP `pages/templatedetail`) — code read (level B) | MP global cy-error 加载失败 · 重试 (page content replaced) | a warning `Label` with the server sentence (or a `ContentUnavailableView` with no action) followed by a loose plain 重试 row in the same section; not-configured also offered a retry that fails the same way | one `CYEmptyState` (`ContentUnavailableView`, `kind: .failure`): title 这份玩法没能打开，请重试 / 个人玩法暂不可用, the server sentence as the description, its own `.bordered` 重试 (`action.retry`, new id `memberTemplate.retry`) on failure only; clear row background; signed-out 登录 state unchanged; no new keys |
+
+Gates: `generate_project.py` (no project diff), `check_scaffold.py` PASS, `check_a11y_lint.py` 0 new, `contract_ratchet.py --check` 46 = baseline, new 0, `check_design_consistency.py` PASS; `test_template_legacy_story` / `test_public_play_template_presentation` OK.

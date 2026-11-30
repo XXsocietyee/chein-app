@@ -1447,11 +1447,6 @@ Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0
 
 Rebased on `origin/mp/r3-mine` (tip `0ccafaaf1`, continue 111); merged `origin/ui/combined-r7` (`832872ef5`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift file changed upstream). `origin/mp/r3-mine-b` has nothing new (`7e1b12cc0`, run 35). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22): #705 fixed in continue 111, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): accessibility hint equal to label (0 hits), `.font(.system(size:))` / `.tracking` / `.kerning` (0 hits), `ContentUnavailableView` error states without an action: `MemberTemplateDetailView:68` has 重试 below it, the others are list empty states (no action in the MP either). `MemberIdentityAvatarView:160` literal `用户头像` is a catalog key with en "User avatar". No code change.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Continue 113 (11-30, hourly run): content landing signed-out dead end (k60 #730)
 
@@ -1463,9 +1458,6 @@ Rebased on `origin/mp/r3-mine` (tip `900e47edd`, continue 112); merged `origin/u
 
 Compile check: `CYSignInRequiredState(identifier:title:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted), same one-liner the k60 row names; key `contentLanding.signedOut` is in `Resources/Localizable.xcstrings` (en "Sign in to edit the landing page"); no test or contract reads the old view. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Continue 114 (11-30, half-hourly run): Me card greeting read debug values to VoiceOver
 
@@ -1478,4 +1470,14 @@ Rebased on `origin/mp/r3-mine` (tip `b83725cb5`, continue 113); merged `origin/u
 
 Compile check: one modifier line removed from a modifier chain; the chain still ends in `.accessibilityIdentifier(...)` inside the `if let`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 115 (11-30, hourly run): creator center signed-out dead end (k60 #758)
+
+Rebased on `origin/mp/r3-mine` (tip `5cdab27ce`, continue 114); merged `origin/ui/combined-r7` (only `mp-states-r3.md` conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`2de9f82f6`, run 37). Brief tip still `fceaa6afd`; latest sweep still build 8b103a0d8. New input: `origin/mp/r3-k60-states` batch 24 (`1d2716694`) hands two rows `→ mine`: #758 (signed-out dead end) and #780 (copy-only, order after-sale sections). Split at run start (15:45 rule): A takes #758, B takes #780.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| 创作中心 Creator content center (Me → 创作中心), signed-out state | `App/CreatorContentViews.swift` (`CreatorContentCenterView.issue`) | C | **Fixed (P0 dead end, k60 #758).** `issue(.login)` built `CreatorContentIssueView` without `onLogin`, so a signed-out player saw only the reason text (retry is hidden for `.login`) with no way forward. The center now reads `rootTabSwitch` / `rootSignIn` from the environment and passes `onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch)`, the same action 我的项目 already uses (`:206`): `.borderedProminent` 登录 (`projects.signInAction`). |
+
+Compile check: two `@Environment` lines added beside the existing `scenePhase`; the helper keeps its `some View` return with one expression. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
