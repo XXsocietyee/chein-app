@@ -161,6 +161,32 @@ enum PlayArrivalProjection {
                                   accuracyMeters: located.accuracyMeters, measuredAt: located.measuredAt)
         }
         guard request == generation, offer(for: nodeID) == kind else { phase = .idle; return }
+        await complete(nodeID: nodeID, evidence: evidence, context: context, start: start, request: request)
+    }
+
+    /// MP fe-story-gate.js:34, :76-86: a story-locked free-exploration place unlocks by scanning its code
+    /// (`/api/play/checkin`). Offered for SCAN places, and as 改用扫码 for GPS places. Never infers a write grant.
+    public func scanOffer(for nodeID: Int) -> Bool {
+        guard runtime.gameplayMode == .freeExploration, let snapshot = runtime.snapshot, snapshot.availability == .active,
+              let node = snapshot.visibleNodes.first(where: { $0.id == nodeID }),
+              !snapshot.isDone(node), !snapshot.isLocked(node), node.done == false, snapshot.isStoryLocked(node),
+              FreeExplorationPresentation.evidenceTask(for: node, in: snapshot) == .merchantScan else { return false }
+        return true
+    }
+
+    /// Sends one scanned code through the same review + submit channel. An unknown result is re-read, never re-sent.
+    public func scanVisit(nodeID: Int, code raw: String, context: PlayInteractionContext?) async {
+        let code = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !code.isEmpty, !isBusy, phase != .unknown, scanOffer(for: nodeID) else { return }
+        generation &+= 1
+        let request = generation
+        self.nodeID = nodeID
+        guard runtime.canSubmitArrival else { phase = .unavailable; return }
+        await complete(nodeID: nodeID, evidence: .scan(code), context: context, start: nil, request: request)
+    }
+
+    private func complete(nodeID: Int, evidence: PlayCompletionEvidence, context: PlayInteractionContext?,
+                          start: PlayRunStartRequest?, request: UInt64) async {
         let review: PlayCompletionReview
         do { review = try runtime.review(nodeID: nodeID, evidence: evidence, context: context, start: start) }
         catch { phase = .unavailable; return }

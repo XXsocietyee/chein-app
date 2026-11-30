@@ -531,7 +531,67 @@ struct FreeExplorationStoreName: View {
             } else {
                 Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
             }
-            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            if let arrival {
+                PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context)
+                FreeExplorationScanUnlock(arrival: arrival, node: node, context: context)
+            }
+        }
+    }
+}
+
+/// MP fe-story-gate.js:34, :62-86: 扫码解锁 on a SCAN place; 改用扫码 on a GPS place once location failed or the
+/// server asked for a scan. The camera returns one code; an empty read says 没有识别到码 and sends nothing.
+@MainActor struct FreeExplorationScanUnlock: View {
+    @Bindable var arrival: PlayArrivalService
+    let node: PlayNode
+    let context: PlayInteractionContext?
+    @State private var scanning = false
+    @State private var noCode = false
+
+    private var isScanPlace: Bool { node.visitCheck == .scan || node.visitCheck == .online }
+    private var fallbackOffered: Bool {
+        guard arrival.nodeID == node.id else { return false }
+        switch arrival.phase {
+        case .locationUnavailable: return true
+        case .rejected(let rejection): return rejection.reason == .scanRequired
+        default: return false
+        }
+    }
+
+    var body: some View {
+        if arrival.scanOffer(for: node.id), isScanPlace || fallbackOffered {
+            VStack(alignment: .leading, spacing: 8) {
+                // A SCAN place has no 我已到达 control, so its result shows here.
+                if arrival.offer(for: node.id) == nil, arrival.nodeID == node.id {
+                    switch arrival.phase {
+                    case .submitting: ProgressView("playArrival.submitting")
+                    case .succeeded: Text("playArrival.succeeded").font(.body)
+                    case .unknown:
+                        Text("playFree.scan.unknown").font(.subheadline)
+                        Button("playArrival.reread") { Task { await arrival.reread() } }
+                    case .unavailable: Text("playFree.scan.retry").font(.subheadline)
+                    case .rejected(let rejection):
+                        if let message = rejection.message, !message.isEmpty { Text(verbatim: message).font(.body) }
+                        else { Text(LocalizedStringKey(rejection.reason.localizationKey)).font(.body) }
+                    default: EmptyView()
+                    }
+                }
+                if noCode { Text("playFree.scan.noCode").font(.subheadline).foregroundStyle(CYColor.dangerText) }
+                CYPillButton(LocalizedStringKey(isScanPlace ? "playFree.story.scanUnlock" : "playFree.scan.useScan"), systemImage: "qrcode.viewfinder") {
+                    noCode = false
+                    scanning = true
+                }
+                .disabled(arrival.isBusy || arrival.phase == .unknown || arrival.phase == .succeeded)
+                .accessibilityIdentifier("playFree.scanUnlock.\(node.id)")
+            }
+            .sheet(isPresented: $scanning) {
+                NativeQRScanner { code in
+                    scanning = false
+                    let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !trimmed.isEmpty else { noCode = true; return }
+                    Task { await arrival.scanVisit(nodeID: node.id, code: trimmed, context: context) }
+                }
+            }
         }
     }
 }

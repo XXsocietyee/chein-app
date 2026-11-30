@@ -31,6 +31,11 @@ S = {
     # pages/play/utils/theme-plans.js:24, :29
     'sharedPlan.noneConfirmed': ('No confirmations yet', '尚无确认'),
     'sharedPlan.missingClues %@': ('Still missing clues: %@', '还缺线索：%@'),
+    # pages/play/utils/fe-story-gate.js:65, :82, :113, :145
+    'playFree.scan.useScan': ('Scan instead', '改用扫码'),
+    'playFree.scan.noCode': ('No code was recognised', '没有识别到码'),
+    'playFree.scan.unknown': ('Result pending, checking now', '结果待确认，正在核对'),
+    'playFree.scan.retry': ("This didn't unlock. You can try again.", '这次没有解锁，可以再试一次'),
 }
 
 
