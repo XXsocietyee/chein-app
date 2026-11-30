@@ -240688,13 +240688,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This code can't be opened"
+            "value": "This link has expired"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个核销码无法打开"
+            "value": "链接已失效"
           }
         }
       }
@@ -384236,6 +384236,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "这次到达还没有确认成功，请稍后重试。"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject “%@”’s application?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝「%@」的申请？"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.title.anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject this player's application?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝「这位玩家」的申请？"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝申请"
           }
         }
       }

@@ -732,7 +732,7 @@ import SwiftUI
                         .accessibilityIdentifier("nearby.cancel")
                 }
             }
-            .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale))
+            .navigationTitle(reviewTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -746,8 +746,25 @@ import SwiftUI
         .presentationDetents([.medium, .large])
     }
 
+    /// MP danger-actions `team.reject`: 拒绝「{name}」的申请？ (name falls back to 这位玩家); other actions keep their verb.
+    private var reviewTitle: String {
+        if case .handle(_, _, false) = snapshot.action {
+            let name = snapshot.applicant?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return name.isEmpty ? appLocalized("nearby.g1.reject.title.anonymous", locale: locale)
+                : appLocalized("nearby.g1.reject.title \(name)", locale: locale)
+        }
+        return appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale)
+    }
+
+    /// MP `team.reject` confirmText 拒绝申请 (a verb, not 确认); the synthetic run keeps 继续.
+    private var confirmTitle: LocalizedStringKey {
+        if model.coordinator.synthetic { return "nearby.simulate" }
+        if case .handle(_, _, false) = snapshot.action { return "nearby.g1.reject.confirm" }
+        return "nearby.submitReviewed"
+    }
+
     @ViewBuilder private var confirmActionButton: some View {
-        let button = Button(model.coordinator.synthetic ? "nearby.simulate" : "nearby.submitReviewed") {
+        let button = Button(confirmTitle) {
             Task { await model.run { await model.confirmReviewed(snapshot) } }
         }
         .disabled(model.running || !model.coordinator.canSubmit)

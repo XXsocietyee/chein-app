@@ -50,6 +50,12 @@ S = {
     'roamG1.arrival.reason.EVENT_POINT_ADAPTER_DISABLED': ("The event's own points haven't passed the safety check yet, so no reward is counted.", '活动自有点验证尚未完成安全核验，暂不计奖。'),
     'roamG1.arrival.reason.EVENT_POINT_CONFIG_INVALID': ("The event's own point setup is incomplete, so it can't be verified yet.", '活动自有点配置不完整，暂不能验证。'),
     'roamG1.arrival.reason.unknown': ("This arrival isn't confirmed yet. Try again later.", '这次到达还没有确认成功，请稍后重试。'),
+    # G1R-NEAR-1: MP utils/danger-actions.js `team.reject` title / confirmText
+    'nearby.g1.reject.title %@': ('Reject “%@”’s application?', '拒绝「%@」的申请？'),
+    'nearby.g1.reject.title.anonymous': ("Reject this player's application?", '拒绝「这位玩家」的申请？'),
+    'nearby.g1.reject.confirm': ('Reject application', '拒绝申请'),
+    # G1R-CODE-1: MP citynode-code missing state = cy-empty kind="missing-param" default title + 返回
+    'roamSub.w208.voucher.missing': ('This link has expired', '链接已失效'),
 }
 
 
