@@ -261579,6 +261579,23 @@
         }
       }
     },
+    "templateAuthor.answerRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作答规则"
+          }
+        }
+      }
+    },
     "templateAuthor.hintsGroup": {
       "extractionState": "manual",
       "localizations": {
@@ -331015,6 +331032,23 @@
         }
       }
     },
+    "activity.list.more.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load more events"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多活动加载失败"
+          }
+        }
+      }
+    },
     "ticketWallet.appleWallet.added": {
       "extractionState": "manual",
       "localizations": {
@@ -383658,6 +383692,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "开始漫游"
+          }
+        }
+      }
+    },
+    "activityR3.official.detail.collective.goal %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 %lld"
+          }
+        }
+      }
+    },
+    "activityR3.official.detail.collective.pending": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "City progress not reported yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全城点亮进度待更新"
+          }
+        }
+      }
+    },
+    "orderLifecycle.reconsent.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The activity sign-up data-sharing consent has changed. Agree again before paying."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动报名的数据共享同意已更新，需要重新同意后才能支付。"
+          }
+        }
+      }
+    },
+    "orderLifecycle.reconsent.agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并继续"
+          }
+        }
+      }
+    },
+    "orderLifecycle.refund.status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款进度"
+          }
+        }
+      }
+    },
+    "official.inbox.paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event is paused. Updates will be shared by the organizer before resuming."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场活动已暂停，恢复前以主办通知为准。"
           }
         }
       }
