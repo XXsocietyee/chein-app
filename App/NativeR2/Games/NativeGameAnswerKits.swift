@@ -483,9 +483,11 @@ extension PlayKitScreen {
             Section {
                 ForEach(Array(suggestions.enumerated()), id: \.offset) { _, suggestion in
                     Button { text = PlayKitInputContract.limitText(suggestion, toUTF16: maxLength); dirty = true } label: {
-                        Label { Text(verbatim: suggestion) } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
+                        // MP `dn__chip`: each suggestion reads 「name」.
+                        Label { Text(verbatim: "「\(suggestion)」") } icon: { Image(systemName: text == suggestion ? "checkmark" : "text.cursor") }
                     }
                     .disabled(!enabled)
+                    .accessibilityLabel(Text("playkit.diy.useSuggestion \(suggestion)"))
                 }
             } header: {
                 Text("playkitLegacy.name.suggestions")
@@ -677,7 +679,11 @@ extension PlayKitScreen {
 
     /// 下一题 until the last step, then 完成建档 (the one SUBMIT_PROFILE write).
     var nativeProfileSubmit: NativeGameSubmit? {
-        guard !projection.complete else { return nil }
+        // MP `ctaLabel` 已登记 (disabled) once the record is locked.
+        if projection.complete {
+            return NativeGameSubmit(title: Text("playkit.profile.registered"), enabled: false,
+                                    identifier: "playkit.profile.registered", action: {})
+        }
         let questions = nativeProfileQuestions
         let total = questions.count + (raw["avatar"]["enabled"].bool == true ? 1 : 0)
         guard total > 0 else { return nil }

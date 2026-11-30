@@ -357048,6 +357048,40 @@
         }
       }
     },
+    "playkit.diy.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.diy.useSuggestion %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the suggested name %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用备选名 %@"
+          }
+        }
+      }
+    },
     "playkit.note.kicker": {
       "extractionState": "manual",
       "localizations": {
@@ -357146,6 +357180,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "留下这句"
+          }
+        }
+      }
+    },
+    "playkit.note.left": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已留下"
           }
         }
       }
