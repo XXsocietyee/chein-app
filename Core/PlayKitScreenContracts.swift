@@ -50,7 +50,8 @@ public struct PlayKitScreenProjection: Equatable {
         case .musicCorner, .silentOrder, .timeWindow: return false
         case .profile, .note: return segment["done"].bool == true
         case .compass: return segment["done"].bool == true || segment["skipped"].bool == true // MP: a skipped station is finished.
-        case .photoCheck: return segment["passed"].bool == true || segment["flagged"].bool == true
+        // MP `isDone` / playkit-photocheck R11 g1 F3: only the server's `passed` ends the station; `flagged` is a trace for the merchant.
+        case .photoCheck: return segment["passed"].bool == true
         case .typeIn:
             let cap = segment["tries"].integer ?? 0
             return segment["passed"].bool == true || (cap > 0 && (segment["attempts"].integer ?? 0) >= cap)
@@ -278,8 +279,9 @@ public struct PlayKitActionReview: Equatable, Identifiable {
 }
 
 public enum PlayKitInputContract {
-    /// Photo-record write on the existing `photoCheck` action. Not `SUBMIT_PHOTO_CHECK`.
-    public static let recordAction = "RECORD"
+    /// Photo-record write on the existing `photoCheck` segment. Not `SUBMIT_PHOTO_CHECK`.
+    /// MP `photoSubmitAction` / `photocheck:textconfirm` and the server's AdvancedActionJudgement use `SUBMIT_PHOTO_RECORD`.
+    public static let recordAction = "SUBMIT_PHOTO_RECORD"
     /// Body `PlayPhotoRecordSubmission` already accepted for mode `RECORD`.
     public static func recordBody(_ submission: PlayPhotoRecordSubmission) -> [String: PlayWireValue] {
         switch submission {

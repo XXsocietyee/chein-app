@@ -22,7 +22,8 @@ final class PlayKitVerdictBoundaryTests: XCTestCase {
     }
     func testPhotoFallbackDoesNotMislabelItsFalsePassedFieldAsFailure() throws {
         let value=try projection(.photoCheck,#"{"tries":3,"flagged":true,"passed":false,"fallback":"pass"}"#)
-        XCTAssertNil(value.reportedPass);XCTAssertTrue(value.complete)
+        // MP playkit-view `isDone`: only `passed` finishes a photo station; a flagged trace with passed=false is still open.
+        XCTAssertNil(value.reportedPass);XCTAssertFalse(value.complete)
     }
     func testPhotoActualRetakeDecisionStillShowsFailure() throws {
         XCTAssertEqual(try projection(.photoCheck,#"{"tries":1,"flagged":false,"degraded":false,"passed":false}"#).reportedPass,false)

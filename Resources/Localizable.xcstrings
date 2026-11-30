@@ -182033,6 +182033,74 @@
         }
       }
     },
+    "playkit.photo.skipConfirm.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue without a photo?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不拍照，继续？"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo for this stop; carry on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一站不留照片，直接往下走。"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.photo.skipConfirm.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try the camera again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再试试拍照"
+          }
+        }
+      }
+    },
     "playkit.photo.fallbackRecorded": {
       "extractionState": "manual",
       "localizations": {
@@ -357423,6 +357491,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已记录"
+          }
+        }
+      }
+    },
+    "playkit.photo.verdict.textConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continued without a photo"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没拍照，已继续"
           }
         }
       }

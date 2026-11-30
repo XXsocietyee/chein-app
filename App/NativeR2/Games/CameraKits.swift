@@ -23,9 +23,12 @@ import VisionKit
     var frame: PlayKitPhotoFrame? = nil
     var submitFailed: Bool = false
     var judging: Bool = false
+    /// MP record-only station (`recordOnly`): with the camera denied, 不拍照，继续 after a confirmation.
+    var continueWithout: (() -> Void)? = nil
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
+    @State private var confirmWithout = false
     @State private var cameraPurpose = false
     @State private var uploadReview = false
     @State private var mounted = false
@@ -62,6 +65,11 @@ import VisionKit
                                 Button("playkitCamera.choosePhoto") { pickFromLibrary() }
                                     .buttonStyle(.bordered)
                                     .disabled(!enabled || model.busy)
+                            }
+                            if continueWithout != nil {
+                                Button("playkit.photo.continueWithout") { confirmWithout = true }
+                                    .disabled(!enabled || model.busy)
+                                    .accessibilityIdentifier("playkit.photo.continueWithout")
                             }
                         } }
                 }
@@ -137,6 +145,10 @@ import VisionKit
                 }
                 if let issue = model.issue, !denied { PlayExperienceIssueView(issue: issue) }
             }
+            .alert("playkit.photo.skipConfirm.title", isPresented: $confirmWithout) {
+                Button("playkit.photo.skipConfirm.continue") { continueWithout?() }
+                Button("playkit.photo.skipConfirm.retry", role: .cancel) {}
+            } message: { Text("playkit.photo.skipConfirm.message") }
             .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
                 Button("playkit.photo.capture") { takePhoto() }
                 Button("playkit.cancel", role: .cancel) {}
@@ -458,6 +470,7 @@ extension PlayKitScreen {
         let cap = raw["maxTries"].integer ?? 0
         let verdict = cameraPhotoVerdict
         let reason = cameraPhotoReason
+        let recordOnly = cameraPhotoRecordOnly
         Section {
             if let note = raw["shotNote"].text, !note.isEmpty { Text(verbatim: note).font(.headline) }
             if let prior = raw["lastUrl"].text, !prior.isEmpty {
@@ -478,22 +491,31 @@ extension PlayKitScreen {
             if passed, raw["rewardCeiling"].text == "XP_BADGE_ONLY" {
                 Text("playkit.rewardNote.xpBadgeOnly").font(.footnote).foregroundStyle(.secondary)
             }
-            if verdict == nil, reason == nil, cap > 0, raw["recordOnly"].bool != true {
+            if verdict == nil, reason == nil, cap > 0, !recordOnly {
                 Text("playkit.photo.triesLeft \(max(0, cap - used))").font(.footnote).foregroundStyle(.secondary).monospacedDigit()
             }
         }
         cameraPhotoInput(frame: PlayKitPhotoFrame(source: raw["frameUrl"].text, opacityPercent: raw["frameOpacity"].double,
-                                                  approvedHosts: approvedArtworkHosts)) { url in
-            prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)])
+                                                  approvedHosts: approvedArtworkHosts),
+                         continueWithout: recordOnly && !passed ? {
+                             prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.textConfirmed))
+                         } : nil) { url in
+            // MP `photoSubmitAction`: a record-only station (mode RECORD) writes SUBMIT_PHOTO_RECORD, never a review.
+            if recordOnly { prepare(PlayKitInputContract.recordAction, PlayKitInputContract.recordBody(.image(url))) }
+            else { prepare("SUBMIT_PHOTO_CHECK", ["imageUrl": .string(url)]) }
         }
     }
+    /// MP `recordOnly: String(seg.mode).toUpperCase() === 'RECORD'` (the server sends no `recordOnly` flag).
+    private var cameraPhotoRecordOnly: Bool { (raw["mode"].text ?? "").uppercased() == "RECORD" }
     /// MP verdict ladder: degraded (no conclusion) → record-only → fallback pass → pass → retake after a try.
     private var cameraPhotoVerdict: (text: LocalizedStringKey, ok: Bool, no: Bool)? {
         let passed = raw["passed"].bool == true
         if raw["degraded"].bool == true {
             return (passed ? "playkit.photo.verdict.degradedPass" : "playkit.photo.verdict.degradedRetry", false, false)
         }
-        if passed, raw["recordOnly"].bool == true { return ("playkit.photo.verdict.recorded", true, false) }
+        if passed, cameraPhotoRecordOnly {
+            return (raw["textConfirmed"].bool == true ? "playkit.photo.verdict.textConfirmed" : "playkit.photo.verdict.recorded", true, false)
+        }
         if passed, raw["flagged"].bool == true { return ("playkit.photo.verdict.fallback", true, false) }
         if passed { return ("playkit.photo.verdict.passed", true, false) }
         if (raw["tries"].integer ?? 0) > 0 { return ("playkit.photo.retryTitle", false, true) }
@@ -575,7 +597,8 @@ extension PlayKitScreen {
             Section { Label("playkit.camera.gated", systemImage: "camera") }
         }
     }
-    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, onURL: @escaping (String) -> Void) -> some View {
+    @ViewBuilder private func cameraPhotoInput(frame: PlayKitPhotoFrame? = nil, continueWithout: (() -> Void)? = nil,
+                                               onURL: @escaping (String) -> Void) -> some View {
         if let device {
             CameraPhotoInput(
                 model: device,
@@ -584,6 +607,7 @@ extension PlayKitScreen {
                 frame: frame,
                 submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                 judging: kind == .photoCheck && model.phase == "submitting",
+                continueWithout: continueWithout,
                 onDirty: { dirty = true },
                 onURL: onURL
             )
