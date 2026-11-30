@@ -24,9 +24,21 @@ extension EnvironmentValues {
             NavigationLink {
                 TeamInvitationEntryView(makeCoordinator: makeCoordinator, onLogin: onLogin, onOpen: onOpenInvitation)
             } label: { Label("nativeNav.team.open", systemImage: "person.badge.plus") }
-            TeamNotice(coordinator: model.coordinator)
+            if model.coordinator.authenticated || model.coordinator.messageKey != "team.signIn" {
+                TeamNotice(coordinator: model.coordinator)
+            }
             if !model.coordinator.authenticated {
-                if let onLogin { Button("team.signIn", action: onLogin) }
+                // MP login gate: one 登录后查看我的队伍 state with 登录 as its only action, not a loose text button.
+                ContentUnavailableView {
+                    Label { Text("team.signIn").accessibilityIdentifier("team.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+                } actions: { CYStateActions {
+                    if let onLogin {
+                        Button("mp.common.signIn", action: onLogin)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("team.signInAction")
+                    }
+                } }.listRowBackground(Color.clear)
             } else if model.running && model.coordinator.currentTeams.isEmpty {
                 CYSkeleton(variant: .row, label: "team.loading")
                     .accessibilityIdentifier("team.loading").listRowBackground(Color.clear)
