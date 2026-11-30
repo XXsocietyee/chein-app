@@ -25,6 +25,8 @@ public struct OwnerDraftSummary: Equatable, Identifiable {
     public let businessType: ContentDraftBusinessType
     public let version: Int64
     public let savedTime: String?
+    /// The topic / activity name the owner typed (MP draft payload `name`), so a row never shows only a server id.
+    public let displayName: String?
     public let installedReceipts: OwnerDraftInstalledReceipts?
     fileprivate let identity: ContentDraftIdentity
     init(_ record: ContentDraftRecord, owner: Int64, includeReceipts: Bool = false) throws {
@@ -34,7 +36,18 @@ public struct OwnerDraftSummary: Equatable, Identifiable {
         guard record.status == .draft else { throw ContentDraftIssue.malformed }
         self.identity = identity; id = record.id; businessType = record.businessType
         version = record.version; savedTime = record.updateTime?.display
+        displayName = Self.name(in: record.payloadJson)
         installedReceipts = includeReceipts ? OwnerDraftInstalledReceipts(record: record) : nil
+    }
+    static func name(in payload: String) -> String? {
+        guard let object = try? JSONSerialization.jsonObject(with: Data(payload.utf8)) as? [String: Any] else { return nil }
+        for key in ["name", "title"] {
+            if let text = object[key] as? String {
+                let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmed.isEmpty { return String(trimmed.prefix(80)) }
+            }
+        }
+        return nil
     }
 }
 
