@@ -148570,13 +148570,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review iPhone steps"
+            "value": "Sync steps"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看 iPhone 步数"
+            "value": "同步步数"
           }
         }
       }
@@ -384984,6 +384984,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "空"
+          }
+        }
+      }
+    },
+    "playkit.walk.win %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Walked %@ steps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "走到了 %@ 步"
+          }
+        }
+      }
+    },
+    "playkit.walk.syncing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步中…"
           }
         }
       }

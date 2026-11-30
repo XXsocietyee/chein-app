@@ -100,6 +100,10 @@ S = {
     'playkit.qa.unstrike': ('Struck out, tap to restore', '已划掉，点一下恢复'),
     'playkit.qa.struck': ('Struck out', '已划掉'),
     'playkit.qa.cellEmpty': ('empty', '空'),
+    # playkit-walk/index.js:65,95,116
+    'playkit.walk.win %@': ('Walked %@ steps', '走到了 %@ 步'),
+    'playkit.walk.syncing': ('Syncing…', '同步中…'),
+    'nativePlatform.steps.read': ('Sync steps', '同步步数'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

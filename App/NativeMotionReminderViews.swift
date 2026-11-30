@@ -49,16 +49,22 @@ import SwiftUI
             // MP `readError` (报过失败、还没同步到步数) unless skipped, then the skipped station line.
             if segment["skipped"].bool == true {
                 Text("playkit.sensor.skipped").font(.footnote).foregroundStyle(.secondary)
-            } else if (segment["failedReads"].integer ?? 0) > 0, todaySteps <= 0, segment["reached"].bool != true {
+            } else if reached || segment["reached"].bool == true {
+                // MP 落章: `stage.win('走到了 ' + steps + ' 步')` once the goal is met; the shell's continue takes it from here.
+                Label("playkit.walk.win \(todaySteps.formatted())", systemImage: "checkmark.seal.fill")
+                    .font(.headline).foregroundStyle(CYColor.successText)
+                    .accessibilityIdentifier("playkit.steps.win")
+            } else if ((segment["failedReads"].integer ?? 0) > 0 && todaySteps <= 0)
+                        || stage?.issue == .denied || stage?.issue == .restricted {
+                // MP sets 需要授权…才能计步 on the client right after a denial too, not only from the server count.
                 Label("playkit.steps.readError", systemImage: "exclamationmark.triangle")
                     .font(.footnote).foregroundStyle(CYColor.warningText)
             }
-            Text("nativePlatform.steps.title").font(.footnote).foregroundStyle(.secondary)
             if let enrollment = runtime?.enrollment {
                 NavigationLink("nativeEnrollment.manage") { NativeEnrollmentView(model: enrollment, privacyURL: runtime?.acceptance.privacyNoticeURL) }
                     .accessibilityIdentifier("nativeEnrollment.open")
             }
-            if segment["skipped"].bool == true {
+            if segment["skipped"].bool == true || reached || segment["reached"].bool == true {
                 EmptyView()
             } else if let stage, let runtime {
                 NativeStepsControls(stage: stage, advanced: advanced, privacyURL: runtime.acceptance.privacyNoticeURL)
@@ -129,10 +135,13 @@ extension NativeStepsHostView {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.lg) {
-            Text(LocalizedStringKey("nativePlatform.steps.phase." + stage.phase))
-                .font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("nativePlatform.steps.phase")
+            // MP shows no status headline; only states that need a word of explanation keep one.
+            if ["review", "unknown", "blocked", "failed", "stale"].contains(stage.phase) {
+                Text(LocalizedStringKey("nativePlatform.steps.phase." + stage.phase))
+                    .font(.headline)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("nativePlatform.steps.phase")
+            }
             if let issue = stage.issue { issueText("nativePlatform.issue." + issue.rawValue, identifier: "nativePlatform.steps.issue") }
             if stage.phase == "review", let sample = stage.reading, let challenge = stage.challenge {
                 Text(verbatim: String(sample.steps))
@@ -166,18 +175,11 @@ extension NativeStepsHostView {
                     .disabled(!advanced.isCurrent)
                     .accessibilityIdentifier("nativePlatform.steps.retry")
             } else if ["reading", "signing", "submitting"].contains(stage.phase) {
-                ProgressView().accessibilityLabel(Text("nativePlatform.working"))
+                // MP CTA while syncing: 同步中…
+                ProgressView { Text("playkit.walk.syncing") }.accessibilityLabel(Text("playkit.walk.syncing"))
                 Button("nativePlatform.cancel", role: .cancel) { stage.interrupt() }
                     .buttonStyle(.borderless)
             } else {
-                if let receipt = stage.receipt {
-                    if let baseline = receipt["baselineSteps"].integer {
-                        LabeledContent("nativePlatform.steps.baseline") { Text(verbatim: String(baseline)).monospacedDigit() }
-                    }
-                    if let delta = receipt["acceptedDelta"].integer {
-                        LabeledContent("nativePlatform.steps.delta") { Text(verbatim: String(delta)).monospacedDigit() }
-                    }
-                }
                 Button { readTapped() } label: {
                     Label("nativePlatform.steps.read", systemImage: "figure.walk")
                 }
@@ -279,9 +281,6 @@ extension NativeStepsHostView {
     @State private var stage: NativeLocalReminderCoordinator?
     @State private var reviewed: NativeTimeWindow?
     @State private var readIssue: NativePlatformIssue?
-    /// When the current server window arrived (device uptime): the clock ticks down from the server gap like the MP
-    /// `_deadline`, and never opens the window on its own.
-    @State private var windowReceivedAt: TimeInterval?
     @State private var openRequested = false
     @Environment(\.locale) private var locale
     private var active: Bool { runtime?.isCurrent == true }
@@ -305,15 +304,13 @@ extension NativeStepsHostView {
                     .accessibilityIdentifier("nativePlatform.reminder.range")
             }
             if let window = stage?.window, !window.openNow {
-                // MP: ticks every second; at 0 it asks the server again (`open` → refreshState) instead of opening locally.
-                TimelineView(.periodic(from: .now, by: 1)) { _ in
-                    let left = ticking(window.countdownSeconds)
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(left); afterLabel }
-                        VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(left); afterLabel }
-                    }
-                    .onChange(of: left == 0) { _, reached in if reached { reachedOpening() } }
+                // Owner OPT-042b: the clock is the server gap (refreshed every 20 s), never a phone-clock tick. When the
+                // server reports 0 it asks again (MP `open` → refreshState) instead of opening locally.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .lastTextBaseline, spacing: CYSpacing.sm) { countdown(window.countdownSeconds); afterLabel }
+                    VStack(alignment: .leading, spacing: CYSpacing.xs) { countdown(window.countdownSeconds); afterLabel }
                 }
+                .onChange(of: window.countdownSeconds == 0, initial: true) { _, reached in if reached { reachedOpening() } }
                 .accessibilityIdentifier("nativePlatform.reminder.countdown")
             } else if stage?.window == nil {
                 // MP always shows the clock and 后开播 · 到点提醒我, even before a window has been read.
@@ -441,12 +438,6 @@ extension NativeStepsHostView {
         return Text(verbatim: text)
             .cyText(.dataXL)
     }
-    /// Server gap minus the time since that window arrived (MP `_deadline - Date.now()`), floored at 0.
-    private func ticking(_ seconds: Int?) -> Int? {
-        guard let seconds else { return nil }
-        guard let windowReceivedAt else { return seconds }
-        return max(0, seconds - Int(max(0, ProcessInfo.processInfo.systemUptime - windowReceivedAt)))
-    }
     /// MP `open`: the page refreshes the play state so the node's real game appears; the phone clock never opens it.
     private func reachedOpening() {
         guard !openRequested, active, advanced.pending == nil, advanced.phase != "submitting" else { return }
@@ -461,7 +452,7 @@ extension NativeStepsHostView {
         do {
             let window = try await runtime.service.timeWindow(activityID: advanced.activityID, topicID: advanced.topicID, nodeID: advanced.nodeID)
             guard active else { stage.invalidate(); return }
-            readIssue = nil; windowReceivedAt = ProcessInfo.processInfo.systemUptime; openRequested = false
+            readIssue = nil; openRequested = false
             await stage.refresh(window)
         } catch { readIssue = error as? NativePlatformIssue ?? .network; await stage.refresh(nil) }
     }
