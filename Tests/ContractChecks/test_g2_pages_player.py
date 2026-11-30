@@ -71,6 +71,29 @@ class G2PagesPlayerParity(unittest.TestCase):
                          'profile.orderParity.refundApplication.review': '退款审核中',
                          'playerJourney.parity.state.activityCancelled': '活动已取消'})
 
+    # pages/activity/* and baoming.
+    def test_activity_and_official_copy(self):
+        form = read('Core/RegistrationUIForm.swift')
+        self.assertIn('!(51...57).contains(bytes[1])', form)  # ^1[3-9]\d{9}$ (utils/form-state.js)
+        detail = read('App/ActivityDetailView.swift')
+        self.assertIn('Text("activity.cancelled.subtitle").font(.footnote)', detail)
+        state = read('App/MPGap/PlayerContent/PlayerContentRound2Views.swift')
+        self.assertIn('Label("activity.cta.cancelled", systemImage: "calendar.badge.exclamationmark")', state)
+        self.assertIn('Text("activity.cancelled.stateSubtitle")', state)
+        inbox = read('App/OfficialActionViews.swift')
+        self.assertIn('appLocalized("official.privateParity.inbox.organizerTransferHint", locale: locale)', inbox)
+        self.assertCopy({
+            'activity.cta.cancelled': '活动已取消',
+            'activity.cancelled.stateSubtitle': '退款进度见订单',
+            'activity.cancelled.subtitle': '退款进度见对应订单详情',
+            'activity.requiredClub.open': '去加入俱乐部',
+            'official.inbox.scope.node': '指定节点职责',
+            'official.privateParity.inbox.organizerTransferHint': '主办需先完成转交才能退出',
+            'official.detailParity.network.detail': '活动详情加载失败，连接恢复后可以重试。',
+            'activityR3.official.organizer.resume.label': '风险处理说明',
+            'activityR3.official.organizer.resume.placeholder': '说明暂停原因已如何处理',
+        })
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -199,9 +199,10 @@ public struct ActivityCancelledStateView: View {
 
     public var body: some View {
         ContentUnavailableView {
-            Label("activity.cancelled.title", systemImage: "calendar.badge.exclamationmark")
+            // MP scene-play-activity-detail/index.wxml:5-6: title 活动已取消, sub 退款进度见订单.
+            Label("activity.cta.cancelled", systemImage: "calendar.badge.exclamationmark")
         } description: {
-            Text("activity.cancelled.subtitle")
+            Text("activity.cancelled.stateSubtitle")
         } actions: { CYStateActions {
             // R9-PC-C1-1: one CTA, as the MP cy-empty (scene-play-activity-detail/index.wxml:5-6):
             // 查看我的订单 with an own order, otherwise 返回活动列表.

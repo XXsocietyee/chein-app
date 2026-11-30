@@ -451,7 +451,8 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                         Label { Text("activity.cancelled.title") } icon: { Image(systemName: "xmark.octagon").foregroundStyle(CYColor.dangerText) }
                             .font(.headline)
                         if let reason = detail.cancelReason { Text("activity.cancelled.reason \(reason)").fixedSize(horizontal: false, vertical: true) }
-                        Text("activity.cancelled.hint").font(.footnote).foregroundStyle(.secondary)
+                        // MP scene-play-activity-detail/index.wxml:27 activity-cancelled__sub.
+                        Text("activity.cancelled.subtitle").font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .accessibilityIdentifier("activity.detail.cancelled")

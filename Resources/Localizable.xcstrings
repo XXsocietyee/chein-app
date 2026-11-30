@@ -4561,13 +4561,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View required club"
+            "value": "Join the club"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看所属俱乐部"
+            "value": "去加入俱乐部"
           }
         }
       }
@@ -155020,7 +155020,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活动详情还没加载出来，连接恢复后可以重试。"
+            "value": "活动详情加载失败，连接恢复后可以重试。"
           }
         }
       }
@@ -155989,7 +155989,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "指定站点职责"
+            "value": "指定节点职责"
           }
         }
       }
@@ -382920,13 +382920,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How the risk was handled (required)"
+            "value": "Explain how the reason for the pause was handled"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "风险处理说明（必填）"
+            "value": "说明暂停原因已如何处理"
           }
         }
       }
@@ -383794,6 +383794,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "activity.cancelled.stateSubtitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund progress is in your orders."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款进度见订单"
           }
         }
       }
