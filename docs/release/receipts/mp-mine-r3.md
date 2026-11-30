@@ -1470,3 +1470,14 @@ Rebased on `origin/mp/r3-mine` (tip `b83725cb5`, continue 113); merged `origin/u
 
 Compile check: one modifier line removed from a modifier chain; the chain still ends in `.accessibilityIdentifier(...)` inside the `if let`. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
+
+## Continue 115 (11-30, hourly run): creator center signed-out dead end (k60 #758)
+
+Rebased on `origin/mp/r3-mine` (tip `5cdab27ce`, continue 114); merged `origin/ui/combined-r7` (only `mp-states-r3.md` conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`2de9f82f6`, run 37). Brief tip still `fceaa6afd`; latest sweep still build 8b103a0d8. New input: `origin/mp/r3-k60-states` batch 24 (`1d2716694`) hands two rows `→ mine`: #758 (signed-out dead end) and #780 (copy-only, order after-sale sections). Split at run start (15:45 rule): A takes #758, B takes #780.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| 创作中心 Creator content center (Me → 创作中心), signed-out state | `App/CreatorContentViews.swift` (`CreatorContentCenterView.issue`) | C | **Fixed (P0 dead end, k60 #758).** `issue(.login)` built `CreatorContentIssueView` without `onLogin`, so a signed-out player saw only the reason text (retry is hidden for `.login`) with no way forward. The center now reads `rootTabSwitch` / `rootSignIn` from the environment and passes `onLogin: rootSignIn.signedOutAction(fallback: rootTabSwitch)`, the same action 我的项目 already uses (`:206`): `.borderedProminent` 登录 (`projects.signInAction`). |
+
+Compile check: two `@Environment` lines added beside the existing `scenePhase`; the helper keeps its `some View` return with one expression. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

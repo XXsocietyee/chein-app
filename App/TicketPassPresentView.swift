@@ -13,7 +13,6 @@ import SwiftUI
     @State private var glowTick = 0
     @State private var checkedIn = false
     @QuestifyReduceMotion private var reduceMotion
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
 
     var body: some View {
         NavigationStack {
@@ -22,12 +21,12 @@ import SwiftUI
                     summary
                     tile.opacity(checkedIn ? 0.6 : 1)
                     if checkedIn {
-                        Label { Text(verbatim: c.t("已入场，玩得开心", "You're in. Have fun.")) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
+                        Label { Text(verbatim: appLocalized("ticketWallet.present.checkedIn", locale: locale)) } icon: { Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText) }
                             .font(.headline)
                             .transition(.opacity)
                             .accessibilityIdentifier("ticketWallet.present.checkedIn")
                     }
-                    Text(verbatim: c.t("亮度已调高，方便扫码。关闭后恢复。", "Brightness is raised for scanning and restored when you close."))
+                    Text(verbatim: appLocalized("ticketWallet.present.brightnessNote", locale: locale))
                         .font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("ticketWallet.present.brightnessNote")
@@ -101,7 +100,7 @@ import SwiftUI
                     .padding(.vertical)
                     .frame(maxWidth: .infinity)
                     .textSelection(.enabled)
-                    .accessibilityLabel(Text(verbatim: c.t("票号", "Ticket number")))
+                    .accessibilityLabel(Text(verbatim: appLocalized("ticketWallet.present.numberLabel", locale: locale)))
                     .accessibilityValue(Text(verbatim: number))
                     .accessibilityIdentifier("ticketWallet.present.number")
             } else {
@@ -111,8 +110,8 @@ import SwiftUI
                     .frame(maxWidth: .infinity).padding(.vertical)
                     .accessibilityHidden(true)
             }
-            Text(verbatim: c.t("到场出示", "Show at the venue")).font(.headline).foregroundStyle(.primary)
-            Text(verbatim: c.t("现场工作人员会为你核验，无需截图。", "Venue staff will check it for you. No screenshot needed."))
+            Text(verbatim: appLocalized("ticketWallet.present.showAtVenue", locale: locale)).font(.headline).foregroundStyle(.primary)
+            Text(verbatim: appLocalized("ticketWallet.present.staffNote", locale: locale))
                 .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)
