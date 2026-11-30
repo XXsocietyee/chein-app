@@ -45,9 +45,22 @@ final class OrderLifecycleTests: XCTestCase {
             XCTAssertEqual(d.summary().state, .refunding)
         }
     }
-    func testManualRefundPrecedesAllPayoutStates() throws {
-        let d = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":1}"#)
-        XCTAssertEqual(d.summary().state, .manualRefund)
+    func testRefundedWinsOverManualCaseWhichPrecedesOtherPayoutStates() throws {
+        // MP order-status.js / list historyState: money already returned is terminal; a manual case cannot cover it.
+        let paidOut = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":1}"#)
+        XCTAssertEqual(paidOut.summary().state, .refunded)
+        let processing = try detail(#""registrationStatus":3,"manualRefundCaseStatus":"PENDING_ASSESSMENT","refundApplication":{"payoutStatus":2}"#)
+        XCTAssertEqual(processing.summary().state, .manualRefund)
+    }
+    func testDetailMatchesListForDateOnlyEndFreeOrderAndPass() throws {
+        let lastDay = try detail(#""registrationStatus":2,"cmsTopic":{"startDate":"2026-10-01","endDate":"2026-10-01"}"#)
+        XCTAssertEqual(lastDay.summary(now: try XCTUnwrap(OrderLifecycleTime.date("2026-10-01 18:00:00"))).state, .inProgress)
+        XCTAssertEqual(lastDay.summary(now: try XCTUnwrap(OrderLifecycleTime.date("2026-10-02 00:00:01"))).state, .completed)
+        let future = "\"cmsActivity\":{\"startDate\":\"2999-01-01 12:00:00\"}"
+        let free = try detail("\"registrationStatus\":2,\"payableAmount\":0,\"refundInfo\":{\"refundable\":false},\(future)")
+        XCTAssertEqual(free.summary().state, .notStarted)
+        let pass = try detail("\"registrationStatus\":2,\"purchaseKind\":2,\"payableAmount\":30,\"refundInfo\":{\"refundable\":false},\(future)")
+        XCTAssertEqual(pass.summary().state, .notStarted)
     }
     func testZeroAmountAndRejectedRefundFallBackToRegistration() throws {
         for refund in [#"{"payoutStatus":5,"refundAmount":0}"#, #"{"payoutStatus":5,"status":2,"refundAmount":20}"#] {

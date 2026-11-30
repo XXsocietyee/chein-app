@@ -134,12 +134,15 @@ public struct OrderLifecycleTimelineRow: Equatable, Identifiable {
     public let done: Bool
 }
 
-/// Exact precedence of orders/order_timeline.dart. Never infer payout from cancellation.
+/// MP utils/order-status.js `summarizeOrderState` precedence, kept in step with the list's `ProfileOrder.historyState`
+/// for the facts a detail read carries: money returned (payout 1/4) wins over a manual case, a date-only end covers
+/// the whole day, and a free order or self-play pass is never 不可退款. Never infer payout from cancellation.
 public extension OrderLifecycleDetail {
     func summary(now: Date = Date()) -> OrderLifecycleSummary {
         func result(_ state: OrderLifecycleState, _ explanation: String, reason: String? = nil) -> OrderLifecycleSummary {
             OrderLifecycleSummary(state: state, explanationKey: "orderLifecycle.explanation." + explanation, serverReason: reason?.isEmpty == false ? reason : nil)
         }
+        if let payout = refundApplication?.payoutStatus, payout == 1 || payout == 4 { return result(.refunded, "refunded") }
         if manualRefundCaseStatus?.isEmpty == false { return result(.manualRefund, "manualRefund", reason: refundReason) }
         if let refund = refundApplication {
             switch refund.payoutStatus {
@@ -163,9 +166,10 @@ public extension OrderLifecycleDetail {
         default: return result(.unknown, "unknown")
         }
         if verificationStatus == 1 { return result(.completed, "verified") }
-        if refundable == false { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
+        let pass = purchaseKind == "SELF_PASS", free = payableAmount == .zero
+        if refundable == false, !pass, !free { return result(.nonRefundable, "nonRefundable", reason: refundReason) }
         let start = OrderLifecycleTime.date(ownerStartDate)
-        let end = OrderLifecycleTime.date(ownerEndDate) ?? start
+        let end = ProfileOrderHistoryClock.end(ownerEndDate) ?? start
         if let end, now > end { return result(.completed, "ended") }
         if let start, now < start { return result(.notStarted, "refundPolicy", reason: refundReason) }
         return result(.inProgress, "refundPolicy", reason: refundReason)
