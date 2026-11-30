@@ -3793,8 +3793,6 @@ Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, han
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
-<<<<<<< HEAD
-=======
 
 ### Run 114 (2026-11-30): merge + re-scan, no gate-flagged file left in the lane
 Merged combined-r7 (clean; 20 App files from states / search / template / club / activity lanes, plus K60 Core contract tests). No new
@@ -3805,4 +3803,3 @@ Gates: `check_design_consistency` PASS (every kind 0 except manual paging 3, han
 
 ### Not done (next run)
 - 3 manual paging, handed (run 100 rows). Simulator look at the next sweep; Retry prominence (run 46, coordinator); switch colour (owner).
->>>>>>> origin/ui/combined-r7
