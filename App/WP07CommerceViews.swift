@@ -67,7 +67,7 @@ struct GroupCheckoutPanel: View {
         switch kind {
         case 5: return Text("wp07.group.kind.group", tableName: "WP07Commerce")
         case 6: return Text("wp07.group.kind.school", tableName: "WP07Commerce")
-        default: return Text(verbatim: "—")
+        default: return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 
@@ -185,7 +185,7 @@ struct CouponUsabilitySection: View {
 
     private func reason(_ row: CouponUsabilityRow) -> Text {
         guard let reason = row.reason, CouponUsabilityRow.knownReasons.contains(reason) else {
-            return Text(verbatim: "—")
+            return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
         switch reason {
         case "AVAILABLE": return Text("wp07.coupon.reason.available", tableName: "WP07Commerce")
@@ -194,7 +194,7 @@ struct CouponUsabilitySection: View {
         case "DISABLED": return Text("wp07.coupon.reason.disabled", tableName: "WP07Commerce")
         case "NOT_STARTED": return Text("wp07.coupon.reason.notStarted", tableName: "WP07Commerce")
         case "COUPON_MISSING": return Text("wp07.coupon.reason.missing", tableName: "WP07Commerce")
-        default: return Text(verbatim: "—")
+        default: return Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
 }

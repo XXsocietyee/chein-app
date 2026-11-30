@@ -828,7 +828,8 @@ struct HomeTodayCard: View {
     /// Kept for DEBUG fixtures that still pass a model; the native card uses the system button press.
     var waveModel: CYPressWaveModel?
 
-    private var copy: CYKitCopy { CYKitCopy(locale: locale) }
+    /// k60 #787 pattern: Today card copy lives in the catalog (en + zh-Hans), not inline pairs.
+    private func t(_ key: String.LocalizationValue) -> String { appLocalized(key, locale: locale) }
 
     private struct Content {
         var eyebrow: String
@@ -850,17 +851,17 @@ struct HomeTodayCard: View {
     private var content: Content {
         switch choice {
         case .ticket(let c):
-            return Content(eyebrow: copy("Today · Your ticket", "今天 · 你的门票"), title: c.title, meta: meta(c),
-                           pill: copy("Show ticket", "出示门票"), symbol: "ticket", imageURL: c.imageURL, action: onTicket, id: "ticket", start: c.start,
+            return Content(eyebrow: t("homeToday.eyebrow.ticket"), title: c.title, meta: meta(c),
+                           pill: t("homeToday.action.showTicket"), symbol: "ticket", imageURL: c.imageURL, action: onTicket, id: "ticket", start: c.start,
                            timeText: timeText(c), placeText: placeText(c))
         case .clubEvent(let c):
-            return Content(eyebrow: copy("Today · Club event", "今天 · 俱乐部活动"), title: c.title, meta: meta(c),
-                           pill: copy("See event", "查看活动"), symbol: "person.3", imageURL: c.imageURL, action: onClubEvent, id: "clubEvent", start: c.start,
+            return Content(eyebrow: t("homeToday.eyebrow.clubEvent"), title: c.title, meta: meta(c),
+                           pill: t("homeToday.action.seeEvent"), symbol: "person.3", imageURL: c.imageURL, action: onClubEvent, id: "clubEvent", start: c.start,
                            timeText: timeText(c), placeText: placeText(c), meetingPoint: c.meetingPoint)
         case .roam:
-            return Content(eyebrow: copy("Today", "今天"), title: copy("Start a roam", "开始一次漫游"),
-                           meta: copy("Walk somewhere new and light up the map.", "走去一个新地方，点亮地图"),
-                           pill: copy("Start a roam", "开始漫游"), symbol: "figure.walk", imageURL: nil, action: onStartRoam, id: "roam")
+            return Content(eyebrow: t("homeToday.eyebrow.today"), title: t("homeToday.roam.title"),
+                           meta: t("homeToday.roam.meta"),
+                           pill: t("homeToday.roam.action"), symbol: "figure.walk", imageURL: nil, action: onStartRoam, id: "roam")
         }
     }
 

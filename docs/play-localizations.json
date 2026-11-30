@@ -106,7 +106,7 @@
   },
   {
     "key": "play.completed.detail",
-    "en": "The server has reported this journey as completed.",
+    "en": "This journey is complete.",
     "zh-Hans": "服务端已确认本次游玩完成。"
   },
   {

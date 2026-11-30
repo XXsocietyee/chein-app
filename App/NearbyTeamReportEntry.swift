@@ -7,18 +7,16 @@ import SwiftUI
     let teamID: Int
     let leader: Bool
     @Environment(\.teamOrientBoardAccess) private var access
-    @Environment(\.locale) private var locale
     @State private var presented = false
-    private var c: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     var body: some View {
         if !leader, teamID > 0, let access, access.enabled {
             Button { presented = true } label: {
-                Text(verbatim: c.t("举报队伍", "Report team"))
+                Text("nearby.team.report")
                     .cyText(.meta).foregroundStyle(CYColor.textTertiary).underline()
                     .frame(minHeight: CYSpacing.minTouchTarget)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(verbatim: c.t("举报这支队伍", "Report this team")))
+            .accessibilityLabel(Text("nearby.team.reportA11y"))
             .accessibilityIdentifier("nearby.team.report.\(teamID)")
             .cySheet(isPresented: $presented) { TeamReportReasonSheet(teamID: teamID) }
         }
