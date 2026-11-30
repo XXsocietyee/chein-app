@@ -210,7 +210,20 @@ import SwiftUI
                     CYSkeleton(variant: .row, label: "d7.channelActivity.loading")
                         .listRowBackground(Color.clear)
                 }
-                if failed { Section { ContentUnavailableView("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle") } }
+                if failed {
+                    // mp-states r3: MP cy-error load-failure (加载失败 · 重新加载): one state with its own retry.
+                    Section {
+                        ContentUnavailableView {
+                            Label("d7.checkinRank.loadFailed", systemImage: "exclamationmark.circle")
+                        } actions: { CYStateActions {
+                            Button("d7.channelActivity.retry") { Task { await load(10) } }
+                                .buttonStyle(.bordered)
+                                .disabled(busy)
+                                .accessibilityIdentifier("checkinRank.retry")
+                        } }
+                    }
+                    .accessibilityIdentifier("checkinRank.failed")
+                }
                 if let page {
                     Section { row(page.me) } header: { Text("d7.checkinRank.me") }
                     if page.othersVisible {
@@ -226,9 +239,11 @@ import SwiftUI
                         } header: { Text("d7.checkinRank.top \(page.limit)") }
                     }
                 }
-                Section {
-                    Button("d7.channelActivity.refresh") { Task { await load(10) } }
-                        .disabled(busy)
+                if !failed {
+                    Section {
+                        Button("d7.channelActivity.refresh") { Task { await load(10) } }
+                            .disabled(busy)
+                    }
                 }
             }
         }

@@ -1447,8 +1447,6 @@ Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0
 
 Rebased on `origin/mp/r3-mine` (tip `0ccafaaf1`, continue 111); merged `origin/ui/combined-r7` (`832872ef5`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift file changed upstream). `origin/mp/r3-mine-b` has nothing new (`7e1b12cc0`, run 35). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22): #705 fixed in continue 111, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): accessibility hint equal to label (0 hits), `.font(.system(size:))` / `.tracking` / `.kerning` (0 hits), `ContentUnavailableView` error states without an action: `MemberTemplateDetailView:68` has 重试 below it, the others are list empty states (no action in the MP either). `MemberIdentityAvatarView:160` literal `用户头像` is a catalog key with en "User avatar". No code change.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 113 (11-30, hourly run): content landing signed-out dead end (k60 #730)
 
@@ -1460,4 +1458,15 @@ Rebased on `origin/mp/r3-mine` (tip `900e47edd`, continue 112); merged `origin/u
 
 Compile check: `CYSignInRequiredState(identifier:title:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted), same one-liner the k60 row names; key `contentLanding.signedOut` is in `Resources/Localizable.xcstrings` (en "Sign in to edit the landing page"); no test or contract reads the old view. No `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 114 (11-30, half-hourly run): Me card greeting read debug values to VoiceOver
+
+Rebased on `origin/mp/r3-mine` (tip `b83725cb5`, continue 113); merged `origin/ui/combined-r7` (`b2f1a983e`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift change upstream). `origin/mp/r3-mine-b` has nothing new (`934f1d4c4`, run 36). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `4e35664e0` (batch 23): #730 fixed in continue 113, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): Chinese UI literals without an en catalog entry (0), empty button actions (only alert cancels), `Text(verbatim:)` literals.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me (`pages/member` profile card), greeting line | `App/MemberHomeHeader.swift:67` | C | **Fixed (P0 a11y).** The greeting `Text` carried `.accessibilityValue("\(role) userType:… clubLeader:…")`, a contract readback string, so VoiceOver read e.g. "早上好, player userType:1 clubLeader:false". The modifier is removed; the line reads only the greeting. Identifier `member.card.greeting` kept; no test or tool reads that value. |
+| Same scan, other hit | `App/MemberSubscriptionAndOrderInvoiceSectionView.swift:143` | — | English engineering header ("w2-03 …"), but the view is not mounted anywhere in `App/` (0 references), so a player can't reach it. Left as is. |
+
+Compile check: one modifier line removed from a modifier chain; the chain still ends in `.accessibilityIdentifier(...)` inside the `if let`. No `//` before a closing brace.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
