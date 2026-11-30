@@ -220,7 +220,7 @@ struct PlayChapterPickRow: Identifiable, Equatable {
                         .accessibilityIdentifier("play.tools.chapters")
                 }
                 if let openPreferences {
-                    Button(action: openPreferences) { Label("playTools.preferences.section", systemImage: "slider.horizontal.3") }
+                    Button(action: openPreferences) { Label("playTools.title", systemImage: "slider.horizontal.3") }
                         .accessibilityIdentifier("play.tools.preferences")
                 }
                 if showsEmergency {

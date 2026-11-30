@@ -25,6 +25,8 @@ public struct PlayToolsAndLeadSheetView: View {
     public var onClose: () -> Void = {}
     /// PLAY-6a: false hides 内容 (cast / evidence / rewards / entry code) when the host has no destinations for them.
     public var showsContentRows: Bool = true
+    /// MP 本局读数 (`wx:if="{{mode!=2}}"`): one static row 章节 N · 已完成 N · 还有游戏 N.
+    public var showsReadings: Bool = false
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -91,6 +93,7 @@ public struct PlayToolsAndLeadSheetView: View {
         onOpenEntryCode: @escaping () -> Void = {},
         onClose: @escaping () -> Void = {},
         showsContentRows: Bool = true,
+        showsReadings: Bool = false,
         evidenceCards: [PlayEvidenceCard] = [],
         locationOn: Bool? = nil,
         onLocationRow: @escaping () -> Void = {},
@@ -145,6 +148,7 @@ public struct PlayToolsAndLeadSheetView: View {
         self.onOpenEntryCode = onOpenEntryCode
         self.onClose = onClose
         self.showsContentRows = showsContentRows
+        self.showsReadings = showsReadings
         self.evidenceCards = evidenceCards
     }
 
@@ -167,13 +171,15 @@ public struct PlayToolsAndLeadSheetView: View {
                         }
                     }
                 }
-                if chapterCount > 0 {
-                    Section("playTools.stats.section") {
-                        LabeledContent("playTools.stats.chapters") { Text(verbatim: "\(chapterCount)").monospacedDigit() }
-                        LabeledContent("playTools.stats.completed") { Text(verbatim: "\(completedCount)").monospacedDigit() }
-                        if remainingGamesCount > 0 {
-                            LabeledContent("playTools.stats.remainingGames") { Text(verbatim: "\(remainingGamesCount)").monospacedDigit() }
-                        }
+                if showsReadings {
+                    // MP pages/play/index.wxml 本局读数: a static row, the three numbers in one line.
+                    Section {
+                        Label {
+                            Text("playTools.stats.section")
+                            Text("playTools.stats.line \(chapterCount) \(completedCount) \(remainingGamesCount)").monospacedDigit()
+                        } icon: { Image(systemName: "info.circle") }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("playTools.stats")
                     }
                 }
                 if scoreDestination != nil || boardDestination != nil {
@@ -250,14 +256,18 @@ public struct PlayToolsAndLeadSheetView: View {
                                     symbol: "point.topleft.down.to.point.bottomright.curvepath", identifier: "playTools.loc.track")
                     }
                 }
-                // MP pages/play/index.wxml 游玩工具 sheet: 背景音乐 / 到站自动播放 / 减少动态效果.
-                Section("playTools.preferences.section") {
+                // MP pages/play/index.wxml 游玩工具, last three rows: 背景音乐 / 旁白 / 动态效果 (on = normal motion,
+                // subtitle 已减少 / 正常播放). The MP shows no group title above them.
+                Section {
                     Toggle("playTools.pref.bgm", isOn: $bgmEnabled)
                         .accessibilityIdentifier("playTools.pref.bgm")
-                    Toggle("playTools.pref.narration", isOn: $narrationAutoplay)
+                    Toggle("playTools.pref.voice", isOn: $narrationAutoplay)
                         .accessibilityIdentifier("playTools.pref.narration")
-                    Toggle("playTools.pref.reduceMotion", isOn: $reduceMotionOverride)
-                        .accessibilityIdentifier("playTools.pref.reduceMotion")
+                    Toggle(isOn: Binding(get: { !reduceMotionOverride }, set: { reduceMotionOverride = !$0 })) {
+                        Text("playTools.pref.motion")
+                        Text(reduceMotionOverride ? "playTools.pref.motion.reduced" : "playTools.pref.motion.normal")
+                    }
+                    .accessibilityIdentifier("playTools.pref.reduceMotion")
                 }
             }
             .navigationTitle(Text("playTools.title"))
@@ -605,5 +615,40 @@ public struct PlayToolsRights: Equatable {
     public init(total: Int, redeemed: Int) {
         self.total = total
         self.redeemed = redeemed
+    }
+}
+
+/// MP `pages/play/index.js` `_applyRoute`: `doneCount` (finished stations) and `remainingGameCount` (stations with a
+/// game template — `normNode` `hasTemplate`: an enabled advanced section, or validationMethod 1/2/3/4/6 — not yet done).
+/// City orientation only; the 本局读数 row is hidden in mode 2.
+enum PlayToolsReadings {
+    static func doneStations(in snapshot: PlaySnapshot) -> Int {
+        snapshot.visibleNodes.filter(snapshot.isDone).count
+    }
+    static func remainingGames(in snapshot: PlaySnapshot) -> Int {
+        snapshot.visibleNodes.filter { hasTemplate($0) && !snapshot.isDone($0) }.count
+    }
+    static func hasTemplate(_ node: PlayNode) -> Bool {
+        if hasAdvanced(node.advancedConfig) { return true }
+        return [1, 2, 3, 4, 6].contains(node.validationMethod ?? 0)
+    }
+    /// MP: any section other than `schemaVersion` that is an object with a truthy `enabled`.
+    static func hasAdvanced(_ config: PlayJSONValue?) -> Bool {
+        guard var value = config else { return false }
+        if case .string(let encoded) = value {
+            guard let decoded = try? JSONDecoder().decode(PlayJSONValue.self, from: Data(encoded.utf8)) else { return false }
+            value = decoded
+        }
+        guard case .object(let fields) = value else { return false }
+        return fields.contains { key, section in
+            guard key != "schemaVersion", case .object(let config) = section else { return false }
+            switch config["enabled"] {
+            case .bool(let on)?: return on
+            case .number(let n)?: return n != 0
+            case .string(let text)?: return !text.isEmpty
+            case .object?, .array?: return true
+            default: return false
+            }
+        }
     }
 }

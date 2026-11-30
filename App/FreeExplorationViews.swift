@@ -337,7 +337,7 @@ struct FreeExplorationStoreName: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 // Mini-program mode 2 keeps 切换章节 in the tools layer (the old bottom-bar left key).
-                PlayToolsMenu(showsChapters: model.snapshot.map { !FreeExplorationStoryFacts(snapshot: $0).isPerkOnly && $0.result.chapters.count > 1 } == true, showsEmergency: model.snapshot != nil,
+                PlayToolsMenu(showsChapters: model.snapshot.map { !FreeExplorationStoryFacts(snapshot: $0).isPerkOnly && $0.result.chapters.count > 1 } == true, showsEmergency: false /* MP D-38 (2026-11-11): 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openPreferences: model.snapshot == nil ? nil : { showPlayTools = true })
             }

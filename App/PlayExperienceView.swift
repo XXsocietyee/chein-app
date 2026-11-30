@@ -797,8 +797,8 @@ struct PlayThemeMusicKey: Equatable {
                     .disabled(model.phase == .submitting || !model.available).accessibilityIdentifier("playx.refresh")
             }
             ToolbarItem(placement: .topBarTrailing) {
-                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done), 紧急求助 always.
-                PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: model.snapshot != nil,
+                // 游玩工具: 切换章节 when the route has more than one chapter (also after the run is done). 紧急求助 is gone (MP D-38).
+                PlayToolsMenu(showsChapters: (model.snapshot?.result.chapters.count ?? 0) > 1, showsEmergency: false /* MP D-38 (2026-11-11): 紧急求助 removed from 游玩工具 */,
                               openChapters: { showChapterPicker = true }, openEmergency: { showEmergencyHelp = true },
                               openScanArrival: hudStop == nil ? nil : { if let id = hudStop?.node.id { selectedNode = id } },
                               openPreferences: openPlayTools)
@@ -827,12 +827,15 @@ struct PlayThemeMusicKey: Equatable {
     private var playToolsSheet: some View {
         PlayToolsAndLeadSheetView(
             chapterCount: model.snapshot?.result.chapters.count ?? 0,
-            completedCount: doneChapterIDs.count,
+            // MP 本局读数: 已完成 counts finished stations (`doneCount`), 还有游戏 the unfinished game stations.
+            completedCount: model.snapshot.map(PlayToolsReadings.doneStations(in:)) ?? 0,
+            remainingGamesCount: model.snapshot.map(PlayToolsReadings.remainingGames(in:)) ?? 0,
             bgmEnabled: $playBGMOn,
             narrationAutoplay: $playNarrationOn,
             reduceMotionOverride: playReducedMotionBinding,
             onClose: { showPlayTools = false },
             showsContentRows: false,
+            showsReadings: model.snapshot.map { $0.result.mode != 2 } ?? false,
             evidenceCards: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [],
             locationOn: Self.locationAuthorized,
             onLocationRow: Self.openLocationSettings,
