@@ -154,6 +154,7 @@ struct CityNoPhotoCover: View {
     var cover: CityDeedPhoto.Cover = .large
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
+    @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var disc: CGFloat = 36
 
     var body: some View {
@@ -174,7 +175,7 @@ struct CityNoPhotoCover: View {
                     Text(verbatim: copy.title(place))
                         .font(cover == .large ? Font.title3.weight(.bold) : CYTypography.label.weight(.semibold))
                         .foregroundStyle(palette.textPrimary)
-                        .lineLimit(1).minimumScaleFactor(0.8)
+                        .lineLimit(typeSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.8)
                     if cover == .large {
                         Text(verbatim: copy("拍下第一张照片", "Take the first photo"))
                             .cyText(.caption).foregroundStyle(palette.textSecondary).lineLimit(1)

@@ -16,6 +16,9 @@ import AVFoundation
     private var interrupted: (() -> Void)?
     init(enabled: @escaping () -> Bool = { false }) { self.enabled = enabled; super.init() }
 
+    /// True when the player turned the microphone off for the app (Settings › 城瘾 › 麦克风).
+    static var microphoneDenied: Bool { AVAudioApplication.shared.recordPermission == .denied }
+
     /// Only an explicit Record action may call this method.
     func record(finished: @escaping (Result<IMVoiceClip, Error>) -> Void, interrupted: @escaping () -> Void) async throws {
         guard enabled(), recorder == nil else { throw IMVoiceFailure.unavailable }

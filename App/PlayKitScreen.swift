@@ -334,6 +334,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
 
 @MainActor struct PlayKitPayloadReadback: View {
     let payload: [String: PlayWireValue]
+    @Environment(\.locale) private var locale
     /// Shows what the player chose, never the request field names.
     var body: some View {
         ForEach(payload.keys.sorted(), id: \.self) { key in
@@ -347,10 +348,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         case .string(let text): return text
         case .integer(let number): return String(number)
         case .number(let number): return String(number)
-        case .bool(let value): return String(value)
-        case .array(let values): return values.map(display).joined(separator: ", ")
+        case .bool(let value): return value ? appLocalized("creator.yes", locale: locale) : appLocalized("creator.no", locale: locale)
+        case .array(let values): return values.filter { $0 != .null }.map(display).joined(separator: ", ")
         case .object(let values): return values.keys.sorted().map { "\($0): \(display(values[$0]!))" }.joined(separator: "\n")
-        case .null: return "—"
+        case .null: return ""
         }
     }
 }

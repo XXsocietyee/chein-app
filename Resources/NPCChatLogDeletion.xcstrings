@@ -54,7 +54,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These chat logs will be permanently deleted from your account and can't be recovered. Records of this request are kept. The request is sent once and won't retry automatically."
+            "value": "These chat logs will be permanently deleted from your account and can't be recovered. A record of this request is kept. It's sent only once."
           }
         },
         "zh-Hans": {
@@ -86,7 +86,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The records below were read again after deletion. Anything still shown remains on the server."
+            "value": "The list below was refreshed after deleting. Anything still shown is still saved."
           }
         },
         "zh-Hans": {
@@ -102,7 +102,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Log rows the server reported deleted"
+            "value": "Logs deleted"
           }
         },
         "zh-Hans": {
@@ -134,7 +134,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deletion could not be confirmed. Read the records again to check what remains."
+            "value": "We couldn't confirm the deletion. Refresh the list to see what's left."
           }
         },
         "zh-Hans": {
@@ -150,7 +150,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deletion could not be confirmed. Read the records again to check what remains."
+            "value": "We couldn't confirm the deletion. Refresh the list to see what's left."
           }
         },
         "zh-Hans": {
@@ -166,7 +166,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server did not confirm this deletion. Read the records again to check what remains."
+            "value": "The deletion wasn't confirmed. Refresh the list to see what's left."
           }
         },
         "zh-Hans": {
@@ -182,7 +182,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in again. The server did not accept this deletion."
+            "value": "Sign in again. Nothing was deleted."
           }
         },
         "zh-Hans": {
@@ -198,7 +198,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account, session, or authorization changed. The deletion result was discarded; read the records again to check."
+            "value": "Your account or sign-in changed, so this result was discarded. Refresh the list to check."
           }
         },
         "zh-Hans": {
@@ -214,7 +214,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deletion could not be confirmed. Read the records again to check what remains."
+            "value": "We couldn't confirm the deletion. Refresh the list to see what's left."
           }
         },
         "zh-Hans": {
@@ -230,7 +230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deleting NPC chat logs is not currently approved for this account and service. Nothing was sent."
+            "value": "Deleting NPC chat logs isn't available for this account yet. Nothing was sent."
           }
         },
         "zh-Hans": {
@@ -278,7 +278,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The deletion result is unknown and the request was not resent. The records were read again to show what remains; you can choose to delete again."
+            "value": "We couldn't confirm the deletion, and it wasn't sent again. The list was refreshed to show what's left; you can delete again."
           }
         },
         "zh-Hans": {
