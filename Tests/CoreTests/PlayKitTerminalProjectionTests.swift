@@ -32,3 +32,22 @@ final class PlayKitTerminalProjectionTests: XCTestCase {
         XCTAssertEqual(PlayKitTerminalProjection.tidy("好，  走"), "好，走")
     }
 }
+
+/// MP `playkit-album` upload states (G1-playkit-a).
+final class PlayKitAlbumUploadStateTests: XCTestCase {
+    func testCtaAndLineFollowMPOrder() {
+        XCTAssertEqual(PlayKitAlbumUploadState.none.ctaKey, "playkit.album.complete")
+        XCTAssertNil(PlayKitAlbumUploadState.none.lineKey)
+        XCTAssertEqual(PlayKitAlbumUploadState.uploaded.ctaKey, "playkit.album.cta.resubmit")
+        XCTAssertTrue(PlayKitAlbumUploadState.uploaded.offersReselect)
+        XCTAssertEqual(PlayKitAlbumUploadState.retry.lineKey, "playkit.album.status.retry")
+        XCTAssertEqual(PlayKitAlbumUploadState.rejected.ctaKey, "playkit.album.cta.reselect")
+        XCTAssertFalse(PlayKitAlbumUploadState.reselect.offersReselect)
+    }
+    func testFailureMapping() {
+        XCTAssertEqual(PlayKitAlbumUploadState.failure(.unknownResult), .retry)
+        XCTAssertEqual(PlayKitAlbumUploadState.failure(.rejected(400, "照片审核中")), .reviewPending)
+        XCTAssertEqual(PlayKitAlbumUploadState.failure(.rejected(400, "审核未通过")), .rejected)
+        XCTAssertEqual(PlayKitAlbumUploadState.failure(.malformed), .reselect)
+    }
+}

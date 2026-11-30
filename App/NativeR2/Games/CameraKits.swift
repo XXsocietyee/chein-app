@@ -296,6 +296,9 @@ import VisionKit
     var approvedHosts: Set<String> = []
     var complete: (() -> Void)? = nil
     var close: () -> Void
+    /// MP `uploaded` / `uploadFailure`: drives the status line, the CTA label and 重新选择照片.
+    var upload: PlayKitAlbumUploadState = .none
+    var reselect: (() -> Void)? = nil
     @State private var current = 0
     @State private var pageWidth: CGFloat = 0
     @State private var openedAt = Date()
@@ -352,13 +355,25 @@ import VisionKit
                     .multilineTextAlignment(.center)
                     .accessibilityIdentifier("playkit.album.locked")
             }
-            if projection.completionEnabled && !projection.done, let complete {
-                Button(action: complete) {
-                    Label("playkit.album.complete", systemImage: "camera").frame(maxWidth: .infinity)
+            if projection.completionEnabled && !projection.done {
+                if let line = upload.lineKey {
+                    Text(LocalizedStringKey(line))
+                        .font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("playkit.album.status")
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("playkit.album.complete")
+                if let complete {
+                    Button(action: complete) {
+                        Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityIdentifier("playkit.album.complete")
+                }
+                if upload.offersReselect, let reselect {
+                    Button("playkit.album.cta.reselect", action: reselect)
+                        .accessibilityIdentifier("playkit.album.reselect")
+                }
             }
             Button("playkit.album.close", action: close)
                 .buttonStyle(.bordered)

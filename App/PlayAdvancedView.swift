@@ -27,6 +27,10 @@ import SwiftUI
     @State private var kitDirty = false
     @State private var albumCapture = false
     @State private var showingAlbumRetry = false
+    /// MP album completion: one pick (camera or library) → upload → SUBMIT_ALBUM, with its upload state.
+    @State private var albumUpload: PlayKitAlbumUploadState = .none
+    @State private var albumUploadedURL: String?
+    @State private var albumSourceChoice = false
     @State private var toastMessage: String?
     @Environment(\.locale) private var locale
     @Environment(\.nativePlatformRuntime) private var nativePlatform
@@ -229,13 +233,23 @@ extension PlayAdvancedView {
                 if let state = model.state, let album = PlayKitAlbumProjection(state: state) {
                     ScrollView {
                         if NativeR2Flags.games {
-                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
+                            CameraAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil },
+                                            upload: albumUpload, reselect: albumFinish == nil ? nil : { albumUpload = .none; albumSourceChoice = true })
                         } else {
                             PlayKitAlbumView(projection: album, approvedHosts: approvedArtworkHosts, complete: albumComplete ?? albumFinish, close: { openKit = nil })
                         }
                         albumCapturePanel
                         if let issue = model.issue { PlayExperienceIssueView(issue: issue).padding(.horizontal) }
                     }
+                    // MP `wx.chooseMedia` sourceType camera + album, one photo.
+                    .confirmationDialog(Text("playkit.album.complete"), isPresented: $albumSourceChoice, titleVisibility: .hidden) {
+                        Button("playkit.album.source.camera") { albumChoose(library: false) }
+                        if device?.supportsLibraryPhotos == true {
+                            Button("playkit.album.source.library") { albumChoose(library: true) }
+                        }
+                        Button("playkit.cancel", role: .cancel) {}
+                    }
+                    .onChange(of: albumIdentity) { _, _ in albumUpload = .none; albumUploadedURL = nil }
                 } else { CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable") }
             }
             .modifier(PlayAdvancedKitSheetChrome(key: sheet.key, close: { openKit = nil }))
@@ -261,7 +275,44 @@ extension PlayAdvancedView {
         guard model.phase != "unknown", model.pending?.action != PlayKitPublishedWrites.albumAction,
               let state = model.state, let album = PlayKitAlbumProjection(state: state),
               album.completionEnabled, !album.done, model.canInteract else { return nil }
-        return { albumCapture = true }
+        return { albumCTA() }
+    }
+
+    /// MP `onCta`: review_pending → the review modal; uploaded → resubmit the same evidence; retry → upload the
+    /// same photo again; otherwise pick a photo. Without a device provider the gated capture panel shows instead.
+    private func albumCTA() {
+        guard device != nil else { albumCapture = true; return }
+        switch albumUpload {
+        case .reviewPending: showingAlbumRetry = true
+        case .uploaded:
+            if let url = albumUploadedURL { submitAlbum(url: url) } else { albumSourceChoice = true }
+        case .retry: Task { await albumUploadAndSubmit() }
+        case .none, .rejected, .reselect: albumSourceChoice = true
+        }
+    }
+
+    private func albumChoose(library: Bool) {
+        guard let device else { albumCapture = true; return }
+        albumUpload = .none; albumUploadedURL = nil
+        Task {
+            await device.capture(.photo, usePhotoLibrary: library)
+            guard device.output != nil else {
+                if device.issue != nil { albumUpload = .reselect }
+                return
+            }
+            await albumUploadAndSubmit()
+        }
+    }
+
+    private func albumUploadAndSubmit() async {
+        guard let device else { return }
+        if device.reviewedPhoto() == nil { await device.uploadPhoto() }
+        guard case .photo(uploadedURL: let url)? = device.reviewedPhoto() else {
+            albumUpload = PlayKitAlbumUploadState.failure(device.issue)
+            return
+        }
+        albumUploadedURL = url; albumUpload = .uploaded
+        submitAlbum(url: url)
     }
 
     @ViewBuilder private var albumCapturePanel: some View {

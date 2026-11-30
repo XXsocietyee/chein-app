@@ -57,6 +57,17 @@ S = {
     # play-stage 限时条
     'playkit.limit.label': ('Time limit', '限时'),
     'playkit.limit.secondsLeft %lld': ('%lld seconds left', '还剩 %lld 秒'),
+    # playkit-album upload states
+    'playkit.album.status.reviewPending': ('Photo under review', '照片审核中'),
+    'playkit.album.status.rejected': ("The photo didn't pass review", '照片未通过审核'),
+    'playkit.album.status.retry': ("Network or service error. The photo isn't submitted yet; you can upload the same one again", '网络或服务暂时异常，照片还没提交；可以重试上传同一张'),
+    'playkit.album.status.reselect': ("This photo couldn't upload. Choose another photo", '这张照片没能上传，请重新选择照片'),
+    'playkit.album.cta.review': ('View / retry review', '查看/重试审核'),
+    'playkit.album.cta.retryUpload': ('Upload this photo again', '重试上传这张照片'),
+    'playkit.album.cta.resubmit': ('Submit the photo again', '重新提交照片'),
+    'playkit.album.cta.reselect': ('Choose another photo', '重新选择照片'),
+    'playkit.album.source.camera': ('Take a photo', '拍照'),
+    'playkit.album.source.library': ('Choose from Photos', '从相册选择'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }
