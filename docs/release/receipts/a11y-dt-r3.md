@@ -1535,7 +1535,25 @@ Merged `origin/ui/combined-r7` (10 other lanes' receipts conflicted; took combin
 - `OfficialPrivateFactsText.window` (official inbox row `OfficialPrivateViews.swift:53`, invite action window `OfficialActionViews.swift:276`): the visible "12/5 2:00 PM (Beijing time) — 12/6 …" stays (MP copy); VoiceOver now hears "December 5, 2:00 PM, Beijing time to December 6, …" (zh "12月5日 14:00至…") instead of "12 slash 5 … dash". New `OfficialPrivateFactsText.spokenWindow` + 2 Localizable keys (`official.w206.window.time.spoken`, `official.w206.window.range.spoken`).
 - `MiniCropView` nav title "Crop 2/3": won't fix here. `navigationTitle` has no separate spoken label, and the in-page counter (`MiniCropView.swift:127`) already speaks "Crop, image 2 of 3"; changing the visible copy belongs to mp-publish (`tools/build_publish_parity_localizations.py` pins it).
 
+### Run 107 (11-30)
+Merged `origin/ui/combined-r7` (mp-states receipt conflicted; took combined's version). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 106 Not done: pages in the area without a row. New scan: informational text drawn in the SwiftUI `.tertiary` hierarchical style (`tertiaryLabel`, about 2.3:1 on white / grouped background, below the 4.5:1 text minimum and the 3:1 large-text minimum). Scripted over player views (merchant / fixture / creator / editor / internal skipped): 13 informational lines in 10 files → `.secondary` (the same move as the earlier own-profile club-post date row; `test_native_ui_accessibility_semantics` already bans `.tertiary` on the semantic views). `CYColor.textTertiary` is not affected: in native mode it resolves to `secondaryLabel` (fallback `#6B6B6B`, 5.3:1). Look unchanged otherwise (no MP section touched).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| search map route preview (step list) | `SearchRoutePreviewView.swift:55` | ✓ | step number `.tertiary` → `.secondary` | Done |
+| `subpackagePass` bundle detail (item row terms) | `BundleDetailView.swift:201` | ✓ | terms line → `.secondary` | Done |
+| `pages/topic` discovery row meta (预览 / 实验) | `DiscoveryComponents.swift:181-182` | ✓ | status word → `.secondary` (same as the rest of the meta line) | Done |
+| club posts feed (repost time, image caption) | `ClubCommunityViews.swift:672, 1557` | ✓ | → `.secondary` | Done |
+| `pages/templatedetail` publisher subtitle | `TemplateDetailXbChrome.swift:46` | ✓ | → `.secondary` | Done |
+| `subpackagePass` bundle refund quote footer (policy version) | `BundleRefundQuoteView.swift:52` | ✓ | → `.secondary` | Done |
+| `subpackageMember` score appeal detail (session line) | `MemberScoreAppealDetailView.swift:24` | ✓ | → `.secondary` | Done |
+| `subpackageJourney` report stat tile (未计分 / unknown) | `JourneyReportViews.swift:690, 694` | ✓ | "Not scored" and the unknown value → `.secondary` | Done |
+| `pages/playkit` personal profile answers (empty value) | `PlayKitPersonalForms.swift:79` | ✓ | "Not filled in" → `.secondary` | Done |
+| club topic detail session rows (address line) | `ClubGovernanceViews.swift:2027` | ✓ | → `.secondary` | Done |
+| Not edited | `CastViews.swift` (story flow, on hold), `ChannelAdmissionGovernanceView.swift` (request ids, support-only), `TemplatePlayerPreviewPager.swift` (creator preview), `RewardCouponSelector.swift` (picker placeholder, system placeholder look), dash "—" cells in friend views | — | — | Skipped |
+
 ## Not done (next run starts here)
+- Run 107 finished the `.tertiary` text contrast scan (13 lines, 10 files). Next: pages in the area without a row; candidate: `.opacity(0.4–0.6)` applied to informational `Text` (faded labels below 4.5:1).
 - Run 106 closed the month/day spoken dates (official service window). Next: pages in the area without a row.
 - Run 105 finished the month/day spoken dates (ticket tag, roam route name, IM row time, chat divider). Left: `OfficialPrivateFactsText.window` (Text concatenation "12/5 2:00 PM (Beijing time)" — needs a parallel spoken builder), `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
 - Run 104 finished the player "n/N" counter list (9 fixed). Left, lower priority: month/day "%lld/%lld" dates read as dates (`IMInboxViews`, `TicketWalletView:485`, `RoamSubpageParityViews:208`, `OfficialPrivateFactsText`, `TopicPurchaseRevealMount`); `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.

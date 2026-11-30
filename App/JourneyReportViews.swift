@@ -687,11 +687,11 @@ struct JourneyReportView: View {
                 Text(verbatim: value).cyText(.dataXL).monospacedDigit().foregroundStyle(CYColor.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
             } else if unscoredTile {
-                Text("mp.report.notScored").font(.headline).foregroundStyle(.tertiary)
+                Text("mp.report.notScored").font(.headline).foregroundStyle(.secondary)
                     .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.center)
                     .accessibilityIdentifier("journeyReport.notScored")
             } else {
-                Text(verbatim: MPText.unknown).cyText(.dataXL).foregroundStyle(.tertiary)
+                Text(verbatim: MPText.unknown).cyText(.dataXL).foregroundStyle(.secondary)
             }
             Text(item.label).cyText(.meta).foregroundStyle(CYColor.textSecondary)
         }
