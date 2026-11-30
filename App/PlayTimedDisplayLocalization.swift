@@ -7,13 +7,8 @@ enum PlayTimedDisplayLocalization {
 
     static func number(_ value: Double, precision: Precision = .hundredths, locale: Locale) -> String {
         guard value.isFinite else { return "—" }
-        let format: String
-        switch precision {
-        case .tenths: format = "%.1f"
-        case .hundredths: format = "%.2f"
-        case .thousandths: format = "%.3f"
-        }
-        return String(format: format, locale: locale, value)
+        if precision == .thousandths { return String(format: "%.3f", locale: locale, value) }
+        return String(format: precision == .tenths ? "%.1f" : "%.2f", locale: locale, value)
     }
 
     static func seconds(_ value: Double, precision: Precision = .hundredths, locale: Locale) -> String {

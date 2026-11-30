@@ -93,6 +93,8 @@ import SwiftUI
                 .onChange(of: active) { _, value in if !value { interrupt() } }
                 .onChange(of: scenePhase) { _, value in if value != .active { interrupt() } }
                 .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+                // MP playkit-reaction: the last round's tap submits (`最快 N 毫秒`), no extra button.
+                .onChange(of: reaction.phase) { _, next in if kind == .reaction, next == .measured { submitReaction() } }
                 .onDisappear { mounted = false; interrupt() }
             if kind == .reaction { reactionSections } else { timedSections }
             statusSection
@@ -492,8 +494,9 @@ import SwiftUI
             // MP: the stage itself is the button (点一下开始 / 点一下进入下一轮 / 点一下重来); only the result goes on the bar.
             switch reaction.phase {
             case .measured:
+                // Normally already sent by itself (MP submits after the last round); stays as the resend.
                 return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled, identifier: "playkit.challenge.submit", action: {
-                    requestReview("SUBMIT_REACTION", withAttempt(["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))]), {})
+                    submitReaction()
                 })
             default:
                 return nil
@@ -618,6 +621,10 @@ import SwiftUI
         guard PlayKitChallengeAttempt.kinds.contains(kind),
               let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) else { return payload }
         var next = payload; next[PlayKitChallengeAttempt.key] = .int(id); return next
+    }
+    private func submitReaction() {
+        guard kind == .reaction, enabled, reaction.phase == .measured else { return }
+        requestReview("SUBMIT_REACTION", withAttempt(["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))]), {})
     }
     private func start() {
         guard enabled, validConfiguration else { return }

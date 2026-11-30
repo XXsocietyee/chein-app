@@ -578,7 +578,7 @@ extension PlayKitScreen {
             }
         } else if let device {
             CameraScanInput(model: device, identity: cameraEvidenceIdentity, enabled: enabled, onDirty: { dirty = true }) { code in
-                prepare("SUBMIT_SCAN", ["code": .string(code)])
+                nativePrepare("SUBMIT_SCAN", ["code": .string(code)])
             }
         } else {
             Section { Label("playkit.camera.gated", systemImage: "camera") }

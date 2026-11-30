@@ -19,6 +19,9 @@ enum NativeGameKits {
     /// Kits drawn by a child view that publishes its own bottom-bar action.
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
                                                      .jigsaw, .scratchCard, .compare]
+    /// G1-playkit-c: kits whose MP component writes straight from the tap (`nativeWriteDirect`, no confirm sheet).
+    static let directWriteKinds: Set<PlayKitScreenKind> = [.qa, .typeIn, .reaction, .stopwatch, .quietHold, .shout,
+                                                           .scan, .random, .sort, .slowTask]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
 }
@@ -138,7 +141,30 @@ extension PlayKitScreen {
     /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         nativeExpectResult = true
+        if NativeGameKits.directWriteKinds.contains(kind) { nativeWriteDirect(action, payload, completion); return }
         prepare(action, payload, completion)
+    }
+
+    /// MP `playkit-*` components fire start / submit / skip / draw straight from the tap (no confirm sheet).
+    /// Same frozen review (`model.review`: version, session and input contract) and the same write outlet as the
+    /// sheet's 确认 (`performWriteOptIn` → `model.submit`); only the extra confirmation tap is gone.
+    func nativeWriteDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        guard model.pending == nil, model.phase != "submitting" else { return }
+        let frozen: PlayKitActionReview
+        do { frozen = try model.review(kind: kind.rawValue, action: action, detail: payload) }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; return }
+        issue = nil
+        let expectedLifetime = lifetime
+        Task {
+            let submitted = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"],
+                explicitKey: frozen.id.uuidString
+            ) {
+                await model.submit(frozen)
+            }
+            if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion() }
+        }
     }
 
     /// MP `readfail` / `micdenied`: the report goes straight to the server (no review, like the MP), only when

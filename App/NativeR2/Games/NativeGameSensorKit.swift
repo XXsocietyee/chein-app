@@ -51,6 +51,12 @@ import SwiftUI
                     if value == .background || (value != .active && stage.phase != .authorizing) { stage.interrupt(.interrupted) }
                 }
                 .onChange(of: submitKey, initial: true) { _, _ in publish(primaryAction) }
+                // MP quiethold / shout: one tap on 开始 — listen, then the run starts and submits by itself.
+                .onChange(of: stage.phase) { _, next in
+                    guard audioKit, enabled, active else { return }
+                    if next == .ready { startRun() }
+                    if next == .measured { submitRun() }
+                }
                 .onDisappear { stage.interrupt(.interrupted) }
             if let issue = stage.issue, issue == .permissionDenied || issue == .sensorUnavailable || issue == .configurationUnavailable {
                 Section { permissionView(issue) }
@@ -74,7 +80,8 @@ import SwiftUI
                     .accessibilityIdentifier("playkit.sensor.skip")
                 }
             }
-            if [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
+            // MP quiethold / shout have no stop button: 退出 on the stage ends the run.
+            if !audioKit, [.authorizing, .calibrating, .running, .ready].contains(stage.phase) {
                 Section {
                     Button("playkit.sensor.stop", role: .cancel) { stage.interrupt(.interrupted) }
                         .accessibilityIdentifier("playkit.sensor.stop")
@@ -96,12 +103,16 @@ import SwiftUI
 
     private var purposeSection: some View {
         Section {
-            Text(LocalizedStringKey("playkit.sensor.purpose." + kind.rawValue))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("playkit.sensor.purpose")
+            // MP quiethold / shout open on the kicker alone; the microphone purpose lives in the system prompt
+            // (NSMicrophoneUsageDescription), not as an extra paragraph on the play screen.
+            if !audioKit {
+                Text(LocalizedStringKey("playkit.sensor.purpose." + kind.rawValue))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("playkit.sensor.purpose")
+            }
             kicker
         } footer: {
-            if kind == .quietHold || kind == .shout { Text("playkit.sensor.audioPrivacy") }
+            EmptyView()
         }
     }
 
@@ -150,8 +161,10 @@ import SwiftUI
             }
             board
         } header: {
-            Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
-                .accessibilityIdentifier("playkit.sensor.phase")
+            if !audioKit {
+                Text(LocalizedStringKey("playkit.sensor.phase." + stage.phase.rawValue))
+                    .accessibilityIdentifier("playkit.sensor.phase")
+            }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: stage.ball.hits) { old, next in kind == .ballShake && next > old }
         .sensoryFeedback(.warning, trigger: kind == .quietHold && stage.quiet.exceeded, condition: CYHapticTransition.turnedOn)
@@ -358,34 +371,59 @@ import SwiftUI
     private var primaryAction: NativeGameSubmit? {
         // MP: once skipped the start button is gone (`wx:elif="{{!skipped}}"`).
         guard segment["skipped"].bool != true else { return nil }
+        if audioKit {
+            // MP buttons: 开始 → 准备中 (listening / server start) → 安静中 | 喊！ while running.
+            switch stage.phase {
+            case .idle, .interrupted:
+                return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active && stage.supported,
+                                        identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
+            case .authorizing, .calibrating, .ready:
+                return NativeGameSubmit(title: Text("playkit.sensor.preparing"), enabled: false,
+                                        identifier: "playkit.sensor.preparing", action: {})
+            case .running:
+                return NativeGameSubmit(title: Text(kind == .quietHold ? "playkit.quiet.running" : "playkit.shout.running"),
+                                        enabled: false, identifier: "playkit.sensor.running", action: {})
+            case .measured:
+                // Normally already sent by itself; this stays as the resend if that write did not go out.
+                return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
+                                        identifier: "playkit.sensor.review", action: { submitRun() })
+            }
+        }
         switch stage.phase {
         case .measured:
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
-                                    identifier: "playkit.sensor.review", action: {
-                guard var payload = stage.payload else { return }
-                // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
-                if PlayKitChallengeAttempt.kinds.contains(kind),
-                   let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
-                    payload[PlayKitChallengeAttempt.key] = .int(id)
-                }
-                requestReview(stage.submitAction, payload, {})
-            })
+                                    identifier: "playkit.sensor.review", action: { submitRun() })
         case .ready:
             return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
-                                    identifier: "playkit.sensor.start", action: {
-                let token = stage.attempt
-                attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
-                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
-                    // Called only after a successful, current server acknowledgement.
-                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
-                }
-            })
+                                    identifier: "playkit.sensor.start", action: { startRun() })
         case .idle, .interrupted:
             return NativeGameSubmit(title: Text(LocalizedStringKey(kind == .compass ? "playkit.compass.begin" : "playkit.sensor.calibrate")),
                                     enabled: enabled && active && stage.supported,
                                     identifier: "playkit.sensor.calibrate", action: { onDirty(); stage.begin(active: active) })
         default:
             return nil
+        }
+    }
+
+    /// Quiet-hold and shout: the MP audio kits (one-tap flow, no purpose paragraph or stop button).
+    private var audioKit: Bool { kind == .quietHold || kind == .shout }
+
+    private func submitRun() {
+        guard enabled, active, var payload = stage.payload else { return }
+        // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
+        if PlayKitChallengeAttempt.kinds.contains(kind),
+           let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
+            payload[PlayKitChallengeAttempt.key] = .int(id)
+        }
+        requestReview(stage.submitAction, payload, {})
+    }
+
+    private func startRun() {
+        let token = stage.attempt
+        attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
+        requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+            // Called only after a successful, current server acknowledgement.
+            if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
         }
     }
 
