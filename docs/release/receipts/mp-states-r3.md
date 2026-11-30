@@ -940,3 +940,10 @@ Merged `origin/ui/combined-r7` (clean). The twin run had already pushed the crea
 | MP page → native view | MP state | Before | After |
 |---|---|---|---|
 | 创建俱乐部 / 管理 sheet (`ClubOperationsEntryButton` sheet in `App/ClubOperationsViews.swift`, from 俱乐部 home / detail) — code read (level C) | MP `club/create` guest → 登录 (global login) | inside the create / manage **sheet** the root sign-in sheet cannot present (a sheet is already up), so the new 登录 did nothing there | the entry button injects a `rootSignIn` into its sheet that closes the sheet first and opens the root sign-in sheet 450 ms later (same as `MPReviewedPageScreen.entrySignIn`); covers 申请成为主理人 pushed inside that sheet too; pushed pages unchanged; no new keys |
+
+### Run 11-30 ~01:20 UTC (half-hourly, A lane)
+Rebased onto `origin/mp/r3-states` (no new twin push). Open rows at start: none (Not done = none; no coordinator row for mp-states after the 03:12 sweep; latest sweep still 8b103a0d8; contract-cleanup rows closed; no new `→ states` rows in `k60-states-r3.md`). Scan: in-section loaders that were a bare `ProgressView()` and failures with no retry.
+
+| MP page → native view | MP state | Before | After |
+|---|---|---|---|
+| 提交审核 · 当前审核任务 section (`ApprovedTopicReviewObservationSection`, inside `ApprovedTopicReviewRequestView`) — code read (level C) | MP section loading → cy-skeleton row; read failure → cy-inline-error + 重试 | a bare `ProgressView()` spinner while reading; the failure was a plain body line with no retry next to it (only the separate 查看当前审核任务 button lower down) | loading is `CYSkeleton(variant: .row, label: "cy.state.loading")`; the failure is the kit `CYSectionFailure` (red footnote, or offline look) with a borderless `common.retry` that calls the same `model.observe(original)`, disabled with `!model.flow.canObserve`; id `topicReview.current.failed` kept, new id `topicReview.current.retry`; no new keys |

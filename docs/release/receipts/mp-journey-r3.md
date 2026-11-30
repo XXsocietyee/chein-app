@@ -511,7 +511,10 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -526,8 +529,11 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 - 11-29 (playkit "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · no new strings (existing `playkit.accusation.someone`, `playkit.walk.*`). **A half done**, run stopped.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -540,8 +546,11 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit` action review sheet (`PlayKitPayloadReadback`, before 确认提交) — level A (game) | `App/PlayKitScreen.swift` | a yes/no answer showed raw `true` / `false` (English in the zh UI) and a null list item "—" → 是 / 否 · Yes / No (existing `creator.yes|no` via `appLocalized`), null items dropped | done |
 - 11-30 (journey check / profile / review readback): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens`, `test_journey_check_cancelled_entry`, `test_journey_role_view`, `test_reasoning_feedback_lifecycle`, `test_playkit_*` OK · no new strings (existing `profile.fieldEdit.empty`, `creator.yes|no`). **A half done**, run stopped.
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 **A lane, 11-30 half-hourly run (after the journey-check run):** merged `origin/ui/combined-r7` (`832872ef5`; other lanes' receipt conflicts resolved to combined's side). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`). `origin/mp/r3-k60-states` still batch 22 (nothing new for journey); B half has nothing open. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued:
 
@@ -550,4 +559,14 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 | `pages/playkit/components/playkit-dailysign` 今日城市签 ticket (`index.wxml`: address `wx:if`, 签号 column `wx:if="{{serialLabel}}"`, `signer \|\| '这一站的发起人'`, `leftAt \|\| '这一站开场'`) — level A (game) | `App/PlayKitDecisionProgressViews.swift` `PlayKitDailySignTicket` | every unsent field printed "—" (date, address, a giant "—" 签号, signer, left-at, the line) → MP rules: date / address / 签号 column hidden when unsent, 留签人 / 留于 use the MP fallbacks (existing `playkit.daily.signerDefault` / `leftAtDefault`, same as `NativeR2/Games/ChoiceKits.swift`), empty line list prints nothing | done |
 | `pages/play` scene weather events sheet — level B (no MP `ruleName` field; native-only list) | `App/PlaySceneWeather.swift` `PlayWeatherEventRow` | an unnamed rule showed "—" as the row title → 场景事件 / Scene event (new key `weather.events.unnamed`) | done |
 - 11-30 (daily-sign / weather "—"): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_playkit_native_screens` OK · one new string `weather.events.unnamed` (en + zh-Hans). **A half done**, run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+**A lane, 11-30 hourly run (after the daily-sign run):** merged `origin/ui/combined-r7` (`832872ef5`+; mp-roam / mp-states receipt conflicts resolved to combined's side); `origin/mp/r3-journey-b` (`bd7ce1eb4`, B half has nothing open) already in. Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 23 (`4e35664e0`, #726 free-explore arrival ✓) hands nothing to journey. No Not done row left; OWNER GOAL P0/P1 "—"-as-data re-scan continued (`CityKit/*` "—" readings are the roam city game, not this area):
+
+| MP page | Native view | Difference | Status |
+|---|---|---|---|
+| `pages/play/components/advanced-game` 排行榜 (`index.js:542-543` `metricValue: … ${row.elapsedSeconds \|\| 0}s / completedUnits \|\| 0 / score \|\| 0`) — level A (game) | `App/PlayAdvancedTeamViews.swift` `PlayAdvancedLeaderboardView` row | a row without its metric showed "—" (spoken 未知) where the MP prints 0 / 0s → reads 0 or "0 s" like the MP; rank "—" kept (spoken 未知; MP prints the server rank) | done |
+- 11-30 (advanced leaderboard metric): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · `test_advanced_team_ui_contract` OK (6) · no new strings. **A half done**, run stopped.
 >>>>>>> origin/ui/combined-r7

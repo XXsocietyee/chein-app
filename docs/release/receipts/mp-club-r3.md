@@ -1064,7 +1064,10 @@ Gates: generate OK, scaffold OK, a11y 0 new, ratchet new 0, design consistency P
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -1081,8 +1084,11 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 
@@ -1095,8 +1101,11 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | Scan, no change | `ClubStoryViews.duration` `1h 30min`, `ClubAIDesignView:73` minutes, `ClubDetailR8Mounts:627` leaderboard time | — | Match the MP (`topic-story` `durationText` prints `h` / `min` in zh too) or already localized (`clubR8.lb.*`) |
 Gates: scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 113: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0 scan: text that ignores the in-app language switch
 Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; no club file changed).
@@ -1110,4 +1119,17 @@ The in-app switcher (`LanguageSwitcher` → `AppLanguageRuntime.active`) changes
 | `pages/club/detail` 带队进度 collapsed summary 「带队进度 · 当前站」 (level B) | `App/ClubLeadProgressView.swift:238` | Unchanged | **Fixed (P0, wrong language).** The station name now resolves with the view's locale (`@Environment(\.locale)` added) |
 | Scan, no change | other `Club*.swift` (no `NSLocalizedString` / `localizedString(forKey:)`; remaining `String(localized:)` calls all pass a locale) | — | — |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; the 42 contract checks that read these files pass.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 114: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (k60-states #550 / #564 closed in pass 103); OWNER GOAL P0/P1 scans: missing catalog keys, catalog gaps, Release-visible fixture text, sheets without a way out
+Merged `origin/ui/combined-r7` (conflicts only in mp-roam / mp-states receipts: took combined's; club change: `ClubHostCertImagesSection` header a11y label, key present).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/topic-detail` director 通用运营 form sheet (director.js `genericOpsSheet`, level C) | `App/ClubTopicDirectorOpsSections.swift` `sheet(_:)` | Unchanged (action title, fields, 取消 / 确认并提交) | **Fixed (P0, blank sheet + lost input).** The sheet body was `if let control`; a revision change re-reads control and a failed read set it to nil, so an open form went blank (only swipe-down left) and the typed draft was gone. MP keeps `genericOpsSheet` and its draft when `_genericControl` is cleared. The sheet now keeps the control it opened with (`editingControl`) until a fresh read arrives; a stale revision is still refused by the server and shown in the form |
+| Scan, no change | all `Club*.swift` / `ClubKit/*.swift` literal keys in `Text` / `Button` / `Label` / `LocalizedStringKey` / `appLocalized` (interpolations normalised to `%@` / `%lld`) | — | Every key in a catalog; dynamic families (`club.topic.genericOps.status/authority/action.*`) cover every code the views can produce |
+| Scan, no change | `club*` / `clubR8*` / `clubSettlement*` catalog entries | — | none missing en or zh-Hans, no ASCII-only zh value, no CJK in en |
+| Scan, no change | fixture / 示例 / test strings in club files | — | all inside `#if DEBUG` (`ClubCommunityFixture`, `ClubCheckinPreview`, governance fixture host, discussion probe) |
+| Scan, no change | `.sheet` / `.fullScreenCover` in club files | — | apply form, director team sheet and generic ops sheet each have a cancellation toolbar item |
 >>>>>>> origin/ui/combined-r7

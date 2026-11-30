@@ -14,7 +14,7 @@ class MetadataPresentationHostChecks(unittest.TestCase):
         self.assertIn('.buttonStyle(.borderless)', host)
         self.assertIn('.frame(maxWidth: .infinity, minHeight: 44).contentShape(Rectangle())', host)
         self.assertIn('Button { presented = field }', host)
-        self.assertIn('field: field)', host)
+        self.assertIn('field: field, onCategories: rememberCategories)', host)  # sheet also hands its category read back so the row can show names
 
     def test_real_open_checks_selected_destination_and_retains_lifecycle_fences(self):
         tests = (ROOT / 'Tests/AppUITests/TemplateMetadataSelectorsFlowTests.swift').read_text()
