@@ -42,7 +42,8 @@ import SwiftUI
     /// Design hand-off r1 PL-15: the hint is a `fit` → `.medium` sheet titled 要点提示吗 (no longer a centred dialog).
     /// The free count is a tag; when the server did not send it, the tag reads "—" with the reason under it.
     var body: some View {
-        CYResizableSheet(kind: .hint, title: Text("hint.sheet.title", tableName: "DesignR1"), onClose: close) {
+        // MP play-help.wxml:8 titles the dialog 「提示」.
+        CYResizableSheet(kind: .hint, title: Text("playHelp.title"), onClose: close) {
                 if model.readFailed, model.rows.isEmpty, !model.enabled {
                     VStack(alignment: .leading, spacing: CYSpacing.md) {
                         CYStateView.offline(locale: locale) { Task { await model.load() } }
@@ -56,18 +57,11 @@ import SwiftUI
                     .accessibilityIdentifier("playHelp.panel")
                 } else {
                 VStack(alignment: .leading, spacing: CYSpacing.md) {
-                    if let left = model.freeLeft {
-                        if left > 0 {
-                            CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
-                                .accessibilityIdentifier("playHelp.freeLeft")
-                        }
-                    } else {
-                        HStack(spacing: CYSpacing.sm) {
-                            CYStatusChip(verbatim: CYUnknownValue.dash, tone: .neutral, systemImage: "gift")
-                            Text("hint.freeLeft.unknown", tableName: "DesignR1").cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("playHelp.freeLeft")
+                    // MP play-help.wxml:9 / play-help-panel.js:7: 本局剩余免费 N 次 only when the server sent N > 0;
+                    // an unknown count shows nothing (unknown is not 0).
+                    if let left = model.freeLeft, left > 0 {
+                        CYStatusChip(verbatim: appLocalized("playHelp.freeLeft \(left)", locale: locale), tone: .neutral, systemImage: "gift")
+                            .accessibilityIdentifier("playHelp.freeLeft")
                     }
                     if model.readFailed {
                         Text("cy.kit.offline.title")
@@ -133,7 +127,8 @@ import SwiftUI
         .overlay {
             if confirmSkip {
                 CYModal(
-                    title: appLocalized("playHelp.skip", locale: locale),
+                    // MP play-help-panel.js:258: 跳过这一关 / 这一关记 0 分 / 跳过 (destructive).
+                    title: appLocalized("playHelp.skip.title", locale: locale),
                     message: appLocalized("playHelp.skip.consequence", locale: locale),
                     cancelTitle: appLocalized("playHelp.cancel", locale: locale),
                     confirmTitle: appLocalized("playHelp.skip.confirm", locale: locale),

@@ -11,6 +11,11 @@ S = {
     'orientScore.disputeDeadline %@': ('Dispute deadline: %@', '争议提交截止时间：%@'),
     'orientScore.refresh': ('Refresh score', '刷新计分'),
     'orientScore.review.reasonInvalid': ('Enter a reason of 1–500 characters', '请填写 1–500 字的理由'),
+    # pages/play/play-help.wxml:46, play-help-panel.js:19, :258
+    'playHelp.skip': ('Skip and continue the story', '跳过，继续剧情'),
+    'playHelp.type.skip': ('Skip and continue the story', '跳过，继续剧情'),
+    'playHelp.skip.title': ('Skip this stage', '跳过这一关'),
+    'playHelp.skip.consequence': ('This stage scores 0.', '这一关记 0 分'),
 }
 
 

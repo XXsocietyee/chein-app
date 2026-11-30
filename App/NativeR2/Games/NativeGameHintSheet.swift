@@ -48,7 +48,7 @@ import SwiftUI
                 }
             }
             .listStyle(.insetGrouped)
-            .navigationTitle(Text("hint.sheet.title", tableName: "DesignR1"))
+            .navigationTitle(Text("playHelp.title")) // MP play-help.wxml:8
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -67,7 +67,7 @@ import SwiftUI
             } message: {
                 Text(verbatim: confirmMessage)
             }
-            .confirmationDialog(Text("playHelp.skip"), isPresented: $confirmSkip, titleVisibility: .visible) {
+            .confirmationDialog(Text("playHelp.skip.title"), isPresented: $confirmSkip, titleVisibility: .visible) {
                 Button("playHelp.skip.confirm", role: .destructive) {
                     confirmSkip = false
                     PlayStageAnalytics.track(analytics, .stageSkip, nodeID: analyticsNodeID, kit: analyticsKit)
@@ -106,12 +106,9 @@ import SwiftUI
     }
 
     @ViewBuilder private var freeLeftFooter: some View {
-        if let left = model.freeLeft {
-            if left > 0 {
-                Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
-            }
-        } else {
-            Text("hint.freeLeft.unknown", tableName: "DesignR1").accessibilityIdentifier("playHelp.freeLeft")
+        // MP play-help-panel.js:7: no count from the server shows nothing (unknown is not 0).
+        if let left = model.freeLeft, left > 0 {
+            Text("playHelp.freeLeft \(left)").accessibilityIdentifier("playHelp.freeLeft")
         }
     }
 

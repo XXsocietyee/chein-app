@@ -173060,13 +173060,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this question"
+            "value": "Skip and continue the story"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过本题"
+            "value": "跳过，继续剧情"
           }
         }
       }
@@ -173094,13 +173094,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This question scores 0 and is marked as assisted."
+            "value": "This stage scores 0."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本题记 0 分并标辅助完成"
+            "value": "这一关记 0 分"
           }
         }
       }
@@ -173281,13 +173281,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skip this question"
+            "value": "Skip and continue the story"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跳过本题"
+            "value": "跳过，继续剧情"
           }
         }
       }
@@ -383811,6 +383811,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新计分"
+          }
+        }
+      }
+    },
+    "playHelp.skip.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skip this stage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过这一关"
           }
         }
       }
