@@ -64,7 +64,6 @@ import SwiftUI
                         Text(verbatim: home.greeting)
                             .font(.subheadline).foregroundStyle(.secondary)
                             .accessibilityIdentifier("member.card.greeting")
-                            .accessibilityValue(Text(verbatim: "\(home.role) userType:\(home.userType.map(String.init) ?? "") clubLeader:\(home.isClubLeader)"))
                     }
                     HStack(spacing: 6) {
                         // MP profile index.wxml:65-68: member level badge art for levelId 2…5.

@@ -76,7 +76,7 @@ extension PlayKitScreen {
                 let shown = PlayKitOption.read(question["options"], idKey: "key").first { $0.id == value }?.label ?? value
                 LabeledContent {
                     if shown.isEmpty {
-                        Text("profile.fieldEdit.empty").foregroundStyle(.tertiary)
+                        Text("profile.fieldEdit.empty").foregroundStyle(.secondary)
                     } else {
                         Text(verbatim: shown)
                     }
