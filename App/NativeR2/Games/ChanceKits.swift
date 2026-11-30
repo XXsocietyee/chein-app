@@ -247,41 +247,131 @@ private struct ChanceSymbolSize {
 
 // MARK: - random
 
+/// MP `playkit-random`: the deck is laid out as cards to flip through (left 换一张, right 就这张). A face-down card
+/// (「?」 · 还没翻开) asks the server to DRAW — the client picks a position, never the content. An opened card shows its
+/// detail (这一关 · title · body · 回到牌堆); the newest drawn card opens by itself. Each card carries the MP picture.
 @MainActor struct ChanceRandomKit: View {
     let context: GamesBKitContext
+    @State private var active: Int?
+    @State private var detail: Int?
+    @State private var seenDrawn: Int?
     private var raw: PlayWireValue { context.segment }
     private var drawn: [PlayWireValue] { raw["drawn"].array ?? [] }
-    var body: some View {
-        // MP `Math.max(drawCount, got.length, 1)`: the deck always holds at least one card to turn over.
-        let cards = drawn
-        let count = max(raw["drawCount"].integer ?? 0, cards.count, 1)
-        Section {
-            // MP `dk__card`: every drawn card is tagged 这一关 (title + body); the newest one is the current task.
-            ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
-                VStack(alignment: .leading, spacing: 4) {
-                    Label("playkit.random.thisRound", systemImage: index == cards.count - 1 ? "sparkles" : "checkmark.circle")
-                        .font(.footnote)
-                        .foregroundStyle(index == cards.count - 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                    if let label = card["label"].text { Text(verbatim: label).font(.headline) }
-                    if let content = card["content"].text { Text(verbatim: content).font(.body).foregroundStyle(.secondary) }
-                }
-                .accessibilityElement(children: .combine)
-            }
-            // MP: the rest of the deck stays face down (「?」 · 还没翻开); the server never sends what is inside.
-            if count > cards.count {
-                ForEach(cards.count..<count, id: \.self) { _ in
-                    VStack(alignment: .leading, spacing: 4) {
-                        Label("playkit.random.faceDown", systemImage: "rectangle.portrait")
-                            .font(.footnote).foregroundStyle(.secondary)
-                        Text(verbatim: "?").font(.headline).foregroundStyle(.secondary)
-                    }
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("playkit.random.faceDown"))
-                }
-            }
-        } header: {
-            if let name = raw["deckName"].text { Text(verbatim: name) }
+
+    struct Card: Identifiable, Equatable {
+        let id: Int; let title: String; let body: String; let opened: Bool
+    }
+
+    /// MP `Math.max(drawCount, got.length, 1)` cards; drawn ones face up, the rest 「?」.
+    private var deck: [Card] {
+        let got = drawn
+        let total = max(raw["drawCount"].integer ?? 0, got.count, 1)
+        return (0..<total).map { index in
+            guard index < got.count else { return Card(id: index, title: "?", body: "", opened: false) }
+            return Card(id: index, title: got[index]["label"].text ?? "", body: got[index]["content"].text ?? "", opened: true)
         }
+    }
+
+    var body: some View {
+        let cards = deck
+        // MP: rests on the latest drawn card (`max(0, got.length - 1)`), so the next face-down one is a swipe away.
+        let current = min(max(0, active ?? max(0, drawn.count - 1)), cards.count - 1)
+        Group {
+            if let shown = detail, cards.indices.contains(shown), cards[shown].opened {
+                detailSection(cards[shown])
+            } else {
+                Section {
+                    TabView(selection: Binding(get: { current }, set: { active = $0 })) {
+                        ForEach(cards) { card in cardFace(card).tag(card.id).padding(.horizontal, CYSpacing.sm) }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: cards.count > 1 ? .always : .never))
+                    .indexViewStyle(.page(backgroundDisplayMode: .always))
+                    .frame(minHeight: 380)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                    .accessibilityIdentifier("playkit.random.deck")
+                    HStack {
+                        // MP 换一张 on the left, 就这张 on the right: the buttons point the way the cards move.
+                        Button {
+                            active = (current + 1) % cards.count
+                        } label: {
+                            Label("playkit.random.next", systemImage: "chevron.left")
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(cards.count < 2)
+                        .accessibilityIdentifier("playkit.random.nextCard")
+                        Spacer(minLength: CYSpacing.md)
+                        Button { open(cards[current]) } label: {
+                            HStack(spacing: 4) { Text("playkit.random.pick"); Image(systemName: "chevron.right") }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(!cards[current].opened && (!context.enabled || context.busy))
+                        .accessibilityIdentifier("playkit.random.pickCard")
+                    }
+                    .controlSize(.large)
+                } header: {
+                    if let name = raw["deckName"].text, !name.isEmpty { Text(verbatim: name) }
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: current)
+        .onAppear {
+            // MP: opening the kit on a drawn card shows its detail straight away.
+            seenDrawn = drawn.count
+            if !drawn.isEmpty { detail = drawn.count - 1 }
+        }
+        .onChange(of: drawn.count) { _, count in
+            // A new draw from the server: rest on it and open its detail.
+            if let seenDrawn, count > seenDrawn, count > 0 { active = count - 1; detail = count - 1 }
+            seenDrawn = count
+        }
+    }
+
+    private func open(_ card: Card) {
+        if card.opened { detail = card.id; return }
+        guard context.enabled, !context.busy else { return }
+        context.markDirty()
+        context.submit("DRAW")
+    }
+
+    private func cardFace(_ card: Card) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.sm) {
+            Text(LocalizedStringKey(card.opened ? "playkit.random.thisRound" : "playkit.random.faceDown"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text(verbatim: card.title)
+                .font(card.opened ? .title3.bold() : .largeTitle.bold())
+                .fixedSize(horizontal: false, vertical: true)
+            if !card.body.isEmpty {
+                Text(verbatim: card.body).font(.body).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            // MP: a face-up card keeps the picture as a corner mark; a face-down one shows it whole.
+            HStack {
+                Spacer(minLength: 0)
+                CYDrawCardArt(index: card.id).frame(maxWidth: card.opened && !card.body.isEmpty ? 96 : .infinity)
+            }
+        }
+        .padding(CYSpacing.lg)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: CYRadius.md, style: .continuous).fill(.background.secondary))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { open(card) }
+    }
+
+    /// MP `dk__detail`: 这一关 pill, title, body, 回到牌堆.
+    private func detailSection(_ card: Card) -> some View {
+        Section {
+            CYStatusChip("playkit.random.thisRound", tone: .info, systemImage: "sparkles")
+            Text(verbatim: card.title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if !card.body.isEmpty { Text(verbatim: card.body).fixedSize(horizontal: false, vertical: true) }
+            Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "chevron.backward") }
+                .accessibilityLabel(Text("playkit.random.backToDeck.a11y"))
+                .accessibilityIdentifier("playkit.random.backToDeck")
+        }
+        .accessibilityIdentifier("playkit.random.detail")
     }
 }
 

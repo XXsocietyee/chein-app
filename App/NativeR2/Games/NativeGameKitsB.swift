@@ -59,10 +59,8 @@ extension PlayKitScreen {
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
                                     identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
         case .random:
-            // MP: at least one face-down card even when the deck size is missing (`Math.max(drawCount, got.length, 1)`).
-            let remaining = max(raw["drawCount"].integer ?? 0, 1) - (raw["drawn"].array ?? []).count
-            return NativeGameSubmit(title: Text("playkit.random.draw"), enabled: enabled && remaining > 0, busy: model.phase == "submitting",
-                                    identifier: "playkit.random.draw", action: { nativePrepare("DRAW") })
+            // MP: 换一张 / 就这张 live with the deck (`ChanceRandomKit`); the bar carries nothing of its own.
+            return nil
         case .dailySign:
             // MP ds__cta: 收下这张签 once the line is revealed; after the claim 出发 closes the kit (not inline).
             if projection.complete {

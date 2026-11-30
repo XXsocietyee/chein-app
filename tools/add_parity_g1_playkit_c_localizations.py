@@ -85,6 +85,11 @@ S = {
     'playkit.type.terminal.retype': ('Type it again', '重新输入'),
     'playkit.type.terminal.firstKey': ('Press the first letter to start the clock', '按下第一个字母开始计时'),
     'playkit.type.terminal.inputA11y': ('Type the line above', '照着上面那行打一遍'),
+    # playkit-random/index.wxml:30-52
+    'playkit.random.next': ('Another card', '换一张'),
+    'playkit.random.pick': ('This one', '就这张'),
+    'playkit.random.backToDeck': ('Back to the deck', '回到牌堆'),
+    'playkit.random.backToDeck.a11y': ('Close the details', '收起详情'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 
