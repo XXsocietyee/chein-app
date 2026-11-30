@@ -178372,7 +178372,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "结算确认中"
+            "value": "结果确认中"
           }
         }
       }
@@ -178468,13 +178468,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Album. Swipe to switch photos."
+            "value": "Album. Swipe or tap either side to switch photos."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相册，左右滑动切换"
+            "value": "相册，左右滑动或轻点两侧切换"
           }
         }
       }
@@ -178738,21 +178738,9 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Hit the edge %lld time"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "Hit the edge %lld times"
-                }
-              }
-            }
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hit the edges %lld times"
           }
         },
         "zh-Hans": {
@@ -179404,7 +179392,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在抛…"
+            "value": "翻着…"
           }
         }
       }
@@ -179687,13 +179675,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Start finding the way"
+            "value": "Start"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始找方向"
+            "value": "开始"
           }
         }
       }
@@ -179812,7 +179800,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向左转"
+            "value": "往左转"
           }
         }
       }
@@ -179829,7 +179817,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "向右转"
+            "value": "往右转"
           }
         }
       }
@@ -383794,6 +383782,227 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "playkit.coin.again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再摇一次"
+          }
+        }
+      }
+    },
+    "playkit.coin.tapHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shake the phone or tap the screen to flip"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "摇一摇手机，或点屏幕抛一次"
+          }
+        }
+      }
+    },
+    "playkit.blind.stepsA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Steps: 1 get the samples, 2 taste with eyes closed, 3 answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玩法步骤：1 领小样,2 闭眼尝,3 作答"
+          }
+        }
+      }
+    },
+    "playkit.blind.xp %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "+%lld XP for a correct answer"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "答对 +%lld XP"
+          }
+        }
+      }
+    },
+    "playkit.ball.limitSeconds %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill it within %lld seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 秒内撞满"
+          }
+        }
+      }
+    },
+    "playkit.ball.unit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hits"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "次"
+          }
+        }
+      }
+    },
+    "playkit.ball.win": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Goal reached"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撞满了"
+          }
+        }
+      }
+    },
+    "playkit.ball.notice.interrupted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This run was interrupted. Starting again recalibrates."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次已中断，重新开始会重新校准。"
+          }
+        }
+      }
+    },
+    "playkit.ball.notice.readLost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Motion reading stopped. Starting again recalibrates."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "动作读取已中断，重新开始会重新校准。"
+          }
+        }
+      }
+    },
+    "playkit.ball.notice.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't read the phone's motion right now. Starting again recalibrates."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前无法读取手机动作，重新开始会重新校准。"
+          }
+        }
+      }
+    },
+    "playkit.compass.noData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This device hasn't reported a direction yet. Try again or leave."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台设备还没报出方向，再试一次或先退出"
+          }
+        }
+      }
+    },
+    "playkit.compass.win %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aligned and held for %@ sec"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对准了，保持了 %@ 秒"
+          }
+        }
+      }
+    },
+    "playkit.compass.sent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This direction has been sent"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次的方向交上去了"
           }
         }
       }

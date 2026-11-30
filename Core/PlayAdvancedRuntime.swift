@@ -48,7 +48,7 @@ public enum PlayKitActionCatalog {
     public static let actions: [String: Set<String>] = [
         "sort": ["SUBMIT_SORT"], "match": ["SUBMIT_MATCH"], "classify": ["SUBMIT_CLASSIFY"],
         "compare": ["SUBMIT_COMPARE"], // Current backend-only family, absent from historical client hosts.
-        "compass": ["SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
+        "compass": ["START_CHALLENGE", "SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "shout": ["START_CHALLENGE", "SUBMIT_SHOUT", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "qa": ["SUBMIT_QA"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],
         "pricePair": ["SUBMIT_PRICE_PAIR"], "hiddenObject": ["SUBMIT_HIDDEN_OBJECT"],
@@ -75,7 +75,7 @@ public enum PlayKitActionCatalog {
         case PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction:
             return PlayKitSensorStation.payload(kind: kind, action: action, denied: detail["denied"]?.bool == true)
         case "START_CHALLENGE":
-            if ["reaction", "ballShake", "quietHold", "typeIn", "countdown", "stopwatch", "shout"].contains(kind) { return ["game": .string(kind)] }
+            if ["reaction", "ballShake", "quietHold", "typeIn", "countdown", "stopwatch", "shout", "compass"].contains(kind) { return ["game": .string(kind)] }
             return detail
         case "SUBMIT_REACTION":
             guard let times = detail["times"]?.array, !times.isEmpty, times.allSatisfy({ ($0.integer ?? -1) >= 0 }) else { throw PlayExperienceError.invalidAction }
@@ -85,6 +85,8 @@ public enum PlayKitActionCatalog {
             return ["heldMs": .int(Int((seconds * 1000).rounded()))]
         case "SUBMIT_BALL_SHAKE":
             guard let hits = detail["hits"]?.integer, hits >= 0 else { throw PlayExperienceError.invalidAction }
+            // MP `withAttempt`: carry a fresh server attemptId when the kit has one.
+            if let attempt = detail["attemptId"]?.integer, attempt > 0 { return ["hits": .int(hits), "attemptId": .int(attempt)] }
             return ["hits": .int(hits)]
         default: return detail
         }

@@ -21,6 +21,25 @@ enum NativeGameKits {
                                                      .jigsaw, .scratchCard, .compare]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
+    /// MP parity (G1-playkit-a): actions the mini-program sends without a second confirmation.
+    /// coinflip `flip`, blindtaste 确认选择, branch 确认选择 / single option, classify 分好了, compare 就标这些,
+    /// accusation 确认指认 (after its own 这是最终指认 dialog), and the ballshake / compass run start and result.
+    static let directActions: [PlayKitScreenKind: Set<String>] = [
+        .coinFlip: ["FLIP_COIN"],
+        .blindTaste: ["SUBMIT_BLIND_TASTE"],
+        .branch: ["CHOOSE"],
+        .classify: ["SUBMIT_CLASSIFY"],
+        .compare: ["SUBMIT_COMPARE"],
+        .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
+        .compass: ["SUBMIT_COMPASS"]
+    ]
+    static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
+        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        return directActions[kind]?.contains(action) == true
+    }
+    /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
+    /// classify / compare line). No shell verdict block or result sheet on top of it.
+    static let ownsOutcome: Set<PlayKitScreenKind> = [.coinFlip, .blindTaste, .branch, .bingo, .classify, .compare]
 }
 
 /// The shell wiring for `PlayKitScreen`. Same `prepare` → review → write path, same
@@ -68,7 +87,7 @@ extension PlayKitScreen {
 
     /// The server verdict the shell celebrates (G-007) and shows in the result sheet. The accusation reads its own ending.
     var nativeVerdict: PlayGameOutcome? {
-        accusationProjection == nil ? PlayGameOutcome.resolve(projection) : nil
+        accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
     }
 
     /// A server-reported score, when the kit has one; the result sheet rolls it up (G-009). Never computed on the phone.
@@ -123,14 +142,39 @@ extension PlayKitScreen {
 
     /// Changes only when the server reports a new verdict, attempt or completion.
     var nativeResultIdentity: String? {
-        guard accusationProjection == nil else { return nil }
+        guard accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind) else { return nil }
         return PlayGameOutcome.resolve(projection).map { "\($0.rawValue):\(raw["attempts"].integer ?? -1):\(projection.complete)" }
     }
 
     /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         nativeExpectResult = true
+        if NativeGameKits.sendsDirectly(kind: kind, action: action, accusation: accusationProjection != nil) {
+            nativeSubmitDirect(action, payload, completion)
+            return
+        }
         prepare(action, payload, completion)
+    }
+
+    /// MP parity (G1-playkit-a): these kits send on the tap itself — the tap (or the kit's own dialog) is the
+    /// confirmation. Same review contract and the same offline write opt-in as the review sheet's confirm button.
+    func nativeSubmitDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        guard model.pending == nil, model.phase != "submitting" else { return }
+        let item: PlayKitActionReview
+        do { item = try model.review(kind: kind.rawValue, action: action, detail: payload) }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; return }
+        issue = nil
+        let expectedLifetime = lifetime
+        Task {
+            let submitted = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"],
+                explicitKey: item.id.uuidString
+            ) {
+                await model.submit(item)
+            }
+            if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion() }
+        }
     }
 
     /// MP `readfail` / `micdenied`: the report goes straight to the server (no review, like the MP), only when
@@ -228,6 +272,8 @@ extension PlayKitScreen {
     var nativeHeaderTextKeys: [String] {
         switch kind {
         case .compass, .musicCorner: return ["lead", "prompt", "sub"]
+        // MP L02-161: the blind-taste page never shows the hint.
+        case .blindTaste: return ["lead", "prompt", "sub"]
         case .quietHold: return ["lead", "prompt", "hint"]
         case .qa: return ["prompt", "hint", "sub"]
         default: return ["lead", "prompt", "hint", "sub"]
@@ -240,6 +286,8 @@ extension PlayKitScreen {
         var hud = NativeGameHUDModel()
         guard model.isCurrent, raw.object != nil else { return hud }
         hud.score = raw["score"].integer ?? raw["points"].integer
+        // MP play-stage gets no `max-tries` / tries count for these kits.
+        if accusationProjection != nil || [PlayKitScreenKind.compare, .blindTaste, .coinFlip].contains(kind) { return hud }
         let used = raw["attempts"].integer ?? raw["tries"].integer
         if let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer, cap > 0 {
             hud.triesCap = cap
@@ -377,7 +425,8 @@ extension PlayKitScreen {
     // MARK: Result
 
     @ViewBuilder var nativeOutcome: some View {
-        if accusationProjection == nil, reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
+        if accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind),
+           reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
             Section {
                 nativeVerdictLabel
                 PlayGameResultLine(outcome: outcome, open: !projection.complete)

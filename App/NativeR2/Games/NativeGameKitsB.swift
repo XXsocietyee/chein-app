@@ -51,8 +51,8 @@ extension PlayKitScreen {
             return nativeSubmit("CHOOSE", ["optionId": .string(choice)], valid: options.contains { $0.id == choice },
                                 title: Text("playkit.branch.confirmPick"), identifier: "playkit.submit.branch")
         case .coinFlip:
-            return NativeGameSubmit(title: Text("playkit.coin.flip"), enabled: enabled, busy: model.phase == "submitting",
-                                    identifier: "playkit.coin.flip", action: { nativePrepare("FLIP_COIN") })
+            // MP `playkit-coinflip`: the screen deliberately has no button; the coin itself is the tap target.
+            return nil
         case .diceRoll:
             // MP: 掷骰子 for d6, 掷 D20 for the D20 check.
             let d20 = raw["mode"].text == "d20"
@@ -194,15 +194,20 @@ extension PlayKitScreen {
     @State private var peeked = false
     private var raw: PlayWireValue { context.segment }
 
-    /// MP `startStage`: an answered or judged kit opens on the answer step.
+    /// MP `startStage`: only a solved kit (`selectedKey || locked`) opens on the answer step; a remount after a
+    /// wrong answer starts again at 小样拿到了.
     static func stage(_ raw: PlayWireValue, local: Int) -> Int {
-        if raw["solved"].bool == true || (raw["attempts"].integer ?? 0) > 0 { return 2 }
+        if raw["solved"].bool == true { return 2 }
         if let key = raw["selectedKey"].text, !key.isEmpty { return 2 }
         return min(max(local, 0), 2)
     }
     private var current: Int { Self.stage(raw, local: stage) }
     private var pick: Binding<String> {
-        Binding(get: { context.selection.wrappedValue.first ?? "" },
+        // MP `selectedKey: seg.solved ? seg.lastKey : ''`: a solved kit shows the cup that was right.
+        Binding(get: {
+                    if raw["solved"].bool == true, let last = raw["lastKey"].text, !last.isEmpty { return last }
+                    return context.selection.wrappedValue.first ?? ""
+                },
                 set: { context.selection.wrappedValue = $0.isEmpty ? [] : [$0]; context.markDirty() })
     }
     private var stepsSentence: String? {
@@ -219,20 +224,19 @@ extension PlayKitScreen {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
-            ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
-                Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
-                    .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+            // MP `steps` is only the step row's aria-label (玩法步骤：…), never visible text.
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(Self.stepKeys.enumerated()), id: \.offset) { index, key in
+                    Label(LocalizedStringKey(key), systemImage: index <= current ? "\(index + 1).circle.fill" : "\(index + 1).circle")
+                        .foregroundStyle(index <= current ? Color.primary : Color.secondary)
+                }
             }
-        } footer: {
-            if let sentence = stepsSentence { Text(verbatim: sentence) }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(stepsSentence.map { Text(verbatim: $0) } ?? Text("playkit.blind.stepsA11y"))
         }
         if current < 2 { samples }
         if current == 2 { answers }
-        if raw["solved"].bool == true {
-            Section { Label("playkit.result.passed", systemImage: "checkmark.circle") }
-        } else if (raw["attempts"].integer ?? 0) > 0 {
-            Section { Label("playkitLegacy.blind.tryAgain", systemImage: "arrow.clockwise") }
-        }
+        // MP: no pass / try-again line inside the kit; a wrong pick just unlocks the rows again.
     }
 
     /// MP `bt__cups`: one cup per option, only its letter on it (a blind tasting never names the cup).
@@ -307,7 +311,8 @@ extension PlayKitScreen {
         } header: {
             Text("playkitLegacy.blind.question")
         } footer: {
-            if let xp = raw["xpLabel"].text, !xp.isEmpty { Text(verbatim: xp) }
+            // MP `xpLabel`: 答对 +N XP, built from the server `xp`.
+            if let xp = raw["xp"].integer, xp > 0 { Text("playkit.blind.xp \(xp)") }
         }
     }
 }

@@ -16,6 +16,9 @@ private struct ChanceSymbolSize {
     let context: GamesBKitContext
     @ScaledMetric(relativeTo: .largeTitle) private var symbolSize: CGFloat = ChanceSymbolSize.base
     @State private var flips = 0
+    /// MP `SPIN_MS` 2200: once the server's face arrives the coin spins (翻着…) before the face settles.
+    @State private var spinning = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
     private var faceKey: String {
         let side = (raw["side"].text ?? "").uppercased()
@@ -31,18 +34,18 @@ private struct ChanceSymbolSize {
         }
     }
     var body: some View {
-        let key = faceKey
+        let key = spinning ? "" : faceKey
         Section {
             VStack(spacing: 12) {
                 Image(systemName: Self.symbol(key))
                     .resizable().scaledToFit().frame(width: symbolSize, height: symbolSize)
                     .foregroundStyle(.tint)
                     .contentTransition(.symbolEffect(.replace))
-                    .symbolEffect(.pulse, isActive: context.busy)
+                    .symbolEffect(.pulse, isActive: context.busy || spinning)
                     .accessibilityHidden(true)
                 if key.isEmpty {
-                    // MP `cf__big`: 正面还是反面？ before the flip, 翻着… while the server answers.
-                    Text(context.busy ? "playkit.coin.waiting" : "playkit.coin.idle").font(.body).foregroundStyle(.secondary)
+                    // MP `cf__big`: 正面还是反面？ until the face arrives, 翻着… while the coin spins.
+                    Text(spinning ? "playkit.coin.waiting" : "playkit.coin.idle").font(.body).foregroundStyle(.secondary)
                 } else {
                     faceLabel(key).font(.title.bold())
                         .accessibilityIdentifier("playkit.coin.result")
@@ -53,8 +56,22 @@ private struct ChanceSymbolSize {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical)
+            // MP: no button on this screen — tap anywhere (or shake) to flip (`aria-label` 摇一摇手机，或点屏幕抛一次).
+            .contentShape(Rectangle())
+            .onTapGesture { flip() }
             .accessibilityElement(children: .combine)
+            .accessibilityHint(context.enabled ? Text("playkit.coin.tapHint") : Text(verbatim: ""))
+            .accessibilityAddTraits(context.enabled ? .isButton : [])
+            .accessibilityAction { flip() }
             .accessibilityIdentifier("playkit.coin.face")
+            .onChange(of: faceKey) { old, next in
+                guard old.isEmpty, !next.isEmpty, flips > 0, !reduceMotion else { return }
+                spinning = true
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(2200))
+                    spinning = false
+                }
+            }
             // The flip itself is the shell's bottom button (`nativeKitSubmitB`); a shake does the same.
             .cyOnShake(enabled: context.enabled) { flip() }
             .sensoryFeedback(.impact, trigger: flips)
@@ -67,7 +84,9 @@ private struct ChanceSymbolSize {
                 Text("playkit.coin.kicker")
             }
         } footer: {
-            if context.enabled { Label("playkit.coin.shakeHint", systemImage: "iphone.gen3.radiowaves.left.and.right") }
+            // MP `hint`: 摇一摇手机 before the flip, 再摇一次 once the face has settled.
+            if !faceKey.isEmpty, !spinning { Label("playkit.coin.again", systemImage: "iphone.gen3.radiowaves.left.and.right") }
+            else if context.enabled { Label("playkit.coin.shakeHint", systemImage: "iphone.gen3.radiowaves.left.and.right") }
         }
         Section {
             ForEach(["heads", "tails"], id: \.self) { face in

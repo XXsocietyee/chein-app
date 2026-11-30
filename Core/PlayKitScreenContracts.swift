@@ -312,7 +312,8 @@ public enum PlayKitInputContract {
             guard let value = payload[key]?.double else { return false }; return value.isFinite && range.contains(value)
         }
         if action == "START_CHALLENGE" {
-            try require(kind.isChallenge && keys == ["game"] && payload["game"]?.text == kind.rawValue); return
+            // MP `compass:start` also opens a server attempt (playkit-view.js START_CHALLENGE {game:'compass'}).
+            try require((kind.isChallenge || kind == .compass) && keys == ["game"] && payload["game"]?.text == kind.rawValue); return
         }
         if action == PlayKitSensorStation.reportAction || action == PlayKitSensorStation.skipAction {
             try require(PlayKitSensorStation.kinds.contains(kind.rawValue) && payload["game"]?.text == kind.rawValue)
@@ -321,6 +322,7 @@ public enum PlayKitInputContract {
             try require(keys == ["game"] || (keys == ["game", "denied"] && payload["denied"]?.bool == true)); return
         }
         let projection = PlayKitScreenProjection(kind: kind, segment: segment)
+        let attemptOK = payload["attemptId"].map { ($0.integer ?? 0) > 0 } ?? true
         switch kind {
         case .qa:
             let mode = (segment["mode"].text ?? "TYPE").uppercased()
@@ -384,7 +386,8 @@ public enum PlayKitInputContract {
         case .reaction:
             let times = payload["roundsMs"]?.array ?? [], expected = segment["rounds"].integer ?? 3
             try require(keys == ["roundsMs"] && times.count == (expected > 0 ? expected : 3) && times.allSatisfy { ($0.integer ?? -1) >= 120 && ($0.integer ?? Int.max) <= 60_000 })
-        case .ballShake: try require(keys == ["hits"] && finite("hits", range: 0...100_000))
+        // MP `withAttempt`: a fresh server attemptId may ride along with the result.
+        case .ballShake: try require((keys == ["hits"] || keys == ["hits", "attemptId"]) && finite("hits", range: 0...100_000) && attemptOK)
         case .quietHold, .shout: try require(keys == ["heldMs"] && finite("heldMs", range: 0...3_600_000))
         case .countdown, .coinFlip, .diceRoll, .random: try require(payload.isEmpty)
         case .stopwatch: try require(keys == ["stoppedMs"] && finite("stoppedMs", range: 0...3_600_000))
@@ -408,7 +411,7 @@ public enum PlayKitInputContract {
         case .compare:
             try require(action == "SUBMIT_COMPARE")
             try PlayCompareQuestion(segment).validate(payload)
-        case .compass: try require(keys == ["bearing"] && finite("bearing", range: 0...359))
+        case .compass: try require((keys == ["bearing"] || keys == ["attemptId", "bearing"]) && finite("bearing", range: 0...359) && attemptOK)
         case .blindTaste: try require(keys == ["key"] && projection.options.contains { $0.id == payload["key"]?.text })
         case .diyName: try require(keys == ["name"] && text("name", max: max(1, segment["maxLength"].integer ?? 16)))
         case .slowTask:

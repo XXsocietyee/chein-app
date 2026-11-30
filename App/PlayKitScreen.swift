@@ -265,7 +265,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     var accusationWrite: PlayKitAccusationWrite? {
         if let ugAccusationWrite { return ugAccusationWrite }
         guard UGGameplay.accusationPublishable else { return nil }
-        return { id in prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        return { id in
+            if usesNativeGame { nativePrepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+            else { prepare(PlayKitPublishedWrites.accusationAction, PlayKitPublishedWrites.accusationDetail(optionID: id)) }
+        }
     }
     /// UG-03: a PICK qa whose node turned accusation on. Its end screen reads the server verdict itself.
     var accusationProjection: PlayKitAccusationProjection? {

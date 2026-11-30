@@ -1,0 +1,74 @@
+#!/usr/bin/env python3
+"""G1-playkit-a parity strings (docs/parity-g1/playkit-a.md). zh values are the mini-program's verbatim copy.
+
+Idempotent. Writes Resources/Localizable.xcstrings (the catalog that ships) and mirrors any key that already
+exists in a Resources/*.fragment.json so a later regeneration cannot bring the old copy back.
+"""
+import json
+import pathlib
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+# key: (en, zh-Hans)
+S = {
+    # playkit-coinflip
+    'playkit.coin.waiting': ('Flipping…', '翻着…'),
+    'playkit.coin.again': ('Shake again', '再摇一次'),
+    'playkit.coin.tapHint': ('Shake the phone or tap the screen to flip', '摇一摇手机，或点屏幕抛一次'),
+    # playkit-blindtaste (+ utils/playkit-steps.js fallback aria-label)
+    'playkit.blind.stepsA11y': ('Steps: 1 get the samples, 2 taste with eyes closed, 3 answer', '玩法步骤：1 领小样,2 闭眼尝,3 作答'),
+    'playkit.blind.xp %lld': ('+%lld XP for a correct answer', '答对 +%lld XP'),
+    # playkit-ballshake
+    'playkit.ball.kicker %lld': ('Hit the edges %lld times', '撞够 %lld 次'),
+    'playkit.ball.limitSeconds %lld': ('Fill it within %lld seconds', '%lld 秒内撞满'),
+    'playkit.ball.unit': ('hits', '次'),
+    'playkit.ball.win': ('Goal reached', '撞满了'),
+    'playkit.ball.notice.interrupted': ('This run was interrupted. Starting again recalibrates.', '本次已中断，重新开始会重新校准。'),
+    'playkit.ball.notice.readLost': ('Motion reading stopped. Starting again recalibrates.', '动作读取已中断，重新开始会重新校准。'),
+    'playkit.ball.notice.unavailable': ("Can't read the phone's motion right now. Starting again recalibrates.", '当前无法读取手机动作，重新开始会重新校准。'),
+    # playkit-compass
+    'playkit.compass.begin': ('Start', '开始'),
+    'playkit.compass.turnRight': ('Turn right', '往右转'),
+    'playkit.compass.turnLeft': ('Turn left', '往左转'),
+    'playkit.compass.noData': ("This device hasn't reported a direction yet. Try again or leave.", '这台设备还没报出方向，再试一次或先退出'),
+    'playkit.compass.win %@': ('Aligned and held for %@ sec', '对准了，保持了 %@ 秒'),
+    'playkit.compass.sent': ('This direction has been sent', '这次的方向交上去了'),
+    # playkit-accusation
+    'playkit.accusation.pending': ('Confirming the result', '结果确认中'),
+    # album-glass
+    'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
+}
+
+
+def unit(value):
+    return {'stringUnit': {'state': 'translated', 'value': value}}
+
+
+def write(path, strings_only_existing):
+    catalog = json.loads(path.read_text(encoding='utf-8'))
+    strings = catalog.get('strings')
+    if not isinstance(strings, dict):
+        return 0
+    changed = 0
+    for key, (en, zh) in S.items():
+        if key in strings and 'localizations' in strings[key]:
+            strings[key]['localizations']['en'] = unit(en)
+            strings[key]['localizations']['zh-Hans'] = unit(zh)
+            changed += 1
+        elif not strings_only_existing:
+            strings[key] = {'extractionState': 'manual', 'localizations': {'en': unit(en), 'zh-Hans': unit(zh)}}
+            changed += 1
+    if changed:
+        path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    return changed
+
+
+def main():
+    total = write(ROOT / 'Resources/Localizable.xcstrings', False)
+    for fragment in sorted((ROOT / 'Resources').glob('*.fragment.json')):
+        write(fragment, True)
+    print(f'{total} G1-playkit-a strings written')
+
+
+if __name__ == '__main__':
+    main()
