@@ -6561,7 +6561,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows server-provided completed runs for this node, separately from the journey leaderboard."
+            "value": "Finished runs at this stop, ranked separately from the journey leaderboard."
           }
         },
         "zh-Hans": {
@@ -83303,7 +83303,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No tip intents yet"
+            "value": "No tips yet"
           }
         },
         "zh-Hans": {
@@ -83320,7 +83320,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read tip intents"
+            "value": "Couldn't load your tips"
           }
         },
         "zh-Hans": {
@@ -83337,7 +83337,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Host member id"
+            "value": "Host ID"
           }
         },
         "zh-Hans": {
@@ -83388,7 +83388,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment stays closed. This is not a successful payment."
+            "value": "Payment isn't open, so nothing was charged."
           }
         },
         "zh-Hans": {
@@ -83439,7 +83439,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payments are not open. Your intent was recorded."
+            "value": "Tipping isn't open yet. We've noted your tip."
           }
         },
         "zh-Hans": {
@@ -87899,6 +87899,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "过线了"
+          }
+        }
+      }
+    },
+    "journey.nat.crit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural 20"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天然 20"
+          }
+        }
+      }
+    },
+    "journey.nat.fumble": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural 1 · it slipped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天然 1 · 手滑了"
           }
         }
       }
@@ -168571,7 +168605,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finished; play again"
+            "value": "Finished. Play again"
           }
         },
         "zh-Hans": {
@@ -168587,7 +168621,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Audio unavailable; try again"
+            "value": "Audio unavailable. Try again."
           }
         },
         "zh-Hans": {
@@ -168619,7 +168653,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node audio guide"
+            "value": "Stop audio guide"
           }
         },
         "zh-Hans": {
@@ -168747,7 +168781,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow this audio host to receive the playback request?"
+            "value": "Allow audio from this source to play?"
           }
         },
         "zh-Hans": {
@@ -169430,7 +169464,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has reported this journey as completed."
+            "value": "This journey is complete."
           }
         },
         "zh-Hans": {
@@ -170331,7 +170365,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command receipt"
+            "value": "Confirmation"
           }
         },
         "zh-Hans": {
@@ -171280,7 +171314,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No card receipt was received"
+            "value": "No card was received this time"
           }
         },
         "zh-Hans": {
@@ -183668,7 +183702,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a device measurement. Only the server can accept it and determine the result."
+            "value": "This is what your device measured. The final result is decided after it's checked."
           }
         },
         "zh-Hans": {
@@ -183838,7 +183872,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This activity uses the microphone to measure ambient peak volume. Keep quiet for the required time after the server confirms the start."
+            "value": "This activity uses the microphone to measure how loud it is around you. Once the challenge starts, stay quiet for the required time."
           }
         },
         "zh-Hans": {
@@ -183906,7 +183940,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The challenge will start only after the server acknowledges your reviewed request."
+            "value": "The challenge starts once your request is confirmed."
           }
         },
         "zh-Hans": {
@@ -186579,7 +186613,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The scan must be validated by the server first"
+            "value": "Your scan needs to be verified first."
           }
         },
         "zh-Hans": {
@@ -187091,7 +187125,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roles and turns come from the server. Local interaction cannot complete another member's turn."
+            "value": "Roles and turns are set for the whole team. You can't take another member's turn."
           }
         },
         "zh-Hans": {
@@ -191803,7 +191837,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server shows the answer for this puzzle."
+            "value": "Shows the answer to this puzzle."
           }
         },
         "zh-Hans": {
@@ -193340,7 +193374,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command receipt"
+            "value": "Confirmation"
           }
         },
         "zh-Hans": {
@@ -197762,7 +197796,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed this action."
+            "value": "Done. Your action was saved."
           }
         },
         "zh-Hans": {
@@ -261545,6 +261579,23 @@
         }
       }
     },
+    "templateAuthor.hintsGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hints"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示"
+          }
+        }
+      }
+    },
     "templateAuthor.advancedScope": {
       "extractionState": "manual",
       "localizations": {
@@ -314711,6 +314762,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "这位成员"
+          }
+        }
+      }
+    },
+    "club.topic.customers.clearFilter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear filter"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选"
           }
         }
       }
@@ -377738,7 +377806,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timed challenge · the server calls time"
+            "value": "Timed challenge · ends automatically when time is up"
           }
         },
         "zh-Hans": {
@@ -382240,7 +382308,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "First solve advances the team · Shared hints, skips, timer & single team score"
+            "value": "First correct answer moves the whole team on · Hints, skips, timer and score are shared"
           }
         },
         "zh-Hans": {
@@ -382274,7 +382342,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team total score"
+            "value": "Team score"
           }
         },
         "zh-Hans": {
@@ -382325,7 +382393,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team skip"
+            "value": "Skip for team"
           }
         },
         "zh-Hans": {
@@ -382342,7 +382410,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This spends one shared team skip and syncs progress across the team."
+            "value": "This uses one of the team's shared skips and moves everyone on."
           }
         },
         "zh-Hans": {
@@ -382359,7 +382427,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Skipped by teammate; team progress synced"
+            "value": "A teammate skipped this. Team progress is synced."
           }
         },
         "zh-Hans": {
@@ -382376,7 +382444,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team shared skip applied and synced"
+            "value": "Skipped for the whole team. Team progress is synced."
           }
         },
         "zh-Hans": {
@@ -382393,7 +382461,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use team shared skip"
+            "value": "Skip for the whole team?"
           }
         },
         "zh-Hans": {
@@ -382410,7 +382478,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Confirm team skip"
+            "value": "Skip for team"
           }
         },
         "zh-Hans": {
@@ -382427,7 +382495,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team timer %@"
+            "value": "Team timer: %@ left"
           }
         },
         "zh-Hans": {
@@ -382461,7 +382529,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Team timer not enabled"
+            "value": "This game doesn't use a team timer."
           }
         },
         "zh-Hans": {
@@ -382478,7 +382546,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Node not found in team run"
+            "value": "Couldn't find this stop in your team's run."
           }
         },
         "zh-Hans": {
@@ -383390,6 +383458,77 @@
         }
       }
     },
+<<<<<<< HEAD
+=======
+    "team.invite.shareCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Share invite code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享邀请码"
+          }
+        }
+      }
+    },
+    "report.progress.viewHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看进度"
+          }
+        }
+      }
+    },
+    "nearby.team.report": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报队伍"
+          }
+        }
+      }
+    },
+    "nearby.team.reportA11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report this team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "举报这支队伍"
+          }
+        }
+      }
+    },
+>>>>>>> origin/ui/combined-r7
     "homeToday.eyebrow.ticket": {
       "extractionState": "manual",
       "localizations": {

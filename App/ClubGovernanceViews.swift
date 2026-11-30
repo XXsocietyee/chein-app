@@ -2168,7 +2168,7 @@ struct ClubGovernanceReadView: View {
                 ClubGovernanceFactRows(value: value, fields: ["soldCount", "pendingCount", "verifiedCount"], showUnknown: true)
                 // K50 club/topic-detail wxml:594: one empty state when no session has a row; a filter adds 换个筛选试试.
                 if (value["sessions"].array ?? []).allSatisfy({ ($0["rows"].array ?? []).isEmpty }) {
-                    ClubTopicCustomersEmpty(filtered: topicCustomerFilter != .all)
+                    ClubTopicCustomersEmpty(filtered: topicCustomerFilter != .all) { topicCustomerFilter = .all }
                 }
                 ForEach(Array((value["sessions"].array ?? []).filter({ !($0["rows"].array ?? []).isEmpty }).enumerated()), id: \.offset) { _, session in
                 ClubGovernanceFactRows(value: session, fields: ["timeText", "name"])

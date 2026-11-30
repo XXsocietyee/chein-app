@@ -1593,7 +1593,24 @@ Merged `origin/ui/combined-r7` (2 other lanes' receipts conflicted and 9 still c
 | Visible "—" without a spoken form, rest of the player list (topic duration, coop finance amounts, activity meeting point, journey completed count, live topic distance, club enroll team status, friend group count + friend progress, channel report status, co-op invite terms, roam session distance + shops) | `TopicXcxSections.swift:186`, `CoopFinanceSummarySection.swift:37`, `ActivityDetailView.swift:947`, `PlayerJourneyViews.swift:708`, `RoamLiveTopicSheet.swift:139`, `ClubEnrollmentView.swift:467`, `NativeFriendMetadataView.swift:131`, `NativeFriendProgressCardView.swift:100`, `NativeChannelReportSheet.swift:89`, `CooperationInviteActionSections.swift:196`, `RoamSubpageParityViews.swift:325, 329` | ✓ (owning lanes keep order) | each "—" now speaks "Unknown" / 未知 (`PageTemplateVoiceOver.spoken(optional: nil)` as its accessibility label); visible text unchanged | Done |
 | channel appeal evidence (unsupported item) | `NativeChannelAppealEntry.swift:180` | ✓ | the "—" above "Unsupported evidence" is hidden from VoiceOver (the line under it already says it) | Done |
 
+### Run 112 (2026-11-30)
+Rebased onto `origin/design/r3-a11y`, merged `origin/ui/combined-r7` (`ActivityDetailView` meeting point: combined now shows a localized "unconfirmed" string, which supersedes run 111's spoken "—", took combined; 11 other lanes' receipts: took combined). Sweep index still build 8b103a0d8 (read; no open a11y-dt finding). Run 111 Not done list: the rest of the visible `Text(verbatim: "—")` scan. Each visible "—" is unchanged (MP copy); VoiceOver now hears "Unknown" / 未知 instead of "dash".
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| group buy / coupon usability (kind, reason unknown) | `WP07CommerceViews.swift:70, 188, 197` | ✓ | unknown group kind and coupon reason read "dash" → "Unknown" | Done |
+| channel unread totals (no read yet) | `NativeChannelForegroundUnreadEntry.swift:22` | ✓ | total value read "dash" → "Unknown" | Done |
+| channel audit list + detail (no actor, no changes) | `NativeChannelAuditEntry.swift:116, 136, 146` | ✓ | "dash" → "Unknown" (list row is a combined element, now reads "…, Unknown, date") | Done |
+| city orientation event detail (meeting point unconfirmed, registered count, ticket price unread) | `CityOrientationEventDetailList.swift:84, 110, 201` | ✓ | three "—" values read "dash" → "Unknown" | Done |
+| club operations review sheet (blank profile fields, club type, directions) | `ClubOperationsReviewView.swift:91, 111, 119` | ✓ | blank draft values read "dash" → "Unknown"; typed text unchanged | Done |
+
+Colour-only status dot scan (small `Circle().fill` on player screens, 16 hits): clean. Inbox unread dot (count on the preview line), roam lead bar (ended / leader text beside it), NPC typing dots (bubble labelled "busy"), roam status dot (`CYRoamStatusTag` carries text), timed-challenge round dots and Questo suspect pager (decorative, hidden; state spoken elsewhere), map legend (text label). No change.
+
 ## Not done (next run starts here)
+<<<<<<< HEAD
+=======
+- Run 112 finished the visible "—" scan (11 fixed in 5 files; `NativeWebhookManagementView` is creator-side and `NR2StageResultSheet` is story, on hold: skipped). Run 112 also finished the colour-only status dot scan (clean). Next: pages in the area without a row; candidate (`.labelsHidden()` controls checked in run 112: all 34 keep a non-empty label, clean): swipe actions without a VoiceOver custom action.
+>>>>>>> origin/ui/combined-r7
 - Run 111 finished the icon-on-cover scan (1 fixed) and the literal "—" accessibility label / value scan (2 fixed), and started the visible `Text(verbatim: "—")` without a spoken label scan (41 hits; hero pages fixed: passport, roam tiles, roam finish; registration venue is test-pinned, handed off). Left in that scan: `WP07CommerceViews:70/188/197`, `NativeChannelForegroundUnreadEntry:22`, `NativeChannelAuditEntry:116/136/146`, `CityOrientationEventDetailList:201`, `ClubOperationsReviewView:91/111`, `NativeWebhookManagementView:106` (creator), `NR2StageResultSheet:66/71` (story, on hold) (check each parent for an existing spoken value first). Then `Image` overlays on `AsyncImage` avatars (presence dots / badges) that carry state only by colour.
 - Run 110 finished the glass-over-photo / white-text-over-image scan (3 fixed). Next: pages in the area without a row; candidate: `Image` + `Text` overlays on `CYIMCoverArt` / `E1CoverArt` (bright generated art) with `.secondary` text, and icon-only buttons on photo overlays (`xmark` / `heart`) under 3:1 graphic contrast.
 - Run 109 finished the light-text-over-art scan (2 fixed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` capsules over photos (hero badges, image overlays) and `.foregroundStyle(.white)` text over `AsyncImage` without a scrim.
