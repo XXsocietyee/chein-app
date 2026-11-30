@@ -6,10 +6,12 @@ import SwiftUI
     let current: () -> Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     @QuestifyReduceMotion private var reduceMotion
     @State private var device: IMVoiceDevice?
     @State private var recording = false
     @State private var error = false
+    @State private var microphoneDenied = false
     @State private var revision = 0
     private var available: Bool { current() && owner.isCurrent }
 
@@ -52,7 +54,7 @@ import SwiftUI
         }
         .onDisappear { stop(); owner.onChange = nil; owner.expanded.onChange = nil }
         .onChange(of: available) { _, value in if !value { stop() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { stop() } else { clearMicrophoneDeniedIfGranted() } }
     }
 
     @ViewBuilder private var composeBody: some View {
@@ -112,7 +114,15 @@ import SwiftUI
         case .closed:
             closedState("d7.imCompose.unavailable", systemImage: "lock")
         }
-        if error { status("d7.imVoice.deviceError", symbol: "exclamationmark.circle", color: .red) }
+        if microphoneDenied { microphoneSettings } else if error { status("d7.imVoice.deviceError", symbol: "exclamationmark.circle", color: .red) }
+    }
+
+    /// mp-nav (33): a denied microphone is not a device error. It keeps one way forward, the app's own Settings page.
+    @ViewBuilder private var microphoneSettings: some View {
+        status("d7.imVoice.micDenied", symbol: "mic.slash", color: .secondary)
+        pill("d7.notifyPermission.settings", image: "gearshape", primary: false) {
+            CYPermissionPrimer.openSettings(using: openURL)
+        }
     }
 
     /// k60-states row 190 (F11): an inline closed state keeps one way out (关闭 / Close), not a bare message.
@@ -180,7 +190,7 @@ import SwiftUI
         if case .found = owner.originalSendState { return true }; return false
     }
     private func beginRecording() {
-        guard available, owner.canUpload else { return }; error = false
+        guard available, owner.canUpload else { return }; error = false; microphoneDenied = false
         Task { @MainActor in
             do {
                 try await device?.record(finished: { result in
@@ -189,10 +199,17 @@ import SwiftUI
                     switch result { case .success(let clip): do { try owner.select(clip) } catch { self.error = true }; case .failure: error = true }
                 }, interrupted: { recording = false; error = true })
                 if available { recording = true } else { stop() }
-            } catch { self.error = true; recording = false }
+            } catch {
+                self.microphoneDenied = IMVoiceDevice.microphoneDenied
+                self.error = true; recording = false
+            }
         }
     }
     private func stop() { device?.cancel(); recording = false; owner.invalidate() }
+    /// Back from Settings with the microphone on: drop the note so 开始录音 reads as ready again.
+    private func clearMicrophoneDeniedIfGranted() {
+        if microphoneDenied && !IMVoiceDevice.microphoneDenied { microphoneDenied = false; error = false }
+    }
 
     /// System button: the one filled action is `.borderedProminent`, the rest `.bordered`.
     @ViewBuilder private func pill(_ title: LocalizedStringKey, image: String, primary: Bool, action: @escaping () -> Void) -> some View {
