@@ -173,6 +173,7 @@
         "FreeExploreBundleLaunchModelTests",
         "FreeExploreBundleReadHostTests",
         "FreeExploreBundleReservationTransportTests",
+        "G2LaunchGuestBrowseTests",
         "GameJournalCompositionAndPlaySummarySectionViewTests",
         "GrowthAndLeaderboardParitySectionViewTests",
         "GrowthAuditAvatarDefaultsTests",

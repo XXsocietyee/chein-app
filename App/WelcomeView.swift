@@ -332,3 +332,21 @@ private struct WelcomeRootTitle: ViewModifier {
         }
     }
 }
+
+/// G2-launch (MP guest-browse rule): the MP opens straight on 首页 for a guest and asks for sign-in only on a write.
+/// The welcome screen is the first-run onboarding only. Once the player chose 先逛一逛 or 创建账号
+/// (`onboarding.completed.v1`), a later cold launch without an account (signed out, a restoration that failed
+/// offline) opens the tabs as a guest instead of the welcome wall. The launch consent gate is separate and unchanged.
+enum WelcomeGuestLaunch {
+    static let completedKey = "onboarding.completed.v1"
+
+    /// True when a cold launch should start browsing as a guest. UI-test launches (`--uitesting…` arguments) keep the
+    /// welcome screen so their flows stay deterministic.
+    static func startsAsGuest(defaults: UserDefaults = .standard,
+                              arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
+        #if DEBUG
+        if arguments.contains(where: { $0.hasPrefix("--uitesting") }) { return false }
+        #endif
+        return defaults.bool(forKey: completedKey)
+    }
+}
