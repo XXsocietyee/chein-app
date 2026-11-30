@@ -50,16 +50,20 @@ import SwiftUI
                 PlayPlayerTeamStatusView(state: teamReadback?.state ?? .unconfirmed)
                     .islandTeamStatus(String(projection.teamID))
                 PlayPlayerLeaderboardView(state: leaderboardReadback?.state ?? .hidden)
-                ForEach(projection.nodes) { node in
+                ForEach(Array(projection.nodes.enumerated()), id: \.element.id) { index, node in
                     Section {
-                        Text(verbatim: node.name ?? "#\(node.id)").cyText(.cardTitle)
+                        // MP index.wxml gmod__node-head: 节点 N.
+                        Text("playx.player.nodeIndex \(index + 1)").cyText(.cardTitle)
                         if let clue = node.clue { Text(verbatim: clue) }
+                        else if node.state == "LOCKED" || node.stationState == "LOCKED" {
+                            Text("playx.player.lockedClue").cyText(.meta).foregroundStyle(.secondary)
+                        }
                         if let pause = PlayStationPauseNotice(state: node.state, pause: node.pause, fallback: node.fallback) {
                             PlayStationPauseView(notice: pause)
                         }
-                        if node.state == "FALLBACK_COMPLETED" {
-                            // U05-02: completed through the approved replacement; the history stays.
-                            Text("station.fallbackCompleted", tableName: "PlayRecovery").cyText(.caption)
+                        if node.state == "FALLBACK_COMPLETED" || node.completionStatus == "FALLBACK_COMPLETED" {
+                            // MP gmod__status: 保底完成 · 不计入榜单分.
+                            Text("playx.player.fallbackCompleted").cyText(.caption)
                                 .accessibilityIdentifier("playRecovery.fallbackCompleted.\(node.id)")
                         }
                         if let prompt = node.task["prompt"].text {
@@ -91,17 +95,18 @@ import SwiftUI
                             }
                         }
                         ForEach(Array((node.hint["revealedTexts"].array ?? []).enumerated()), id: \.offset) { offset, hint in
-                            if let text = hint["text"].text { Text("playx.player.hintLine \(offset + 1) \(text)") }
+                            if let text = hint["text"].text { Text("playx.player.hintLine \(hint["level"].integer ?? (offset + 1)) \(text)") }
                         }
                         if let level = node.hint["nextLevel"].integer, let impact = node.hint["nextImpactLabel"].text, !impact.isEmpty {
-                            Button("playx.hints.request") { actionReview.prepare(.hint(nodeID: node.id), ticket: ticket) }
-                                .disabled(!canAct)
+                            // MP: the impact label first, then 查看第 N 级提示.
                             Text(verbatim: impact).cyText(.meta).foregroundStyle(.secondary)
+                            Button("playx.player.hintLevel \(level)") { actionReview.prepare(.hint(nodeID: node.id), ticket: ticket) }
+                                .disabled(!canAct)
                         }
                         if node.hint["revealAvailable"].bool == true, let impact = node.hint["revealImpactLabel"].text, !impact.isEmpty {
-                            Button("playx.player.reveal") { actionReview.prepare(.reveal(nodeID: node.id), ticket: ticket) }
-                                .disabled(!canAct)
                             Text(verbatim: impact).cyText(.meta).foregroundStyle(.secondary)
+                            Button("playx.player.revealFallback") { actionReview.prepare(.reveal(nodeID: node.id), ticket: ticket) }
+                                .disabled(!canAct)
                         }
                         if let completion = node.completionStatus { Text(verbatim: completion).cyText(.bodyCompact) }
                     }

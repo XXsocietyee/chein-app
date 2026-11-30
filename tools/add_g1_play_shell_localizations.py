@@ -41,6 +41,18 @@ S = {
     'playArrival.location.settings': ('Go to Settings', '去设置'),
     # index.wxml .chhold (P-08)
     'play.chapterHold.title': ('Waiting for release', '等待放行'),
+    # index.wxml gmod (本局线索) station rows
+    'playx.player.nodeIndex %lld': ('Stop %lld', '节点 %lld'),
+    'playx.player.lockedClue': ("Finish the earlier stops to unlock this role's clue", '完成前置节点后解锁本角色线索'),
+    'playx.player.fallbackCompleted': ("Fallback finish · doesn't count toward the leaderboard", '保底完成 · 不计入榜单分'),
+    'playx.player.hintLevel %lld': ('See level %lld hint', '查看第 %lld 级提示'),
+    'playx.player.revealFallback': ("Reveal the answer · counts as a fallback finish, not on the leaderboard", '揭示答案 · 记为保底完成，不计入榜单分'),
+    'playx.player.paused': ('Stop paused', '本站暂停'),
+    'playx.player.paused.fallback': ('Stop paused · alternative action on', '本站暂停 · 已启用替代行动'),
+    'playx.player.paused.reason %@': ('Reason · %@', '原因 · %@'),
+    'playx.player.paused.resume %@': ('Expected back · %@', '预计恢复 · %@'),
+    'playx.player.paused.goTo %@': ('Go to %@', '前往 %@'),
+    'playx.player.paused.refund': ('For a refund, contact platform support', '如需退款请联系平台客服'),
 }
 
 
