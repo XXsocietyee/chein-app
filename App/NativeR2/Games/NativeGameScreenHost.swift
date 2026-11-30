@@ -217,6 +217,13 @@ extension PlayKitScreen {
                     Text(verbatim: value).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
+            if kind == .qa, model.state?.deadlineAt != nil, !projection.complete {
+                // MP qa passes `limitSeconds` from the view deadline to the stage. No server clock on the payload, so the
+                // round says it is timed (same line as the legacy screen) instead of ticking from the phone.
+                Label("playkit.timedRound", systemImage: "timer")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.timedRound")
+            }
             if kind != .qa, let source = PlayKitReferenceImage.source(in: raw) {
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
