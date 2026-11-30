@@ -450,7 +450,11 @@ import SwiftUI
         case .running where kind == .compass:
             // MP `compass:start` → START_CHALLENGE {game}: the server issues the attemptId for this run.
             attemptAtRun = Self.attempt(segment["attemptId"])
-            requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)], {})
+            // The run keeps going while it is sent (MP fires `start` and runs); its acknowledgement bumps the session
+            // version, which must not interrupt the open run.
+            requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                stage.adoptRevision(currentRevisionIdentity?() ?? revisionIdentity)
+            }
         case .ready where kind == .ballShake:
             let token = stage.attempt
             let start = {

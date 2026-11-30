@@ -286,6 +286,8 @@ import UIKit
         self.revisionIdentity = revisionIdentity
         openStream(afterAcknowledgement: true); return true
     }
+    /// The compass START_CHALLENGE acknowledgement belongs to the open run: take its revision without restarting.
+    func adoptRevision(_ next: String) { revisionIdentity = next }
     func updateRevision(_ next: String, segment: PlayWireValue) {
         guard revisionIdentity != next else { return }
         interrupt(.interrupted); revisionIdentity = next

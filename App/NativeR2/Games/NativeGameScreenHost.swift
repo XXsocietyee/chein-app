@@ -31,7 +31,7 @@ enum NativeGameKits {
         .classify: ["SUBMIT_CLASSIFY"],
         .compare: ["SUBMIT_COMPARE"],
         .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
-        .compass: ["SUBMIT_COMPASS"]
+        .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
         if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
@@ -466,7 +466,7 @@ extension PlayKitScreen {
     /// Title → qa answer → 得分 N (> 0) → 已完成 N 项 (> 0) → server reply (or the kit feedback) → reply images.
     @ViewBuilder func nativeTerminalSection(_ terminal: PlayKitTerminalProjection) -> some View {
         Section {
-            Label(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed",
+            Label(LocalizedStringKey(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed"),
                   systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
                 .font(.headline)
                 .accessibilityAddTraits(.isHeader)
