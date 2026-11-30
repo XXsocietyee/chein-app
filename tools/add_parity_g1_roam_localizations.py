@@ -72,6 +72,10 @@ S = {
     'roamTools.clearCache.confirmTitle': ('Clear local cache', '清空本机缓存'),
     'roam.live.recoveryHint': ("The result wasn't saved. Try again.", '结果未保存，请重试'),
     'roam.live.recover': ('Confirm roam result', '确认漫游结果'),
+    # G1R-TEAMS-4: MP my-teams `.mt-seg`
+    'nearby.g1.segment.mine': ('Mine', '我的'),
+    'nearby.g1.segment.openPlain': ('Recruiting nearby', '附近招募'),
+    'nearby.g1.segment.open %lld': ('Recruiting nearby · %lld', '附近招募 · %lld'),
 }
 
 

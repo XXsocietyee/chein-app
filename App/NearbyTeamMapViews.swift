@@ -279,12 +279,16 @@ struct NearbyMineMembersText: View {
 struct NearbyRecruitingSection: View {
     let state: NearbyRecruitingLoad
     let teams: [NearbyTeam]
+    /// MP shows 附近在招募 only under the 我的 segment's empty state; the 附近招募 segment has no header.
+    var showsTitle: Bool = true
     let retry: () -> Void
     let openOnMap: (NearbyTeamID) -> Void
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("nearby.w208.recruit.title").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("nearby.w208.recruit.title")
+            if showsTitle {
+                Text("nearby.w208.recruit.title").cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("nearby.w208.recruit.title")
+            }
             switch state {
             case .idle: EmptyView()
             case .loading: CYLoadingStateView(rows: 1, label: "nearby.w208.recruit.loading")

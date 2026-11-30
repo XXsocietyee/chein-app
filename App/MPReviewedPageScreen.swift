@@ -1041,7 +1041,7 @@ import SwiftUI
             if let ownerID = positiveID(query["ownerId"]), let ownerType = positiveID(query["ownerType"]), ownerType <= 2 {
                 OrientLobbyTeamsView(ownerType: ownerType, ownerID: ownerID, scopeTitle: query["scope"]).environmentObject(session)
             } else {
-                SessionRoamNearbyTeamsView(initialTab: query["tab"] == "open" ? 0 : 1, onSignIn: openSignIn).environmentObject(session)
+                SessionRoamNearbyTeamsView(initialTab: query["tab"] == "open" ? 2 : 1, onSignIn: openSignIn).environmentObject(session)
             }
         case "subpackageRoam/official-routes/index":
             if let reader = session.officialRouteReader { OfficialRouteListView(reader: reader) } else { unavailable }
