@@ -132,6 +132,37 @@ import FoundationNetworking
         XCTAssertEqual(history.status(for: history.page.members[1]), .pendingFirstPurchase)
     }
 
+    /// MP wave2 f13cebaa: the invite reward scan reads every ledger page (200 each, up to 8).
+    private func pointsPage(_ start: Int, count: Int, total: Int, inviteEvery: Int = 50) -> Data {
+        let rows = (start..<(start + count)).map { id -> String in
+            id % inviteEvery == 0 ? #"{"id":\#(id),"eventType":5,"eventId":"\#(id)","changePoints":"10","createTime":"t"}"#
+                                  : #"{"id":\#(id),"eventType":1,"eventId":"x","changePoints":"1","createTime":"t"}"#
+        }
+        return Data(#"{"code":200,"data":{"rows":[\#(rows.joined(separator: ","))],"total":\#(total)}}"#.utf8)
+    }
+
+    func testRewardScanReadsAllLedgerPagesUntilTotalIsCovered() async throws {
+        let t = LedgerRecorder()
+        t.replies = [pointsPage(1, count: 200, total: 450), pointsPage(201, count: 200, total: 450), pointsPage(401, count: 50, total: 450)]
+        let scan = try await SocialAccountService(configuration: try ledgerConfig(), transport: t).rewards(token: ledgerToken)
+        XCTAssertEqual(t.requests.count, 3)
+        XCTAssertTrue(ledgerHasField(t.requests[2], "pageNum", "3"))
+        XCTAssertEqual(scan.fetchedCount, 450); XCTAssertEqual(scan.total, 450); XCTAssertTrue(scan.isComplete)
+        XCTAssertEqual(scan.rewards["400"]?.points, 10)
+        XCTAssertEqual(scan.rewards["450"]?.points, 10)
+    }
+
+    func testRewardScanWithChangedTotalOrRepeatedPageIsUnfinished() async throws {
+        let changed = LedgerRecorder()
+        changed.replies = [pointsPage(1, count: 200, total: 450), pointsPage(201, count: 200, total: 451)]
+        let a = try await SocialAccountService(configuration: try ledgerConfig(), transport: changed).rewards(token: ledgerToken)
+        XCTAssertNil(a.total); XCTAssertFalse(a.isComplete); XCTAssertEqual(a.fetchedCount, 200)
+        let repeated = LedgerRecorder()
+        repeated.replies = [pointsPage(1, count: 200, total: 450), pointsPage(1, count: 200, total: 450)]
+        let b = try await SocialAccountService(configuration: try ledgerConfig(), transport: repeated).rewards(token: ledgerToken)
+        XCTAssertNil(b.total); XCTAssertEqual(repeated.requests.count, 2)
+    }
+
     // MARK: api/user/points/list (WalletCommerceService.ledger(.points), points detail)
 
     func testPointsListIsMultipartPostWithPageAndDecodesLedgerRows() async throws {

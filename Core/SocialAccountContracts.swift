@@ -108,9 +108,27 @@ public struct SocialRewardScan: Decodable, Equatable {
     public let fetchedCount: Int
     public let total: Int?
     public var isComplete: Bool { total.map { $0 <= fetchedCount } ?? false }
+    /// One page's rows, used to spot a later page that repeats an earlier one (MP wave2 f13cebaa).
+    let rowSignature: [String]
+    /// MP wave2 f13cebaa (scene-member-invite-history readPointPages): the pages of one ledger read, in order.
+    /// `partial` (total changed, a page repeated, or a later page failed) leaves the total unknown, so rewards are not ready.
+    init(merging pages: [SocialRewardScan], partial: Bool) {
+        var merged: [String: SocialInviteReward] = [:]
+        for page in pages {
+            for (key, reward) in page.rewards {
+                if let previous = merged[key] { merged[key] = SocialInviteReward(points: previous.points + reward.points, createdAt: previous.createdAt ?? reward.createdAt) }
+                else { merged[key] = reward }
+            }
+        }
+        rewards = merged
+        fetchedCount = pages.reduce(0) { $0 + $1.fetchedCount }
+        total = partial ? nil : pages.first?.total
+        rowSignature = pages.flatMap(\.rowSignature)
+    }
     public init(from decoder: Decoder) throws {
         let v = try SocialValue(from: decoder)
         guard let rows = v["rows"].array else { throw APIError.malformedResponse }
+        rowSignature = rows.map { row in ["eventType", "eventId", "changePoints", "createTime", "id"].map { row[$0].text ?? row[$0].integer.map(String.init) ?? "" }.joined(separator: "|") }
         fetchedCount = rows.count; total = v["total"].integer
         guard v["total"].isNull || total != nil else { throw APIError.malformedResponse }
         guard total.map({ $0 >= 0 }) ?? true else { throw APIError.malformedResponse }

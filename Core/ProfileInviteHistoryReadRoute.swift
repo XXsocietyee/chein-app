@@ -45,7 +45,7 @@ public struct ProfileInviteHistoryReadRoute: Equatable {
         let prefix = "--\(boundary)\r\nContent-Disposition: form-data; name=\"pageNum\"\r\n\r\n"
         guard text.hasPrefix(prefix), let end = text.range(of: "\r\n", range: text.index(text.startIndex, offsetBy: prefix.count)..<text.endIndex) else { return nil }
         let pageText = String(text[text.index(text.startIndex, offsetBy: prefix.count)..<end.lowerBound])
-        guard let page = Int(pageText), page > 0, pageText == String(page), path != Self.rewards || page == 1 else { return nil }
+        guard let page = Int(pageText), page > 0, pageText == String(page), path != Self.rewards || page <= SocialAccountService.rewardPageCap else { return nil }
         let fields = ["pageNum": pageText, "pageSize": path == Self.invitations ? "100" : "200"]
         guard let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: nil, boundary: boundary), canonical.httpBody == body else { return nil }
         self.path = path; self.page = page
