@@ -1030,13 +1030,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Appealed"
+            "value": "Appeal submitted, awaiting review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已申诉"
+            "value": "申诉已提交，等待处理"
           }
         }
       }
@@ -1115,13 +1115,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This arrival was not recorded."
+            "value": "You can submit a guard appeal for this run"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本次到达未记录"
+            "value": "可提交原局守卫申诉"
           }
         }
       }
@@ -1251,13 +1251,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The appeal submission result isn't confirmed."
+            "value": "The original request's result isn't back yet. The same request is kept and won't be resent."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "申诉提交结果未确认"
+            "value": "尚未取得原请求结果，保留原号，不重新提交"
           }
         }
       }

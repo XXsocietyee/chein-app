@@ -823,13 +823,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Arrival not recorded"
+            "value": "Arrival not verified by the platform"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "到达未记录"
+            "value": "本次到达未通过平台核验"
           }
         }
       }
@@ -1845,6 +1845,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "待确认"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.accuracy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get your location again, or scan the code on site. This isn't a cheating verdict."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新获取定位，或使用现场扫码。此结果不是作弊判定。"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.appealable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can check this run's appeal eligibility and submit a reason. No appeal has been submitted yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可读取原局申诉资格并提交理由；当前尚未提交申诉。"
+          }
+        }
+      }
+    },
+    "arrival.next.guard.noAppeal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verify on site again as prompted. There is no online appeal for this result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请按提示重新现场核验；此结果没有在线申诉入口。"
           }
         }
       }

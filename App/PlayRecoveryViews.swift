@@ -20,7 +20,7 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
                     Text(LocalizedStringKey("arrival.reason." + (failure.reason?.rawValue ?? "OTHER")), tableName: table)
                         .cyText(.cardTitle).fixedSize(horizontal: false, vertical: true)
                 } icon: { Image(systemName: "location.slash").foregroundStyle(CYColor.warningText) }
-                Text(LocalizedStringKey("arrival.next." + (failure.reason?.rawValue ?? "OTHER")), tableName: table)
+                Text(LocalizedStringKey(Self.nextKey(failure)), tableName: table)
                     .cyText(.body).foregroundStyle(CYColor.textSecondary).fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
@@ -74,6 +74,17 @@ private func recoveryText(_ key: String) -> String { String(localized: String.Lo
                     .accessibilityIdentifier("playRecovery.arrival.noReplacement")
             }
         } header: { Text("arrival.title", tableName: table) }
+    }
+
+    /// MP arrival-guard-view.js:16-19: a missing / invalid accuracy and the two guard refusals use the MP next-step
+    /// sentences (appealable or not); other codes keep their own line.
+    static func nextKey(_ failure: PlayArrivalFailure) -> String {
+        switch failure.reason {
+        case .accuracyMissing?, .accuracyInvalid?: return "arrival.next.guard.accuracy"
+        case .guardSpeed?, .guardWindow?:
+            return failure.actions.contains(.appealGuard) ? "arrival.next.guard.appealable" : "arrival.next.guard.noAppeal"
+        default: return "arrival.next." + (failure.reason?.rawValue ?? "OTHER")
+        }
     }
 }
 
