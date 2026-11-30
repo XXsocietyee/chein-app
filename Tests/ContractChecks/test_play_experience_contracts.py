@@ -60,7 +60,8 @@ class PlayExperienceSourceChecks(unittest.TestCase):
         target_actions=set(re.findall(r'"([A-Z][A-Z0-9_]+)"',target))
         # Native also covers five server-backed mini-program kinds that Flutter lacks.
         # Keep exact legacy coverage and an explicit bounded delta, not an unrestricted superset.
-        self.assertEqual(target_actions - source_actions, {'SUBMIT_SORT', 'SUBMIT_MATCH', 'SUBMIT_CLASSIFY', 'SUBMIT_COMPASS', 'SUBMIT_SHOUT'})
+        # G1-playkit-a adds the mini-program barter / mixer kits (playkit-view.js barter:submit / mixer:submit).
+        self.assertEqual(target_actions - source_actions, {'SUBMIT_SORT', 'SUBMIT_MATCH', 'SUBMIT_CLASSIFY', 'SUBMIT_COMPASS', 'SUBMIT_SHOUT', 'SUBMIT_BARTER', 'SUBMIT_MIXER'})
         self.assertTrue(source_actions <= target_actions)
     def test_advanced_unit_and_units_match_source(self):
         text=self.core('PlayAdvancedRuntime.swift')

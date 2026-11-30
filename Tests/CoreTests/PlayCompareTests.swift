@@ -19,8 +19,13 @@ final class PlayCompareTests: XCTestCase {
     func testCrossSideDuplicateIDsAreMalformedRatherThanSilentlyDropped() throws {
         XCTAssertThrowsError(try PlayCompareQuestion(wire(compareQuestionJSON.replacingOccurrences(of: "b-right", with: "z-left"))))
     }
-    func testMissingSideTimeOrWrongTypeIsMalformed() throws {
-        for raw in [compareQuestionJSON.replacingOccurrences(of: "\"time\":\"09:00\"", with: "\"time\":null"), compareQuestionJSON.replacingOccurrences(of: "\"id\":\"b-right\"", with: "\"id\":9")] {
+    func testMissingTimeOrLabelShowsNothingButWrongTypeIsMalformed() throws {
+        // MP parity (G1-playkit-a): a missing row time or side label renders as nothing instead of failing the kit.
+        let noTime = try PlayCompareQuestion(wire(compareQuestionJSON.replacingOccurrences(of: "\"time\":\"09:00\"", with: "\"time\":null")))
+        XCTAssertEqual(noTime.left.items.first?.time, "")
+        let noLabel = try PlayCompareQuestion(wire(compareQuestionJSON.replacingOccurrences(of: "\"label\":\"Earlier\",", with: "")))
+        XCTAssertEqual(noLabel.left.label, "")
+        for raw in [compareQuestionJSON.replacingOccurrences(of: "\"time\":\"09:00\"", with: "\"time\":9"), compareQuestionJSON.replacingOccurrences(of: "\"id\":\"b-right\"", with: "\"id\":9")] {
             XCTAssertThrowsError(try PlayCompareQuestion(wire(raw)))
         }
     }

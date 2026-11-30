@@ -9,7 +9,7 @@ final class PlayGameStageTests: XCTestCase {
     }
 
     func testStationNumberNameChapterAndLeadComeFromTheRouteRead() throws {
-        let route = try nodes(#"[{"nodeId":11,"name":"钟楼","sortId":1,"chapterId":3},{"nodeId":12,"name":" 老邮局 ","sortId":2,"chapterId":3,"hookText":"\n  信封上的邮戳还是热的。\n第二行不显示"}]"#)
+        let route = try nodes(#"[{"nodeId":11,"name":"钟楼","sortId":1,"chapterId":3,"latitude":31.2,"longitude":121.4},{"nodeId":12,"name":" 老邮局 ","sortId":2,"chapterId":3,"latitude":31.3,"longitude":121.5,"hookText":"\n  信封上的邮戳还是热的。\n第二行不显示"}]"#)
         let story = try chapters(#"[{"chapterId":3,"name":"第一章 · 雾起"}]"#)
         let stage = try XCTUnwrap(PlayGameStage.resolve(nodeID: 12, nodes: route, chapters: story))
         XCTAssertEqual(stage.ordinal, 2)
@@ -20,10 +20,21 @@ final class PlayGameStageTests: XCTestCase {
     }
 
     func testSortIDOrdersStationsOnlyWhenEveryStationHasOne() throws {
-        let sorted = try nodes(#"[{"nodeId":1,"sortId":3},{"nodeId":2,"sortId":1},{"nodeId":3,"sortId":2}]"#)
+        // MP `stationIndex` numbers only stations with a map place (coordinates); updated for that rule.
+        let sorted = try nodes(#"[{"nodeId":1,"sortId":3,"latitude":1,"longitude":1},{"nodeId":2,"sortId":1,"latitude":1,"longitude":2},{"nodeId":3,"sortId":2,"latitude":1,"longitude":3}]"#)
         XCTAssertEqual(PlayGameStage.resolve(nodeID: 1, nodes: sorted)?.ordinal, 3)
-        let partial = try nodes(#"[{"nodeId":1,"sortId":3},{"nodeId":2},{"nodeId":3,"sortId":2}]"#)
+        let partial = try nodes(#"[{"nodeId":1,"sortId":3,"latitude":1,"longitude":1},{"nodeId":2,"latitude":1,"longitude":2},{"nodeId":3,"sortId":2,"latitude":1,"longitude":3}]"#)
         XCTAssertEqual(PlayGameStage.resolve(nodeID: 1, nodes: partial)?.ordinal, 1)
+    }
+
+    func testStoryPlacesOnlyAreNumberedAndLeadFollowsMPOrder() throws {
+        let route = try nodes(#"[{"nodeId":1,"latitude":1,"longitude":1},{"nodeId":2,"name":"信","description":"走到这里，留意四周——故事就藏在细节里。","storyText":"信。她把信塞进门缝里，转身走进了雨里。"},{"nodeId":3,"latitude":1,"longitude":2,"hookText":"这一句很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长很长"}]"#)
+        let story = try XCTUnwrap(PlayGameStage.resolve(nodeID: 2, nodes: route))
+        XCTAssertNil(story.ordinal, "a story stop without a place gets no number")
+        XCTAssertNil(story.lead, "the placeholder description and a first sentence equal to the name are skipped")
+        XCTAssertEqual(PlayGameStage.resolve(nodeID: 3, nodes: route)?.ordinal, 2)
+        XCTAssertEqual(PlayGameStage.resolve(nodeID: 3, nodes: route)?.lead?.count, 40)
+        XCTAssertEqual(PlayGameStage.resolve(nodeID: 3, nodes: route)?.lead?.last, "…")
     }
 
     func testExplicitChapterTitleWinsAndMissingFactsStayEmpty() throws {

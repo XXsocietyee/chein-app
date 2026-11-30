@@ -15,12 +15,36 @@ enum NativeGameKits {
     static var templateB: Set<PlayKitScreenKind> { NativeGameKitsB.kinds }
     /// The five kinds that used to fall back to the legacy forms (G-001): true/false, image guess, jigsaw, scratch, compare.
     static var templateC: Set<PlayKitScreenKind> { NativeGameKitsC.kinds }
-    static func covers(_ kind: PlayKitScreenKind) -> Bool { templateA.contains(kind) || templateB.contains(kind) || templateC.contains(kind) }
+    /// MP 以物换物 / 调音台 (G1-playkit-a): kinds the app did not have before.
+    static let templateD: Set<PlayKitScreenKind> = [.barter, .mixer]
+    static func covers(_ kind: PlayKitScreenKind) -> Bool { templateA.contains(kind) || templateB.contains(kind) || templateC.contains(kind) || templateD.contains(kind) }
     /// Kits drawn by a child view that publishes its own bottom-bar action.
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
-                                                     .jigsaw, .scratchCard, .compare]
+                                                     .jigsaw, .scratchCard, .compare, .barter, .mixer]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
+    /// MP parity (G1-playkit-a): actions the mini-program sends without a second confirmation.
+    /// coinflip `flip`, blindtaste 确认选择, branch 确认选择 / single option, classify 分好了, compare 就标这些,
+    /// accusation 确认指认 (after its own 这是最终指认 dialog), and the ballshake / compass run start and result.
+    static let directActions: [PlayKitScreenKind: Set<String>] = [
+        .coinFlip: ["FLIP_COIN"],
+        .blindTaste: ["SUBMIT_BLIND_TASTE"],
+        .branch: ["CHOOSE"],
+        .classify: ["SUBMIT_CLASSIFY"],
+        .compare: ["SUBMIT_COMPARE"],
+        .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
+        .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"],
+        // MP barter 就这样换 / mixer 就是这一轨 send straight away.
+        .barter: ["SUBMIT_BARTER"],
+        .mixer: ["SUBMIT_MIXER"]
+    ]
+    static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
+        if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
+        return directActions[kind]?.contains(action) == true
+    }
+    /// MP: these kits draw their own end state (coin face, blind-taste pick, branch ending, bingo ribbon,
+    /// classify / compare line). No shell verdict block or result sheet on top of it.
+    static let ownsOutcome: Set<PlayKitScreenKind> = [.coinFlip, .blindTaste, .branch, .bingo, .classify, .compare]
 }
 
 /// The shell wiring for `PlayKitScreen`. Same `prepare` → review → write path, same
@@ -52,9 +76,12 @@ extension PlayKitScreen {
             controls: {
                 nativeHeaderSections
                 nativeStatusSections
-                if model.isCurrent && raw.object != nil { nativeControls }
+                if let terminal = nativeTerminal { nativeTerminalSection(terminal) }
+                else if model.isCurrent && raw.object != nil { nativeControls }
             },
             outcome: { nativeOutcome })
+        // MP play-stage: a timed kit counts in 3-2-1 before play.
+        .overlay { NativeGameCountInOverlay(active: presentation != .inline && model.state?.deadlineAt != nil && nativeTerminal == nil && !projection.complete) }
         // Success haptic, verdict bounce and the island now live in the shell (G-007).
         .refreshable {
             if model.pending == nil && model.isCurrent && model.phase != "submitting" { await model.refreshAuthoritative() }
@@ -68,7 +95,7 @@ extension PlayKitScreen {
 
     /// The server verdict the shell celebrates (G-007) and shows in the result sheet. The accusation reads its own ending.
     var nativeVerdict: PlayGameOutcome? {
-        accusationProjection == nil ? PlayGameOutcome.resolve(projection) : nil
+        accusationProjection == nil && !NativeGameKits.ownsOutcome.contains(kind) ? PlayGameOutcome.resolve(projection) : nil
     }
 
     /// A server-reported score, when the kit has one; the result sheet rolls it up (G-009). Never computed on the phone.
@@ -80,7 +107,8 @@ extension PlayKitScreen {
     /// 「第 N 关 · 玩法」; without a station number, the kit name alone.
     var nativeGameTitle: Text {
         let name = appLocalized(String.LocalizationValue(stringLiteral: "playkit.kind." + kind.rawValue), locale: .current)
-        if let ordinal = stage?.ordinal { return Text("nativeGames.title \(ordinal) \(name)") }
+        // MP never says 关: the station is 第N站.
+        if let ordinal = stage?.ordinal { return Text("nativeGames.stationTitle \(ordinal) \(name)") }
         return Text(verbatim: name)
     }
 
@@ -104,8 +132,22 @@ extension PlayKitScreen {
 
     /// The single prominent button: continue once the game is over, otherwise the kit's own action.
     var nativeBottomAction: NativeGameSubmit? {
+        // MP terminal-result: 再次挑战 / 重新开始本次玩法 (server RETRY) when allowed, otherwise 关闭.
+        if let terminal = nativeTerminal {
+            if terminal.canRetry {
+                return NativeGameSubmit(title: Text(nativeRetryKey(terminal)), enabled: model.canRetryTerminal,
+                                        busy: model.phase == "submitting", identifier: "playkit.terminal.retry",
+                                        action: { Task { await model.retryTerminal() } })
+            }
+            guard presentation != .inline else { return nil }
+            return NativeGameSubmit(title: Text("playkit.terminal.close"), enabled: true,
+                                    identifier: "playkit.terminal.close", action: { dismiss() })
+        }
+        // MP accusation: the kit owns its bar — 指认 X while investigating, nothing while 结果确认中, 继续 at the ending.
+        if accusationProjection != nil { return model.isCurrent ? nativeChildSubmit : nil }
         if presentation != .inline, nativeShowsContinue {
-            return NativeGameSubmit(title: Text("playkit.story.continue"), enabled: true,
+            // MP compare: 继续 (not 继续故事) once marked right or out of tries.
+            return NativeGameSubmit(title: Text(kind == .compare ? "playkit.hangman.continue" : "playkit.story.continue"), enabled: true,
                                     identifier: "playkit.story.continue", action: { dismiss() })
         }
         if let kitSubmit = nativeKitSubmit { return kitSubmit }
@@ -123,14 +165,39 @@ extension PlayKitScreen {
 
     /// Changes only when the server reports a new verdict, attempt or completion.
     var nativeResultIdentity: String? {
-        guard accusationProjection == nil else { return nil }
+        guard accusationProjection == nil, nativeTerminal == nil, !NativeGameKits.ownsOutcome.contains(kind) else { return nil }
         return PlayGameOutcome.resolve(projection).map { "\($0.rawValue):\(raw["attempts"].integer ?? -1):\(projection.complete)" }
     }
 
     /// Same write path as `prepare`; also marks that the next server verdict opens the result sheet.
     func nativePrepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
         nativeExpectResult = true
+        if NativeGameKits.sendsDirectly(kind: kind, action: action, accusation: accusationProjection != nil) {
+            nativeSubmitDirect(action, payload, completion)
+            return
+        }
         prepare(action, payload, completion)
+    }
+
+    /// MP parity (G1-playkit-a): these kits send on the tap itself — the tap (or the kit's own dialog) is the
+    /// confirmation. Same review contract and the same offline write opt-in as the review sheet's confirm button.
+    func nativeSubmitDirect(_ action: String, _ payload: [String: PlayWireValue], _ completion: @escaping () -> Void) {
+        guard model.pending == nil, model.phase != "submitting" else { return }
+        let item: PlayKitActionReview
+        do { item = try model.review(kind: kind.rawValue, action: action, detail: payload) }
+        catch { issue = error as? PlayExperienceError ?? .invalidAction; return }
+        issue = nil
+        let expectedLifetime = lifetime
+        Task {
+            let submitted = await SessionOfflineSyncModel.shared.performWriteOptIn(
+                environmentSession: offlineWriteSession.session,
+                routes: ["/api/play/advanced/action"],
+                explicitKey: item.id.uuidString
+            ) {
+                await model.submit(item)
+            }
+            if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion() }
+        }
     }
 
     /// MP `readfail` / `micdenied`: the report goes straight to the server (no review, like the MP), only when
@@ -170,7 +237,8 @@ extension PlayKitScreen {
     // MARK: Header and status
 
     @ViewBuilder var nativeHeaderSections: some View {
-        if let gameStage = stage, !gameStage.isEmpty {
+        // MP: the shell head is not drawn inline — the story is already right above the game.
+        if let gameStage = stage, !gameStage.isEmpty, presentation != .inline {
             Section { PlayGameStageHeader(stage: gameStage) }
         }
         Section {
@@ -205,6 +273,10 @@ extension PlayKitScreen {
                 PlayKitReferenceButton(source: source, alt: PlayKitReferenceImage.alt(in: raw),
                     approvedHosts: approvedArtworkHosts, nodeID: model.state?.nodeID, kit: kind.rawValue)
             }
+            if let deadline = model.state?.deadlineAt, raw["writable"].bool != false, nativeTerminal == nil {
+                // MP play-stage 限时条 (branch, qa, estimate, …): counts down to the server deadline; the server judges it.
+                NativeGameLimitBar(deadlineAt: deadline)
+            }
             PlayKitIssueReportMenu(nodeID: model.state?.nodeID, kit: kind.rawValue)
         }
     }
@@ -228,6 +300,8 @@ extension PlayKitScreen {
     var nativeHeaderTextKeys: [String] {
         switch kind {
         case .compass, .musicCorner: return ["lead", "prompt", "sub"]
+        // MP L02-161: the blind-taste page never shows the hint.
+        case .blindTaste: return ["lead", "prompt", "sub"]
         case .quietHold: return ["lead", "prompt", "hint"]
         case .qa: return ["prompt", "hint", "sub"]
         default: return ["lead", "prompt", "hint", "sub"]
@@ -240,6 +314,8 @@ extension PlayKitScreen {
         var hud = NativeGameHUDModel()
         guard model.isCurrent, raw.object != nil else { return hud }
         hud.score = raw["score"].integer ?? raw["points"].integer
+        // MP play-stage gets no `max-tries` / tries count for these kits.
+        if accusationProjection != nil || [PlayKitScreenKind.compare, .blindTaste, .coinFlip].contains(kind) { return hud }
         let used = raw["attempts"].integer ?? raw["tries"].integer
         if let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer, cap > 0 {
             hud.triesCap = cap
@@ -302,7 +378,7 @@ extension PlayKitScreen {
         switch kind {
         case .qa:
             if accusationProjection != nil { nativeAccusation } else { nativeQA }
-        case .trueFalse, .imageGuess, .jigsaw, .scratchCard, .compare: nativeControlsC
+        case .trueFalse, .imageGuess, .jigsaw, .scratchCard, .compare, .barter, .mixer: nativeControlsC
         case .predict: nativePredict
         case .estimate: nativeEstimate
         case .pricePair: nativePricePair
@@ -330,6 +406,7 @@ extension PlayKitScreen {
                 revisionIdentity: runtimeIdentity, currentRevisionIdentity: { model.state.map { "\($0.sessionID):\($0.version)" } ?? "" },
                 makeSensorProvider: makeSensorProvider,
                 reportFailure: { (denied: Bool) in nativeReportSensorFailure(denied: denied) },
+                challenge: model.state?.challenge ?? .null, sharedChallenge: model.state?.ownerType == 2,
                 publish: { nativeChildSubmit = $0 })
                 .id(childReset)
         default: nativeControlsB
@@ -374,10 +451,57 @@ extension PlayKitScreen {
         }
     }
 
+    // MARK: Terminal (MP `components/playkit` terminal-result)
+
+    var nativeTerminal: PlayKitTerminalProjection? {
+        guard model.isCurrent, let state = model.state else { return nil }
+        return PlayKitTerminalProjection(state: state)
+    }
+
+    func nativeRetryKey(_ terminal: PlayKitTerminalProjection) -> LocalizedStringKey {
+        switch (terminal.challenge, terminal.leader) {
+        case (true, true): return "playkit.terminal.rechallengeLeader"
+        case (true, false): return "playkit.terminal.rechallenge"
+        case (false, true): return "playkit.terminal.restartLeader"
+        case (false, false): return "playkit.terminal.restart"
+        }
+    }
+
+    /// Title → qa answer → 得分 N (> 0) → 已完成 N 项 (> 0) → server reply (or the kit feedback) → reply images.
+    @ViewBuilder func nativeTerminalSection(_ terminal: PlayKitTerminalProjection) -> some View {
+        Section {
+            Label(LocalizedStringKey(terminal.expired ? "playkit.terminal.expired" : "playkit.terminal.failed"),
+                  systemImage: terminal.expired ? "clock.badge.xmark" : "xmark.circle")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("playkit.terminal.title")
+            if !terminal.detail.isEmpty {
+                Text(verbatim: terminal.detail).fixedSize(horizontal: false, vertical: true)
+            }
+            if let score = terminal.score {
+                Text("playkit.terminal.score \(score)").monospacedDigit()
+            }
+            if let units = terminal.completedUnits {
+                Text("playkit.terminal.units \(units)").monospacedDigit()
+            }
+            let reply = terminal.feedback.isEmpty ? (projection.feedback ?? "") : terminal.feedback
+            if !reply.isEmpty {
+                Text(verbatim: reply).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(terminal.images, id: \.self) { url in artwork(url) }
+            if terminal.canRetry, presentation != .inline {
+                Button("playkit.terminal.close") { dismiss() }
+                    .accessibilityIdentifier("playkit.terminal.dismiss")
+            }
+        }
+        .accessibilityIdentifier("playkit.terminal")
+    }
+
     // MARK: Result
 
     @ViewBuilder var nativeOutcome: some View {
-        if accusationProjection == nil, reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
+        if accusationProjection == nil, !NativeGameKits.ownsOutcome.contains(kind),
+           reasoningFeedback.showsResult(for: projection), let outcome = PlayGameOutcome.resolve(projection) {
             Section {
                 nativeVerdictLabel
                 PlayGameResultLine(outcome: outcome, open: !projection.complete)

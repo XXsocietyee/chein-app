@@ -4,6 +4,15 @@ import Foundation
 /// detect a missing stream; it never manufactures a sensor sample or earned time.
 public struct PlayKitSensorContinuity: Equatable {
     public static let maximumGap: TimeInterval = 0.25
+    /// MP limits per sensor: ballshake `SENSOR_GAP_MS = 3500`, compass `FRAME_GAP_MS = 500`;
+    /// sound keeps the original 0.25 s.
+    public static func maximumGap(for kind: PlayKitSensorKind) -> TimeInterval {
+        switch kind {
+        case .acceleration: return 3.5
+        case .heading: return 0.5
+        default: return maximumGap
+        }
+    }
     public let kind: PlayKitSensorKind
     private var beganAt: TimeInterval
     private var lastReceivedAt: TimeInterval?
@@ -21,22 +30,23 @@ public struct PlayKitSensorContinuity: Equatable {
         default: return false
         }
         guard now.isFinite, timestamp.isFinite, timestamp >= 0, now >= beganAt,
-              timestamp >= beganAt, now - timestamp <= Self.maximumGap,
+              timestamp >= beganAt, now - timestamp <= Self.maximumGap(for: kind),
               timestamp - now <= 0.05 else { return false }
         if let lastTimestamp, timestamp <= lastTimestamp { return false }
-        if let lastTimestamp, timestamp - lastTimestamp > Self.maximumGap { return false }
+        if let lastTimestamp, timestamp - lastTimestamp > Self.maximumGap(for: kind) { return false }
         lastTimestamp = timestamp; lastReceivedAt = now; return true
     }
     public func expired(now: TimeInterval) -> Bool {
         guard now.isFinite, now >= beganAt else { return true }
         // Permission UI may take time, but once samples arrive, a stalled stream
         // interrupts promptly. Native providers perform permission before yielding.
-        return now - (lastReceivedAt ?? beganAt) > (lastReceivedAt == nil ? 3 : Self.maximumGap)
+        return now - (lastReceivedAt ?? beganAt) > (lastReceivedAt == nil ? 3 : Self.maximumGap(for: kind))
     }
 }
 
-/// A compass attempt has no START_CHALLENGE. The only submit value is an actual
-/// measured magnetic bearing, after a continuous fresh, accurate, aligned hold.
+/// The only submit value is an actual measured magnetic bearing, after a continuous
+/// fresh, aligned hold. MP `isLowAccuracy`: iOS heading accuracy is not a reliability
+/// grade, so it never blocks alignment; `lowAccuracy` only drives the drift hint.
 public struct PlayKitCompassRun: Equatable {
     public enum Phase: String { case idle, running, measured, interrupted }
     public private(set) var phase = Phase.idle
@@ -64,11 +74,11 @@ public struct PlayKitCompassRun: Equatable {
         guard phase == .running, [bearing, accuracy, timestamp].allSatisfy(\.isFinite),
               (0..<360).contains(bearing), timestamp >= 0 else { return }
         if let lastAt, timestamp <= lastAt { return }
-        if let lastAt, timestamp - lastAt > PlayKitSensorContinuity.maximumGap { interrupt(); return }
+        if let lastAt, timestamp - lastAt > PlayKitSensorContinuity.maximumGap(for: .heading) { interrupt(); return }
         let previous = lastAt, wasAligned = aligned, previousHeading = heading
         lastAt = timestamp; heading = bearing; self.accuracy = accuracy
-        lowAccuracy = accuracy < 0 || accuracy > tolerance
-        aligned = !lowAccuracy && Self.angleDifference(bearing, target) <= tolerance
+        lowAccuracy = accuracy < 0
+        aligned = Self.angleDifference(bearing, target) <= tolerance
             && Self.angleDifference(Self.normalized(bearing.rounded()), target) <= tolerance
         needleDegrees = Self.continuous(target - bearing, previous: previousHeading == nil ? nil : needleDegrees)
         roseDegrees = Self.continuous(-bearing, previous: previousHeading == nil ? nil : roseDegrees)

@@ -187,7 +187,7 @@ extension PlayKitScreen {
         if raw["degraded"].bool != true, raw["passed"].bool != true, raw["flagged"].bool != true, (raw["tries"].integer ?? 0) > 0 {
             // Mini-program retry state: a short headline, then the reviewer's reason.
             Text("playkit.photo.retryTitle").cyText(.cardTitle).frame(maxWidth: .infinity)
-            if let reason = raw["lastReason"].text, !reason.isEmpty { Text(verbatim: reason).cyText(.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
+            if let reason = raw["lastReason"].text, !reason.isEmpty { Text(verbatim: PlayKitTerminalProjection.tidy(reason)).cyText(.meta).foregroundStyle(.secondary).frame(maxWidth: .infinity) }
         }
         if let used = raw["tries"].integer, let cap = raw["maxTries"].integer, cap > 0 {
             LabeledContent("playkit.photo.remaining") { Text(verbatim: String(max(0, cap - used))) }

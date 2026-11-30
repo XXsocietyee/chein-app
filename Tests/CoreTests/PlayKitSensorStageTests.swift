@@ -105,8 +105,9 @@ final class PlayKitSensorStageTests: XCTestCase {
         XCTAssertFalse(run.aligned); XCTAssertEqual(run.heldSeconds, 0)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.6)
         run.ingest(bearing: 1, accuracy: 2, timestamp: 0.7)
+        // MP `isLowAccuracy`: iOS heading accuracy never blocks alignment.
         run.ingest(bearing: 1, accuracy: 30, timestamp: 0.8)
-        XCTAssertTrue(run.lowAccuracy); XCTAssertEqual(run.heldSeconds, 0); XCTAssertNil(run.submittedBearing)
+        XCTAssertFalse(run.lowAccuracy); XCTAssertTrue(run.aligned); XCTAssertGreaterThan(run.heldSeconds, 0)
     }
     func testCompassStalledStreamCannotEarnHold() {
         var run = PlayKitCompassRun(target: 0, tolerance: 10, holdSeconds: 1); run.begin()
@@ -142,10 +143,28 @@ final class PlayKitSensorStageTests: XCTestCase {
         for index in 31...300 { run.ingest(x: -9.8, y: 0, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
         XCTAssertEqual(run.phase, .measured); XCTAssertGreaterThanOrEqual(run.hits, 1)
     }
+    func testBallShakeKicksOnlyWhileRunningAndRespectsGap() {
+        var idle = readyBall()
+        XCTAssertFalse(idle.kickIfShaken(x: 20, y: 10, z: 0, timestamp: 3, randomUnit: 0.25), "no kick before the run starts")
+        var run = readyBall(); run.beginAfterAcknowledgement()
+        run.ingest(x: 0, y: 0, timestamp: 3, randomUnit: 0.5)
+        XCTAssertFalse(run.kickIfShaken(x: 10, y: 10, z: 5, timestamp: 3.01, randomUnit: 0.25), "25 m/s² is not a shake")
+        XCTAssertTrue(run.kickIfShaken(x: 20, y: 10, z: 0, timestamp: 3.02, randomUnit: 0.25))
+        XCTAssertFalse(run.kickIfShaken(x: 20, y: 10, z: 0, timestamp: 3.2, randomUnit: 0.25), "MP KICK_GAP_MS 250")
+        XCTAssertTrue(run.kickIfShaken(x: 20, y: 10, z: 0, timestamp: 3.3, randomUnit: 0.25))
+        XCTAssertEqual(run.kicks, 2); XCTAssertEqual(run.hits, 0, "a kick never counts as a hit by itself")
+    }
+    func testBallCornerContactCountsOnce() {
+        var run = readyBall(goal: 100); run.beginAfterAcknowledgement()
+        for index in 0...400 { run.ingest(x: -9.8, y: 9.8, timestamp: 2 + Double(index) * 0.016, randomUnit: 0.5) }
+        XCTAssertGreaterThan(run.hits, 0)
+        XCTAssertLessThanOrEqual(run.hits, 401, "at most one contact per frame, even pinned in a corner"
+    }
     func testBallGapInterruptsInsteadOfRunningWithLastTilt() {
         var run = readyBall(); run.beginAfterAcknowledgement()
         run.ingest(x: -9.8, y: 0, timestamp: 3, randomUnit: 0.5)
-        run.ingest(x: -9.8, y: 0, timestamp: 4, randomUnit: 0.5)
+        // MP `SENSOR_GAP_MS = 3500`: a gap over 3.5 s interrupts.
+        run.ingest(x: -9.8, y: 0, timestamp: 6.6, randomUnit: 0.5)
         XCTAssertEqual(run.phase, .interrupted); XCTAssertEqual(run.hits, 0)
     }
     func testQuietReviewDetailConvertsSecondsExactlyOnce() throws {

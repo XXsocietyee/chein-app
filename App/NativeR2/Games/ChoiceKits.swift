@@ -11,6 +11,8 @@ import UIKit
     let context: GamesBKitContext
     var cast: CastStoryContext? = nil
     private var raw: PlayWireValue { context.segment }
+    /// MP R5 feedback branch: `writable` false (another member decides, or the step is closed) greys every option.
+    static func writable(_ raw: PlayWireValue) -> Bool { raw["writable"].bool != false }
     private var pick: Binding<String> {
         Binding(get: { context.selection.wrappedValue.first ?? "" },
                 set: { context.selection.wrappedValue = $0.isEmpty ? [] : [$0]; context.markDirty() })
@@ -43,7 +45,7 @@ import UIKit
                 } label: {
                     Label { Text(verbatim: only.label) } icon: { Text(verbatim: "1").monospacedDigit() }
                 }
-                .disabled(!context.enabled)
+                .disabled(!context.enabled || !Self.writable(raw))
                 .accessibilityLabel(Text(verbatim: only.label))
                 .accessibilityIdentifier("playkit.branch.option." + only.id)
             }
@@ -61,7 +63,7 @@ import UIKit
                 }
                 .pickerStyle(.inline)
                 .labelsHidden()
-                .disabled(!context.enabled)
+                .disabled(!context.enabled || !Self.writable(raw))
             }
         }
         if ended {
