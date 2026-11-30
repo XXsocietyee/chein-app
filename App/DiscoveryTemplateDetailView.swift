@@ -26,6 +26,12 @@ struct DiscoveryTemplateDetailView: View {
     /// R8-PC-A6-1, MP templatedetail.js:202,465: a `readonly=1` link keeps 应用 visible but answers 当前身份不能编辑模板.
     private(set) var readonly = false
     func readonlyLink(_ value: Bool) -> DiscoveryTemplateDetailView { var copy = self; copy.readonly = value; return copy }
+    /// MP templatedetail.js:210: a `tab=capabilities` link opens on the 能力 tab.
+    func initialTabLink(_ value: String?) -> DiscoveryTemplateDetailView {
+        var copy = self
+        if value == "capabilities" { copy._tab = State(initialValue: .capabilities) }
+        return copy
+    }
     private struct Adoption: Identifiable, Hashable {
         nonisolated let id = UUID()
         let source: DiscoveryPlayTemplate
@@ -375,7 +381,16 @@ struct DiscoveryTopicTemplatePreview: View {
     /// Caller override. Nil asks the existing parsers: the MP topic-detail path parses back, so the share is its https link.
     var shareURL: URL? = nil
     var scope: String? = nil
+    /// MP topic-detail `readonly=1`: 用这个模板 stays visible and answers 当前身份不能编辑模板.
+    var readonly = false
     init(coordinator: PublicTopicTemplateCoordinator) { _detail = State(initialValue: coordinator) }
+    func readonlyLink(_ value: Bool) -> DiscoveryTopicTemplatePreview { var copy = self; copy.readonly = value; return copy }
+    /// MP topic-detail `tab=capabilities` opens on 能力.
+    func initialTabLink(_ value: String?) -> DiscoveryTopicTemplatePreview {
+        var copy = self
+        if value == "capabilities" { copy._tab = State(initialValue: .capabilities) }
+        return copy
+    }
     /// The parsed topic-detail path is a universal link (MP index.js:317); the copy text is only the fallback for a bad id.
     private func topicShareOffer(_ id: Int) -> (url: URL?, copyText: String?) {
         if let shareURL { return (shareURL, nil) }
@@ -419,22 +434,26 @@ struct DiscoveryTopicTemplatePreview: View {
                         // flow keeps its own section below (it carries plan + progress state).
                         // P27: while the copy writer is gated (US market, writes off) only share shows here;
                         // a disabled 用这个模板 with a "not available" note would be a dead control.
-                        if hasShare {
-                            HStack { Spacer(minLength: 0); TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic") }
+                        // parity/g1-template: one head row, 用这个模板 then share (MP wxml:42-47).
+                        if TopicTemplateUseFactory.isLive || hasShare {
+                            HStack(alignment: .top, spacing: CYSpacing.md) {
+                                if TopicTemplateUseFactory.isLive {
+                                    TopicTemplateUseSection(templateID: item.id, scope: scope, readOnly: readonly,
+                                                            plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery), compact: true) { topicID in
+                                        if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
+                                    }
+                                } else {
+                                    Spacer(minLength: 0)
+                                }
+                                if hasShare {
+                                    TemplateXbShareButton(url: topicShare.url, copyText: topicShare.copyText, label: "u10.template.shareTopic")
+                                }
+                            }
                         }
                         TemplateXbTabs(selection: $tab)
                             .listRowInsets(EdgeInsets(top: CYSpacing.md, leading: CYSpacing.lg, bottom: 0, trailing: CYSpacing.lg))
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
-                    // Mini topic-detail "应用". Hidden while the write is gated.
-                    if TopicTemplateUseFactory.isLive {
-                        Section {
-                            TopicTemplateUseSection(templateID: item.id, scope: scope, readOnly: false,
-                                                    plan: TopicTemplateAdoptionPlan(delivery: item.contentDelivery)) { topicID in
-                                if let copiedDestination { copiedDestination(topicID) } else { copiedDraft = CopiedTopicDraft(id: topicID) }
-                            }
-                        }.discoveryCardRow()
-                    }
                     // PC-A-7-3: when the write is gated the main action is never hidden; it is the disabled head-row CTA above.
                     if tab == .details {
                         topicDetails(item)
@@ -494,40 +513,30 @@ struct DiscoveryTopicTemplatePreview: View {
         if nonempty(item.description) != nil || !item.chapters.isEmpty {
             Section {
                 if let opening = nonempty(item.description) {
-                    Text(verbatim: opening).font(.body)
-                        .textSelection(.enabled).lineLimit(openingExpanded ? nil : 4)
-                    if opening.count > 90 {
-                        Button(openingExpanded ? "u10.template.cap.collapse" : "u10.template.cap.expand") {
-                            openingExpanded.toggle()
-                        }
-                        .accessibilityIdentifier("discovery.topicDetail.openingToggle")
-                    }
+                    // MP topic-detail `_measureOpening`: clamp to 4 lines; 展开 / 收起 only when it really overflows.
+                    DiscoveryClampedText(text: opening, moreKey: "u10.template.cap.expand", lessKey: "u10.template.cap.collapse")
+                        .accessibilityIdentifier("discovery.topicDetail.opening")
                 }
+                // MP topic-detail wxml:64-70 `st-ch`: a bare number badge (only when the name doesn't start with 第),
+                // the name and the chapter description on one line each. No recruitment block on this page.
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
-                    VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                        HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                            if !TopicXcxFacts.hidesGeneratedChapterOrdinal(chapter.name ?? "") {
-                                Text("u10.template.chapterNo \(index + 1)").font(.subheadline).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: CYSpacing.sm) {
+                        if !(chapter.name ?? "").hasPrefix("第") {
+                            Text(verbatim: String(index + 1))
+                                .font(.subheadline.weight(.semibold)).monospacedDigit()
+                                .frame(minWidth: 28, minHeight: 28)
+                                .background(.quaternary, in: .circle)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: chapter.name ?? "").font(.headline).lineLimit(1)
+                            if let text = nonempty(chapter.description) {
+                                Text(verbatim: text).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
                             }
-                            DiscoveryTitle(text: chapter.name ?? "", fallback: "discovery.publicChapter").font(.headline)
-                        }
-                        let guide = TopicXcxFacts.chapterGuide(description: chapter.description)
-                        if !guide.isEmpty {
-                            Text(verbatim: guide).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                        // PC-A-8-2 (owner 2026-11-14 「太复杂」): a chapter card is number + name + one line; the stop
-                        // path and the stop count live only in 能力, grouped by chapter.
-                        if let status = chapter.recruitStatus {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text("discovery.publicRecruitment").font(.headline)
-                                optionalText(status.state)
-                                if let count = status.remainingMerchantCount {
-                                    LabeledContent("discovery.publicRemaining", value: String(count))
-                                }
-                            }.accessibilityIdentifier("discovery.publicRecruitment")
                         }
                     }
-                    .accessibilityElement(children: .contain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("discovery.topicDetail.chapter.\(index)")
                 }
             } header: { TemplateXbSectionTitle(title: "u10.template.story", systemImage: "book", art: MPAsset.FeatureIcon.book) }
                 .discoveryCardRow()
@@ -535,10 +544,15 @@ struct DiscoveryTopicTemplatePreview: View {
         let free = item.mode == "FREE_EXPLORE"
         Section {
             // K50 topic-detail (MP index.js:190 `stats`): each card only when its fact exists; no 章节 card for 0 chapters.
-            if !free && (!item.chapters.isEmpty || Self.fmtSecMinutes(item.totalTime) > 0) {
+            // parity/g1-template: 章节 / 节点 (all stops) / 总时长; FREE_EXPLORE shows no stat row.
+            let stopCount = item.chapters.reduce(0) { $0 + $1.nodes.count }
+            if !free && (!item.chapters.isEmpty || stopCount > 0 || Self.fmtSecMinutes(item.totalTime) > 0) {
                 HStack(alignment: .top) {
                     if !item.chapters.isEmpty {
                         topicStat(Text(verbatim: String(item.chapters.count)), label: "discovery.templateDetail.stat.chapters")
+                    }
+                    if stopCount > 0 {
+                        topicStat(Text(verbatim: String(stopCount)), label: "discovery.templateDetail.stat.nodes")
                     }
                     // MP `fmtSec`: 0 rounded minutes is `''`, and an empty string is not a card.
                     if Self.fmtSecMinutes(item.totalTime) > 0 {
@@ -546,7 +560,6 @@ struct DiscoveryTopicTemplatePreview: View {
                     }
                 }
             }
-            TopicTotalStops(count: item.locationCount, identifier: "discovery.publicTotalStops")
         }.discoveryCardRow()
         // MP topic-detail index.js:175: 节点 lists only nodes that carry an image.
         let nodes = item.chapters.flatMap(\.nodes).filter { nonempty($0.imgUrl) != nil }
@@ -588,9 +601,7 @@ struct DiscoveryTopicTemplatePreview: View {
                 .discoveryCardRow()
                 .accessibilityIdentifier("discovery.topicDetail.nodes")
         }
-        if item.chapters.isEmpty && item.games.isEmpty {
-            Section { Text("discovery.publicEmpty").foregroundStyle(.secondary) }.discoveryCardRow()
-        }
+        // MP topic-detail has no 详情 empty sentence; 暂无玩法安排 lives only in 能力.
         if let medal = item.finishMedalName {
             Section {
                 HStack(spacing: CYSpacing.md) {
@@ -690,19 +701,21 @@ struct DiscoveryTopicTemplatePreview: View {
                 }
             }
             // K50 topic-detail (MP index.js:65 `buildStopGroups`): free exploration where every chapter is one stop
-            // is one flat group with no chapter heads (the stop already carries the chapter name).
+            // is one flat group with no chapter heads (the stop already carries the chapter name). parity/g1-template:
+            // any other named chapter gets its head; only a single unnamed group goes without one.
             let flatFree = free && item.chapters.allSatisfy { $0.nodes.isEmpty }
-            if item.chapters.count > 1 && !stops.isEmpty && !flatFree {
+            let singleUnnamed = item.chapters.count == 1 && nonempty(item.chapters[0].name) == nil
+            if !stops.isEmpty && !flatFree && !singleUnnamed {
                 ForEach(Array(item.chapters.enumerated()), id: \.element.id) { index, chapter in
                     let groupStops = stops.filter { $0.chapterID == chapter.id }
                     if !groupStops.isEmpty {
                         VStack(alignment: .leading, spacing: CYSpacing.sm) {
-                            // MP `cap-ch__hd`: chapter number (unless the name already starts with 第…) + name.
+                            // MP `cap-ch__hd`: a bare chapter number (unless the name starts with 第) + the name.
                             HStack(alignment: .firstTextBaseline, spacing: CYSpacing.sm) {
-                                if !TopicXcxFacts.hidesGeneratedChapterOrdinal(chapter.name ?? "") {
-                                    Text("u10.template.chapterNo \(index + 1)")
+                                if !(chapter.name ?? "").hasPrefix("第") {
+                                    Text(verbatim: String(index + 1)).monospacedDigit()
                                 }
-                                DiscoveryTitle(text: chapter.name ?? "", fallback: "discovery.publicChapter")
+                                Text(verbatim: chapter.name ?? "")
                             }
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.secondary)
@@ -793,9 +806,8 @@ struct DiscoveryTopicTemplatePreview: View {
         var out: [NumberedStop] = []
         for chapter in chapters {
             if chapter.nodes.isEmpty, freeExplore {
-                let guide = clean(TopicXcxFacts.chapterGuide(description: chapter.description))
                 out.append(.init(number: out.count + 1, chapterID: chapter.id, name: clean(chapter.name),
-                                 interactionType: nil, hookTeaser: guide ?? clean(chapter.description), game: nil, duration: nil))
+                                 interactionType: nil, hookTeaser: clean(chapter.description), game: nil, duration: nil))
                 continue
             }
             for node in chapter.nodes {
@@ -812,19 +824,45 @@ struct DiscoveryTopicTemplatePreview: View {
 struct DiscoveryClampedText: View {
     let text: String
     var lineLimit = 4
+    var moreKey: LocalizedStringKey = "discovery.text.more"
+    var lessKey: LocalizedStringKey = "discovery.text.less"
     @State private var expanded = false
-    private var isLong: Bool { text.count > 80 || text.filter { $0 == "\n" }.count >= lineLimit }
+    @State private var fullHeight: CGFloat = 0
+    @State private var clampedHeight: CGFloat = 0
+    /// MP `checkTextOverflow` / `_measureOpening`: the toggle shows only when the text really runs past the clamp
+    /// (measured at the current width and text size), never from a character count.
+    private var isLong: Bool { fullHeight > clampedHeight + 1 }
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.xs) {
             Text(text).font(.body).textSelection(.enabled)
-                .lineLimit(expanded || !isLong ? nil : lineLimit)
+                .lineLimit(expanded ? nil : lineLimit)
                 .fixedSize(horizontal: false, vertical: true)
+                .background(alignment: .topLeading) { measurement }
             if isLong {
-                Button(expanded ? "discovery.text.less" : "discovery.text.more") { expanded.toggle() }
+                Button(expanded ? lessKey : moreKey) { expanded.toggle() }
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("discovery.clampedText.toggle")
             }
         }
+    }
+    /// Two hidden copies at the same width: clamped and full. Background content never changes the layout.
+    private var measurement: some View {
+        ZStack(alignment: .topLeading) {
+            Text(text).font(.body).lineLimit(lineLimit).fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { clampedHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in clampedHeight = height }
+                })
+            Text(text).font(.body).fixedSize(horizontal: false, vertical: true)
+                .background(GeometryReader { proxy in
+                    Color.clear
+                        .onAppear { fullHeight = proxy.size.height }
+                        .onChange(of: proxy.size.height) { _, height in fullHeight = height }
+                })
+        }
+        .hidden()
+        .accessibilityHidden(true)
     }
 }
 
@@ -890,7 +928,9 @@ struct DiscoveryTopicTemplateDeckHost: View {
             return .object(c)
         })
         return TopicTemplatePreviewData.fromWire(.object(object), templateID: item.id,
-                                                 isReadonly: readonly || !TopicTemplateUseFactory.isLive)
+                                                 // MP topic-use-flow.js:81: readonly keeps 用这个模板 visible and answers
+                                                 // 当前身份不能编辑模板 (the use model's readOnly state); only the write gate hides it.
+                                                 isReadonly: !TopicTemplateUseFactory.isLive)
     }
     /// MP topic-preview/intro.js `buildIntro`: only chapters with a name, in order, each with its guide.
     static func introChapters(_ item: PublicTopicTemplateDetail) -> [TopicTemplateIntroChapter] {
@@ -933,7 +973,7 @@ struct DiscoveryTopicTemplateDeckHost: View {
             }
         }
         .navigationDestination(isPresented: $showsDetail) {
-            DiscoveryTopicTemplatePreview(coordinator: makeDetail()).scopedForAdoption(scope)
+            DiscoveryTopicTemplatePreview(coordinator: makeDetail()).readonlyLink(readonly).scopedForAdoption(scope)
         }
         .navigationDestination(item: $copiedDraft) { draft in
             if let editorDestination { editorDestination(draft.id, scope) }

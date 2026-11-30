@@ -50,12 +50,16 @@ extension AppCompositionRoot {
     let readOnly: Bool
     let plan: TopicTemplateAdoptionPlan
     let onCopied: (Int) -> Void
+    /// parity/g1-template (MP topic-detail wxml:42-47 `xb-cta`): the head-row form is the button alone, beside share —
+    /// no intent paragraph or lineage block, which the mini-program does not have.
+    var compact = false
     @StateObject private var model: TopicTemplateUseModel
     @Environment(\.analyticsEventClient) private var analytics
     @Environment(\.offlineWriteSession) private var offlineWriteSession
 
     init(templateID: Int, scope: String?, readOnly: Bool, plan: TopicTemplateAdoptionPlan = .init(delivery: nil),
-         onCopied: @escaping (Int) -> Void) {
+         compact: Bool = false, onCopied: @escaping (Int) -> Void) {
+        self.compact = compact
         self.templateID = templateID
         self.scope = scope
         self.readOnly = readOnly
@@ -76,7 +80,7 @@ extension AppCompositionRoot {
     var body: some View {
         VStack(alignment: .leading, spacing: CYSpacing.sm) {
             // U02-02: what adoption does with places (owner ruling: no city switch; addresses are replaced in the editor).
-            if model.copiedReceipt == nil {
+            if !compact, model.copiedReceipt == nil {
                 Text(plan.keepsPlaces
                      ? W8Text.t("复制成你自己的草稿，先沿用原地点；在编辑器的「地点待办」里逐个替换并确认地址。原模板不变。",
                                 "Copies into your own draft that keeps the original places for now. Replace and confirm each address under Place to-dos in the editor. The template itself is unchanged.")
@@ -109,7 +113,9 @@ extension AppCompositionRoot {
                 routes: ["/api/template/topic-template/use"],
                 session: offlineWriteSession.session
             )
-            SourceLineageSection(revisionID: model.copiedReceipt?.sourceContentRevisionId ?? plan.sourceContentRevisionId)
+            if !compact {
+                SourceLineageSection(revisionID: model.copiedReceipt?.sourceContentRevisionId ?? plan.sourceContentRevisionId)
+            }
             if let message = TopicTemplateUseModel.message(for: model.state) {
                 Label(message, systemImage: model.copiedReceipt == nil ? "exclamationmark.circle" : "checkmark.circle")
                     .font(.subheadline)

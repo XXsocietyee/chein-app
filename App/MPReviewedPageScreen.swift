@@ -202,6 +202,8 @@ import SwiftUI
             // PC-A-7-1 / PC-A-8-1: a shared topic-template link lands on that template, not the shelf root.
             if let id = reviewedID(query) {
                 DiscoveryTopicTemplatePreview(coordinator: session.publicTopicTemplateCoordinator(id: id))
+                    .readonlyLink(query["readonly"] == "1")
+                    .initialTabLink(query["tab"])
                     .scopedForAdoption(releasedPublishScope(query["scope"]))
                     .environment(\.topicEditorDestination, topicDraftEditorDestination)
                     .cyPushedChrome()
@@ -622,6 +624,7 @@ import SwiftUI
                 DiscoveryTemplateDetailView(id: id, reader: session, authoringFactory: { session.templateAuthoringEditor(adopting: $0) },
                                             authoringRevision: session.sessionRevision, authoringCompletion: session.templateAuthoringCompletionContext)
                     .readonlyLink(query["readonly"] == "1")
+                    .initialTabLink(query["tab"])
                     .id(session.templateAuthoringViewIdentity)
             } else { unavailable }
         case "pages/square/detail/index":
