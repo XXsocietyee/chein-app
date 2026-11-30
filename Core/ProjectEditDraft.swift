@@ -334,7 +334,13 @@ public enum ProjectEditValidation {
             }
             for node in chapter.nodes {
                 let storyGame = chapter.blocks?.contains { $0.kind == .node && $0.nodeID == node.id && $0.sourceFields?["locationRequired"] == .bool(false) } == true
-                need(storyGame ? node.longitude.isEmpty && node.latitude.isEmpty && (node.templateID ?? 0) > 0 : node.hasUsableCoordinates, "coordinate\(node.id)", "coordinates")
+                // MP pro-editor-policy.js:71-76 `storyGameIssue`: a story game without a template reads 请先选择或创建玩法模板;
+                // the issue keeps the node's coordinate id so it still lands on the gameplay field.
+                if storyGame && (node.templateID ?? 0) <= 0 {
+                    need(false, "coordinate\(node.id)", "storyGameTemplate")
+                } else {
+                    need(storyGame ? node.longitude.isEmpty && node.latitude.isEmpty : node.hasUsableCoordinates, "coordinate\(node.id)", "coordinates")
+                }
                 need(!node.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "nodeName\(node.id)", "nodeName")
                 need(node.nodeTime >= 0, "nodeTime\(node.id)", "number")
             }

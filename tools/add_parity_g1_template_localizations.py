@@ -30,6 +30,14 @@ S = {
     'club.story.collapse.a11y': ('Collapse story', '收起本章剧情'),
     'club.story.chapterPlaysTitle': ('Chapter gameplay', '本章玩法'),
     'club.story.playCount %lld': ('%lld', '%lld 个'),
+    # MP publish editor (fabu index.js:115-118 add bar, pro-editor-policy.js:73): block labels that rendered as raw keys,
+    # 段落 for the text add, and the story-game template validation.
+    'projectEdit.rich.kind.gallery': ('Images', '图片'),
+    'projectEdit.rich.kind.branch': ('Branch', '分支'),
+    'projectEdit.rich.kind.line': ('Dialogue', '对白'),
+    'projectEdit.rich.kind.divider': ('Divider', '分割线'),
+    'projectEdit.addText': ('Paragraph', '段落'),
+    'projectEdit.validation.storyGameTemplate': ('Choose or create a game template first.', '请先选择或创建玩法模板'),
     'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 

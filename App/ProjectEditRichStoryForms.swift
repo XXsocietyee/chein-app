@@ -50,7 +50,12 @@ import SwiftUI
             case .node:
                 Section("projectEdit.rich.location") {
                     Text(verbatim: nodes.first { $0.id == block.nodeID }?.name ?? "")
-                    Toggle("projectEdit.rich.locationRequired", isOn: Binding(get: { block.sourceFields?["locationRequired"] != .bool(false) }, set: { block.setField("locationRequired", .bool($0)) }))
+                    // MP pro-editor-story.js:335/398: only the insert kind (地点 vs 故事玩法) decides `locationRequired`;
+                    // the editor never flips it, so this is a read-only fact.
+                    LabeledContent("projectEdit.rich.locationRequired") {
+                        Text(LocalizedStringKey(block.sourceFields?["locationRequired"] != .bool(false) ? "creator.yes" : "creator.no"))
+                    }
+                    .accessibilityIdentifier("projectEdit.rich.locationRequired")
                 }
             case .image, .audio:
                 // r11 C-F18: images come from the photo library (MP fabu/index.js:1515-1540). Audio stays a reference:
