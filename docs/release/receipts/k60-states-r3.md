@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–25)
+## Shared fixes (batches 1–26)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -1200,6 +1200,56 @@ Batch 25: **F31 applied** (`NativeChannelManagementUnavailableView`, 6 call site
 `NativeChannelManagementViews:191,453,583`, webhook `NativeChannelManagementWebhookEntry:85`, team channel routes `SessionTeamViews:73,77`;
 also the open part of #157 `:754`). New hand-offs: #826 → journey (copy), #827 → activity (low, F11), #800 → roam (low).
 
+## Matrix — batch 26 (re-check of batch 25 hand-offs + next 33 uncovered player parts: club ops / governance returns, ClubKit, club create, director sheet, club posts)
+
+Re-check on `combined-r7` @ `9c68ef743` (by file): **closed** #826 (`TeamPoolHintSection` now catalog keys `teamPool.*` via
+`appLocalized`), #827 (`OrderPassPreviewView:22–25` 返回 when `isPresented`), #800 (`RoamPassportTileThumbnail:62` now
+`CYColor.bgSurfaceSubtle` + `.primary`), #780 (`WP09AfterSaleSections:205` the notice is a plain sentence; the `reason` code is no longer shown).
+**Still open:** #750 (`NativeChannelMentionEntry:18` bare `ProgressView()`, `:58` bare unavailable) #716 (`NativeChannelMessageAttachmentView:24`
+no action) #689 (`ClubHostCertImagesSection:69` sign-in footer text, no button) → club; #692 (`BundleReserveWindowView:34` no action) → activity;
+#551 (`NearbyTeamMapViews:299` recruit empty, no action) → roam.
+
+Columns as batch 1. All 33 files are parts with no own read (0 page loaders, 0 state views); loading / error / offline /
+signed-out come from the host (`ClubReadScreen` F5 skeleton, club governance coordinator, root offline banner, root sign-in).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 828 | 俱乐部主题详情指标 Club topic detail metrics | `ClubTopicDetail+Port` | ✓ | via host | ✓ `:30` em dash for no value | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 829 | 帖子编辑退出确认 Club post edit exit control | `ClubPostEditExitControl` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ `appLocalized` keys | — |
+| 830 | 活动表单字段 Club ops event form fields | `ClubOpsEventFormFields` | ✓ | n/a | n/a | ✓ `:100` reason validation | via root | via host | ✓ | ✓ | ✓ | — |
+| 831 | 主理人申请材料 Club host application materials | `ClubHostApplicationMaterials` | ✓ | via host | n/a | ✓ `blocksSubmission` items | via root | via host | ✓ (`:117` 64 pt image thumbs; `:142` zero-size sheet anchor) | ✓ | ✓ | — |
+| 832 | 项目俱乐部字段 Project club lead fields (publish) | `ProjectClubLeadFields` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ | — |
+| 833 | 主题设置开关 Club topic settings inline toggles | `ClubTopicSettingsInlineToggles` | ✓ | n/a (busy `saving`) | n/a | ✓ `:66–70` roll back + server sentence or `club.topicSetting.saveFailed` | via root | via coordinator | ✓ | ✓ | ✓ | — |
+| 834 | 帖子引用卡 Club post reference view | `ClubPostReferenceView` | ✓ | n/a | ✓ `:55` em dash | n/a | via root | n/a | ✓ (`:91` 40 pt thumb) | ✓ | ✓ | — |
+| 835 | 签到更正回执 Club attendance correction return | `ClubAttendanceCorrectionReturn` | ✓ | via host | n/a | via sheet | via root | via coordinator | ✓ (`:133` zero-size sheet anchor) | ✓ | ✓ | — |
+| 836 | 俱乐部骨架 Club read skeleton (F5 shape) | `ClubReadSkeleton` | ✓ | ✓ P42 `.redacted` rows / detail, label + `.updatesFrequently` | n/a | n/a | n/a | n/a | ✓ (`:49,65` art frames; text is system styles) | ✓ fills | ✓ (`:51–75` verbatim placeholders are redacted, a11y uses `label`) | — |
+| 837 | 申诉提交回执 Club case submission return | `ClubCaseSubmissionReturn` | ✓ | via host | n/a | via sheet | via root | via coordinator | ✓ | ✓ | ✓ | — |
+| 838 | 俱乐部类型 / 方向编辑 Club profile choice editor | `ClubProfileChoiceEditor` | ✓ | n/a | ✓ `:50,52` choose-type / no-directions lines | n/a | via root | via host | ✓ `:116` `fixedSize` | ✓ | ✓ | — |
+| 839 | 节点答案 Club node answer content | `ClubNodeAnswerContent` | ✓ | n/a | ✓ empty value = no row | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 840 | 俱乐部接口板 Club gap board (`ClubGapBoardView`) | `ClubGapSurfaces` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | (inline zh/en, method + path, fixed IDs) | — not mounted in App (tests only: `ClubGapClientTests`, `K60ClubGapContractTests`); diagnostic, not a player screen |
+| 841 | 作者资料 Club post author profile (push) | `ClubPostAuthorProfile` | ✓ | via `SocialPublicProfileView` (F4) | n/a | via host (F28) | via root | ✓ F28 登录; stale identity dismisses | ✓ | ✓ | ✓ | — |
+| 842 | 俱乐部频道管理入口 Channel management (club entry) | `NativeChannelManagementClubEntry` | ✓ | via entry | via entry | ✓ F31 返回 | via root | via session | ✓ | ✓ | ✓ | — |
+| 843 | 申请主理人链接 Club create host application link | `ClubCreateHostApplicationLink` | ✓ | n/a | n/a | n/a | via root | via destination | ✓ | ✓ | ✓ | — |
+| 844 | 解除封禁回执 Club ban removal return | `ClubBanRemovalReturn` | ✓ | via host | n/a | via sheet | via root | via coordinator | ✓ | ✓ | ✓ | — |
+| 845 | 队伍进度 sheet Club director team sheet | `ClubDirectorTeamSheet` | ✓ | n/a (projection) | ✓ opened only when `hasTeams` (`ClubTopicDirectorMount:355`); empty broadcasts = no section | ✓ abnormal rows `warningText` + 待确认 | via root | via host | ✓ `.medium/.large` detents | ✓ | ✓ | — |
+| 846 | 我的俱乐部链接 Club operations context / my-club link | `ClubOperationsContext` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ | — |
+| 847 | 管理审核确认 Club management review owner | `ClubManagementReviewOwner` | ✓ | via coordinator | n/a | via sheet | via root | via coordinator | ✓ | ✓ | ✓ | — |
+| 848 | 社区来源入口 Club community feed source entry | `ClubCommunityFeedSourceEntry` | ✓ | n/a | ✓ `:16` fallback `club.detail` | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 849 | 治理动态帖子 Club governance feed post | `ClubGovernanceFeedPostView` | ✓ | via host | ✓ `:33` unknown author, `:51` no images = no strip | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 850 | 创建页当前记录 Club create current record section | `ClubCreateCurrentRecordSection` | ✓ | via host | n/a | ✓ (the "do not resubmit" sentence is the recovery state) | via root | via host | ✓ | ✓ | ⚠ `:9,12–14` inline `locale … == "zh" ? … : …` label + sentence | **→ club** (copy-only): catalog keys |
+| 851 | 创建俱乐部套件 ClubKit create (fields, city picker) | `ClubKit/ClubCreateKit` | ✓ | n/a | ✓ `:147` city search no-match | ⚠ `:170` missing-city error tint is `Color.red` (system red, adapts to dark, but not the token) | via root | via host | ✓ | ✓ (system red) | ⚠ `:139` hot-city list is Chinese names in both languages | **→ club** (low): `CYColor.dangerText`; city names via a localized display name if `en` should read "Shanghai" (stored value stays zh) |
+| 852 | 俱乐部 R1 套件 ClubKit R1 rows | `ClubKit/ClubR1Kit` | ✓ | n/a | ✓ `:16` em dash | n/a | n/a | n/a | ✓ | ✓ | ✓ `clubR1` keys | — |
+| 853 | 徽章图案 ClubKit badge art | `ClubKit/ClubBadgeArtKit` | ✓ | n/a | ✓ name-seeded fallback art | n/a | n/a | n/a | ✓ (`:166` 72 pt art) | ✓ | ✓ (`:13–35` zh/en words are icon-matching keywords, not shown) | — |
+| 854 | 工作台套件 ClubKit workbench | `ClubKit/ClubWorkbenchKit` | ✓ | via host | ✓ no hint / no name = no row | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 855 | 成员操作套件 ClubKit member actions | `ClubKit/ClubMemberActionKit` | ✓ | n/a | ✓ no destructive = no section | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 856 | 徽章管理入口 Club badge management host | `ClubBadgeManagementHost` | ✓ | via `ClubBadgeManagementView` | via view | via view (stale flow retires) | via root | via host factory (nil = no entry) | ✓ | ✓ | ✓ | — |
+| 857 | 活动名单（内联）Club ops event inline roster | `ClubOpsEventInlineRoster` | ✓ | via host | ✓ `:37` `clubOpsEvent.roster.emptyBucket` (a bucket filter; the other buckets are the way forward) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 858 | 资料草稿恢复 Club profile draft recovery section | `ClubProfileDraftRecoverySection` | ✓ | n/a | n/a | ✓ restore / discard / read fresh actions | ✓ `localDraft.localOnly` | via host | ✓ | ✓ | ✓ tabled `ClubProfileLocalDraft` | — |
+| 859 | 方向图标标签 Club MP asset views (direction label) | `ClubMPAssetViews` | ✓ | n/a | ✓ unknown value = no icon | n/a | n/a | n/a | ✓ `:43` `@ScaledMetric` icon | ✓ template | ✓ (`:25–34` zh are server values; label is `club.ops.value.*`) | — |
+| 860 | 角色管理回执 Club role management return | `ClubRoleManagementReturn` | ✓ | via host | n/a | via sheet | via root | via coordinator | ✓ | ✓ | ✓ | — |
+
+Batch 26: no new shared cause. New hand-offs: #850 → club (copy), #851 → club (low: token + city names).
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1228,6 +1278,13 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 26 done (#828–#860) plus the re-check of batch 25: #826 #827 #800 #780 closed by the area lanes. No new shared cause.
+  #840 `ClubGapBoardView` is not mounted in App (tests only). New: #850 → club (copy), #851 → club (low). Still open: #750 #716 #689
+  → club; #692 → activity; #551 → roam.
+- Batch 27: re-check of batch 26 hand-offs, then the next ~30 uncovered player parts (~490 left by basename): remaining `Club*`
+  (`ClubTopicMerchantContent` — check merchant gating, `ClubCreateKit` callers), `HomeCityLocationConsentCard`, `PrivateHomeMapPicker`,
+  `RoamMapHomePanel`, then `Template*` / `Project*` editor parts. Audit pages (`Unified*`, `Wave*`, `*SectionView` diagnostics)
+  still to be confirmed Release-gated in one row.
 - Batch 25 done (#796–#827) plus the re-check of batch 24: #758 #759 #760 #656 #638 #729 closed by the area lanes. F31 applied
   (`NativeChannelManagementUnavailableView` 返回). New: #826 → journey (copy), #827 → activity (low, F11), #800 → roam (low).
   Still open: #780 → publish; #750 #716 #689 → club; #692 → activity; #551 → roam.

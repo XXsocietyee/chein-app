@@ -183,7 +183,7 @@ struct RoamFinishReport: Equatable {
                 Text(date, format: .dateTime.month().day().hour().minute())
             }
         } else {
-            Text(verbatim: "—")
+            Text(verbatim: "—").accessibilityLabel(PageTemplateVoiceOver.spoken(optional: nil))
         }
     }
     /// MP settle__big: 处到达 (`finish.footprints`, pages/roam/index.wxml:900-901), the archived record's unique reached

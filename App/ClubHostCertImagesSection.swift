@@ -10,6 +10,8 @@ import PhotosUI
     let disabled: Bool
 
     @Environment(\.playerContentImageUploader) private var uploader
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
     @ScaledMetric(relativeTo: .body) private var thumbnailSide: CGFloat = 44
     @State private var picks: [PhotosPickerItem] = []
     @State private var uploading = false
@@ -51,6 +53,13 @@ import PhotosUI
                 ProgressView {
                     Text("club.host.cert.uploading")
                 }
+            } else if remaining > 0, uploader == nil, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                // k60-states #689 (F21): the footer says 登录后可以添加图片, so give it the one 登录 action.
+                Button(action: signIn) {
+                    Label("mp.common.signIn", systemImage: "person.crop.circle")
+                }
+                .disabled(disabled)
+                .accessibilityIdentifier("club.host.cert.signIn")
             } else if remaining > 0 {
                 PhotosPicker(selection: $picks, maxSelectionCount: remaining, matching: .images) {
                     Label("club.host.cert.add \(remaining)", systemImage: "photo.badge.plus")
