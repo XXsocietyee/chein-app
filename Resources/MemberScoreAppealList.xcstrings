@@ -672,6 +672,22 @@
           }
         }
       }
+    },
+    "score.kind.appeal.node %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "计分申诉 · 第 %lld 个节点"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scoring appeal · checkpoint %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
