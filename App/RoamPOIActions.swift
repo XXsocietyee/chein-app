@@ -263,6 +263,7 @@ struct RoamPOIActionRows: View {
     @Environment(\.challengePOIPhotoUploader) private var makePhotoUploader
     @Environment(\.locale) private var locale
     @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     @Environment(\.dismiss) private var dismiss
     @State private var answerPrompt = false
     @State private var answerText = ""
@@ -359,6 +360,15 @@ struct RoamPOIActionRows: View {
 
     /// RPOI-1: route the check-in by `validationMethod`, as scene-roam-poi-detail `startInteraction` does:
     /// photoRequired shoots first; 1 answer / 暗号, 3 A–D choice (sends the letter), 2 photo, 4 QR code, else plain.
+    private func signInFromSheet() {
+        let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch)
+        dismiss()
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 450_000_000)
+            signIn?()
+        }
+    }
+
     private func startCheckIn() {
         guard model.checkInPhase != .working else { return }
         if node.photoRequired && challengePhoto.isEmpty { photoSheet = true; return }
@@ -419,9 +429,11 @@ struct RoamPOIActionRows: View {
                 Button("action.retry", action: retry).frame(minHeight: 44)
             case .signIn:
                 Label("roam.poi.signIn", systemImage: "person.crop.circle.badge.exclamationmark").cyText(.body)
-                // poi-detail #20: 登录 closes the place sheet, then opens 我的 (only where the root tab switch exists).
-                if rootTabSwitch.isAvailable {
-                    Button("auth.signIn") { dismiss(); rootTabSwitch(.mine) }
+                // mp-states r3 (MP require-login · 登录): closes the place sheet, then opens the root sign-in sheet
+                // over the map so the player returns to this place; 我的 tab only when no root sign-in exists.
+                if rootSignIn.isAvailable || rootTabSwitch.isAvailable {
+                    Button("mp.common.signIn") { signInFromSheet() }
+                        .buttonStyle(.borderedProminent)
                         .frame(minHeight: 44)
                         .accessibilityIdentifier("roam.poi.signIn.action")
                 }
