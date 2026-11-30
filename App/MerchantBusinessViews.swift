@@ -1176,7 +1176,8 @@ import SwiftUI
                     reviewPhotoOwner: model, settlementReader: reader, settlementSnapshot: {
                         guard state.isCurrent, !state.isBusy, state.failureKey == nil else { return nil }
                         return state.snapshot
-                    })
+                    },
+                    redemptionHeroShown: { if row.kind == .redemption, case .redemption = query { return true }; return false }())
                 rowActions(row, access: access)
             }.accessibilityElement(children: .contain)
                 .accessibilityIdentifier("merchant.business.row.\(row.kind.rawValue).\(row.id)")
