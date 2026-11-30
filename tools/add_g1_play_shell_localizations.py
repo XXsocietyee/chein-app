@@ -19,6 +19,24 @@ S = {
     'playx.finish.banner.shopDay.claim': ("See what today brought", '看看这一天的收获'),
     # 首站 sheet-note (pages/play/index.wxml), radius from PlayArrivalPolicy.startRadiusMeters
     'playArrival.start.hint.mp %lld': ('First stop not reached yet: only the start checks your location within %lld m of the starting point, or scan the code to arrive.', '首站尚未到达：仅开局需在起点 %lld 米内核验定位，或扫码到达。'),
+    # play-topbar.wxml 案件册
+    'journey.casebook.found': ('Found', '发现'),
+    'journey.casebook.facts': ('Facts', '事实'),
+    'journey.casebook.relations': ('People', '人物'),
+    'journey.casebook.costs': ('Costs', '代价'),
+    'journey.casebook.log': ('Log', '日志'),
+    'journey.casebook.empty': ('Nothing noted yet', '还没有记下什么'),
+    'journey.casebook.rel.ally': ('Trusting', '信任'),
+    'journey.casebook.rel.neutral': ('Neutral', '中立'),
+    'journey.casebook.rel.guarded': ('Guarded', '戒备'),
+    'journey.casebook.hp': ('Health', '生命'),
+    'journey.casebook.luck': ('Luck', '运气'),
+    # play-topbar.wxml 各站奖励 (title key from JourneyNarrativeQuery.backpack)
+    'journey.record.backpack': ('Station rewards', '各站奖励'),
+    'journey.rewards.claimed': ('Claimed', '已领'),
+    'journey.rewards.claimable': ('Ready to claim', '待领取'),
+    'journey.rewards.afterDone': ('Claimable after finishing', '完成后可领'),
+    'journey.rewards.empty': ('This theme has no station rewards', '这个主题没有站点奖励'),
 }
 
 

@@ -27,6 +27,10 @@ public struct PlayToolsAndLeadSheetView: View {
     public var showsContentRows: Bool = true
     /// MP 本局读数 (`wx:if="{{mode!=2}}"`): one static row 章节 N · 已完成 N · 还有游戏 N.
     public var showsReadings: Bool = false
+    /// MP 游玩工具 人物表 (`cast.on`, `openCastBill`). Nil hides the row.
+    public var openCastBill: (() -> Void)? = nil
+    /// MP 游玩工具 各站奖励 (`topicId && !isPreview`, `openJourneyRewards` → GET /api/play/journey/backpack). Nil hides the row.
+    public var rewardsDestination: (() -> AnyView)? = nil
     /// PLAY-r11-2: 证据卡 (station name + passText of finished stations); empty hides the row.
     public var evidenceCards: [PlayEvidenceCard] = []
     /// mp-journey r3: MP 游玩工具 city rows 自动记录足迹 / 到点提醒 follow the location permission (`gpsOk`).
@@ -94,6 +98,8 @@ public struct PlayToolsAndLeadSheetView: View {
         onClose: @escaping () -> Void = {},
         showsContentRows: Bool = true,
         showsReadings: Bool = false,
+        openCastBill: (() -> Void)? = nil,
+        rewardsDestination: (() -> AnyView)? = nil,
         evidenceCards: [PlayEvidenceCard] = [],
         locationOn: Bool? = nil,
         onLocationRow: @escaping () -> Void = {},
@@ -149,6 +155,8 @@ public struct PlayToolsAndLeadSheetView: View {
         self.onClose = onClose
         self.showsContentRows = showsContentRows
         self.showsReadings = showsReadings
+        self.openCastBill = openCastBill
+        self.rewardsDestination = rewardsDestination
         self.evidenceCards = evidenceCards
     }
 
@@ -163,7 +171,19 @@ public struct PlayToolsAndLeadSheetView: View {
                 leadSection
                 contactSection
                 contentSection
+                if let openCastBill {
+                    Section {
+                        Button(action: openCastBill) { Label("playTools.cast", systemImage: "person.2") }
+                            .accessibilityIdentifier("playTools.cast")
+                    }
+                }
                 evidenceSection
+                if let rewardsDestination {
+                    Section {
+                        NavigationLink { rewardsDestination() } label: { Label("playTools.rewards", systemImage: "gift") }
+                            .accessibilityIdentifier("playTools.rewards")
+                    }
+                }
                 if !thoughts.isEmpty {
                     Section("playTools.thoughts.section") {
                         ForEach(thoughts) { item in

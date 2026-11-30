@@ -839,6 +839,11 @@ struct PlayThemeMusicKey: Equatable {
             onClose: { showPlayTools = false },
             showsContentRows: false,
             showsReadings: model.snapshot.map { $0.result.mode != 2 } ?? false,
+            openCastBill: castModel?.config == nil ? nil : {
+                showPlayTools = false
+                Task { try? await Task.sleep(for: .milliseconds(350)); showingCastRoster = true }
+            },
+            rewardsDestination: rewardsDestination,
             evidenceCards: model.snapshot.map(PlayRunKeepsakes.passTextEvidence(in:)) ?? [],
             locationOn: Self.locationAuthorized,
             onLocationRow: Self.openLocationSettings,
@@ -855,6 +860,14 @@ struct PlayThemeMusicKey: Equatable {
             contact: playContact,
             onTeamBroadcast: teamBroadcast
         )
+    }
+    /// MP 游玩工具 各站奖励 (`topicId && !isPreview`): GET /api/play/journey/backpack, rows named after the stations.
+    private var rewardsDestination: (() -> AnyView)? {
+        guard model.snapshot?.result.topicID != nil, let narrative = narrativeModel?(.backpack) else { return nil }
+        let names = Dictionary(model.snapshot?.visibleNodes.map { ($0.id, $0.name ?? "") } ?? [], uniquingKeysWith: { first, _ in first })
+        return { [narrativeImageReader, makeAudio, mediaScope] in
+            AnyView(JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope, nodeNames: names))
+        }
     }
     /// mp-journey-b r3: MP `leadBroadcast` from 游玩工具 队伍位置 — `POST /api/club/lead/broadcast {activityId, text}`,
     /// then the team progress is read again (MP `loadTeamProgress`); the line shown is the server's, else 已广播.
@@ -1232,7 +1245,8 @@ struct PlayThemeMusicKey: Equatable {
     @ViewBuilder private func narrativeLink(_ query: JourneyNarrativeQuery, subtitle: String? = nil) -> some View {
         if let narrative = narrativeModel?(query) {
             NavigationLink {
-                JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope)
+                JourneyNarrativeView(model: narrative, imageReader: narrativeImageReader, makeAudio: makeAudio, mediaScope: mediaScope,
+                                     nodeNames: Dictionary(model.snapshot?.visibleNodes.map { ($0.id, $0.name ?? "") } ?? [], uniquingKeysWith: { first, _ in first }))
             } label: {
                 VStack(alignment: .leading) { Text(LocalizedStringKey(query.titleKey)); if let subtitle { Text(verbatim: subtitle).cyText(.meta) } }
             }.accessibilityIdentifier("journey.record.open." + query.key)
