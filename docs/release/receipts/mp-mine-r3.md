@@ -1431,8 +1431,6 @@ Rebased on `origin/mp/r3-mine` (tip `7735dfa3c`, continue 109); merged `origin/u
 
 Compile check: only removed modifiers from a `Text` in a `switch` case; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-=======
 
 ## Continue 111 (11-30, hourly run): orient-score entry issue copy (k60 #705)
 
@@ -1444,4 +1442,8 @@ Rebased on `origin/mp/r3-mine` (tip `f60fabae9`, continue 110); merged `origin/u
 
 Compile check: `Text(_ key: LocalizedStringKey, tableName:)` is the same form as the entry label two lines below (`Text("orphanMount.orientScore.entry", tableName: "OrphanMounts")`); `locale` had no other use in the struct; no `//` before a closing brace.
 Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 112 (11-30, half-hourly run): no new input, A half done
+
+Rebased on `origin/mp/r3-mine` (tip `0ccafaaf1`, continue 111); merged `origin/ui/combined-r7` (`832872ef5`; only `mp-roam-r3.md` / `mp-states-r3.md` conflicted, took combined; no Me-area Swift file changed upstream). `origin/mp/r3-mine-b` has nothing new (`7e1b12cc0`, run 35). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `f91d671c1` (batch 22): #705 fixed in continue 111, no other open `→ mine` row. Re-scan this run (Member* / Account* / Wallet* / MyProject* / Settings*): accessibility hint equal to label (0 hits), `.font(.system(size:))` / `.tracking` / `.kerning` (0 hits), `ContentUnavailableView` error states without an action: `MemberTemplateDetailView:68` has 重试 below it, the others are list empty states (no action in the MP either). `MemberIdentityAvatarView:160` literal `用户头像` is a catalog key with en "User avatar". No code change.
+Gates: generate_project no change, check_scaffold PASS (scope line), a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
