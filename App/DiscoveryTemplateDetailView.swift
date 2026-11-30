@@ -478,30 +478,7 @@ struct DiscoveryTopicTemplatePreview: View {
     }
     /// 详情: 剧情 (opening + each chapter: number, name, one line), stats, 节点 cards, recruitment (merchant viewers only).
     @ViewBuilder private func topicDetails(_ item: PublicTopicTemplateDetail) -> some View {
-        // mp-r3-publish: MP topic-detail/index.wxml:55 — with two or more node images, the 详情 tab opens with the
-        // image mosaic (tap = the full-screen gallery over the same images), before 剧情.
-        let mosaic = item.chapters.flatMap(\.nodes).compactMap { nonempty($0.imgUrl) }.filter { QuestifyCardArtwork.safeURL($0) != nil }
-        if mosaic.count > 1 {
-            Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: CYSpacing.sm) {
-                        ForEach(Array(mosaic.enumerated()), id: \.offset) { index, source in
-                            Button { nodeGallery = NodeGallerySelection(snapshot: .init(sources: mosaic, selectedIndex: index)) } label: {
-                                DiscoveryArtwork(source: source, height: 120)
-                                    .frame(width: 160, height: 120)
-                                    .clipShape(.rect(cornerRadius: CYRadius.inner))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(Text("media.destination.openImage"))
-                            // a11y-dt r3: every tile said only "Open photo"; the value tells them apart ("2 of 5").
-                            .accessibilityValue(Text("carousel.position \(index + 1) \(mosaic.count)"))
-                            .accessibilityIdentifier("discovery.topicDetail.mosaic.\(index)")
-                        }
-                    }
-                }
-            }
-            .discoveryCardRow()
-        }
+        // MP topic-detail index.wxml:80-98 (L06-158): node images appear once, in 节点 after the stats — no extra mosaic.
         if nonempty(item.description) != nil || !item.chapters.isEmpty {
             Section {
                 if let opening = nonempty(item.description) {
@@ -559,7 +536,8 @@ struct DiscoveryTopicTemplatePreview: View {
             }
             TopicTotalStops(count: item.locationCount, identifier: "discovery.publicTotalStops")
         }.discoveryCardRow()
-        let nodes = item.chapters.flatMap(\.nodes)
+        // MP topic-detail index.js:175: 节点 lists only nodes that carry an image.
+        let nodes = item.chapters.flatMap(\.nodes).filter { nonempty($0.imgUrl) != nil }
         if !nodes.isEmpty {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -622,7 +600,7 @@ struct DiscoveryTopicTemplatePreview: View {
         }
         // K50 topic-detail (MP index.js:211, L06-054): a bundled topic cover is not the server image, so its credit is not read.
         if TemplateShelfArt.topicCover(item.name) == nil, let coverRef = nonempty(item.imgUrl), TopicTemplateAdoptionFactory.attributionIsLive {
-            Section { TopicTemplateNodeCredit(reference: coverRef) }
+            Section { TopicTemplateNodeCredit(reference: coverRef, isCover: true) }
                 .discoveryCardRow()
                 .accessibilityIdentifier("discovery.topicDetail.coverCredit")
         }

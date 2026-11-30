@@ -155,12 +155,15 @@ extension AppCompositionRoot {
 /// U02-05 credit under a node image. Reads once per reference; nothing on failure.
 @MainActor struct TopicTemplateNodeCredit: View {
     let reference: String
+    /// MP topic-detail wxml:113: the cover credit reads 「封面 · {credit}」; node credits stay bare.
+    var isCover: Bool = false
     @State private var credit: String?
 
     var body: some View {
         Group {
             if let credit {
-                Text(credit).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: isCover ? W8Text.t("封面 · \(credit)", "Cover · \(credit)") : credit)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
                     .accessibilityLabel(Text(W8Text.t("图片署名：\(credit)", "Image credit: \(credit)")))
                     .accessibilityIdentifier("topicTemplate.nodeCredit")
             }
