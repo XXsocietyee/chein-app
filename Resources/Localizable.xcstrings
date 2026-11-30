@@ -177979,13 +177979,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Completed through fallback"
+            "value": "Completed with the fallback"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已通过兜底完成"
+            "value": "已保底完成"
           }
         }
       }
@@ -189792,13 +189792,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Location isn't precise · scan the code to finish"
+            "value": "Location accuracy too low · you can scan instead"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "定位不够精确 · 扫码也能完成"
+            "value": "定位精度不足 · 可扫码完成"
           }
         }
       }

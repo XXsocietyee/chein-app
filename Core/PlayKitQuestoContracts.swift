@@ -344,7 +344,9 @@ public struct PlayKitAccusationProjection: Equatable {
                 }
             }
             let id = (row["id"].text ?? row["id"].integer.map(String.init) ?? "") + ":" + (row["scope"].text ?? "")
-            return Clue(id: id, name: row["name"].text ?? "", text: texts.joined(separator: "\n"), image: image)
+            // MP playkit-questo.js:193: an unnamed clue reads 线索.
+            let clueName = row["name"].text.flatMap { $0.isEmpty ? nil : $0 } ?? W8Text.t("线索", "Clue")
+            return Clue(id: id, name: clueName, text: texts.joined(separator: "\n"), image: image)
         }.prefix(Self.maxPins).map { $0 }
         let result = acc["result"]
         switch result["verdict"].text {

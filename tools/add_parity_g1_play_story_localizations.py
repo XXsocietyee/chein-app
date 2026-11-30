@@ -69,6 +69,10 @@ S = {
     'playArrival.rejected.VISIT_SCAN_REQUIRED': ('This place needs a scan', '这里需要扫码'),
     # theme-backpack.wxml:14 (claim-only run)
     'playx.backpack.claimOnly': ('This run has ended. Only pending rewards can be claimed.', '本局已结束，仅可领取待领奖励'),
+    # pages/play/utils/player-game-module.js:246
+    'playerTeam.status.fallback_completed': ('Completed with the fallback', '已保底完成'),
+    # pages/play/utils/play-accuracy.js:8
+    'playx.device.lowAccuracy': ('Location accuracy too low · you can scan instead', '定位精度不足 · 可扫码完成'),
 }
 
 
