@@ -78,6 +78,9 @@ S = {
     'sharedPlanR5.result.undecided': ('Awaiting a verdict', '待判定'),
     # pages/play/utils/play-menu-share.js:11 share fallback title
     'medalScreen.shareFallback': ('Come to Chein and explore the city', '来城瘾，走一段城市探索'),
+    # pages/play/index.wxml:287 + story-kit-card.js (V3-15 extension tasks)
+    'storyTasks.title': ('Extension tasks', '延伸任务'),
+    'storyTasks.a11y %lld': ('Extension tasks, %lld', '延伸任务，%lld 个'),
 }
 
 

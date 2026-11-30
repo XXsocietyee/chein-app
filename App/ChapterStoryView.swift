@@ -35,6 +35,8 @@ import UIKit
     @State private var resumeTried = false
     @State private var zoomedImage: ChapterStoryZoomedImage?
     @State private var castCard: ChapterStoryCastCard?
+    /// MP story-kit-card.js `storyTasks.show`: the 延伸任务 half sheet.
+    @State private var showsStoryTasks = false
     /// Reading rhythm (mini-program reading-motion.js): fade, then settle. Tap shows the rest at once.
     @State private var revealSettled = false
     /// VIDEO-r11-1: the chapter film shown once when the chapter opens.
@@ -313,9 +315,68 @@ import UIKit
                 chapterNarrationOrSelection
                 chapterAudioGated
                 chapterInlineAudio
+                chapterStoryTasks
                 chapterEnding(chapter)
             } else {
                 chapterMissing
+            }
+        }
+    }
+
+    /// MP story-kit-card.js:41-80 (V3-15): this chapter's unfinished extension stops (sortId ≥ 100), or the several
+    /// small stops of a chapter without a block flow, other than the stop being played.
+    private var storyTaskNodes: [PlayNode] {
+        guard let snapshot = model.snapshot, model.snapshot?.availability == .active else { return [] }
+        let legacy = segments.isEmpty
+        let nodes = snapshot.visibleNodes.enumerated().filter { index, node in
+            node.chapterID == chapterID && !snapshot.isDone(node) && node.done != true
+                && ((node.sortID ?? index + 1) >= 100 || legacy) && node.id != activeInlineNodeID
+        }.map(\.element)
+        let show = nodes.contains { ($0.sortID ?? 0) >= 100 } || nodes.count > 1
+        return show ? nodes : []
+    }
+
+    /// One row at the end of the flow, 延伸任务 · N; opens a half sheet listing each stop; a row opens that stop.
+    @ViewBuilder private var chapterStoryTasks: some View {
+        let tasks = storyTaskNodes
+        if !tasks.isEmpty {
+            Button { showsStoryTasks = true } label: {
+                HStack(spacing: CYSpacing.sm) {
+                    Image(systemName: "flag").foregroundStyle(CYColor.brand).accessibilityHidden(true)
+                    Text("storyTasks.title").cyText(.bodyMedium)
+                    Spacer()
+                    Text(verbatim: String(tasks.count)).monospacedDigit().foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(.tertiary).accessibilityHidden(true)
+                }
+                .frame(minHeight: CYSpacing.minTouchTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text("storyTasks.a11y \(tasks.count)"))
+            .accessibilityIdentifier("chapterStory.storyTasks")
+            .sheet(isPresented: $showsStoryTasks) {
+                NavigationStack {
+                    List(Array(tasks.enumerated()), id: \.element.id) { index, node in
+                        NavigationLink { nodeDestination(node.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(verbatim: "\(index + 1) · " + (node.name ?? "")).cyText(.bodyMedium)
+                                if let address = node.address, !address.isEmpty, node.addressHidden != true {
+                                    Text(verbatim: address).cyText(.caption).foregroundStyle(.secondary)
+                                }
+                                if let desc = node.description, !desc.isEmpty {
+                                    Text(verbatim: String(desc.prefix(80))).cyText(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                }
+                            }
+                        }
+                        .accessibilityIdentifier("chapterStory.storyTask.\(node.id)")
+                    }
+                    .navigationTitle(Text("storyTasks.title"))
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) { Button("action.done") { showsStoryTasks = false } }
+                    }
+                }
+                .presentationDetents([.medium, .large])
             }
         }
     }

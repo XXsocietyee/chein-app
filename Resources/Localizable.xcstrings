@@ -384375,6 +384375,40 @@
           }
         }
       }
+    },
+    "storyTasks.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension tasks"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延伸任务"
+          }
+        }
+      }
+    },
+    "storyTasks.a11y %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Extension tasks, %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延伸任务，%lld 个"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
