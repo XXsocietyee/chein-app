@@ -76,10 +76,21 @@ struct DiscoveryTemplateDetailParitySections: View {
             Section {
                 HStack {
                     Text(verbatim: rating).cyText(.dataXL)
-                    if let count = presentation.commentCount, count > 0 {
-                        Text("discovery.templateDetail.reviewCount \(count)")
-                    } else {
-                        Text("discovery.templateDetail.reviewSource")
+                    VStack(alignment: .leading, spacing: 2) {
+                        // MP templatedetail.wxml:216-218: five stars, filled while `rating >= n`.
+                        let score = Double(rating.trimmingCharacters(in: .whitespaces)) ?? 0
+                        HStack(spacing: 2) {
+                            ForEach(1...5, id: \.self) { n in
+                                Image(systemName: score >= Double(n) ? "star.fill" : "star")
+                                    .font(.footnote).foregroundStyle(CYColor.ratingStar)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                        if let count = presentation.commentCount, count > 0 {
+                            Text("discovery.templateDetail.reviewCount \(count)")
+                        } else {
+                            Text("discovery.templateDetail.reviewSource")
+                        }
                     }
                 }
                 .accessibilityElement(children: .combine)

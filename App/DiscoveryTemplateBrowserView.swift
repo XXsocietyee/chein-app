@@ -814,14 +814,14 @@ private struct DiscoveryShelfHeaderImage: View {
     }
 }
 
-/// MP shelf `r5__meta` / `tci__type`: a tinted type badge (城市定向 / 自由探索), then the meta line.
+/// MP shelf `r5__meta` / `tci__type`: the type (城市定向 / 自由探索) in semibold, then the meta line.
 private struct DiscoveryShelfTopicMetaLine: View {
     let type: String
     let isCity: Bool
     let meta: String
     var body: some View {
         let trimmed = meta.trimmingCharacters(in: .whitespacesAndNewlines)
-        (Text(verbatim: type).foregroundStyle(isCity ? Color.blue : Color.green)
+        (Text(verbatim: type).fontWeight(.semibold).foregroundStyle(.primary)
             + Text(verbatim: trimmed.isEmpty ? "" : " · \(trimmed)").foregroundStyle(.secondary))
             .font(.subheadline)
             .fixedSize(horizontal: false, vertical: true)
@@ -898,8 +898,6 @@ private struct DiscoveryShelfFeaturedGameTile: View {
                 Spacer(minLength: 0)
                 Text("discovery.shelf.use")
                     .font(.subheadline.weight(.semibold))
-                    .padding(.horizontal, 14).padding(.vertical, 6)
-                    .background(.tint.opacity(0.15), in: Capsule())
                     .foregroundStyle(.tint)
                     .accessibilityHidden(true)
             }
