@@ -69,7 +69,7 @@ extension AppCompositionRoot {
         case .using: return W8Text.t("正在复制…", "Copying…")
         case .copied: return W8Text.t("打开我的草稿", "Open my draft")
         case .unknown: return W8Text.t("查询复制结果", "Check copy result")
-        default: return W8Text.t("使用此模板", "Use this template")
+        default: return W8Text.t("用这个模板", "Use this template")
         }
     }
 

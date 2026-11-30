@@ -141,7 +141,7 @@ public enum TopicTemplateUseState: Equatable {
             return W8Text.t("结果未确认：可能已经复制。再点一次会查询这次操作的结果，不会多复制一份。",
                             "Result not confirmed: the copy may already exist. Tap again to check this same request; it won't make a second copy.")
         case .unavailable: return W8Text.t("暂未开放：此版本暂时无法直接使用模板，请在城瘾小程序中操作。", "Not available yet: using a template isn't supported in this version.")
-        case .readOnly: return W8Text.t("当前岗位仅可浏览模板", "Your role can only browse templates")
+        case .readOnly: return W8Text.t("当前身份不能编辑模板", "Your current role can't edit templates")
         }
     }
 }

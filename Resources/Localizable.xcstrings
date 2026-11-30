@@ -75639,13 +75639,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Story"
+            "value": "Creator's note"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "故事"
+            "value": "创作者说"
           }
         }
       }
@@ -75679,7 +75679,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用次数"
+            "value": "采用次数"
           }
         }
       }

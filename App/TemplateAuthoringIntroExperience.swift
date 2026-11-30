@@ -147,7 +147,8 @@ import Combine
                     CYSkeleton(variant:.card,labelText:Text("creatorIntro.loading",tableName:"CreatorIntroExamples"))
                         .accessibilityIdentifier("creatorIntro.loading")
                 case .failed:
-                    CYSectionFailure {
+                    // MP template-intro wxml:25 / js:81-91: sub line 精选示例加载失败，请重试.
+                    CYSectionFailure(detail: Text("creatorIntro.failedSub",tableName:"CreatorIntroExamples")) {
                         Text("creatorIntro.failed",tableName:"CreatorIntroExamples")
                     } actions: {
                         Button(action:{ controller.load(permit) }) { Text("creatorIntro.retry",tableName:"CreatorIntroExamples") }

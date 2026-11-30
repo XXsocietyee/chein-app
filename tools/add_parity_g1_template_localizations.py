@@ -14,6 +14,9 @@ S = {
     'topic.template.preview.chapterNames': ('%@', '%@'),
     # MP subpackageMember/market/library: cy-skeleton default loadingLabel (key was used but never catalogued) and network failure.
     'passLibrary.loading': ('Loading content', '正在加载内容'),
+    # MP pages/templatedetail/templatedetail.wxml:194 / js:77-81 section and stat copy.
+    'discovery.template.story': ("Creator's note", '创作者说'),
+    'discovery.template.useCount': ('Uses', '采用次数'),
     'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 
