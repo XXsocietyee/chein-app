@@ -107,6 +107,7 @@
         "ClubNotificationAudienceTests",
         "ClubOccurrenceCancellationReturnTests",
         "ClubOrdinaryAdmissionCompositionTests",
+        "ClubPinnedNoticeReadsLogoutTests",
         "ClubPostDiscussionFullListTests",
         "ClubPostDiscussionReadTests",
         "ClubPostEditExitControlTests",
