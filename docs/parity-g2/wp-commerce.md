@@ -29,7 +29,8 @@ Abbreviations: MP = `chengyinhub-xcx/`, BE = `chengyinhub-admin/src/main/java/co
 | W4-04 | coop/invite-detail: invitee read receipt `POST /api/coop/invite/read {id}` | `pages/coop/invite-detail/index.js:194-200` (received box only, once) | `App/CooperationInviteDetailView.swift:312-351` (received only; `.task(id:)` once per invite; retry on failure); `Core/CooperationFlowContracts.swift:303,316` | `ApiCoopController.java:534-` (`@RequestBody CoopInvite`, `id`) | OK | — |
 | W4-05 | square/detail: author deletes own post | `pages/square/detail/index.js:742-777` → `utils/community-post-api.js:267-272` = `DELETE /api/v1/community/posts/{id} {expectedVersion, requestId}`; detail falls to the unavailable state, list marked dirty | `App/SquareDetailView.swift:484-487` → `Core/SquareDeletionFlow.swift:9-140` (same wire, stable requestId, unknown-result readback); approval `App/MPFirstSocialApprovals.swift:68-79` (on with the community writer) | v1 community controller; legacy `/api/creativesquare/delete` = 410 (`ApiCreativeSquareController.java:97-101`) | OK | — |
 | W4-06 | square/detail legacy fallback: `POST /api/creativesquare/delete` for `.legacySquare` posts | MP never sends it raw (translated to v1, see W4-05) | `App/SquareDetailView.swift:488-492,749-766`; `Core/SocialActionContracts.swift:255-327` | 410 GONE (`ApiCreativeSquareController.java:97-101`) | OK (unreachable) | — Legacy posts only load through `/api/creativesquare/info`, which is also 410, so this branch never shows. Cleanup can wait. |
-| W4-07 | mylike 帖文 tab: favorites list + 取消收藏 | `pages/mylike/mylike.js:187-197` → `GET /api/v1/community/me/bookmarks {limit, cursor}`; `:619-627` → `DELETE /api/v1/community/posts/{id}/actions/BOOKMARK {requestId}` | `Core/AccountCollectionService.swift:19-24` posts `api/creativesquare/list favorite_only=1`; removal `Core/ProfileFavoriteRemoval.swift:20,169` uses `api/creativesquare/info` + `/bookmark` | All three legacy routes are 410 GONE | **BUG (open)** | — The 帖文 tab shows a load error on the current backend. The fix is a cursor-based reader on `SquareService.mine(.bookmarks)` (already exists, `Core/SquareService.swift:183-198`) plus a v1 BOOKMARK delete, and `selectPost` must accept `.communityV1` (`Core/ProfileFavoritesReader.swift:94`). Not landed here: it touches reader, removal, transport admission and fixtures, and there is no Swift toolchain in this lane to prove it compiles. |
+| W4-07a | mylike 帖文 tab: favorites list, open a saved post, its comments | `pages/mylike/mylike.js:187-197` → `community-post-api.js:229-249` = `GET /api/v1/community/me/bookmarks {limit, cursor}` (cursor per page, 分页游标已失效 when unknown); detail `GET /api/v1/community/posts/{id}` | Before: `POST api/creativesquare/list favorite_only=1` only, so a load error on the current backend. After: `Core/AccountCollectionService.swift` `favoritePosts` falls back to `SquareService.mine(.bookmarks)` once the legacy list answers 410 (then stays on v1), numbered pages map to server cursors per token, an unread page is refused; `AccountCollectionPostPage.serverHasMore` drives continuation; `AccountCollectionPostPagination` and `ProfileFavoritesReader.selectPost` accept one generation per collection (legacy or v1); `ProfileFavoriteDetailReader` reads v1 comments through `SquareService.comments(route:)`. Transport: GET `api/v1/community/*` is already admitted for the player square grant (`App/ReviewedPlayerWriteLeases.swift:98-99`) and in production (`socialRoamOwnerGrant`, `Core/ChinaReviewedRouteCapability.swift:337`). | Legacy list/info 410 GONE (`ApiCreativeSquareController.java:90-101`); v1 community controller | BUG → fixed | 4e2e6eb95 |
+| W4-07b | mylike 帖文 tab: 取消收藏 on a v1 row | `mylike.js:612-640` → `DELETE /api/v1/community/posts/{id}/actions/BOOKMARK {requestId}` | `ProfileFavoriteRemovalController.isAvailable(post:)` accepts legacy rows only, so the in-list button is hidden on v1 rows (fails closed). A v1 row can still be un-bookmarked from its detail page (`App/SquareDetailView.swift:689`, the v1 BOOKMARK action under the square grant). | `/api/creativesquare/bookmark` and `/info` are 410 | GATED-owner | — The removal write is an exact, separately reviewed grant whose legacy routes are pinned by `Tests/ContractChecks/test_profile_favorite_removal*.py` and its dedicated transport (`Core/ProfileFavoriteRemovalAccess.swift`). Moving it to the v1 BOOKMARK delete changes that reviewed write grant, so it needs owner/security sign-off. |
 | W4-08 | merchant/relation and talent/list rows ("not wired: /api/creativesquare/delete") | No delete on either page (grep: the only delete is `pages/square/detail/index.js:757`) | — | — | OK (stale row) | — |
 | W7-01 | §17.4 / 十六-04 / 十六-07 group/school product (kind 5/6) price and checkout | `subpackageMember/market/pass/index.js:79-110` + `subpackageMember/utils/market-view.js:85-95`: `product/quote` → route 2 → 去报名 with `checkout.activityId/ticketId`; no local price | `App/MPParityPassSession.swift:616-668`: `POST /api/marketing/group-checkout/quote {productId, quantity}` shows the server tier and `quote.payAmount` (`Core/WP07CommerceClient.swift`), then 去报名 opens the native baoming route with the quoted activity/ticket (`App/PassMarketViews.swift:828-835`) | `ApiMarketingGroupCheckoutController.java:38-42`; `MarketingGroupCheckoutServiceImpl.java:80-95,225-260` (fields `productName, productKind, activityId, ticketId, quote.payAmount, quote.marketingAdjustments`) | OK | — |
 | W7-02 | same page, guest | `market/pass/index.js:83`: no session → `buy.state='login'` (登录后购买) | Before: no token → `groupQuote=.failed`, `buy=.unavailable` ("报价没有加载出来"). After: `.signIn`, no request | Backend needs a member (`requireAppMemberId`) | BUG → fixed | dbd1766d5 |
@@ -46,28 +47,37 @@ anything.
 
 ## For G1 / other lanes
 
-- Legacy `/api/creativesquare/info` is still called by `Core/SquareWorkspaceService.swift:70` (edit load) and
-  `Core/ProfileFavoriteRemoval.swift:169`. Both are 410 on the current backend. Square/content lane.
+- Legacy `/api/creativesquare/info` is still called by `Core/SquareWorkspaceService.swift:70` (edit load of a legacy
+  post) and `Core/ProfileFavoriteRemoval.swift:169` (W4-07b). Both are 410 on the current backend. Square/content lane.
+- `Core/ChinaReviewedRouteCapability.swift:1173` still marks `/api/creativesquare/list` `.liveInProduction`. The backend
+  retired it, and the route table should follow once the owner confirms.
 
 ## Counts
 
 | verdict | count |
 |---|---|
 | OK | 9 |
-| BUG fixed | 1 |
-| PARTIAL fixed | 1 |
-| BUG open | 1 |
-| GATED-owner | 3 |
-| MISSING | 0 |
+| BUG fixed | 2 (W7-02, W4-07a) |
+| PARTIAL fixed | 1 (W7-03) |
+| BUG / PARTIAL / MISSING open | 0 |
+| GATED-owner | 4 (W4-02, W4-07b, W7-04, W7-05) |
 | BLOCKED-backend | 0 |
+
+Verification: `python3 tools/check_scaffold.py` passes. The Tests/ContractChecks suites for account collection,
+mylike, favorite removal, square and backend sync pass with `python3 -m unittest`. Swift was not compiled: no
+toolchain in this lane, and download.swift.org is blocked by the proxy. New or updated unit tests:
+`WP07CommerceClientTests`, `WP07CommerceLeaseTests`, and
+`AccountCollectionPostTests.testRetiredLegacyListFallsBackToV1BookmarkCursorPages`.
 
 ## Owner decisions needed
 
-1. W4-07: approve moving the mylike 帖文 tab to `/api/v1/community/me/bookmarks` + v1 BOOKMARK delete (MP parity).
-   This needs a compile-capable lane. The page is broken on the current backend until then.
+1. W4-07b: approve moving the saved-post removal grant to `DELETE /api/v1/community/posts/{id}/actions/BOOKMARK
+   {requestId}` with a `GET /api/v1/community/posts/{id}` readback (MP parity). Until then, v1 favorites are removed from
+   the post detail page.
 2. W4-02: when the coop invite write is turned on, send MP's `requestId` and add the exact readback.
 3. W7-04 / W7-05: `group-checkout/create` and `product/activate` have no MP caller. Keep them closed, or define the
    native flow (the MP buys group/school through registration).
 4. W7-06: coupon usability has no MP screen. Keep it undrawn, or approve a read-only section on the sign-up sheet.
+5. Route table: mark `/api/creativesquare/list|info|bookmark|delete` retired to match the backend's 410.
 
-STATUS: PARTIAL - WP-07 pass page fixed (guest sign-in, server refusal reason); WP-04 coop/delete verified OK; mylike favorites still call 410 legacy routes (open, needs owner + compile lane)
+STATUS: DONE - every row is OK, fixed (W7-02, W7-03, W4-07a) or GATED-owner with a reason (W4-02, W4-07b, W7-04, W7-05); Swift not compiled in this lane
