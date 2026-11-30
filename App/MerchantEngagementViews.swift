@@ -87,7 +87,8 @@ import SwiftUI
                         if let message = ticket.task.errorMessage { Text(message) }
                         if ticket.canDownload, let selectedScope = state.exportScope, let merchantID = state.exportMerchantID { Button("merchant.engagement.reviewDownload") { Task { await model.prepare(.downloadExport(ticket, scope: selectedScope, merchantID: merchantID)) } } }
                         else if ticket.task.isDownloadable { Text("merchant.engagement.tokenLost").foregroundStyle(.secondary) }
-                        Button("merchant.engagement.refreshExport") { Task { await state.refreshExport(); model.objectWillChange.send() } }
+                        if model.exportStillRunning, ticket.task.isRunning { Text("merchant.engagement.exportStillRunning").foregroundStyle(.secondary) }
+                        Button("merchant.engagement.refreshExport") { Task { await state.refreshExport(); model.restartExportPolling(); model.objectWillChange.send() } }
                     }
                 }
             }
@@ -128,7 +129,7 @@ import SwiftUI
             model.invalidate(); await model.load()
             if let command = pending, !Task.isCancelled { pending = nil; await model.prepare(command) }
         }
-        .task(id: state.exportTicket?.task.isRunning == true ? state.exportTicket?.task.id : nil) { await model.pollExportsWhileVisible() }
+        .task(id: state.exportTicket?.task.isRunning == true ? "\(state.exportTicket?.task.id ?? 0)-\(model.exportPollEpoch)" : nil) { await model.pollExportsWhileVisible() }
         .onChange(of: reader.scope) { _, _ in pending = nil; editor = nil; model.invalidate() }
         .onDisappear { model.cancel(); model.clearReceipt() }
         .cySheet(item: $editor, onDismiss: { if let command = pending { pending = nil; Task { await model.prepare(command) } } }) { context in

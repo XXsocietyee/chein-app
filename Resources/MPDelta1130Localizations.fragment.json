@@ -208,6 +208,22 @@
           }
         }
       }
+    },
+    "merchant.engagement.exportStillRunning": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The export is still running. Check again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出仍在进行，可稍后再次查询"
+          }
+        }
+      }
     }
   }
 }
