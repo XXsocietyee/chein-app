@@ -669,7 +669,7 @@ struct ClubCommunityFeedView: View {
                 if !item.repostTime.isEmpty {
                     Text(verbatim: LocaleDisplay.civil(item.repostTime, locale: locale))
                         .font(.footnote)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .monospacedDigit()
                 }
             }
@@ -1554,7 +1554,7 @@ private struct ClubCommunityReferenceCover: View {
             if !trimmed.isEmpty {
                 Text(verbatim: trimmed)
                     .font(.footnote)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .textSelection(.enabled)
                     .accessibilityHidden(true)
