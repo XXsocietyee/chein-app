@@ -12,6 +12,12 @@ extension GlobalSearchKind {
 struct GlobalTemplateResultRow: View {
     let row: GlobalTemplateSearchRow
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.themeDomain) private var themeDomain
+    /// MP wave2 a13a2980 (utils/discover-search.js PLAYER_LABEL): players see 主题 / 玩法; merchants keep 主题模板 / 玩法模板.
+    private var kindKey: LocalizedStringKey {
+        if themeDomain == .merchant { return row.kind == .topicTemplate ? "searchMap.kind.topicTemplate" : "searchMap.kind.playTemplate" }
+        return row.kind == .topicTemplate ? "searchMap.kind.topic" : "discovery.games"
+    }
     var body: some View {
         // R7-PC-A4-2 (r8): MP search2/result draws template results as cover cards too; accessibility sizes keep the row.
         if typeSize.isAccessibilitySize || !hasArt { rowLayout } else { coverLayout }
@@ -55,7 +61,7 @@ struct GlobalTemplateResultRow: View {
     }
     private var textColumn: some View {
             VStack(alignment: .leading, spacing: 2) {
-                Text(row.kind == .topicTemplate ? "searchMap.kind.topicTemplate" : "searchMap.kind.playTemplate")
+                Text(kindKey)
                     .font(.caption).foregroundStyle(.secondary)
                 Text(verbatim: row.title).font(.body).foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
