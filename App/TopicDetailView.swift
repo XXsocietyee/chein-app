@@ -886,9 +886,11 @@ struct TopicDetailView: View {
                 showingContactSheet = false
                 topicToastMessage = PlayCloseCopy.text("资料已保存，请继续建单", "Contact saved. Continue placing your order", locale)
                 asSignedIn { showingSelfPlay = true }
-            case .failure:
+            case .failure(let error):
                 // The toast sits under this sheet, so the reason shows in the sheet itself.
-                contactSaveError = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale)
+                // MP shows the server's own reason (e.g. 请输入正确的手机号) under the field.
+                if case PublisherLifecycleError.rejected(let message) = error { contactSaveError = message }
+                else { contactSaveError = PlayCloseCopy.text("保存失败，请检查姓名与手机号", "Save failed. Check name and phone", locale) }
             }
         }
     }
