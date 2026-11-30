@@ -60,6 +60,8 @@ public enum PlayKitActionCatalog {
     public static let actions: [String: Set<String>] = [
         "sort": ["SUBMIT_SORT"], "match": ["SUBMIT_MATCH"], "classify": ["SUBMIT_CLASSIFY"],
         "compare": ["SUBMIT_COMPARE"], // Current backend-only family, absent from historical client hosts.
+        // MP 以物换物 / 调音台 (playkit-view.js `barter:submit` / `mixer:submit`).
+        "barter": ["SUBMIT_BARTER"], "mixer": ["SUBMIT_MIXER"],
         "compass": ["START_CHALLENGE", "SUBMIT_COMPASS", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "shout": ["START_CHALLENGE", "SUBMIT_SHOUT", PlayKitSensorStation.reportAction, PlayKitSensorStation.skipAction],
         "qa": ["SUBMIT_QA"], "branch": ["CHOOSE"], "estimate": ["SUBMIT_ESTIMATE"],

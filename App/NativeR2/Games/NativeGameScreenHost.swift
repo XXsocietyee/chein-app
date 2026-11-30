@@ -15,10 +15,12 @@ enum NativeGameKits {
     static var templateB: Set<PlayKitScreenKind> { NativeGameKitsB.kinds }
     /// The five kinds that used to fall back to the legacy forms (G-001): true/false, image guess, jigsaw, scratch, compare.
     static var templateC: Set<PlayKitScreenKind> { NativeGameKitsC.kinds }
-    static func covers(_ kind: PlayKitScreenKind) -> Bool { templateA.contains(kind) || templateB.contains(kind) || templateC.contains(kind) }
+    /// MP 以物换物 / 调音台 (G1-playkit-a): kinds the app did not have before.
+    static let templateD: Set<PlayKitScreenKind> = [.barter, .mixer]
+    static func covers(_ kind: PlayKitScreenKind) -> Bool { templateA.contains(kind) || templateB.contains(kind) || templateC.contains(kind) || templateD.contains(kind) }
     /// Kits drawn by a child view that publishes its own bottom-bar action.
     static let childKinds: Set<PlayKitScreenKind> = [.reaction, .countdown, .stopwatch, .typeIn, .ballShake, .quietHold, .compass, .shout,
-                                                     .jigsaw, .scratchCard, .compare]
+                                                     .jigsaw, .scratchCard, .compare, .barter, .mixer]
     /// Kits whose server reply to a wrong typed answer shows under the controls.
     static let wrongReplyKinds: Set<PlayKitScreenKind> = [.qa, .typeIn]
     /// MP parity (G1-playkit-a): actions the mini-program sends without a second confirmation.
@@ -31,7 +33,10 @@ enum NativeGameKits {
         .classify: ["SUBMIT_CLASSIFY"],
         .compare: ["SUBMIT_COMPARE"],
         .ballShake: ["START_CHALLENGE", "SUBMIT_BALL_SHAKE"],
-        .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"]
+        .compass: ["START_CHALLENGE", "SUBMIT_COMPASS"],
+        // MP barter 就这样换 / mixer 就是这一轨 send straight away.
+        .barter: ["SUBMIT_BARTER"],
+        .mixer: ["SUBMIT_MIXER"]
     ]
     static func sendsDirectly(kind: PlayKitScreenKind, action: String, accusation: Bool) -> Bool {
         if accusation { return kind == .qa && action == PlayKitPublishedWrites.accusationAction }
@@ -373,7 +378,7 @@ extension PlayKitScreen {
         switch kind {
         case .qa:
             if accusationProjection != nil { nativeAccusation } else { nativeQA }
-        case .trueFalse, .imageGuess, .jigsaw, .scratchCard, .compare: nativeControlsC
+        case .trueFalse, .imageGuess, .jigsaw, .scratchCard, .compare, .barter, .mixer: nativeControlsC
         case .predict: nativePredict
         case .estimate: nativeEstimate
         case .pricePair: nativePricePair

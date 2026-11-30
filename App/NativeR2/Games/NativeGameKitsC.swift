@@ -35,6 +35,14 @@ extension PlayKitScreen {
                 onDirty: { dirty = true }, requestReview: nativePrepare,
                 publish: { nativeChildSubmit = $0 })
                 .id(childReset)
+        case .barter:
+            NativeGameBarterKit(segment: raw, enabled: enabled, busy: model.phase == "submitting",
+                onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
+                .id(childReset)
+        case .mixer:
+            NativeGameMixerKit(segment: raw, enabled: enabled, busy: model.phase == "submitting", mediaScope: mediaScope,
+                makeAudio: makeAudio, onDirty: { dirty = true }, requestReview: nativePrepare, publish: { nativeChildSubmit = $0 })
+                .id(childReset)
         default: EmptyView()
         }
     }

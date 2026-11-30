@@ -80,6 +80,26 @@ S = {
     # utils/media-denied.js
     'playkit.media.denied.title': ('Turn on Camera and Photos', '打开相机和相册'),
     'playkit.media.goSettings': ('Go to Settings', '去设置'),
+    # playkit-barter (以物换物)
+    'playkit.kind.barter': ('Barter', '以物换物'),
+    'playkit.barter.bag': ('Bag', '背包'),
+    'playkit.barter.lost %@': ('%@ is no longer in your bag', '%@就不在背包里了'),
+    'playkit.barter.undo': ('Undo last step', '撤回上一步'),
+    'playkit.barter.submit': ('Trade like this', '就这样换'),
+    'playkit.barter.notYet %@': ("You haven't traded for %@ yet", '还没换到%@'),
+    'playkit.barter.met': ('Met', '已达成'),
+    'playkit.barter.notMet': ('Not met', '未达成'),
+    'playkit.barter.goalState %@ %@': ('%1$@: %2$@', '%1$@：%2$@'),
+    'playkit.barter.offer %@ %@ %@': ('%1$@: trade %2$@ for %3$@', '%1$@：用%2$@换%3$@'),
+    'playkit.barter.offerStep %@ %@ %@ %lld': ('%1$@: trade %2$@ for %3$@, step %4$lld', '%1$@：用%2$@换%3$@，第%4$lld步'),
+    # playkit-mixer (调音台)
+    'playkit.kind.mixer': ('Mixer', '调音台'),
+    'playkit.mixer.muted': ('Muted', '静音'),
+    'playkit.mixer.mutedSuffix': (', muted', '，静音'),
+    'playkit.mixer.submit': ("That's the track", '就是这一轨'),
+    'playkit.mixer.before': ('Before', '复原前'),
+    'playkit.mixer.after': ('After', '复原后'),
+    'playkit.mixer.compare': ('Before and after', '复原前 / 复原后'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }

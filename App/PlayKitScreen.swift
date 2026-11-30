@@ -256,6 +256,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 currentRevision: { runtimeIdentity }, onDirty: { dirty = true }, requestReview: prepare)
                 .id(childReset)
         case .blindTaste, .diyName, .silentOrder, .slowTask, .musicCorner, .timeWindow: legacyBody
+        // MP 以物换物 / 调音台 exist only in the native shell; without it the kit says it is unavailable.
+        case .barter, .mixer: CYEmptyState(systemImage: "rectangle.slash", "playkit.unavailable")
         case .ballShake, .quietHold, .compass, .shout:
             PlayKitSensorChallengeView(kind: kind, segment: segment, enabled: enabled, active: model.isCurrent,
                 onDirty: { dirty = true }, requestReview: prepare,

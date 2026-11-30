@@ -9,8 +9,10 @@ public enum PlayKitScreenKind: String, CaseIterable, Identifiable {
     case profile, photoCheck, note, typeIn, dailySign, steps
     case sort, match, classify, compare, compass, shout
     case blindTaste, diyName, silentOrder, slowTask, musicCorner, timeWindow
+    /// MP 以物换物 and 调音台 (playkit-view.js KIT_PRIORITY: barter after classify, mixer after compare).
+    case barter, mixer
     /// Source priority, preserving main tasks before ambient topic progress.
-    public static let priority: [Self] = [.qa, .trueFalse, .imageGuess, .jigsaw, .scratchCard, .branch, .predict, .random, .estimate, .pricePair, .sort, .match, .classify, .compare, .hiddenObject, .scan, .profile, .photoCheck, .note, .typeIn, .coinFlip, .diceRoll, .reaction, .ballShake, .quietHold, .compass, .shout, .countdown, .stopwatch, .blindTaste, .diyName, .silentOrder, .steps, .walk, .slowTask, .musicCorner, .dailySign, .timeWindow, .bingo]
+    public static let priority: [Self] = [.qa, .trueFalse, .imageGuess, .jigsaw, .scratchCard, .branch, .predict, .random, .estimate, .pricePair, .sort, .match, .classify, .barter, .compare, .mixer, .hiddenObject, .scan, .profile, .photoCheck, .note, .typeIn, .coinFlip, .diceRoll, .reaction, .ballShake, .quietHold, .compass, .shout, .countdown, .stopwatch, .blindTaste, .diyName, .silentOrder, .steps, .walk, .slowTask, .musicCorner, .dailySign, .timeWindow, .bingo]
     public static func present(in state: PlayAdvancedState) -> [Self] {
         priority.filter { state.playKit[$0.rawValue].object != nil || ($0 == .branch && state.config["branch"]["enabled"].bool == true) || ($0 == .random && state.config["random"]["enabled"].bool == true) }
     }
@@ -48,6 +50,7 @@ public struct PlayKitScreenProjection: Equatable {
         case .diyName: return !(segment["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         case .slowTask: return segment["claimed"].bool == true
         case .musicCorner, .silentOrder, .timeWindow: return false
+        case .barter, .mixer: return segment["finished"].bool == true // MP playkit-view.js isDone
         case .profile, .note: return segment["done"].bool == true
         case .compass: return segment["done"].bool == true || segment["skipped"].bool == true // MP: a skipped station is finished.
         case .photoCheck: return segment["passed"].bool == true || segment["flagged"].bool == true
@@ -439,6 +442,19 @@ public enum PlayKitInputContract {
         case .scratchCard:
             let progress = payload["progress"]?.double ?? 0
             try require(action == "SUBMIT_SCRATCH_CARD" && keys == ["progress"] && progress.isFinite && progress > 0 && progress <= 1.0)
+        case .barter:
+            // MP SUBMIT_BARTER {order}: a non-empty sequence of distinct offer ids; the server replays it.
+            let offers = Set(PlayKitBarterPlan(segment).offers.map(\.id))
+            let order = (payload["order"]?.array ?? []).compactMap(\.text)
+            try require(action == "SUBMIT_BARTER" && keys == ["order"] && !order.isEmpty && order.count == payload["order"]?.array?.count
+                        && Set(order).count == order.count && Set(order).isSubset(of: offers))
+        case .mixer:
+            // MP SUBMIT_MIXER {trackId, unmuted}: a known track, and only tracks that started muted.
+            let mixer = PlayKitMixer(segment)
+            let ids = Set(mixer.tracks.map(\.id)), muted = Set(mixer.tracks.filter(\.startMuted).map(\.id))
+            let unmuted = (payload["unmuted"]?.array ?? []).compactMap(\.text)
+            try require(action == "SUBMIT_MIXER" && keys == ["trackId", "unmuted"] && ids.contains(payload["trackId"]?.text ?? "")
+                        && unmuted.count == payload["unmuted"]?.array?.count && Set(unmuted).isSubset(of: muted))
         case .silentOrder, .musicCorner, .timeWindow: throw PlayExperienceError.unsupported
         case .bingo, .walk, .steps: throw PlayExperienceError.unsupported // WeChat encrypted step proof has no approved native replacement.
         }
