@@ -382182,6 +382182,23 @@
           }
         }
       }
+    },
+    "roam.receivedStamp.total %@ %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld total"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · 共 %2$lld 枚"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
