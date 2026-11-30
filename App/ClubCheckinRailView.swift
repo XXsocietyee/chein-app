@@ -114,12 +114,12 @@ struct ClubCheckinRailView: View {
 
     private func stateCopy(_ kind: ClubCheckinRail.StateKind) -> String {
         let key = kind.titleKey
-        let resolved = String(localized: String.LocalizationValue(stringLiteral: key))
-        if resolved != key { return resolved }
         let copy = CYKitCopy(locale: locale)
+        let resolved = appLocalized(String.LocalizationValue(stringLiteral: key), locale: copy.resourceLocale)
+        if resolved != key { return resolved }
         switch kind {
-        case .missing: return copy("This check-in record does not exist.", "核销记录不存在")
-        case .denied: return copy("This check-in record is not visible", "核销记录不可见")
+        case .missing: return copy("This check-in record doesn't exist.", "核销记录不存在")
+        case .denied: return copy("This check-in record isn't visible", "核销记录不可见")
         case .error: return copy("Couldn't load this check-in voucher", "核销凭证加载失败")
         }
     }

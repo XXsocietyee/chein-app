@@ -143,6 +143,7 @@ enum ClubOwnerStageNow {
     var destinations = ClubLeadPrimaryDestinations()
     @StateObject private var model = ClubLeadProgressReadModel()
     @State private var expanded = false
+    @Environment(\.locale) private var locale
     private var context: ClubLeadProgressContext { .init(club: club, clubReader: clubReader, reader: reader, access: access, projects: projects) }
     var body: some View {
         let scope = context
@@ -236,7 +237,7 @@ enum ClubOwnerStageNow {
     /// MP `buildLeadTimeline` summary 「带队进度 · 当前站」 on the collapsed row.
     private func timelineSummary(_ snapshot: ClubLeadProgressSnapshot) -> Text {
         guard let key = snapshot.currentStationKey else { return Text("club.leadProgress.timeline") }
-        let station = String(localized: String.LocalizationValue(key))
+        let station = appLocalized(String.LocalizationValue(key), locale: CYKitCopy(locale: locale).resourceLocale)
         return Text("club.leadProgress.summary \(station)")
     }
     /// MP `buildLeadTimeline` descs, one per station (pages/club/detail/index.js:1569-1574).
