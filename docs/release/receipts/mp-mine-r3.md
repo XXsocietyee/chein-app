@@ -1400,20 +1400,22 @@ Rebased on `origin/mp/r3-mine` (`9515caa41`, continue 105 gates); merged `origin
 
 Compile check: `CYSignInRequiredState(identifier:)` (`App/DesignSystem/CYSignInRequiredState.swift:8`, other params defaulted); `AppSession.isSignedIn` (`App/AppSession.swift:6706`); `ContentUnavailableView { } actions: { }` form as in `CYSignInRequiredState`; `rendered` / `resumeNumber` already in scope. No `//` before a closing brace. No test reads the view body (`SupportTicketR463HostTests` covers the session host only).
 Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Continue 107 (11-29, hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `6d434a5a9`, continue 106); merged `origin/ui/combined-r7` (`a0ed12c5c`; only other lanes' receipts conflicted, took combined; no Me-area file changed). `origin/mp/r3-mine-b` has nothing new (run 33, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` batch 20 (`8d6e1a18e`) hands no new `→ mine` row; it still lists #619 open because it checked combined before continue 106 merged (fixed here: `SupportTicketsView` signed-out 登录 + empty reload). Batch 21 queue names four Me files, checked ahead: `ProfileSettingsProfileRoute` (no caller), `ProfileSettingsFavoritesRoute:171` and `ProfileSelfEditAccess:34` ("changed" states already carry 关闭, not dead ends), `ProfileContactQREditor:55` (MP 未添加 empty, pinned by `test_profile_contact_qr_removal.py`). Re-scan: every Me-area page loader with a `ProgressView` is the P10 re-read row behind a first-read `CYSkeleton`; every `subpackageMember/*` page in `docs/mp-pages/` (30) has a receipt row here or in the B receipt. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Continue 108 (11-29, half-hourly run): no new input, A half done
 
 Rebased on `origin/mp/r3-mine` (tip `fb8a95f01`, continue 107); merged `origin/ui/combined-r7` (`92a6b3daf`; only `mp-states-r3.md` conflicted, took combined; the one Me-area file changed upstream, `WalletCommerceViews.swift`, is an a11y-dt VoiceOver row merge, no conflict). `origin/mp/r3-mine-b` has nothing new (`87ef477dd`, run 33, half done). Brief tip still `fceaa6afd`: no new mp-mine coordinator row, no [mp-mine] Contract cleanup row; latest sweep still build 8b103a0d8. `k60-states-r3.md` tip still `8d6e1a18e` (batch 20, no new `→ mine` row). Re-scan of `App/Member*` / `Profile*` / `Wallet*` / `Settings*` / `SupportTicket*` (101 files): no `.font(.system(size:))`, `.tracking`, `.kerning`, `Color(red:)` or forced colour scheme; every `try!` / `fatalError` is in a `*Fixture*` file or an unavailable `init(coder:)`. Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). No code change. **Half done.**
->>>>>>> origin/ui/combined-r7
+
+## Continue 109 (11-29, hourly run): location-share unavailable dead end (k60 #667)
+
+Rebased on `origin/mp/r3-mine` (tip `2efd9a1f0`, continue 108); merged `origin/ui/combined-r7` (`1748c70aa`; only other lanes' receipts conflicted, took combined). `origin/mp/r3-mine-b` has nothing new (`098950609`, run 34, half done). Brief tip still `fceaa6afd`; latest sweep still build 8b103a0d8. New input: `k60-states-r3.md` batch 21 (`cf5666d2a`) hands two rows `→ mine`: #667 (F11 dead end) and #688 (copy-only). Split at run start (15:45 rule): A takes #667, B takes #688.
+
+| Page | Native file | Level | Result |
+|---|---|---|---|
+| Me → 设置 → 位置共享 / public profile → 共享位置 (pushed), unavailable state, k60 #667 | `App/PersonalLocationShareHost.swift:332-349` | C | **Fixed (F11).** When the location-share host or coordinator is missing, the pushed page showed a bare `ContentUnavailableView` (title + reason) with no action. It now uses the shared `CYStateLayout` (same as `RouteUnavailableState`) with the page's own tabled title and reason plus 返回 / Back (`personalLocationShare.unavailable.back`) when pushed or presented; nav title 位置共享管理 kept inline. The `Text("personalLocationShare.unavailable.*", tableName: "PersonalLocationShare")` keys stay in the struct, so `personal_location_share_source_contracts.py` still sees them. |
+
+Compile check: `CYStateLayout(kind:title:detail:primary:primaryIdentifier:)` (`App/DesignSystem/CYStateKit.swift:125`), same call shape as `RouteUnavailableState` (`App/MemberMissingLinkState.swift:33`); `\.dismiss` / `\.isPresented` environment; no `//` before a closing brace. #688 (`MyProjectMutationViews` 已完成 catalog key) is the B half.
+Gates: generate_project no change, check_scaffold PASS, a11y lint 0 new, contract ratchet 46 failing / baseline 46 / **new 0**, design consistency PASS. `test_personal_location_share_checker_parser.py` has 1 failure that is pre-existing on the base (`personalLocationShare.loadingEligibility` missing from the rendered set; unrelated to this change, both `unavailable.*` keys still rendered). Still blocked: `CharacterCardReadbackView` byte pin, `pass-unlock` rest (`MPCommerceGate.purchasesEnabled = false`). **Half done.**

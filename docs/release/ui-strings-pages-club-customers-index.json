@@ -132,25 +132,25 @@
     },
     {
       "key": "clubOps.customers.metaPending %lld",
-      "en": "%lld tickets awaiting check-in",
+      "en": "Awaiting check-in: %lld",
       "zh-Hans": "待核销 %lld 张",
       "accessibilityIdentifier": "club.gov.route.customer"
     },
     {
       "key": "clubOps.customers.metaPendingTopic %lld %@",
-      "en": "%1$lld tickets awaiting check-in · Recently joined “%2$@”",
+      "en": "Awaiting check-in: %1$lld · Recently joined “%2$@”",
       "zh-Hans": "待核销 %1$lld 张 · 最近参加「%2$@」",
       "accessibilityIdentifier": "club.gov.route.customer"
     },
     {
       "key": "clubOps.customers.metaVerified %lld",
-      "en": "Checked in %lld times",
+      "en": "Check-ins: %lld",
       "zh-Hans": "核销 %lld 次",
       "accessibilityIdentifier": "club.gov.route.customer"
     },
     {
       "key": "clubOps.customers.metaVerifiedDay %lld %@",
-      "en": "Checked in %1$lld times · Last %2$@",
+      "en": "Check-ins: %1$lld · Last %2$@",
       "zh-Hans": "核销 %1$lld 次 · 最近 %2$@",
       "accessibilityIdentifier": "club.gov.route.customer"
     },
