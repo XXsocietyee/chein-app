@@ -161327,6 +161327,23 @@
         }
       }
     },
+    "orderLifecycle.attempt.refreshHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancellation request received. Refresh the order to see the result."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消请求已受理，请刷新订单查看结果"
+          }
+        }
+      }
+    },
     "orderLifecycle.attempt.received": {
       "extractionState": "manual",
       "localizations": {

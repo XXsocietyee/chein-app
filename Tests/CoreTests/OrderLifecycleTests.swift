@@ -8,6 +8,16 @@ final class OrderLifecycleTests: XCTestCase {
     private func detail(_ extra: String) throws -> OrderLifecycleDetail {
         try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
     }
+    func testCancellationFeedbackShowsServerSentenceOnlyWithFactsLikeMP() throws {
+        func facts(_ raw: String) throws -> OrderCancellationObservation {
+            try JSONDecoder().decode(OrderCancellationObservation.self, from: Data(raw.utf8))
+        }
+        let full = try facts(#"{"cancellationStatus":"CANCELLED","cashRefundStatus":"DISPATCH_PENDING","pointsRefundStatus":"NOT_NEEDED"}"#)
+        XCTAssertEqual(OrderCancellationFeedback.serverSentence(" 已取消，退款将原路退回 ", observation: full), "已取消，退款将原路退回")
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("  ", observation: full))
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("已取消", observation: try facts(#"{"cancellationStatus":"CANCELLED"}"#)))
+        XCTAssertNil(OrderCancellationFeedback.serverSentence("已取消", observation: nil))
+    }
     func testCancelRefundAmountIsTheServerQuoteAndOnlyWhenPositive() throws {
         func decode(_ extra: String) throws -> OrderLifecycleDetail {
             try JSONDecoder().decode(OrderLifecycleDetail.self, from: Data(("{\"id\":7," + extra + "}").utf8))
