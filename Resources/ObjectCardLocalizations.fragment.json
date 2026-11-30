@@ -232,7 +232,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not change the filter. Your previous cards are still shown."
+            "value": "Couldn't change the filter. Your previous cards are still shown."
           }
         },
         "zh-Hans": {

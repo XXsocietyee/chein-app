@@ -314,8 +314,14 @@ extension EnvironmentValues {
                             .accessibilityIdentifier("searchMap.unified.more")
                     }
                     if failed {
-                        Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
-                            .accessibilityIdentifier("searchMap.unified.retry")
+                        // mp-states r3: the failed page says what failed, with its retry inside the same row.
+                        CYSectionFailure {
+                            Text("searchMap.failed")
+                        } actions: {
+                            Button("searchMap.retryPage") { Task { await load(max(page, 0) + 1) } }
+                                .disabled(loading)
+                                .accessibilityIdentifier("searchMap.unified.retry")
+                        }
                     }
                 } header: {
                     Text("searchMap.unified.header")

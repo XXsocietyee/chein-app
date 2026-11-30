@@ -57,8 +57,7 @@ import SwiftUI
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                         if row.isPaused {
-                            Text(verbatim: c.t("本场活动已暂停，恢复前以主办通知为准。",
-                                              "This event is paused. Updates will be shared by the organizer before resuming."))
+                            Text("official.inbox.paused")
                                 .font(.caption).foregroundStyle(CYColor.warningText)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

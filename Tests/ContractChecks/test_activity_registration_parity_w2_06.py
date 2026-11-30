@@ -139,7 +139,8 @@ class RegistrationCheckoutParityTests(unittest.TestCase):
         activity = self.view.split("private var activitySection: some View {")[1].split("private var participantSection")[0]
         for token in ('return Section {', "if let meetingPoint = checkout.meetingPoint",
                       'Text("registrationParity.meetingPointValue \\(meetingPoint)")',
-                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text(verbatim: "—") }',
+                      # mp-activity 11-30 (P0 no placeholder as data; a11y-dt: VoiceOver read "dash"): no venue reads 位置待确认, as the activity detail.
+                      'if let venue = checkout.venue { Text(verbatim: venue) } else { Text("activityParity.header.meetingPointUnconfirmed") }',
                       'accessibilityIdentifier("registration.activity.meetingPoint")',
                       'accessibilityIdentifier("registration.activity.venue")'):
             self.assertIn(token, activity)

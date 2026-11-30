@@ -279,7 +279,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not complete sign-in. Try again"
+            "value": "Couldn't complete sign-in. Try again"
           }
         },
         "zh-Hans": {
@@ -330,7 +330,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not securely save your sign-in"
+            "value": "Couldn't securely save your sign-in"
           }
         },
         "zh-Hans": {

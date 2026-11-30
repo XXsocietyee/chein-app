@@ -518,7 +518,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not submit. Check permissions and current details"
+            "value": "Couldn't submit. Check permissions and current details"
           }
         },
         "zh-Hans": {

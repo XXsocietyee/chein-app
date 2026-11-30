@@ -1153,3 +1153,14 @@ Merged `origin/ui/combined-r7` (clean; mp-nav chat coupon card, no club view cha
 |---|---|---|---|
 | `pages/club/topic-detail` 报名参与者 filtered empty (wxml:594 `cy-empty`, level C) | `App/ClubTopicDetailRows.swift` `ClubTopicCustomersEmpty`, `App/ClubGovernanceViews.swift` (`.topicCustomers`) | Unchanged (sold / pending / verified facts, sessions, rows, 还没有人报名 / 这一档还没有人) | **Fixed (k60-states #638, P41).** With a status filter on and no rows the state said 换个筛选试试 with nothing to tap. It now carries a `.bordered` 清除筛选 / Clear filter that sets the filter back to 全部 (`.controlSize(.large)`, the state-action size; the picker's `onChange` re-reads). New key `club.topic.customers.clearFilter` (en + zh-Hans) |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+<<<<<<< HEAD
+=======
+
+## Pass 121: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; new `→ club` hand-offs from k60-states batch 26 (#850, #851)
+Merged `origin/ui/combined-r7` (clean; Core contract tests and other lanes' receipts, no club view change).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/create` 创建资格 current-record section (level C) | `App/ClubCreateCurrentRecordSection.swift` | Unchanged (count row + "do not resubmit" note) | **Fixed (k60-states #850, copy).** The label and note were inline `locale … == "zh" ? … : …` strings; now catalog keys `r1club.create.currentRecord.label` / `.note` (en + zh-Hans) through `clubR1(_, locale)`, same words, same identifier |
+| `pages/club/create` 步骤4 城市 + 选择城市 sheet (level C) | `App/ClubKit/ClubCreateKit.swift` `ClubCreateCityCatalog`, `ClubCreateCityRow`, `ClubCreateCityPicker` | Unchanged (当前定位, 热门城市, search, typed-city fallback) | **Fixed (k60-states #851).** The hot-city list read Chinese in English (上海 / 北京 …): rows and the chosen value now show `displayName` from the catalog (`r1club.create.city.name.*`: Shanghai, Beijing … / 上海, 北京 …) while the stored value sent to the backend stays the Chinese name; search also matches the English name ("hang" → Hangzhou). Missing-city tint `Color.red` → `CYColor.dangerText`, same as `ClubR1FieldError`. Keys added to `tools/build_design_r1_localizations.py` (catalog regenerated). Unit test `testCityPickerShowsHotCitiesInTheUILanguageButStoresChinese` |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; `test_design_r1_club_merchant_kits` OK.
+>>>>>>> origin/ui/combined-r7
