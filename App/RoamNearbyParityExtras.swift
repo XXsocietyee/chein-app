@@ -159,7 +159,6 @@ struct RoamPlaceExtrasSection: View {
     @State private var myStars = 0
     @State private var myText = ""
     @State private var showingReviewSheet = false
-    @State private var confirmPublishReview = false
     @State private var toastMessage: String?
     /// i18n r1: quote/review cards widen with Dynamic Type so English copy wraps inside the card.
     @ScaledMetric(relativeTo: .body) private var quoteCardWidth: CGFloat = 240
@@ -199,22 +198,13 @@ struct RoamPlaceExtrasSection: View {
                     .padding(.bottom, CYSpacing.lg)
             }
         }
-        .cyModalOverlay(isPresented: confirmPublishReview) {
-            CYModal(
-                title: c.t("确认发布评价？", "Publish review?"),
-                message: c.t("发布后可在据点页展示或再调整。", "Your review will be published on this place."),
-                cancelTitle: c.t("取消", "Cancel"),
-                confirmTitle: c.t("发布", "Publish"),
-                onCancel: { confirmPublishReview = false },
-                onConfirm: {
-                    confirmPublishReview = false
-                    showingReviewSheet = false
-                    onPublish(myStars, myText.trimmingCharacters(in: .whitespacesAndNewlines))
-                    toastMessage = c.t("已提交评价", "Review submitted")
-                }
-            )
-        }
         .cyToast(verbatimMessage: $toastMessage)
+        // MP onReviewSubmit: 评价已发布 only after the server accepted it; the composer clears and closes.
+        .onChange(of: extras.reviewed) { was, now in
+            guard !was, now else { return }
+            myStars = 0; myText = ""; showingReviewSheet = false
+            toastMessage = c.t("评价已发布", "Review published")
+        }
     }
 
     private func gameCard(_ game: RoamPlaceGame) -> some View {
@@ -238,7 +228,8 @@ struct RoamPlaceExtrasSection: View {
     @ViewBuilder private var infoRows: some View {
         Button {
             LocalPasteboard.copy(extras.placeName)
-            copiedNotice = c.t("已复制地点名，去小红书搜笔记", "Place name copied. Search it on Xiaohongshu.")
+            // MP nearby onPoiXhs toast.
+            copiedNotice = c.t("已复制「\(extras.placeName)」，去小红书搜索看看笔记", "Copied “\(extras.placeName)”. Search it on Xiaohongshu for notes.")
         } label: {
             LabeledContent { Text(verbatim: c.t("复制地点名去搜笔记", "Copy the place name to search notes")).foregroundStyle(CYColor.textSecondary) } label: {
                 Text(verbatim: c.t("小红书", "Xiaohongshu"))
@@ -282,7 +273,7 @@ struct RoamPlaceExtrasSection: View {
                 .contextMenu {
                     Button {
                         LocalPasteboard.copy(quote.url)
-                        copiedNotice = c.t("已复制原文链接", "Source link copied")
+                        copiedNotice = c.t("原文链接已复制，可在浏览器打开", "Source link copied. Open it in a browser.")
                     } label: {
                         Label(c.t("复制原文链接", "Copy source link"), systemImage: "doc.on.doc")
                     }
@@ -290,7 +281,7 @@ struct RoamPlaceExtrasSection: View {
                 .accessibilityLabel(Text(verbatim: c.t("查看原文：", "Read source: ") + quote.sourceLabel))
                 .accessibilityAction(named: Text(verbatim: c.t("复制原文链接", "Copy source link"))) {
                     LocalPasteboard.copy(quote.url)
-                    copiedNotice = c.t("已复制原文链接", "Source link copied")
+                    copiedNotice = c.t("原文链接已复制，可在浏览器打开", "Source link copied. Open it in a browser.")
                 }
         } else {
             card
@@ -389,9 +380,13 @@ struct RoamPlaceExtrasSection: View {
                 .accessibilityIdentifier("roam.place.reviewText")
             if let error = extras.reviewError { Text(verbatim: error).cyText(.meta).foregroundStyle(CYColor.dangerText) }
             CYPillButton(verbatim: extras.reviewBusy ? c.t("发布中…", "Publishing…") : c.t("发布评价", "Publish review"), style: .secondary) {
-                confirmPublishReview = true
+                // MP onReviewSubmit: no confirmation; a missing star or line is said, not silently disabled.
+                let text = myText.trimmingCharacters(in: .whitespacesAndNewlines)
+                if myStars < 1 { toastMessage = c.t("先点星星打个分", "Tap a star to rate it first"); return }
+                if text.isEmpty { toastMessage = c.t("写一句游玩感受", "Write a line about your visit"); return }
+                onPublish(myStars, text)
             }
-            .disabled(extras.reviewBusy || myStars == 0 || myText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .disabled(extras.reviewBusy)
             .accessibilityIdentifier("roam.place.reviewPublish")
         }
     }
