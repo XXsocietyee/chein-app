@@ -171,6 +171,8 @@ struct MerchantVerifyRecordsSections: View {
     private var records: [MerchantBusinessRecord] { snapshot.document.rows + extra }
 
     var body: some View {
+        // MP verify-records 「今天」: read on its own; a failure stays inside this section.
+        MerchantVerifyRecordsTodaySection(reader: reader, refreshKey: snapshot)
         MerchantVerifyRecordsSections(records: records, total: snapshot.document.total,
                                       onNeedMore: hasMore && !stopped ? { Task { await more() } } : nil,
                                       loadingMore: loading,
@@ -204,6 +206,102 @@ struct MerchantVerifyRecordsSections: View {
         } catch {
             // Round 3 re-apply of MC7-04-3: a transient failure offers 重新加载 instead of silently stopping.
             failed = true
+        }
+    }
+}
+
+/// MP pages/merchant/verify-records/index.wxml:20-47 「今天」: total, then topic → session → rows. Hidden when the
+/// read is not offered here (`.disabled`); a failed read shows 今天的核销加载失败 + 重新加载 without touching the list.
+@MainActor struct MerchantVerifyRecordsTodaySection: View {
+    let reader: any MerchantBusinessReading
+    /// A pull-to-refresh of the page delivers a new snapshot; 「今天」 re-reads in place (MP `loadToday(keep)`).
+    let refreshKey: MerchantBusinessSnapshot
+    private enum Phase: Equatable { case hidden, loading, failed, ready(MerchantDeskArrivalsToday) }
+    @State private var phase: Phase = .loading
+    @State private var generation = 0
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .hidden: EmptyView()
+            case .loading:
+                Section { CYSkeleton(variant: .row, label: "cy.state.loading").listRowBackground(Color.clear) } header: { header(nil) }
+            case .failed:
+                Section {
+                    Text("merchant.verifyRecords.today.failed").cyText(.body).foregroundStyle(CYColor.textSecondary)
+                    Button { Task { await load(keep: false) } } label: {
+                        Text("merchant.gate.reload").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                    }.accessibilityIdentifier("merchant.verifyRecords.today.retry")
+                } header: { header(nil) }
+                .accessibilityIdentifier("merchant.verifyRecords.today.error")
+            case .ready(let today):
+                Section { EmptyView() } header: { header(today.total) }
+                ForEach(today.topics) { topic in
+                    Section {
+                        ForEach(topic.sessions) { session in
+                            if let title = session.title {
+                                HStack {
+                                    Text(verbatim: title).cyText(.bodyMedium)
+                                    Spacer()
+                                    Text("merchant.verifyRecords.orderTotal \(session.items.count)").cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                                }
+                            }
+                            ForEach(session.items) { item in itemRow(item) }
+                        }
+                    } header: {
+                        HStack {
+                            if let title = topic.title { Text(verbatim: title) } else { Text("merchant.verifyRecords.today.freeExplore") }
+                            Spacer()
+                            Text("merchant.verifyRecords.orderTotal \(topic.count)")
+                        }
+                        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+                    }
+                }
+            }
+        }
+        .task(id: refreshKey) { await load(keep: generation > 0) }
+    }
+
+    private func header(_ total: Int?) -> some View {
+        HStack {
+            Text("merchant.verifyRecords.today")
+            Spacer()
+            if let total { Text("merchant.verifyRecords.orderTotal \(total)").monospacedDigit() }
+        }
+        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("merchant.verifyRecords.today")
+    }
+
+    private func itemRow(_ item: MerchantDeskArrivalsToday.Item) -> some View {
+        HStack(spacing: CYSpacing.md) {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(CYColor.successText).accessibilityHidden(true)
+            if let name = item.name { Text(verbatim: name).cyText(.bodyMedium) }
+            else { Text("merchant.verifyRecords.defaultName").cyText(.bodyMedium) }
+            Spacer(minLength: CYSpacing.sm)
+            if let time = item.time { Text(verbatim: time).cyText(.meta).monospacedDigit().foregroundStyle(CYColor.textTertiary) }
+        }
+        .frame(minHeight: CYSpacing.minTouchTarget)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("merchant.verifyRecords.today.row.\(item.id)")
+    }
+
+    /// MP `loadToday(keep)`: the first read shows loading; a refresh keeps the shown block until the answer arrives.
+    private func load(keep: Bool) async {
+        generation += 1
+        let mine = generation
+        if !keep { phase = phase == .hidden ? .hidden : .loading }
+        do {
+            let today = try await reader.arrivalsToday()
+            guard mine == generation, !Task.isCancelled else { return }
+            phase = .ready(today)
+        } catch let failure as MerchantBusinessFailure where failure == .disabled {
+            guard mine == generation else { return }
+            phase = .hidden
+        } catch is CancellationError {
+        } catch {
+            guard mine == generation, !Task.isCancelled else { return }
+            phase = .failed
         }
     }
 }

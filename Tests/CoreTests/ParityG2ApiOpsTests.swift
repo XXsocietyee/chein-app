@@ -83,4 +83,20 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertThrowsError(try MerchantCoopCenterPlaza.page(missing, now: Date()))
         XCTAssertEqual(MerchantCoopCenterPlaza.recruitRoutesPageSize, 10)
     }
+
+    /// MP verify-records `todayView`: rows without `redemptionId` drop; topic → session grouping; China `HH:mm`.
+    func testDeskArrivalsTodayGroupsLikeTheMiniProgram() throws {
+        let json = #"{"redeemed":[{"redemptionId":"r1","topicId":5,"topicName":"Old town","activityId":9,"activityName":"Sat 10:00","chapterName":"Tea house","redeemedAt":"2026-11-30 10:05:00"},{"redemptionId":"r2","topicId":5,"topicName":"Old town","activityId":9,"activityName":"Sat 10:00"},{"redemptionId":"r3"},{"topicId":5}]}"#
+        let value = try JSONDecoder().decode(MerchantBusinessValue.self, from: Data(json.utf8))
+        let today = try XCTUnwrap(MerchantDeskArrivalsToday(data: value))
+        XCTAssertEqual(today.total, 3)
+        XCTAssertEqual(today.topics.map(\.id), ["5", "unknown"])
+        XCTAssertEqual(today.topics[0].count, 2)
+        XCTAssertEqual(today.topics[0].sessions.map(\.id), ["5:9"])
+        XCTAssertEqual(today.topics[0].sessions[0].items.map(\.time), ["10:05", nil])
+        XCTAssertNil(today.topics[1].title)
+        XCTAssertEqual(today.topics[1].sessions.first?.id, "unknown:none")
+        XCTAssertNil(MerchantDeskArrivalsToday(data: .object([:])))
+        XCTAssertEqual(MerchantDeskArrivalsToday.path, "api/merchant/desk/arrivals/today")
+    }
 }
