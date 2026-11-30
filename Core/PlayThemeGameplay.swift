@@ -70,6 +70,10 @@ public struct PlayThemeGameplayActionRow: Equatable, Identifiable, Sendable {
     public let minParticipants: Int
     public let maxParticipants: Int
     public let requiredRoles: [String]
+    /// MP theme-gameplay.js:93 `proofText`: 凭证已通过，可结算 / 凭证已通过，当前不可结算. Empty hides it.
+    public var proofText: String = ""
+    /// MP theme-gameplay.js:99 `chargeNote` for an active quest. Empty hides it.
+    public var chargeNote: String = ""
 }
 
 public struct PlayThemeRouteNodeRef: Equatable, Sendable {
@@ -262,7 +266,10 @@ public enum PlayThemeGameplayRules {
             let canOpen = active && resolve == nil && (!team || !availableActions.contains("QUEST_RESOLVE") || q["verified"].bool == false)
                 && (nodeId != nil || cancel != nil || availableActions.contains("QUEST_CANCEL"))
             let op = active ? (canOpen ? "OPEN_QUEST" : "QUEST_RESOLVE") : "QUEST_START"
-            let nodeName = nodes.first(where: { $0.nodeId == nodeId })?.name ?? q["title"].text ?? q["name"].text ?? W8Text.t("支线 \(id)", "Side quest \(id)")
+            // MP theme-gameplay.js:71, :91: the quest title, else the station name, else 本站任务.
+            let nodeName = q["title"].text ?? nodes.first(where: { $0.nodeId == nodeId })?.name ?? q["name"].text ?? W8Text.t("本站任务", "Station task")
+            let trusted = q["trustedPass"].bool ?? (start ?? resolve)?["trustedPass"].bool
+            let proofPending = q["disabledReason"].text == "PROOF_PENDING"
             let choices: [PlayThemeQuestChoiceItem] = (q["choices"].array ?? []).map { choice in
                 let cKey = choice["choiceKey"].text ?? choice["id"].text ?? ""
                 let cLabel = choice["label"].text ?? choice["title"].text ?? (cKey.isEmpty ? W8Text.t("选项", "Option") : cKey)
@@ -291,12 +298,20 @@ public enum PlayThemeGameplayRules {
                 nodeId: nodeId,
                 choices: choices,
                 operation: op,
-                actionLabel: done ? W8Text.t("已完成", "Completed") : (canOpen ? W8Text.t("去完成", "Go complete") : (active ? W8Text.t("结算", "Settle") : W8Text.t("开始", "Start"))),
+                // MP theme-gameplay.js:92: 打开任务 / 开始任务 / 结算任务 (a trusted proof) / 完成任务.
+                actionLabel: done ? W8Text.t("已完成", "Completed")
+                    : (proofPending || canOpen ? W8Text.t("打开任务", "Open task")
+                    : (active ? (trusted == true ? W8Text.t("结算任务", "Settle task") : W8Text.t("完成任务", "Complete task"))
+                    : W8Text.t("开始任务", "Start task"))),
                 enabled: enabled,
                 cancelable: active && (cancel != nil || (team && availableActions.contains("QUEST_CANCEL"))),
                 minParticipants: q["minParticipants"].tolerantInteger ?? 0,
                 maxParticipants: q["maxParticipants"].tolerantInteger ?? 0,
-                requiredRoles: (q["requiredRoles"].array ?? []).compactMap(\.text)
+                requiredRoles: (q["requiredRoles"].array ?? []).compactMap(\.text),
+                proofText: trusted == true
+                    ? (enabled ? W8Text.t("凭证已通过，可结算", "Proof passed. Ready to settle.") : W8Text.t("凭证已通过，当前不可结算", "Proof passed. Can't settle right now."))
+                    : "",
+                chargeNote: active && !done ? W8Text.t("任务进行中不扣费用，结算时才按实际扣除", "Nothing is charged while the task runs; the actual cost is taken at settlement.") : ""
             )
         }
 
@@ -321,7 +336,7 @@ public enum PlayThemeGameplayRules {
                 contentId: id,
                 operationKind: opKind,
                 operationKey: id,
-                title: t["title"].text ?? t["name"].text ?? W8Text.t("工具 \(id)", "Tool \(id)"),
+                title: t["title"].text ?? t["name"].text ?? W8Text.t("本站工具", "Station tool"),
                 statusText: toolStatus(t, view: view, activeOp: activeOp),
                 costText: cost.costText,
                 costOptions: cost.costOptions,
@@ -329,7 +344,8 @@ public enum PlayThemeGameplayRules {
                 nodeId: resolvedNodeId,
                 choices: [],
                 operation: op,
-                actionLabel: activeOp ? W8Text.t("去核验", "Go verify") : (opNodeId != nil ? W8Text.t("开启操作", "Start operation") : W8Text.t("使用", "Use")),
+                // MP theme-gameplay.js:122: 开始工具任务 / 打开工具任务 / 使用工具.
+                actionLabel: activeOp ? W8Text.t("打开工具任务", "Open tool task") : (opNodeId != nil ? W8Text.t("开始工具任务", "Start tool task") : W8Text.t("使用工具", "Use tool")),
                 enabled: enabled,
                 cancelable: activeOp && (allowed("OPERATION_CANCEL", id) != nil || (team && availableActions.contains("OPERATION_CANCEL"))),
                 minParticipants: t["minParticipants"].tolerantInteger ?? 0,
@@ -370,26 +386,25 @@ public enum PlayThemeGameplayRules {
         return quests + tools + recoveries
     }
 
+    /// MP theme-gameplay.js:136-146 `questReceiptText`: starting reserves and charges nothing. A cancel says nothing was
+    /// charged; only a real QUEST_RESOLVE settlement (`settlementKey` quest:…, not blocked or lost) lists what was taken.
     public static func questReceiptText(_ raw: PlayWireValue, view: PlayWireValue) -> String {
         let data = raw["settlement"].object != nil ? raw["settlement"] : (raw["result"].object != nil ? raw["result"] : raw)
-        let q = data["questResult"].object != nil ? data["questResult"] : data
-        guard q.object != nil else { return "" }
-        let hasField = ["questKey", "choiceKey", "completed", "statDeltas", "grantedItems", "rewards", "noEffect"].contains { q[$0] != .null }
-        guard hasField else { return "" }
-        if q["noEffect"].bool == true { return W8Text.t("支线未产生额外变化", "Side quest made no extra changes") }
-        var parts = [q["completed"].bool == false ? W8Text.t("支线已记录", "Side quest recorded") : W8Text.t("支线已结算", "Side quest settled")]
-        for (key, val) in (q["statDeltas"].object ?? [:]).sorted(by: { $0.key < $1.key }) {
-            if let num = val.tolerantInteger, num != 0 {
-                parts.append("\(valueName(key, view: view)) \(num > 0 ? "+" : "")\(num)")
-            }
+        guard data.object != nil else { return "" }
+        if data["cancelledQuest"] != .null, data["cancelledQuest"] != .bool(false) {
+            return W8Text.t("任务已取消，未扣除任何费用", "Task cancelled. Nothing was charged.")
         }
-        let items = q["grantedItems"].array ?? q["rewards"].array ?? []
-        for row in items {
-            if let qty = row["quantity"].tolerantInteger, qty > 0 {
-                parts.append("\(valueName(row["itemId"].text ?? row["id"].text, view: view)) ×\(qty)")
-            }
+        guard data["settled"].bool != false, data["status"].text != "BLOCKED_COST", data["competitionLost"].bool != true,
+              let key = data["settlementKey"].text, key.hasPrefix("quest:") else { return "" }
+        var parts: [String] = []
+        for (key, val) in (data["statDeltas"].object ?? [:]).sorted(by: { $0.key < $1.key }) {
+            if let num = val.tolerantInteger, num < 0 { parts.append("\(valueName(key, view: view)) \(-num)") }
         }
-        return parts.joined(separator: " · ")
+        for (key, val) in (data["resourceCosts"].object ?? [:]).sorted(by: { $0.key < $1.key }) {
+            if let qty = val.tolerantInteger, qty > 0 { parts.append("\(valueName(key, view: view)) ×\(qty)") }
+        }
+        guard !parts.isEmpty else { return "" }
+        return W8Text.t("任务已结算，本次实际扣除：", "Task settled. Actually charged: ") + parts.joined(separator: " · ")
     }
 
     public static func participantChoice(_ view: PlayWireValue, actionRow: PlayThemeGameplayActionRow) -> PlayThemeParticipantChoice? {

@@ -253,6 +253,14 @@ import SwiftUI
                 }
             }
         }
+        // MP theme-backpack.wxml:45-46: the latest recovery and task receipt lines above the task rows.
+        if !gameplay.recoveryText.isEmpty || !gameplay.questReceiptText.isEmpty {
+            Section {
+                if !gameplay.recoveryText.isEmpty { Text(verbatim: gameplay.recoveryText).cyText(.meta) }
+                if !gameplay.questReceiptText.isEmpty { Text(verbatim: gameplay.questReceiptText).cyText(.meta) }
+            }
+            .accessibilityIdentifier("playx.backpack.receipt")
+        }
         if !gameplay.actionRows.isEmpty {
             Section(copy("主题行动", "Theme Actions")) {
                 ForEach(Array(gameplay.actionRows.enumerated()), id: \.element.id) { idx, row in
@@ -265,6 +273,8 @@ import SwiftUI
                         if !row.costText.isEmpty {
                             Text(verbatim: row.costText).cyText(.caption).foregroundStyle(.secondary)
                         }
+                        if !row.proofText.isEmpty { Text(verbatim: row.proofText).cyText(.caption).foregroundStyle(.secondary) }
+                        if !row.chargeNote.isEmpty { Text(verbatim: row.chargeNote).cyText(.caption).foregroundStyle(.secondary) }
                         Button(row.actionLabel) {
                             let tap = gameplay.tapGameplayAction(index: idx)
                             if let operation = tap.immediateOperation, let content = tap.contentId, self.gameplay == nil {
