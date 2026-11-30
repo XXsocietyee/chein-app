@@ -1141,7 +1141,7 @@ enum ReviewedPlayerReadRoute {
     }
 
     private var clubPostImageUploadByKey: [String: ClubPostImageUploadApproval] = [:]
-    /// P1-13 (MP pages/club/detail post composer → `api/common/uploadOSS`, `bizType=club_post_image`): the club post
+    /// P1-13 (MP pages/club/detail post composer → `api/common/uploadOSS`, `bizType=COMMUNITY_POST`): the club post
     /// image upload, issued per viewer context and club with the same OSS/CDN origins as the avatar upload. Cached so
     /// the transport's equality fence holds. Not money.
     func clubPostImageUpload(_ context: RuntimeDependencyContext, clubID: Int) -> ClubPostImageUploadApproval? {

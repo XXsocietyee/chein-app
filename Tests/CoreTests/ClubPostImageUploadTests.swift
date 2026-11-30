@@ -86,7 +86,7 @@ final class ClubPostImageUploadTests: XCTestCase {
             sentCount += 1
             XCTAssertEqual(request.url?.path, "/api/common/uploadOSS")
             let bodyString = String(decoding: request.httpBody ?? Data(), as: UTF8.self)
-            XCTAssertTrue(bodyString.contains("club_post_image"))
+            XCTAssertTrue(bodyString.contains("name=\"bizType\"\r\n\r\nCOMMUNITY_POST\r\n"))
             return (Data(#"{"code":200,"url":"https://cdn.example.com/club/uploaded-1.jpg"}"#.utf8), 200)
         }
 
