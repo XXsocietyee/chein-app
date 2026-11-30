@@ -65,7 +65,7 @@ final class ClubOwnerRefundFlowTests: XCTestCase {
         let cash = app.descendants(matching: .any)["club.refund.cashStatus"].firstMatch
         let points = app.descendants(matching: .any)["club.refund.pointsStatus"].firstMatch
         XCTAssertTrue(cash.exists); XCTAssertTrue(points.exists)
-        XCTAssertEqual(cash.value as? String, "Channel processing")
+        XCTAssertEqual(cash.value as? String, "Payment provider processing")
         XCTAssertEqual(points.value as? String, "No points used")
         XCTAssertFalse(app.buttons["club.refund.review"].exists)
         XCTAssertTrue(app.buttons["club.refund.readback"].exists)

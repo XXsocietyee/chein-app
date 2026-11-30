@@ -32071,7 +32071,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manual review"
+            "value": "Being reviewed by staff"
           }
         },
         "zh-Hans": {
@@ -32119,7 +32119,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dispatching, not confirmed received"
+            "value": "Sending, not received yet"
           }
         },
         "zh-Hans": {
@@ -32135,7 +32135,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Accepted, not dispatched"
+            "value": "Accepted, not sent yet"
           }
         },
         "zh-Hans": {
@@ -32151,7 +32151,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manually handled, awaiting verification"
+            "value": "Handled by staff, being checked"
           }
         },
         "zh-Hans": {
@@ -32167,7 +32167,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manual review"
+            "value": "Being reviewed by staff"
           }
         },
         "zh-Hans": {
@@ -32183,7 +32183,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manually verified"
+            "value": "Checked by staff"
           }
         },
         "zh-Hans": {
@@ -32215,7 +32215,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Failed, awaiting manual handling"
+            "value": "Failed, staff will handle it"
           }
         },
         "zh-Hans": {
@@ -32231,7 +32231,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Channel processing"
+            "value": "Payment provider processing"
           }
         },
         "zh-Hans": {
@@ -32295,7 +32295,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cash refund and points return follow actual payment records."
+            "value": "Cash refunds and returned points follow what was actually paid."
           }
         },
         "zh-Hans": {
@@ -32375,7 +32375,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sending is disabled."
+            "value": "Refunds can't be sent right now."
           }
         },
         "zh-Hans": {
@@ -32391,7 +32391,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fresh server evidence does not permit an owner refund."
+            "value": "This registration can't be refunded by the club owner."
           }
         },
         "zh-Hans": {
@@ -32407,7 +32407,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The registration reference is invalid."
+            "value": "Couldn't find this registration."
           }
         },
         "zh-Hans": {
@@ -32423,7 +32423,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A previous attempt is locked. Only readback is allowed."
+            "value": "An earlier refund attempt is still pending. Tap Check again to see its result."
           }
         },
         "zh-Hans": {
@@ -32439,7 +32439,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server evidence is incomplete."
+            "value": "Couldn't read the full refund details. Try again."
           }
         },
         "zh-Hans": {
@@ -32471,7 +32471,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The account or reviewed record changed. Review again."
+            "value": "Your account or this registration changed. Check it again."
           }
         },
         "zh-Hans": {
@@ -32487,7 +32487,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The retry lock could not be safely read or saved. Nothing new will be sent."
+            "value": "Couldn't save this attempt safely, so nothing was sent."
           }
         },
         "zh-Hans": {
@@ -32503,7 +32503,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The result could not be confirmed. Do not resubmit."
+            "value": "Couldn't confirm the result. Don't submit again."
           }
         },
         "zh-Hans": {
@@ -32647,7 +32647,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Request acknowledged. Check the separate outcomes below."
+            "value": "Request received. Each result is shown below."
           }
         },
         "zh-Hans": {
@@ -32663,7 +32663,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review the registration before requesting cancellation."
+            "value": "Check the registration before you cancel it."
           }
         },
         "zh-Hans": {
@@ -32679,7 +32679,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Manual handling or review is required."
+            "value": "Staff need to handle or review this."
           }
         },
         "zh-Hans": {
@@ -32727,7 +32727,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechecking the exact reviewed registration…"
+            "value": "Checking the registration once more…"
           }
         },
         "zh-Hans": {
@@ -32743,7 +32743,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reading fresh owner and registration evidence…"
+            "value": "Checking your permissions and this registration…"
           }
         },
         "zh-Hans": {
@@ -32759,7 +32759,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current record reports refunded. Payout evidence remains separate."
+            "value": "Marked as refunded. The payout is tracked separately."
           }
         },
         "zh-Hans": {
@@ -32775,7 +32775,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Review ready; nothing submitted."
+            "value": "Ready to confirm. Nothing has been sent."
           }
         },
         "zh-Hans": {
@@ -32903,7 +32903,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Canceling, the cash refund and returned points are tracked separately. Refunds follow the policy shown when you bought."
+            "value": "Cancellation, the cash refund and returned points are tracked separately. Refunds follow the policy shown when the ticket was bought."
           }
         },
         "zh-Hans": {
@@ -32952,7 +32952,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The current record could not be read. Do not submit again."
+            "value": "Couldn't load the current record. Don't submit again."
           }
         },
         "zh-Hans": {
