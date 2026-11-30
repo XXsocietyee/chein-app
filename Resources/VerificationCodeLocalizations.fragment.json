@@ -482,6 +482,23 @@
           }
         }
       }
+    },
+    "verificationCode.phase.chooseSeat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the seat to show"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择本次出示的席位"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

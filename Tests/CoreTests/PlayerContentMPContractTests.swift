@@ -96,6 +96,15 @@ final class PlayerContentMPContractTests: XCTestCase {
             ["owner_type", "owner_id", "rating", "contents", "reply_id", "img_arr"])
     }
 
+    func testCommentAddCarriesAValidRequestIDOnly() throws {
+        let keyed = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "review_0123456789abcdef")
+        XCTAssertEqual(body(keyed), "owner_type=4&owner_id=9&rating=5&contents=note&reply_id=0&img_arr=&request_id=review_0123456789abcdef")
+        let bad = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "a.b:c")
+        XCTAssertFalse(body(bad).contains("request_id"))
+    }
+
     func testBetaGraduatePinsTopicId() throws {
         let request = try PlayerContentMPContract.betaGraduate(baseURL: base, topicID: 6)
         XCTAssertEqual(request.httpMethod, "POST")
@@ -415,6 +424,18 @@ final class PlayerContentMPContractTests: XCTestCase {
         String(data: request.httpBody ?? Data(), encoding: .utf8) ?? ""
     }
 
+    /// Production base is `https://…/prod-api/` (MP utils/config.js); the builders' `/api/...` path must keep it.
+    func testOnBaseKeepsBasePathAndQuery() throws {
+        let base = URL(string: "https://api.example.test/prod-api/")!
+        let like = try TopicLikeHostController.miniProgramLikeRequest(baseURL: base, topicID: 6, direction: .like, token: "fixture-token")
+        XCTAssertEqual(like.url?.path, "/prod-api/api/topic/like")
+        XCTAssertEqual(like.httpMethod, "POST")
+        var drafted = URLRequest(url: URL(string: "https://api.example.test/api/x/list?a=1&b=2")!)
+        drafted.httpMethod = "GET"
+        let rehomed = try PlayerContentMPContract.onBase(drafted, baseURL: base)
+        XCTAssertEqual(rehomed.url?.absoluteString, "https://api.example.test/prod-api/api/x/list?a=1&b=2")
+        XCTAssertEqual(rehomed.httpMethod, "GET")
+    }
     private func query(_ request: URLRequest) throws -> [URLQueryItem] {
         let url = try XCTUnwrap(request.url)
         return URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []

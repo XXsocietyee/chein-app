@@ -197,7 +197,12 @@ public final class WeChatAppAuthCoordinator {
             try Task.checkCancellation()
             guard current(attemptID) else { stop(issue: .staleSession); return }
             guard AuthRequestBuilder.isValidToken(result.token), result.account.id > 0 else { throw WeChatAppAuthError.invalidResponse }
-            let account = try await service.currentAccount(token: result.token)
+            var account = try await service.currentAccount(token: result.token)
+            // `/api/userInfo` carries no `role` (ApiLoginController.userInfoView); the login body's
+            // `data.role` is the same `ums_member.role` column `/api/role/info` serves. Same fallback as phone/Apple.
+            if account.role.isEmpty, ["player", "club", "merchant"].contains(result.account.role) {
+                account = account.withFallbackRole(result.account.role)
+            }
             try Task.checkCancellation()
             guard current(attemptID) else { stop(issue: .staleSession); return }
             guard account.id == result.account.id else { throw WeChatAppAuthError.invalidResponse }

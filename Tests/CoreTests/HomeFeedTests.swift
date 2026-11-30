@@ -38,6 +38,21 @@ final class HomeFeedTests: XCTestCase {
         XCTAssertEqual(paging.items.count, 2)
         try paging.accept(HomeFeedPage(items: [], number: 3, size: 2)); XCTAssertFalse(paging.hasMore)
     }
+    /// G2-api-player: list `data.total` decides the next page, as MP index.js:1156 does (`ceil(total/pageSize) > pageNo`).
+    func testTotalStopsAFullLastPage() throws {
+        let a = try HomeFeedSyntheticFixtures.activity(); let t = try HomeFeedSyntheticFixtures.topic()
+        XCTAssertFalse(HomeFeedPage(items: [a, t], number: 2, size: 2, total: 4).hasMore)
+        XCTAssertTrue(HomeFeedPage(items: [a, t], number: 1, size: 2, total: 4).hasMore)
+        XCTAssertTrue(HomeFeedPage(items: [a, t], number: 1, size: 2).hasMore)
+        XCTAssertFalse(TopicPage(rows: [], pageNumber: 2, pageSize: 20, total: 40).hasMore)
+        XCTAssertTrue(TopicPage(rows: [], pageNumber: 1, pageSize: 20, total: 40).hasMore)
+    }
+    func testTopicStreamCarriesServerTotal() async throws {
+        let transport = HomeFeedTransport()
+        transport.response = #"{"code":200,"data":{"rows":[],"total":20}}"#
+        let page = try await service(transport).page(query: HomeFeedQuery(kind: .topics, pageSize: 20), number: 1, token: nil)
+        XCTAssertEqual(page.total, 20); XCTAssertFalse(page.hasMore)
+    }
     func testLIVERequiresKnownInstantAndDoesNotInventRegion() throws {
         let china = try XCTUnwrap(TimeZone(identifier: "Asia/Shanghai"))
         XCTAssertNil(HomeFeedDate.parse("2026-10-01 08:00:00"))

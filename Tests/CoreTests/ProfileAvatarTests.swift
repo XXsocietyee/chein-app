@@ -245,7 +245,8 @@ import FoundationNetworking
         XCTAssertEqual(Data(payload.wechat.utf8), Data(snapshot.wechat.utf8)); XCTAssertEqual(Data(payload.casePics.utf8), Data(snapshot.casePics.utf8))
         XCTAssertEqual(Data(payload.tagIds.utf8), Data(snapshot.tagIds.utf8))
         let object = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: String])
-        XCTAssertEqual(Set(object.keys), ["name", "introduction", "avatar", "wechat", "casePics", "tagIds"])
+        // The nickname is unchanged, so `name` is omitted like MP gerenziliao.js:701 (no NICKNAME_TAKEN re-check).
+        XCTAssertEqual(Set(object.keys), ["introduction", "avatar", "wechat", "casePics", "tagIds"])
     }
     func testOrdinaryPayloadStillPreservesRawAvatarWithoutProof() throws {
         let h = try AvatarHarness(); let payload = try ProfileEditPayload(draft: .init(name: " Changed "), preserving: h.plain.snapshot())

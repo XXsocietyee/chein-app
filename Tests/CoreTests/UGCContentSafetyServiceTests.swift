@@ -293,6 +293,16 @@ final class UGCContentSafetyServiceTests: XCTestCase {
             XCTAssertEqual(intValue(body["targetId"]), Optional(targetID))
         }
 
+        // G2-api-player: a retry carries the same caller-held key (MP report-sheet `_requestId`); a bad key is replaced.
+        for _ in 0..<2 {
+            _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: "",
+                                           policyVersion: "", token: token, requestID: "report-retry-key-01")
+            XCTAssertEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String, "report-retry-key-01")
+        }
+        _ = try await api.submitReport(target: .member(memberID: 25), reason: reason("OTHER", "其他"), details: "",
+                                       policyVersion: "", token: token, requestID: "short")
+        XCTAssertNotEqual(try jsonObject(try XCTUnwrap(transport.requests.last))["requestId"] as? String, "short")
+
         _ = try await api.submitReport(
             target: .mod(modID: 27), reason: reason(), details: "补充", policyVersion: "POLICY-9", token: token
         )

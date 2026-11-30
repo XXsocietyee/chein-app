@@ -152,6 +152,18 @@ final class WeChatAppAuthTests: XCTestCase {
             XCTAssertEqual(coordinator.phase, .signedIn)
         }
     }
+    /// `/api/userInfo` on the backend carries no `role`; the committed account takes the login body's `data.role`.
+    func testCommittedAccountKeepsLoginRoleWhenUserInfoOmitsIt() async throws {
+        let roleLogin = #"{"code":200,"token":"fixture-token","data":{"id":7,"role":"merchant"}}"#
+        let sdk = WeChatSDKFixture(), http = WeChatHTTPFixture([(roleLogin, 200), (#"{"code":200,"appUser":{"userId":7}}"#, 200)])
+        var role: String?
+        let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: try service(http), gate: { self.enabled() }, context: { self.context() }, commit: { result, _ in
+            role = result.account.role; return true
+        })
+        coordinator.start(); sdk.respond(.code("fixture")); await drain()
+        XCTAssertEqual(role, "merchant")
+        XCTAssertEqual(coordinator.phase, .signedIn)
+    }
     func testStateMismatchCancelLateCallbackAndFreshNonce() async throws {
         let sdk = WeChatSDKFixture(), http = WeChatHTTPFixture([])
         let coordinator = WeChatAppAuthCoordinator(adapter: sdk, service: try service(http), gate: { self.enabled() }, context: { self.context() }, commit: { _, _ in XCTFail(); return false })

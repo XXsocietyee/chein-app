@@ -104,8 +104,10 @@ extension ReviewedProductionFormMutationRoute {
         if relative == "api/verify/dyncode/issue" {
             // E2E rerun 3 (R8): the signed-in owner's own ticket entry code, shown from the wallet or Present pass. Exactly one
             // multipart field `registrationId` > 0; the server checks the registration's owner. Issuing a code moves no money.
+            // G2-api-player: a multi-seat order also names the chosen `seatNo` > 0 (MP scene-qr-ticket:146), nothing else.
             return method == "POST" && covers("api/registration/create", grant.registration)
-                && singlePositiveFormField(request, url: url, key: "registrationId", token: token)
+                && (singlePositiveFormField(request, url: url, key: "registrationId", token: token)
+                    || positiveFormFields(request, url: url, keys: ["registrationId", "seatNo"], token: token))
         }
         if relative == "api/play/theme/state" {
             return method == "GET" && (request.httpBody == nil || request.httpBody?.isEmpty == true)
@@ -212,6 +214,23 @@ extension ReviewedProductionFormMutationRoute {
     }
 
     /// One multipart form field `key` holding a positive integer, byte-equal to the canonical `AuthRequestBuilder` form.
+    /// Exactly these multipart fields, each a canonical positive integer, rebuilt byte for byte (no extra or duplicate field).
+    static func positiveFormFields(_ request: URLRequest, url: URL, keys: [String], token: String) -> Bool {
+        guard !keys.isEmpty, request.httpBodyStream == nil, url.query == nil,
+              let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix("multipart/form-data; boundary="),
+              let body = request.httpBody, body.count <= 1024, let text = String(data: body, encoding: .utf8) else { return false }
+        let boundary = String(type.dropFirst("multipart/form-data; boundary=".count))
+        var fields: [String: String] = [:]
+        for key in keys {
+            let marker = "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(key)\"\r\n\r\n"
+            guard let range = text.range(of: marker), let end = text[range.upperBound...].range(of: "\r\n") else { return false }
+            let raw = String(text[range.upperBound..<end.lowerBound])
+            guard let value = Int(raw), value > 0, String(value) == raw else { return false }
+            fields[key] = raw
+        }
+        guard let canonical = try? AuthRequestBuilder.makeFormRequest(url: url, fields: fields, token: token, boundary: boundary) else { return false }
+        return canonical.httpBody == body
+    }
     static func singlePositiveFormField(_ request: URLRequest, url: URL, key: String, token: String) -> Bool {
         guard request.httpBodyStream == nil, url.query == nil,
               let type = request.value(forHTTPHeaderField: "Content-Type"), type.hasPrefix("multipart/form-data; boundary="),
@@ -1141,7 +1160,7 @@ enum ReviewedPlayerReadRoute {
     }
 
     private var clubPostImageUploadByKey: [String: ClubPostImageUploadApproval] = [:]
-    /// P1-13 (MP pages/club/detail post composer → `api/common/uploadOSS`, `bizType=club_post_image`): the club post
+    /// P1-13 (MP pages/club/detail post composer → `api/common/uploadOSS`, `bizType=COMMUNITY_POST`): the club post
     /// image upload, issued per viewer context and club with the same OSS/CDN origins as the avatar upload. Cached so
     /// the transport's equality fence holds. Not money.
     func clubPostImageUpload(_ context: RuntimeDependencyContext, clubID: Int) -> ClubPostImageUploadApproval? {

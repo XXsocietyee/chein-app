@@ -27,6 +27,8 @@ extension EnvironmentValues {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
     @State private var operation: Task<Void, Never>?
+    /// Multi-seat ticket: the seat picked in the choice state (MP scene-qr-ticket `seatInput`).
+    @State private var pickedSeat = 1
     var body: some View {
         if embeddedQRSide != nil { lifecycle(stack) } else if model.target.kind == .cityVoucher, autoIssue {
             // RCODE-3: the node name is the system inline title (MP 据点核销码 nav title), not a heading in the content.
@@ -86,9 +88,37 @@ extension EnvironmentValues {
         .accessibilityIdentifier("verificationCode.view")
     }
     @ViewBuilder private var content: some View {
-        if model.phase == .ready, let code = model.displayCode {
+        if model.phase == .chooseSeat, model.target.kind == .ticket, model.seatCount > 1 {
+            // MP pages/play/components/scene-qr-ticket/index.wxml:5-11: 选择本次出示的席位 · 本单共 N 席 · 确认席位并生成码.
+            VStack(spacing: CYSpacing.md) {
+                Text("verificationCode.phase.chooseSeat").cyText(.sectionTitle).accessibilityIdentifier("verificationCode.phase")
+                Text("ticketSeat.summary \(model.seatCount)")
+                    .cyText(.bodyCompact).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                Picker("ticketSeat.picker", selection: $pickedSeat) {
+                    ForEach(1...model.seatCount, id: \.self) { seat in Text("ticketSeat.number \(seat)").tag(seat) }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("ticketSeat.picker")
+                Button("ticketSeat.confirm") { let seat = pickedSeat; run { await model.chooseSeat(seat) } }
+                    .buttonStyle(.borderedProminent)
+                    .accessibilityIdentifier("ticketSeat.confirm")
+            }
+            .onAppear { pickedSeat = min(max(1, pickedSeat), model.seatCount) }
+        } else if model.phase == .ready, let code = model.displayCode {
             VerificationLocalQRCode(code: code, side: embeddedQRSide,
                                     renderFailedKey: model.target.kind == .cityVoucher && autoIssue ? "roamSub.w208.voucher.renderFailed" : "verificationCode.renderFailed")
+            if model.target.kind == .ticket, let seat = model.selectedSeat {
+                // MP index.wxml:21-25: 第 N 席, 此席已核销…, 重新选择席位.
+                Text("ticketSeat.number \(seat)").cyText(.meta).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("ticketSeat.current")
+                if model.seatVerified {
+                    Text("ticketSeat.verified").cyText(.bodyCompact).foregroundStyle(CYColor.warningText)
+                        .accessibilityIdentifier("ticketSeat.verified")
+                }
+                Button("ticketSeat.change") { model.changeSeat() }
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("ticketSeat.change")
+            }
             if model.target.kind == .cityVoucher, autoIssue {
                 // Source citynode-code: 「Ns 后自动刷新」 right under the code, then 出示给商家扫码领券; the code refreshes itself.
                 Text("roamSub.w208.voucher.countdown \(model.remainingSeconds)").monospacedDigit()
@@ -125,7 +155,12 @@ extension EnvironmentValues {
             ContentUnavailableView {
                 Label("verificationCode.ticket.failedTitle", systemImage: "qrcode")
             } description: {
-                Text(LocalizedStringKey(phaseKey)).accessibilityIdentifier("verificationCode.phase")
+                // MP scene-qr-ticket:152 shows the server's own reason (`res.msg`) when it gives one.
+                if let message = model.serverMessage {
+                    Text(verbatim: message).accessibilityIdentifier("verificationCode.phase")
+                } else {
+                    Text(LocalizedStringKey(phaseKey)).accessibilityIdentifier("verificationCode.phase")
+                }
             } actions: { CYStateActions {
                 Button("action.retry") { run { await model.present() } }
                     .buttonStyle(.bordered)

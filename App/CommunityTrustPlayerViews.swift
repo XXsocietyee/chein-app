@@ -460,6 +460,9 @@ struct SquareMineListView: View {
     let list: SquareMineList
     let service: SquareService
     let token: String
+    /// When supplied, a row opens the v1 post detail (MP mylike/member tap → square detail).
+    var detailReader: (any SquareReading)? = nil
+    var detailActions: SocialActionCoordinator? = nil
     @Environment(\.locale) private var locale
     @State private var items: [SquarePost] = []
     @State private var cursor: SquareCursor?
@@ -470,11 +473,14 @@ struct SquareMineListView: View {
     var body: some View {
         List {
             ForEach(items) { post in
-                VStack(alignment: .leading, spacing: CYSpacing.xs) {
-                    Text(verbatim: String((post.contents ?? "").prefix(140)))
-                        .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+                if let detailReader {
+                    NavigationLink {
+                        SquareDetailView(id: post.id, contentGeneration: post.generation, reader: detailReader, actions: detailActions)
+                    } label: { row(post) }
+                    .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
+                } else {
+                    row(post).accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
                 }
-                .accessibilityIdentifier("square.mine.\(list.rawValue).\(post.id)")
             }
             if loading && items.isEmpty && !failed {
                 // k60-states #175 (P42): first load is the list's own row skeleton, not a blank list.
@@ -500,6 +506,13 @@ struct SquareMineListView: View {
         .refreshable { await load(reset: true) }
         .task { await load(reset: true) }
         .cyDomainScreen(.player)
+    }
+
+    private func row(_ post: SquarePost) -> some View {
+        VStack(alignment: .leading, spacing: CYSpacing.xs) {
+            Text(verbatim: String((post.contents ?? "").prefix(140)))
+                .cyText(.body).foregroundStyle(CYColor.textPrimary).lineLimit(4)
+        }
     }
 
     private func load(reset: Bool) async {
