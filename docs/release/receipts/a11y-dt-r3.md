@@ -1623,6 +1623,7 @@ Rebased onto `origin/design/r3-a11y`. Sweep index still build 8b103a0d8 (read; n
 | MP page | Native view file | MP sections | Change | Status |
 |---|---|---|---|---|
 | `pages/roam/index` live session, fog reveal toast | `RoamLiveSessionView.swift` (`announceReveal`) | ✓ (no section touched) | `CYRevealToast` is a 2.6 s visual overlay outside the Island, so VoiceOver never heard it. Now posts an `AccessibilityNotification.Announcement` with the existing `roam.fog.toast.a11y` / `a11yUnknown` line, only when the explored percent changes (not on every new tile while walking). Look unchanged | Done |
+| `pages/roam/index` POI detail (小红书 copy / 复制原文链接) | `RoamNearbyParityExtras.swift` (`RoamPlaceExtrasSection`) | ✓ (no section touched) | the "copied" line appears at the end of the section, often off screen, and was never spoken. Now announced when it appears. Look unchanged | Done |
 
 ## Not done (next run starts here)
 - Run 114 announced the live-roam reveal toast. Next: re-read `a11y-roam-ax5` on the next sweep build; then pages in the area without a row; candidate: other timed visual overlays outside the Island (`.overlay` + `Task.sleep` auto-hide) that post no announcement.
