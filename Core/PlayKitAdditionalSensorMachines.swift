@@ -4,7 +4,12 @@ import Foundation
 /// detect a missing stream; it never manufactures a sensor sample or earned time.
 public struct PlayKitSensorContinuity: Equatable {
     public static let maximumGap: TimeInterval = 0.25
+    /// MP quiethold / shout `GAP_MS = 500`: a microphone gap of half a second or more fails the run (`>=`).
+    public static let audioMaximumGap: TimeInterval = 0.5
     public let kind: PlayKitSensorKind
+    private var gap: TimeInterval { kind == .soundPeak ? Self.audioMaximumGap : Self.maximumGap }
+    /// Audio follows the MP `>= GAP_MS` rule; the other sensors keep their `> 0.25 s` rule.
+    private func tooLate(_ elapsed: TimeInterval) -> Bool { kind == .soundPeak ? elapsed >= gap : elapsed > gap }
     private var beganAt: TimeInterval
     private var lastReceivedAt: TimeInterval?
     private var lastTimestamp: TimeInterval?
@@ -21,17 +26,18 @@ public struct PlayKitSensorContinuity: Equatable {
         default: return false
         }
         guard now.isFinite, timestamp.isFinite, timestamp >= 0, now >= beganAt,
-              timestamp >= beganAt, now - timestamp <= Self.maximumGap,
+              timestamp >= beganAt, !tooLate(now - timestamp),
               timestamp - now <= 0.05 else { return false }
         if let lastTimestamp, timestamp <= lastTimestamp { return false }
-        if let lastTimestamp, timestamp - lastTimestamp > Self.maximumGap { return false }
+        if let lastTimestamp, tooLate(timestamp - lastTimestamp) { return false }
         lastTimestamp = timestamp; lastReceivedAt = now; return true
     }
     public func expired(now: TimeInterval) -> Bool {
         guard now.isFinite, now >= beganAt else { return true }
         // Permission UI may take time, but once samples arrive, a stalled stream
         // interrupts promptly. Native providers perform permission before yielding.
-        return now - (lastReceivedAt ?? beganAt) > (lastReceivedAt == nil ? 3 : Self.maximumGap)
+        guard let lastReceivedAt else { return now - beganAt > 3 }
+        return tooLate(now - lastReceivedAt)
     }
 }
 
@@ -137,7 +143,7 @@ public struct PlayKitShoutRun: Equatable {
             return
         }
         if let lastAt, timestamp <= lastAt { return }
-        if let lastAt, timestamp - lastAt > PlayKitSensorContinuity.maximumGap { interrupt(); return }
+        if let lastAt, timestamp - lastAt >= PlayKitSensorContinuity.audioMaximumGap { interrupt(); return }
         let previous = lastAt, wasLoud = loud
         lastAt = timestamp; level = peak; loud = peak > loudThreshold
         if loud, wasLoud, let previous { heldSeconds = min(targetSeconds, heldSeconds + min(0.1, timestamp - previous)) }

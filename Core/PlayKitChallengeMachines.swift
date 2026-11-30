@@ -40,6 +40,9 @@ public struct PlayKitReactionRun: Equatable {
     public enum Phase: String { case idle, waiting, signal, early, betweenRounds, measured, interrupted }
     public private(set) var phase = Phase.idle
     public private(set) var roundsMilliseconds: [Int] = []
+    /// MP `playkit-reaction` early copy: true when the jump was a tap under 120 ms after the cue (这个快得不像人手),
+    /// false when it came before the cue (绿了才能点).
+    public private(set) var tooFast = false
     public let rounds: Int
     private var waitUntil: TimeInterval?
     private var signalAt: TimeInterval?
@@ -57,11 +60,11 @@ public struct PlayKitReactionRun: Equatable {
         signalAt = now; self.waitUntil = nil; phase = .signal
     }
     public mutating func tap(now: TimeInterval) {
-        if phase == .waiting { waitUntil = nil; phase = .early; return }
+        if phase == .waiting { waitUntil = nil; tooFast = false; phase = .early; return }
         guard phase == .signal, let signalAt, now.isFinite, now >= signalAt else { return }
         let ms = Int(min(60_001, ((now - signalAt) * 1000).rounded(.down)))
         self.signalAt = nil
-        guard ms >= 120, ms <= 60_000 else { phase = .early; return }
+        guard ms >= 120, ms <= 60_000 else { tooFast = ms < 120; phase = .early; return }
         roundsMilliseconds.append(ms); phase = roundsMilliseconds.count >= rounds ? .measured : .betweenRounds
     }
     public mutating func interrupt() {
@@ -113,10 +116,12 @@ public struct PlayKitQuietRun: Equatable {
         if let lastSampleAt, timestamp <= lastSampleAt { return }
         let previous = lastSampleAt; lastSampleAt = timestamp; level = peak
         if phase == .calibrating {
-            if let previous, timestamp - previous > 0.25 { calibration = []; firstSampleAt = nil }
+            // MP quiethold `GAP_MS = 500`.
+            if let previous, timestamp - previous >= PlayKitSensorContinuity.audioMaximumGap { calibration = []; firstSampleAt = nil }
             if firstSampleAt == nil { firstSampleAt = timestamp }
             calibration.append(peak)
-            if let firstSampleAt, timestamp - firstSampleAt >= 2, calibration.count >= 10 {
+            // MP calibrates on whatever the two seconds produced (at least one frame).
+            if let firstSampleAt, timestamp - firstSampleAt >= 2, !calibration.isEmpty {
                 let sorted = calibration.sorted(), index = min(sorted.count - 1, Int(Double(sorted.count) * 0.8))
                 warningThreshold = min(0.5, max(0.12, sorted[index] + 0.06)); stopThreshold = min(0.72, warningThreshold + 0.09)
                 phase = .ready; calibration = []
@@ -125,7 +130,7 @@ public struct PlayKitQuietRun: Equatable {
         }
         if peak > stopThreshold { exceeded = true; phase = .measured; return }
         guard let previous else { return }
-        guard timestamp - previous <= 0.25 else { interrupt(); return }
+        guard timestamp - previous < PlayKitSensorContinuity.audioMaximumGap else { interrupt(); return }
         heldSeconds = min(targetSeconds, heldSeconds + min(0.1, timestamp - previous))
         if heldSeconds >= targetSeconds { phase = .measured }
     }

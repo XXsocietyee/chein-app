@@ -16,4 +16,10 @@ import XCTest
         XCTAssertNil(NativeGameTimedKit.triesLeft(segment: .object(["attempts": .int(1)])))
         XCTAssertNil(NativeGameTimedKit.triesLeft(segment: .object(["maxTries": .int(0)])))
     }
+
+    /// MP `playkit-view.js` stopwatch: `tries` is the cap and `attempts` the used count.
+    func testSegmentTriesIsTheStopwatchCap() {
+        XCTAssertEqual(NativeGameTimedKit.triesLeft(segment: .object(["tries": .int(3), "attempts": .int(1)])), 2)
+        XCTAssertNil(NativeGameTimedKit.triesLeft(segment: .object(["tries": .int(0), "attempts": .int(1)])))
+    }
 }

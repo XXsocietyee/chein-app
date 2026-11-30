@@ -3323,13 +3323,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type the target text"
+            "value": "Type here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入目标文字"
+            "value": "在这里打"
           }
         }
       }
@@ -4853,13 +4853,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shout together, let this place hear you"
+            "value": "Shout it out"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一起喊，让这儿听见"
+            "value": "喊出来"
           }
         }
       }

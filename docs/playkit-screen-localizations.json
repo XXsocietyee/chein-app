@@ -488,8 +488,8 @@
     "zh-Hans": "完成输入"
   },
   "playkit.type.input": {
-    "en": "Type the target text",
-    "zh-Hans": "输入目标文字"
+    "en": "Type here",
+    "zh-Hans": "在这里打"
   },
   "playkit.unavailable": {
     "en": "This task is no longer available",
@@ -1140,8 +1140,8 @@
     "zh-Hans": "别出声"
   },
   "playkit.shout.kicker": {
-    "en": "Shout together, let this place hear you",
-    "zh-Hans": "一起喊，让这儿听见"
+    "en": "Shout it out",
+    "zh-Hans": "喊出来"
   },
   "playkit.compass.kicker": {
     "en": "Turn your phone towards the target",

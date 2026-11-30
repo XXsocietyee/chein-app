@@ -18,6 +18,9 @@ import PhotosUI
 @MainActor struct PlayKitCameraOverlayButton: View {
     let overlay: PlayKitScanOverlay; let identity: String
     let cameraEnabled: Bool; let active: Bool
+    /// MP scan 显形: once the code is confirmed the overlay comes up by itself. Only when the camera is already
+    /// allowed (no purpose dialog or system prompt is skipped); otherwise the button below stays the way in.
+    var autoOpen = false
     @State private var purpose = false
     @State private var authorizing = false
     @State private var showing = false
@@ -51,6 +54,10 @@ import PhotosUI
                 Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.regularMaterial, in: Capsule()) }
                     .padding()
             }.privacySensitive().presentationDetents([.large])
+        }
+        .onAppear {
+            if autoOpen, cameraEnabled, active, scenePhase == .active,
+               AVCaptureDevice.authorizationStatus(for: .video) == .authorized { authorize() }
         }
         .onChange(of: identity) { _, _ in cancel() }
         .onChange(of: active) { _, value in if !value { cancel() } }

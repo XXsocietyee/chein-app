@@ -59,13 +59,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The camera did not open. You can still view the returned image below."
+            "value": "The camera didn't open. See the picture instead."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "相机未能打开，你仍可查看下方返回的图片。"
+            "value": "相机没开成。先看图片吧。"
           }
         }
       }

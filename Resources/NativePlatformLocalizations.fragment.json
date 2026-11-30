@@ -164,13 +164,13 @@
       "en": {
         "stringUnit": {
           "state": "translated",
-          "value": "Review iPhone steps"
+          "value": "Sync steps"
         }
       },
       "zh-Hans": {
         "stringUnit": {
           "state": "translated",
-          "value": "查看 iPhone 步数"
+          "value": "同步步数"
         }
       }
     }

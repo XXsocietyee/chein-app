@@ -13,7 +13,26 @@ extension PlayKitScreen {
     /// The draft order; a new item list from the server replaces it.
     var nativeSortIDs: [String] {
         let ids = nativeItems.map(\.id)
-        return nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) ? nativeOrder : ids
+        if nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) { return nativeOrder }
+        // MP `playkit-sort`: a passed round reopens in the server's last submitted order (`lastOrder`), not the shuffle.
+        if raw["passed"].bool == true {
+            let last = (raw["lastOrder"].array ?? []).compactMap(\.text)
+            if last.count == ids.count && Set(last) == Set(ids) { return last }
+        }
+        return ids
+    }
+
+    /// MP `onTapRow`: tap one row to pick it, tap another to swap the two, tap the same row again to cancel.
+    /// Sort reuses `nativeIndex` (bingo / estimate own it on their own kinds) as the picked row.
+    func nativeSortTap(_ index: Int) {
+        guard enabled, !nativeReasoningPassed, nativeSortIDs.indices.contains(index) else { return }
+        guard let picked = nativeIndex, nativeSortIDs.indices.contains(picked) else { nativeIndex = index; return }
+        nativeIndex = nil
+        guard picked != index else { return }
+        var next = nativeSortIDs
+        next.swapAt(picked, index)
+        nativeOrder = next
+        nativeReasoningEdited()
     }
 
     /// Only pairs between items the server currently sends; stale picks drop out.
@@ -50,7 +69,7 @@ extension PlayKitScreen {
         dirty = true
     }
 
-    /// MP sort / match / classify show no attempt rows (a capped kit keeps the HUD 还能错 pill) and no how-to line;
+    /// MP sort / match / classify show no attempt rows (MP feeds sort no max-tries, so no HUD 还能错 pill) and no how-to line;
     /// the judged outcome is one feedback line in place, overall only (the server never says which row is off).
     @ViewBuilder var nativeReasoning: some View {
         switch kind {
@@ -95,7 +114,7 @@ extension PlayKitScreen {
 
     /// MP `playkit-sort`: prompt (shell header) → numbered rows (picture when the item has one; all rows turn green only
     /// once the whole order passed, never per row) → one feedback line → 就这个顺序 on the bottom bar. No how-to line and no
-    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles + VoiceOver move actions.
+    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles, MP tap-to-swap, VoiceOver move actions.
     @ViewBuilder var nativeSortSection: some View {
         let ids = nativeSortIDs
         let items = nativeItems
@@ -121,8 +140,15 @@ extension PlayKitScreen {
                         Image(systemName: "checkmark").foregroundStyle(.green).accessibilityHidden(true)
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { nativeSortTap(index) }
+                .listRowBackground(nativeIndex == index && !passed
+                    ? RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(CYColor.gameAccent, lineWidth: 2)
+                    : nil)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
+                .accessibilityHint(passed ? Text(verbatim: "") : Text("playkit.sort.tapHint"))
+                .accessibilityAddTraits(nativeIndex == index ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: Text("playkit.sort.up")) { nativeMove(index, by: -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { nativeMove(index, by: 1) }
                 .accessibilityIdentifier("playkit.sort.row." + id)
@@ -132,11 +158,13 @@ extension PlayKitScreen {
                 var next = nativeSortIDs
                 next.move(fromOffsets: from, toOffset: to)
                 nativeOrder = next
+                nativeIndex = nil
                 nativeReasoningEdited()
             }
         } footer: {
             nativeReasoningFeedbackLine
         }
+        .sensoryFeedback(.selection, trigger: nativeIndex)
     }
 
     func nativeMove(_ index: Int, by delta: Int) {
@@ -146,6 +174,7 @@ extension PlayKitScreen {
         let value = next.remove(at: index)
         next.insert(value, at: destination)
         nativeOrder = next
+        nativeIndex = nil
         nativeReasoningEdited()
     }
 
@@ -393,7 +422,8 @@ extension PlayKitScreen {
             Text("playkitLegacy.silent.qrCaption")
         }
         .accessibilityIdentifier("playkit.silentOrder.witness")
-        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true })
+        NativeGameSilentOrderClock(segment: raw, active: model.isCurrent, onDirty: { dirty = true },
+                                   close: presentation == .inline ? nil : { dirty = false; dismiss() })
     }
 
     // MARK: walk (server step reading only; no pedometer substitutes for the proof)
@@ -447,7 +477,7 @@ extension PlayKitScreen {
         }
     }
 
-    // MARK: slowtask (the server owns the day count; the scratch card is dropped)
+    // MARK: slowtask (the server owns the day count; the claimed text is scratched open, MP cy-scratch 0.4)
     // mp-journey r3: MP `playkit-slowtask` order — eyebrow 慢一点 · 跨日任务 → title (server) → one state block
     // (startHint / clock + 还有 N 天 + waitHint / ready line / unlocked text) → footer CTA (start · 明天再来 disabled · unlock).
 
@@ -456,37 +486,38 @@ extension PlayKitScreen {
         return value.isEmpty ? nil : value
     }
 
+    /// MP `playkit-view.js:767`: a missing or negative `daysLeft` is 0 (ready to claim).
+    var nativeSlowDaysLeft: Int { max(0, raw["daysLeft"].integer ?? 0) }
+
     @ViewBuilder var nativeSlowTask: some View {
         let claimed = raw["claimed"].bool == true
         Group {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("playkit.slow.eyebrow").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(verbatim: slowText("eyebrow") ?? appLocalized("playkit.slow.eyebrow", locale: Locale.current))
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                     if let title = slowText("title") {
-                        Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true)
+                        Text(verbatim: title).font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
                 if claimed {
-                    if let unlockText = slowText("unlockText") {
-                        Text(verbatim: unlockText).fixedSize(horizontal: false, vertical: true)
-                            .transition(.opacity)
+                    // MP `sl__done`: the unlock text only shows by scratching `cy-scratch label=今日进度 threshold=0.4`.
+                    CYScratchCard(coverLabel: appLocalized("playkit.slow.scratchLabel", locale: Locale.current), threshold: 0.4) {
+                        Text(verbatim: slowText("unlockText") ?? "").fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                             .accessibilityIdentifier("playkit.slowTask.unlockText")
-                    } else {
-                        Text("playkitLegacy.slow.emptyReadback")
                     }
                 } else if raw["started"].bool == true {
-                    if let days = raw["daysLeft"].integer, days > 0 {
-                        Label { Text("playkitLegacy.slow.daysLeftCount \(days)") } icon: { Image(systemName: "clock") }
+                    if nativeSlowDaysLeft > 0 {
+                        Label { Text("playkitLegacy.slow.daysLeftCount \(nativeSlowDaysLeft)") } icon: { Image(systemName: "clock") }
                             .font(.title2).monospacedDigit()
                             .accessibilityIdentifier("playkit.slowTask.daysLeft")
                         Text(verbatim: slowText("waitHint") ?? appLocalized("playkit.slow.waitHint", locale: Locale.current))
                             .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    } else if raw["daysLeft"].integer == 0 {
-                        Label("playkit.slow.ready", systemImage: "checkmark.circle")
                     } else {
-                        Text("playkit.configurationInvalid")
+                        Label("playkit.slow.ready", systemImage: "checkmark.circle")
                     }
                 } else {
                     Text(verbatim: slowText("startHint") ?? appLocalized("playkit.slow.startHint", locale: Locale.current))
@@ -494,18 +525,17 @@ extension PlayKitScreen {
                 }
             }
         }
-        .sensoryFeedback(.success, trigger: claimed, condition: CYHapticTransition.turnedOn)
+        .sensoryFeedback(.impact(weight: .medium), trigger: claimed, condition: CYHapticTransition.turnedOn)
     }
 
     var nativeSlowTaskSubmit: NativeGameSubmit? {
         guard raw["claimed"].bool != true else { return nil }
         if raw["started"].bool == true {
             // MP: while days remain the footer keeps a disabled 明天再来 button instead of disappearing.
-            if let days = raw["daysLeft"].integer, days > 0 {
+            if nativeSlowDaysLeft > 0 {
                 return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: false, title: Text("playkit.slow.waitCta"),
                                     identifier: "playkit.slowTask.wait")
             }
-            guard raw["daysLeft"].integer == 0 else { return nil }
             return nativeSubmit("CLAIM_SLOW_TASK", [:], valid: true,
                                 title: slowText("unlockLabel").map { Text(verbatim: $0) } ?? Text("playkit.slow.unlockLabel"),
                                 identifier: "playkit.slowTask.claim")
@@ -517,54 +547,62 @@ extension PlayKitScreen {
 }
 
 /// Silent order's companion clock. Same local behaviour as `PlayKitSilentOrderBody`: no action
-/// callback, no completion, score or reward. Give up is destructive and confirmed first.
+/// callback, no completion, score or reward. MP `so__foot`: one row, 已表演 MM:SS beside 认输说话;
+/// 认输说话 stops the clock and closes the kit straight away (MP `giveup` → closePlayKit, nothing is sent).
 @MainActor struct NativeGameSilentOrderClock: View {
     let segment: PlayWireValue
     let active: Bool
     let onDirty: () -> Void
+    var close: (() -> Void)? = nil
     @State private var startedAt: TimeInterval?
     @State private var elapsed = 0
     @State private var gaveUp = false
-    @State private var confirmGiveUp = false
+    @State private var giveUps = 0
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Section {
-            TimelineView(.periodic(from: .now, by: 1)) { _ in
-                let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
-                VStack(spacing: 4) {
-                    Text(verbatim: String(format: "%02d:%02d", seconds / 60, seconds % 60))
-                        .cyText(.dataXL)
-                        .contentTransition(.numericText())
-                    Text("playkit.silent.performing").font(.subheadline).foregroundStyle(.secondary)
+            HStack(spacing: 12) {
+                TimelineView(.periodic(from: .now, by: 1)) { _ in
+                    let seconds = elapsed + (startedAt.map { Int(max(0, ProcessInfo.processInfo.systemUptime - $0)) } ?? 0)
+                    Label {
+                        Text("playkitLegacy.silent.performed \(String(format: "%02d:%02d", seconds / 60, seconds % 60))")
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                    } icon: { Image(systemName: "clock") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Text("playkit.silent.performing"))
+                    .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
+                    .accessibilityAddTraits(.updatesFrequently)
                 }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(Text("playkit.silent.performing"))
-                .accessibilityValue(Text(Duration.seconds(seconds), format: .units(allowed: [.minutes, .seconds], width: .wide)))
-                .accessibilityAddTraits(.updatesFrequently)
-            }
-            if gaveUp {
-                Label("playkitLegacy.silent.stopped", systemImage: "stop.circle")
-            } else {
-                // MP `so__giveup` 认输说话: the clock runs from the moment the page shows (no start step).
-                Button(role: .destructive) { confirmGiveUp = true } label: {
-                    Label("playkitLegacy.silent.giveUp", systemImage: "arrow.right").frame(maxWidth: .infinity)
+                Spacer(minLength: 8)
+                if !gaveUp {
+                    Button(role: .destructive) { giveUp() } label: {
+                        HStack(spacing: 4) {
+                            Text("playkitLegacy.silent.giveUp")
+                            Image(systemName: "arrow.right")
+                        }
+                    }
+                    .buttonStyle(.bordered)
+                    .disabled(!active)
+                    .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
+                    .accessibilityIdentifier("playkit.silentOrder.giveUp")
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
-                .disabled(!active || startedAt == nil)
-                .accessibilityIdentifier("playkit.silentOrder.giveUp")
             }
         }
-        .confirmationDialog(Text("playkitLegacy.silent.giveUp"), isPresented: $confirmGiveUp, titleVisibility: .visible) {
-            Button("playkitLegacy.silent.giveUp", role: .destructive) { giveUp() }
-            Button("playkit.cancel", role: .cancel) {}
-        }
-        .onAppear { elapsed = max(0, segment["elapsedSeconds"].integer ?? 0); resume() }
+        .sensoryFeedback(.impact(weight: .medium), trigger: giveUps)
+        .onAppear { seed() }
+        // MP observer: a new `elapsedSeconds` from the server re-seeds the clock.
+        .onChange(of: segment["elapsedSeconds"].integer) { _, _ in seed() }
         .onChange(of: active) { _, value in if value { resume() } else { stop() } }
         .onChange(of: scenePhase) { _, value in if value == .active { resume() } else { stop() } }
         .onDisappear { stop() }
+    }
+
+    private func seed() {
+        startedAt = nil
+        elapsed = max(0, segment["elapsedSeconds"].integer ?? 0)
+        resume()
     }
 
     private func giveUp() {
@@ -572,7 +610,8 @@ extension PlayKitScreen {
         transition.giveUp()
         stop()
         gaveUp = transition.gaveUp
-        onDirty()
+        giveUps += 1
+        if let close { close() } else { onDirty() }
     }
 
     private func resume() {
