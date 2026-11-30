@@ -25,6 +25,10 @@ import VisionKit
     var judging: Bool = false
     /// MP record-only station (`recordOnly`): with the camera denied, 不拍照，继续 after a confirmation.
     var continueWithout: (() -> Void)? = nil
+    /// MP main-button ladder: 再拍一张 when a photo is already on file, 这一张已定 once passed, 保存中… for a record-only save.
+    var hasPrior = false
+    var locked = false
+    var recordOnly = false
     let onDirty: () -> Void
     let onURL: (String) -> Void
     @State private var capturedIdentity: String?
@@ -82,13 +86,23 @@ import VisionKit
                             .accessibilityLabel(Text("playkit.photo.preview"))
                     }
                     if bytes.count > 10 * 1024 * 1024 { Label("playkit.photo.tooLarge", systemImage: "exclamationmark.triangle") }
+                } else if locked {
+                    // MP 这一张已定: the station is settled; the button stays, disabled.
+                    Button {} label: {
+                        Label("playkit.photo.locked", systemImage: "checkmark.seal").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .disabled(true)
+                    .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
                     // i18n r1: stacks "Take a photo" / "Choose a photo" when they don't fit side by side.
                     CYAdaptiveButtonRow(spacing: 12) {
                         Button {
                             cameraPurpose = true
                         } label: {
-                            Label("playkit.photo.capture", systemImage: "camera").frame(maxWidth: .infinity)
+                            Label(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture"), systemImage: "camera")
+                                .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(!enabled || model.busy || !model.supports(.photo))
@@ -108,7 +122,7 @@ import VisionKit
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy { ProgressView("playkit.photo.working") }
-                if judging { ProgressView("playkit.photo.judging") }
+                if judging { ProgressView(LocalizedStringKey(recordOnly ? "playkit.photo.saving" : "playkit.photo.judging")) }
                 if let bytes = capturedBytes {
                     if let url = uploadedURL {
                         Label("playkit.photo.uploaded", systemImage: "checkmark.circle")
@@ -162,6 +176,10 @@ import VisionKit
                 Button("playkit.cancel", role: .cancel) {}
             } message: { Text("playkit.photo.uploadBoundary") }
             .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
+            // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
+            .onChange(of: uploadedURL) { _, url in
+                if let url, mounted, capturedIdentity == identity, enabled { onURL(url) }
+            }
             .onAppear { mounted = true; model.cancel() }
             .onChange(of: identity) { _, _ in capturedIdentity = nil; cameraPurpose = false; uploadReview = false; model.cancel() }
             .onDisappear { mounted = false; capturedIdentity = nil; model.cancel() }
@@ -624,6 +642,9 @@ extension PlayKitScreen {
                 submitFailed: kind == .photoCheck && model.phase != "submitting" && model.issue != nil,
                 judging: kind == .photoCheck && model.phase == "submitting",
                 continueWithout: continueWithout,
+                hasPrior: !(raw["lastUrl"].text ?? "").isEmpty,
+                locked: kind == .photoCheck && raw["passed"].bool == true,
+                recordOnly: kind == .photoCheck && (raw["mode"].text ?? "").uppercased() == "RECORD",
                 onDirty: { dirty = true },
                 onURL: onURL
             )

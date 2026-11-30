@@ -182492,6 +182492,40 @@
         }
       }
     },
+    "playkit.photo.again": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Take another"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再拍一张"
+          }
+        }
+      }
+    },
+    "playkit.photo.locked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo is final"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一张已定"
+          }
+        }
+      }
+    },
     "playkit.photo.continueWithout": {
       "extractionState": "manual",
       "localizations": {
@@ -182624,6 +182658,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "审核中…"
+          }
+        }
+      }
+    },
+    "playkit.photo.saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存中…"
           }
         }
       }
@@ -182889,13 +182940,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Preparing photo"
+            "value": "Taking a look…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在处理照片"
+            "value": "看一眼…"
           }
         }
       }
@@ -327135,13 +327186,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload"
+            "value": "Submit this photo"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "上传"
+            "value": "提交这张"
           }
         }
       }
