@@ -110,7 +110,7 @@ private struct BundleShelfRow: View {
                 }
             }
             if let days = item.validityDays {
-                Label(copy.t("\(days) 天有效", "Valid \(days) days"), systemImage: "calendar.badge.clock")
+                Label { Text("shelf.validDays \(days)", tableName: "BundleCommerce") } icon: { Image(systemName: "calendar.badge.clock") }
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
