@@ -8102,6 +8102,23 @@
         }
       }
     },
+    "auth.channels.codeRejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The code is wrong or has expired."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证码错误或已过期"
+          }
+        }
+      }
+    },
     "auth.channels.invalidPhone": {
       "extractionState": "manual",
       "localizations": {

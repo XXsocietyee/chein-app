@@ -14,6 +14,8 @@ public struct AuthChannelSessionSnapshot: Equatable {
 public enum AuthChannelWork: Equatable { case sendingSMS, phoneLogin, appleAuthorization, appleExchange }
 public enum AuthChannelIssue: Equatable {
     case invalidPhone, invalidCode, rateLimited, notConfigured, sessionUnavailable
+    /// The server refused the code (wrong or expired), distinct from a malformed local entry.
+    case codeRejected
     case smsDailyLimit, smsRegionUnavailable
     case invalidResponse, rejected, unauthorized, network, smsOutcomeUnknown, storage, upgradeRequired
     case appleNotConfigured, appleMissingCredential, appleIncomplete, appleFailed
@@ -21,6 +23,7 @@ public enum AuthChannelIssue: Equatable {
         switch self {
         case .invalidPhone: return "auth.channels.invalidPhone"
         case .invalidCode: return "auth.channels.invalidCode"
+        case .codeRejected: return "auth.channels.codeRejected"
         case .rateLimited: return "auth.channels.rateLimited"
         case .smsDailyLimit: return "auth.channels.smsDailyLimit"
         case .smsRegionUnavailable: return "auth.channels.smsRegionUnavailable"
@@ -175,6 +178,7 @@ public final class AuthChannelCoordinator {
             switch error {
             case .invalidPhone: return .invalidPhone
             case .invalidCode: return .invalidCode
+            case .codeRejected: return .codeRejected
             case .invalidAppleCredential: return .appleMissingCredential
             case .rateLimited: return .rateLimited
             case .smsDailyLimit: return .smsDailyLimit

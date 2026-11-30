@@ -7,6 +7,9 @@ public enum AuthChannelError: Error, Equatable {
     case invalidPhone, invalidCode, invalidAppleCredential, rateLimited
     /// Backend `errorCode` SMS_DAILY_LIMIT / SMS_INTL_NOT_CONFIGURED (SmsVerificationService).
     case smsDailyLimit, smsRegionUnavailable
+    /// `api/login/phone` refused the code: backend `error("验证码错误或已过期")` (ApiLoginController.loginPhone).
+    case codeRejected
+    public static let codeRejectedMessage = "验证码错误或已过期"
     /// Maps the backend envelope `errorCode` (sent with code 500) to a typed SMS failure; nil keeps the generic path.
     public static func sms(errorCode: String?) -> AuthChannelError? {
         switch errorCode {
@@ -82,7 +85,7 @@ public struct AuthChannelService: AuthChannelServing {
         let token: String?
         let data: Account?
     }
-    private struct StatusEnvelope: Decodable { let code: Int; let errorCode: String? }
+    private struct StatusEnvelope: Decodable { let code: Int; let errorCode: String?; let msg: String? }
     private func execute(_ endpoint: AuthEndpoint, fields: [String: String]) async throws -> Data {
         try Task.checkCancellation()
         let request = try builder.make(endpoint, fields: fields)
@@ -97,6 +100,7 @@ public struct AuthChannelService: AuthChannelServing {
         if body.code == 401 { throw APIError.unauthorized }
         if body.code == 429 { throw AuthChannelError.rateLimited }
         if body.code != 200, let typed = AuthChannelError.sms(errorCode: body.errorCode) { throw typed }
+        if endpoint == .phone, body.code == 500, body.msg == AuthChannelError.codeRejectedMessage { throw AuthChannelError.codeRejected }
         guard body.code == 200 else { throw APIError.businessCode(body.code) }
         return data
     }
