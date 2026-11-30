@@ -70,9 +70,10 @@ listed. No Swift toolchain here: fixes were kept small, declarations were read b
 
 ## Checks run
 
-- `python3 tools/check_scaffold.py` — PASS (5531 Swift files, 22801 bilingual keys, project equivalence).
+- `python3 tools/check_scaffold.py` — PASS (5531 Swift files, 22803 bilingual keys, project equivalence).
+- `python3 Tests/ContractChecks/test_w2_04_orders.py` — OK.
 - `python3 Tests/ContractChecks/test_registration_app_pay_channel.py` — OK.
 - `python3 tools/check_appsession_ratchet.py` — PASS.
 - No Swift toolchain in this environment: Core/App unit tests were written but not executed.
 
-STATUS: PARTIAL - 12 journey bugs fixed with unit tests (play re-entry clock, payment polling, wallet dupes, merchant dynamic-code choice/unknown/scope, SMS countdown & copy, ticket pass keepOld, club message, notice reads, route list reload); 3 G1 play-lifecycle bugs and 4 owner decisions recorded; Swift tests not run here.
+STATUS: DONE - every brief journey traced in MP/app/backend; 18 bugs fixed with unit tests (payment polling, wallet dupes, merchant verify, official-event check-in, refund amount/status/copy, SMS, play re-entry clock, club, notices, route list); 5 play-page bugs recorded for G1; 4 owner/backend decisions listed; Swift tests not executed here (no toolchain).
