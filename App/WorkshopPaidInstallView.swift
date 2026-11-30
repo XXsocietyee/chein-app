@@ -59,10 +59,12 @@ typealias WorkshopPaidInstallControllerFactory = @MainActor (WorkshopPurchasedIt
         let moneyOpen = WorkshopPaidInstallAuthority.confirmSends(host: apiHost)
         NavigationStack {
             Form {
-                Section {
-                    Text(verbatim: WorkshopPaidInstallAuthority.notice(chinese: W8Text.isChinese))
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("workshopPaidInstall.authority")
+                if !moneyOpen {
+                    Section {
+                        Text(verbatim: WorkshopPaidInstallAuthority.notice(chinese: W8Text.isChinese))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("workshopPaidInstall.authority")
+                    }
                 }
                 Section { installText("scope").fixedSize(horizontal: false, vertical: true) }
                 if controller.phase == .invalidated {

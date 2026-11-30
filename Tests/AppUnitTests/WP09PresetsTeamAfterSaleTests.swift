@@ -168,8 +168,9 @@ import FoundationNetworking
         XCTAssertTrue(WorkshopPaidInstallAuthority.confirmSends(host: "www.chengyinhub.com"))
         XCTAssertFalse(WorkshopPaidInstallAuthority.confirmSends(host: nil))
         XCTAssertTrue(WorkshopPaidInstallAuthority.confirmSends(host: "8120.example.test"))
-        XCTAssertTrue(WorkshopPaidInstallAuthority.notice(chinese: true).contains(WorkshopPaidInstallAuthority.reason))
-        XCTAssertTrue(WorkshopPaidInstallAuthority.notice(chinese: false).contains("will not pretend"))
+        XCTAssertFalse(WorkshopPaidInstallAuthority.notice(chinese: true).contains(WorkshopPaidInstallAuthority.reason))
+        XCTAssertFalse(WorkshopPaidInstallAuthority.notice(chinese: false).contains(WorkshopPaidInstallAuthority.reason))
+        XCTAssertTrue(WorkshopPaidInstallAuthority.notice(chinese: false).contains("until the server confirms"))
     }
 
     func testOWN_U07_04_partialRefundServerAmounts() throws {
