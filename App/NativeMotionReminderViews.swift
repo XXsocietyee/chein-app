@@ -7,7 +7,8 @@ import SwiftUI
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var stage: NativeStepCoordinator?
-    @State private var confirmSkip = false
+    /// MP `onSkip` 1.5 s debounce: one ask per tap burst, no confirmation dialog.
+    @State private var skipping = false
     /// MP `buildSteps`: today's server steps (never typed in), the merchant goal (locked), and the derived figures.
     private var todaySteps: Int { max(0, segment["todaySteps"].integer ?? 0) }
     private var goal: Int { max(0, segment["goal"].integer ?? 0) }
@@ -25,7 +26,8 @@ import SwiftUI
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             .accessibilityIdentifier("nativePlatform.steps.host")
-            if goal > 0 {
+            // MP draws the LCD and stats even with a goal of 0.
+            Group {
                 VStack(alignment: .leading, spacing: CYSpacing.xs) {
                     Text("playkit.walk.left").font(.subheadline).foregroundStyle(.secondary)
                     HStack(alignment: .firstTextBaseline, spacing: CYSpacing.xs) {
@@ -33,7 +35,7 @@ import SwiftUI
                             .contentTransition(.numericText())
                         Text(LocalizedStringKey(reached ? "playkit.walk.arrived" : "playkit.walk.unit")).font(.subheadline).foregroundStyle(.secondary)
                     }
-                    ProgressView(value: Double(min(todaySteps, goal)), total: Double(goal))
+                    ProgressView(value: Double(min(todaySteps, max(1, goal))), total: Double(max(1, goal)))
                     Text("playkit.walk.progress \(todaySteps.formatted()) \(goal.formatted()) \(percent)")
                         .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
                 }
@@ -60,25 +62,17 @@ import SwiftUI
                 EmptyView()
             } else if let stage, let runtime {
                 NativeStepsControls(stage: stage, advanced: advanced, privacyURL: runtime.acceptance.privacyNoticeURL)
-                if showsSkip(stage) {
-                    // MP `wk__skip`: 跳过这一站 only when the server says `canSkip`, never while syncing.
-                    Button("playkit.sensor.skip") { confirmSkip = true }
-                        .buttonStyle(.bordered)
-                        .accessibilityIdentifier("playkit.sensor.skip")
-                }
+                if showsSkip(stage) { skipButton }
             } else {
                 Label("nativePlatform.disabled", systemImage: "lock.shield")
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("nativePlatform.steps.disabled")
+                // MP `wk__skip` shows whenever the server allows it; without the step runtime the player is not stuck.
+                if PlayKitSensorStation.offersSkip(segment) && advanced.canInteract { skipButton }
             }
         }
         .transaction { if reduceMotion { $0.disablesAnimations = true } }
-        .confirmationDialog(Text("playkit.sensor.skip"), isPresented: $confirmSkip, titleVisibility: .visible) {
-            Button("playkit.sensor.skip") { Task { await skipStation() } }
-                .accessibilityIdentifier("playkit.sensor.skip.confirm")
-            Button("nativePlatform.cancel", role: .cancel) {}
-        }
         .task(id: advanced.state?.sessionID) { await runtime?.enrollment?.load(); if let id = advanced.state?.sessionID { stage = runtime?.stepModel(for: id) } }
     }
 }
@@ -88,6 +82,21 @@ extension NativeStepsHostView {
     func showsSkip(_ stage: NativeStepCoordinator) -> Bool {
         PlayKitSensorStation.offersSkip(segment) && advanced.canInteract
             && !["reading", "signing", "submitting", "review"].contains(stage.phase)
+    }
+    /// MP `wk__skip`: 跳过这一站 only when the server says `canSkip`, never while syncing; it asks at once.
+    var skipButton: some View {
+        Button("playkit.sensor.skip") {
+            guard !skipping else { return }
+            skipping = true
+            Task {
+                await skipStation()
+                try? await Task.sleep(for: .milliseconds(1500))
+                skipping = false
+            }
+        }
+        .buttonStyle(.bordered)
+        .disabled(skipping)
+        .accessibilityIdentifier("playkit.sensor.skip")
     }
     func skipStation() async {
         guard let review = try? advanced.review(kind: PlayKitScreenKind.steps.rawValue, action: PlayKitSensorStation.skipAction) else { return }
