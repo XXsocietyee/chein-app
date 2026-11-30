@@ -98,7 +98,7 @@ MERCHANT = {
     'onboarding.review.edit': ('Edit', '修改'),
     'onboarding.review.licenseMissing': ('Business licence not uploaded yet', '还没有上传营业执照'),
     'onboarding.consent': ('By submitting you confirm the information is true and agree to the merchant terms.', '提交即表示你确认以上信息真实，并同意商家入驻协议。'),
-    'onboarding.submit': ('Submit application', '提交入驻申请'),
+    'onboarding.submit': ('Submit application', '提交申请'),  # MP merchant/apply/index.wxml:297
     # MR-04 unknown outcome
     'outcome.check': ('Check result', '查看结果'),
     'outcome.retry': ('Try again', '重试'),

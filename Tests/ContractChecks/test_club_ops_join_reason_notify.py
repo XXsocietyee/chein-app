@@ -60,7 +60,7 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
 
     def test_exact_mini_program_copy(self):
         for key, value in {
-            'clubOpsJN.join.intro.pending %lld': '%lld 条待审 · 可直接通过或拒绝',
+            'clubOpsJN.join.intro.pending %lld': '%lld 条待审',
             'clubOpsJN.join.intro.none': '可直接通过或拒绝',
             'clubOpsJN.join.playerFallback': '城瘾玩家',
             'clubOpsJN.join.approve.body': '通过后，对方将成为正式成员，可查看成员名单并使用成员功能。',
@@ -81,7 +81,7 @@ class ClubOpsJoinNotifyContracts(unittest.TestCase):
             'clubOpsJN.notify.phase.partialFailed': '部分未送达',
             'clubOpsJN.notify.phase.delivering': '投递中',
             'clubOpsJN.notify.total': '总人数', 'clubOpsJN.notify.success': '已送达站内', 'clubOpsJN.notify.pending': '待投递',
-            'clubOpsJN.notify.processing': '后台还在投递', 'clubOpsJN.notify.failed': '失败',
+            'clubOpsJN.notify.processing': '投递中', 'clubOpsJN.notify.failed': '失败',
             'clubOpsJN.notify.retryOnlyFailed': '只重试失败项',
             'clubOpsJN.notify.sent.completed': '站内通知已发送', 'clubOpsJN.notify.sent.partialFailed': '部分发送失败',
             'clubOpsJN.notify.sent.delivering': '通知已提交，正在投递',

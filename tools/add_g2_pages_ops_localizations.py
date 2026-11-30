@@ -21,12 +21,64 @@ S = {
     'club.gov.endTopic.footer': ('Redeemed orders are handed to the platform', '已核销订单转平台处理'),
     # publish/fabu cloud-draft result (pages/publish/fabu/index.js:8340); key was referenced but never defined
     'cloudDraft.saved': ('Draft saved to the cloud', '草稿已保存到云端'),
+    # merchant/ledger/order-detail (index.wxml:29)
+    'merchant.ledger.detail.redeemedAt': ('Redeemed at', '核销时间'),
+    # topic/merchantapply (index.wxml:21, 203-206)
+    'merchantApply.title.create': ('Merchant registration', '商家报名'),
+    'merchantApply.submit': ('Submit registration', '提交报名'),
+    'merchantApply.saveEdit': ('Save changes', '保存修改'),
+    # merchant/index (index.wxml:29-41)
+    'merchant.home.applicationProgress': ('View application progress', '查看申请进度'),
+    # merchant/relation (index.wxml:57-66)
+    'cooprelation.loadFailed': ("Couldn't load cooperation data", '合作数据加载失败'),
+    'cooprelation.partial': ('Some club profiles are unavailable', '部分俱乐部资料暂不可用'),
+    'coopflow.discovery': ('Discover', '发现'),
+    # merchant/apply (index.js:401-410, index.wxml:297)
+    'merchant.onboarding.required.name': ('Enter a store name', '请填写店铺名称'),
+    'merchant.onboarding.required.phone': ('Enter a contact phone', '请填写联系电话'),
+    'merchant.onboarding.required.address': ('Enter the store address', '请填写店铺地址'),
+    'merchant.onboarding.required.license': ('Upload your business license', '请上传营业执照'),
+    'merchant.onboarding.next': ('Continue', '继续'),
+    # merchant/decor (index.wxml:497-503) and decor/perks (index.js, utils/danger-actions.js:266-269)
+    'merchant.operations.discardTitle': ('Not saved yet', '还没有保存'),
+    'merchant.operations.discardBody': ("If you leave, these changes won't be kept.", '离开后，本次修改不会保留。'),
+    'merchant.perks.delete.title': ('Delete this standing perk?', '删除常备权益？'),
+    'merchant.perks.delete.message': ("Perks already issued are unaffected; this one just can't be attached again.", '已经发出去的权益不受影响，只是之后不能再挂这一条。'),
+    'merchant.perks.form.hint.quota': ('Enter a whole number of servings', '请填写正整数可接待份数'),
+    'merchant.perks.form.hint.retailValue': ('Retail price: up to 8 digits and 2 decimals', '零售价最多8位整数和2位小数'),
+    'merchant.perks.form.save': ('Save perk', '保存权益'),
+    # merchant/team (index.wxml)
+    'merchant.operatorRoster.membersEmpty': ('No staff yet', '还没有员工'),
+    # merchant/customer (index.js:562-605) and customer/detail (index.wxml)
+    'merchant.customerEmpty.action.clearAdvanced': ('Clear filters', '清除筛选'),
+    'merchant.customerEmpty.search.hint': ('Try another keyword', '换个关键词试试'),
+    'merchant.customerEmpty.searchInGroup.hint': ('Try another filter', '换个筛选试试'),
+    'merchant.customerEmpty.advanced.hint': ('Try another filter', '换个筛选试试'),
+    'merchant.customerEmpty.group.hint': ('Try another filter', '换个筛选试试'),
+    'merchant.business.noteContent': ('Preferences, commitments or next contact plan', '记录偏好、承诺事项或下次联系计划'),
+    # merchant/aftercare (index.wxml, detail/index.wxml)
+    'merchant.business.responseContent': ('Facts about the order for platform review', '写下可供平台审核的订单事实'),
+    'merchant.business.aftercare.search': ('Search customer, activity, number or reason', '搜索客户、活动、单号或原因'),
+    'merchant.business.aftercare.clearSearch': ('Clear search', '清除搜索'),
+    'merchant.business.aftercare.loadMore': ('Load more', '加载更多'),
+    # merchant/ledger/batch-detail (index.wxml:16)
+    'merchant.business.field.paidAt': ('Paid on', '打款日期'),
+    # club/detail 开放设置 (index.wxml:822)
+    'club.ops.publicVisible': ('Club is publicly visible', '俱乐部公开可见'),
 }
 
 # Overrides only: never added to Localizable.xcstrings when the key lives in another table.
 O = {
     # publish/fabu bottom bar (pages/publish/fabu/index.wxml:925) — ProjectCloudDraftReceipt table
     'action.saveCloud': ('Save draft', '保存草稿'),
+    # DesignR1Merchant table: merchant/apply step-4 button (index.wxml:297)
+    'r1merchant.onboarding.submit': ('Submit application', '提交申请'),
+    # MerchantCoopCenter table (coop-center/index.wxml)
+    'merchantCoopCenter.official.error.title': ("Couldn't load official events", '官方活动加载失败'),
+    'merchantCoopCenter.plaza.error.title': ("Couldn't load routes", '路线加载失败'),
+    # ClubOpsJoinNotify table: club/notify (index.wxml:98), club/join-requests (index.js:41-46)
+    'clubOpsJN.notify.processing': ('Delivering', '投递中'),
+    'clubOpsJN.join.intro.pending %lld': ('%lld pending', '%lld 条待审'),
 }
 
 
@@ -63,7 +115,8 @@ def main():
         if path != main_path and not any('"%s"' % k in text for k in list(S) + list(O)):
             continue
         catalog = json.loads(text)
-        n = apply(path, catalog.setdefault('strings', {}), path == main_path)
+        strings = catalog['strings'] if 'strings' in catalog else catalog  # some fragments are flat key maps
+        n = apply(path, strings, path == main_path)
         if n:
             path.write_text(json.dumps(catalog, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
             print(f'{path.name}: {n} values')

@@ -30753,13 +30753,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Publicly visible"
+            "value": "Club is publicly visible"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "公开可见"
+            "value": "俱乐部公开可见"
           }
         }
       }
@@ -48325,13 +48325,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cooperation"
+            "value": "Discover"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "合作"
+            "value": "发现"
           }
         }
       }
@@ -51012,13 +51012,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some profiles are incomplete or unavailable."
+            "value": "Some club profiles are unavailable"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分资料不完整或暂不可用。"
+            "value": "部分俱乐部资料暂不可用"
           }
         }
       }
@@ -93366,7 +93366,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清空搜索"
+            "value": "清除搜索"
           }
         }
       }
@@ -93376,13 +93376,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load more cases"
+            "value": "Load more"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载更多申请"
+            "value": "加载更多"
           }
         }
       }
@@ -93408,13 +93408,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search loaded cases"
+            "value": "Search customer, activity, number or reason"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索已加载申请"
+            "value": "搜索客户、活动、单号或原因"
           }
         }
       }
@@ -94755,13 +94755,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paid at"
+            "value": "Paid on"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打款时间"
+            "value": "打款日期"
           }
         }
       }
@@ -95859,13 +95859,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow-up note (up to 500 UTF-16 units)"
+            "value": "Preferences, commitments or next contact plan"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟进备注（最多500个UTF-16单元）"
+            "value": "记录偏好、承诺事项或下次联系计划"
           }
         }
       }
@@ -96243,13 +96243,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opinion or reason"
+            "value": "Facts about the order for platform review"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "意见或原因"
+            "value": "写下可供平台审核的订单事实"
           }
         }
       }
@@ -104103,13 +104103,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear advanced filters"
+            "value": "Clear filters"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "清除高级筛选"
+            "value": "清除筛选"
           }
         }
       }
@@ -104154,13 +104154,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear the tag, source and source-date filters while keeping the selected group."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可清除标签、来源和来源时间筛选，保留当前分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -104205,13 +104205,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try viewing all customer groups."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以查看全部客户分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -104307,13 +104307,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Try another name or clear the search."
+            "value": "Try another keyword"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换个姓名再试试，或清除搜索。"
+            "value": "换个关键词试试"
           }
         }
       }
@@ -104341,13 +104341,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "View all groups while keeping your search and other filters."
+            "value": "Try another filter"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保留关键词和其他条件，查看全部分组。"
+            "value": "换个筛选试试"
           }
         }
       }
@@ -112641,7 +112641,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "下一步"
+            "value": "继续"
           }
         }
       }
@@ -112906,13 +112906,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your store address"
+            "value": "Enter the store address"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写门店地址"
+            "value": "请填写店铺地址"
           }
         }
       }
@@ -112957,13 +112957,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Upload a business license before continuing"
+            "value": "Upload your business license"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请先上传营业执照"
+            "value": "请上传营业执照"
           }
         }
       }
@@ -112974,13 +112974,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter your brand name"
+            "value": "Enter a store name"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写品牌名称"
+            "value": "请填写店铺名称"
           }
         }
       }
@@ -112991,13 +112991,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a contact phone number"
+            "value": "Enter a contact phone"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请填写联系手机号"
+            "value": "请填写联系电话"
           }
         }
       }
@@ -114752,13 +114752,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These changes have not been sent to your store."
+            "value": "If you leave, these changes won't be kept."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些修改尚未发送到门店。"
+            "value": "离开后，本次修改不会保留。"
           }
         }
       }
@@ -114784,13 +114784,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Discard local changes?"
+            "value": "Not saved yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "放弃本地修改？"
+            "value": "还没有保存"
           }
         }
       }
@@ -118193,13 +118193,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No active employees in this list. Use Invite employee to choose a role."
+            "value": "No staff yet"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "此名单中暂无在职员工。可通过“邀请员工”选择岗位。"
+            "value": "还没有员工"
           }
         }
       }
@@ -119243,13 +119243,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Offers that already use it are not changed."
+            "value": "Perks already issued are unaffected; this one just can't be attached again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已使用它的邀约不受影响。"
+            "value": "已经发出去的权益不受影响，只是之后不能再挂这一条。"
           }
         }
       }
@@ -119260,13 +119260,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete this perk?"
+            "value": "Delete this standing perk?"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除这条常备权益？"
+            "value": "删除常备权益？"
           }
         }
       }
@@ -119481,13 +119481,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a whole-number quantity above 0"
+            "value": "Enter a whole number of servings"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入大于 0 的整数份数"
+            "value": "请填写正整数可接待份数"
           }
         }
       }
@@ -119498,13 +119498,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Enter a retail price above 0 (up to 2 decimals)"
+            "value": "Retail price: up to 8 digits and 2 decimals"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请输入大于 0 的零售价（最多两位小数）"
+            "value": "零售价最多8位整数和2位小数"
           }
         }
       }
@@ -119600,13 +119600,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Save"
+            "value": "Save perk"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "保存"
+            "value": "保存权益"
           }
         }
       }
@@ -383845,6 +383845,108 @@
           "stringUnit": {
             "state": "translated",
             "value": "草稿已保存到云端"
+          }
+        }
+      }
+    },
+    "merchant.ledger.detail.redeemedAt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Redeemed at"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核销时间"
+          }
+        }
+      }
+    },
+    "merchantApply.title.create": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家报名"
+          }
+        }
+      }
+    },
+    "merchantApply.submit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Submit registration"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交报名"
+          }
+        }
+      }
+    },
+    "merchantApply.saveEdit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save changes"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存修改"
+          }
+        }
+      }
+    },
+    "merchant.home.applicationProgress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View application progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看申请进度"
+          }
+        }
+      }
+    },
+    "cooprelation.loadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load cooperation data"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "合作数据加载失败"
           }
         }
       }

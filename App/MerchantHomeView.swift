@@ -66,10 +66,11 @@ struct MerchantHomeView<Reader: MerchantReading>: View {
                         Section {
                             if let openApplication {
                                 Button(action: openApplication) {
-                                    Text("merchant.onboarding.openApplication").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
+                                    // MP merchant/index/index.wxml:29-41: 查看申请进度.
+                                    Text("merchant.home.applicationProgress").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
                                 }
                                 .buttonStyle(.borderedProminent)
-                                .pageTemplateControl(label: Text("merchant.onboarding.openApplication"), traits: .isButton)
+                                .pageTemplateControl(label: Text("merchant.home.applicationProgress"), traits: .isButton)
                                 .accessibilityIdentifier("merchant.onboarding.entry")
                                 Button { Task { await reload() } } label: {
                                     Text("merchant.refreshAccess").frame(maxWidth: .infinity, minHeight: CYSpacing.minTouchTarget)
