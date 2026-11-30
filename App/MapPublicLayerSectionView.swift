@@ -172,6 +172,7 @@ import SwiftUI
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: Self.itemSymbol(for: item.key.type))
                         .font(.headline)
+                        .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: item.title)
                             .cyText(.bodyMedium)
@@ -202,6 +203,7 @@ import SwiftUI
                     Image(systemName: "chevron.right")
                         .font(.caption)
                         .foregroundStyle(.tertiary)
+                        .accessibilityHidden(true)
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)

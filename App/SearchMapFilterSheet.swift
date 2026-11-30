@@ -41,8 +41,7 @@ import SwiftUI
                         // Keep an explicit tag for a selection missing from the new directory.
                         // Only the user's selection/reset/Apply may change this manual draft.
                         if let selectedID = draft.categoryID, !categories.contains(where: { $0.id == selectedID }) {
-                            (Text("searchMap.category") + Text(verbatim: " #\(selectedID)"))
-                                .tag(Optional(selectedID))
+                            Text("searchMap.category.selected").tag(Optional(selectedID))
                         }
                     }
                     .accessibilityIdentifier("searchMap.filter.category")
@@ -71,9 +70,15 @@ import SwiftUI
                 }
                 Section("searchMap.dates") {
                     Button("mapDatePreset.today") { selectDatePreset(.today) }
-                        .frame(minHeight: 44).accessibilityIdentifier("mapDatePreset.today")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .overlay(alignment: .trailing) { presetCheck(.today) }
+                        .accessibilityAddTraits(isPresetSelected(.today) ? .isSelected : [])
+                        .accessibilityIdentifier("mapDatePreset.today")
                     Button("mapDatePreset.tomorrow") { selectDatePreset(.tomorrow) }
-                        .frame(minHeight: 44).accessibilityIdentifier("mapDatePreset.tomorrow")
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .overlay(alignment: .trailing) { presetCheck(.tomorrow) }
+                        .accessibilityAddTraits(isPresetSelected(.tomorrow) ? .isSelected : [])
+                        .accessibilityIdentifier("mapDatePreset.tomorrow")
                     if applyCityOptions != nil {
                         Text("mapDatePreset.disclosure").font(.footnote).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -168,6 +173,19 @@ import SwiftUI
     private func dateValue(_ field: WritableKeyPath<SearchMapDateFilterDraft, String>) -> Binding<Date> {
         Binding(get: { Self.civilDate(dateDraft[keyPath: field]) ?? Date() },
                 set: { dateDraft[keyPath: field] = Self.civilString($0); invalid = false })
+    }
+    /// MP 今天 / 明天 rows carry a check when that day is the chosen range.
+    private func isPresetSelected(_ preset: SearchMapDatePreset) -> Bool {
+        guard !dateDraft.startDate.isEmpty else { return false }
+        var probe = dateDraft
+        do { try probe.select(preset) } catch { return false }
+        return probe == dateDraft
+    }
+    @ViewBuilder private func presetCheck(_ preset: SearchMapDatePreset) -> some View {
+        if isPresetSelected(preset) {
+            Image(systemName: "checkmark").foregroundStyle(.tint).fontWeight(.semibold)
+                .accessibilityHidden(true)
+        }
     }
     private func selectDatePreset(_ preset: SearchMapDatePreset) {
         do { try dateDraft.select(preset); invalid = false } catch { invalid = true }
