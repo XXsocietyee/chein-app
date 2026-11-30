@@ -540,10 +540,7 @@ import SwiftUI
             if rows.isEmpty && mine.loaded && mineReady {
                 CYEmptyState(systemImage: "person.3", "nearby.w208.mine.empty", messageIdentifier: "nearby.mine.empty",
                              actionTitle: "nearby.mine.findOnMap", actionIdentifier: "nearby.mine.findOnMap", actionStyle: .primary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 }
-                NearbyRecruitingSection(state: recruiting, teams: recruiting == .loaded ? NearbyTeamPresentation.recruiting(coordinator.teams) : [],
-                                        retry: { Task { await loadRecruiting() } }) { id in
-                    radius = NearbyTeamPresentation.recruitingRadius; focusedTeamID = id; viewMode = .map; tab = 0
-                }
+                // fix/1130-ui-b B11 (my-teams wxml:56-74): 附近在招募 lives only in the recruiting tab, not under an empty 我的.
             }
             ForEach(groups) { group in
                 Text(LocalizedStringKey(group.kind.titleKey)).cyText(.sectionTitle).foregroundStyle(CYColor.textPrimary)

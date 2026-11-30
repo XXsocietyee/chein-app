@@ -107,7 +107,8 @@ import SwiftUI
         return List {
             Section {
                 Group {
-                    if let count = page.summaryCount {
+                    // fix/1130-ui-b B5 (activity/list wxml:23 `events.length ? summary : ''`): no summary over an empty list.
+                    if let count = page.summaryCount, !visible.isEmpty {
                         if query.isSearching { Text("official.summary.search \(query.trimmedKeyword) \(count)") }
                         else {
                             switch bucket {

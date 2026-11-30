@@ -141,7 +141,7 @@ import SwiftUI
         // MP `cy-tabs` 我的 / 收到的 is the segmented tab above; this is the 我的 pane.
         // mp-roam r3: the native-only 全部 / 邮票 / 照片 kind filter is removed (the MP has no such filter).
         // MP `album-sub` 共 N 枚 sits alone under the tabs; the nav title already says 集邮册 (no repeated label).
-        if pager.loaded, let total = pager.total {
+        if pager.loaded, let total = pager.total, total > 0 { // fix/1130-ui-b B12: no 共 0 枚
             Text("roam.album.sub \(total)")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
