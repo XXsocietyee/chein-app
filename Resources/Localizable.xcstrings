@@ -233337,7 +233337,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时长"
+            "value": "用时"
           }
         }
       }
@@ -233348,13 +233348,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fog"
+            "value": "Territory"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "迷雾"
+            "value": "地盘"
           }
         }
       }
@@ -283020,7 +283020,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "勋章 (枚)"
+            "value": "勋章（枚）"
           }
         }
       }
@@ -383947,6 +383947,295 @@
           "stringUnit": {
             "state": "translated",
             "value": "票图没下下来，请重试"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified. It counts toward this event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证成功，已计入本场活动"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.NOT_SIGNED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your registration isn't valid, so this can't count toward the event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前报名资格无效，不能计入活动"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ACTIVITY_NOT_LIVE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event isn't running, so arrival can't be verified."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动不在进行中，不能验证到达。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.LOCATION_INVALID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location data is invalid. Try again once the map location settles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位数据无效，请在地图定位稳定后重试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.LOCATION_ACCURACY_TOO_LOW": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location accuracy is too low. Move somewhere open, wait for it to settle, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位精度不足，请到开阔处等待定位稳定后重试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.DISTANCE_TOO_FAR": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're still some distance from the event target. Get closer, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离活动目标仍有一段距离，靠近后再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.MOVE_TOO_FAST": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location changed unusually fast, so this check was blocked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置变化异常快，本次验证已被风控拦截。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ROAM_CONTEXT_REQUIRED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No roam session yet. Start roaming, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少本次漫游会话，先开始漫游再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.SESSION_NOT_OWNED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roam session doesn't belong to the current account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次漫游会话不属于当前账号。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.SESSION_NOT_ACTIVE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roam has ended. Start a new roam, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次漫游已结束，重新开始漫游后再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ARRIVAL_TOO_FREQUENT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many checks. Wait a moment where you are, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证太频繁了，请在原地稍等片刻再试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.MISSION_ALREADY_COMPLETED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already done. No need to verify again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该任务已经完成过了，无需重复验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ROAM_POI_ADAPTER_DISABLED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roam arrival checks are paused. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游到达验证当前已暂停，请稍后再试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.POI_UNAVAILABLE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's referenced place is unavailable. We've told the operators."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动引用点当前不可用，已反馈给运营。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.EVENT_POINT_ADAPTER_DISABLED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's own points haven't passed the safety check yet, so no reward is counted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动自有点验证尚未完成安全核验，暂不计奖。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.EVENT_POINT_CONFIG_INVALID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's own point setup is incomplete, so it can't be verified yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动自有点配置不完整，暂不能验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This arrival isn't confirmed yet. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次到达还没有确认成功，请稍后重试。"
           }
         }
       }

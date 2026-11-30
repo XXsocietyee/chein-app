@@ -28,6 +28,28 @@ S = {
     'roamSub.g1.stamp.saved': ('Saved to Photos', '已存进相册'),
     'roamSub.g1.stamp.saveFailed': ("Couldn't save to Photos. Try again.", '存进相册失败，请重试'),
     'roamSub.g1.stamp.downloadFailed': ("The ticket picture didn't download. Try again.", '票图没下下来，请重试'),
+    # G1R-ROAM-1: MP roam pcard / settle grid labels 用时 · 地盘; settle 勋章（枚） with full-width parentheses
+    'roam.live.stat.time': ('Time', '用时'),
+    'roam.live.stat.turf': ('Territory', '地盘'),
+    'u10.roamFinish.medals': ('Medals', '勋章（枚）'),
+    # G1R-ROAM-2: MP pages/roam event arrival verification result + `_arrivalReason`
+    'roamG1.arrival.accepted': ('Verified. It counts toward this event.', '验证成功，已计入本场活动'),
+    'roamG1.arrival.reason.NOT_SIGNED': ("Your registration isn't valid, so this can't count toward the event.", '当前报名资格无效，不能计入活动'),
+    'roamG1.arrival.reason.ACTIVITY_NOT_LIVE': ("The event isn't running, so arrival can't be verified.", '活动不在进行中，不能验证到达。'),
+    'roamG1.arrival.reason.LOCATION_INVALID': ('Location data is invalid. Try again once the map location settles.', '定位数据无效，请在地图定位稳定后重试。'),
+    'roamG1.arrival.reason.LOCATION_ACCURACY_TOO_LOW': ('Location accuracy is too low. Move somewhere open, wait for it to settle, then try again.', '定位精度不足，请到开阔处等待定位稳定后重试。'),
+    'roamG1.arrival.reason.DISTANCE_TOO_FAR': ("You're still some distance from the event target. Get closer, then verify.", '距离活动目标仍有一段距离，靠近后再验证。'),
+    'roamG1.arrival.reason.MOVE_TOO_FAST': ('Your location changed unusually fast, so this check was blocked.', '位置变化异常快，本次验证已被风控拦截。'),
+    'roamG1.arrival.reason.ROAM_CONTEXT_REQUIRED': ('No roam session yet. Start roaming, then verify.', '缺少本次漫游会话，先开始漫游再验证。'),
+    'roamG1.arrival.reason.SESSION_NOT_OWNED': ("This roam session doesn't belong to the current account.", '本次漫游会话不属于当前账号。'),
+    'roamG1.arrival.reason.SESSION_NOT_ACTIVE': ('This roam has ended. Start a new roam, then verify.', '本次漫游已结束，重新开始漫游后再验证。'),
+    'roamG1.arrival.reason.ARRIVAL_TOO_FREQUENT': ('Too many checks. Wait a moment where you are, then try again.', '验证太频繁了，请在原地稍等片刻再试。'),
+    'roamG1.arrival.reason.MISSION_ALREADY_COMPLETED': ('This task is already done. No need to verify again.', '该任务已经完成过了，无需重复验证。'),
+    'roamG1.arrival.reason.ROAM_POI_ADAPTER_DISABLED': ('Roam arrival checks are paused. Try again later.', '漫游到达验证当前已暂停，请稍后再试。'),
+    'roamG1.arrival.reason.POI_UNAVAILABLE': ("The event's referenced place is unavailable. We've told the operators.", '活动引用点当前不可用，已反馈给运营。'),
+    'roamG1.arrival.reason.EVENT_POINT_ADAPTER_DISABLED': ("The event's own points haven't passed the safety check yet, so no reward is counted.", '活动自有点验证尚未完成安全核验，暂不计奖。'),
+    'roamG1.arrival.reason.EVENT_POINT_CONFIG_INVALID': ("The event's own point setup is incomplete, so it can't be verified yet.", '活动自有点配置不完整，暂不能验证。'),
+    'roamG1.arrival.reason.unknown': ("This arrival isn't confirmed yet. Try again later.", '这次到达还没有确认成功，请稍后重试。'),
 }
 
 

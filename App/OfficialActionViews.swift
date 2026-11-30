@@ -101,8 +101,10 @@ import SwiftUI
             case .published(let id): Text("officialAction.published"); Text(String(id))
             case .broadcastSubmitted(let id): Text("officialAction.broadcastSubmitted"); Text(String(id))
             case .invitesIssued(let ids): Text("officialAction.invitesIssued"); Text(ids.map(String.init).joined(separator: ", "))
-            case .arrival(let accepted, let completed, _):
-                Text(accepted ? "officialAction.arrivalAccepted" : "officialAction.arrivalRejected")
+            case .arrival(let accepted, let completed, let reason):
+                // MP pages/roam `verifyEventArrival` / `_arrivalReason`: success line, else the server reason in MP words.
+                Text(LocalizedStringKey(accepted ? "roamG1.arrival.accepted" : OfficialArrivalReasonCopy.key(reason)))
+                    .accessibilityIdentifier("officialAction.arrivalReason")
                 Text(completed ? "officialAction.serverCompleted" : "officialAction.serverNotCompleted")
             case .acknowledged: Text("officialAction.acknowledged")
             }
@@ -441,5 +443,20 @@ struct OfficialParticipationPresentation {
             .cySheet(isPresented: Binding(get: { reviewed != nil }, set: { if !$0 { reviewed = nil } })) { Group {
                 if let reviewed { OfficialActionSheet(coordinator: coordinator, command: reviewed) }
             }.cySheet() }
+    }
+}
+
+/// MP pages/roam `_arrivalReason(reason)`: one sentence per `/api/official/events/{id}/arrivals` refusal code;
+/// unknown or missing codes fall back to 这次到达还没有确认成功，请稍后重试。
+enum OfficialArrivalReasonCopy {
+    static let codes: Set<String> = [
+        "NOT_SIGNED", "ACTIVITY_NOT_LIVE", "LOCATION_INVALID", "LOCATION_ACCURACY_TOO_LOW", "DISTANCE_TOO_FAR",
+        "MOVE_TOO_FAST", "ROAM_CONTEXT_REQUIRED", "SESSION_NOT_OWNED", "SESSION_NOT_ACTIVE", "ARRIVAL_TOO_FREQUENT",
+        "MISSION_ALREADY_COMPLETED", "ROAM_POI_ADAPTER_DISABLED", "POI_UNAVAILABLE", "EVENT_POINT_ADAPTER_DISABLED",
+        "EVENT_POINT_CONFIG_INVALID",
+    ]
+    static func key(_ reason: String?) -> String {
+        guard let reason, codes.contains(reason) else { return "roamG1.arrival.reason.unknown" }
+        return "roamG1.arrival.reason." + reason
     }
 }
