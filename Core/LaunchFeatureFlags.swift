@@ -10,7 +10,9 @@ import FoundationNetworking
 public struct LaunchFeatureFlags: Equatable {
     public static let knownKeys = ["drops", "roamDemoPois", "finishNearbyRoute", "clubMembership", "roamNpcEvent", "roamNpcChat",
                                    "shopNpcChat", "shopNpcVoice", "shopNpcVoiceAvailable", "merchantNpcChat", "communityPostRead", "communityPostWrite",
-                                   "externalGames"]
+                                   "externalGames",
+                                   // Backend ApiConfigController also sends these; MP shezhi.js:68 / participation-detail:204 read them.
+                                   "userInvoice", "freeExploreBundle", "merchantDeskProducts"]
     public let enabled: Set<String>
     public static let allOff = LaunchFeatureFlags(enabled: [])
     public init(enabled: Set<String>) { self.enabled = enabled.intersection(Self.knownKeys) }
