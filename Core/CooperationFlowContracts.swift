@@ -290,7 +290,10 @@ public struct CoopFlowPerkTemplate: Equatable {
 public enum CoopFlowMutation: Equatable {
     case invite(CoopFlowInvitation)
     case handle(inviteID: Int, action: CoopFlowHandle, reason: String?)
-    case apply(topicID: Int, message: String = ""), withdraw(topicID: Int), decline(applyID: Int, scope: String?)
+    case apply(topicID: Int, message: String = "")
+    /// MP wave2 (pages/coop/list/index.js withdrawApply): `{topicId, clubId}`; the backend (ec3abaa7) answers 缺少俱乐部 without clubId.
+    case withdraw(topicID: Int, clubID: Int)
+    case decline(applyID: Int, scope: String?)
     case confirm(registrationID: Int, scope: String?), reject(registrationID: Int, scope: String?)
     case createTemplate(CoopFlowPerkTemplate), deleteTemplate(id: Int)
     case attachPerks(inviteID: Int, templateIDs: [Int])
@@ -336,7 +339,7 @@ public enum CoopFlowMutation: Equatable {
         case .apply(let id, let message):
             try CoopPoolApplicationDraft.validateMessage(message)
             b = ["topicId": try positive(id), "message": .string(message)]
-        case .withdraw(let id): b = ["topicId": try positive(id)]
+        case .withdraw(let id, let club): b = ["topicId": try positive(id), "clubId": try positive(club)]
         case .decline(let id, let scope):
             b = ["applyId": try positive(id)]; if let scope, !scope.isEmpty { b["scope"] = .string(scope) }
         case .confirm(let id, let scope), .reject(let id, let scope):

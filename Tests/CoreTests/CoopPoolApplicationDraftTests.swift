@@ -50,7 +50,7 @@ final class CoopPoolApplicationDraftTests: XCTestCase {
         XCTAssertTrue(review.rows.contains { $0.id == "message" && $0.value == .text(raw) })
         for key in ["clubId", "merchantId", "toId", "inviteType", "confirmation"] { XCTAssertEqual(review.requestBody[key], .null) }
     }
-    func testWithdrawRequestIsByteEquivalentToOriginalShape() throws { XCTAssertEqual(try CoopFlowMutation.withdraw(topicID: 10).body(), .object(["topicId": .id(10)])) }
+    func testWithdrawRequestIsByteEquivalentToOriginalShape() throws { XCTAssertEqual(try CoopFlowMutation.withdraw(topicID: 10, clubID: 3).body(), .object(["topicId": .id(10), "clubId": .id(3)])) }
     func testApplicableStatesAcceptOneExactTopic() throws {
         for state in ["open", "declined", "withdrawn"] { XCTAssertEqual(try CoopPoolApplicationSelection(pool: pool(state: state), topicID: 10).topicID, 10) }
     }

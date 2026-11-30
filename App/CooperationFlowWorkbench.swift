@@ -271,10 +271,9 @@ struct CoopFlowSafetyNotice: View {
                         CoopPoolApplicationEntry(reader: reader, topicID: id, sourcePool: { value }, sourceSession: { loadedSession },
                             sourceGeneration: { generation }, sourceIsCurrent: { resource == .pool && issue == nil && loadedSession == reader.session }, model: poolApplication, owner: poolApplicationOwner)
                     }
-                    if row["state"].text == "applied" { preview(.withdraw(topicID: id), label: "coopflow.withdraw") }
                 }
             case .applications:
-                if row["status"].integer == 0, let id = row["topicId"].integer { preview(.withdraw(topicID: id), label: "coopflow.withdraw") }
+                if row["status"].integer == 0, let id = row["topicId"].integer, let club = row["clubId"].integer, club > 0 { preview(.withdraw(topicID: id, clubID: club), label: "coopflow.withdraw") }
             case .receivedApplications:
                 if loadedSession == reader.session,
                    let context = CoopFlowInvitationContext(receivedApplication: row, session: loadedSession) {

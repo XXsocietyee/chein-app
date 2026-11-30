@@ -372,8 +372,9 @@ import SwiftUI
                                     .buttonStyle(.borderless)
                                     .accessibilityIdentifier("cooperation.list.apply.replyInvite.\(row.applyId)")
                                 }
-                            } else {
-                                CoopListRowActions(secondary: ("cooperation.list.apply.withdraw", .withdraw(topicID: row.topicId)),
+                            } else if let club = row.clubId, club > 0 {
+                                // MP wave2 withdrawApply sends {topicId, clubId}; a row without its club cannot be withdrawn.
+                                CoopListRowActions(secondary: ("cooperation.list.apply.withdraw", .withdraw(topicID: row.topicId, clubID: club)),
                                                    primary: nil, identifier: "cooperation.list.withdraw.\(row.topicId)") { rowAction = .init(operation: $0) }
                             }
                         }

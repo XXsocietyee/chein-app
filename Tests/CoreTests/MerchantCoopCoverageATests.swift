@@ -227,17 +227,17 @@ final class MerchantCoopCoverageATests: XCTestCase {
         let service = CoopFlowService(configuration: try APIConfiguration(baseURL: base), transport: transport)
         let session = try CoopFlowSession(accountID: 7, epoch: 1, token: "synthetic-token")
         do {
-            _ = try await service.perform(.withdraw(topicID: 3), session: session)
+            _ = try await service.perform(.withdraw(topicID: 3, clubID: 4), session: session)
             XCTFail("pool withdraw stays unsent")
         } catch {
             XCTAssertEqual(error as? CoopFlowFailure, .disabled)
         }
         XCTAssertTrue(transport.requests.isEmpty)
-        XCTAssertEqual(CoopFlowMutation.withdraw(topicID: 3).path, "api/coop/pool/withdraw")
+        XCTAssertEqual(CoopFlowMutation.withdraw(topicID: 3, clubID: 4).path, "api/coop/pool/withdraw")
         let method = "POST"
         XCTAssertEqual(method, "POST")
-        guard case .object(let fields) = try CoopFlowMutation.withdraw(topicID: 3).body() else { return XCTFail("withdraw body") }
-        XCTAssertEqual(Set(fields.keys), ["topicId"])
+        guard case .object(let fields) = try CoopFlowMutation.withdraw(topicID: 3, clubID: 4).body() else { return XCTFail("withdraw body") }
+        XCTAssertEqual(Set(fields.keys), ["topicId", "clubId"])
         XCTAssertEqual(CoopFlowFinancialContract.refundRetryPath, "api/coop/deposit/refund/retry")
         XCTAssertEqual(["topicId", "inviteId"], ["topicId", "inviteId"])
     }

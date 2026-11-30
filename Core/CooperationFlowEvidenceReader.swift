@@ -43,9 +43,9 @@ import Foundation
             let pool = try await reader.read(.pool)
             let row = try unique(pool["rows"].rows, key: "topicId", id: topic)
             return CoopFlowEvidence(baseline: .object(["pool": row, "hasClub": pool["hasClub"]]), permitted: pool["hasClub"].flag == true && ["open", "declined", "withdrawn"].contains(row["state"].text ?? ""))
-        case .withdraw(let topic):
+        case .withdraw(let topic, let club):
             let rows = try await reader.read(.applications)
-            let row = try unique(rows.rows, key: "topicId", id: topic)
+            let row = try unique(rows.rows?.filter { $0["clubId"].integer == club }, key: "topicId", id: topic)
             return CoopFlowEvidence(baseline: row, permitted: row["status"].integer == 0)
         case .decline(let id, let scope):
             let rows = try await reader.read(.receivedApplications)
