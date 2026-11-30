@@ -128,6 +128,54 @@
           }
         }
       }
+    },
+    "projectEdit.validation.priceNegative": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The price can't be negative."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "价格不能为负数"
+          }
+        }
+      }
+    },
+    "projectEdit.validation.priceFormat": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the ticket price as a number with at most 2 decimal places."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票价须为数字，最多两位小数"
+          }
+        }
+      }
+    },
+    "projectEdit.validation.priceMax": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ticket price can't exceed 99999.99."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票价不能超过 99999.99"
+          }
+        }
+      }
     }
   }
 }

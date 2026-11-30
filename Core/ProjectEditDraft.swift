@@ -275,6 +275,26 @@ public struct ProjectEditIssue: Identifiable, Equatable {
 }
 
 public enum ProjectEditValidation {
+    /// MP utils/price-input.js (used by wave2 3a2ab5e6 publish/fabu ticket prices) `MAX_PRICE`.
+    public static let maxTicketPrice = Decimal(string: "99999.99")!
+    /// MP `typingPrice`: keep digits and the first dot, at most 2 decimals; the value stays a string while typing.
+    public static func typingPrice(_ raw: String) -> String {
+        var s = raw.filter { $0.isASCII && ($0.isNumber || $0 == ".") }
+        if let dot = s.firstIndex(of: ".") {
+            let tail = s[s.index(after: dot)...].filter { $0 != "." }.prefix(2)
+            s = String(s[...dot]) + tail
+        }
+        return s
+    }
+    /// MP `priceIssue`: nil when fine; otherwise the validation key suffix.
+    /// priceNegative 价格不能为负数 · priceFormat 票价须为数字，最多两位小数 · priceMax 票价不能超过 99999.99
+    public static func ticketPriceIssue(_ value: String) -> String? {
+        let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.hasPrefix("-"), decimal(text) != nil { return "priceNegative" }
+        guard text.range(of: #"^[0-9]+(\.[0-9]{1,2})?$"#, options: .regularExpression) != nil,
+              let price = Decimal(string: text, locale: Locale(identifier: "en_US_POSIX")) else { return "priceFormat" }
+        return price > maxTicketPrice ? "priceMax" : nil
+    }
     public static func decimal(_ value: String) -> Decimal? {
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         guard text.range(of: #"^-?[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil else { return nil }
@@ -355,7 +375,8 @@ public enum ProjectEditValidation {
             }
             need((try? ticket.saleTimePayloads()) != nil, "ticketSaleDates\(ticket.id)", "dates")
             need(!ticket.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "ticketName\(ticket.id)", "ticketName")
-            need(decimal(ticket.price).map { $0 >= 0 } ?? false, "price\(ticket.id)", "price")
+            if ticket.price.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { need(false, "price\(ticket.id)", "price") }
+            else if let issue = ticketPriceIssue(ticket.price) { need(false, "price\(ticket.id)", issue) }
             need(Int(ticket.totalStock).map { $0 >= 0 } ?? false, "stock\(ticket.id)", "number")
             need(ticket.familyAgesValid, "ticketChildAge\(ticket.id)", "childAge")
             // An absent server team size reads back as "" (unknown, never an invented 0) and stays valid; it is omitted from the payload.

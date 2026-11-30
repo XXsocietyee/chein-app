@@ -140,6 +140,19 @@ final class ProjectEditTests: XCTestCase {
         XCTAssertTrue(try ProjectEditTicket().saleTimePayloads().isEmpty)
     }
     private func session(_ account: Int = 901, epoch: UInt64 = 1, scope: String = "fixture-cn") throws -> ProjectEditSession { try .init(accountID: account, epoch: epoch, storageNamespace: scope) }
+    /// MP utils/price-input.js typingPrice/priceIssue (wave2 3a2ab5e6 ticket prices).
+    func testTicketPriceTypingAndIssuesFollowMiniProgram() {
+        XCTAssertEqual(ProjectEditValidation.typingPrice("12.349"), "12.34")
+        XCTAssertEqual(ProjectEditValidation.typingPrice("a3.9.9"), "3.99")
+        XCTAssertEqual(ProjectEditValidation.typingPrice("39."), "39.")
+        XCTAssertNil(ProjectEditValidation.ticketPriceIssue("99999.99"))
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("100000"), "priceMax")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("-1"), "priceNegative")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("1.234"), "priceFormat")
+        XCTAssertEqual(ProjectEditValidation.ticketPriceIssue("39."), "priceFormat")
+        var d = ProjectEditSyntheticFixtures.draft(); d.tickets[0].price = "100000"
+        XCTAssertTrue(ProjectEditValidation.issues(d).contains { $0.key == "projectEdit.validation.priceMax" })
+    }
     func testMissingAndFreePriceAreDifferent() {
         var d = ProjectEditSyntheticFixtures.draft(); d.tickets[0].price = ""
         XCTAssertTrue(ProjectEditValidation.issues(d).contains { $0.key == "projectEdit.validation.price" })
