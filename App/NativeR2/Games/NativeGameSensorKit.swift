@@ -18,6 +18,8 @@ import SwiftUI
     /// MP `readfail` / `micdenied`: reports a failed read (true = permission denied or no sensor) without a review.
     let reportFailure: ((Bool) -> Void)?
     @State private var stage: PlayKitSensorStageModel
+    /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
+    @State private var attemptAtRun: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -346,13 +348,19 @@ import SwiftUI
         case .measured:
             return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled && active && stage.payload != nil,
                                     identifier: "playkit.sensor.review", action: {
-                guard let payload = stage.payload else { return }
+                guard var payload = stage.payload else { return }
+                // MP `withAttempt(…, freshAttempt(attemptId, _attemptAtRun))` for quiet-hold / shout.
+                if PlayKitChallengeAttempt.kinds.contains(kind),
+                   let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) {
+                    payload[PlayKitChallengeAttempt.key] = .int(id)
+                }
                 requestReview(stage.submitAction, payload, {})
             })
         case .ready:
             return NativeGameSubmit(title: Text("playkit.sensor.reviewStart"), enabled: enabled && active,
                                     identifier: "playkit.sensor.start", action: {
                 let token = stage.attempt
+                attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
                 requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
                     // Called only after a successful, current server acknowledgement.
                     if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }

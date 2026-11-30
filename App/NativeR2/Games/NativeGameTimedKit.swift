@@ -31,6 +31,8 @@ import SwiftUI
     /// Stopwatch kit: the last stop's reading (MP `over` phase). It stays on screen after the submit resets the run, so a
     /// missed stop keeps 没停准 · deviation · 还有 N 次机会 with 再来一局 as the action; cleared when the next run starts.
     @State private var lastStopMs: Int?
+    /// MP `_attemptAtRun`: the server challenge id held when this run started; only a newer one goes with the submit.
+    @State private var attemptAtRun: Int?
     @FocusState private var typingFocused: Bool
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.locale) private var locale
@@ -416,7 +418,7 @@ import SwiftUI
                 })
             case .measured:
                 return NativeGameSubmit(title: Text("playkit.review"), enabled: enabled, identifier: "playkit.challenge.submit", action: {
-                    requestReview("SUBMIT_REACTION", ["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))], {})
+                    requestReview("SUBMIT_REACTION", withAttempt(["times": .array(reaction.roundsMilliseconds.map(PlayWireValue.int))]), {})
                 })
             default:
                 return nil
@@ -533,8 +535,15 @@ import SwiftUI
         }
         return PlayTimedDisplayLocalization.seconds(Double(elapsed) / 1000, locale: locale)
     }
+    /// MP `sensorContract.withAttempt(…, { attemptId: freshAttempt(attemptId, _attemptAtRun) })`.
+    private func withAttempt(_ payload: [String: PlayWireValue]) -> [String: PlayWireValue] {
+        guard PlayKitChallengeAttempt.kinds.contains(kind),
+              let id = PlayKitChallengeAttempt.fresh(current: segment[PlayKitChallengeAttempt.key], atRunStart: attemptAtRun) else { return payload }
+        var next = payload; next[PlayKitChallengeAttempt.key] = .int(id); return next
+    }
     private func start() {
         guard enabled, validConfiguration else { return }
+        attemptAtRun = PlayKitChallengeAttempt.id(segment[PlayKitChallengeAttempt.key])
         requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
             guard mounted, active, scenePhase == .active else { return }
             expectedRevision = currentRevisionIdentity?() ?? revisionIdentity
@@ -552,7 +561,7 @@ import SwiftUI
         guard timing.phase == .measured else { return }
         switch kind {
         case .countdown: requestReview("SUBMIT_COUNTDOWN", [:], {})
-        case .stopwatch: requestReview("SUBMIT_STOPWATCH", ["stoppedMs": .int(timing.elapsedMilliseconds)], {})
+        case .stopwatch: requestReview("SUBMIT_STOPWATCH", withAttempt(["stoppedMs": .int(timing.elapsedMilliseconds)]), {})
         case .typeIn: requestReview("SUBMIT_TYPE_IN", ["text": .string(input), "elapsedMs": .int(timing.elapsedMilliseconds)], {})
         default: break
         }
