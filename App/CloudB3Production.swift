@@ -228,6 +228,7 @@ struct CloudB3RootModifier: ViewModifier {
             .environment(\.playEmergencyLocationProvider, CloudB3SessionBridge.emergency(for: session))
             .environment(\.imReviewAuditReader, CloudB3SessionBridge.reviewAudit(for: session))
             .environment(\.imReportProgressUnread, reportUnread)
+            .environment(\.imReportProgressRefresh, { await refreshReportUnread() })
             .environment(\.aigcFilingNumber, filingNumber)
             .environment(\.squareRouteMap, CloudB3SessionBridge.routeMap(for: session))
             .task(id: session.account?.id) {
@@ -241,5 +242,14 @@ struct CloudB3RootModifier: ViewModifier {
                 guard !Task.isCancelled, session.account?.id == owner else { return }
                 reportUnread = unread
             }
+    }
+
+    /// MP `subpackageB/pages/im/chat` `onShow` → `loadReportEntry`: re-read the 举报进度 unread count for the same account.
+    @MainActor private func refreshReportUnread() async {
+        let owner = session.account?.id
+        guard owner != nil else { return }
+        let unread = await CloudB3SessionBridge.reportUnread(session)
+        guard !Task.isCancelled, session.account?.id == owner else { return }
+        reportUnread = unread
     }
 }

@@ -875,11 +875,6 @@ Fetched; checked out `origin/mp/r3-activity` (5d31b8c66) and merged `origin/ui/c
 |---|---|---|---|
 | `pages/activity/detail` 票种 card (`index.wxml:85` ticket head + ticket__meta) | `App/ActivityPresentationComponents.swift` `ActivityTicketCard.price` | name · price → 场次时间 · 余票 · window ✓ (unchanged) | A ticket without a server price printed a bare "—" as the headline price. It now reads 价格待确认 / "Price unavailable" (catalog `activity.priceUnknown`, the same words as the activity list and order cards) in secondary subheadline; known prices and 免费 unchanged. Matches `ActivityFlowTests.testNullableTicketValuesStayUnknownAndDetailCannotBook` (`label == "Price unavailable"`), which the dash could not satisfy. Identifier `activity.ticket.price.<id>` kept. Level B; unbuilt here |
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 ### Session (11-29 run after 9596cd904, Square governance confirm sheet)
 Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/combined-r7` (already up to date). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last brief note 15:00 is for k60 Core tests). `k60-states-r3.md` (batch 19, #606–#635) has no `→ activity` row; hand-offs there go to publish / mine. Not done rows are blocked or documented keeps. Area re-scan: remaining "—" on the activity detail facts (分类, 集合点 unconfirmed) are the MP's own `|| '—'` (`scene-play-activity-detail/index.wxml:34,36`), kept. Next hit (OWNER GOAL 03:45 P0/P1, engineering text a player reads): the 动态 governance confirm sheet (Square / post detail → 社区治理, mounted when community writes are approved).
 
@@ -889,9 +884,6 @@ Fetched; checked out `origin/mp/r3-activity` (9596cd904) and merged `origin/ui/c
 
 Gates: `generate_project` ok · scaffold catalog checks 0 missing / 0 untranslated · a11y PASS (0 new) · design consistency PASS · contract_ratchet first pass 48 / baseline 46 / new 2 (both the `square.gov.reviewWarning` packet pin), pin updated, `test_square_journey_chat_integration` + `test_square_structure` OK (18 tests) → **new 0**
 
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 ### Session (11-29 run after 477791439, k60-states #647)
 Fetched; checked out `origin/mp/r3-activity` (477791439) and merged `origin/ui/combined-r7` (92a6b3daf, clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief (last notes 12:40 / 15:00 are for k60 Core tests). Not done rows are blocked or documented keeps. `k60-states-r3.md` batch 20 hands two new rows to activity, in neither receipt: split by half, **A takes #647; B lane: #661 (`SquarePostLocalMediaPresentation:194` inline "正在读取所选图片" → catalog key) is yours.**
 
@@ -899,7 +891,15 @@ Fetched; checked out `origin/mp/r3-activity` (477791439) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #647: 套餐订单状态 empty (`subpackagePass` bundle order, pushed page) | `App/BundleOrderStatusView.swift:105` | banner → order body → empty ✓ (unchanged) | With no order and no receipt banner the pushed page showed a bare `ContentUnavailableView` (inline `Cloud03Copy.line` words) with no way forward. Now `RouteUnavailableState(identifier: "bundle.order.empty", title: Text("cloud03.order.empty"))` (existing catalog key: 还没有可显示的订单 / "No order to show") with the shared 返回 / Back action; `.listRowBackground(Color.clear)` kept. Level C; unbuilt here |
 
->>>>>>> origin/ui/combined-r7
+
+### Session (11-29 run after 37015b12a, k60-states batch 21 #687 / #692)
+Fetched; checked out `origin/mp/r3-activity` (37015b12a) and merged `origin/ui/combined-r7` (clean). Latest sweep still 8b103a0d8 (02:51); no new mp-activity finding in the brief. `k60-states-r3.md` batch 21 (cf5666d2a) hands two new rows to activity: **#687** and **#692** (A takes both; #661 stays with the B lane).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| k60-states #687: 套餐下单摘要 bundle order summary sheet (`subpackagePass` bundle buy) | `App/BundleOrderSummarySheet.swift` | bundle row → price rows → pay → 包含内容 ✓ (unchanged) | The pay button's 处理中… / 确认支付 and the fixed labels (订单摘要 title, 套餐价, 有效期, 合计, 包含内容) were inline `copy.t(zh, en)`; now `BundleStall` catalog keys `summary.*` (7 keys, en + zh-Hans). The counted lines (包含 N 项, 购买后 N 天) keep `CoreLoopCopy.count` plurals. Level C; unbuilt here |
+| k60-states #692: 套餐预约时段 reserve window empty | `App/BundleReserveWindowView.swift:34` | — (no MP page: `subpackagePass` has no reserve page; native-only section) | Checked, kept: it is a `Section` inside `BundleMerchantStallView`'s list, not a page, so the host's own navigation (back / close) is the way forward; a 刷新 would re-read the same validity window. No change |
+
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
@@ -921,6 +921,7 @@ Fetched; checked out `origin/mp/r3-activity` (477791439) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-29 run after 37015b12a (#687): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `BundleStall.xcstrings` JSON ok
 - 11-29 run after 477791439 (#647): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**
 - 11-29 run after 5d31b8c66 (ticket price): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure` OK (10)
 - 11-29 run after 71016e9ba (bundle transfer): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0**

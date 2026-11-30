@@ -153,7 +153,7 @@ import Combine
                             if let image = phase.image {
                                 GeometryReader { geometry in
                                     ZStack {
-                                        Color.gray.opacity(0.15)
+                                        CYColor.bgSurfaceSubtle
                                         image.resizable().scaledToFit().frame(width: geometry.size.width * editor.widthPercent / 100, height: geometry.size.height)
                                     }.frame(width: geometry.size.width, height: geometry.size.height)
                                 }.frame(height: 240).onAppear { editor.imageReady(scene) }

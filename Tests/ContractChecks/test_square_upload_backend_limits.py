@@ -1,4 +1,5 @@
 """Source-text checks only; no Swift execution, real image validation or upload."""
+import json
 from pathlib import Path
 import re
 import unittest
@@ -54,8 +55,11 @@ class SquareUploadBackendLimitSourceTests(unittest.TestCase):
         self.assertNotIn('jpegData(', inspector)
         self.assertNotIn('pngData(', inspector)
         presentation = self.read('App/SquarePostLocalMediaPresentation.swift')
-        self.assertIn('Choose a JPEG or PNG image, or remove this selection.', presentation)
-        self.assertIn('请选择 JPEG 或 PNG 图片，或移除此选择。', presentation)
+        # Copy lives in the catalog since k60-states #661 (mp-activity-b): the key in Swift, JPEG/PNG wording in both languages.
+        self.assertIn('t("square.localMedia.failed")', presentation)
+        catalog = json.loads(self.read('Resources/Localizable.xcstrings'))['strings']['square.localMedia.failed']['localizations']
+        self.assertIn('Choose a JPEG or PNG photo, or remove it.', catalog['en']['stringUnit']['value'])
+        self.assertIn('请选择 JPEG 或 PNG 图片，或移除此选择。', catalog['zh-Hans']['stringUnit']['value'])
         self.assertNotIn('WebP', presentation)
 
     def test_single_file_multipart_and_community_receipt_lane_are_preserved(self):
