@@ -861,6 +861,20 @@ Slice notes:
 - Money writes: coupon publish/stop only on a test transport with its own dormant grant; the default sends nothing. `ReleaseMoneyWriteSwitch` untouched. `api/asset/withdraw` has no request at all.
 - `swiftc` not run; files checked for the 03:10 / 12:40 traps (no `await` inside assertions, no `hash`/`name`/`description` properties, every throwing call has `try`, no `"#` inside `#"…"#`, type names unique in `Tests/`).
 
+## Slice 28 (11-30): club original post/comment operation family (prefix-built), 4 paths
+
+| path | method | test | status |
+|---|---|---|---|
+| `/api/club/post/operation/create` | POST JSON `receiptNamespace, operationId, requestId, operationKind=create, clubId, postId=0, commentId=0, version=0, content, images` (`;`-joined) + `type=2` (notice) + `refType, refId` (play record) | `K60ClubOriginalOperationContractTests.testOriginalPostCreateIsJSONPostWithIdentityContentImagesNoticeAndRef` | pinned (MP `pages/club/detail` 发布动态: notice toggle + 带上一次游玩记录; ACK receipt `resultPostId, resultVersion, sourceSHA256`) |
+| `/api/club/post/operation/update` | POST JSON identity keys with `operationKind=edit`, caller `requestId`, `postId`, post `version` + `content, images` | `K60ClubOriginalOperationContractTests.testOriginalPostEditSendsUpdatePathWithEditKindPostVersionAndOwnRequestID` | pinned (path is `update` while the kind is `edit`) |
+| `/api/club/post/operation/comment/create` | POST JSON the 8 identity keys (`operationKind=comment`, `commentId=0`, post `version`) + `content` (exactly) | `K60ClubOriginalOperationContractTests.testOriginalCommentCreateIsJSONPostWithIdentityAndContentOnly`, `testOriginalCommentRejectionSendsOneWriteAndDoesNotAcknowledge` | pinned (ACK needs `resultPostId, resultVersion, resultCommentId`; REJECTED never acknowledges) |
+| `/api/club/post/operation/comment/receipt` | POST JSON the 8 identity keys only (no `content`, no query) | `K60ClubOriginalOperationContractTests.testLostCommentWriteRecoversThroughBodyOnlyReceiptWithIdentityKeys`, `testCommentReceiptFromAnotherOperationIsStale` | pinned (lost write → journal → restart → receipt settles; foreign `operationId` is `.stale`) |
+
+Slice notes:
+- Real Core senders: `ClubCommunityCoordinator` → `ClubPostOriginalService.submit` / `ClubCommentOriginalService.submit` / `.queryOutcome`. `testShippedOriginalServicesAreDormant` pins that the shipped defaults allow neither reads nor writes (and writes need reads). No Core model change: the receipt decoders already keep every field the MP flow uses.
+- Prefix re-scan (`"api/<a–f>…/" + suffix` in Core): `coop/`, `free-explore/bundle/`, `city-game/{territory/property,neutral-tasks,onsite-tasks,acquisition,arrival-evidence,game/action}/`, `channels/`, `channel-platform/…/requests/`, `circle-theme/session/`, `club/lead/`, `club/post/`, `content-draft/`, `friend/`, `city-value/visits/` all have their concrete suffixes in a receipt row already. This was the last unpinned family.
+- `swiftc` not run; file checked for the 03:10 / 12:40 traps (no `await` inside assertions, no `hash`/`name`/`description` properties, every throwing call has `try`, no raw strings, type names unique in `Tests/`).
+
 ## Next slices (not done yet)
 
-After slice 27 the recount (Core `api/` literals a–f with no row in any `k60-contracts*` receipt, `{}` templates matched to their `{id}` rows) is empty. Left in the slice: `api/club/post/operation/comment/` + suffix (`ClubCommentOriginalService`, e.g. `comment/receipt`) is built from a prefix literal and has no own pin yet; next run pins it, then re-scans a–f for paths assembled from prefixes.
+After slice 28 both the literal recount and the prefix re-scan for a–f are empty. Next runs re-run both scans after each `ui/combined-r7` merge and pin any new a–f path Core gains.
