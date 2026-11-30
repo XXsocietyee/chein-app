@@ -1304,3 +1304,10 @@ Gates: generate_project OK · check_scaffold PASS · a11y lint 0 new · design c
 - Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8. `mp/r3-k60-states` batch 26 (033a7cb98): no new `→ roam` row (#333–#336, #342, #385–#393, #551 closed in continues 95 / 98 / 108). B lane `0d63e600f`: B half done.
 - Re-scan of `App/Roam*`, `App/Nearby*`, `App/NativeR2/MapHome/*`: no `.font(.system(size:))`, `.tracking`, `.kerning` or `Color(red:)`.
 - Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
+
+## Round 3 continue (128) — merge `ui/combined-r7`; no new roam input
+
+- Base `origin/mp/r3-roam` (432322f2b) + merged `ui/combined-r7` (f7a25b543). Conflicts only in other lanes' receipts (ds-consistency, mp-activity, mp-club, mp-home, mp-journey, mp-mine, mp-nav, mp-states) → taken from combined.
+- Roam-area files touched by the merge: `App/NearbyTeamReportEntry.swift` (mp-activity-b moved 举报队伍 copy to catalog keys `nearby.team.report` / `nearby.team.reportA11y`; both keys present, catalog parses) and `CityOrientationEventDetailList.swift` (city lane). No regression to roam screens.
+- Brief unchanged (handoff-r2 fceaa6afd; no new roam finding). Sweep still 8b103a0d8.
+- Open A-half rows unchanged (compiled pass: P2-7 map POI 点亮, citystamp write step, P21 mini bar, K50-p01 fog lag; owner value: P1-22). **A half done**.
