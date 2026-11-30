@@ -25,7 +25,8 @@ struct MotionR2FinishHeroSection: View {
                                      captionKey: "motion2.finish.time", mood: MotionR2Mood.forFraction(fraction))
                 }
                 if total > 0 {
-                    MotionR2FillGauge(fraction: fraction, valueText: "\(doneCount)/\(total)", captionKey: "motion2.finish.intensity")
+                    MotionR2FillGauge(fraction: fraction, valueText: "\(doneCount)/\(total)", captionKey: "motion2.finish.intensity",
+                                      spokenValue: Text("a11y.value.ofTotal \(doneCount) \(total)"))
                 }
             }
             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
