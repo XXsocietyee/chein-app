@@ -104,7 +104,7 @@ def source_identity(root=ROOT, environ=None):
     require(not git(root, 'status', '--porcelain', '--untracked-files=all'), 'Current checkout has uncommitted files')
     require(env.get('GITHUB_WORKFLOW_SHA',head)==head,'Workflow/source SHA differs')
     if env.get('CI')=='true':
-        require(env.get('GITHUB_REPOSITORY')=='liboyang42-cpu/chengyin-ios' and env.get('GITHUB_EVENT_NAME') in {'push','pull_request','workflow_dispatch'},'Unexpected current CI origin')
+        require(env.get('GITHUB_REPOSITORY')=='XXsocietyee/chein-app' and env.get('GITHUB_EVENT_NAME') in {'push','pull_request','workflow_dispatch'},'Unexpected current CI origin')
     result = {'sha': head, 'tree': git(root, 'rev-parse', 'HEAD^{tree}').decode().strip()}
     for key, name in [('run_id', 'GITHUB_RUN_ID'), ('attempt', 'GITHUB_RUN_ATTEMPT')]:
         value = env.get(name, '1')

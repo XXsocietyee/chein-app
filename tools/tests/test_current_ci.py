@@ -523,3 +523,21 @@ class ExactBaseMigrationReviewControls(unittest.TestCase):
                 snapshot['sources'][0]['sha256']='e'*64
                 with self.assertRaisesRegex(ValueError,'source changed'):ci.refresh(root,self.DEV,self.DEV)
                 self.assertEqual(path.read_bytes(),saved)
+
+
+class CurrentCIOriginControls(unittest.TestCase):
+    def test_ci_origin_is_pinned_to_this_repository_and_known_events(self):
+        import subprocess, tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            (root / 'a.txt').write_text('a\n')
+            subprocess.run(['git', '-C', str(root), 'add', 'a.txt'], check=True)
+            subprocess.run(['git', '-C', str(root), '-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '-m', 'a'], check=True)
+            ok = {'CI': 'true', 'GITHUB_REPOSITORY': 'XXsocietyee/chein-app', 'GITHUB_EVENT_NAME': 'workflow_dispatch'}
+            self.assertEqual(ci.source_identity(root, ok)['run_id'], '1')
+            for change in ({'GITHUB_REPOSITORY': 'liboyang42-cpu/chengyin-ios'}, {'GITHUB_REPOSITORY': 'someone/fork'},
+                           {'GITHUB_REPOSITORY': ''}, {'GITHUB_EVENT_NAME': 'schedule'}):
+                with self.assertRaisesRegex(ValueError, 'Unexpected current CI origin'):
+                    ci.source_identity(root, dict(ok, **change))

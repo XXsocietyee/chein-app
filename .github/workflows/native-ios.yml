@@ -1,7 +1,7 @@
 name: Current native checks
 on:
   push:
-    branches: [main, integration/wave2-20261019, codex/ios-main-integration-20261101]
+    branches: [main, integration/wave2-20261019, codex/ios-main-integration-20261101, parity/g1-integration, ui/combined-r7]
   workflow_dispatch:
     inputs:
       mode:
