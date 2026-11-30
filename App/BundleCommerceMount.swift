@@ -77,7 +77,7 @@ enum BundleCommerceEntry: String, CaseIterable, Identifiable {
         case .cancel: return ChannelCopy.text("取消预约", "Cancel reservation", locale: locale)
         case .exitSwap: return ChannelCopy.text("更换商家", "Swap merchant", locale: locale)
         case .transfer: return ChannelCopy.text("转赠", "Transfer", locale: locale)
-        case .review: return ChannelCopy.text("评价", "Reviews", locale: locale)
+        case .review: return ChannelCopy.text("商家公开评价", "Public merchant reviews", locale: locale) /* MP free-explore/index.wxml:81 */
         case .renewal: return ChannelCopy.text("续期意向", "Renewal plans", locale: locale)
         case .appeal: return ChannelCopy.text("申诉", "Appeal", locale: locale)
         }
@@ -862,12 +862,12 @@ enum BundleCommerceFailure {
                             NavigationLink {
                                 PublicMerchantHomeView(target: .ownerMemberID(owner), context: publicMerchant)
                             } label: {
-                                Text(verbatim: ChannelCopy.text("评价本次预约的商家", "Review this merchant", locale: locale))
+                                Text(verbatim: ChannelCopy.text("商家评价", "Merchant reviews", locale: locale) /* MP free-explore/index.wxml:47,62 */)
                             }
                             .accessibilityIdentifier("bundle.commerce.review.merchant.\(owner.rawValue)")
                         }
                     } footer: {
-                        Text(verbatim: ChannelCopy.text("评价需 2～1000 字，审核通过后公开", "Reviews need 2–1000 characters and are public after moderation", locale: locale))
+                        Text(verbatim: ChannelCopy.text("填写本次体验（2～1000字）", "Describe this visit (2–1000 characters)", locale: locale))
                     }
                 }
                 .listStyle(.insetGrouped)
