@@ -82,7 +82,7 @@ import SwiftUI
         } else if node.visitCheck == .online {
             Text("playFree.story.unlock.scan")
         } else {
-            Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
+            Text("playFree.story.unlock.gps \(PlayArrivalPolicy.visitRadiusMeters(configured: node.visitRadius))")
         }
     }
 

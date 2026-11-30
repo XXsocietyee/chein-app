@@ -14,6 +14,11 @@ S = {
     'playTools.pref.motion': ('Motion effects', '动态效果'),
     'playTools.pref.motion.reduced': ('Reduced', '已减少'),
     'playTools.pref.motion.normal': ('Playing normally', '正常播放'),
+    # 完成 banner, mode 2 (pages/play/index.wxml .banner)
+    'playx.finish.banner.shopDay': ('This round of exploring is complete', '本轮探索已完成'),
+    'playx.finish.banner.shopDay.claim': ("See what today brought", '看看这一天的收获'),
+    # 首站 sheet-note (pages/play/index.wxml), radius from PlayArrivalPolicy.startRadiusMeters
+    'playArrival.start.hint.mp %lld': ('First stop not reached yet: only the start checks your location within %lld m of the starting point, or scan the code to arrive.', '首站尚未到达：仅开局需在起点 %lld 米内核验定位，或扫码到达。'),
 }
 
 

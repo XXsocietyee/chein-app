@@ -529,9 +529,9 @@ struct FreeExplorationStoreName: View {
             } else if node.visitCheck == .online {
                 Text("playFree.story.unlock.scan")
             } else {
-                Text("playFree.story.unlock.gps \(node.visitRadius ?? PlayArrivalPolicy.visitDefaultRadiusMeters)")
+                Text("playFree.story.unlock.gps \(PlayArrivalPolicy.visitRadiusMeters(configured: node.visitRadius))")
             }
-            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context) }
+            if let arrival { PlayArrivalControl(arrival: arrival, nodeID: node.id, context: context, visitRadius: node.visitRadius) }
         }
     }
 }
@@ -579,14 +579,18 @@ struct FreeExplorationStoreName: View {
     @Bindable var arrival: PlayArrivalService
     let nodeID: Int
     let context: PlayInteractionContext?
+    /// The author's configured visit radius; shown clamped to 300–500 m (MP arrival-radius.js `visitRadius`).
+    var visitRadius: Int? = nil
     var body: some View {
         if let kind = arrival.offer(for: nodeID) {
             VStack(alignment: .leading, spacing: 8) {
                 switch kind {
-                case .start: Text("playArrival.start.hint").font(.subheadline)
+                case .start:
+                    // MP pages/play/index.wxml sheet-note: 首站尚未到达：仅开局需在起点 300 米内核验定位，或扫码到达。
+                    Text("playArrival.start.hint.mp \(Int(PlayArrivalPolicy.startRadiusMeters))").font(.subheadline)
                 case .stationTap: Text("playArrival.station.hint").font(.subheadline)
                 case .freeVisit:
-                    Text("playArrival.visit.hint \(PlayArrivalPolicy.visitDefaultRadiusMeters)").font(.subheadline)
+                    Text("playArrival.visit.hint \(PlayArrivalPolicy.visitRadiusMeters(configured: visitRadius))").font(.subheadline)
                 }
                 switch arrival.phase {
                 case .locating: ProgressView("playArrival.locating")

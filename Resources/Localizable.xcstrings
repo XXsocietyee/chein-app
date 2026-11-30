@@ -383882,6 +383882,57 @@
           }
         }
       }
+    },
+    "playx.finish.banner.shopDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This round of exploring is complete"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本轮探索已完成"
+          }
+        }
+      }
+    },
+    "playx.finish.banner.shopDay.claim": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See what today brought"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看看这一天的收获"
+          }
+        }
+      }
+    },
+    "playArrival.start.hint.mp %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "First stop not reached yet: only the start checks your location within %lld m of the starting point, or scan the code to arrive."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "首站尚未到达：仅开局需在起点 %lld 米内核验定位，或扫码到达。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

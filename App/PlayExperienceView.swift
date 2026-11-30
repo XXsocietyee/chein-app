@@ -692,13 +692,16 @@ struct PlayThemeMusicKey: Equatable {
                         }
                     }
                     if let snapshot = model.snapshot, snapshot.availability == .completed, model.hasCurrentMediaSnapshot {
-                        // mp-journey r3 (MP pages/play/index.wxml 通关 banner): N 处旧址已点亮 over 领取你的城市足迹卡.
+                        // mp-journey r3 (MP pages/play/index.wxml 通关 banner): N 处旧址已点亮 over 领取你的城市足迹卡;
+                        // mode 2: 本轮探索已完成 over 看看这一天的收获.
                         let lit = snapshot.visibleNodes.filter { snapshot.isDone($0) }.count
+                        let shopDay = snapshot.result.mode == 2
                         Button { finishScreen = true } label: {
                             Label {
                                 VStack(alignment: .leading, spacing: 2) {
-                                    Text("playx.finish.banner.lit \(lit)").font(.footnote).foregroundStyle(.secondary)
-                                    Text("playx.finish.banner.claim").font(.headline)
+                                    (shopDay ? Text("playx.finish.banner.shopDay") : Text("playx.finish.banner.lit \(lit)"))
+                                        .font(.footnote).foregroundStyle(.secondary)
+                                    Text(LocalizedStringKey(shopDay ? "playx.finish.banner.shopDay.claim" : "playx.finish.banner.claim")).font(.headline)
                                 }
                             } icon: { Image(systemName: "rosette") }
                         }
