@@ -45,7 +45,7 @@ public enum IMSystemCardTarget {
         case activity(Int)
         case topic(Int)
         case squarePost(Int)
-        case blockedCouponWallet
+        case couponWallet
     }
 
     public struct Action: Equatable {
@@ -89,7 +89,7 @@ public enum IMSystemCardTarget {
         let open = openURL(actionValue)
         let bcID = positiveID(string(card["bcId"]))
         if open == nil && !(buttonIndex == nil && bcID != nil) { return nil }
-        if case .blockedCouponWallet = open { return Action(open: .blockedCouponWallet, bcID: bcID) }
+        if case .couponWallet = open { return Action(open: .couponWallet, bcID: bcID) }
         return Action(open: open, bcID: bcID)
     }
 
@@ -113,7 +113,7 @@ public enum IMSystemCardTarget {
 
     public static func openURL(_ action: Any?) -> Open? {
         guard let action = action as? String else { return nil }
-        if action == "/subpackageMember/coupon-wallet/index" { return .blockedCouponWallet }
+        if action == "/subpackageMember/coupon-wallet/index" { return .couponWallet }
         guard let range = action.range(of: #"^/(pages/activity/detail/index|pages/topic/index/index|pages/square/detail/index)\?id=([1-9]\d*)$"#, options: .regularExpression),
               range == action.startIndex..<action.endIndex else { return nil }
         let idText = String(action.split(separator: "=").last ?? "")

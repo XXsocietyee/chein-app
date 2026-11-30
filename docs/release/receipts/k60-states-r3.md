@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–24)
+## Shared fixes (batches 1–25)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -56,6 +56,7 @@ Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed 
 | F28 (batch 18) | Shared social state `SocialIssueView` (`App/SocialAccountComponents.swift`) showed `APIError.unauthorized` / `SocialActionBlock.signIn` as 请登录后继续。 with only 重试 (or nothing): F21's cause in the social kit | 17 call sites: social read host (friends, public profile, guides, invites), action editor `SocialActionViews:43,90` (square comment / post compose), message media `SocialMessageMediaView:18`, … | signed-out errors show one `.borderedProminent` 登录 (`mp.common.signIn`, identifier `<identifierPrefix>signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)`; other errors keep 重试 and the page's `identifierPrefix + "retry"` identifier |
 | F29 (batch 23) | Shared square state `SquareIssueView` (`App/SquareComponents.swift`) showed `APIError.unauthorized` (square.unauthorized) and `SquareReadFailure.signInRequired` (square.signInRequired) with only 重试, which reloads into the same 401: a signed-out dead end (F24 cause) | 广场详情 + 评论 (`SquareDetailView:68,82,150`, every `SquareIssueView`) | signed-out errors show one `.borderedProminent` 登录 (`mp.common.signIn`, identifier `square.signIn`) via `rootSignIn.signedOutAction(fallback: rootTabSwitch)` (F21 pattern), also under a section title (评论加载失败); with neither root sheet nor tab switch, 重试 stays. Other errors unchanged, `square.error` / `square.retry` identifiers kept |
 | F30 (batch 23) | Shared Me collection state `AccountCollectionIssueView` (`App/AccountCollectionComponents.swift`) offered 登录 only for favorites / coupon wallet with a host `profileReadSignIn`; every other `.login` (奖励 `NonCashRewardViews:31,51,127`, pledges) drew the sign-in text with **no action** (retry is off for `.login`) | 我的奖励, 奖励详情, 收藏 / 优惠券 hosts without `profileReadSignIn` | `.login` → 登录 (`auth.signIn`, `.primary`) via the host's `profileReadSignIn` first, else `rootSignIn.signedOutAction(fallback: rootTabSwitch)`, else nothing (no dead button). Copy, kind and `accountCollection.issue` identifier unchanged |
+| F31 (batch 25) | Shared channel-management fallback `NativeChannelManagementUnavailableView` (`App/NativeChannelManagementViews.swift`) was a bare `ContentUnavailableView` (频道管理暂不可用) with **no action**, shown on pushed pages when the channel / guild context is gone: an F11 dead end in a view with 6 callers | 频道目录, 频道详情, 权限 (`NativeChannelManagementViews:191,453,583`), webhook (`NativeChannelManagementWebhookEntry:85`), team channel routes (`SessionTeamViews:73,77`) | same words and icon; `actions:` 返回 / Back (`action.back`, `CYStateActionButton(.secondary)`, identifier `ncm.unavailable.back`) when `isPresented`, nothing on a root (no dead button); container identifier `ncm.unavailable`. Unit test `NativeChannelManagementEntryTests` still constructs it with no arguments |
 
 `CYLoadingState` stays a labelled `ProgressView`: its callers are busy/submitting states inside forms and sheets (P10),
 not page loaders.
@@ -1148,6 +1149,57 @@ Batch 24: **no new shared fix.** The last three F24-cause issue views are privat
 not edits (#758 → mine, #759 #760 → publish). Other new hand-offs: #780 → publish (raw reason code in the paid-install notice, P1) and
 copy-only rows #761 → journey, #762 → publish, #766 #775 → activity, #780 → mine, #787 → home. Gates on this branch: see the commit.
 
+## Matrix — batch 25 (re-check of batch 24 hand-offs + next 32 uncovered player parts: roam share / map / fog / city guide, session entries, registration pay, search map, square video, settings entries, team pool)
+
+Re-check on `combined-r7` @ `fbdc2f827` (by file): **closed** #758 (`CreatorContentViews:206,319` pass `onLogin: rootSignIn.signedOutAction`),
+#759 (`OwnerDraftBrowserView:147` `.unauthorized` → `ownerDraft.signIn.detail` + root 登录), #760 (`WorkshopOwnedLibraryView:247–253`
+`workshopOwned.signIn`), #656 (`TemplateScanResponseEditor:156` now `CYColor.bgSurfaceSubtle`), #638 (`club.gov.customers.clearFilters`),
+#729 (`CooperationDirectoryViews:30` club-required way forward). **Still open:** #780 (`WP09AfterSaleSections:194–198` raw
+`PAID_INSTALL_AUTHORITY_UNAVAILABLE` in the notice) → publish; #750 (`NativeChannelMentionEntry:18` bare `ProgressView()`, `:58` bare
+unavailable) #716 (`NativeChannelMessageAttachmentView:24`) #689 (`ClubHostCertImagesSection:68` sign-in footer text) → club; #692
+(`BundleReserveWindowView:34` no action) → activity; #551 (`NearbyTeamMapViews:299` recruit empty, no action) → roam. Copy-only rows not re-checked.
+
+Columns as batch 1.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 796 | 漫游分享渠道 Roam share channel picker (漫游 → 分享) | `RoamShareChannelPicker` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ catalog keys | — |
+| 797 | 漫游相册分享指引 Roam share album guide | `RoamShareAlbumGuideView` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ (`:45` `#城瘾CityFog` is the brand hashtag, both languages) | — |
+| 798 | 漫游出发前规则 Roam preflight rules | `RoamPreflightRulesView` | ✓ | n/a | n/a | n/a | via root | via host | ✓ | ✓ | ✓ `LocalizedStringKey` rule keys | — |
+| 799 | 漫游地点头部 Roam place header (地点 sheet) | `RoamPlaceHeaderView` | ✓ | via host | n/a | via host (F25) | via root | via host | ✓ | ✓ | ✓ | — |
+| 800 | 护照格缩略图 Roam passport tile thumbnail | `RoamPassportTileThumbnail` | ✓ | n/a (empty value keeps the glyph) | ✓ | n/a | via root | via host | ✓ (`:22` 36 pt art) | ⚠ `:61` track drawn white on `Color.black` in both themes (map surface, OWNER RULE 3 distinctive) | ✓ | **→ roam** (low): keep if intended as the map look; else `CYColor.bgSurfaceSubtle` + `.primary` stroke |
+| 801 | 漫游地图 Roam map view | `RoamMapView` | ✓ | via host | via host | via host | via root | via host | ✓ | ✓ system map | ✓ (`:29` empty `Text("")` is the no-pin a11y value) | — |
+| 802 | 迷雾图层 Roam live fog host | `RoamLiveFogHost` | ✓ | n/a (no fog = nothing) | n/a | n/a | via root | via host | ✓ | ✓ | ✓ | — |
+| 803 | 实时卡片条 Roam live cards strip (P-32 live peek) | `RoamLiveCardsStrip` | ✓ | via host | ✓ empty read = no section (MP) | via host | via root | via host | ✓ `:125,127` `lineLimit(2)` on title/meta | ✓ | ✓ | — |
+| 804 | 本城推荐 Roam city guide | `RoamCityGuide` | ✓ | n/a static catalog | n/a | n/a | n/a (static) | n/a | ✓ `:89` card widens with Dynamic Type | ✓ | ✓ | — |
+| 805 | 漫游区域选择 Roam area picker | `RoamAreaPicker` | ✓ | n/a | n/a | ✓ `:41,53` invalid coordinate lines (`dangerText`) | via root | via host | ✓ | ✓ | ✓ | — |
+| 806 | 主题自玩入口 Session topic self-play | `SessionTopicSelfPlayView` | ✓ | via `TopicSelfPlaySheet` | n/a | ✓ `TopicSelfPlayUnavailableSheet` + 完成 | via root | via session | ✓ | ✓ | ✓ | — |
+| 807 | 主题浏览入口 Session topic browser | `SessionTopicBrowserView` | ✓ | via `TopicBrowserView` (F26) | via host | via host | via root | ✓ F26 登录 | ✓ | ✓ | ✓ | — |
+| 808 | 队伍入口 Session team views (team / channels) | `SessionTeamViews` | ✓ | via host | via host | fixed (F31) `:73,77` channel routes | via root | via session | ✓ | ✓ | ✓ | — |
+| 809 | 报名 sheet Session registration sheet | `SessionRegistrationSheet` | ✓ | via host | n/a | via host | via root | via session | ✓ | ✓ | ✓ | — |
+| 810 | 报名定位保留 Session location holds section | `SessionLocationHoldsSection` | ✓ | via host | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 811 | 候补订单 sheet Registration waitlist order | `RegistrationWaitlistOrderSheet` | ✓ | via host | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 812 | 支付成功时刻 Registration pay moment (OWNER RULE 3 payment) | `RegistrationPayMoment` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:46,51` art frames only; Reduce Motion skips the burst) | ✓ | ✓ | — |
+| 813 | 支付方式行 Registration pay method section | `RegistrationPayMethodSection` | ✓ | n/a | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 814 | 地图画布 Search map canvas | `SearchMapCanvas` | ✓ | via host | via host | via host (F27) | ✓ `:49` offline map label + ground token | via host | ✓ `:131` 44 pt pin hit area | ✓ | ✓ | — |
+| 815 | 地图活动卡 Search map activity card | `SearchMapActivityCard` | ✓ | n/a | n/a | n/a | ✓ `:13` no image when offline | n/a | ✓ shared `QuestifyImageEntityCard` | ✓ | ✓ | — |
+| 816 | 工单入口 Support ticket read entry (我的) | `SupportTicketReadEntry` | ✓ | n/a (link row) | n/a | n/a | via root | via destination | ✓ | ✓ | ✓ | — |
+| 817 | 广场视频 Square post video (compose + player) | `SquarePostVideoViews` | ✓ | via composer | n/a | ✓ `SquarePostLocalMediaIssue` cases | via root | via composer (F29) | ✓ (`:179,215` media frames) | ✓ | ✓ (`:172` VoiceOver full duration units) | — |
+| 818 | 攻略模式卡 Social guide mode row | `SocialGuideXcxParity` | ✓ | n/a | n/a | n/a | via root | via host (F28) | ✓ | ✓ | ✓ | — |
+| 819 | 支线任务入口 Side-quest player entry (map) | `SideQuestPlayerEntry` | ✓ | n/a | ✓ pending-backend line + em dash count | n/a | via root | n/a | ✓ `fixedSize` + 44 pt min height | ✓ | ✓ tabled `MapCoreEntry` | — |
+| 820 | 店铺 NPC 引导 Shop NPC scripted guide | `ShopNPCScriptedGuideView` | ✓ | n/a | ✓ `:25` no rules, `:30` no progress | ✓ `:31,32` unavailable / too large | via root | via host | ✓ | ✓ | ✓ | — |
+| 821 | 支持与安全 Settings support & safety entry | `SettingsSupportSafetyEntry` | ✓ | n/a | n/a | n/a | via root | n/a | ✓ | ✓ | ⚠ `:10` clause is inline zh/en (documented draft pending owner legal text FP-O7) | — (legal copy, owner) |
+| 822 | 我的发票入口 Settings invoice entry | `SettingsInvoiceEntry` | ✓ | via F9 host | via host | via host | via root | ✓ `:44` 登录 (FIN-11-7) | ✓ | ✓ | ✓ | — |
+| 823 | 二次报名统计 Second registration stats | `SecondRegistrationStatsView` | ✓ | n/a (fixture-only until backend) | ✓ | n/a | ✓ `:45` offline example label | n/a | ✓ | ✓ | ✓ | — |
+| 824 | 安全披露横幅 Safety disclosure banner | `SafetyDisclosureBanner` | ✓ | n/a | n/a | n/a | ✓ offline-node disclosure `:19` | n/a | ✓ | ✓ | ✓ | — |
+| 825 | 队伍席位 Team seat facts + join seats | `TeamSeatFactsViews` | ✓ | n/a | ✓ unknown counts draw nothing | n/a | via root | via host | ✓ (`:81,150,163` seat circles `@ScaledMetric`-sized art) | ✓ | ✓ | — |
+| 826 | 团队共享提示 Team pool hint section (play) | `TeamPoolHintSection` | ✓ | n/a | n/a | ✓ `:168` notices + request reference row | via root | ✓ `.notMember` notice | ✓ | ✓ | ⚠ `:25–143,174,178,179` `c.t(zh, en)` inline (hints, skip dialog, timer, 3 notices) | **→ journey** (copy-only): catalog keys; `:179` says 请刷新后重试 with no retry here (low) |
+| 827 | 票券预览 Order pass preview (订单 → 票) | `OrderPassPreviewView` | ✓ | via `VerificationCodeView` | n/a | ⚠ `:14` disabled factory → `ContentUnavailableView` with no action on a pushed page (F11 cause) | via root | via host | ✓ | ✓ | ✓ | **→ activity** (low): `actions:` 返回 when `isPresented`, or `RouteUnavailableState(identifier: "verificationCode.disabled", title: Text("verificationCode.ticket.title"))` |
+
+Batch 25: **F31 applied** (`NativeChannelManagementUnavailableView`, 6 call sites: channel directory / detail / permissions
+`NativeChannelManagementViews:191,453,583`, webhook `NativeChannelManagementWebhookEntry:85`, team channel routes `SessionTeamViews:73,77`;
+also the open part of #157 `:754`). New hand-offs: #826 → journey (copy), #827 → activity (low, F11), #800 → roam (low).
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1176,6 +1228,15 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 25 done (#796–#827) plus the re-check of batch 24: #758 #759 #760 #656 #638 #729 closed by the area lanes. F31 applied
+  (`NativeChannelManagementUnavailableView` 返回). New: #826 → journey (copy), #827 → activity (low, F11), #800 → roam (low).
+  Still open: #780 → publish; #750 #716 #689 → club; #692 → activity; #551 → roam.
+- Batch 26: re-check of batch 25 hand-offs, then the next ~30 uncovered player parts. ~290 left (`/tmp` scan: view files with `body`
+  whose basename is not in this receipt, minus fixtures and audit pages). Next: `Club*` parts (`ClubTopicSettingsReturn`,
+  `ClubRosterBucketContent`, `ClubOpsSettlementViews`, `ClubOpsJoinRequestSections`, `ClubOperationsReviewView`, `ClubNextActivityCard`,
+  `ClubMemberWelcomeSheet`, `ClubMemberReportView`, `ClubKit/*`, `ClubJoinCelebration`, `ClubDetailTabBar`, `ClubActivityListContent` …),
+  then `HomeCityLocationConsentCard`, `Template*` / `Project*` editor parts. Audit pages (`Unified*`, `Wave*`, `*SectionView`
+  diagnostics, ~93 files) still to be confirmed Release-gated in one row.
 - Batch 24 done (#758–#795) plus the re-check of batch 23: #730 closed by mine. No new shared fix. The F24-cause grep is done:
   the last three copies are private per-screen views, handed off as #758 → mine (creator center 登录), #759 #760 → publish
   (owner drafts / workshop library 登录). New: #780 → publish (raw `PAID_INSTALL_AUTHORITY_UNAVAILABLE` in a player notice, P1);
