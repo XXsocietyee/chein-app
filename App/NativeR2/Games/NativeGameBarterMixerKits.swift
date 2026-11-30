@@ -153,6 +153,8 @@ import SwiftUI
     /// MP: the red line goes away once a switch moves (that is a new mix).
     @State private var edited = false
     @State private var side = "before"
+    /// One error haptic per wrong answer (MP nudge + red edge).
+    @State private var wrongPulse = 0
 
     private var passed: Bool { segment["passed"].bool == true }
     private var locked: Bool { passed || segment["finished"].bool == true || !enabled }
@@ -172,9 +174,9 @@ import SwiftUI
         }
         .onAppear(perform: load)
         .onChange(of: segment["tracks"]) { _, _ in load() }
-        .onChange(of: segment["attempts"].integer) { _, _ in edited = false }
+        .onChange(of: segment["attempts"].integer) { _, _ in edited = false; if !passed { wrongPulse += 1 } }
         .onChange(of: publishKey, initial: true) { _, _ in publish(primaryAction) }
-        .sensoryFeedback(.error, trigger: segment["attempts"].integer) { _, _ in !passed }
+        .sensoryFeedback(.error, trigger: wrongPulse)
     }
 
     private func load() {
@@ -239,7 +241,7 @@ import SwiftUI
             } label: {
                 Text("playkit.mixer.compare")
             }
-            .pickerStyle(.segmented)
+            .cyAdaptiveSegmented()
             PlatformAudioHost(rawURL: side == "after" ? mixer.audioAfter : mixer.audioBefore, scope: mediaScope, makeModel: makeAudio)
                 .id(side)
             let caption = side == "after" ? mixer.captionAfter : mixer.captionBefore

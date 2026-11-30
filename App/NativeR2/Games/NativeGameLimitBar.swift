@@ -21,7 +21,7 @@ import SwiftUI
             HStack(spacing: CYSpacing.sm) {
                 Text("playkit.limit.label").font(.footnote.weight(.semibold))
                 ProgressView(value: Double(min(remaining, full)), total: Double(full))
-                    .tint(remaining <= 5 ? CYColor.dangerText : Color.accentColor)
+                    .tint(remaining <= 5 ? CYColor.dangerText : CYColor.brand)
                 if remaining > 0 {
                     Text(verbatim: "\(remaining)s").font(.footnote).monospacedDigit()
                         .contentTransition(.numericText(countsDown: true))
