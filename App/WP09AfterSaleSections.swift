@@ -194,8 +194,8 @@ enum WorkshopPaidInstallAuthority {
     static let reason = "PAID_INSTALL_AUTHORITY_UNAVAILABLE"
     static func confirmSends(host: String?) -> Bool { ReviewedAreaSwitch.moneyPayments(apiHost: host) }
     static func notice(chinese: Bool) -> String {
-        WP09Copy.text("付费安装权限不可用（\(reason)）。不会在这台设备上假装安装已经完成。",
-                      "Paid install authority is unavailable (\(reason)). This device will not pretend an install finished.",
+        WP09Copy.text("付费安装暂未开放。服务器确认前，这台设备不会显示为已安装。",
+                      "Paid installs aren't open yet. This device won't show an install as finished until the server confirms it.",
                       chinese: chinese)
     }
 }
