@@ -108,7 +108,8 @@ import UIKit
             // Existing playback code (play / pause, progress, load failure + retry).
             PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
         } footer: {
-            if let hint = text("hint") { Text(verbatim: hint) }
+            // MP playkit-view `musicCorner.hint`: 坐下来，听完这一首 (no reward promised).
+            if let hint = text("hint") { Text(verbatim: hint) } else { Text("playkit.music.hint") }
         }
     }
 }

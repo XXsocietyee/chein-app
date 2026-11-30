@@ -172,6 +172,14 @@ extension PlayKitScreen {
                     .frame(maxWidth: .infinity)
                     .accessibilityLabel(Text("playkit.hidden.progress \(foundCount) \(total)"))
                     .accessibilityIdentifier("playkit.hidden.progress")
+                // MP `stage.win('全找到了')` once every target is found.
+                if total > 0, foundCount >= total {
+                    Label("playkit.hidden.allFound", systemImage: "checkmark.seal.fill")
+                        .font(.headline)
+                        .foregroundStyle(CYColor.successText)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("playkit.hidden.allFound")
+                }
             } header: {
                 Text("nativeR2.gamesB.hidden.targets")
             }

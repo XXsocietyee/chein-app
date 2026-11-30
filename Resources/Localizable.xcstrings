@@ -180837,6 +180837,23 @@
         }
       }
     },
+    "playkit.hidden.allFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Found them all"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全找到了"
+          }
+        }
+      }
+    },
     "playkit.hidden.scene": {
       "extractionState": "manual",
       "localizations": {
@@ -357333,6 +357350,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续"
+          }
+        }
+      }
+    },
+    "playkit.music.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sit down and listen to this one all the way through."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "坐下来，听完这一首"
           }
         }
       }
