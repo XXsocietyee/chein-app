@@ -1109,4 +1109,4 @@ Re-scan, system entry points without a row (widgets, Control Center, Siri / App 
 | Row | MP edge → native | before | after | status |
 |---|---|---|---|---|
 | (35) Control Center 签到 control → 票夹 | MP 票夹 `subpackageMember/signup/index` (入场码) → Core/QuestWidgetControlIntent.swift `QuestControlRoute.pagePath` | the doc comment still named the old target (`pages/activity/list/index`, activity list) while the code opens 票夹, which misleads the next lane | comment corrected to 票夹 (same target as `QuestWidgetBoard.myActivities`); no behaviour change | done |
-Gates: see commit. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS (comment-only Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
