@@ -83677,13 +83677,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Report"
+            "value": "Report this message"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "举报"
+            "value": "举报这条消息"
           }
         }
       }
@@ -133202,13 +133202,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Message"
+            "value": "Message…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入消息"
+            "value": "发消息…"
           }
         }
       }
@@ -383845,6 +383845,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制 lucide.dev 来源地址"
+          }
+        }
+      }
+    },
+    "profile.complaintProgress.failed.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "处理进展没有加载出来"
+          }
+        }
+      }
+    },
+    "profile.complaintProgress.failed.detail": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Refresh progress to try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请稍后点「刷新进展」再试"
           }
         }
       }

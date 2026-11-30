@@ -93,6 +93,9 @@ public extension ProfileComplaintReadIssue {
     public private(set) var rows: [ProfileComplaintProgressRow] = []
     public private(set) var issue: ProfileComplaintProgressIssue?
     public private(set) var isLoading = false
+    /// MP complaint/index.js:244 historyError: a server or network failure keeps the rows and shows
+    /// 处理进展没有加载出来 · 请稍后点「刷新进展」再试 (index.wxml:88).
+    public private(set) var loadFailed = false
     private let reader: any CoopFlowReading
     private let owner: CoopFlowSession?
     private let isCurrent: @MainActor () -> Bool
@@ -104,7 +107,7 @@ public extension ProfileComplaintReadIssue {
     public var contextMatches: Bool { active && owner != nil && reader.session == owner && isCurrent() }
     public func retire() {
         active = false; generation &+= 1; isLoading = false
-        rows = []; issue = nil
+        rows = []; issue = nil; loadFailed = false
     }
     public func load() async {
         guard contextMatches else {
@@ -112,7 +115,7 @@ public extension ProfileComplaintReadIssue {
             return
         }
         generation &+= 1; let stamp = generation
-        isLoading = true; issue = nil
+        isLoading = true; issue = nil; loadFailed = false
         defer { if generation == stamp { isLoading = false } }
         func current() -> Bool { contextMatches && generation == stamp && !Task.isCancelled }
         do {
@@ -124,6 +127,7 @@ public extension ProfileComplaintReadIssue {
         } catch {
             guard current() else { return }
             if let failure = ProfileComplaintProgressIssue(error) { rows = []; issue = failure }
+            else { loadFailed = true }
         }
     }
 }

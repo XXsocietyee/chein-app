@@ -812,6 +812,15 @@ private struct MessagingBubble: View {
                 identifier: "poll.createEntry"
             ))
         }
+        let peerReport = CYOptionSheetItem<Choice>(
+            id: .peerReport,
+            title: appLocalized("im.chat.more.reportPeer", locale: locale),
+            systemImage: "exclamationmark.bubble",
+            isDanger: true,
+            identifier: "im.chat.more.reportPeer"
+        )
+        // MP im/chat/index.js:17 moreItems: 举报这条消息, 举报对方, 拉黑/解除拉黑, 隐藏会话.
+        var placedPeerReport = false
         for item in items {
             result.append(CYOptionSheetItem(
                 id: .safety(item),
@@ -820,15 +829,12 @@ private struct MessagingBubble: View {
                 isDanger: item == .hide || item == .block,
                 identifier: "im.chat.more.\(identifier(item))"
             ))
+            if item == .report, offersPeerReport { result.append(peerReport); placedPeerReport = true }
         }
-        if offersPeerReport {
-            result.append(CYOptionSheetItem(
-                id: .peerReport,
-                title: appLocalized("im.chat.more.reportPeer", locale: locale),
-                systemImage: "exclamationmark.bubble",
-                isDanger: true,
-                identifier: "im.chat.more.reportPeer"
-            ))
+        if offersPeerReport, !placedPeerReport {
+            // Without the message-report row, 举报对方 still leads the safety rows.
+            let firstSafety = result.firstIndex(where: { if case .safety = $0.id { return true }; return false }) ?? result.endIndex
+            result.insert(peerReport, at: firstSafety)
         }
         return result
     }

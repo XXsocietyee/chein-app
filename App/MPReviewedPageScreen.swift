@@ -1004,7 +1004,10 @@ import SwiftUI
         case "subpackageMember/report-detail/index":
             if let id = reviewedID(query, key: "reportId") {
                 MemberReportProgressDeepLinkScreen(reportID: Int64(id), session: session)
-            } else { unavailable }
+            } else {
+                // MP report-detail/index.wxml:10: no reportId is the missing-param state 链接已失效 with 返回.
+                MemberMissingLinkState(identifier: "reportDetail.missing")
+            }
         case "subpackageMember/coupon/coupon", "subpackageMember/couponInfo/couponInfo":
             // R7-MEM-10-1: coupon.js `operationScope = options.scope === 'MERCHANT' ? 'MERCHANT' : ''`.
             SessionCouponManagementView(scope: query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled ? .merchant : .player) // Lane G.environmentObject(session)

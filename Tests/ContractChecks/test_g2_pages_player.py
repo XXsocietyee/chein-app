@@ -114,6 +114,26 @@ class G2PagesPlayerParity(unittest.TestCase):
                          'settingsNative.about.privacyGuide': '隐私保护指引',
                          'mp.common.reload': '重新加载'})
 
+    # subpackageB im/*, complaint, report-detail.
+    def test_im_complaint_report(self):
+        history = read('App/MessagingHistoryView.swift')
+        self.assertIn('if item == .report, offersPeerReport { result.append(peerReport); placedPeerReport = true }', history)
+        components = read('App/MessagingComponents.swift')
+        self.assertIn('else { queue(model.preparePullRefresh(appearance: model.appearance, input: input)) }', components)
+        self.assertIn('if new == .active, old == .background', components)
+        complaint = read('App/ProfileComplaintPreparationView.swift')
+        self.assertIn('.id(resumeEpoch)', complaint)
+        progress = read('App/ProfileComplaintProgressSection.swift')
+        self.assertIn('} else if model.loadFailed {', progress)
+        screen = read('App/MPReviewedPageScreen.swift')
+        report = screen.split('case "subpackageMember/report-detail/index":', 1)[1].split('case "', 1)[0]
+        self.assertIn('MemberMissingLinkState(identifier: "reportDetail.missing")', report)
+        self.assertCopy({'im.chat.more.report': '举报这条消息', 'im.chat.more.reportPeer': '举报对方',
+                         'message.send.placeholder': '发消息…',
+                         'profile.complaintProgress.failed.title': '处理进展没有加载出来',
+                         'profile.complaintProgress.failed.detail': '请稍后点「刷新进展」再试',
+                         'mp.common.linkExpired': '链接已失效'})
+
 
 if __name__ == '__main__':
     unittest.main()
