@@ -13,7 +13,26 @@ extension PlayKitScreen {
     /// The draft order; a new item list from the server replaces it.
     var nativeSortIDs: [String] {
         let ids = nativeItems.map(\.id)
-        return nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) ? nativeOrder : ids
+        if nativeOrder.count == ids.count && Set(nativeOrder) == Set(ids) { return nativeOrder }
+        // MP `playkit-sort`: a passed round reopens in the server's last submitted order (`lastOrder`), not the shuffle.
+        if raw["passed"].bool == true {
+            let last = (raw["lastOrder"].array ?? []).compactMap(\.text)
+            if last.count == ids.count && Set(last) == Set(ids) { return last }
+        }
+        return ids
+    }
+
+    /// MP `onTapRow`: tap one row to pick it, tap another to swap the two, tap the same row again to cancel.
+    /// Sort reuses `nativeIndex` (bingo / estimate own it on their own kinds) as the picked row.
+    func nativeSortTap(_ index: Int) {
+        guard enabled, !nativeReasoningPassed, nativeSortIDs.indices.contains(index) else { return }
+        guard let picked = nativeIndex, nativeSortIDs.indices.contains(picked) else { nativeIndex = index; return }
+        nativeIndex = nil
+        guard picked != index else { return }
+        var next = nativeSortIDs
+        next.swapAt(picked, index)
+        nativeOrder = next
+        nativeReasoningEdited()
     }
 
     /// Only pairs between items the server currently sends; stale picks drop out.
@@ -50,7 +69,7 @@ extension PlayKitScreen {
         dirty = true
     }
 
-    /// MP sort / match / classify show no attempt rows (a capped kit keeps the HUD 还能错 pill) and no how-to line;
+    /// MP sort / match / classify show no attempt rows (MP feeds sort no max-tries, so no HUD 还能错 pill) and no how-to line;
     /// the judged outcome is one feedback line in place, overall only (the server never says which row is off).
     @ViewBuilder var nativeReasoning: some View {
         switch kind {
@@ -95,7 +114,7 @@ extension PlayKitScreen {
 
     /// MP `playkit-sort`: prompt (shell header) → numbered rows (picture when the item has one; all rows turn green only
     /// once the whole order passed, never per row) → one feedback line → 就这个顺序 on the bottom bar. No how-to line and no
-    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles + VoiceOver move actions.
+    /// attempt rows (MP shows neither; a capped kit keeps the HUD 还能错 pill). System drag handles, MP tap-to-swap, VoiceOver move actions.
     @ViewBuilder var nativeSortSection: some View {
         let ids = nativeSortIDs
         let items = nativeItems
@@ -121,8 +140,15 @@ extension PlayKitScreen {
                         Image(systemName: "checkmark").foregroundStyle(.green).accessibilityHidden(true)
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { nativeSortTap(index) }
+                .listRowBackground(nativeIndex == index && !passed
+                    ? RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous).strokeBorder(Color.accentColor, lineWidth: 2)
+                    : nil)
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel(Text("playkit.sort.rowLabel \(index + 1) \(item?.label ?? id)"))
+                .accessibilityHint(passed ? Text(verbatim: "") : Text("playkit.sort.tapHint"))
+                .accessibilityAddTraits(nativeIndex == index ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction(named: Text("playkit.sort.up")) { nativeMove(index, by: -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { nativeMove(index, by: 1) }
                 .accessibilityIdentifier("playkit.sort.row." + id)
@@ -132,11 +158,13 @@ extension PlayKitScreen {
                 var next = nativeSortIDs
                 next.move(fromOffsets: from, toOffset: to)
                 nativeOrder = next
+                nativeIndex = nil
                 nativeReasoningEdited()
             }
         } footer: {
             nativeReasoningFeedbackLine
         }
+        .sensoryFeedback(.selection, trigger: nativeIndex)
     }
 
     func nativeMove(_ index: Int, by delta: Int) {
@@ -146,6 +174,7 @@ extension PlayKitScreen {
         let value = next.remove(at: index)
         next.insert(value, at: destination)
         nativeOrder = next
+        nativeIndex = nil
         nativeReasoningEdited()
     }
 

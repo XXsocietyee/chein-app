@@ -383797,6 +383797,23 @@
           }
         }
       }
+    },
+    "playkit.sort.tapHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap to pick, then tap another row to swap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "点一下选中，再点另一条对调"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -241,7 +241,8 @@ extension PlayKitScreen {
         guard model.isCurrent, raw.object != nil else { return hud }
         hud.score = raw["score"].integer ?? raw["points"].integer
         let used = raw["attempts"].integer ?? raw["tries"].integer
-        if let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer, cap > 0 {
+        // MP `playkit/index.wxml` feeds no `max-tries` to cy-playkit-sort, so sort shows no 还能错 pill.
+        if kind != .sort, let cap = raw["maxTries"].integer ?? raw["maxAttempts"].integer, cap > 0 {
             hud.triesCap = cap
             hud.triesLeft = max(0, cap - (used ?? 0))
         } else if let used, ![PlayKitScreenKind.typeIn, .sort, .match, .classify].contains(kind) {
