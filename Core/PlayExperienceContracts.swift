@@ -678,6 +678,64 @@ public struct PlayPuzzleSummary: Equatable {
     }
 }
 
+/// MP `pages/play/utils/play-milestone.js` `buildMilestone(count)`: the finish 城市探索 rail over the player's cumulative
+/// completed topics. Tiers 1 / 5 / 10 / 30 / 100. Nil count (no read) means no rail, never a pretend 0.
+public struct PlayMilestone: Equatable {
+    public enum TierState: Equatable { case past, current, future }
+    public struct Tier: Equatable { public let value: Int; public let state: TierState }
+    public struct Next: Equatable { public let value: Int; public let remaining: Int }
+    public static let tierValues = [1, 5, 10, 30, 100]
+    public let count: Int
+    public let tiers: [Tier]
+    public let next: Next?
+    /// 0…100: where the fill stops on an evenly spaced rail.
+    public let progress: Int
+
+    public init?(count: Int?) {
+        guard let count, count >= 0 else { return nil }
+        let values = Self.tierValues
+        let currentIndex = values.lastIndex(where: { count >= $0 }) ?? -1
+        self.count = count
+        tiers = values.enumerated().map { index, value in
+            Tier(value: value, state: index < currentIndex ? .past : (index == currentIndex ? .current : .future))
+        }
+        let nextValue = values.first(where: { $0 > count })
+        next = nextValue.map { Next(value: $0, remaining: $0 - count) }
+        if currentIndex < 0 {
+            progress = 0
+        } else {
+            let lower = Double(values[currentIndex])
+            let interval = nextValue.map { (Double(count) - lower) / max(1, Double($0) - lower) } ?? 1
+            let raw = (Double(currentIndex) + interval) / Double(max(1, values.count - 1)) * 100
+            progress = min(100, max(0, Int(raw.rounded())))
+        }
+    }
+
+    /// 你已完成第 N 个主题 / 第一个主题还没完成 (play-milestone.js:42).
+    public var title: String {
+        count > 0 ? W8Text.t("你已完成第 \(count) 个主题", "You have finished \(count) themes")
+                  : W8Text.t("第一个主题还没完成", "Your first theme isn't finished yet")
+    }
+
+    /// pages/play/index.wxml:1464-1465: 下一档 N 个主题 / 再完成 N 个到 M 个 / 已到达当前最高里程碑.
+    public var nextText: String {
+        guard let next else { return W8Text.t("已到达当前最高里程碑", "You've reached the top milestone") }
+        return next.remaining == next.value
+            ? W8Text.t("下一档 \(next.value) 个主题", "Next tier: \(next.value) themes")
+            : W8Text.t("再完成 \(next.remaining) 个到 \(next.value) 个", "\(next.remaining) more to reach \(next.value)")
+    }
+
+    /// MP `loadMilestone`: distinct `topicId`s from `/api/play/my-completed`, plus this run's topic when the server
+    /// has just judged it complete. A malformed read is nil.
+    public static func completedTopicCount(_ rows: PlayWireValue, currentTopicID: Int?, currentCompleted: Bool) -> Int? {
+        guard let list = rows.array else { return nil }
+        var ids = Set(list.compactMap { $0["topicId"].tolerantInteger.map(String.init) ?? $0["topicId"].text })
+        ids.remove("")
+        if currentCompleted, let topic = currentTopicID, topic > 0 { ids.insert(String(topic)) }
+        return ids.count
+    }
+}
+
 /// mp-journey r3: MP 飞分 `+N 探索值` at the completion moment (pages/play/index.js `_onCompleted`): `xp`, else `score`,
 /// only when positive and not a repeat completion (`firstTime == false`).
 public enum PlayFlyScore {

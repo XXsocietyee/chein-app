@@ -796,6 +796,19 @@ public struct PlayCompletionReview: Equatable {
                 self.onUnauthorized(session)
             })
     }
+    /// MP pages/play/index.js `loadMilestone` (finish 城市探索 rail): nil until read, and stays nil on any failure.
+    public private(set) var milestone: PlayMilestone?
+    public func loadMilestone() async {
+        guard service.enabled.contains(.reads), let session = loadedSession, session == currentSession(), let snapshot else {
+            milestone = nil; return
+        }
+        let request = generation, token = session.token
+        let topicID = snapshot.result.topicID, completed = snapshot.route?.status == "COMPLETED"
+        milestone = nil
+        guard let rows = try? await service.request("api/play/my-completed", postWithoutBody: true, capability: .reads, token: token),
+              generation == request, currentSession() == session else { return }
+        milestone = PlayMilestone(count: PlayMilestone.completedTopicCount(rows, currentTopicID: topicID, currentCompleted: completed))
+    }
     /// Free exploration reads its own ending only after authoritative redemption.
     /// No orientation leaderboard or completion command is inferred from card count.
     public func loadFreeExplorationEnding() async {

@@ -48,6 +48,8 @@ S = {
     'finishMedals.sub.allVisited': ('Every place visited', '全部到访'),
     'finishMedals.swipeHint': (', tap or drag to switch', '，点或拖动切换'),
     'medalScreen.shopComplete': ('Store visits complete', '探店完成'),
+    # pages/play/index.wxml:1458 finish section header
+    'playMilestone.section': ('City exploration', '城市探索'),
 }
 
 

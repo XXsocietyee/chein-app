@@ -153,3 +153,32 @@ final class PlayJournalTests: XCTestCase {
         return try PlaySnapshot(scope: .topic(9), result: wire.decoded())
     }
 }
+
+/// MP pages/play/utils/play-milestone.js `buildMilestone`.
+final class PlayMilestoneTests: XCTestCase {
+    func testTiersProgressAndCopyMirrorMiniProgram() throws {
+        XCTAssertNil(PlayMilestone(count: nil))
+        XCTAssertNil(PlayMilestone(count: -1))
+        let none = try XCTUnwrap(PlayMilestone(count: 0))
+        XCTAssertEqual(none.progress, 0)
+        XCTAssertEqual(none.tiers.map(\.state), [.future, .future, .future, .future, .future])
+        XCTAssertEqual(none.next, .init(value: 1, remaining: 1))
+        XCTAssertEqual(none.title, "第一个主题还没完成")
+        XCTAssertEqual(none.nextText, "下一档 1 个主题")
+        let seven = try XCTUnwrap(PlayMilestone(count: 7))
+        XCTAssertEqual(seven.tiers.map(\.state), [.past, .current, .future, .future, .future])
+        XCTAssertEqual(seven.progress, 35) // (1 + 2/5) / 4 = 35%
+        XCTAssertEqual(seven.title, "你已完成第 7 个主题")
+        XCTAssertEqual(seven.nextText, "再完成 3 个到 10 个")
+        let top = try XCTUnwrap(PlayMilestone(count: 120))
+        XCTAssertNil(top.next); XCTAssertEqual(top.progress, 100)
+        XCTAssertEqual(top.nextText, "已到达当前最高里程碑")
+    }
+
+    func testCompletedTopicCountDedupesAndAddsThisRun() throws {
+        let rows = try JSONDecoder().decode(PlayWireValue.self, from: Data(#"[{"topicId":3},{"topicId":"3"},{"topicId":5},{"name":"x"}]"#.utf8))
+        XCTAssertEqual(PlayMilestone.completedTopicCount(rows, currentTopicID: 9, currentCompleted: false), 2)
+        XCTAssertEqual(PlayMilestone.completedTopicCount(rows, currentTopicID: 9, currentCompleted: true), 3)
+        XCTAssertNil(PlayMilestone.completedTopicCount(.null, currentTopicID: 9, currentCompleted: true))
+    }
+}
