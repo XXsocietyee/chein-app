@@ -1020,14 +1020,6 @@ Merged `origin/ui/combined-r7` (only club change: `ClubDirectLedgerSection` load
 | OWNER GOAL P0/P1 scan, all `App/Club*.swift` + `App/MPGap/Club/*` (146 files) | — | — | **No change needed.** No `.font(.system(size:))` / tracking; no bare Chinese `Text` literals without catalog en (`凭证图片 %lld`, `删除凭证图片 %lld`, `添加资质 / 案例图片…` all have en; that section is unmounted); no empty non-cancel button actions; `try!` / `[0]` sites all guarded; `ClubReadSkeleton` placeholder words are redacted and hidden from VoiceOver; every literal dotted key resolves in its table (`payoutAccount.title` etc. in `PayoutReceiver`) |
 | `pages/club/components/cy/club-topic-end-confirm` (title 结束主题, 结束并退款 / 再想想, topic name as first body line, manualOrders shown) | `App/ClubGovernanceCommandForm.swift` `.endTopic` (review → confirm, `endTopicResultText`) | ✓ (pass 29 row) | Already present |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Pass 107: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; k60-states open club hand-offs #550 / #564 re-checked in code (fixed in pass 103: `action.back`, group-code empty → 进入管理); OWNER GOAL P0 scan: integers shown through `%lld` keys
 Merged `origin/ui/combined-r7` (clean).
@@ -1038,12 +1030,6 @@ Merged `origin/ui/combined-r7` (clean).
 | k60-contracts-c note: channel directory asks `with_unread=1` but the decoder has no unread field | `Core/NativeChannelManagementService.swift:265` | — | **Waiting on backend owner** (no MP page, spec or `docs/port` names the field; no invented API). Channel list shows no unread dots until the field name is confirmed |
 | Scan, no change | club catalogs (24 `Club*` tables + `club*` keys elsewhere) | — | Every key has en + zh-Hans; no en value contains Chinese. Character counters (`n/300`, `n / 200`) left as they are (the MP itself mixes both) |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Pass 108: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; k60-states list unchanged for club (ends #564); OWNER GOAL P0 scan continued: remaining IDs shown through `%lld` keys
 Merged `origin/ui/combined-r7` (other lanes' receipts taken from combined; club changes checked: `ClubReadScreen` refresh capsule now labelled 正在更新… (`club.read.updating` in catalog), `ClubHostNodeAnswer` gains `hints` / `feedbackText`, already rendered by `ClubNodeAnswerContent`).
@@ -1053,9 +1039,6 @@ Merged `origin/ui/combined-r7` (other lanes' receipts taken from combined; club 
 | `pages/club/topic-detail` director 通用操作 teams line (level C) | `App/ClubTopicDirectorOpsSections.swift:161` | Unchanged | **Fixed (P0, wrong number).** Same for team IDs ("队伍 1,005"); key `club.topic.genericOps.team` `%lld` → `%@`, `id.description` |
 | Scan, no change | `ClubRoleHistoryCopy.member` (already `String(id)` / `%@`), generic-ops ledger lines (`String.init` / `%@`) | — | Already plain digits |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Pass 109: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); Not done rows unchanged (重复方式 inline form, `/api/club/name-check`); OWNER GOAL P0 scan: raw server dates shown as text
 Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's).
@@ -1068,4 +1051,13 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | `pages/club/terminal-session` 活动列表 date + VoiceOver label (level C) | `App/ClubTerminalSessionView.swift:353` `activityDate` | Unchanged | **Fixed (P0, wrong format).** Raw `startDate` → `LocaleDisplay.civil` (row text and spoken label share it) |
 | Scan, no change | `ClubEditionsShareSection:78`, `ClubActivityListContent:142`, `ClubNextActivityCard:91`, `ClubManagedProjectsSection:35`, `ClubEnrollmentView:265` | — | Already locale-formatted (`LocaleDisplay.civil` / `ClubR4Date.day`). Kept raw on purpose: `ClubContextualViews:76` / `ClubInvitationFeedbackView:418` (labelled 服务器时间, the exact server value), `ClubTopicDetailRows:46` (server `timeText` display string) |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
->>>>>>> origin/ui/combined-r7
+
+## Pass 110: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows (the two rows pass 109 carried were already closed: 重复方式 in pass 48, name-check in pass 49); k60-states list unchanged for club (ends #564); OWNER GOAL P0 scan: English count text that reads wrong at 1
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; no club file changed).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/customers/index` 客户行 待核销 N 张 / 核销 N 次 (level C) | `App/ClubOpsCustomerViews.swift:196-200`; catalog `ClubOpsCustomer` | Unchanged | **Fixed (P0, wrong text in en).** "1 tickets awaiting check-in" / "Checked in 1 times" → "Awaiting check-in: 1" / "Check-ins: 1" (with the topic and last-day variants); zh unchanged; `docs/release/ui-strings-pages-club-customers-index.json` mirrors it |
+| `pages/club/event-ops` 场次 已退款 N 单 + 本场名册 · N 人 (level C) | `App/ClubOpsEventView.swift:145,525`, `App/ClubRosterBucketContent.swift:30`; catalog `ClubOpsEvent` | Unchanged | **Fixed (P0, wrong text in en).** "1 orders refunded" → "Refunded orders: 1"; "roster · 1 people" → "roster · 1" |
+| `pages/club/detail` 管理 · 客户 count, `pages/club/notify` 受众 N 人 (level C) | `App/ClubDetailR8Mounts.swift:56`, `App/ClubOpsNotifySections.swift:11,57` | Unchanged | **Fixed (P0, wrong text in en).** "1 people" → the bare number next to its label (查看客户 / audience row), zh keeps N 人 |
+| Scan, no change | `club.memberCount` (already singular key in `ClubMemberCountLocalization`), `club.calendar.dayCount` (plural variants), `clubOpsGov.days` (7 / 30 / 90 only), `club.calendar.day` (unused) | — | Reworded rather than plural variants: the club contract checks read `en.stringUnit` directly |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet new 0, design consistency PASS; club contract checks (member count, ops customer / event / governance / join-notify) OK.
