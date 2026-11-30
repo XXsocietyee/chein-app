@@ -61,6 +61,7 @@ extension PlayKitScreen {
             if totalClues > 0 {
                 Text("playkit.imageGuess.cluesCount \(revealLevel) \(totalClues)")
                     .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityLabel(Text("playkit.imageGuess.cluesCount.a11y \(revealLevel) \(totalClues)"))
                     .accessibilityIdentifier("playkit.imageGuess.cluesCount")
             }
         }

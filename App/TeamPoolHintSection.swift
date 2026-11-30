@@ -36,10 +36,10 @@ import SwiftUI
             if let pool = model.pool {
                 rowLayout {
                     if let left = pool.hintsLeft, let total = pool.hintsTotal {
-                        Text("teamPool.hintsLeft \(left) \(total)").accessibilityIdentifier("teamPool.hintsLeft")
+                        Text("teamPool.hintsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.hintsLeft.a11y \(left) \(total)")).accessibilityIdentifier("teamPool.hintsLeft")
                     }
                     if let left = pool.skipsLeft, let total = pool.skipsTotal {
-                        Text("teamPool.skipsLeft \(left) \(total)").accessibilityIdentifier("teamPool.skipsLeft")
+                        Text("teamPool.skipsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.skipsLeft.a11y \(left) \(total)")).accessibilityIdentifier("teamPool.skipsLeft")
                     }
                     if let solved = pool.solvedNodeIds {
                         Text(verbatim: c.t("已解 \(solved.count)", "Solved \(solved.count)"))
@@ -153,7 +153,7 @@ import SwiftUI
 
     private var hintCountHint: Text {
         if let left = model.pool?.hintsLeft, let total = model.pool?.hintsTotal {
-            return Text("teamPool.hintsLeft \(left) \(total)")
+            return Text("teamPool.hintsLeft.a11y \(left) \(total)")
         }
         return Text("teamPool.unknown")
     }
@@ -214,10 +214,10 @@ import SwiftUI
                 }
                 HStack(spacing: 12) {
                     if let left = pool.hintsLeft, let total = pool.hintsTotal {
-                        Text("teamPool.hintsLeft \(left) \(total)")
+                        Text("teamPool.hintsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.hintsLeft.a11y \(left) \(total)"))
                     }
                     if let left = pool.skipsLeft, let total = pool.skipsTotal {
-                        Text("teamPool.skipsLeft \(left) \(total)")
+                        Text("teamPool.skipsLeft \(left) \(total)").accessibilityLabel(Text("teamPool.skipsLeft.a11y \(left) \(total)"))
                     }
                     if let solved = pool.solvedNodeIds {
                         Text(verbatim: c.t("已解 \(solved.count) 关", "\(solved.count) solved"))

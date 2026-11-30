@@ -664,9 +664,6 @@ enum ComplianceDestination: String, CaseIterable, Identifiable {
             }
         case .unknown: Text("compliance.unknown")
             .accessibilityIdentifier("compliance.unknown")
-            .accessibilityLabel(Text("compliance.unknown"))
-            .accessibilityValue(Text(verbatim: "—"))
-            .accessibilityHint(Text("compliance.unknown"))
         }
         if model.state.step != .blocked {
             Button("compliance.refresh") { requestCancellationRead() }

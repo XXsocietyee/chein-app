@@ -507,16 +507,24 @@ struct MessagingHistoryView: View {
         // like the MP (`hideLoading`, no toast).
         if !owner.canReviewOrdinaryRead {
             guard conversation?.unread != 0, let writer = owner.writer as? IMExpandedWriter, writer.canWriteInboxConversationRead else { return }
-            let id = conversationID
+            let id = conversationID, scope = owner.scope, accepted = onConversationMutationAccepted
             Task {
                 guard isCurrent(request, identity, source: source) else { return }
-                try? await writer.markInboxConversationRead(conversationID: id)
+                do { try await writer.markInboxConversationRead(conversationID: id) } catch { return }
+                // MP im/list `onShow` re-reads the list on return from the chat: mark the inbox row stale so Back shows the new unread count.
+                guard isCurrent(request, identity, source: source) else { return }
+                accepted(scope)
             }
             return
         }
         let policy = IMReadReceiptTriggerPolicy.autoOnLoadWhenGranted(imReadGranted: owner.canReviewOrdinaryRead)
         guard policy.shouldAutoMarkRead(unreadCount: conversation?.unread), owner.reviewOrdinaryRead() else { return }
-        Task { await owner.confirm(stillAuthorized: { isCurrent(request, identity, source: source) }) }
+        let accepted = onConversationMutationAccepted
+        Task {
+            await owner.confirm(stillAuthorized: { isCurrent(request, identity, source: source) })
+            guard owner.isCurrent, case .acknowledged(.read) = owner.visibleState else { return }
+            accepted(owner.scope)
+        }
     }
     private func isCurrent(_ request: UInt64, _ identity: MessagingReadIdentity?, source: ObjectIdentifier) -> Bool {
         generation == request && !Task.isCancelled && identity != nil && reader.identity == identity
