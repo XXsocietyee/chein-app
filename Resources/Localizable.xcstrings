@@ -161458,7 +161458,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "原路退款异常，正在人工处理。"
+            "value": "原路退款异常，平台正在人工处理"
           }
         }
       }
@@ -161492,7 +161492,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "人工退款已处理，等待复核。"
+            "value": "人工退款已处理，等待复核确认"
           }
         }
       }
@@ -161560,7 +161560,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款已批准，正在提交。"
+            "value": "退款已批准，正在提交原路退款"
           }
         }
       }
@@ -161594,7 +161594,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款申请等待审核。"
+            "value": "退款申请已提交，等待平台审核"
           }
         }
       }
@@ -161628,7 +161628,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "服务端显示退款已退回。"
+            "value": "退款已原路退回"
           }
         }
       }
@@ -162847,7 +162847,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退款处理中"
+            "value": "正在退款"
           }
         }
       }
