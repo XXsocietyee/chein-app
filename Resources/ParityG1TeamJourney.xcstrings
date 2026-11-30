@@ -936,6 +936,57 @@
         }
       }
     },
+    "g1tj.merchant.moreWays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More ways to check in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多到店方式"
+          }
+        }
+      }
+    },
+    "g1tj.merchant.scanFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan failed. Point at the store QR code and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫码失败，请对准门店二维码重试"
+          }
+        }
+      }
+    },
+    "g1tj.merchant.supplyAdjusting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The store is being adjusted, so the redemption code can't be shown yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "门店调整中，暂不能出示核销码"
+          }
+        }
+      }
+    },
     "g1tj.rank.teamFailed": {
       "extractionState": "manual",
       "localizations": {

@@ -408,7 +408,7 @@ import SwiftUI
                 if node.offersMore, model.receipt != .unknown {
                     Button { showingMore = true } label: { Image(systemName: "ellipsis").frame(width: CYSpacing.minTouchTarget, height: CYSpacing.minTouchTarget) }
                         .buttonStyle(.cySecondary(fullWidth: false)).disabled(model.busy)
-                        .accessibilityLabel(Text("playStoreDay.cta.more", tableName: "PlayStoreDay"))
+                        .accessibilityLabel(G1TJ.text("g1tj.merchant.moreWays"))  // MP aria-label 更多到店方式
                         .accessibilityIdentifier("storeDayPage.cta.more")
                 }
             }
@@ -620,6 +620,8 @@ import SwiftUI
         case .consentWriteFailed: return L("playStoreDay.notice.consentWriteFailed")
         case .consentUnconfirmed: return L("playStoreDay.notice.consentUnconfirmed")
         case .consentWritesUnavailable: return L("playStoreDay.notice.consentWritesUnavailable")
+        case .scanFailed: return G1TJ.string("g1tj.merchant.scanFailed")
+        case .supplyAdjusting: return G1TJ.string("g1tj.merchant.supplyAdjusting")
         }
     }
 }

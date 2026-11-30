@@ -91,6 +91,10 @@ S = {
     'g1tj.circle.keyword.夜色': ('Night', '夜色'),
     'g1tj.circle.keyword.人情': ('Warmth', '人情'),
     'g1tj.circle.keywordFor %@ %@': ('Choose %2$@ for %1$@', '为%1$@选择关键词%2$@'),
+    # pages/play/merchant/index.js feedback
+    'g1tj.merchant.scanFailed': ('Scan failed. Point at the store QR code and try again.', '扫码失败，请对准门店二维码重试'),
+    'g1tj.merchant.supplyAdjusting': ("The store is being adjusted, so the redemption code can't be shown yet", '门店调整中，暂不能出示核销码'),
+    'g1tj.merchant.moreWays': ('More ways to check in', '更多到店方式'),
 }
 
 
