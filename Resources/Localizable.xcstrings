@@ -87903,6 +87903,40 @@
         }
       }
     },
+    "journey.nat.crit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural 20"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天然 20"
+          }
+        }
+      }
+    },
+    "journey.nat.fumble": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Natural 1 · it slipped"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "天然 1 · 手滑了"
+          }
+        }
+      }
+    },
     "journey.success": {
       "localizations": {
         "en": {
