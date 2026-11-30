@@ -201,6 +201,8 @@ struct ClubTopicStoryCard: View {
 /// filter on it reads 这一档还没有人 with 换个筛选试试 under it.
 struct ClubTopicCustomersEmpty: View {
     let filtered: Bool
+    /// k60-states #638 (P41): a filtered empty list offers the way back to 全部.
+    var onClearFilter: (() -> Void)? = nil
 
     var body: some View {
         if filtered {
@@ -208,6 +210,13 @@ struct ClubTopicCustomersEmpty: View {
                 Label("club.topic.customers.filteredEmpty", systemImage: "line.3.horizontal.decrease.circle")
             } description: {
                 Text("club.topic.customers.filteredEmptyHint")
+            } actions: {
+                if let onClearFilter {
+                    Button("club.topic.customers.clearFilter", action: onClearFilter)
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                        .accessibilityIdentifier("club.topic.customers.clearFilter")
+                }
             }
             .accessibilityIdentifier("club.topic.customers.empty")
         } else {

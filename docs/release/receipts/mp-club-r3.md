@@ -1146,3 +1146,10 @@ Merged `origin/ui/combined-r7` (clean; adds Core test `K60ClubJoinCoopContractTe
 | `pages/club/detail` channel chat · 查看附件 when the source is gone (level B) | `App/NativeChannelMessageAttachmentView.swift` | Unchanged | **Fixed (k60-states #716, F11 dead end).** Bare `ContentUnavailableView` → `RouteUnavailableState(identifier: "ncm47.attachment.unavailable", title: 此附件暂时无法打开。)`, which adds 返回 / Back when pushed |
 | `pages/club/detail` channel composer · 提及成员 (level C) | `App/NativeChannelMentionEntry.swift` | Unchanged (成员 / 身份组 / @所有人, 应用, 清除) | **Fixed (k60-states #750).** First read showed a bare `ProgressView()`: now `CYSkeleton(variant: .row)` with a clear row background, only while nothing is loaded yet (load-more keeps `CYLoadMoreRow`'s spinner). The stale-context state (暂时无法提及成员) was a bare `ContentUnavailableView`: now `RouteUnavailableState` with 返回 |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; `test_club_host_application_materials` OK.
+
+## Pass 120: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; open `→ club` hand-off from k60-states #638 (still listed open at the batch-26 re-check)
+Merged `origin/ui/combined-r7` (clean; mp-nav chat coupon card, no club view change).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/topic-detail` 报名参与者 filtered empty (wxml:594 `cy-empty`, level C) | `App/ClubTopicDetailRows.swift` `ClubTopicCustomersEmpty`, `App/ClubGovernanceViews.swift` (`.topicCustomers`) | Unchanged (sold / pending / verified facts, sessions, rows, 还没有人报名 / 这一档还没有人) | **Fixed (k60-states #638, P41).** With a status filter on and no rows the state said 换个筛选试试 with nothing to tap. It now carries a `.bordered` 清除筛选 / Clear filter that sets the filter back to 全部 (`.controlSize(.large)`, the state-action size; the picker's `onChange` re-reads). New key `club.topic.customers.clearFilter` (en + zh-Hans) |
+Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.

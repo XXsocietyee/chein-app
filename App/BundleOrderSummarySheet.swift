@@ -10,7 +10,6 @@ import SwiftUI
     let onPay: () -> Void
 
     @Environment(\.locale) private var locale
-    private var copy: CoreLoopCopy { CoreLoopCopy(locale: locale) }
     private func text(_ key: String) -> Text { Text(LocalizedStringKey(key), tableName: "BundleStall") }
     private var name: String {
         let n = (content.catalog.topicName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -58,7 +57,7 @@ import SwiftUI
                 Text(verbatim: name).font(.headline).lineLimit(2)
                 let count = content.catalog.items.count
                 if count > 0 {
-                    Text(verbatim: copy.t("包含 \(count) 项", CoreLoopCopy.count(Substring(String(count)), "item included", "items included")))
+                    Text("summary.itemCount \(count)", tableName: "BundleStall")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             }
@@ -80,7 +79,7 @@ import SwiftUI
             }
             if let days = content.extras?.validityDays {
                 LabeledContent {
-                    Text(verbatim: copy.t("购买后 \(days) 天", CoreLoopCopy.count(Substring(String(days)), "day after purchase", "days after purchase")))
+                    Text("summary.validityDays \(days)", tableName: "BundleStall")
                 } label: {
                     text("summary.validity")
                 }
