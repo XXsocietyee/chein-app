@@ -384834,6 +384834,40 @@
           }
         }
       }
+    },
+    "mpd.chapters.visitSub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlocks when you visit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到访后解锁"
+          }
+        }
+      }
+    },
+    "mpd.chapters.state.visit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlocks when you visit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到访后解锁"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

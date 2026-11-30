@@ -80,6 +80,9 @@ S = {
     # index.wxml finsheet
     'playx.finish.photos': ('My trip photos', '我的旅途照片'),
     'playx.finish.journal': ('Look back at the journey notes', '回看旅程手记'),
+    # index.wxml .chpick visit state
+    'mpd.chapters.visitSub': ('Unlocks when you visit', '到访后解锁'),
+    'mpd.chapters.state.visit': ('Unlocks when you visit', '到访后解锁'),
 }
 
 
