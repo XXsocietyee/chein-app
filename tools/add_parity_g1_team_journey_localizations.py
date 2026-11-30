@@ -44,6 +44,9 @@ S = {
     # pages/play/merchant perk-only store (FIXA 2026-11-25)
     'g1tj.merchant.code': ('Redemption code', '核销码'),
     'g1tj.merchant.arriveOpenCode': ("I'm here, open the redemption code", '我已到店，打开核销码'),
+    # pages/team/join aria-labels
+    'g1tj.team.findByCode': ('Find the team with this join code', '用加入码查找队伍'),
+    'g1tj.team.openJoined': ('View the team you joined', '查看已加入的队伍'),
 }
 
 

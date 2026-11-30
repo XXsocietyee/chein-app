@@ -349,6 +349,7 @@ private struct TeamHomeRow: View {
             // to it (it reads again on appear) instead of stacking a second detail.
             Button { dismiss() } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.invitation.backToDetail")
         }
         else if let teamID = model.coordinator.postJoinDetailID {
@@ -356,6 +357,7 @@ private struct TeamHomeRow: View {
                 TeamDetailView(lookup: .id(teamID), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true, readOnly: true)
             } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.running || model.coordinator.busy)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.postJoin.openDetail")
         }
         else if detail.joined == true {
@@ -364,6 +366,7 @@ private struct TeamHomeRow: View {
                 TeamDetailView(lookup: .id(detail.team.id), coordinator: makeCoordinator(), makeCoordinator: makeCoordinator, requiresMembership: true)
             } label: { Text("team.page.openTeam").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent).controlSize(.large).disabled(model.actionLocked)
+                .accessibilityLabel(G1TJ.text("g1tj.team.openJoined"))  // MP team/join aria-label 查看已加入的队伍
                 .accessibilityIdentifier("team.invitation.openDetail")
         }
         else if TeamPagePresentation.invitationCTA(detail) == .join {

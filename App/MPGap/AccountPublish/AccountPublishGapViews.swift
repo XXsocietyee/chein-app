@@ -367,6 +367,7 @@ public struct TeamJoinGapManualCodeSection: View {
             Button(action: onSubmitCode) {
                 Text(verbatim: TeamGapCopy.nextStep).frame(maxWidth: .infinity)
             }
+                .accessibilityLabel(G1TJ.text("g1tj.team.findByCode"))  // MP team/join aria-label 用加入码查找队伍
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .disabled(code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)

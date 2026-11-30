@@ -409,6 +409,40 @@
         }
       }
     },
+    "g1tj.team.findByCode": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Find the team with this join code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用加入码查找队伍"
+          }
+        }
+      }
+    },
+    "g1tj.team.openJoined": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View the team you joined"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已加入的队伍"
+          }
+        }
+      }
+    },
     "g1tj.team.qrImage": {
       "extractionState": "manual",
       "localizations": {
