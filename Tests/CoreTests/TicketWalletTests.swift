@@ -88,6 +88,16 @@ final class TicketWalletTests: XCTestCase {
             XCTAssertTrue(body(request).contains("name=\"pageSize\"\r\n\r\n10\r\n"))
         }
     }
+    func testUnpagedBackendTableIsNotRepeatedAcrossPages() async throws {
+        // The backend ignores pageNum and returns the whole table with its full total on every page.
+        let rows = (1...12).map { "{\"id\":\(700 + $0),\"ownerType\":2}" }.joined(separator: ",")
+        let json = "{\"code\":200,\"data\":{\"rows\":[\(rows)],\"total\":12}}"
+        let t = TicketWalletTransport(["activity": .init(json: json)])
+        let tickets = try await service(t).list(lane: .activity, token: "synthetic-token")
+        XCTAssertEqual(tickets.map(\.id), Array(701...712))
+        let requests = await t.requests
+        XCTAssertEqual(requests.count, 2)
+    }
     func testListEnvelopeContractAndMalformedRowsNeverBecomeEmptySuccess() async throws {
         for json in [#"{"code":200,"data":[{"id":7}]}"#, #"{"code":200,"data":{"rows":[{"id":7}]}}"#] {
             for lane in TicketWalletLane.allCases {
