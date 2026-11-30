@@ -627,6 +627,12 @@ struct MPParityRegistrationOrder: View {
             return
         }
         state.checkout = []
+        // MP `market/pass` index.js:83: a guest gets 登录后购买 and no quote (the group quote needs a member).
+        if let session, session.passReadToken() == nil {
+            state.groupQuote = nil
+            state.buy = .signIn
+            return
+        }
         state.buy = .loading
         state.groupQuote = .loading
         guard let session, let client = WP07CommerceSession.client(session),
@@ -642,10 +648,22 @@ struct MPParityRegistrationOrder: View {
             state.buy = .checkout(activityID: display.activityID, ticketID: display.ticketID)
         } catch is CancellationError {
             return
+        } catch let rejection as WP07CommerceRejection {
+            // MP index.js:100-104: a refused quote says why and offers no button (retrying repeats the refusal).
+            state.groupQuote = nil
+            state.buy = Self.refusedQuote(rejection)
+        } catch APIError.unauthorized {
+            state.groupQuote = nil
+            state.buy = .signIn
         } catch {
             state.groupQuote = .failed(nil)
             state.buy = .requote
         }
+    }
+
+    /// `reasonText(res.reasonCode)` for a refused group/school quote. No code keeps the generic 暂不可购买.
+    static func refusedQuote(_ rejection: WP07CommerceRejection) -> PassBuyState {
+        .unavailable(reason: G6Copy.productReason(rejection.reasonCode))
     }
 
     private static func buy(_ product: PlatformPassProduct) -> PassBuyState {
