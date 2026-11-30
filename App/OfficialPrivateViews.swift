@@ -50,7 +50,8 @@ import SwiftUI
                         }
                         // MP oi-scope: scope, service window, then capacity only when it is a positive number.
                         Text(LocalizedStringKey(row.scopeKey)).font(.caption).foregroundStyle(.secondary)
-                        if let facts = row.windowFacts { OfficialPrivateFactsText.window(facts.window).font(.caption) }
+                        if let facts = row.windowFacts { OfficialPrivateFactsText.window(facts.window).font(.caption)
+                                .accessibilityLabel(OfficialPrivateFactsText.spokenWindow(facts.window)) }
                         if let cap = row.capacity {
                             Text(verbatim: appLocalized("official.inbox.capacity \(cap)", locale: locale))
                                 .font(.caption).foregroundStyle(.secondary)
