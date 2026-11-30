@@ -75,7 +75,7 @@ struct WorkshopUnavailableBackAction: View {
                 }.accessibilityIdentifier("workshopOwned.empty").listRowBackground(Color.clear)
             case .failed, .invalidated:
                 WorkshopOwnedFailureView(issue: browser.issue)
-                if browser.phase != .invalidated {
+                if browser.phase != .invalidated, !WorkshopOwnedFailureView.needsSignIn(browser.issue) {
                     Button("action.retry") { navigation.scheduleList(presentation) }.accessibilityIdentifier("workshopOwned.retry")
                 }
             case .ready:
@@ -170,7 +170,7 @@ struct WorkshopUnavailableBackAction: View {
                 }
             } else if let issue = browser.detailIssue {
                 WorkshopOwnedFailureView(issue: issue)
-                if issue != .staleSession {
+                if !WorkshopOwnedFailureView.needsSignIn(issue) {
                     Button("action.retry") { navigation.scheduleDetail(presentation, claimId: claimId) }
                         .accessibilityIdentifier("workshopOwned.detailRetry")
                 }
@@ -240,7 +240,19 @@ private struct WorkshopOwnedFailureView: View {
         default: return "error.unavailable"
         }
     }
-    var body: some View { workshopText(key).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("workshopOwned.error") }
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// k60-states #760 (F30 pattern): a 401 or a changed account offers 登录 (sheet over the page, else the 我的 tab)
+    /// instead of only telling the player to sign in; no button when neither host exists.
+    static func needsSignIn(_ issue: WorkshopOwnedIssue?) -> Bool { issue == .unauthorized || issue == .staleSession }
+    @ViewBuilder var body: some View {
+        workshopText(key).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("workshopOwned.error")
+        if Self.needsSignIn(issue), let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+            Button(action: signIn) { Text("auth.signIn") }
+                .buttonStyle(.borderedProminent)
+                .accessibilityIdentifier("workshopOwned.signIn")
+        }
+    }
 }
 private func workshopLabel(_ key: String, locale: Locale) -> String {
     String(localized: LocalizedStringResource(String.LocalizationValue(stringLiteral: "workshopOwned." + key), table: "WorkshopOwned", locale: locale))

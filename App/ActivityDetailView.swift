@@ -78,12 +78,17 @@ struct ActivityDetailView: View {
             topicDestination: { AnyView(SessionTopicDetailView(id: $0, session: session)) },
             registrationEnabled: registrationEnabled,
             peopleProfile: .init(reader: session.socialAccountReader, squareReader: session.squareReader, actions: session.socialActionCoordinator),
+            // MP baoming `goGateClub` (js:895-904): joining the club is the only way to unlock a members-only event,
+            // so the gate opens the full club page (加入 / 申请, posts) on the same session, not a read-only profile.
             requiredClubDestination: { clubID, selectionCurrent in
-                AnyView(CoopRelationClubProfileHost(id: clubID, base: session, isCurrent: { [weak session] in
-                    guard let session else { return false }
-                    return selectionCurrent() && session.account != nil &&
-                        session.activityPresentationIdentity == activityIdentity && session.clubIdentity == clubIdentity
-                }))
+                if selectionCurrent(), session.account != nil,
+                   session.activityPresentationIdentity == activityIdentity, session.clubIdentity == clubIdentity {
+                    return AnyView(ClubDetailView(id: clubID, reader: session, onSignIn: onRequestSignIn,
+                        actionCoordinator: session.clubActionCoordinator, management: session.clubManagementContext,
+                        community: session.clubCommunityContext, publicRoster: session.clubPublicRosterReader))
+                }
+                return AnyView(ContentUnavailableView("activity.requiredClub.changed", systemImage: "arrow.clockwise")
+                    .accessibilityIdentifier("activity.requiredClub.stale"))
             },
             hostCancelAccess: hostCancelAccess ?? session.activityHostCancelAccess,
             opensRegistrationOnLoad: guestSignIn == nil && (opensRegistrationOnLoad || resumeRegistration),
@@ -284,6 +289,10 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             latestGateReaderID = value; gateReadID = nil; requiredClubSelection = nil
         }
         .onChange(of: reader.activityPresentationIdentity) { _, _ in gateReadID = nil; requiredClubSelection = nil }
+        // MP onShow: back from the club page (maybe joined now), read the gate again so 报名 unlocks without a manual refresh.
+        .onChange(of: requiredClubSelection == nil) { wasNil, isNil in
+            if !wasNil, isNil { loads.start { await load() } }
+        }
         .navigationDestination(item: $requiredClubSelection) { selection in
             if selection.mayRemainOpen(access: access, in: gateScope), let requiredClubDestination {
                 requiredClubDestination(selection.clubID, {

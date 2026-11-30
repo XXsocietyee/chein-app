@@ -1552,7 +1552,17 @@ Merged `origin/ui/combined-r7` (mp-states receipt conflicted; took combined's ve
 | club topic detail session rows (address line) | `ClubGovernanceViews.swift:2027` | ✓ | → `.secondary` | Done |
 | Not edited | `CastViews.swift` (story flow, on hold), `ChannelAdmissionGovernanceView.swift` (request ids, support-only), `TemplatePlayerPreviewPager.swift` (creator preview), `RewardCouponSelector.swift` (picker placeholder, system placeholder look), dash "—" cells in friend views | — | — | Skipped |
 
+### Run 108 (11-30)
+Merged `origin/ui/combined-r7` (mp-states receipt conflicted; took combined's version). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 107 Not done candidate: faded informational text. Scripted scan for `.opacity(0.3–0.6)` on `Text` / foreground styles (one hit, the debug-only `DEBUG ART` label) and for ternary whole-row fades `.opacity(x ? 1 : 0.4–0.65)`. Whole-row fades multiply `.secondary` text (about 4.6:1) down to about 2:1. Kept: disabled controls (exempt), decorative avatars / art (Journey seat circle already dims only the art, JSEAT-11), used letter keys (disabled).
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `pages/signup` 票夹 card (cancelled / expired / locked) | `TicketWalletView.swift` (card body) | ✓ | whole card `.opacity(0.6)` → only the cover art + perforation fade and go grey; title, date, place and notices keep full contrast; VoiceOver value unchanged (status) | Done |
+| club co-op topic pool (taken item) | `MPGap/Club/ClubGapManageExtensions.swift:140` | ✓ | row `.opacity(0.65)` removed; the state text (secondary) already says taken | Done |
+| co-operation list, official invites (not actionable) | `CoopListParitySections.swift:105` | ✓ | row `.opacity(0.6)` removed; the stage line already shows the state in secondary | Done |
+
 ## Not done (next run starts here)
+- Run 108 finished the faded-text scan (3 whole-row fades removed). Next: pages in the area without a row; candidate: text on `.ultraThinMaterial` / `.thinMaterial` over photos or maps (contrast not guaranteed), and `.foregroundStyle(.white.opacity(0.7–0.85))` on dark art.
 - Run 107 finished the `.tertiary` text contrast scan (13 lines, 10 files). Next: pages in the area without a row; candidate: `.opacity(0.4–0.6)` applied to informational `Text` (faded labels below 4.5:1).
 - Run 106 closed the month/day spoken dates (official service window). Next: pages in the area without a row.
 - Run 105 finished the month/day spoken dates (ticket tag, roam route name, IM row time, chat divider). Left: `OfficialPrivateFactsText.window` (Text concatenation "12/5 2:00 PM (Beijing time)" — needs a parallel spoken builder), `MiniCropView` nav title "Crop 2/3" (navigationTitle has no separate spoken label). Then pages in the area without a row.
