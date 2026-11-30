@@ -381594,6 +381594,23 @@
           }
         }
       }
+    },
+    "cooperation.pool.goToClubs": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Clubs"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往俱乐部"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
