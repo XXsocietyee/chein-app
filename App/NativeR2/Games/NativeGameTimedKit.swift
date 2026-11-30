@@ -74,7 +74,11 @@ import SwiftUI
                             if let start = countdownStart, seconds > 0, Date().timeIntervalSince(start) >= seconds { finishCountdown(now: now) }
                         } else {
                             elapsed = timing.elapsed(now: now)
-                            if kind == .typeIn, seconds > 0, elapsed >= Int(seconds * 1000) { timing.measure(now: now); typingFocused = false; expired = true }
+                            if kind == .typeIn, seconds > 0, elapsed >= Int(seconds * 1000) {
+                                // MP `onVerdict` timedOut: the attempt is settled with what was typed.
+                                timing.measure(now: now); typingFocused = false; expired = true
+                                if !input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reviewMeasurement() }
+                            }
                             if kind == .stopwatch, elapsed > Int((max(0, seconds) + 30) * 1000) { interrupt(); expired = true }
                         }
                         do { try await Task.sleep(for: .milliseconds(20)) } catch { break }
@@ -164,9 +168,13 @@ import SwiftUI
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("playkit.type.target")
                 if timing.phase != .running {
-                    // MP `ti__hint` under the target before a run: N 秒内一字不差地打完它, or 不限时 when there is no limit.
+                    // MP `ti__hint` under the target before a run: after a wrong attempt 没打对，再打一次 (or the server's
+                    // reply); otherwise N 秒内一字不差地打完它, or 不限时 when there is no limit.
                     Group {
-                        if seconds > 0 { Text("playkit.type.goalLine \(typeInGoal)") } else { Text("playkit.type.noLimit") }
+                        if (segment["attempts"].integer ?? 0) > 0, segment["passed"].bool != true {
+                            if let reply = PlayKitWrongReply.text(segment: segment) { Text(verbatim: reply) }
+                            else { Text("playkit.type.wrongAgain") }
+                        } else if seconds > 0 { Text("playkit.type.goalLine \(typeInGoal)") } else { Text("playkit.type.noLimit") }
                     }
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -225,6 +233,12 @@ import SwiftUI
                 }
                 if kind == .typeIn, seconds > 0 {
                     ProgressView(value: clockProgress).accessibilityHidden(true)
+                }
+                if kind == .typeIn, segment["passed"].bool == true {
+                    // MP `ti__done` 一字不差.
+                    Text("playkit.type.exact").font(.headline).foregroundStyle(CYColor.successText)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("nativeGames.type.exact")
                 }
                 if kind == .stopwatch, timing.phase == .running {
                     // MP `sw__cap`: 1 秒后数字会藏起来, then 凭感觉 once the numbers are hidden.
@@ -498,12 +512,15 @@ import SwiftUI
                 return NativeGameSubmit(title: Text("playkit.countdown.running"), enabled: false,
                                         identifier: "playkit.countdown.running", action: {})
             }
-            return NativeGameSubmit(title: Text(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finish"),
-                                    enabled: enabled && !timing.isPaused,
+            return NativeGameSubmit(title: Text(kind == .stopwatch ? "playkit.stopwatch.stop" : "playkit.type.finishSubmit"),
+                                    enabled: enabled && !timing.isPaused
+                                        && !(kind == .typeIn && input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty),
                                     identifier: "playkit.challenge.measure", action: {
                 timing.measure(now: ProcessInfo.processInfo.systemUptime); elapsed = timing.elapsedMilliseconds; typingFocused = false
                 // MP playkit-stopwatch `onStop`: the stop itself is the submit (SUBMIT_STOPWATCH with the stopped reading).
                 if kind == .stopwatch, timing.phase == .measured { lastStopMs = timing.elapsedMilliseconds; reviewMeasurement() }
+                // MP playkit-typein 打完提交: one tap ends the run and submits.
+                if kind == .typeIn, timing.phase == .measured { reviewMeasurement() }
             })
         case .measured:
             if kind == .countdown {
@@ -533,7 +550,7 @@ import SwiftUI
         return text.isEmpty ? "—" : text
     }
     private var typeInGoal: String {
-        sourceSeconds.map { PlayTimedDisplayLocalization.seconds($0, locale: locale) } ?? "—"
+        sourceSeconds.map { PlayTimedDisplayLocalization.plainSeconds($0, locale: locale) } ?? "—"
     }
     private var validConfiguration: Bool {
         if kind == .reaction { return true }

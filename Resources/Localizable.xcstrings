@@ -184544,13 +184544,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Type the target text"
+            "value": "Type here"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入目标文字"
+            "value": "在这里打"
           }
         }
       }
@@ -384236,6 +384236,57 @@
           "stringUnit": {
             "state": "translated",
             "value": "达标"
+          }
+        }
+      }
+    },
+    "playkit.type.wrongAgain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not quite. Type it again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没打对，再打一次"
+          }
+        }
+      }
+    },
+    "playkit.type.exact": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Word for word"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一字不差"
+          }
+        }
+      }
+    },
+    "playkit.type.finishSubmit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done, submit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打完提交"
           }
         }
       }

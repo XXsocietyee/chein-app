@@ -40,6 +40,11 @@ S = {
     'playkit.stopwatch.late %@': ('%@ s late', '晚 %@ 秒'),
     'playkit.stopwatch.tier.fine': ('Excellent', '优秀'),
     'playkit.stopwatch.tier.ok': ('On target', '达标'),
+    # playkit-typein/index.wxml:37-53
+    'playkit.type.input': ('Type here', '在这里打'),
+    'playkit.type.wrongAgain': ('Not quite. Type it again', '没打对，再打一次'),
+    'playkit.type.exact': ('Word for word', '一字不差'),
+    'playkit.type.finishSubmit': ('Done, submit', '打完提交'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 
