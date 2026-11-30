@@ -35,7 +35,7 @@ class TopicCreatorAttributionChecks(unittest.TestCase):
 
     def test_separate_collaborator_review_projection_and_owner_gate_remain(self):
         evidence = (ROOT / 'Core/PublisherAuthoritySource.swift').read_text()
-        self.assertIn('static let collaborator: Self = fields(["memberId", "memberRealName", "memberAvatar", "nickname", "avatar"])', evidence)
+        self.assertIn('static let collaborator: Self = fields(["memberId", "memberNickname", "memberRealName", "memberAvatar", "nickname", "avatar"])', evidence)
         self.assertIn('"collaboratorsList": .array(collaborator)', evidence)
         self.assertIn('let owner = PublisherSourceProjection.flag(body["isOwner"])', evidence)
         self.assertIn('viewerIsOwner = owner', evidence)
