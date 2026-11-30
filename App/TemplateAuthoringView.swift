@@ -635,7 +635,6 @@ extension EnvironmentValues {
                         TemplateAuthoringField("description", text: $model.draft.description, multiline: true)
                         TemplateBasicFieldClearButton(model: model, field: .description)
                     }
-                    TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
                     TemplateAuthoringVenueField(model: model)
                     TemplateAuthoringMetadataFields(model: model, reader: metadataReader)
                     TemplateAuthoringField("difficulty", text: model.optional(\.difficulty))
@@ -654,6 +653,11 @@ extension EnvironmentValues {
                     .accessibilityIdentifier("templateModules.open")
             }
             .id(EditorOutlineSection.tools.anchor)
+            // MP temp/index.wxml:1467 (owner 2026-11-19): 所需材料 sits in 高级设置 after 互动工具, not in 模板信息,
+            // so an author who comes from fabu (no 模板信息 card) can still fill it.
+            Section {
+                TemplateAuthoringField("requiredMaterials", text: model.optional(\.requiredMaterials))
+            }
             #if DEBUG
             // Local media review is a test harness (Apply is always off); the MP template editor has no such section.
             Section(String(localized: LocalizedStringResource("templateMedia.title", defaultValue: "Media", locale: locale))) {

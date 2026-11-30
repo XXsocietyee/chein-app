@@ -562,6 +562,9 @@ struct MessagingHistoryView: View {
         case .squarePost(let id):
             if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
             cardRoute = .squarePost(id)
+        case .couponWallet:
+            if let label = MessagingInlineCardAnswers.choiceLabel(action, in: message) { cardChoices[messageID] = label }
+            cardRoute = .couponWallet
         case .review:
             cardRoute = .detail(messageID: messageID)
         case .unsupported:
@@ -621,6 +624,8 @@ struct MessagingHistoryView: View {
             if currentHistoryReady, let page = expanded?.pageDestination?("pages/activity/detail/index", id) { page }
         case .squarePost(let id):
             if currentHistoryReady, let page = expanded?.pageDestination?("pages/square/detail/index", id) { page }
+        case .couponWallet:
+            if currentHistoryReady, let page = expanded?.pageDestination?("subpackageMember/coupon-wallet/index", 0) { page }
         case .detail(let messageID):
             if let message = history.messages.first(where: { $0.id == messageID }) {
                 MessagingMessageDetailView(message: message, conversation: conversation,
