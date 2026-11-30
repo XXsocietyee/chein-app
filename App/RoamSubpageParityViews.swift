@@ -239,7 +239,8 @@ struct RoamShareCardParityFooter: View {
                     }.accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.share.footprints")
                 }
             }
-            Text("roamSub.w208.share.brand").cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
+            // MP session `ss-card-brand`: 城瘾 · CityFog.
+            Text("roamSub.w208.share.brand.session").cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
         }
     }
 }

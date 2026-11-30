@@ -235750,13 +235750,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow this app to add photos in Settings, then return and retry saving."
+            "value": "No Photos access. Allow it, then retry saving."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置中允许本应用添加照片，返回后重试保存。"
+            "value": "没有相册权限，允许后再重试保存"
           }
         }
       }
@@ -383862,6 +383862,91 @@
           "stringUnit": {
             "state": "translated",
             "value": "不能再申请这支队伍"
+          }
+        }
+      }
+    },
+    "roamSub.w208.share.brand.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chein · CityFog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城瘾 · CityFog"
+          }
+        }
+      }
+    },
+    "roam.share.renderFailed.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make the footprint card. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "足迹卡生成失败，请重试"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存进相册"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.saveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save to Photos. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存进相册失败，请重试"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.downloadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ticket picture didn't download. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票图没下下来，请重试"
           }
         }
       }

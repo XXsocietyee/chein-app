@@ -138,7 +138,7 @@ import UIKit
             artSeed: "walk-\(record.ts)",
             artSymbol: "figure.walk",
             caption: caption,
-            brand: appLocalized("roamSub.w208.share.brand", locale: locale),
+            brand: appLocalized("roamSub.w208.share.brand.session", locale: locale),
             mpRouteArt: true)
     }
 
@@ -180,7 +180,7 @@ import UIKit
     }
 
     @ViewBuilder private var actionsSection: some View {
-        if case .renderFailed = machine.state { Text("roam.share.renderFailed").foregroundStyle(.secondary) }
+        if case .renderFailed = machine.state { Text("roam.share.renderFailed.session").foregroundStyle(.secondary) }
         if guideSourceChanged { Text("roam.share.photoSaveSourceChanged").foregroundStyle(.secondary) }
         if let image = machine.image, renderedRecord == record, renderedIncludeRoute == includeRoute,
            renderedOwner == RoamHistoryLiveOwner(reader: reader) {
