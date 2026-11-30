@@ -1,5 +1,36 @@
 # Launch status
 
+## Current launch blockers (G2-launch, 2026-11-30, `parity/g2-launch` from `ui/combined-r7` `f2dec317e`)
+
+Detail and evidence: `docs/parity-g2/launch.md`; guideline-by-guideline audit: `docs/release/receipts/release-readiness-r3.md`.
+Nothing here was compiled, run on a device or deployed. Static checks only (`check_scaffold`, `check_release_config`,
+`check_release_preflight`, `check_account_deletion_path` pass).
+
+Ready in the tree:
+- Release CN composition is admitted: `Config/Release.xcconfig` (`https://www.chengyinhub.com/prod-api/`, realm `cn-prod`,
+  bundle `com.chengyinhub.chengyinApp`) passes `ReviewedMarketLaunch.admitsShippedChina` and `validate`.
+- Purpose strings (en + zh-Hans), both privacy manifests, `ITSAppUsesNonExemptEncryption = false` (set; the row below
+  that says "unset" is out of date), strict ATS, in-app account deletion, Sign in with Apple next to WeChat.
+- Guest browse: a returning guest now opens on the tabs (first run keeps the welcome); writes ask for sign-in. Fixed `411925bb7`.
+- 3.1.1: an unpaid self-play pass order no longer offers WeChat/Alipay re-pay in the app. Fixed `61f8b913e`.
+
+Blockers, most likely rejection or no-launch first:
+
+| # | blocker | owner of the fix |
+|---|---|---|
+| 1 | Signing, archive and App Store upload not done; CI ledger not refreshed; no device or simulator run recorded for this tree | owner |
+| 2 | Real-world tickets cannot be paid in the CN build: WeChat AppID, WeChat Pay merchant ID and OpenSDK binary missing (`QUESTIFY_WECHAT_*`); WeChat sign-in hidden for the same reason | owner values |
+| 3 | 2.5.4: `UIBackgroundModes` declares `audio` but nothing plays in the background | owner decision (remove, or ship narration) |
+| 4 | 3.1.1: group/school passes paid by WeChat Pay and redeem codes depend on the owner's "real-world seats" explanation in review notes; digital passes and self-play tickets are not sold until StoreKit exists | owner (review notes / IAP) |
+| 5 | 1.2: some UGC screens have no report entry by owner decision (topic detail, topic and activity reviews, club discussion comments, member avatars) | owner decision |
+| 6 | China storefront: ICP 备案 number; age rating questionnaire; US legal texts for the US storefront | owner |
+| 7 | 5.1.1(v): Sign in with Apple token revocation on deletion not done on the backend; WeChat-only deletion path must be fixed before WeChat sign-in is turned on | backend / owner |
+| 8 | Universal links: AASA not hosted, `QUESTIFY_ASSOCIATED_DOMAINS = NO` | backend deploy + owner |
+| 9 | Remote push: no backend device-token endpoint, so push is off at launch | backend (not a review blocker) |
+| 10 | US storefront runs on the CN backend (owner 11-27); US legal texts and pricing still open | owner |
+
+## History (2026-11-08 snapshot, kept for the record)
+
 Checked on `origin/rc/20261108` at `67053ccb33c0e1ad35a7508f8546ae9076fd82e5` (2026-11-08 10:26 PM PT). That commit is `Merge origin/ui/d1 into rc/20261108.`
 
 This note records git facts for that tip. It records no test pass, no simulator run, and no workflow run. It does not restyle UI. It does not refresh `tools/current_ci_manifest.json`. It does not deploy.
