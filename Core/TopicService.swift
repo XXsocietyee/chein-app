@@ -19,10 +19,15 @@ public struct TopicPage: Equatable {
     public let rows: [TopicSummary]
     public let pageNumber: Int
     public let pageSize: Int
-    /// Source list API does not expose total. A full page permits probing the next page.
-    public var hasMore: Bool { rows.count >= pageSize }
-    public init(rows: [TopicSummary], pageNumber: Int, pageSize: Int) {
-        self.rows = rows; self.pageNumber = pageNumber; self.pageSize = pageSize
+    /// `data.total` from `getDataTable` (ApiTopicController list). MP index.js:1156 stops on
+    /// `ceil(total / pageSize) > pageNo`; without a total, a full page permits probing the next page.
+    public let total: Int?
+    public var hasMore: Bool {
+        if let total, total >= 0, pageNumber > 0, pageSize > 0 { return pageNumber.multipliedReportingOverflow(by: pageSize).partialValue < total }
+        return rows.count >= pageSize
+    }
+    public init(rows: [TopicSummary], pageNumber: Int, pageSize: Int, total: Int? = nil) {
+        self.rows = rows; self.pageNumber = pageNumber; self.pageSize = pageSize; self.total = total
     }
 }
 public enum TopicReadFailure: Error, Equatable { case unavailable }
@@ -52,7 +57,7 @@ public struct TopicService {
             do { return try JSONDecoder().decode(TopicRowsEnvelope.self, from: data) }
             catch { throw APIError.malformedResponse }
         }
-        return TopicListDocument(page: TopicPage(rows: envelope.rows, pageNumber: pageNumber, pageSize: query.pageSize), body: data)
+        return TopicListDocument(page: TopicPage(rows: envelope.rows, pageNumber: pageNumber, pageSize: query.pageSize, total: envelope.total), body: data)
     }
     public func detail(id: Int, token: String? = nil) async throws -> TopicDetail {
         try await detailDocument(id: id, token: token).detail
@@ -143,12 +148,23 @@ private struct TopicStatusEnvelope: Decodable { let code: Int }
 private struct TopicDetailEnvelope: Decodable { let data: TopicDetail? }
 private struct TopicRowsEnvelope: Decodable {
     let rows: [TopicSummary]
+    let total: Int?
     enum CodingKeys: String, CodingKey { case data, rows }
-    struct Page: Decodable { let rows: [TopicSummary]? }
+    struct Page: Decodable {
+        let rows: [TopicSummary]?
+        let total: Int?
+        enum CodingKeys: String, CodingKey { case rows, total }
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            rows = try c.decodeIfPresent([TopicSummary].self, forKey: .rows)
+            total = try? c.decodeIfPresent(Int.self, forKey: .total) // a malformed total only drops the hint
+        }
+    }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         // Source precedence is data.rows, then root rows. A bare data array is not a topic page.
         let page = try c.decodeIfPresent(Page.self, forKey: .data)
         rows = try page?.rows ?? c.decodeIfPresent([TopicSummary].self, forKey: .rows) ?? []
+        total = page?.total
     }
 }
