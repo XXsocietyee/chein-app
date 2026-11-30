@@ -592,8 +592,8 @@ struct ClubCommunityFeedView: View {
     @ViewBuilder private func communityEmptyState(_ snapshot: ClubCommunitySnapshot) -> some View {
         if clubID == nil, snapshot.posts.isEmpty {
             // Cross-club feed (发现 · 帖文): mini-program cy-empty shows one title, 还没有帖文.
-            let title = LocalizedStringKey(ClubTabPresentation.feedEmptyKeys(clubCount: snapshot.clubCount).title)
-            ContentUnavailableView(title, systemImage: "text.bubble")
+            // The MP feed is site-wide (club/post/feed scope all), so the title does not depend on joined clubs.
+            ContentUnavailableView("club.tab.feed.empty", systemImage: "text.bubble")
                 .accessibilityIdentifier("clubTab.feed.emptyHint").listRowBackground(Color.clear)
         } else if snapshot.clubCount == 0 {
             ContentUnavailableView("club.community.joinFirst", systemImage: "person.3").listRowBackground(Color.clear)

@@ -626,7 +626,7 @@ import SwiftUI
             } else { unavailable }
         case "pages/square/detail/index":
             if let id = reviewedID(query) {
-                SquareDetailView(id: id, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
+                SquareDetailView(id: id, contentGeneration: .communityV1, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
             } else { unavailable }
         case "subpackageMember/orderinfo/orderinfo":
             // R7-MEM-17-1: the same lifecycle coordinator and ticket reader as 我的订单, so cancel / refund and 查看票 stay.

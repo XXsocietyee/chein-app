@@ -88852,13 +88852,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More activities could not be loaded"
+            "value": "Couldn't load more activities"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更多活动没加载出来"
+            "value": "更多活动加载失败"
           }
         }
       }
@@ -242351,13 +242351,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load search results"
+            "value": "Search is unavailable right now. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索结果加载失败"
+            "value": "搜索服务暂不可用，请重试"
           }
         }
       }
@@ -243493,13 +243493,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Some results couldn't be refreshed"
+            "value": "Some searches didn't finish. Results may be incomplete."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "部分结果未能更新"
+            "value": "部分搜索没有完成，结果可能不全"
           }
         }
       }
@@ -243557,13 +243557,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search topics, activities and clubs"
+            "value": "Search topics, activities, clubs and merchants"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索主题、活动和俱乐部"
+            "value": "搜索主题、活动、俱乐部、商家"
           }
         }
       }
@@ -244381,13 +244381,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load. Tap to retry"
+            "value": "Couldn't load. Tap here to retry"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "加载失败，点按重试"
+            "value": "加载失败，点这里重试"
           }
         }
       }
@@ -244813,13 +244813,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Activities couldn't be loaded"
+            "value": "Couldn't load activities"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "活动没能加载出来"
+            "value": "活动加载失败"
           }
         }
       }
@@ -244915,13 +244915,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Updating merchant spots…"
+            "value": "Updating merchant nodes…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在更新商家点位…"
+            "value": "正在更新商家节点…"
           }
         }
       }
