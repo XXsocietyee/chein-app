@@ -384176,6 +384176,23 @@
           }
         }
       }
+    },
+    "playkit.countIn %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starting in %lld seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 秒后开始"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

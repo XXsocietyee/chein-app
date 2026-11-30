@@ -22,6 +22,8 @@ import SwiftUI
     @State private var autoSent: UUID?
     /// MP `freshAttempt`: the server attemptId held when this run began; only a newer one is sent with the result.
     @State private var attemptAtRun = 0
+    /// MP `cy-play-countin`: 3 → 2 → 1 (620 ms each) before a timed ballshake run starts; nil when not counting.
+    @State private var countIn: Int?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -151,6 +153,14 @@ import SwiftUI
                 CYLoadingState()
             } else if stage.phase == .calibrating {
                 NativeSensorCalibrationView(kind: kind, startedAt: stage.calibrationStartedAt ?? Date(), seconds: stage.calibrationSeconds)
+            } else if let countIn {
+                Text(verbatim: "\(countIn)")
+                    .cyText(.dataXL)
+                    .monospacedDigit()
+                    .contentTransition(.numericText(countsDown: true))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityLabel(Text("playkit.countIn \(countIn)"))
+                    .accessibilityIdentifier("playkit.countIn")
             }
             board
         } header: {
@@ -424,8 +434,23 @@ import SwiftUI
             requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)], {})
         case .ready where kind == .ballShake:
             let token = stage.attempt
-            requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
-                if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+            let start = {
+                requestReview("START_CHALLENGE", ["game": .string(kind.rawValue)]) {
+                    if stage.startAfterAcknowledgement(attempt: token, revisionIdentity: currentRevisionIdentity?() ?? revisionIdentity) { onDirty() }
+                }
+            }
+            // MP play-stage `_afterCalibrate`: a timed run counts in first; Reduce Motion skips it.
+            guard stage.ball.limitSeconds > 0, !reduceMotion else { start(); return }
+            Task { @MainActor in
+                for value in [3, 2, 1] {
+                    countIn = value
+                    try? await Task.sleep(for: .milliseconds(620))
+                    guard stage.attempt == token, stage.phase == .ready else { countIn = nil; return }
+                }
+                countIn = nil
+                try? await Task.sleep(for: .milliseconds(260))
+                guard stage.attempt == token, stage.phase == .ready else { return }
+                start()
             }
         case .measured:
             guard autoSent != stage.attempt, var payload = stage.payload else { return }
