@@ -353,8 +353,13 @@ struct ObjectBadgeWallBadgeLabel: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.cyPalette) private var palette
     @Environment(\.locale) private var locale
-    /// N-B3D (r10): the 2D fallback of MP subpackageP3/badge-3d: an inset-grouped List (image row, subtitle,
-    /// rarity and style rows) under the system title. No 3D turntable.
+    /// N-B3D (r10) / G1-collect: the static preview of MP subpackageP3/badge-3d (`renderState === 'fallback'`): the badge
+    /// image, its name (left out when it is only the 徽章 placeholder), the subtitle and the 静态预览 line, under the
+    /// 徽章 bar title. No rarity / style rows (the MP page has none). No 3D turntable.
+    private var shownName: String? {
+        let name = parameters.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name == "徽章" ? nil : name
+    }
     var body: some View {
         List {
             if currentScope() == expectedScope {
@@ -362,20 +367,29 @@ struct ObjectBadgeWallBadgeLabel: View {
                     ObjectCardArtwork(url: parameters.image, label: parameters.name, media: media,
                         expectedScope: expectedScope, currentScope: currentScope)
                         .frame(height: 200).frame(maxWidth: .infinity)
+                        .accessibilityElement(children: .ignore)
+                        // MP aria-label "{name}，{sub}，静态预览".
+                        .accessibilityLabel(Text(verbatim: [parameters.name, parameters.subtitle].filter { !$0.isEmpty }.joined(separator: "，") + "，")
+                            + Text("badge3d.toggle.static"))
                         .accessibilityIdentifier("objects.badge.turntable")
-                    if !parameters.subtitle.isEmpty { Text(verbatim: parameters.subtitle) }
-                }
-                Section {
-                    Label(LocalizedStringKey("objects.rarity." + String(parameters.rarity)), systemImage: "sparkles")
-                    Label(LocalizedStringKey(parameters.style == "glow" ? "objects.glow" : (parameters.style == "pin" ? "objects.pin" : "objects.enamel")),
-                          systemImage: "seal")
+                    if let shownName {
+                        Text(verbatim: shownName).cyText(.cardTitle, weight: .bold)
+                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    }
+                    if !parameters.subtitle.isEmpty {
+                        Text(verbatim: parameters.subtitle).cyText(.caption).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    }
+                    Text("badge3d.toggle.static").cyText(.meta).foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("objects.badge3d.hint")
                 }
             } else { ObjectSessionChangedState() }
         }
         .listStyle(.insetGrouped)
         .themeDomain(.player)
-        .navigationTitle(parameters.name.isEmpty ? appLocalized("profile.badges.detail", locale: locale) : parameters.name)
-        .navigationBarTitleDisplayMode(.inline)
+        .cyPageTitle("badge3d.title")
         .cyHideTabBar()
         .privacySensitive()
     }

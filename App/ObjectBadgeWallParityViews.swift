@@ -344,7 +344,6 @@ enum ObjectBadgeShowroomMode: Equatable {
     @Environment(\.locale) private var locale
     @State private var mode: ObjectBadgeShowroomMode = .loading
     @State private var scene: SCNScene?
-    @State private var force2DFallback = false
 
     private var effectiveMedia: (any ObjectCardImageLoading)? { media ?? envMedia }
 
@@ -352,7 +351,7 @@ enum ObjectBadgeShowroomMode: Equatable {
         Group {
             if currentScope() != expectedScope {
                 ObjectSessionChangedState(systemImage: "arrow.triangle.2.circlepath", identifier: "objects.badge3d.error.session")
-            } else if force2DFallback || mode == .twoDFallback {
+            } else if mode == .twoDFallback {
                 ObjectBadgeRoutePreview(
                     parameters: parameters,
                     expectedScope: expectedScope,
@@ -403,18 +402,7 @@ enum ObjectBadgeShowroomMode: Equatable {
                     .accessibilityIdentifier("objects.badge3d.loading")
             }
         }
-        .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(force2DFallback ? "badge3d.toggle.threeD" : "badge3d.toggle.static") {
-                    force2DFallback.toggle()
-                    if !force2DFallback && scene == nil {
-                        Task { await loadShowroom() }
-                    }
-                }
-                .disabled(mode == .twoDFallback && scene == nil)
-                .accessibilityIdentifier("objects.badge.toggleFallback")
-            }
-        }
+        // G1-collect: no 静态预览 / 3D 展台 toggle — the MP page falls back to the static preview on its own.
         // B3D-3: inline title 徽章 (MP header); the badge name stays under the stage.
         .cyPageTitle("badge3d.title")
         .task(id: "\(expectedScope.uuidString):\(parameters.image):\(parameters.name)") {

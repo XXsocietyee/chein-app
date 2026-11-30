@@ -29,7 +29,10 @@ class NativeAppCompileContracts(unittest.TestCase):
         source = (ROOT / 'App/ObjectBadgeViews.swift').read_text()
         # The track label was dropped by the badge restyle (track only picks the tint); the integer rarity axis still maps to a suffix.
         self.assertNotIn('objects.track.', source)
-        self.assertIn('"objects.rarity." + String(parameters.rarity)', source)
+        # parity/g1-collect: the badge-3d static preview no longer shows a rarity row (the MP page has none); any
+        # rarity suffix that remains must still convert the integer axis.
+        if '"objects.rarity." +' in source:
+            self.assertIn('"objects.rarity." + String(parameters.rarity)', source)
         self.assertNotIn('"objects.track." + (track)', source)
         self.assertNotIn('"objects.rarity." + (parameters.rarity)', source)
 
