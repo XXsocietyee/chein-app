@@ -4,6 +4,9 @@ public enum MerchantContentCommand: Codable, Equatable {
     case reviewCircle(topicID: Int, scope: String)
     case apply(chapterID: Int, message: String)
     case withdraw(applicationID: Int)
+    /// G2-wp-money WP-03: publisher revokes a pending chapter invitation (MP merchantinfo.js:1676-1690,
+    /// `{applicationId, scope}`; `scope` nil acts as the signed-in publisher, "MERCHANT" as the store owner).
+    case revokeInvitation(applicationID: Int, scope: String?)
     case register(topicID: Int, nodeID: Int, draft: MerchantRegistrationContentDraft, cooperateDate: String)
     case updateRegistration(id: Int, topicID: Int, draft: MerchantRegistrationContentDraft)
     case cancelRegistration(id: Int)
@@ -19,7 +22,7 @@ public enum MerchantContentCommand: Codable, Equatable {
     case station(MerchantStationCommand)
 
     public var key: String {
-        switch self { case .reviewCircle: return "reviewCircle"; case .apply: return "apply"; case .withdraw: return "withdraw"; case .register: return "register"
+        switch self { case .reviewCircle: return "reviewCircle"; case .apply: return "apply"; case .withdraw: return "withdraw"; case .revokeInvitation: return "revokeInvitation"; case .register: return "register"
         case .updateRegistration: return "edit"; case .cancelRegistration: return "cancelRegistration"; case .invite: return "invite"
         case .respondChapterInvitation: return MerchantChapterInvitationIntent.action
         case .auditApplication: return "auditApplication"; case .submitNode: return "submitNode"; case .auditNode: return "auditNode"
@@ -34,7 +37,7 @@ public enum MerchantContentCommand: Codable, Equatable {
         // Five-field invite tuple identity; message content itself is never persisted in a lock key.
         case .invite(let chapter, let member, let replacement, let scope, let message):
             return "invite:\(chapter):\(member):\(replacement):\(scope ?? "SELF"):\((message?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) ? 0 : 1)"
-        case .withdraw(let id), .auditApplication(let id, _, _): return "application:\(id)"
+        case .withdraw(let id), .auditApplication(let id, _, _), .revokeInvitation(let id, _): return "application:\(id)"
         case .respondChapterInvitation(let id, let accepted, let chapter, let topic): return "chapter-invitation:\(id):\(chapter):\(topic):\(accepted ? 1 : 0)"
         case .register(let id, _, _, _): return "registration-topic:\(id)"
         case .updateRegistration(let id, _, _), .cancelRegistration(let id): return "registration:\(id)"
@@ -62,6 +65,11 @@ public enum MerchantContentCommand: Codable, Equatable {
             let m = message.trimmingCharacters(in: .whitespacesAndNewlines); if !m.isEmpty { f["message"] = .string(m) }
             return json("api/merchant/chapter-application/apply", f)
         case .withdraw(let id): try positive(id); return json("api/merchant/chapter-application/withdraw", ["applicationId": .integer(id)])
+        case .revokeInvitation(let id, let scope):
+            try positive(id); guard scope == nil || scope == "MERCHANT" else { throw MerchantContentFailure.invalid }
+            var fields: [String: MerchantContentValue] = ["applicationId": .integer(id)]
+            if let scope { fields["scope"] = .string(scope) }
+            return json("api/merchant/chapter-application/invite/revoke", fields)
         case .register(let topic, let node, let draft, let time):
             try positive(topic); try positive(node); var f = try draft.fields()
             f["topicId"] = .integer(topic); f["nodeId"] = .integer(node); f["mode"] = .integer(1)
@@ -145,7 +153,12 @@ public enum MerchantContentCommand: Codable, Equatable {
                      && invitation.ownerMemberID == snapshot.ownerMemberID)
         case .auditApplication(let id, _, _):
             guard case .ownerApplications = snapshot.query else { throw MerchantContentFailure.invalid }
-            try need(row(id)?["status"].integer == 0)
+            // MP `actionable`: a pending row the merchant applied for (an own invitation is revoked, not audited).
+            try need(row(id)?["status"].integer == 0 && row(id)?["source"].integer != 1)
+        case .revokeInvitation(let id, _):
+            guard case .ownerApplications = snapshot.query else { throw MerchantContentFailure.invalid }
+            // MP `revocableInvite`: status 0 (待商家接受) and source 1 (主办方邀请).
+            try need(row(id)?["status"].integer == 0 && row(id)?["source"].integer == 1)
         case .submitNode(let chapter, let draft):
             try need(snapshot.query == .nodeAuthoring(chapterID: chapter))
             try need((snapshot.value["applications"].array ?? []).contains { $0["chapterId"].integer == chapter && [0, 1].contains($0["status"].integer ?? -1) })

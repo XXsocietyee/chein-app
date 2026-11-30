@@ -180,3 +180,54 @@ public struct MerchantOpsWp03Client {
         return int
     }
 }
+
+// MARK: - G2-wp-money: operator invitation preview (mini-program pages/merchant/team loadInvitePreview)
+
+/// `POST /api/merchant/operators/invite/preview {token}` answers the store name and role name of an invitation.
+/// The mini-program shows 「{merchantName} · {roleName}」 only when both are strings, and otherwise the server
+/// sentence or 「邀请无效或已失效」; a transport failure is 「网络异常，请重试」.
+public enum MerchantOperatorInvitePreview: Equatable, Sendable {
+    case ready(merchantName: String, roleName: String)
+    /// Server refused the token; `message` is a human server sentence (machine codes are dropped).
+    case invalid(message: String?)
+    case network
+    /// Nothing was sent (no host, signed out, or the read is not admitted).
+    case withheld
+
+    public static func decode(data: Data, status: Int) -> MerchantOperatorInvitePreview {
+        let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+        let code = (object?["code"] as? Int) ?? (object?["code"] as? String).flatMap(Int.init)
+        if (200..<300).contains(status), code == 200, let payload = object?["data"] as? [String: Any],
+           let merchant = payload["merchantName"] as? String, let role = payload["roleName"] as? String {
+            return .ready(merchantName: merchant, roleName: role)
+        }
+        let message = (object?["msg"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let message, !message.isEmpty, message != "操作成功",
+              message.range(of: "^[A-Z0-9_]+$", options: .regularExpression) == nil else { return .invalid(message: nil) }
+        return .invalid(message: message)
+    }
+}
+
+extension MerchantOpsWp03Call {
+    /// The invitation keeps its token private to Core; this is the only way the app builds the preview read.
+    public static func invitePreview(_ invitation: MerchantOperatorAcceptance) -> MerchantOpsWp03Call {
+        invitePreview(token: invitation.token)
+    }
+}
+
+extension MerchantOpsWp03Client {
+    /// The preview is a read: it never needs the money or merchant-write switch.
+    public func invitePreview(_ invitation: MerchantOperatorAcceptance, token: String?) async -> MerchantOperatorInvitePreview {
+        guard let token, AuthRequestBuilder.isValidToken(token),
+              let request = try? Self.request(baseURL: baseURL, call: .invitePreview(invitation), token: token) else { return .withheld }
+        do {
+            let (data, status) = try await transport.send(request)
+            return MerchantOperatorInvitePreview.decode(data: data, status: status)
+        } catch is CancellationError {
+            return .withheld
+        } catch {
+            if let api = error as? APIError, api == .notConfigured { return .withheld }
+            return .network
+        }
+    }
+}

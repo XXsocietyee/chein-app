@@ -1819,6 +1819,23 @@
           }
         }
       }
+    },
+    "clubSettlement.refreshFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settlement data did not refresh"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结算数据没刷新成功"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

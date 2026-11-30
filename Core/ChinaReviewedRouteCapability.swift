@@ -689,8 +689,8 @@ public enum ChinaReviewedRouteCapability {
         "/api/merchant/poi/detail",
         "/api/merchant/shop/apply",
         "/api/invoice",
-        "/api/pay/create",
-        "/api/asset/withdraw",
+        // G2-wp-money: `/api/pay/create` and `/api/asset/withdraw` have no backend route (chengyin master) and no MP caller.
+        // With money on for the installed host they must not be admitted, so they are not granted here.
         "/api/us/auth/apple/challenges",
         "/api/us/auth/apple/exchange",
         "/api/us/auth/session"
