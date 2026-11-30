@@ -163,6 +163,12 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertIn('return "orderLifecycle.state.passEnded"', read('Core/ProfileOrderHistoryFilter.swift'))
         self.assertCopy({'orderLifecycle.state.passEnded': '已结束'})
 
+    # invoice-title-edit no typing hint, baoming title 结算, complaint without subtitle.
+    def test_title_hint_checkout_title_complaint_subtitle(self):
+        self.assertIn('if tax.contains("*"), !InvoiceLaunchTitleRules.isValidTax(tax) {', read('App/InvoiceLaunchTitleEditor.swift'))
+        self.assertCopy({'registration.form.title': '结算'})
+        self.assertNotIn('Text("profile.complaint.pageSubtitle")', read('App/ProfileComplaintPreparationView.swift'))
+
 
 if __name__ == '__main__':
     unittest.main()

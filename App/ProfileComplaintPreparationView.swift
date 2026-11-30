@@ -102,13 +102,8 @@ private struct ProfileComplaintPresentationKey: Hashable {
     }
     var body: some View {
         Form {
-            // PLY-27-2: the page title is the bar's inline title (投诉与建议); only the subtitle stays in the content.
-            Section {
-                EmptyView()
-            } footer: {
-                Text("profile.complaint.pageSubtitle").fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("profile.complaint.pageSubtitle")
-            }
+            // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
+            // cy-page-title, no subtitle line, so the content starts with the form.
             if !model.contextMatches {
                 Text("profile.complaint.retired").accessibilityIdentifier("profile.complaint.retired")
             } else if let review = model.review {
