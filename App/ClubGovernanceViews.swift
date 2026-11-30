@@ -1393,17 +1393,18 @@ struct ClubGovernanceReadView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(LocalizedStringKey("club.gov." + target.rawValue))
                 if operation == .access, let meta = Self.subline(target) {
-                    Text(verbatim: meta).font(.subheadline).foregroundStyle(.secondary)
+                    Text(LocalizedStringKey(meta)).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
         } icon: { Image(systemName: Self.symbol(target)) }
     }
     /// Mini-program settings-sheet rows carry a one-line description under the title (workspace list only).
+    /// Returns the catalog key; the row resolves it with `Text`, so it follows the in-app language switch.
     static func subline(_ read: ClubGovernanceRead) -> String? {
         switch read {
         case .customers, .stats, .settlement, .eventTopics, .series, .topics, .editions, .leaderboard,
              .posts, .roles, .bans, .cases, .audienceCounts, .dissolutionBlockers:
-            return String(localized: String.LocalizationValue("club.gov.sub." + read.rawValue))
+            return "club.gov.sub." + read.rawValue
         default: return nil
         }
     }
