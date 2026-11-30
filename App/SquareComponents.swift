@@ -38,6 +38,13 @@ struct SquareIssueView: View {
         }
         return nil
     }
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// k60-states F29: a signed-out read (401 / `signInRequired`) gets 登录, not a 重试 that reloads into the same 401.
+    private var isSignedOut: Bool {
+        if error as? APIError == .unauthorized { return true }
+        return (error as? SquareReadFailure) == .signInRequired
+    }
     /// mp-states r3: the one state pattern — ContentUnavailableView, the server sentence verbatim as the
     /// description (unavailable / moderation responses included), one bordered 重试.
     var body: some View {
@@ -46,7 +53,10 @@ struct SquareIssueView: View {
         } description: {
             if let serverMessage { Text(verbatim: serverMessage).textSelection(.enabled) }
         } actions: { CYStateActions {
-            if let retry {
+            if isSignedOut, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                Button("mp.common.signIn", action: signIn).accessibilityIdentifier("square.signIn")
+                    .buttonStyle(.borderedProminent)
+            } else if let retry {
                 Button("square.retry", action: retry).accessibilityIdentifier("square.retry")
                     .buttonStyle(.bordered)
             }
