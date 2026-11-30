@@ -59,7 +59,8 @@ extension PlayKitScreen {
             return NativeGameSubmit(title: Text(d20 ? LocalizedStringKey("playkit.d20.roll") : LocalizedStringKey("playkit.dice.roll")), enabled: enabled, busy: model.phase == "submitting",
                                     identifier: "playkit.dice.roll", action: { nativePrepare("ROLL_DICE") })
         case .random:
-            let remaining = (raw["drawCount"].integer ?? 0) - (raw["drawn"].array ?? []).count
+            // MP: at least one face-down card even when the deck size is missing (`Math.max(drawCount, got.length, 1)`).
+            let remaining = max(raw["drawCount"].integer ?? 0, 1) - (raw["drawn"].array ?? []).count
             return NativeGameSubmit(title: Text("playkit.random.draw"), enabled: enabled && remaining > 0, busy: model.phase == "submitting",
                                     identifier: "playkit.random.draw", action: { nativePrepare("DRAW") })
         case .dailySign:

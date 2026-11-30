@@ -252,13 +252,10 @@ private struct ChanceSymbolSize {
     private var raw: PlayWireValue { context.segment }
     private var drawn: [PlayWireValue] { raw["drawn"].array ?? [] }
     var body: some View {
-        let count = raw["drawCount"].integer ?? 0
+        // MP `Math.max(drawCount, got.length, 1)`: the deck always holds at least one card to turn over.
         let cards = drawn
+        let count = max(raw["drawCount"].integer ?? 0, cards.count, 1)
         Section {
-            if count == 0, cards.isEmpty {
-                ContentUnavailableView("playkit.unavailable", systemImage: "rectangle.stack")
-                    .accessibilityIdentifier("playkit.random.empty")
-            }
             // MP `dk__card`: every drawn card is tagged 这一关 (title + body); the newest one is the current task.
             ForEach(Array(cards.enumerated()), id: \.offset) { index, card in
                 VStack(alignment: .leading, spacing: 4) {
