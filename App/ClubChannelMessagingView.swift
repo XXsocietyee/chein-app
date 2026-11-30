@@ -1103,6 +1103,11 @@ public struct ClubChannelMemberRosterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
     @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var pendingRemoval: ChannelMemberRoleItem?
+    @State private var pendingBan: ChannelMemberRoleItem?
+    @State private var banReason = ""
+    @State private var pendingUnban: ChannelModerationBanRecord?
+    @State private var unbanNote = ""
 
     private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
 
@@ -1216,26 +1221,14 @@ public struct ClubChannelMemberRosterSheet: View {
                                         .accessibilityIdentifier("club.channel.roster.report")
 
                                         if policy.canRemoveOrBanMembers {
+                                            // mp-club r3 pass 117 (MP governance banMember modal / club detail remove): confirm first.
                                             Button(copy("移除", "Remove"), role: .destructive) {
-                                                Task {
-                                                    _ = await coordinator.removeMember(
-                                                        target: member,
-                                                        activeChannelID: activeChannelID,
-                                                        locale: locale
-                                                    )
-                                                }
+                                                pendingRemoval = member
                                             }
 
                                             Button(copy("封禁", "Ban"), role: .destructive) {
-                                                Task {
-                                                    _ = await coordinator.banMember(
-                                                        target: member,
-                                                        reasonCode: "HARASSMENT",
-                                                        reasonText: ChannelBanReasonCopy.defaultSentence(locale: locale),
-                                                        activeChannelID: activeChannelID,
-                                                        locale: locale
-                                                    )
-                                                }
+                                                banReason = ""
+                                                pendingBan = member
                                             }
                                         }
                                     }
@@ -1262,14 +1255,8 @@ public struct ClubChannelMemberRosterSheet: View {
                                     .accessibilityElement(children: .combine)
                                     Spacer(minLength: 0)
                                     Button(copy("解除封禁", "Unban")) {
-                                        Task {
-                                            _ = await coordinator.unbanMember(
-                                                banRow: ban,
-                                                reason: "Unbanned by club admin",
-                                                activeChannelID: activeChannelID,
-                                                locale: locale
-                                            )
-                                        }
+                                        unbanNote = ""
+                                        pendingUnban = ban
                                     }
                                     .buttonStyle(.bordered)
                                     .disabled(ban.platformOnly)
@@ -1285,6 +1272,118 @@ public struct ClubChannelMemberRosterSheet: View {
                     Button(copy("完成", "Done")) { dismiss() }
                 }
             }
+            .modifier(
+                ChannelRosterModerationPrompts(
+                    pendingRemoval: $pendingRemoval,
+                    pendingBan: $pendingBan,
+                    banReason: $banReason,
+                    pendingUnban: $pendingUnban,
+                    unbanNote: $unbanNote,
+                    activeChannelID: activeChannelID,
+                    coordinator: coordinator
+                )
+            )
+        }
+    }
+}
+
+/// mp-club r3 pass 117: the roster's remove / ban / unban each ask first, as the MP does
+/// (`pages/club/governance` banMember: consequence + required reason, 确认封禁; unbanMember: optional 复核说明).
+/// Before this, one swipe removed or banned a member at once with a canned reason.
+private struct ChannelRosterModerationPrompts: ViewModifier {
+    @Binding var pendingRemoval: ChannelMemberRoleItem?
+    @Binding var pendingBan: ChannelMemberRoleItem?
+    @Binding var banReason: String
+    @Binding var pendingUnban: ChannelModerationBanRecord?
+    @Binding var unbanNote: String
+    let activeChannelID: Int
+    @ObservedObject var coordinator: ClubChannelModerationCoordinator
+    @Environment(\.locale) private var locale
+
+    private func copy(_ zh: String, _ en: String) -> String { ChannelCopy.text(zh, en, locale: locale) }
+
+    private var removalName: String { pendingRemoval?.nickname ?? "" }
+    private var banName: String { pendingBan?.nickname ?? "" }
+    private var unbanName: String { pendingUnban?.nickname ?? "" }
+
+    private var trimmedBanReason: String { banReason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func flag(_ item: Binding<ChannelMemberRoleItem?>) -> Binding<Bool> {
+        Binding(get: { item.wrappedValue != nil }, set: { shown in if !shown { item.wrappedValue = nil } })
+    }
+
+    private var unbanShown: Binding<Bool> {
+        Binding(get: { pendingUnban != nil }, set: { shown in if !shown { pendingUnban = nil } })
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .alert(
+                Text(verbatim: copy("移出 \(removalName)？", "Remove \(removalName)?")),
+                isPresented: flag($pendingRemoval)
+            ) {
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingRemoval = nil }
+                Button(copy("移出", "Remove"), role: .destructive) { confirmRemoval() }
+            } message: {
+                Text(verbatim: copy("对方会离开俱乐部和群聊，之后可以重新申请加入。", "They leave the club and its chats. They can apply to join again later."))
+            }
+            .alert(
+                Text(verbatim: copy("确认封禁 \(banName)", "Ban \(banName)?")),
+                isPresented: flag($pendingBan)
+            ) {
+                TextField(copy("填写封禁原因（必填）", "Reason for the ban (required)"), text: $banReason)
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingBan = nil }
+                Button(copy("确认封禁", "Ban"), role: .destructive) { confirmBan() }
+                    .disabled(trimmedBanReason.isEmpty)
+            } message: {
+                Text(verbatim: copy("封禁后对方立即失去成员身份与群聊入口；解封只恢复申请资格，成员身份不会自动恢复。", "They lose membership and chat access at once. Lifting the ban only lets them apply again; membership is not restored."))
+            }
+            .alert(
+                Text(verbatim: copy("解除 \(unbanName) 的封禁", "Lift the ban on \(unbanName)?")),
+                isPresented: unbanShown
+            ) {
+                TextField(copy("填写复核说明（可选）", "Review note (optional)"), text: $unbanNote)
+                Button(copy("取消", "Cancel"), role: .cancel) { pendingUnban = nil }
+                Button(copy("解除封禁", "Unban")) { confirmUnban() }
+            }
+    }
+
+    private func confirmRemoval() {
+        guard let member = pendingRemoval else { return }
+        pendingRemoval = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.removeMember(target: member, activeChannelID: channel, locale: viewLocale)
+        }
+    }
+
+    private func confirmBan() {
+        guard let member = pendingBan else { return }
+        let reason = trimmedBanReason
+        guard !reason.isEmpty else { return }
+        pendingBan = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.banMember(
+                target: member,
+                reasonCode: "HARASSMENT",
+                reasonText: reason,
+                activeChannelID: channel,
+                locale: viewLocale
+            )
+        }
+    }
+
+    private func confirmUnban() {
+        guard let ban = pendingUnban else { return }
+        let note = unbanNote.trimmingCharacters(in: .whitespacesAndNewlines)
+        pendingUnban = nil
+        let channel = activeChannelID
+        let viewLocale = locale
+        Task {
+            _ = await coordinator.unbanMember(banRow: ban, reason: note, activeChannelID: channel, locale: viewLocale)
         }
     }
 }

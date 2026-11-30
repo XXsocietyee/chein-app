@@ -906,7 +906,10 @@ Fetched; checked out `origin/mp/r3-activity` (37015b12a) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -930,8 +933,11 @@ Fetched; checked out `origin/mp/r3-activity` (221dc8814) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -950,8 +956,11 @@ Fetched; checked out `origin/mp/r3-activity` (f6782ebe7) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -969,8 +978,11 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 <<<<<<< HEAD
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 =======
@@ -984,8 +996,11 @@ Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/c
 
 <<<<<<< HEAD
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 =======
 >>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after 80ecf340d, k60-states #715 #719)
@@ -997,8 +1012,11 @@ Fetched; checked out `origin/mp/r3-activity` (80ecf340d) and merged `origin/ui/c
 | k60-states #715, bundle refund progress (IWP-R, unmounted) | `App/BundleRefundProgressView.swift`, catalog `bundleRefund.progress.{status,refundNumber,notRefunded}` | 当前状态 · 退款单号 · not-refunded note ✓ | Three inline `W8Text.t` labels moved to catalog keys; the 当前状态 value now shows the localized state title (已退款 / 处理中 …) instead of the raw server code (`PROCESSING`). Level C |
 
 <<<<<<< HEAD
+<<<<<<< HEAD
 >>>>>>> origin/ui/combined-r7
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 ### Session (11-30 run after e1b1bc124, k60-states batch 24 #766 #775)
 Fetched; checked out `origin/mp/r3-activity` (e1b1bc124) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: git's virtual base held conflict markers, so the per-key 3-way used the real base b2f1a983e; no key changed on both sides, only this lane's keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. `k60-states-r3.md` batch 24 (1d2716694) hands two copy-only rows to activity, in neither receipt; both taken here.
 
@@ -1006,6 +1024,17 @@ Fetched; checked out `origin/mp/r3-activity` (e1b1bc124) and merged `origin/ui/c
 |---|---|---|---|
 | k60-states #766, `pages/activity/detail` 票种 ticket__more (scene-play-activity-detail wxml:81-98) | `App/ActivityTicketRegistrantRows.swift` (`ActivityTicketRow`, `ActivityTicketRegistrantRows`), catalog `activity.ticket.{lineup.show,lineup.hide,deadline %@,registrants.empty,registrant.unnamed}` (5 new keys, en + zh-Hans) | ticket card → 查看阵容与截止时间 / 收起阵容 → description · 报名截止 · meeting point → lineup (avatar + name → member page) / 这个票种还没有人报名 ✓ (unchanged) | All 6 inline `copy.t(zh, en)` moved to catalog keys via `appLocalized`; unused `CoreLoopCopy` dropped from both views. Ids, order and look unchanged. Level B; unbuilt here |
 | k60-states #775, ticket present mode (票夹 → 出示; `subpackagePass` ticket code) | `App/TicketPassPresentView.swift`, catalog `ticketWallet.present.{checkedIn,brightnessNote,numberLabel,showAtVenue,staffNote}` (5 new keys) | summary → code tile / staff tile (票号, 到场出示, staff note) → 已入场 line → brightness note ✓ (unchanged) | All 5 inline `c.t(zh, en)` moved to catalog keys; `CoreLoopCopy` dropped. Black backdrop, brightness boost, haptic and check-in motion unchanged. Level B; unbuilt here |
+
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+### Session (11-30 run after 0fa6c90ad, bundle detail + pay result copy)
+Fetched; checked out `origin/mp/r3-activity` (0fa6c90ad) and merged `origin/ui/combined-r7` (ba5249920; `Localizable.xcstrings`: per-key 3-way against base e1b1bc124, no key changed on both sides, combined's order kept, this lane's keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. `k60-states-r3.md` unchanged since batch 24 (1d2716694, done last run); every earlier `→ activity` row is closed in this or the B receipt. Not done rows are blocked or documented keeps. Area re-scan for inline bilingual copy: `subpackagePass` bundle detail and pay result were next (`TicketPassSheet` has 17 but sits in the Me area → mine).
+
+| MP page → native | File | MP sections | Change |
+|---|---|---|---|
+| `subpackagePass` bundle detail (no MP player page; native T-02, rendered by the e4 purchase fixtures) | `App/BundleDetailView.swift`, catalog `BundleCommerce` `detail.{bundlePrice,validFor %lld,included,merchantsHeader,total,totalSpoken %@,processing,buyNow}` (8 new keys, en plural for the day count) | price → validity → 包含内容 → 参与商家 → 须知 → buy bar ✓ (unchanged) | All 8 inline `copy.t(zh, en)` moved to table keys via the view's `text(_:)` / `Text(_:tableName:)`; unused `CoreLoopCopy` dropped. Wording, ids and layout unchanged. Level C; unbuilt here |
+| `subpackagePass` bundle pay result | `App/BundlePayResultView.swift`, catalog `BundleCommerce` `payResult.*` (13 new keys) | result mark + title + message → 套餐 / 金额 / 订单号 rows → primary / 返回套餐 ✓ (unchanged) | All 13 inline `copy.t` moved to keys through a local `l(_:)` (`LocalizedStringResource(table:locale:)`, same locale-driven lookup as `appLocalized`); server failure reason still shown verbatim first. Level C; unbuilt here |
 
 >>>>>>> origin/ui/combined-r7
 ## Not done
@@ -1029,6 +1058,7 @@ Fetched; checked out `origin/mp/r3-activity` (e1b1bc124) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- 11-30 run after 0fa6c90ad (bundle detail + pay result): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `BundleCommerce.xcstrings` JSON ok, additions only
 - 11-30 run after e1b1bc124 (#766 #775): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0 · `test_activity_design_structure` + `test_remaining_native_clients` OK
 - 11-30 run after 80ecf340d (#715 #719): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_remaining_native_clients`, `test_activity_design_structure`, `test_activity_detail_page_ready` OK (26) · xcstrings JSON ok, no duplicate keys
 - Session after e85b636ad (activity list + ticket card copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `test_activity_design_structure`, `test_activity_detail_page_ready`, `test_remaining_native_clients` OK

@@ -68,8 +68,12 @@ struct OwnerDraftBrowserView: View {
                 ForEach(browser.rows) { row in
                     Button { route = Route(id: row.id) } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).cyText(.cardTitle)
-                            Text(verbatim: "#\(row.id)").font(.subheadline)
+                            if let name = row.displayName {
+                                Text(verbatim: name).cyText(.cardTitle).lineLimit(2)
+                                Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).font(.subheadline).foregroundStyle(.secondary)
+                            } else {
+                                Text(LocalizedStringKey(row.businessType == .activity ? "ownerDraft.activity" : "ownerDraft.topic")).cyText(.cardTitle)
+                            }
                             OwnerDraftMetadata(summary: row)
                         }.frame(maxWidth: .infinity, alignment: .leading)
                     }.accessibilityIdentifier("ownerDraft.row.\(row.id)")
