@@ -53,6 +53,15 @@ wire contract were changed to the backend contract; no test was deleted.
 | payout-receiver bind needs a WeChat `jsCode` | GATED-owner | A native app can't get one without the WeChat SDK. |
 | MPGap clients with wrong shapes (deposit status/create/refund-retry, invite accept `inviteToken`, club search `keyword`, claims submit, aftercare manual-case GET) | PARTIAL (dead code) | Only tests reference them; the live callers are correct. Money paths stay owner-gated. |
 
+## Checks
+
+- `python3 tools/check_scaffold.py`: PASS (5530 Swift source files, 22800 bilingual keys, project equivalence).
+- `Tests/ContractChecks/test_*.py`, each file run on its own: 26 files fail on this branch, and the **same 26 fail the same
+  way on the untouched `origin/ui/combined-r7`**. They are environment imports (`flutter_source`, `/home/user/app-audit`),
+  not regressions. Every club, coop, badge and pricing check that touches the files changed here passes.
+- No Swift toolchain was available here, so nothing was compiled. The changes reuse existing initialisers and
+  signatures, and every new protocol requirement has a default implementation.
+
 ## Counts per verdict (whole scope, 287 endpoints, grouped rows)
 
 | verdict | club | merchant + pricing | coop / publish / assets | total |
