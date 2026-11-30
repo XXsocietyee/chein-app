@@ -1031,11 +1031,6 @@ Re-scan for edges without a row:
 - MP `app.js` guest write 401 → `requireLogin` → replay once: app already parks the action in `QuestifyApp.resumeAfterSignIn` (App/QuestifyApp.swift:315, 478-490); no change.
 - MP `app.js` `onUnhandledRejection` (log only), `getEnterOptionsSync` (door-scene home guard, row (20)): no navigation edge left. MP has no `onNetworkStatusChange` / `onThemeChange` / `navigateBackMiniProgram` / `exitMiniProgram`.
 No code change this run. Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.**
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
->>>>>>> origin/ui/combined-r7
 
 ## Run 11-29 ~22:xx UTC (hourly, A lane) — merged combined-r7 a0ed12c5c (clean)
 Fetched; branch at `origin/mp/r3-nav` dfa7562c1, merged `origin/ui/combined-r7` a0ed12c5c (clean). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `mp-nav-b` (21:5x): half done, nothing in progress. No new `→ nav` rows.
@@ -1045,9 +1040,6 @@ Re-scan, MP result-passing edges (`navigateTo` `events:` / `getOpenerEventChanne
 - `pages/topic/index` self-play checkout 去补全 → `pages/address?mode=participant` `addressSelected` (stores the selected id): native follows the MP 1122 in-sheet path (`TopicDetailView` 还差姓名和手机号 → 去填写 contact sheet, no page switch, order resumes). No change.
 - `pages/crop`, `pages/publish/*`, `pages/play/index`, `pages/club/customers|customer-detail|join-requests`: in-page tool returns of mp-publish / mp-journey / mp-club (customers = merchant); not navigation edges.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
-<<<<<<< HEAD
->>>>>>> origin/ui/combined-r7
-=======
 
 ## Run 11-29 ~23:xx UTC (half-hourly, A lane) — merged combined-r7 92a6b3daf (clean)
 Fetched; branch at `origin/mp/r3-nav` 691e165cf, merged `origin/ui/combined-r7` 92a6b3daf (clean; K60 Core contract tests and area-lane merges, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8, mp-nav sheets clean). `k60-states-r3.md` `→ nav` rows 358 / 458 / 469 already done; no new ones. `mp-nav-b` (b9446b629): half empty.
@@ -1055,4 +1047,14 @@ Re-scan, iOS system entry points without a row:
 - Home-screen quick actions (`UIApplicationShortcutItems` / `shortcutItem`), Spotlight (`CSSearchableItem`) and Handoff activity types (`NSUserActivityTypes`): none in the app, and the MP has no equivalent entry (no `wx.addShortcut` / desktop entry). OWNER RULE: no entry the MP does not have, so none added.
 - Universal-link continuation: `App/QuestifyApp.swift:922` `.onContinueUserActivity(NSUserActivityTypeBrowsingWeb)` → `receiveUniversalLink` (rows (22), (25) fallback) is the only activity type; nothing else to route.
 Gates: docs only (no Swift change). Open rows in file order: only (1) "漫游护照与工具" hub sheet (owner Q9, coordinator). **Half done.** Run stopped.
->>>>>>> origin/ui/combined-r7
+
+## Run 11-29 ~hourly (A lane) — merged combined-r7 1748c70aa (clean)
+Fetched; branch at `origin/mp/r3-nav` a5af82137, merged `origin/ui/combined-r7` 1748c70aa (clean; K60 Core contract tests, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 137 / 190 / 191 / 358 / 458 / 469 all done; no new ones.
+Re-scan, notification destinations in the system chat (MP `subpackageB/pages/im/chat` type 2 `loadReportEntry` / `openReportMine`, `list/report-notices.js`):
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (31) 城瘾小助手 → 我的举报 unread count | MP chat.js:190 `onShow` → `loadReportEntry` (GET `/api/v1/community/notifications`, REPORT_* unread) and :219 `openReportMine` (POST `…/{id}/read` per unread notice, then re-read on return) → App/IMDriftEntries.swift `IMReportProgressEntry`, App/CloudB3Production.swift `CloudB3RootModifier` | the count was read once per account at root mount; coming back from 我的举报 (or after 标为已读 on the governance page) the badge kept the old number until relaunch (wrong number, OWNER GOAL P0) | new `imReportProgressRefresh` environment action; the row's `.task` re-reads the count every time it appears (same account guard as the first read), so the badge follows the server `read_at`. Level B, navigation only. Not compiled here | fixed (partial) |
+
+Not done in (31): the MP also marks the REPORT_* notices read when 我的举报 opens. Native keeps mark-read inside `SquareGovernanceCoordinator` (review → confirm, dispatch journal; `ReportProgressUnreadReader.markOpened` deliberately never writes), so an automatic mark-read on tap is a governance decision, not a nav edge → For other lanes (square governance owner / coordinator): decide whether the 我的举报 entry may mark its REPORT_* notices read on open as the MP does.
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off). **Half done.**

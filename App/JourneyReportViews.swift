@@ -225,6 +225,7 @@ struct JourneyRankBoardView: View {
                         HStack(spacing: CYSpacing.xxs) {
                             if scopeInMore, let scope = state.scope { Text(scope.label) } else { Text("mp.rank.more") }
                             Image(systemName: "chevron.down")
+                                .accessibilityHidden(true)
                         }
                         .cyText(.label)
                         .frame(minHeight: CYSpacing.minTouchTarget)

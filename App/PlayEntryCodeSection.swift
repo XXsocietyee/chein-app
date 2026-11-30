@@ -45,17 +45,27 @@ struct PlayEntryCodeContext {
 @MainActor struct PlayEntryCodeDestination: View {
     let registrationID: Int
     @Environment(\.verificationCodeFactory) private var codeFactory
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
 
     var body: some View {
         if let codeFactory {
             VerificationCodeView(model: codeFactory(.init(kind: .ticket, id: registrationID)))
         } else {
-            ContentUnavailableView {
-                Label("verificationCode.ticket.title", systemImage: "ticket")
-            } description: {
-                Text("verificationCode.phase.disabled").accessibilityIdentifier("verificationCode.disabled")
-            }
+            disabledState
         }
+    }
+
+    /// k60-states #694 (F11): a pushed page with no code factory gets the same not-available layout as
+    /// `RouteUnavailableState` (title + reason + 返回), never a bare state with no way back.
+    private var disabledState: some View {
+        CYStateLayout(kind: .generic, title: Text("verificationCode.ticket.title"),
+                      detail: Text("verificationCode.phase.disabled"),
+                      primary: isPresented ? (title: "action.back", action: { dismiss() }) : nil,
+                      primaryIdentifier: "verificationCode.disabled.back")
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.background)
+            .accessibilityIdentifier("verificationCode.disabled")
     }
 }
 

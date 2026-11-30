@@ -1471,7 +1471,21 @@ month-stepper / next buttons with their own `accessibilityLabel` are fine; `Roam
 | settings location / compliance rows | `AccountComplianceViews.swift` | ✓ | chevron hidden | Done |
 | `pages/play` session node list | `PlaySessionView.swift` | ✓ | chevron hidden | Done |
 
+### Run 102 (11-29)
+Merged `origin/ui/combined-r7` (clean). Sweep index is still build 8b103a0d8 (already read; no open a11y-dt finding). Run 101 Not done
+candidate: leading / inline decorative SF Symbols inside text `Button` labels that are not `Label`s (scripted scan of `Button` / `label:`
+closures holding an `HStack` with an unhidden `Image(systemName:)` beside a `Text`; 6 hits, `ClubProfileChoiceEditor` is a ternary
+selection mark with its own value, `MerchantR1Kit` is deferred-merchant). 4 files: VoiceOver no longer reads the symbol name before or after the title.
+
+| MP page | Native view file | MP sections | Change | Status |
+|---|---|---|---|---|
+| `subpackageJourney` landing claim button | `JourneyLandingViews.swift` | ✓ | claimed checkmark hidden (the dimmed button title already says it) | Done |
+| `subpackageJourney` rank board "More" scope | `JourneyReportViews.swift` | ✓ | `chevron.down` hidden; reads "More" / the chosen scope | Done |
+| follow button (friends / followers / club members) | `ClubComponents.swift` (`E3FollowButton`) | ✓ | checkmark / mutual arrows / clock hidden; the title (Following / Mutual / Requested) carries the state | Done |
+| map public layer item cards | `MapPublicLayerSectionView.swift` | ✓ | type symbol + trailing chevron hidden; the card already reads the type title and status chip | Done |
+
 ## Not done (next run starts here)
+- Run 102 finished the leading-glyph-in-text-button scan (4 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), (the `Toggle` leading-glyph scan is clean: the one hit is a `Label` icon in merchant).
 - Run 101 finished the non-ternary glyph-in-`.combine` scan (3 fixed). Next: pages in the area without a row; the trailing-chevron-in-button scan is done too (9 fixed). Candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and leading decorative SF Symbols inside text `Button` labels that are not `Label`s (read before the title).
 - Run 100 finished the `Text` + `Image` status-row scan (1 fixed). Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs inside a `VStack` (label and value read twice), and `Image(systemName:)` (non-ternary) inside `.combine` rows that are not `Label`s.
 - Run 99 finished the multi-`Text` `ForEach` row scan (10 combined). Left on purpose: `FreeExploreBundleGapSections` / `ClubGapReferenceSettlementView` rows hold buttons (combining would hide them); `TopicTeamsCard` rows sit in one tappable card. Next: pages in the area without a row; candidate: `Section` rows of `LabeledContent` pairs in a `VStack` (label and value read twice) and `Text` + `Image` status rows with no `.combine`.

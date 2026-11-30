@@ -147,4 +147,17 @@ import FoundationNetworking
         XCTAssertEqual(view.resumed, true)
         XCTAssertNil(view.replayed)
     }
+
+    // MARK: api/play/check/{bargain,momentum,rest} (catalog pin: wired in the China catalog, no native sender)
+
+    func testCheckBargainMomentumRestAreWiredCatalogRoutesWithoutANativeSender() {
+        for path in ["/api/play/check/bargain", "/api/play/check/momentum", "/api/play/check/rest"] {
+            XCTAssertTrue(ChinaReviewedRouteCapability.admitsChinaProductionCall(path), path)
+            XCTAssertNil(ReleaseMoneyWriteSwitch.kind(for: path), path)
+            XCTAssertNil(ChinaReviewedRouteCapability.forcedOff(path), path)
+        }
+        // The native D20 check sends only roll / reroll / settle (and reads `check/receipt`).
+        XCTAssertEqual(JourneyCheckAction.allCases.map(\.rawValue), ["roll", "reroll", "settle"])
+        for action in ["bargain", "momentum", "rest"] { XCTAssertNil(JourneyCheckAction(rawValue: action), action) }
+    }
 }

@@ -27,6 +27,6 @@ final class PlayEntryCodeFlowTests: XCTestCase {
         let open = app.buttons["playx.entryCode.open"]
         XCTAssertTrue(open.waitForExistence(timeout: 10), app.debugDescription)
         open.tap()
-        XCTAssertTrue(app.staticTexts["verificationCode.disabled"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["verificationCode.disabled"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
     }
 }
