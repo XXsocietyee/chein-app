@@ -66,12 +66,13 @@ struct MotionR2MoodHero: View {
     let captionKey: String
     var mood: MotionR2Mood = .warm
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(LocalizedStringKey(captionKey))
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.white.opacity(0.85))
+                .foregroundStyle(.white)
             Text(verbatim: value)
                 .cyText(.dataXL)
                 .monospacedDigit()
@@ -83,7 +84,13 @@ struct MotionR2MoodHero: View {
         }
         .frame(maxWidth: .infinity, minHeight: 150, alignment: .bottomLeading)
         .padding(20)
-        .background { MotionR2MoodGradient(mood: mood) }
+        .background {
+            // a11y-dt r3: white text on the yellow / teal mesh measured 1.1-2.6:1; the scrim keeps it at 4.5:1 or more.
+            ZStack {
+                MotionR2MoodGradient(mood: mood)
+                Color.black.opacity(contrast == .increased ? 0.6 : 0.45)
+            }
+        }
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.hero, style: .continuous))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(captionKey)))
@@ -102,6 +109,8 @@ struct MotionR2FillGauge: View {
     let captionKey: String
     var systemImage: String = "flame.fill"
     var tint: Color = .orange
+    /// Spoken form of `valueText` (e.g. "3 of 5" for a visible "3/5"). Nil reads `valueText`.
+    var spokenValue: Text? = nil
     @State private var shown: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -120,7 +129,7 @@ struct MotionR2FillGauge: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(LocalizedStringKey(captionKey)))
-        .accessibilityValue(Text(verbatim: valueText))
+        .accessibilityValue(spokenValue ?? Text(verbatim: valueText))
         .accessibilityIdentifier("motion2.fillGauge")
         .onAppear { update(fraction) }
         .onChange(of: fraction) { _, value in update(value) }

@@ -214,3 +214,9 @@ Merged `origin/mp/r3-nav` 13b40479f (fast-forward; A's subscribe-message destina
 Open rows in `mp-nav-r3.md`, file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) → A half; (31) mark-read on open (governance decision, handed off by A); (34) → mp-roam (roam session state, outside the nav area). No B-half row is actionable inside the area, so nothing built.
 
 Gates: docs only (no Swift change); scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS, `generate_project.py` no diff. **Half done.** Run stopped.
+
+## Run 11-30 ~03:xx UTC (hourly, B lane): origin/mp/r3-nav fd5c5fb58 (fast-forward) + combined-r7 fbdc2f827 (clean)
+Merged `origin/mp/r3-nav` fd5c5fb58 (fast-forward; A's home QR scene / settings scene / tab-badge edge re-scans, no gap) and `origin/ui/combined-r7` fbdc2f827 (clean, 32 files from activity / mine / club / publish / release lanes, none in the nav area; `generate_project.py` no diff). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). `k60-states-r3.md` `→ nav` rows 21, 53, 137, 190, 191, 358, 458, 469 all done; no new `→ nav` row in any receipt.
+Open rows in `mp-nav-r3.md`, file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator) → A half; (31) mark-read on open (governance decision, handed off by A); (34) → mp-roam (`RoamFinishReportView.swift:337` still a plain `NavigationLink`, roam session state, outside the nav area). No B-half row is actionable inside the area, so nothing built.
+
+Gates: docs only (no Swift change); scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS. **Half done.** Run stopped.
