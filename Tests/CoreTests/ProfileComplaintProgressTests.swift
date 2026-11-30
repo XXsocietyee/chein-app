@@ -57,9 +57,16 @@ import XCTest
         let reader = Reader()
         let model = ProfileComplaintProgressController(reader: reader, isCurrent: { true })
         await model.load()
+        XCTAssertFalse(model.loadFailed)
         reader.error = CoopFlowFailure.server(503, nil)
         await model.load()
-        XCTAssertEqual(model.rows.map(\.id), [9]); XCTAssertNil(model.issue)
+        // MP complaint/index.js:244: rows stay, 处理进展没有加载出来 shows.
+        XCTAssertEqual(model.rows.map(\.id), [9]); XCTAssertNil(model.issue); XCTAssertTrue(model.loadFailed)
+        reader.error = nil
+        await model.load()
+        XCTAssertFalse(model.loadFailed)
+        model.retire()
+        XCTAssertFalse(model.loadFailed)
     }
     func testSignedOutNeverReads() async {
         let reader = Reader(); reader.session = nil

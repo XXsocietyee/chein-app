@@ -58,6 +58,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
     let submitter: (any ProfileComplaintSubmitting)?
     /// MP complaint/index.wxml:19-21 登录 on the signed-out read. Nil keeps the state without a button.
     var onSignIn: (() -> Void)? = nil
+    @Environment(\.scenePhase) private var scenePhase
+    /// MP complaint/index.js:42-47 reloads on onShow. The screen below retires (and wipes the draft) when the app goes
+    /// to the background, so a return to the foreground rebuilds it with fresh reads instead of a dead 页面已关闭 state.
+    @State private var resumeEpoch = 0
+    @State private var wasBackgrounded = false
     init(reader: any CoopFlowReading, isCurrent: @escaping @MainActor () -> Bool) {
         self.reader = reader; self.isCurrent = isCurrent; submitter = nil
     }
@@ -68,6 +73,11 @@ private struct ProfileComplaintPresentationKey: Hashable {
     var body: some View {
         ProfileComplaintPreparationScreen(reader: reader, isCurrent: isCurrent, submitter: submitter, onSignIn: onSignIn)
             .id(ProfileComplaintPresentationKey(reader))
+            .id(resumeEpoch)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { wasBackgrounded = true }
+                else if phase == .active, wasBackgrounded { wasBackgrounded = false; resumeEpoch &+= 1 }
+            }
     }
 }
 @MainActor private struct ProfileComplaintPreparationScreen: View {
@@ -92,13 +102,8 @@ private struct ProfileComplaintPresentationKey: Hashable {
     }
     var body: some View {
         Form {
-            // PLY-27-2: the page title is the bar's inline title (投诉与建议); only the subtitle stays in the content.
-            Section {
-                EmptyView()
-            } footer: {
-                Text("profile.complaint.pageSubtitle").fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("profile.complaint.pageSubtitle")
-            }
+            // PLY-27-2: the page title is the bar's inline title (投诉与建议). MP complaint/index.wxml:16 has only the
+            // cy-page-title, no subtitle line, so the content starts with the form.
             if !model.contextMatches {
                 Text("profile.complaint.retired").accessibilityIdentifier("profile.complaint.retired")
             } else if let review = model.review {

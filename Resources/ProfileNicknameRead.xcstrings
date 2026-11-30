@@ -92,13 +92,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This nickname is available. We'll check again when you save."
+            "value": "This nickname is available"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个昵称当前可以用，保存时仍会重新验证"
+            "value": "这个昵称可以用"
           }
         }
       }
@@ -126,13 +126,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't check this nickname. Try again, or save and we'll check it then."
+            "value": "Couldn't check this nickname. Try again, or just save."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "暂时无法验证昵称，可重试检查或直接提交保存，由服务器裁决"
+            "value": "暂时没查到昵称是否可用，可以重试或直接保存"
           }
         }
       }
@@ -177,13 +177,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No suggestions available. Try a different name."
+            "value": "All suggestions for this name are taken. Try a different spelling."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这批候选暂时没有可用昵称，换个写法试试"
+            "value": "这个名字的候选都被占用了，换个写法试试"
           }
         }
       }
@@ -194,13 +194,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fix your nickname first, then get more suggestions."
+            "value": "Fix your nickname first, then try another."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先把昵称改成符合规则的写法，再换一批"
+            "value": "先把昵称改成符合规则的写法，再换一个"
           }
         }
       }
@@ -234,7 +234,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新检查昵称"
+            "value": "重新检查"
           }
         }
       }
@@ -245,13 +245,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "More suggestions"
+            "value": "More"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "换一批候选"
+            "value": "换一批"
           }
         }
       }
@@ -262,13 +262,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Finding suggestions…"
+            "value": "Finding available nicknames…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在查找候选…"
+            "value": "正在找可用的昵称…"
           }
         }
       }

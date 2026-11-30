@@ -137,3 +137,19 @@ import SwiftUI
         .accessibilityElement(children: .combine)
     }
 }
+
+/// `invoice-title-edit/index?id=` (MP index.js:45-51): reads the saved titles, then edits the matching one.
+/// Until the titles arrive, or when the id is not one of them, the title list stays on screen so a save
+/// never creates a duplicate title.
+@MainActor struct InvoiceLaunchTitleEditLink: View {
+    @ObservedObject var model: InvoiceLaunchPresentation
+    let titleID: Int64
+    var onSignIn: (() -> Void)? = nil
+    var body: some View {
+        if let title = model.overview?.titles.first(where: { $0.id == titleID }) {
+            InvoiceLaunchTitleEditor(model: model, title: title, onSignIn: onSignIn).id(title.id)
+        } else {
+            InvoiceLaunchTitlesView(model: model, onSignIn: onSignIn)
+        }
+    }
+}

@@ -626,7 +626,7 @@ import SwiftUI
             } else { unavailable }
         case "pages/square/detail/index":
             if let id = reviewedID(query) {
-                SquareDetailView(id: id, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
+                SquareDetailView(id: id, contentGeneration: .communityV1, reader: session.squareReader, accountReader: session.socialAccountReader, actions: session.socialActionCoordinator)
             } else { unavailable }
         case "subpackageMember/orderinfo/orderinfo":
             // R7-MEM-17-1: the same lifecycle coordinator and ticket reader as 我的订单, so cancel / refund and 查看票 stay.
@@ -900,12 +900,12 @@ import SwiftUI
         case "pages/gerenziliao/gerenziliao":
             // JSEAT-3: the lobby's 编辑 opens the same own-profile editor as 我的 → 编辑资料.
             // A3-08: `?field=introduction|category` opens that editor after the first load.
-            if session.account != nil {
-                ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
-                                avatarDependencies: session.profileAvatarDependencies,
-                                currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
-                                savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
-            } else { unavailable }
+            // MP gerenziliao.wxml:3 cy-access-gate kind="login": signed out, the editor's own sign-in state shows
+            // (its coordinator identity is nil without an account), not 该页面暂未开放.
+            ProfileEditView(coordinator: session.profileEditCoordinator, sessionRevision: session.contentDetailRevision, categoryReader: session,
+                            avatarDependencies: session.profileAvatarDependencies,
+                            currentReviewReader: session.profileCurrentReviewReader, nicknameReader: session.profileNicknameReader,
+                            savedMedia: session.profileSavedMediaReaders, initialField: query["field"])
         case "pages/mylike/mylike":
             // A6 / X1: 我的收藏 from a link, with the same readers the 我的 page passes.
             // A4-09-r7: topic and post taps use the same favourite navigation owners as 我的 (AccountView).
@@ -931,6 +931,8 @@ import SwiftUI
         case "subpackageMember/order/order":
             // Round 4: MP order.js:20-21 redirects to myproject?scope=MERCHANT.
             if PlayerLaunch.merchantCenterEnabled, session.account?.effectiveRole == "merchant" { SubscribeMessageProjectsEntry(session: session, entryScope: "MERCHANT") }
+            // MP order.js:24-28: `?detailId=` opens that order's detail (the profile page links orders this way).
+            else if let id = reviewedID(query, key: "detailId") { SessionOwnedOrderDetailView(session: session, id: id) }
             else { SessionOwnedOrdersView(session: session) }
         case "subpackageMember/signup/index", "subpackageMember/signupInfo/signupInfo", "subpackageMember/signupInfo2/signupInfo2":
             // One shared wallet host: 开始游戏, pending orders, sign-in; `focusId` lands on that registration.
@@ -970,7 +972,9 @@ import SwiftUI
         case "subpackageMember/invoice-titles/index":
             invoice { InvoiceLaunchTitlesView(model: $0, onSignIn: signIn) }
         case "subpackageMember/invoice-title-edit/index":
-            invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) }
+            // MP invoice-title-edit/index.js:45-51: `?id=` edits that saved title instead of creating a new one.
+            if let id = reviewedID(query) { invoice { InvoiceLaunchTitleEditLink(model: $0, titleID: Int64(id), onSignIn: signIn) } }
+            else { invoice { InvoiceLaunchTitleEditor(model: $0, title: nil, onSignIn: signIn) } }
         default:
             unavailable
         }
@@ -1000,7 +1004,10 @@ import SwiftUI
         case "subpackageMember/report-detail/index":
             if let id = reviewedID(query, key: "reportId") {
                 MemberReportProgressDeepLinkScreen(reportID: Int64(id), session: session)
-            } else { unavailable }
+            } else {
+                // MP report-detail/index.wxml:10: no reportId is the missing-param state 链接已失效 with 返回.
+                MemberMissingLinkState(identifier: "reportDetail.missing")
+            }
         case "subpackageMember/coupon/coupon", "subpackageMember/couponInfo/couponInfo":
             // R7-MEM-10-1: coupon.js `operationScope = options.scope === 'MERCHANT' ? 'MERCHANT' : ''`.
             SessionCouponManagementView(scope: query["scope"] == "MERCHANT" && PlayerLaunch.merchantCenterEnabled ? .merchant : .player) // Lane G.environmentObject(session)
@@ -1008,7 +1015,7 @@ import SwiftUI
             WithdrawalSupportLandingView(reader: session.walletHistoryReader)
         case "subpackageMember/tixianjilu/tixianjilu", "pages/coop/withdraw/records/index":
             WithdrawalHistoryView(reader: session.walletHistoryReader,
-                                  domain: page == "pages/coop/withdraw/records/index" ? .merchant : .player,
+                                  domain: page == "pages/coop/withdraw/records/index" || query["theme"] == "merchant" ? .merchant : .player, // tixianjilu.js:9 ?theme=merchant
                                   onSignIn: openSignIn)
         case "pages/coop/withdraw/index":
             CoopWithdrawNoticeView(isSignedIn: session.account != nil)

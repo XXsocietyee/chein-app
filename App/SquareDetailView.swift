@@ -10,6 +10,14 @@ import SwiftUI
     var workspace: SquareWorkspaceCoordinator? = nil
     @Environment(\.squareReportContext) private var reportContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.rootSignIn) private var rootSignIn
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    /// MP square/detail/index.wxml:101-117,180-203 renders the action row and 留下你的评论 for everyone; a signed-out
+    /// tap goes to sign-in (write-before-login). Nil when no sign-in route exists here.
+    private var signedOutSignIn: (() -> Void)? {
+        guard actions?.identity.accountID == nil else { return nil }
+        return rootSignIn.signedOutAction(fallback: rootTabSwitch)
+    }
     @Environment(\.squareRelatedTopic) private var relatedTopicContext
     @Environment(\.squarePlayDestination) private var playDestination
     @Environment(\.squareDeletion) private var deletion
@@ -113,6 +121,8 @@ import SwiftUI
                             if let topicID = post.topicID, topicID > 0 { CYSquareRouteMapCard(topicID: topicID) }
                             if let actions, actions.identity.accountID != nil {
                                 postActions(post, actions: actions)
+                            } else if let signIn = signedOutSignIn {
+                                signedOutPostActions(post, signIn: signIn)
                             }
                             if let instantMessage {
                                 Label(LocalizedStringKey(instantMessage), systemImage: "exclamationmark.circle")
@@ -191,6 +201,21 @@ import SwiftUI
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
+            if post != nil, loadedKey == key, let signIn = signedOutSignIn {
+                VStack(spacing: 0) {
+                    Divider()
+                    Button(action: signIn) {
+                        Label("square.xcx.commentPlaceholder", systemImage: "text.bubble")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                    .padding(.horizontal)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("square.commentBar.signIn")
+                }
+                .background(.bar)
+            }
             if let post, let actions, actions.identity.accountID != nil, loadedKey == key {
                 // Source sticky bar "留下你的评论"; opens the existing reviewed comment editor.
                 // r10 N-25: system bar material + divider instead of the custom CYFooterBar (square/detail/index.wxml).
@@ -343,6 +368,26 @@ import SwiftUI
         dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: CYSpacing.sm))
             : AnyLayout(HStackLayout(spacing: 28))
+    }
+    /// Signed out: the same counts as `postActions`; every tap asks for sign-in first (MP ensureLoginFor).
+    private func signedOutPostActions(_ post: SquarePost, signIn: @escaping () -> Void) -> some View {
+        postActionLayout {
+            Button(action: signIn) {
+                Label { Text(verbatim: SquareCountDisplay.text(post.likeCount)) } icon: { Image(systemName: "heart") }
+            }
+            .tint(.primary)
+            .accessibilityLabel(Text("square.like"))
+            .accessibilityHint(Text("mp.common.signIn"))
+            .accessibilityIdentifier("square.detail.like.signIn")
+            Button(action: signIn) {
+                Label { Text(verbatim: SquareCountDisplay.text(post.commentCount)) } icon: { Image(systemName: "bubble.right") }
+            }
+            .tint(.primary)
+            .accessibilityLabel(post.commentCount.map { Text("square.xcx.commentsA11y \($0)") } ?? Text(verbatim: SquareCountDisplay.unknownMark))
+            .accessibilityHint(Text("mp.common.signIn"))
+            .accessibilityIdentifier("square.detail.comment.signIn")
+        }
+        .buttonStyle(.borderless).font(.body).labelStyle(.titleAndIcon)
     }
     /// Mini-program `actions`: like, comment and favourite with their counts. Favourite only where it can work.
     private func postActions(_ post: SquarePost, actions: SocialActionCoordinator) -> some View {

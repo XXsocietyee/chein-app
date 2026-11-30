@@ -4,6 +4,6 @@ import XCTest
 final class AcceptComplaintFlowTests: XCTestCase {
     func testComplaintFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "e4-complaint", markers: ["profile.complaint.pageSubtitle"], en: "Complaints & feedback", zh: "投诉与建议")
+        XCUIAcceptSmoke.cover(self, fixture: "e4-complaint", markers: ["profile.complaint.topic"], en: "Complaints & feedback", zh: "投诉与建议")
     }
 }

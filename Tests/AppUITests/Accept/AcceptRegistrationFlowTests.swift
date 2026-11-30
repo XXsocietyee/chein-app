@@ -4,6 +4,6 @@ import XCTest
 final class AcceptRegistrationFlowTests: XCTestCase {
     func testRegistrationFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "e1-registration", markers: ["registration.form.sheet", "registration.fixture.open"], en: "Activity registration", zh: "活动报名")
+        XCUIAcceptSmoke.cover(self, fixture: "e1-registration", markers: ["registration.form.sheet", "registration.fixture.open"], en: "Activity registration", zh: "结算")
     }
 }

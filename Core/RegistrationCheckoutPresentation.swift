@@ -34,8 +34,8 @@ public enum RegistrationCheckoutClubBenefit: Equatable {
 /// Presentation-only checkout facts. Amounts stay nil when the source did not supply them;
 /// the view must then show its explicit unavailable state, never zero or a converted value.
 public struct RegistrationCheckoutFacts: Equatable {
-    /// Source navigation title "结算". The sheet still uses `registration.form.title`
-    /// because existing UI tests assert that navigation bar title.
+    /// Source navigation title "结算" (baoming.wxml:12). The sheet uses `registration.form.title`, whose zh-Hans
+    /// value is 结算 as well; English UI tests keep asserting "Activity registration".
     public static let sourceTitleKey = "registrationParity.title"
 
     /// Source banner condition `activityInfo.isSignUp === 1`; unknown is not signed up.

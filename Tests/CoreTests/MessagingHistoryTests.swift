@@ -29,6 +29,23 @@ final class MessagingHistoryTests: XCTestCase {
         XCTAssertEqual(state.messages[1].content, "Fresh page")
         XCTAssertEqual(state.messages[2].content, "Old snapshot")
     }
+    func testMergeLatestAppendsNewMessagesAndKeepsEarlierPagesAndCursor() throws {
+        var state = MessagingHistory(conversationID: 9)
+        try state.replace(with: page([10, 11, 12], cursor: 42, more: true))
+        try state.prepend(page([7, 8], cursor: 5, more: true), requestedCursor: 42)
+        // MP pollNew: the newest page overlaps the tail; new messages append, earlier pages and the cursor stay.
+        XCTAssertTrue(try state.mergeLatest(page([11, 12, 13], cursor: 99, more: true, text: "Fresh")))
+        XCTAssertEqual(state.messages.map(\.id), [7, 8, 10, 11, 12, 13])
+        XCTAssertEqual(state.messages.last?.content, "Fresh")
+        XCTAssertEqual(state.nextCursor, 5); XCTAssertTrue(state.hasMore)
+        // Same page again changes nothing; an empty page never erases the transcript.
+        XCTAssertFalse(try state.mergeLatest(page([11, 12, 13], cursor: 99, more: true, text: "Fresh")))
+        XCTAssertFalse(try state.mergeLatest(page([])))
+        XCTAssertEqual(state.messages.count, 6)
+        let before = state
+        XCTAssertThrowsError(try state.mergeLatest(page([14], conversation: 8)))
+        XCTAssertEqual(state, before)
+    }
     func testWrongConversationPageCannotOverwriteExistingHistory() throws {
         var state = MessagingHistory(conversationID: 9)
         try state.replace(with: page([10], cursor: 42, more: true))
