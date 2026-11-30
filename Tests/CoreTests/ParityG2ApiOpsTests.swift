@@ -37,4 +37,17 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertEqual(queryItems(transport.requests[3]), ["topicId": "7"])
         XCTAssertTrue(transport.requests.allSatisfy { $0.httpMethod == "GET" })
     }
+
+    /// MP `pages/coop/list/index.js:541`: the merchant operating view posts `{scope: "MERCHANT"}`; the player view posts `{}`.
+    func testCoopReceivedRegistrationsForwardMerchantScope() async throws {
+        let transport = G2OpsRecordingTransport()
+        let service = try CooperationService(configuration: APIConfiguration(baseURL: URL(string: "https://example.com/test/")!), transport: transport)
+        _ = try await service.registrations(token: "valid-token-123", scope: "MERCHANT")
+        _ = try await service.registrations(token: "valid-token-123")
+        _ = try await service.registrations(token: "valid-token-123", scope: "merchant-ish")
+        XCTAssertEqual(transport.requests.map { $0.url?.path }, Array(repeating: "/test/api/coop/candidates/received", count: 3))
+        let bodies = transport.requests.map { String(decoding: $0.httpBody ?? Data(), as: UTF8.self) }
+        XCTAssertEqual(bodies, [#"{"scope":"MERCHANT"}"#, "{}", "{}"])
+        XCTAssertTrue(transport.requests.allSatisfy { $0.httpMethod == "POST" && $0.value(forHTTPHeaderField: "Content-Type") == "application/json" })
+    }
 }
