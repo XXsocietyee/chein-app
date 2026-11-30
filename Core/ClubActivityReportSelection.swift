@@ -1,9 +1,9 @@
 import Foundation
 
-/// Owner decision 2026-11-22 (recheck V-23): reports are not allowed for topic activities yet,
-/// so no player screen shows the entry. The selection, flow and backend calls stay in place, dormant.
+/// Owner 2026-11-26 reversed the 2026-11-22 V-23 hide (MP b3690fe6 `topicReportExposed: true`):
+/// other people's club topic activities show 「更多 → 举报活动」 again; the author check still hides your own.
 public enum ClubActivityReportExposure {
-    public static let playerEntryVisible = false
+    public static let playerEntryVisible = true
 }
 
 /// P045 reports a concrete activity, never the topic ID or an inferred session.
