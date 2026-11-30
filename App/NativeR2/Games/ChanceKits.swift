@@ -18,6 +18,8 @@ private struct ChanceSymbolSize {
     @State private var flips = 0
     /// MP `SPIN_MS` 2200: once the server's face arrives the coin spins (翻着…) before the face settles.
     @State private var spinning = false
+    /// MP `burstKey`: confetti when the face settles.
+    @State private var burst: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var raw: PlayWireValue { context.segment }
     private var faceKey: String {
@@ -57,6 +59,11 @@ private struct ChanceSymbolSize {
             .frame(maxWidth: .infinity)
             .padding(.vertical)
             // MP: no button on this screen — tap anywhere (or shake) to flip (`aria-label` 摇一摇手机，或点屏幕抛一次).
+            .overlay {
+                if let burst {
+                    CYBurst(style: .confetti).id(burst).allowsHitTesting(false).accessibilityHidden(true)
+                }
+            }
             .contentShape(Rectangle())
             .onTapGesture { flip() }
             .accessibilityElement(children: .combine)
@@ -70,6 +77,7 @@ private struct ChanceSymbolSize {
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(2200))
                     spinning = false
+                    burst = UUID()
                 }
             }
             // The flip itself is the shell's bottom button (`nativeKitSubmitB`); a shake does the same.

@@ -49,12 +49,13 @@ import VisionKit
             VStack(alignment: .leading, spacing: 12) {
                 if denied {
                         ContentUnavailableView {
-                            Label("nativeR2.gamesB.camera.denied.title", systemImage: "camera.slash")
+                            // MP `utils/media-denied.js`: 打开相机和相册 / 去设置 (the iOS path stays in the hint).
+                            Label("playkit.media.denied.title", systemImage: "camera.slash")
                         } description: {
                             Text("nativeR2.gamesB.camera.denied.hint")
                         } actions: { CYStateActions {
                             if let url = CameraKitSettings.url {
-                                Button("playkit.media.openSettings") { openURL(url) }
+                                Button("playkit.media.goSettings") { openURL(url) }
                                     .buttonStyle(.borderedProminent)
                                     .accessibilityIdentifier("playkit.photo.openSettings")
                             }

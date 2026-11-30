@@ -75,6 +75,9 @@ S = {
     # cy/spin-card
     'playCard.spinLabel %@': ('3D collectible card %@', '立体藏品卡 %@'),
     'playCard.dragHint': ('Drag to turn it around', '拖动转一圈'),
+    # utils/media-denied.js
+    'playkit.media.denied.title': ('Turn on Camera and Photos', '打开相机和相册'),
+    'playkit.media.goSettings': ('Go to Settings', '去设置'),
     # album-glass
     'playkit.album.carousel': ('Album. Swipe or tap either side to switch photos.', '相册，左右滑动或轻点两侧切换'),
 }
