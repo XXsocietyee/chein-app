@@ -172,9 +172,9 @@ struct RoamPlaceExtrasLive: View {
             current.reviewError = nil
             current.reviewed = true
         case .rejected:
-            current.reviewError = message ?? copy("评价未提交，请重试。", "The review was not published. Try again.")
+            current.reviewError = message ?? copy("评价没有发出去，请重试", "The review didn't go out. Try again.")
         case .notSent:
-            current.reviewError = copy("评价没有发出。", "The review was not sent.")
+            current.reviewError = copy("评价没有发出去，请重试", "The review didn't go out. Try again.")
         case .unknown:
             current.reviewError = copy("评价结果未确认，请用同一条评价再试。", "This review was not confirmed. Send the same review again.")
         }

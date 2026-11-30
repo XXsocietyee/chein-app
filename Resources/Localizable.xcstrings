@@ -149823,13 +149823,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sign in to see your teams"
+            "value": "Sign in to view"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "登录后查看我的队伍"
+            "value": "登录后查看"
           }
         }
       }
@@ -160246,13 +160246,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load this route. Check your connection and try again."
+            "value": "Couldn't load routes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条线路没加载出来。检查网络后再试一次。"
+            "value": "线路加载失败"
           }
         }
       }
@@ -160450,13 +160450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't load routes. Check your connection and try again."
+            "value": "Couldn't load routes"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "线路没加载出来。检查网络后再试一次。"
+            "value": "线路加载失败"
           }
         }
       }
@@ -231994,13 +231994,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn't check for an unfinished roam."
+            "value": "Local supplementary records can't be read right now."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没能读取未结束的漫游。"
+            "value": "本机补充记录暂时无法读取"
           }
         }
       }
@@ -232313,13 +232313,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roam uses your location while a walk is running, to reveal the map, check in and record your route. It keeps recording when the screen is locked, and stops when you pause or finish the walk."
+            "value": "Used for live location, check-ins and your route. It keeps recording while the screen is locked and stops when you finish the roam."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于实时定位、打卡和轨迹记录，锁屏后仍会记录，暂停或结束漫游即停止。"
+            "value": "用于实时定位、打卡和轨迹记录，锁屏后仍会记录，结束漫游即停止。"
           }
         }
       }
@@ -232329,13 +232329,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Use your location to roam"
+            "value": "Turn on live location"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "漫游需要使用你的位置"
+            "value": "开启实时定位"
           }
         }
       }
@@ -233048,13 +233048,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check this walk"
+            "value": "Confirm roam result"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "核对本次漫游"
+            "value": "确认漫游结果"
           }
         }
       }
@@ -233065,13 +233065,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Check this walk before you continue. Nothing will be counted twice."
+            "value": "The result wasn't saved. Try again."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "继续前先核对本次漫游，不会重复计算。"
+            "value": "结果未保存，请重试"
           }
         }
       }
@@ -233337,7 +233337,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "时长"
+            "value": "用时"
           }
         }
       }
@@ -233348,13 +233348,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Fog"
+            "value": "Territory"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "迷雾"
+            "value": "地盘"
           }
         }
       }
@@ -235750,13 +235750,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow this app to add photos in Settings, then return and retry saving."
+            "value": "No Photos access. Allow it, then retry saving."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在设置中允许本应用添加照片，返回后重试保存。"
+            "value": "没有相册权限，允许后再重试保存"
           }
         }
       }
@@ -240688,13 +240688,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This code can't be opened"
+            "value": "This link has expired"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个核销码无法打开"
+            "value": "链接已失效"
           }
         }
       }
@@ -240856,13 +240856,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Clear local cache?"
+            "value": "Clear local cache"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "确认清空本机缓存？"
+            "value": "清空本机缓存"
           }
         }
       }
@@ -283020,7 +283020,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "勋章 (枚)"
+            "value": "勋章（枚）"
           }
         }
       }
@@ -383794,6 +383794,890 @@
           "stringUnit": {
             "state": "translated",
             "value": "本场活动已暂停，恢复前以主办通知为准。"
+          }
+        }
+      }
+    },
+    "nearby.w208.recruit.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load nearby teams"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近的队伍获取失败"
+          }
+        }
+      }
+    },
+    "nearby.mine.leaderSub %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leader %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队长 %@"
+          }
+        }
+      }
+    },
+    "nearby.mine.leaderSub.player": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Leader Player"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "队长 玩家"
+          }
+        }
+      }
+    },
+    "nearby.mine.rejectedSub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't apply to this team again"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能再申请这支队伍"
+          }
+        }
+      }
+    },
+    "roamSub.w208.share.brand.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chein · CityFog"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "城瘾 · CityFog"
+          }
+        }
+      }
+    },
+    "roam.share.renderFailed.session": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't make the footprint card. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "足迹卡生成失败，请重试"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已存进相册"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.saveFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save to Photos. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存进相册失败，请重试"
+          }
+        }
+      }
+    },
+    "roamSub.g1.stamp.downloadFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ticket picture didn't download. Try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "票图没下下来，请重试"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.accepted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verified. It counts toward this event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证成功，已计入本场活动"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.NOT_SIGNED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your registration isn't valid, so this can't count toward the event."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前报名资格无效，不能计入活动"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ACTIVITY_NOT_LIVE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event isn't running, so arrival can't be verified."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动不在进行中，不能验证到达。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.LOCATION_INVALID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location data is invalid. Try again once the map location settles."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位数据无效，请在地图定位稳定后重试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.LOCATION_ACCURACY_TOO_LOW": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location accuracy is too low. Move somewhere open, wait for it to settle, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定位精度不足，请到开阔处等待定位稳定后重试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.DISTANCE_TOO_FAR": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're still some distance from the event target. Get closer, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "距离活动目标仍有一段距离，靠近后再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.MOVE_TOO_FAST": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your location changed unusually fast, so this check was blocked."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "位置变化异常快，本次验证已被风控拦截。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ROAM_CONTEXT_REQUIRED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No roam session yet. Start roaming, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少本次漫游会话，先开始漫游再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.SESSION_NOT_OWNED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roam session doesn't belong to the current account."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次漫游会话不属于当前账号。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.SESSION_NOT_ACTIVE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roam has ended. Start a new roam, then verify."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次漫游已结束，重新开始漫游后再验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ARRIVAL_TOO_FREQUENT": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many checks. Wait a moment where you are, then try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证太频繁了，请在原地稍等片刻再试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.MISSION_ALREADY_COMPLETED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This task is already done. No need to verify again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该任务已经完成过了，无需重复验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.ROAM_POI_ADAPTER_DISABLED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Roam arrival checks are paused. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游到达验证当前已暂停，请稍后再试。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.POI_UNAVAILABLE": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's referenced place is unavailable. We've told the operators."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动引用点当前不可用，已反馈给运营。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.EVENT_POINT_ADAPTER_DISABLED": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's own points haven't passed the safety check yet, so no reward is counted."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动自有点验证尚未完成安全核验，暂不计奖。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.EVENT_POINT_CONFIG_INVALID": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The event's own point setup is incomplete, so it can't be verified yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动自有点配置不完整，暂不能验证。"
+          }
+        }
+      }
+    },
+    "roamG1.arrival.reason.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This arrival isn't confirmed yet. Try again later."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次到达还没有确认成功，请稍后重试。"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.title %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject “%@”’s application?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝「%@」的申请？"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.title.anonymous": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject this player's application?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝「这位玩家」的申请？"
+          }
+        }
+      }
+    },
+    "nearby.g1.reject.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reject application"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝申请"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.far %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld m to go before you can check in"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还差 %lld 米才能打卡"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.gap %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld m to go. Walk closer, then check in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还差 %lld 米，走近后再打卡"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.net": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The check-in didn't send: no network. This stop isn't recorded yet. Walk closer and try again once you're back online."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打卡没送出去，网络不通。这一站还没记上，恢复网络后走近再试。"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.noSession": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This roam hasn't started recording yet. Walk a little on the map first, then come back to check in."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次漫游还没正式开始记录。先在地图上走一小段，再回来打卡。"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The service responded unexpectedly, so the check-in result isn't confirmed. Reopen later to check, and don't submit again yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务响应异常，打卡结果待确认。请稍后重新进入查看，暂请勿重复提交。"
+          }
+        }
+      }
+    },
+    "roam.g1.checkin.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This check-in isn't confirmed yet. Walk a little closer and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这次打卡还没有确认成功，走近一点再试。"
+          }
+        }
+      }
+    },
+    "roam.g1.discover.net": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The confirmation didn't send. You can retry once the network is back."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认没有送出去，网络恢复后可以重试。"
+          }
+        }
+      }
+    },
+    "roam.g1.discover.noSession": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move a little first to start this roam record, then confirm the place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先移动一小段，建立本次漫游记录后再确认地点。"
+          }
+        }
+      }
+    },
+    "roam.g1.discover.unknown": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The service responded unexpectedly, so the result isn't confirmed. Reopen later to check, and don't submit again yet."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务响应异常，确认结果待确认。请稍后重新进入查看，暂请勿重复提交。"
+          }
+        }
+      }
+    },
+    "roam.g1.discover.near": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Get closer to confirm the place."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "靠近后可确认地点"
+          }
+        }
+      }
+    },
+    "roam.g1.discover.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't confirm this arrival right now. Stay where you are and try again."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法确认这次到点，可以保持当前位置后重试。"
+          }
+        }
+      }
+    },
+    "nearby.g1.segment.mine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mine"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的"
+          }
+        }
+      }
+    },
+    "nearby.g1.segment.openPlain": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruiting nearby"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近招募"
+          }
+        }
+      }
+    },
+    "nearby.g1.segment.open %lld": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recruiting nearby · %lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附近招募 · %lld"
+          }
+        }
+      }
+    },
+    "roamSub.g1.history.loadMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load more roam history"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载更多漫游记录"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Head out and discover"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出发，去发现"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.sub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your roam has started"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "漫游已开始"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entering nearby"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进入附近"
+          }
+        }
+      }
+    },
+    "roam.g1.opening.a11y": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entering free roam"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在进入自由漫游"
+          }
+        }
+      }
+    },
+    "roam.g1.consent.accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and turn on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并开启"
+          }
+        }
+      }
+    },
+    "roam.g1.location.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location isn't allowed, so live roaming can't start"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未授权定位，无法开启实时漫游"
+          }
+        }
+      }
+    },
+    "roam.g1.location.deniedHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow location in Settings, then come back and turn it on."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置里允许使用位置后，再回来开启定位。"
+          }
+        }
+      }
+    },
+    "roam.g1.location.settings": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去设置"
           }
         }
       }

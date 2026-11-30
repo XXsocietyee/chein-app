@@ -42,6 +42,8 @@ import SwiftUI
     @State private var mapStyle: PlayNearbyMapStyle = .paper
     @State private var toastMessage: String?
     @State private var tab = 0
+    /// MP my-teams `.mt-seg`: 我的 (0) | 附近招募 · N (1), shown while the 我的队伍 tab is open.
+    @State private var mineSegment = 0
     @State private var viewMode = NearbyTeamViewMode.map
     @State private var focusedTeamID: NearbyTeamID?
     @State private var mine = NearbyMineLoad()
@@ -77,7 +79,9 @@ import SwiftUI
             _submittedContext = State(initialValue: .init(latitude: context.latitude, longitude: context.longitude,
                 radius: initialRadius.flatMap { NearbyQueryContext.radii.contains($0) ? $0 : nil } ?? context.radius))
         }
-        _tab = State(initialValue: initialTab == 1 ? 1 : 0); _focusedTeamID = State(initialValue: focusTeamID)
+        // initialTab 2 = my-teams `?tab=open` (or a guest): the 我的队伍 tab on its 附近招募 segment.
+        _tab = State(initialValue: initialTab >= 1 ? 1 : 0); _focusedTeamID = State(initialValue: focusTeamID)
+        _mineSegment = State(initialValue: initialTab == 2 ? 1 : 0)
         if let initialRadius, NearbyQueryContext.radii.contains(initialRadius) { _radius = State(initialValue: initialRadius) }
         else if let context { _radius = State(initialValue: context.radius) }
     }
@@ -147,6 +151,9 @@ import SwiftUI
                 guard !Task.isCancelled else { return }
                 coordinator.resume()
                 if tab == 1 {
+                    // MP my-teams onLoad: a guest lands on 附近招募 (PG-004 — 附近招募 is open to guests).
+                    if !coordinator.authenticated { mineSegment = 1 }
+                    if mineSegment == 1 { await loadRecruiting() }
                     await loadMine()
                     return
                 }
@@ -160,6 +167,10 @@ import SwiftUI
                 }
             }
             .onChange(of: tab) { _, value in if value == 1 { Task { await loadMine() } } }
+            // MP `switchTab`: opening 附近招募 reads it once (`loadOpen` when not yet loaded).
+            .onChange(of: mineSegment) { _, value in
+                if value == 1, tab == 1, recruiting == .idle || recruiting == .noArea { Task { await loadRecruiting() } }
+            }
             .onAppear { ownedReadVisible = true; ownedReadVisit = UUID(); reloadDiscovery(force: true) }
             .onChange(of: discoveryInput) { previous, next in
                 if previous.placesID != next.placesID || previous.eventsID != next.eventsID ||
@@ -198,9 +209,18 @@ import SwiftUI
             notice
             NearbyTeamCommandRecoveryPanel(state: commandRecovery, reload: reloadCommandRecovery) { navigate(.team(NearbyTeamID($0))) }
             if tab == 1 { mineStats }
-            Picker("nearby.section", selection: $tab) {
-                Text("nearby.title").tag(0); Text("nearby.mine").tag(1)
-            }.cyAdaptiveSegmented().accessibilityIdentifier("nearby.section")
+            if tab == 1 {
+                // MP my-teams `.mt-seg`: 我的 | 附近招募 (· N once the recruiting list has rows).
+                Picker("nearby.mine", selection: $mineSegment) {
+                    Text("nearby.g1.segment.mine").tag(0)
+                    if recruitingCount > 0 { Text("nearby.g1.segment.open \(recruitingCount)").tag(1) }
+                    else { Text("nearby.g1.segment.openPlain").tag(1) }
+                }.cyAdaptiveSegmented().accessibilityIdentifier("nearby.mine.segment")
+            } else {
+                Picker("nearby.section", selection: $tab) {
+                    Text("nearby.title").tag(0); Text("nearby.mine").tag(1)
+                }.cyAdaptiveSegmented().accessibilityIdentifier("nearby.section")
+            }
             if tab == 0 {
                 let renderedDiscovery = discovery.snapshotID
                 contextControls
@@ -239,9 +259,18 @@ import SwiftUI
                 NearbyTeamCornerBar(radius: displayedRadius,
                                     mineCount: joinedTeamsStatus.isLoaded ? NearbyTeamBridge.activeCount(NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications)) : 0) { tab = 1 }
                 if discoverySources == nil || discoveryFilter.includesTeams { applicantSection }
+            } else if mineSegment == 1 {
+                // MP my-teams tab 'open': the 3 km recruiting list (no 附近在招募 header in this tab).
+                NearbyRecruitingSection(state: recruiting, teams: recruitingTeams, showsTitle: false,
+                                        retry: { Task { await loadRecruiting() } }) { id in
+                    radius = NearbyTeamPresentation.recruitingRadius; focusedTeamID = id; viewMode = .map; tab = 0
+                }
             } else { mineSection }
         }.padding()
     }
+    /// MP my-teams `openRows`: nearby teams the viewer has not applied to (`viewerStatus == NONE`).
+    private var recruitingTeams: [NearbyTeam] { recruiting == .loaded ? NearbyTeamPresentation.recruiting(coordinator.teams) : [] }
+    private var recruitingCount: Int { recruitingTeams.count }
     private func teamMap(_ center: RoamSearchArea, fills: Bool) -> some View {
         let renderedDiscovery = discovery.snapshotID
         return NearbyTeamMapSection(center: center, teams: visibleTeams, focusedID: focusedTeamID,
@@ -417,6 +446,13 @@ import SwiftUI
         if !mine.failed && joinedTeamsStatus.isLoaded && NearbyTeamBridge.myRows(joined: joinedTeams, applications: coordinator.myApplications).isEmpty { await loadRecruiting() }
     }
     private func loadRecruiting() async {
+        if recruitingContext == nil, RoamDeviceFixGCJ.isAuthorized {
+            // MP my-teams `loadOpen`: one GCJ-02 fix (wx.getLocation) when no area was given; failure = 需要定位才能看附近的队伍.
+            recruiting = .loading
+            if let fix = try? await RoamDeviceFixGCJ.currentGCJ02Fix(provider: RuntimeNativeLocationProvider(enabled: true)) {
+                latitude = String(fix.coordinate.latitude); longitude = String(fix.coordinate.longitude)
+            }
+        }
         guard let context = recruitingContext, context.valid else { recruiting = .noArea; return }
         recruiting = .loading
         submitManualContext(context)
@@ -605,12 +641,21 @@ import SwiftUI
                     Spacer(minLength: 8)
                     NearbyTeamBadgeView(badge: application.status == .pending ? .pending : .rejected)
                 }
-                if application.status == .pending, !application.activityName.isEmpty { Text(verbatim: application.activityName).cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary) }
+                // MP my-teams `_render`: pending sub = activityName, else 队长 <leaderName|玩家>; rejected sub = 不能再申请这支队伍.
+                // The badge (审核中 / 未通过) is the only status mark, as in the MP card.
+                Group {
+                    if application.status == .pending {
+                        if !application.activityName.isEmpty { Text(verbatim: application.activityName) }
+                        else if !application.leaderName.isEmpty { Text("nearby.mine.leaderSub \(application.leaderName)") }
+                        else { Text("nearby.mine.leaderSub.player") }
+                    } else {
+                        Text("nearby.mine.rejectedSub")
+                    }
+                }
+                .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
                 NearbyMineMembersText(joined: application.joinedCount, maximum: application.maxMembers)
-                CYStatusChip(LocalizedStringKey(application.status.key), tone: application.status == .pending ? .warning : .danger)
-                if !application.leaderName.isEmpty { LabeledContent("nearby.leader") { Text(verbatim: application.leaderName) } }
                 if application.status == .pending { expiry(application.applyExpireTime); actionButton(.withdraw(application.id)) }
-                else { Text("nearby.rejected.foot").cyText(.meta).foregroundStyle(CYColor.textTertiary); CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
+                else { CYPillButton("nearby.lookNearby", style: .secondary) { radius = NearbyTeamPresentation.recruitingRadius; tab = 0 } }
             }.accessibilityElement(children: .contain)
                         .accessibilityIdentifier("nearby.application.\(application.id.rawValue)")
         }
@@ -723,7 +768,7 @@ import SwiftUI
                         .accessibilityIdentifier("nearby.cancel")
                 }
             }
-            .navigationTitle(appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale))
+            .navigationTitle(reviewTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -737,8 +782,25 @@ import SwiftUI
         .presentationDetents([.medium, .large])
     }
 
+    /// MP danger-actions `team.reject`: 拒绝「{name}」的申请？ (name falls back to 这位玩家); other actions keep their verb.
+    private var reviewTitle: String {
+        if case .handle(_, _, false) = snapshot.action {
+            let name = snapshot.applicant?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return name.isEmpty ? appLocalized("nearby.g1.reject.title.anonymous", locale: locale)
+                : appLocalized("nearby.g1.reject.title \(name)", locale: locale)
+        }
+        return appLocalized(String.LocalizationValue(stringLiteral: snapshot.action.key), locale: locale)
+    }
+
+    /// MP `team.reject` confirmText 拒绝申请 (a verb, not 确认); the synthetic run keeps 继续.
+    private var confirmTitle: LocalizedStringKey {
+        if model.coordinator.synthetic { return "nearby.simulate" }
+        if case .handle(_, _, false) = snapshot.action { return "nearby.g1.reject.confirm" }
+        return "nearby.submitReviewed"
+    }
+
     @ViewBuilder private var confirmActionButton: some View {
-        let button = Button(model.coordinator.synthetic ? "nearby.simulate" : "nearby.submitReviewed") {
+        let button = Button(confirmTitle) {
             Task { await model.run { await model.confirmReviewed(snapshot) } }
         }
         .disabled(model.running || !model.coordinator.canSubmit)

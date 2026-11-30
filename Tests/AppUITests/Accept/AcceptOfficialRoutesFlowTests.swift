@@ -4,6 +4,6 @@ import XCTest
 final class AcceptOfficialRoutesFlowTests: XCTestCase {
     func testOfficialRoutesFlow() {
         continueAfterFailure = true
-        XCUIAcceptSmoke.cover(self, fixture: "r3-roam-routes", markers: ["officialRoute.list"], en: "Official routes", zh: "官方路线")
+        XCUIAcceptSmoke.cover(self, fixture: "r3-roam-routes", markers: ["officialRoute.list"], en: "Official routes", zh: "官方线路")
     }
 }

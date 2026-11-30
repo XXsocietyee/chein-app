@@ -91,6 +91,10 @@ import QuestifyCore
     @State private var locationPrimingAllowed = false
     /// ROAM-2: pages/roam `openCheckinView` after a confirmed visit → 城市贴纸 / 今日城市签.
     @State private var checkin: RoamCheckinTarget?
+    /// The last place visit that failed (MP `_sendCheckin` / `_discoverRoamPoi` toasts are per operation).
+    @State private var visitFailure: RoamVisitFailureCopy.Failure?
+    /// MP `screen === 'opening'`: the brand opening between GO and the map (4.2 s, 0.22 s with Reduce Motion).
+    @State private var openingShown = false
     /// MP 主题半屏 (`openTopicView`): a registered shop carrying a topic.
     @State private var topicShop: RoamLiveTopicShop?
     @State private var revealTick = 0
@@ -472,14 +476,15 @@ import QuestifyCore
                         if !purposeAccepted { consentCard }
                         if owner.phase == .locationDenied {
                             VStack(alignment: .leading, spacing: 6) {
-                                Label("roam.poi.location.denied.title", systemImage: "location.slash").cyText(.bodyMedium)
-                                Text("roam.poi.location.denied.message2").cyText(.bodyCompact).foregroundStyle(.secondary)
-                                Button("roam.poi.location.openSettings") {
+                                // MP pages/roam: toast 未授权定位，无法开启实时漫游 + 需要定位权限 modal (在设置里允许… / 去设置).
+                                Label("roam.g1.location.denied", systemImage: "location.slash").cyText(.bodyMedium)
+                                Text("roam.g1.location.deniedHint").cyText(.bodyCompact).foregroundStyle(.secondary)
+                                Button("roam.g1.location.settings") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                                 }.frame(minHeight: 44).accessibilityIdentifier("roam.live.openSettings")
-                                    .accessibilityLabel(Text("roam.poi.location.openSettings"))
-                                    .accessibilityValue(Text("roam.poi.location.denied.title"))
-                                    .accessibilityHint(Text("roam.poi.location.denied.message2"))
+                                    .accessibilityLabel(Text("roam.g1.location.settings"))
+                                    .accessibilityValue(Text("roam.g1.location.denied"))
+                                    .accessibilityHint(Text("roam.g1.location.deniedHint"))
                             }.accessibilityIdentifier("roam.live.locationDenied")
                         }
                         if owner.presenceAvailable {
@@ -576,7 +581,8 @@ import QuestifyCore
                 purposeAccepted = true; storedPurposeAccepted = true
                 if !owner.busy, owner.record == nil { beginStart() }
             } label: {
-                Text("primer.location.allow", tableName: "DesignR1").frame(maxWidth: .infinity)
+                // MP askConsent modal confirmText 同意并开启.
+                Text("roam.g1.consent.accept").frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
@@ -585,6 +591,14 @@ import QuestifyCore
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("roam.live.consentCard")
+    }
+    private func showOpening() {
+        openingShown = true
+        let duration: Duration = reduceMotion ? .milliseconds(220) : .milliseconds(4200)
+        Task { @MainActor in
+            try? await Task.sleep(for: duration)
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) { openingShown = false }
+        }
     }
     private func beginStart() {
         if CLLocationManager().authorizationStatus == .notDetermined { showingLocationPriming = true; return }
@@ -605,6 +619,9 @@ import QuestifyCore
             } else {
                 sessionContent
             }
+            if openingShown && finishReport == nil {
+                RoamLiveOpeningOverlay().transition(.opacity).zIndex(10)
+            }
         }
         .onAppear {
             ActiveSessionStore.shared.setRoamScreenVisible(true)
@@ -612,7 +629,9 @@ import QuestifyCore
         }
         .onDisappear { nearbyExpanded = true; browse.parentHidden(); owner.pause() }
         .onDisappear { ActiveSessionStore.shared.setRoamScreenVisible(false) }
-        .onChange(of: owner.phase) { _, phase in
+        .onChange(of: owner.phase) { previous, phase in
+            // MP `_startRoam` → screen 'opening': only a fresh start (not resume or recovery) plays the opening.
+            if phase == .active, previous == .ready || previous == .acquiring { showOpening() }
             if phase != .active { nearbyExpanded = true; idle.reset() }
             browse.retireIfStale(owner: owner, reader: currentBrowseReader)
         }
@@ -1008,6 +1027,9 @@ import QuestifyCore
                     Task {
                         let before = owner.actionConfirmed(place, shop: false)
                         if shop { await owner.visitShop(place) } else { await owner.discover(place) }
+                        if let failed = owner.error, !owner.actionConfirmed(place, shop: shop) {
+                            visitFailure = .init(shop: shop, errorID: String(reflecting: failed), gap: owner.gapMeters(place, shop: shop))
+                        } else { visitFailure = nil }
                         if owner.actionConfirmed(place, shop: shop) {
                             checkin = RoamCheckinTarget(place: place.name.isEmpty ? nil : place.name, at: Date())
                         }
@@ -1019,12 +1041,17 @@ import QuestifyCore
                 }
                     .disabled(owner.busy || owner.gapMeters(place, shop: shop) != 0)
                 if let gap = owner.gapMeters(place, shop: shop), gap > 0 {
-                    Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary)
+                    // MP nearby card `zc-far`: 还差 N 米才能打卡 (shops); places keep the walk-closer line (MP 靠近后可确认地点).
+                    if shop { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
+                    else { Text("roam.live.walkCloser \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                 }
             }
         }
     }
     private func errorText(_ error: Error) -> LocalizedStringKey {
+        if let failure = visitFailure, failure.errorID == String(reflecting: error) {
+            return RoamVisitFailureCopy.text(error, failure: failure)
+        }
         if error as? RoamLiveFailure == .locationQuality { return "roam.live.locationQuality" }
         if error as? RoamLiveFailure == .outOfRange { return "roam.live.outOfRange" }
         if error as? RoamLiveFailure == .journalUnavailable { return "roam.live.storageError" }
@@ -1789,5 +1816,59 @@ struct RoamLiveIdleDetector: Equatable {
     func isIdle(at now: Date) -> Bool {
         guard anchor != nil, let since else { return false }
         return now.timeIntervalSince(since) >= Self.holdSeconds
+    }
+}
+
+/// MP pages/roam `_sendCheckin` (shop 打卡) and `_discoverRoamPoi` (确认到点) failure toasts, keyed by the failure kind.
+enum RoamVisitFailureCopy {
+    struct Failure: Equatable { let shop: Bool; let errorID: String; let gap: Int? }
+    static func text(_ error: Error, failure: Failure) -> LocalizedStringKey {
+        let live = error as? RoamLiveFailure
+        let network = error is URLError
+        let unknown: Bool = {
+            if live == .unresolvedVisit { return true }
+            if case .httpStatus? = error as? APIError { return true }
+            return false
+        }()
+        if failure.shop {
+            if live == .outOfRange, let gap = failure.gap, gap > 0 { return "roam.g1.checkin.gap \(gap)" }
+            if network { return "roam.g1.checkin.net" }
+            if live == .recoveryRequired { return "roam.g1.checkin.noSession" }
+            if unknown { return "roam.g1.checkin.unknown" }
+            if live == .locationQuality { return "roam.live.locationQuality" }
+            return "roam.g1.checkin.failed"
+        }
+        if network { return "roam.g1.discover.net" }
+        if live == .recoveryRequired { return "roam.g1.discover.noSession" }
+        if unknown { return "roam.g1.discover.unknown" }
+        if live == .outOfRange { return "roam.g1.discover.near" }
+        if live == .locationQuality { return "roam.live.locationQuality" }
+        return "roam.g1.discover.failed"
+    }
+}
+
+/// MP pages/roam `.roam-opening`: black brand screen with the logo, 出发，去发现 / 漫游已开始, then 正在进入附近.
+/// Decoration only; VoiceOver hears 正在进入自由漫游 once.
+struct RoamLiveOpeningOverlay: View {
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            VStack(spacing: CYSpacing.md) {
+                Spacer()
+                MPAsset.BrandLogo.cyLogoMark
+                    .renderingMode(.template).resizable().scaledToFit()
+                    .frame(width: 72, height: 72).foregroundStyle(.white)
+                Text("roam.g1.opening.title").cyText(.pageTitle).foregroundStyle(.white)
+                Text("roam.g1.opening.sub").cyText(.body).foregroundStyle(.white.opacity(0.7))
+                Spacer()
+                Text("roam.g1.opening.ready").cyText(.meta).foregroundStyle(.white.opacity(0.6))
+                    .padding(.bottom, CYSpacing.xxl)
+            }
+            .multilineTextAlignment(.center)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text("roam.g1.opening.a11y"))
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("roam.live.opening")
     }
 }
