@@ -174,10 +174,18 @@ import UIKit
             .cyDomainScreen(NativeR2Flags.storyFlow ? hostDomain : .player)
     }
 
+    /// MP story-resume.js `gates`: the opening gate shows once per chapter per run, also across re-entry.
+    private func openGateOnce() {
+        gateSeen = true
+        let seenBefore = readingStore.gateSeen(readingKey)
+        showGate = !NativeR2Flags.storyFlow && !seenBefore
+        if showGate { readingStore.markGateSeen(readingKey) }
+    }
+
     private var chapterStoryLifecycle: some View {
         chapterStoryChrome
             .onAppear {
-                audioMounted = true; if !gateSeen && visible && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow }
+                audioMounted = true; if !gateSeen && visible && chapter != nil { openGateOnce() }
                 if !showGate { presentChapterVideoIfNeeded() }
             }
             .onChange(of: showGate) { _, shown in if !shown { presentChapterVideoIfNeeded() } }
@@ -194,7 +202,7 @@ import UIKit
             }
             .onChange(of: visible) { _, now in
                 if !now { zoomedImage = nil }
-                if now && !gateSeen && chapter != nil { gateSeen = true; showGate = !NativeR2Flags.storyFlow }
+                if now && !gateSeen && chapter != nil { openGateOnce() }
             }
             .privacySensitive().accessibilityIdentifier("chapterStory.body")
             .interactiveDismissDisabled(!dirtyNodes.isEmpty)

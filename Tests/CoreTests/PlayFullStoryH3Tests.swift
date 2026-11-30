@@ -66,6 +66,12 @@ final class PlayFullStoryH3Tests: XCTestCase {
         XCTAssertEqual(ChapterReadingPositionStore.resumeTarget(saved: "block.3", rendered: ["cover", "block.3"]), "block.3")
         XCTAssertNil(ChapterReadingPositionStore.resumeTarget(saved: "block.3", rendered: ["block.3"]))
         XCTAssertNil(ChapterReadingPositionStore.resumeTarget(saved: "block.9", rendered: ["cover", "block.3"]))
+        // MP story-resume.js `gates`: the opening gate is remembered per run and content version.
+        XCTAssertFalse(store.gateSeen(key))
+        store.markGateSeen(key)
+        XCTAssertTrue(store.gateSeen(key))
+        XCTAssertFalse(store.gateSeen(ChapterReadingPositionStore.key(runIdentity: "run2", contentVersion: "s2", chapterID: 8)))
+        XCTAssertFalse(store.gateSeen(nil))
     }
     private func wire(_ source: String) throws -> PlayWireValue { try JSONDecoder().decode(PlayWireValue.self, from: Data(source.utf8)) }
     private func snapshot(nodes: String) throws -> PlaySnapshot {

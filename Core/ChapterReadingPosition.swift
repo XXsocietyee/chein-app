@@ -28,6 +28,21 @@ public struct ChapterReadingPositionStore {
         while order.count > Self.limit { defaults.removeObject(forKey: order.removeFirst()) }
         defaults.set(order, forKey: Self.prefix + "order")
     }
+    /// MP story-resume.js `gates`: chapters whose opening gate this run has already shown. Kept per run and content
+    /// version (the same key), so a re-entry does not replay the gate; a new run starts clean.
+    public func gateSeen(_ key: String?) -> Bool {
+        guard let key else { return false }
+        return defaults.bool(forKey: key + "|gate")
+    }
+    public func markGateSeen(_ key: String?) {
+        guard let key, !gateSeen(key) else { return }
+        let gateKey = key + "|gate"
+        defaults.set(true, forKey: gateKey)
+        var order = defaults.stringArray(forKey: Self.prefix + "order") ?? []
+        order.removeAll { $0 == gateKey }; order.append(gateKey)
+        while order.count > Self.limit * 2 { defaults.removeObject(forKey: order.removeFirst()) }
+        defaults.set(order, forKey: Self.prefix + "order")
+    }
     /// Segment to scroll back to: only one still rendered, and never the very first (stay at the top).
     public static func resumeTarget(saved: String?, rendered: [String]) -> String? {
         guard let saved, let index = rendered.firstIndex(of: saved), index > 0 else { return nil }
