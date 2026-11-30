@@ -209,14 +209,16 @@ import UIKit
 
 /// iOS Settings style row icon: a 30pt continuous rounded-square tile, filled with the group tint
 /// (`settingsTileTint`, a system colour) and a white glyph, exactly as the Settings app draws its rows.
+/// mp-mine r3: the tile scales with the `.body` glyph so the glyph never spills out of it at AX sizes.
 struct SettingsTileLabelStyle: LabelStyle {
     @Environment(\.settingsTileTint) private var tint
+    @ScaledMetric(relativeTo: .body) private var tileSide: CGFloat = 30
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .center, spacing: 12) {
             configuration.icon
                 .font(.body.weight(.semibold))
                 .foregroundStyle(.white)
-                .frame(width: 30, height: 30)
+                .frame(width: tileSide, height: tileSide)
                 .background(tint, in: RoundedRectangle(cornerRadius: CYRadius.sm, style: .continuous))
                 .accessibilityHidden(true)
             configuration.title
