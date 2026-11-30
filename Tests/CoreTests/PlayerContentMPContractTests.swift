@@ -96,6 +96,15 @@ final class PlayerContentMPContractTests: XCTestCase {
             ["owner_type", "owner_id", "rating", "contents", "reply_id", "img_arr"])
     }
 
+    func testCommentAddCarriesAValidRequestIDOnly() throws {
+        let keyed = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "review_0123456789abcdef")
+        XCTAssertEqual(body(keyed), "owner_type=4&owner_id=9&rating=5&contents=note&reply_id=0&img_arr=&request_id=review_0123456789abcdef")
+        let bad = try PlayerContentMPContract.commentAdd(
+            baseURL: base, ownerType: 4, ownerID: 9, rating: 5, contents: "note", replyID: 0, images: "", requestID: "a.b:c")
+        XCTAssertFalse(body(bad).contains("request_id"))
+    }
+
     func testBetaGraduatePinsTopicId() throws {
         let request = try PlayerContentMPContract.betaGraduate(baseURL: base, topicID: 6)
         XCTAssertEqual(request.httpMethod, "POST")

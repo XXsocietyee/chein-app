@@ -153,15 +153,23 @@ public enum PlayerContentMPContract {
     }
 
     /// `pages/topic/index/index.js` comment add. POST form.
-    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String) throws -> URLRequest {
-        try form(baseURL, commentAddPath, [
+    /// `requestID` (MP nearby/index.js:1059 `request_id`) lets backend ApiCommentController dedup a retried review;
+    /// it is sent only when it matches the backend's `[A-Za-z0-9_-]{16,64}`.
+    public static func commentAdd(baseURL: URL, ownerType: Int, ownerID: Int, rating: Int, contents: String, replyID: Int, images: String,
+                                  requestID: String? = nil) throws -> URLRequest {
+        var fields: [(String, String)] = [
             ("owner_type", String(ownerType)),
             ("owner_id", String(ownerID)),
             ("rating", String(rating)),
             ("contents", contents),
             ("reply_id", String(replyID)),
             ("img_arr", images),
-        ])
+        ]
+        if let requestID, (16...64).contains(requestID.count),
+           requestID.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") }) {
+            fields.append(("request_id", requestID))
+        }
+        return try form(baseURL, commentAddPath, fields)
     }
 
     /// `pages/topic/index/index.js` beta graduate. POST form.
