@@ -169430,7 +169430,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server has reported this journey as completed."
+            "value": "This journey is complete."
           }
         },
         "zh-Hans": {
@@ -170331,7 +170331,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command receipt"
+            "value": "Confirmation"
           }
         },
         "zh-Hans": {
@@ -171280,7 +171280,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No card receipt was received"
+            "value": "No card was received this time"
           }
         },
         "zh-Hans": {
@@ -183668,7 +183668,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This is a device measurement. Only the server can accept it and determine the result."
+            "value": "This is what your device measured. The final result is decided after it's checked."
           }
         },
         "zh-Hans": {
@@ -183838,7 +183838,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This activity uses the microphone to measure ambient peak volume. Keep quiet for the required time after the server confirms the start."
+            "value": "This activity uses the microphone to measure how loud it is around you. Once the challenge starts, stay quiet for the required time."
           }
         },
         "zh-Hans": {
@@ -183906,7 +183906,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The challenge will start only after the server acknowledges your reviewed request."
+            "value": "The challenge starts once your request is confirmed."
           }
         },
         "zh-Hans": {
@@ -186579,7 +186579,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The scan must be validated by the server first"
+            "value": "Your scan needs to be verified first."
           }
         },
         "zh-Hans": {
@@ -187091,7 +187091,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Roles and turns come from the server. Local interaction cannot complete another member's turn."
+            "value": "Roles and turns are set for the whole team. You can't take another member's turn."
           }
         },
         "zh-Hans": {
@@ -191803,7 +191803,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server shows the answer for this puzzle."
+            "value": "Shows the answer to this puzzle."
           }
         },
         "zh-Hans": {
@@ -193340,7 +193340,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Command receipt"
+            "value": "Confirmation"
           }
         },
         "zh-Hans": {
@@ -197762,7 +197762,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The server confirmed this action."
+            "value": "Done. Your action was saved."
           }
         },
         "zh-Hans": {
@@ -377687,7 +377687,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timed challenge · the server calls time"
+            "value": "Timed challenge · ends automatically when time is up"
           }
         },
         "zh-Hans": {
