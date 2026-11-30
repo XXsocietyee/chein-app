@@ -94,6 +94,12 @@ struct TicketWalletTeamContext: Hashable {
         context = target.context; owner = target.owner; self.reader = reader; self.coordinator = coordinator
         coordinator.synchronizeSession(); teamScope = coordinator.scope
     }
+    /// mp-states r3: the session ended (sign-out or an expired token): MP `pages/team/detail` sends a guest to the global
+    /// 登录, so the page shows 登录后查看我的队伍 · 登录 instead of the "access changed, reopen this ticket" state.
+    var signedOut: Bool {
+        coordinator.synchronizeSession()
+        return !coordinator.authenticated
+    }
     var ownerIsCurrent: Bool {
         coordinator.synchronizeSession()
         return owner == TicketWalletReadOwner(reader: reader, id: context.registrationID)
@@ -164,6 +170,8 @@ struct TicketWalletTeamContext: Hashable {
     @State private var model: TicketWalletTeamModel
     @State private var visible = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.rootTabSwitch) private var rootTabSwitch
+    @Environment(\.rootSignIn) private var rootSignIn
     /// MP signup `goMyTeam` → `pages/team/detail`: a fresh team-page coordinator for the full detail (writes included).
     /// This roster stays read-only; it reads my teams again when the player comes back.
     private let openTeam: (() -> TeamCoordinator)?
@@ -175,7 +183,19 @@ struct TicketWalletTeamContext: Hashable {
     var body: some View {
         let offeredPresentation = model.presentation
         List {
-            if !model.ownerIsCurrent {
+            if model.signedOut {
+                ContentUnavailableView {
+                    Label { Text("team.signIn").accessibilityIdentifier("ticketTeam.signedOut") } icon: { Image(systemName: "person.crop.circle") }
+                } actions: { CYStateActions {
+                    if let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
+                        Button("mp.common.signIn", action: signIn)
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.large)
+                            .accessibilityIdentifier("ticketTeam.signIn")
+                    }
+                } }.listRowBackground(Color.clear)
+            }
+            else if !model.ownerIsCurrent {
                 RouteUnavailableState(identifier: "ticketTeam.changed", title: Text("ticketTeam.changed")).listRowBackground(Color.clear)
             }
             else {
