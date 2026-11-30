@@ -251,6 +251,34 @@ struct ObjectBadgeWallBadgeLabel: View {
         case .medal(let value): return ObjectBadgePresentation.date(value.getTime)
         }
     }
+    /// MP badge-wall `itemToBadge` / `medalToBadge` tierZh: identity → its category track (探索 / 创造 / 组织 / 连接 / 共创),
+    /// city medal → 城市纪念章, achievement → 成就徽章.
+    private var categoryLabel: String {
+        switch badge {
+        case .identity(let value):
+            let names: [(String, String)] = [("探索", "Explore"), ("创造", "Create"), ("组织", "Organize"), ("连接", "Connect"), ("共创", "Co-create")]
+            let track = ObjectBadgePresentation.track(category: value.category)
+            let name = names[names.indices.contains(track) ? track : 0]
+            return ChannelCopy.text(name.0, name.1, locale: locale)
+        case .medal(let value):
+            return value.isAchievement ? ChannelCopy.text("成就徽章", "Achievement", locale: locale)
+                : ChannelCopy.text("城市纪念章", "City medal", locale: locale)
+        }
+    }
+    /// MP `desc`: the identity statement; 城市节点点亮奖励 for a city medal; nothing for an achievement.
+    private var sheetDescription: String {
+        switch badge {
+        case .identity(let value): return value.statement.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .medal(let value): return value.isAchievement ? "" : ChannelCopy.text("城市节点点亮奖励", "Reward for lighting a city node", locale: locale)
+        }
+    }
+    /// MP `cond`: the identity unlock hint or the medal condition from the server; achievements have none.
+    private var sheetCondition: String {
+        switch badge {
+        case .identity(let value): return value.unlockHint.trimmingCharacters(in: .whitespacesAndNewlines)
+        case .medal(let value): return value.displayCondition.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
     private var requirement: String {
         switch badge {
         case .identity(let value): return value.unlockHint.isEmpty ? value.statement : value.unlockHint
@@ -273,46 +301,34 @@ struct ObjectBadgeWallBadgeLabel: View {
                         .accessibilityLabel(Text(verbatim: displayName))
                     Text(verbatim: displayName).font(.title2.bold())
                         .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                    // G1-collect: MP bw-sh-rar — the category pill under the name, then the statement (bw-sh-desc).
+                    Text(verbatim: categoryLabel)
+                        .cyText(.meta, weight: .semibold).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("objects.badge.category")
+                    if !sheetDescription.isEmpty {
+                        Text(verbatim: sheetDescription).cyText(.body)
+                            .frame(maxWidth: .infinity).multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
+                // MP bw-sh-meta: 获得时间 (未点亮 when locked, — when the day is missing), then 如何点亮 / 获得条件 only
+                // when the badge has a condition. No collection card or share action (the MP sheet has neither).
                 Section {
-                    LabeledContent(ChannelCopy.text("状态", "Status", locale: locale)) {
-                        Label(badge.isLocked ? LocalizedStringKey("profile.badges.locked") : LocalizedStringKey("profile.badges.unlocked"),
-                              systemImage: badge.isLocked ? "lock.fill" : "checkmark.seal.fill")
+                    LabeledContent(ChannelCopy.text("获得时间", "Earned on", locale: locale)) {
+                        Text(verbatim: badge.isLocked ? ChannelCopy.text("未点亮", "Not lit", locale: locale) : (obtained ?? "—"))
                     }
-                    if let obtained, !obtained.isEmpty {
-                        LabeledContent(ChannelCopy.text("获得日期", "Earned on", locale: locale), value: obtained)
-                    }
-                    LabeledContent(ChannelCopy.text("系列", "Series", locale: locale)) { Text(badge.familyKey) }
-                }
-                Section(ChannelCopy.text(badge.isLocked ? "如何点亮" : "获得条件", badge.isLocked ? "How to unlock" : "How it was earned", locale: locale)) {
-                    Text(verbatim: requirement.isEmpty ? "—" : requirement)
-                    if case .identity(let value) = badge, !value.statement.isEmpty, value.statement != requirement {
-                        Text(verbatim: value.statement).font(.footnote).foregroundStyle(.secondary)
-                    }
-                }
-                if let collection, collection.total > 0 {
-                    Section(ChannelCopy.text("我的收藏", "My collection", locale: locale)) {
-                        CYCollectedLockedSummary(collected: collection.unlocked, locked: collection.locked)
+                    if !sheetCondition.isEmpty {
+                        LabeledContent(ChannelCopy.text(badge.isLocked ? "如何点亮" : "获得条件", badge.isLocked ? "How to unlock" : "How it was earned", locale: locale)) {
+                            Text(verbatim: sheetCondition).multilineTextAlignment(.trailing)
+                        }
                     }
                 }
             }
         }
         .listStyle(.insetGrouped)
-        .safeAreaInset(edge: .bottom) {
-            if valid, !badge.isLocked {
-                ShareLink(item: ChannelCopy.text("我在「城瘾」点亮了徽章「\(displayName)」", "I earned the “\(displayName)” badge on Chein", locale: locale)) {
-                    Label { Text(verbatim: ChannelCopy.text("分享徽章", "Share badge", locale: locale)) } icon: { Image(systemName: "square.and.arrow.up") }
-                        .cyText(.button)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                }
-                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-                .tint(palette.actionPrimaryBg)
-                .padding(.horizontal, CYSpacing.pageHorizontal).padding(.vertical, CYSpacing.md)
-                .background(.bar)
-                .accessibilityIdentifier("objects.badge.share")
-            }
-        }
-        .cyPageTitle("profile.badges.detail").privacySensitive().cyHideTabBar()
+        // MP bw-sh-name: the sheet is titled with the badge's own name.
+        .cyPageTitle(verbatim: displayName).privacySensitive().cyHideTabBar()
         .sensoryFeedback(.success, trigger: celebrate)
         .onAppear { if valid, !badge.isLocked { celebrate = true } }
         .accessibilityIdentifier("objects.badge.detail")

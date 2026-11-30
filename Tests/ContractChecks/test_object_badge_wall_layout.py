@@ -25,8 +25,10 @@ class ObjectBadgeWallLayoutContracts(unittest.TestCase):
         # design/r3-consistency run 10: share button hand-drawn capsule -> .borderedProminent capsule on .bar (look only).
         # design/r3-consistency run 36: badge name .title2 semibold -> .title2.bold() (one hero-name weight; look only).
         # design/r3-consistency run 56: locked artwork .opacity(0.45) -> .cyLockedArt(badge.isLocked) (one locked look).
+        # parity/g1-collect (MP badge-wall bw-sheet): category pill + statement under the name, 获得时间 / 如何点亮·获得条件
+        # facts, badge-name title; the 我的收藏 card and the share action (not in the MP sheet) are removed.
         # mp-states r3 (11-29): account-changed bare Text / CYEmptyState -> ObjectSessionChangedState with 登录 (state only).
-        self.assertEqual(hashlib.sha256(value).hexdigest(), '4c00144854cf29453431dcc7129fbe24475c9dcf4f60a6fb36b03578a70cfd63')
+        self.assertEqual(hashlib.sha256(value).hexdigest(), '036e61c7d88fd7c5e1e20542cfd978422dc40fa9c1112097ab7e187428040ad2')
         self.assertIn('let capturedIdentity = reader.identity', self.wall)
         self.assertIn('ObjectBadgeDetailView(badge: badge, reader: reader, expectedIdentity: capturedIdentity, media: media,', self.wall)
     def test_list_wall_switch_is_not_required(self):
