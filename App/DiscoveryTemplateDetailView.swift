@@ -76,7 +76,7 @@ struct DiscoveryTemplateDetailView: View {
                 List {
                     // Mini-program `xb-head` → `xb-cta` → 详情 / 能力 tabs (B57). The head and the tabs are the same on both tabs.
                     Section {
-                        TemplateXbHead(title: item.title.isEmpty ? Text("discovery.untitledPlay") : Text(verbatim: item.title),
+                        TemplateXbHead(title: item.title.isEmpty ? Text("discovery.templateDetail.untitled") : Text(verbatim: item.title),
                                        publisher: publisherText(parity, item: item), official: isOfficial(parity)) {
                             // MP `detailCover` (templatedetail.js:507): a shelf play's bundled cover first, then the template's own
                             // cover (PC-A-6-1), generated art while loading or without one.
@@ -132,9 +132,8 @@ struct DiscoveryTemplateDetailView: View {
                     }
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
                     if tab == .details {
-                        // mp-r3-publish: MP templatedetail.wxml 详情 order — image mosaic, 简介, 审核反馈 + stat cards, 规则,
-                        // 怎么验证, 难度 · 时长 · 人数, 分类与适用场景, 所需物料, 创作者说, 评价, then the notice.
-                        DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .media)
+                        // parity/g1-template: MP templatedetail.wxml 详情 order — 简介, 审核反馈 + stat cards (采用次数 / 评分 /
+                        // 预计时长), 规则, 怎么验证, 难度 · 人数 chips, 分类与适用场景, 所需物料, 包含内容, 创作者说, 评价, notice.
                         textSection(parity?.isTopicTemplate == true ? "u10.template.story" : "discovery.introduction", text: item.description, art: MPAsset.FeatureIcon.book)
                         if let parity { DiscoveryTemplateDetailParitySections(presentation: parity, part: .lead) }
                         if let parity, !parity.ruleSteps.isEmpty {
@@ -162,10 +161,15 @@ struct DiscoveryTemplateDetailView: View {
                         }
                         if let parity {
                             DiscoveryTemplateDetailParitySections(presentation: parity, part: .verification)
-                            DiscoveryPlayMetadata(item: item).discoveryCardRow()
+                            DiscoveryTemplateDifficultyChips(item: item)
                             DiscoveryTemplateDetailParitySections(presentation: parity, part: .scenes)
                             if parity.materialChips.isEmpty { textSection("discovery.materials", text: item.requiredMaterials, art: MPAsset.FeatureIcon.flashlight) }
-                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .story)
+                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .contents,
+                                                                  contentsTitle: item.title.isEmpty ? appLocalized("discovery.templateDetail.untitled", locale: locale) : item.title,
+                                                                  contentsCaption: parity.verificationMethodText ?? item.publisher,
+                                                                  isTopicTemplate: parity.isTopicTemplate)
+                            DiscoveryPlayTemplatePresentationView(presentation: .init(item), scope: galleryScope, imageReader: imageReader, showsPublisher: false, part: .creator,
+                                                                  creatorName: publisherName(parity, item: item))
                             DiscoveryTemplateDetailParitySections(presentation: parity, part: .closing)
                         } else {
                             if let verification = item.verification {
@@ -256,7 +260,17 @@ struct DiscoveryTemplateDetailView: View {
         default: return false
         }
     }
-    /// 能力 rows in the mini-program order: 方式 (with 节点预览), 场景, 来源.
+    /// MP `publisherText` as a plain string for the 创作者说 author line.
+    private func publisherName(_ parity: DiscoveryPlayTemplateDetailPresentation, item: DiscoveryPlayTemplate) -> String? {
+        switch parity.publisher {
+        case .named(let name, _): return name
+        case .mine: return appLocalized("discovery.templateDetail.publisher.mine", locale: locale)
+        case .creator: return appLocalized("discovery.templateDetail.publisher.creator", locale: locale)
+        case .platform: return appLocalized("discovery.templateDetail.publisher.platform", locale: locale)
+        }
+    }
+    /// 能力 rows in the mini-program order (templatedetail.js:141-150): 方式 (with 节点预览) and 来源. Scenes appear once,
+    /// in 详情 (分类与适用场景), so there is no 场景 row.
     private func capabilityRows(_ parity: DiscoveryPlayTemplateDetailPresentation?, item: DiscoveryPlayTemplate) -> [TemplateCapabilityRow] {
         var rows: [TemplateCapabilityRow] = []
         var way = parity?.verificationMethodText.map(Self.splitChips) ?? []
@@ -264,8 +278,6 @@ struct DiscoveryTemplateDetailView: View {
             way.append(.init(text: appLocalized("u10.template.cap.preview", locale: locale), action: "preview"))
         }
         if !way.isEmpty { rows.append(.init(key: "way", label: "u10.template.cap.way", chips: way)) }
-        let scene = parity?.sceneChips.map { TemplateCapabilityRow.Chip(text: $0) } ?? Self.splitChips(item.usageLocation ?? "")
-        if !scene.isEmpty { rows.append(.init(key: "scene", label: "u10.template.cap.scene", chips: scene)) }
         if let name = item.publisher?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
             rows.append(.init(key: "from", label: "u10.template.cap.from", chips: [.init(text: name)]))
         }
@@ -943,5 +955,28 @@ extension DiscoveryTopicTemplatePreview {
         var copy = self
         copy.scope = scope
         return copy
+    }
+}
+
+/// MP templatedetail.wxml:135-138 `xb-chiprow`: 「难度 {x}」 and the players text as chips; the duration is only in the
+/// stat cards (L06-158).
+struct DiscoveryTemplateDifficultyChips: View {
+    let item: DiscoveryPlayTemplate
+    var body: some View {
+        let difficulty = item.difficulty?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let players = item.playersText ?? ""
+        if !difficulty.isEmpty || !players.isEmpty {
+            Section {
+                HStack(spacing: CYSpacing.sm) {
+                    if !difficulty.isEmpty {
+                        Text("discovery.templateDetail.difficultyChip \(difficulty)").modifier(TemplateChipStyle())
+                    }
+                    if !players.isEmpty { Text(verbatim: players).modifier(TemplateChipStyle()) }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("discovery.templateDetail.chips")
+            }
+            .discoveryCardRow()
+        }
     }
 }

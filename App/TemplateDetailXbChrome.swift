@@ -131,11 +131,10 @@ struct TemplateCapabilityRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if rows.isEmpty {
-                // V-11 & #838: the 能力 tab always exists; with no rows it shows an empty state instead of a blank page.
-                ContentUnavailableView {
-                    Label("template.cap.emptyState", systemImage: "map")
-                }
-                .accessibilityIdentifier("template.cap.empty")
+                // V-11 (MP templatedetail.wxml:253-255): the 能力 tab always exists; with no rows it shows one 「—」 row.
+                Text(verbatim: "—").font(.subheadline).foregroundStyle(.secondary)
+                    .padding(.vertical, CYSpacing.sm)
+                    .accessibilityIdentifier("template.cap.empty")
             }
             ForEach(Array(rows.enumerated()), id: \.element.key) { index, row in
                 if index > 0 { Divider() }

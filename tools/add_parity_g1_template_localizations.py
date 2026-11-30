@@ -17,6 +17,12 @@ S = {
     # MP pages/templatedetail/templatedetail.wxml:194 / js:77-81 section and stat copy.
     'discovery.template.story': ("Creator's note", '创作者说'),
     'discovery.template.useCount': ('Uses', '采用次数'),
+    # MP templatedetail.wxml:135-192: difficulty chip, 包含内容 / 节点 header, 「N 个预览」, untitled fallback 「玩法」.
+    'discovery.templateDetail.difficultyChip %@': ('Difficulty %@', '难度 %@'),
+    'discovery.template.contents': ('Contents', '包含内容'),
+    'discovery.template.nodes': ('Stops', '节点'),
+    'discovery.template.previewCount %lld': ('%lld previews', '%lld 个预览'),
+    'discovery.templateDetail.untitled': ('Game', '玩法'),
     'passLibrary.network': ('Network error. Please try again.', '网络异常，请重试'),
 }
 
