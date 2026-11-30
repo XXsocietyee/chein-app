@@ -383831,6 +383831,74 @@
           }
         }
       }
+    },
+    "merchant.content.revokeInvitation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw this chapter invitation?"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤回这条章节邀请？"
+          }
+        }
+      }
+    },
+    "merchant.content.revokeInvitation.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Withdraw invitation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤回邀请"
+          }
+        }
+      }
+    },
+    "merchant.content.revokeInvitation.consequence.accept": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The store can no longer accept this invitation"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方将不能再接受这条邀请"
+          }
+        }
+      }
+    },
+    "merchant.content.revokeInvitation.consequence.irreversible": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This cannot be undone. Send a new invitation if you need one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此操作不可撤销，需要时请重新发起邀请"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

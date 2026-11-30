@@ -367,8 +367,16 @@ enum MerchantContentEnumCopy {
         case .chapterNodes:
             if let id = row["id"].integer, id > 0 { link(.npc(nodeID: id), key: "npc"); if row["nodeAuditStatus"].integer == 1 { link(.poster(nodeID: id), key: "poster") } }
         case .ownerApplications:
-            if let id = row["id"].integer, row["status"].integer == 0 {
+            // G2-wp-money (MP merchantinfo.js:2216-2218): 审核 only for a merchant's own request (source != 1); the
+            // publisher's pending invitation (source 1) offers 撤回邀请 instead, while that write is approved.
+            if let id = row["id"].integer, row["status"].integer == 0, row["source"].integer != 1 {
                 NavigationLink("merchant.content.auditApplication") { MerchantContentEditView(service: service, query: query, kind: .auditApplication(id)) }
+            }
+            if let id = row["id"].integer, id > 0, row["status"].integer == 0, row["source"].integer == 1,
+               service.permits(.revokeInvitation(applicationID: id, scope: nil)) {
+                Button("merchant.content.revokeInvitation.action", role: .destructive) { model.prepare(.revokeInvitation(applicationID: id, scope: nil)) }
+                    .disabled(model.coordinator.busy || model.coordinator.locked || model.coordinator.review != nil)
+                    .accessibilityIdentifier("merchant.content.revokeInvitation." + String(id))
             }
         case .pendingNodes:
             if let id = row["id"].integer, id > 0 { NavigationLink("merchant.content.auditNode") { MerchantContentEditView(service: service, query: query, kind: .auditNode(id)) } }
@@ -631,6 +639,12 @@ struct MerchantContentCodeView: View {
                         ForEach(MerchantChapterInvitation.impactKeys(accepted: accepted), id: \.self) { key in
                             Text(LocalizedStringKey(key)).fixedSize(horizontal: false, vertical: true)
                         }.accessibilityIdentifier("merchantChapterInvitation.reviewNotice")
+                    }
+                    if case .revokeInvitation = review.command {
+                        // MP danger-actions `merchant.chapterInvitation.revoke`.
+                        Text("merchant.content.revokeInvitation.consequence.accept").fixedSize(horizontal: false, vertical: true)
+                        Text("merchant.content.revokeInvitation.consequence.irreversible").fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("merchant.content.revokeInvitation.reviewNotice")
                     }
                     if case .station(let command) = review.command, command.pausesWithoutFallback {
                         Label("merchant.stationPause.reviewTitle", systemImage: "exclamationmark.triangle")
