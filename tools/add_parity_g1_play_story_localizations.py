@@ -67,6 +67,8 @@ S = {
     'playArrival.rejected.ARRIVE_ACCURACY_LOW': ('Location is not accurate. Try again.', '定位不准，再试一次'),
     'playArrival.rejected.ARRIVE_LOCATION_MISSING': ('No location was received', '没有取到定位'),
     'playArrival.rejected.VISIT_SCAN_REQUIRED': ('This place needs a scan', '这里需要扫码'),
+    # theme-backpack.wxml:14 (claim-only run)
+    'playx.backpack.claimOnly': ('This run has ended. Only pending rewards can be claimed.', '本局已结束，仅可领取待领奖励'),
 }
 
 

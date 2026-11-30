@@ -187450,13 +187450,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This run has ended. You can still claim pending rewards."
+            "value": "This run has ended. Only pending rewards can be claimed."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本局已结束，仍可领取待领奖励。"
+            "value": "本局已结束，仅可领取待领奖励"
           }
         }
       }
