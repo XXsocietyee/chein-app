@@ -15,7 +15,10 @@ import SwiftUI
             if source.isCurrent {
                 if source.busy || source.issue != nil || !canApply() {
                     Section {
-                        if source.busy { ProgressView() }
+                        if source.busy && source.members.isEmpty && source.roles.isEmpty {
+                            CYSkeleton(variant: .row)
+                                .listRowBackground(Color.clear)
+                        }
                         if let issue = source.issue {
                             Text(LocalizedStringKey(issue == "原角色来源不可用；没有从权限名称猜造角色编号。" ? "d7.channelMention.rolesFailed" : "d7.channelMention.membersFailed"))
                                 .foregroundStyle(.secondary)
@@ -55,7 +58,8 @@ import SwiftUI
                     }
                 }
             } else {
-                ContentUnavailableView("d7.channelMention.unavailable", systemImage: "at").listRowBackground(Color.clear)
+                RouteUnavailableState(identifier: "d7.channelMention.unavailable", title: Text("d7.channelMention.unavailable"))
+                    .listRowBackground(Color.clear)
             }
         }
         .nativeChannelScreen()

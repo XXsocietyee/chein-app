@@ -119,8 +119,9 @@ struct PlaySessionView: View {
                     if let expires = snapshot.result.expiresAt, !expires.isEmpty {
                         LabeledContent("play.expiresAt") { Text(verbatim: expires) }
                     }
-                    if let status = snapshot.route?.status, !status.isEmpty {
-                        LabeledContent("play.routeStatus") { Text(verbatim: status) }
+                    // MP `.play-timebar` words by route status (never the raw server enum); nothing for a normal route.
+                    if let notice = PlayRunRouteNotice.of(snapshot.route) {
+                        LabeledContent("play.routeStatus") { Text(LocalizedStringKey(notice.key)) }
                     }
                 }.padding(.vertical, 4)
             }
