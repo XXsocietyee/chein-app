@@ -244,3 +244,17 @@ final class AuthChannelCoordinatorTests: XCTestCase {
         }
     }
 }
+
+final class AuthChannelSMSCooldownClockTests: XCTestCase {
+    /// The send button's TimelineView passes each tick's date; the countdown must move with it.
+    func testCooldownCountsDownFromSuppliedClock() {
+        let start = Date(timeIntervalSince1970: 1_000), until = start.addingTimeInterval(60)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: start), 60)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: start.addingTimeInterval(0.5)), 60)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: start.addingTimeInterval(1)), 59)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: start.addingTimeInterval(59.9)), 1)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: until), 0)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: until, now: until.addingTimeInterval(30)), 0)
+        XCTAssertEqual(AuthChannelCoordinator.smsCooldownRemaining(until: nil, now: start), 0)
+    }
+}

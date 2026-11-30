@@ -139,9 +139,13 @@ public final class AuthChannelCoordinator {
         guard consume(intent, for: .phoneLogin) else { return }
         await loginWithPhone(phone: phone, code: code)
     }
-    public var smsCooldownRemaining: Int {
-        guard let date = state.nextSMSAllowedAt else { return 0 }
-        return max(0, Int(ceil(date.timeIntervalSince(now()))))
+    public var smsCooldownRemaining: Int { Self.smsCooldownRemaining(until: state.nextSMSAllowedAt, now: now()) }
+    /// Whole seconds left before a resend, from a caller-supplied clock (a view's TimelineView tick).
+    public nonisolated static func smsCooldownRemaining(until date: Date?, now: Date) -> Int {
+        guard let date else { return 0 }
+        let left = date.timeIntervalSince(now)
+        guard left.isFinite, left > 0 else { return 0 }
+        return Int(ceil(left))
     }
     private func publish() { onStateChange?() }
     private func reject(_ issue: AuthChannelIssue) { state.issue = issue; publish() }
