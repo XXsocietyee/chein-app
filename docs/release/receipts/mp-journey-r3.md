@@ -547,3 +547,13 @@ Reused keys: `u10.template.stopNo`, `nativeR2.city.metric.distance`, `creator.fa
 |---|---|---|---|
 | `pages/play/merchant/components/safety-rating-sheet` 评价安全感受 (BL-89, opened from the 已核销 branch) — level B | `App/CommunityTrustPlayerViews.swift` `MerchantSafetyRatingSheet` (entry `PlayStoreDaySafetyRatingEntry`) | sections were there (levels, reason, submit, result) but not the MP copy/states: title read 安全感受评价, no 评价仅平台可见 intro, a bare 正在加载, no 评价选项没有加载 title over the error, no reason hint or 0/1000 count (no 1000 cap), submit error without 评价没有提交成功, and the result had no 知道了 → MP order and copy (zh + en inline), intro as the form header, reason capped at 1000 with a count, result = 评价已提交 + server receipt + 知道了 (dismiss) | done |
 - 11-30 (safety-rating sheet): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · copy inline `PlayerCapabilityCopy.text(zh, en)` (no catalog keys). Remaining rows without a receipt entry are story-flow (`play-stage`, `play-topbar`, `theme-*`, `cast-play`, `role-card`, `story-sheet`, `chapter-flip`, `fragment`, `roadmap`) or decorative MP components (`cy-illus`, `cy-frames`, `ring-meter`, `album-glass`, `spin-card`, `play-countin`, `*/body` splits) with no native page.
+<<<<<<< HEAD
+=======
+
+**A lane, 11-30 hourly run (after the safety-rating run):** merged `origin/ui/combined-r7` (39 commits; other lanes' receipt conflicts resolved to combined's side) and `origin/mp/r3-journey-b` (`77126901e`, B half has nothing open). Brief unchanged since the 15:00 Core-test note, sweep still 02:51 (`8b103a0d8`, checked). `origin/mp/r3-k60-states` batch 24 (`1d2716694`) hands one copy-only row to journey:
+
+| MP page | Native view | Difference | Status |
+|---|---|---|---|
+| k60 #761 模组动作回执 (play → 高级玩法, MOD native action receipt) — level C | `App/ModInstallationNativeActionReceiptView.swift` | 12 strings were inline `copy(zh, en)` picked by locale code (k60 ⚠ `:12–70`) → catalog keys `modInstallation.nativeReceipt.*` in `Resources/ModInstallation.xcstrings` (en + zh-Hans, same text) read through the existing `installationString(_:locale:)`; also OWNER GOAL P0 "—"-as-data: a blank request id, feedback, step id or step title printed "—" → the row is hidden instead; the header no longer goes through `LocalizedStringKey(stringLiteral:)` of an already-translated string | done |
+- 11-30 (k60 #761): generate_project ok · check_scaffold ok · check_a11y_lint PASS 0 new · contract_ratchet 46 / 46, **new 0** · check_design_consistency PASS · check_typography_lint PASS · 12 new strings `modInstallation.nativeReceipt.*` (en + zh-Hans). **A half done**, run stopped.
+>>>>>>> origin/ui/combined-r7
