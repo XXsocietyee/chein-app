@@ -170,7 +170,9 @@ import FoundationNetworking
 
     func testBundleReservationsIsGetWithMillisecondWindowAndDecodesRows() async throws {
         let t = LedgerExportRecorder()
-        t.replies = [#"{"code":200,"msg":"操作成功","data":[{"id":7101,"status":"BOOKED","startAt":"2026-11-30 10:30","timeText":"11-30 10:30"},{"id":"7102","status":"NO_SHOW","startAt":1764470000000}]}"#]
+        // core-green r3 run 21: the BOOKED start was "2026-11-30 10:30", a year after `now` (2025-11-30 18:53 China time), so
+        // `canMarkNoShow` was rightly false. The fixture now starts earlier on the same day as `now`, like the NO_SHOW row.
+        t.replies = [#"{"code":200,"msg":"操作成功","data":[{"id":7101,"status":"BOOKED","startAt":"2025-11-30 10:30","timeText":"11-30 10:30"},{"id":"7102","status":"NO_SHOW","startAt":1764470000000}]}"#]
         let service = MerchantBusinessService(configuration: try APIConfiguration(baseURL: ledgerBase), readTransport: t)
         let now = Date(timeIntervalSince1970: 1_764_500_000)
         let rows = try await service.bundleReservations(now: now, token: ledgerToken)

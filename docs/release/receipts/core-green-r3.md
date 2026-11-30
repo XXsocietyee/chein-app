@@ -420,3 +420,24 @@ New test files, read against the Core code they drive, without a compiler:
 
 No test or production edits. Money switches, merchant gating (the coop invite stays behind `allowsMerchantWrite`), virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.
 Gates: design consistency pass, a11y lint pass, contract ratchet 46 failing, baseline 46, new 0.
+
+## Run 21 (11-30)
+
+`docs/release/core-test-failures-1129.md` is still the 04:03 UTC list, which runs 1–3 closed. No newer Mac failure list exists, and the brief's newest result is still 19297 passed, 0 failed on `e1e314682`.
+
+I merged `origin/ui/combined-r7` (`f7a25b543`) as a fast-forward. It changes 2 Core production files, extends 1 Core test file and adds 2 new K60-B slice-26 Core test files. No Mac run has covered any of this yet.
+
+- **`OrderLifecycleDetail.teamStarted(nowMilliseconds:)`** (MP `teamOpen && !(startMs > now)`): `MoneyParityTime.timestamp` reads `2099-10-02 10:00:00` as China time. With no start it returns true, and when the team is closed (status 3) it returns false. The new `OrderLifecycleTests` case passes as written.
+- **`PaymentChannelNote`:** only the English WeChat sentence changed, and no test pins it. The English text no longer says "not an in-app purchase or a store-policy approval", though the Chinese text still does. This is a copy decision for the en-layout lane, not a test failure. I'm flagging it for review.
+- **K60CoopMerchantWriteContractTests (25 tests):** I traced each test against `CooperationFlowService` and `CooperationFlowContracts`, and all 25 should pass.
+  - Bodies are JSON POSTs with sorted keys.
+  - A non-positive id, empty or duplicate templates, a rating out of range or a blank reason throws before anything is sent.
+  - A code 409 reply is `.server(409, msg)`.
+  - The shipped writer (`dormantWritesEnabled: false`) returns `.disabled` and sends nothing.
+- **K60MerchantLedgerExportContractTests (13 tests):** the direct ledger, reference-settlement list and exports, and bundle no-show all match Core. One test failed at runtime, listed below.
+
+| test | cause | (a) bug fixed / (b) test updated | file |
+|---|---|---|---|
+| `K60MerchantLedgerExportContractTests.testBundleReservationsIsGetWithMillisecondWindowAndDecodesRows` | The BOOKED fixture starts `2026-11-30 10:30`, a year after the test's `now` (`1_764_500_000`, 2025-11-30 18:53 China time). So `canMarkNoShow(now:)` was correctly false, and the `XCTAssertTrue` would fail. The production rule (BOOKED and already started) is right. | (b) test updated: the fixture now starts `2025-11-30 10:30`, with a comment (`c3de3c3e8`) | `Tests/CoreTests/K60MerchantLedgerExportContractTests.swift` |
+
+No production edits. Money switches, merchant gating (coop writes stay behind `dormantWritesEnabled`), virtual goods (off) and production refusal of unreviewed routes are unchanged. Needs the next Mac `swift test` run to confirm.

@@ -371,7 +371,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         return CYShareCardContent(
             kind: .activity,
             eyebrow: appLocalized("share.card.activity.eyebrow", locale: locale),
-            title: ActivityPresentation.nonempty(summary.name) ?? "—",
+            title: ActivityPresentation.nonempty(summary.name) ?? appLocalized("activity.untitled", locale: locale),
             subtitle: QuestifyCardText.date(summary.startDate, locale: locale, displayTimeZone: shareTimeZone),
             place: place,
             stats: [

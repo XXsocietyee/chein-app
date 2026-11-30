@@ -1250,6 +1250,56 @@ signed-out come from the host (`ClubReadScreen` F5 skeleton, club governance coo
 
 Batch 26: no new shared cause. New hand-offs: #850 → club (copy), #851 → club (low: token + city names).
 
+## Matrix — batch 27 (re-check of batch 26 hand-offs + next 30 uncovered player parts: bundle refund, play team / submission / RPG / branch history / AI score / album, activity detail parts + editor, order cards, MPGap roam / registration / official parts)
+
+Re-check on `combined-r7` @ `f7a25b543` (by file): **closed** #750 (`NativeChannelMentionEntry:18` now `CYSkeleton(.row)`, `:61`
+`RouteUnavailableState`), #716 (`NativeChannelMessageAttachmentView:24` `RouteUnavailableState` with the page's words), #689
+(`ClubHostCertImagesSection:56–62` 登录 via `rootSignIn.signedOutAction`). **Still open:** #850 (`ClubCreateCurrentRecordSection:9–14`
+inline zh/en) #851 (`ClubKit/ClubCreateKit:170` `Color.red`, `:139` zh-only hot cities) → club; #692 (`BundleReserveWindowView:34`
+no-window state, no action) → activity; #551 (`NearbyTeamMapViews:299` recruit empty, no action) → roam.
+
+Columns as batch 1. All 30 files are parts or sheets with no own first read (0 page loaders); loading / error / offline /
+signed-out come from the host (play coordinator + `PlayExperienceIssueView` F19, activity detail host, root offline banner,
+root sign-in). Four views are not mounted in App (no caller outside their file) and get one row each, marked "not mounted".
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 861 | 退款申请 Bundle refund apply | `BundleRefundApplyView` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | (inline `W8Text` zh/en) | — not mounted (file doc: "Unmounted"; money gate closed) |
+| 862 | 退款报价 Bundle refund quote | `BundleRefundQuoteView` | ✓ | via `BundleCommerceStatus` (F14) | ✓ `Cloud03Copy.shown` em dash per value | ✓ `:78` server reason sentence | via root | via host | ✓ (`.dataXL` amount is a text style) | ✓ | ✓ tabled `catalog(_:)` keys | — |
+| 863 | 队伍状态 Play player team status | `PlayPlayerTeamStatusView` | ✓ | via play host | ✓ `:24` unnamed teammate → `playerTeam.teammate` | via host (F19) | via root | via host | ✓ | ✓ | ✓ | — |
+| 864 | 提交状态 Play player submission status | `PlayPlayerSubmissionStatusView` | ✓ | via play host | ✓ `:12` `playerSubmission.unconfirmed` | ✓ `:24` reason | via root | via host | ✓ | ✓ | ✓ | — |
+| 865 | 玩法模板展示 Discovery play template presentation | `DiscoveryPlayTemplatePresentationView` | ✓ | via discovery host | ✓ `:42` no gallery = no section | via host | via root | n/a (public) | ✓ | ✓ | ✓ | — |
+| 866 | 跑团组件 Play RPG components (checklist, dice roller sheet) | `PlayRPGComponents` | ✓ | n/a (local dice) | ✓ | n/a | n/a (on device, `:96` says so) | n/a | ✓ | ✓ | ⚠ `:63–165` 16 inline `W8Text.t(zh, en)` strings (bilingual, outside the catalog) | **→ journey** (copy-only): catalog keys when next touched |
+| 867 | 活动编辑 Activity editing form (pushed from 简单发布 / 我的项目) | `ActivityEditingView` | ✓ | ⚠ no first read: `:176` the form opens on a 读取 / Load button (`activityEdit.load`); the adapter skeleton (#612) only covers the controller, so the player taps to load | ✓ fields hidden until a draft is read | ✓ `:144–147` conflict / unknown / rejected sentence | via root | via host (`MyProjectActivityEditorAdapter` revokes) | ✓ `fixedSize` values | ✓ | ⚠ `:186` `operationID.uuidString` and `:228` `review.id.uuidString` shown as body text (raw request ids on a player screen) | **→ publish**: run `owner.load()` in `.task` on first appear with `CYSkeleton(.formSection)` while `busy && draft == nil` (keep the button as 重新读取); move the two UUIDs into a disclosure / `accessibilityIdentifier` only |
+| 868 | 补缴 Order repay section | `OrderRepaySection` | ✓ | via `RegistrationPaySection` | n/a | via pay section | via root | via host | ✓ | ✓ | ✓ | — (money switches unchanged) |
+| 869 | 订单卡片 Order card components | `OrderCardComponents` | ✓ | n/a | ✓ `:114` em dash, `:129` `activity.priceUnknown` a11y | n/a | n/a | n/a | ✓ `.dataXL` | ✓ | ✓ | — |
+| 870 | 活动评价 Activity reviews section | `ActivityReviewsSection` | ✓ | via detail host | ✓ `:46–51` confirmed-empty vs preview-unavailable lines; the write entry sits above them (the action) | ✓ `previewUnavailable` | via root | via host | ✓ `fixedSize` | ✓ | ✓ | — |
+| 871 | 活动展示组件 Activity presentation components (row, meta) | `ActivityPresentationComponents` | ✓ | n/a | ✓ `nonempty` drops blank rows; `activity.untitled` | n/a | n/a | n/a | ✓ (`:55` 44 pt art) | ✓ | ✓ | — |
+| 872 | 关联玩法 Activity associated plays | `ActivityAssociatedPlaysSection` | ✓ | via host | ✓ `:9` no plays = no section; unknown players / duration lines | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 873 | 参与者 Activity people section | `ActivityPeopleSection` | ✓ | via host | ✓ `:43` no participants = no strip | n/a | n/a | n/a | ✓ (`:132` scaled mark side) | ✓ | ✓ | — |
+| 874 | 加入日历 Activity add to calendar | `ActivityAddToCalendar` | ✓ | n/a | ✓ no title / date = no button (`:16–19`) | ✓ system `EKEventEditViewController` handles calendar access | n/a | n/a | ✓ `.bordered` | ✓ | ✓ | — |
+| 875 | 分支历史 Play branch history | `PlayBranchHistoryView` | ✓ | via host | ✓ `:19` `branchHistory.empty` (history grows as the player plays; no action needed) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 876 | 自由探索套票回执 Free-explore bundle receipt | `MPGap/Member/FreeExploreBundleGapSections` (`FreeExploreBundleReceiptView`) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | (`:44` `"有效期至 %@"` key not in the catalog) | — not mounted; if mounted, the key needs en |
+| 877 | 自由探索结局信 Free exploration ending letter | `MPGap/PlayRoam/FreeExplorationEndingLetter` | ✓ | via `FreeExplorationViews` | ✓ `:10` shown only with content | via host | via root | via host | ✓ | ✓ | ✓ `playFree.ending.*` | — |
+| 878 | 完成推荐卡 Journey finish offer card | `MPGap/PlayRoam/PlayRoamRound4Views` (`JourneyFinishOfferCardView`) | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ (`:31` 28 pt icon) | ✓ | ✓ `finishOffer.*` | — |
+| 879 | 城市条 / 卡堆 Roam city strip, object card pile | same file (`RoamCityStripTabView`, `ObjectCardPileAndGridView`) | n/a | n/a | n/a | n/a | n/a | n/a | (`:153` 96×120 tiles, `:195` 80 pt) | n/a | (`:81,86` zh-only keys `"附近活动 · %@"`, `"%lld 支队伍在线"` not in the catalog) | — not mounted; if mounted → roam: catalog keys + scaled tiles |
+| 880 | 运行提示条 Play run notice banner | `MPGap/PlayRoam/PlayRunNoticeBanner` | ✓ | n/a | ✓ no notice = no banner | n/a | n/a | n/a | ✓ | ✓ `.secondary` | ✓ (`:11` `LocalizedStringKey(notice.key)` from known keys) | — |
+| 881 | 跑者详情 Roam runner detail (session tools) | `MPGap/PlayRoam/RoamRunnerDetailView` | ✓ | n/a (projection) | ✓ `:55` no since-label, `:66` no stats = no row, `:82` no photos = no strip | n/a | via root | via host | ✓ (`:50` avatar `min(scaled, 96)`; `:90` 88 pt photo thumbs) | ✓ | ✓ | — |
+| 882 | 官方活动排行 Official event leaderboard section | `MPGap/PlayerContent/TopicAndOfficialGapSections` (`OfficialEventLeaderboardSection`) | ✓ | via `OfficialReadScreen` (F6) | ✓ `:33` no rows and no chip = no section | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 883 | 主题定价 Topic pricing gap section | same file (`TopicPricingGapSection`) | ✓ | via publisher host | ✓ `:94` no ticket fields = no rows | via host | via root | via host | ✓ | ✓ | ✓ | — (`MerchantHostWorkbenchSection` in the same file: merchant, skipped) |
+| 884 | 报名补充项 Activity registration gap sections | `MPGap/PlayerContent/RegistrationGapSections` | ✓ | via `RegistrationSheetView` | ✓ `:51` no age range = no picker | ✓ `:45` merchant-closed banner | via root | via sheet | ✓ | ✓ | ✓ `"%lld 岁"` en "Age %lld" | — |
+| 885 | 任务证据审核 Player task evidence review | `PlayerTaskEvidenceReview` | ✓ | via play host | n/a | ✓ `:156` `PlayExperienceIssueView` (F19 登录 for 401) | via root | ✓ F19 | ✓ (`:145` photo `maxHeight: 200`, image only) | ✓ | ✓ tabled `localized(_:)` | — |
+| 886 | 答案审核 Play answer review | `PlayAnswerReview` | ✓ | via host | n/a | via `PlayIssueView` (F24) | via root | ✓ F24 | ✓ (`:152` zero-size anchor) | ✓ | ✓ | — |
+| 887 | 区域弹窗 Play area popups (end roam, abandon, seat / host cancel, non-refundable, waitlist, nearby range, team review) | `PlayAreaPopupSurfaces` | ✓ | n/a | n/a | via callers | n/a | n/a | ✓ | ✓ | ⚠ `:6` `PlayAreaPopupCopy.text(zh, en)` inline for every title / body / button (bilingual, outside the catalog) | **→ activity** (copy-only, roam for the end-roam modal): catalog keys when next touched |
+| 888 | 完成路线卡 Play finish route card | `PlayFinishRouteCardView` | ✓ | n/a | ✓ | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 889 | AI 评分 Play AI score section | `PlayAIScoreSection` | ✓ | via host | ✓ `:49` no comment = no line; `playx.aiScore.note` fallback | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 890 | 路线镜头 Play route map camera controls / 相册 Play kit album | `PlayRouteMapCameraControls`, `PlayKitAlbumView` | ✓ | n/a | ✓ `:39` no coordinate / `:40` use journey lines; album `:52` empty placeholder art | n/a | n/a | n/a | ✓ (`:44,63` `minHeight: 44`; album `:80` 380 pt carousel holds images only, a11y label per photo) | ✓ | ✓ | — |
+| — | 个人订单记录 Profile order record section | `ProfileOrderRecordSection` | ✓ | via host | n/a | n/a | via root | via host | ✓ | ✓ | ✓ | — |
+
+Batch 27: no new shared cause (every error / signed-out path here already runs through F19 / F24 / F14 / F6). New hand-offs:
+#867 → publish (activity edit opens on a manual Load button, raw request UUIDs shown), #866 → journey (copy), #887 → activity (copy).
+Not mounted: #861, #876, #879 (no caller in App).
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1278,6 +1328,14 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 27 done (#861–#890) plus the re-check of batch 26: #750 #716 #689 closed by the area lanes. No new shared cause. New:
+  #867 → publish (activity edit: manual first read, raw UUIDs), #866 → journey (copy), #887 → activity (copy). Not mounted: #861 #876 #879.
+  Still open: #850 #851 → club; #692 → activity; #551 → roam.
+- Batch 28: re-check of batch 27 hand-offs, then the next ~30 uncovered player parts (~185 left by basename, all 0 state markers):
+  `Template*` / `Project*` editor parts (`TemplateChoiceMemoryFields`, `ProjectEditTicketSummary`, `ProjectEndingConditionPicker`,
+  `TemplateImageCropView`, `ProjectStoryVariablePicker` …), `Coop*` parts, `CollectionAlbumViews`, `MessagingComponents`,
+  `NativeNotificationPermissionEntry`. Audit pages (`Unified*`, `Wave*`, `Master*`, `Ultimate*`, `*SectionView` diagnostics, ~95 files)
+  still to be confirmed Release-gated in one row.
 - Batch 26 done (#828–#860) plus the re-check of batch 25: #826 #827 #800 #780 closed by the area lanes. No new shared cause.
   #840 `ClubGapBoardView` is not mounted in App (tests only). New: #850 → club (copy), #851 → club (low). Still open: #750 #716 #689
   → club; #692 → activity; #551 → roam.
