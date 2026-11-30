@@ -54,13 +54,19 @@ public struct ChapterReplacementInvitationInvitableRequest: Equatable, Sendable 
     /// `nil` is a first-class case: refusing location permission must still allow the query.
     public let coordinates: ChapterReplacementInvitationCoordinates?
 
-    public init(topicID: Int, coordinates: ChapterReplacementInvitationCoordinates? = nil) throws {
+    /// MP coop/nearby/index.js:343: `scope: "MERCHANT"` only in the merchant operating view; the server then resolves
+    /// the publisher as the store owner (ApiMerchantChapterApplicationController.publisherMemberId).
+    public let scope: ChapterReplacementInvitationScope
+
+    public init(topicID: Int, coordinates: ChapterReplacementInvitationCoordinates? = nil,
+                scope: ChapterReplacementInvitationScope = .currentMember) throws {
         guard topicID > 0 else { throw ChapterReplacementInvitationFailure.invalid }
-        self.topicID = topicID; self.coordinates = coordinates
+        self.topicID = topicID; self.coordinates = coordinates; self.scope = scope
     }
 
     public func fields() -> [String: MerchantContentValue] {
         var fields: [String: MerchantContentValue] = ["topicId": .integer(topicID)]
+        if let wire = scope.wireValue { fields["scope"] = .string(wire) }
         if let coordinates {
             fields["latitude"] = .decimal(Decimal(string: String(coordinates.latitude)) ?? .zero)
             fields["longitude"] = .decimal(Decimal(string: String(coordinates.longitude)) ?? .zero)

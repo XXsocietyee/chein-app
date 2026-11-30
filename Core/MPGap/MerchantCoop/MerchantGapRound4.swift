@@ -107,10 +107,13 @@ public struct CoopInviteLockedTarget: Equatable, Sendable {
 public struct CoopNearbyTopicContext: Equatable, Sendable {
     public let topicID: Int
     public let topicName: String
+    /// MP coop/nearby/index.js:179 `operationScope`: the link's `scope=MERCHANT` (coop/list/index.js:820).
+    public let merchantScope: Bool
 
-    public init(topicID: Int, topicName: String) {
+    public init(topicID: Int, topicName: String, merchantScope: Bool = false) {
         self.topicID = topicID
         self.topicName = topicName
+        self.merchantScope = merchantScope
     }
 }
 

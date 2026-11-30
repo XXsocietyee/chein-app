@@ -50,4 +50,17 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertEqual(bodies, [#"{"scope":"MERCHANT"}"#, "{}", "{}"])
         XCTAssertTrue(transport.requests.allSatisfy { $0.httpMethod == "POST" && $0.value(forHTTPHeaderField: "Content-Type") == "application/json" })
     }
+
+    /// MP `pages/coop/nearby/index.js:343`: `{topicId, longitude, latitude, scope?}`; scope only in the merchant view.
+    func testInvitableRequestCarriesCoordinatesAndMerchantScope() throws {
+        let point = try ChapterReplacementInvitationCoordinates(latitude: 31.25, longitude: 121.5)
+        let merchant = try ChapterReplacementInvitationInvitableRequest(topicID: 70, coordinates: point, scope: .merchant).fields()
+        XCTAssertEqual(merchant["topicId"], .integer(70))
+        XCTAssertEqual(merchant["scope"], .string("MERCHANT"))
+        XCTAssertNotNil(merchant["latitude"]); XCTAssertNotNil(merchant["longitude"])
+        let personal = try ChapterReplacementInvitationInvitableRequest(topicID: 70).fields()
+        XCTAssertEqual(Set(personal.keys), ["topicId"])
+        XCTAssertFalse(CoopNearbyTopicContext(topicID: 70, topicName: "T").merchantScope)
+        XCTAssertTrue(CoopNearbyTopicContext(topicID: 70, topicName: "T", merchantScope: true).merchantScope)
+    }
 }

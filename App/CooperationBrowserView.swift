@@ -308,7 +308,8 @@ import SwiftUI
                     // MC8-30-6 (wxml:225-227 `goInviteOthers`): a declined sent invite offers 再邀别人 → 找商家 for that topic.
                     if direction == .sent, row.status == 2, !row.legacyReadonly, let topic = row.topicId, topic > 0, let topicNearbyDestination {
                         NavigationLink {
-                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? ""))
+                            // MP coop/list/index.js:820 carries `&scope=MERCHANT` from the merchant operating view.
+                            topicNearbyDestination(CoopNearbyTopicContext(topicID: topic, topicName: row.topicName ?? "", merchantScope: operationScope == "MERCHANT"))
                         } label: {
                             Label("merchantCoop.list.inviteOthers", systemImage: "person.badge.plus")
                                 .frame(minHeight: CYSpacing.minTouchTarget)
