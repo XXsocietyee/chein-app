@@ -1071,3 +1071,15 @@ Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took co
 | `pages/club/topic-detail` 调整开场时间 confirm (level C) | `App/ClubContextualViews.swift` `ClubOpsTimeView` alert message | Unchanged (date picker, 服务器时间 readback, confirm → save) | **Fixed (P0, wrong format).** The confirm alert body printed the request text with seconds (`2026-10-01 09:00:00`) in both languages. Now `LocaleDisplay.civil` (zh `2026-10-01 09:00`, en "Oct 1, 2026 at 9:00 AM"); the 服务器时间 readback row stays the exact server value on purpose (pass 109) |
 | Scan, no change | `ClubManagedProjectsSection:278` (`startLabel(locale:)`), `ClubComponents:297` (caller-formatted), `ClubTopicDetailRows:46` (server display string), `ClubInvitationFeedbackView:418` (服务器时间) | — | Already locale-formatted or deliberately exact |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+<<<<<<< HEAD
+=======
+
+## Pass 112: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs; OWNER GOAL P0 scan: raw server codes shown as text
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's; club changes checked: `E3FollowButton` state icons now hidden from VoiceOver, `ClubPublicRoster` catalog wording).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/terminal-session` 场次状态 row (level C) | `App/ClubTerminalSessionView.swift:302` | Unchanged (活动列表, 状态, 查看结算) | **Fixed (P0, raw code shown).** The status row printed the server code verbatim ("FINISHED" / "CANCELLED" / "RUNNING") in both languages. Now the MP director `statusText` labels via `ClubGovernanceReadView.sessionStatusKey` (已结束 / Finished, 已取消 / Canceled, unknown → 状态待确认); colour and symbol switches read the code case-insensitively, like the director mount |
+| Scan, no change | `ClubAccessAndSettlementSectionView:176` `[code] title`, `ClubAndTeamCoopGovernanceSectionView:228` invariants | — | Not reachable: neither view is referenced anywhere in `App/` (audit scaffolds, left for the ds/cleanup lane) |
+| Scan, no change | `ClubStoryViews.duration` `1h 30min`, `ClubAIDesignView:73` minutes, `ClubDetailR8Mounts:627` leaderboard time | — | Match the MP (`topic-story` `durationText` prints `h` / `min` in zh too) or already localized (`clubR8.lb.*`) |
+Gates: scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS.
+>>>>>>> origin/ui/combined-r7

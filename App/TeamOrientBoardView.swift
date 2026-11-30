@@ -85,6 +85,7 @@ extension EnvironmentValues {
                 .cyText(.bodyCompact)
                 .foregroundStyle(.secondary)
                 .contentTransition(reduceMotion ? .identity : .numericText())
+                .accessibilityLabel(Text("team.orient.summary.a11y \(board.completedCount) \(board.totalTaskCount)"))
                 .accessibilityIdentifier("team.orient.summary")
 
                 if board.isEmpty {
