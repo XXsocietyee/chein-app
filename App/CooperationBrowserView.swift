@@ -372,10 +372,10 @@ import SwiftUI
                                     .buttonStyle(.borderless)
                                     .accessibilityIdentifier("cooperation.list.apply.replyInvite.\(row.applyId)")
                                 }
-                            } else if let club = row.clubId, club > 0 {
+                            } else if row.withdrawAllowed, let club = row.clubId {
                                 // MP wave2 withdrawApply sends {topicId, clubId}; a row without its club cannot be withdrawn.
                                 CoopListRowActions(secondary: ("cooperation.list.apply.withdraw", .withdraw(topicID: row.topicId, clubID: club)),
-                                                   primary: nil, identifier: "cooperation.list.withdraw.\(row.topicId)") { rowAction = .init(operation: $0) }
+                                                   primary: nil, identifier: "cooperation.list.withdraw.\(row.topicId).\(club)") { rowAction = .init(operation: $0) }
                             }
                         }
                         // MC7-30-12 (MP coop/list wxml:257-259): the club answered this application with an invite (status 3),
