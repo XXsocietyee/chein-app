@@ -59,7 +59,7 @@ listed. No Swift toolchain here: fixes were kept small, declarations were read b
 
 ## Checks run
 
-- `python3 tools/check_scaffold.py` — see status line below.
+- `python3 tools/check_scaffold.py` — PASS (5531 Swift files, 22801 bilingual keys, project equivalence).
 - `python3 Tests/ContractChecks/test_registration_app_pay_channel.py` — OK.
 - `python3 tools/check_appsession_ratchet.py` — PASS.
 - No Swift toolchain in this environment: Core/App unit tests were written but not executed.
