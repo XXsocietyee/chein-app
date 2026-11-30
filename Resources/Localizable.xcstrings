@@ -1,6 +1,40 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "official.w206.window.range.spoken %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ to %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@至%2$@"
+          }
+        }
+      }
+    },
+    "official.w206.window.time.spoken %@ %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@, Beijing time"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ %2$@"
+          }
+        }
+      }
+    },
     "ticketWallet.tag.startsOn.a11y %@": {
       "extractionState": "manual",
       "localizations": {
@@ -380649,7 +380683,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apple Pay could not open."
+            "value": "Couldn't open Apple Pay. Try again or pay with a card."
           }
         },
         "zh-Hans": {
@@ -380666,7 +380700,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment request was not accepted."
+            "value": "The payment wasn't accepted. Try again."
           }
         },
         "zh-Hans": {
@@ -380694,53 +380728,19 @@
         }
       }
     },
-    "registration.appPay.cancelled": {
+    "registration.appPay.paid": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Payment canceled"
+            "value": "Paid. Your ticket is in the wallet."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支付已取消"
-          }
-        }
-      }
-    },
-    "registration.appPay.refresh": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Refresh"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "刷新"
-          }
-        }
-      }
-    },
-    "registration.appPay.checking": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Checking payment…"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在确认支付结果…"
+            "value": "支付成功，票已放入票夹"
           }
         }
       }
@@ -380762,6 +380762,23 @@
         }
       }
     },
+    "registration.appPay.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Payment canceled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支付已取消"
+          }
+        }
+      }
+    },
     "registration.appPay.payAgain": {
       "extractionState": "manual",
       "localizations": {
@@ -380779,36 +380796,36 @@
         }
       }
     },
-    "registration.appPay.paid": {
+    "registration.appPay.checking": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Paid. Your ticket is in the wallet."
+            "value": "Checking payment…"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "支付成功，票已放入票夹"
+            "value": "正在确认支付结果…"
           }
         }
       }
     },
-    "registration.payWith.comingSoon": {
+    "registration.appPay.refresh": {
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Coming soon"
+            "value": "Refresh"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "即将上线"
+            "value": "刷新"
           }
         }
       }
@@ -380826,6 +380843,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "未检测到可用的微信，请安装或更新微信后重试。"
+          }
+        }
+      }
+    },
+    "registration.payWith.comingSoon": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming soon"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "即将上线"
           }
         }
       }
