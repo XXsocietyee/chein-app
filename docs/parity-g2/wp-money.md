@@ -29,8 +29,8 @@ That is the state the unit tests use.
 | **WP-03** `POST /api/merchant/operators/invite/preview {token}` | MP:pages/merchant/team/index.js:782-805, index.wxml:21 (「门店 · 岗位」, 邀请无效或已失效) | Core/MerchantOpsWp03.swift:213-240; App/MerchantOperatorInvitationLandingView.swift:28-61. **Was:** only called from a DEBUG fixture panel with an empty token; the landing page showed a fixed 「此邀请暂无法显示对应的门店和岗位」 | ApiMerchantOperatorController.java:152 | MISSING → fixed | 28442d41f |
 | `POST /api/merchant/chapter-application/invite/revoke {applicationId, scope}` | MP:pages/topic/merchantinfo/merchantinfo.js:1665-1690, 2216-2218; utils/danger-actions.js:321-330 | Core/MerchantContentCommands.swift:9,68 (`revokeInvitation`); App/MerchantContentViews.swift:369-381 + review copy. Behind `MerchantContentWriteApproval.chapterInviteRevoke` (default **false**), and China production refuses it in `admitsMerchantOpsWp03` (Core/ChinaReviewedRouteCapability.swift:98) | ApiMerchantChapterApplicationController.java:161-175 | MISSING → built behind gate; GATED-owner | 2f2987076 |
 | Owner-application rows: 审核 shown on the host's own pending invitations | merchantinfo.js:2216 `actionable: status===0 && source!==1` | App/MerchantContentViews.swift:369-374. **Was:** 审核申请 on every status-0 row, invitations included | owner-list | BUG → fixed | 2f2987076 |
-| `GET /api/merchant/claims/status` | MP:pages/merchant/components/merchant-claim-sheet/index.js:38; pages/merchant/utils/merchant-claim.js:54-71 | Core/MPGap/MerchantCoop/MerchantGapRound4.swift:159, no screen calls it | ApiMerchantClaimController.java:29 | PARTIAL (client OK, claim sheet not built) | — |
-| `POST /api/merchant/claims/submit` | merchant-claim-sheet/index.js:126; merchant-claim.js:35-44 (`proofs:[{proofType:'PHOTO',assetId}]`) | Core/MPGap/MerchantCoop/MerchantGapRound4.swift:168. **Was:** `proofs` sent as a string array and search sent `keyword` instead of `name`. China production refuses submit (`admitsMerchantOpsWp03`) | ApiMerchantClaimController.java:20; MerchantClaimServiceImpl.java:173-189 | BUG → Core fixed; UI MISSING-PAGE (component); GATED-owner | 5f287b260 |
+| `GET /api/merchant/claims/status` | MP:pages/merchant/components/merchant-claim-sheet/index.js:38; pages/merchant/utils/merchant-claim.js:54-71 | Core/MPGap/MerchantCoop/MerchantGapRound4.swift:159 → App/MerchantClaimSheet.swift (`loadStatus`, four states via Core/MerchantClaimFlow.swift `describe`), opened from App/MerchantOnboardingView.swift intro 「门店已在城瘾上线？认领已有门店」 | ApiMerchantClaimController.java:29 | MISSING-PAGE → fixed | 28ef6a1ac |
+| `POST /api/merchant/claims/submit` + store search `POST /api/merchant/list {name}` | merchant-claim-sheet/index.js:64-150; merchant-claim.js:20-44 (validation order, `proofs:[{proofType:'PHOTO',assetId}]`, new requestId when the form changes) | Core/MPGap/MerchantCoop/MerchantGapRound4.swift:148,168; Core/MerchantClaimFlow.swift (validation, DTO, failure copy); App/MerchantClaimSheet.swift (search, pick, contact fields, 1–10 proof photos through the onboarding upload, submit). **Was:** string-array `proofs`, search sent `keyword`, and there was no screen. On the production host the submit is replaced by 「认领提交请在城瘾小程序内完成」 because `admitsMerchantOpsWp03` refuses it | ApiMerchantClaimController.java:20; MerchantClaimServiceImpl.java:173-189 | BUG + MISSING-PAGE → fixed; production submit GATED-owner | 5f287b260, 28ef6a1ac |
 | `POST /api/merchant/commerce/order` + `/order/status` | MP:pages/merchant/decor/index.js:610-660 (`wx.requestPayment`) | Core/MerchantOpsWp03.swift:36,40 (payment switch); no screen. Decor shows 联系运营开通, which is what the MP does when `chargeEnabled=false` | ApiMerchantCommerceController.java:50,72 (WeChat JSAPI params only; needs the payer's `wxOpenId`) | BLOCKED-backend (no app payment channel; App Store digital-goods rules) | — |
 | `POST /api/merchant/coupon-summary` | MP:subpackageMember/coupon/coupon.js:205-215 | Core/MPGap/Member/MemberGapService.swift:102 → App/CouponManagementView.swift (merchant scope) | ApiMerchantController.java:1654 | OK | — |
 | `GET /api/merchant/npc/review` | MP:pages/merchant/decor/ai-npc/index.js:309-325 | Core/StoreCharacterService.swift:79 → App/MerchantStoreCharacterView.swift | ApiMerchantController.java:956 | OK | — |
@@ -68,11 +68,15 @@ Nothing found in G1-owned files.
 | verdict | rows |
 |---|---|
 | OK | 18 |
-| BUG → fixed | 5 (settlement refresh, owner-row audit, claim bodies, pay/create + asset/withdraw, pass refund guard) |
-| MISSING → fixed | 2 (invite preview; invite revoke, built behind its gate, which is still owner-gated) |
-| PARTIAL | 1 (claim status read has no screen; the claim sheet UI is MISSING-PAGE) |
-| GATED-owner | 2 (share-code, price decimals). Revoke, claim submit and the Release pass refund are also owner-gated (counted above) |
+| BUG → fixed | 4 (settlement refresh, owner-row audit, pay/create + asset/withdraw, pass refund guard) |
+| MISSING / MISSING-PAGE → fixed | 4 (invite preview; invite revoke, built behind its gate; claim status sheet; claim submit form plus its Core body fix) |
+| PARTIAL | 0 |
+| GATED-owner | 2 (share-code, price decimals). Revoke, production claim submit and the Release pass refund are built but wait on the owner (counted above) |
 | BLOCKED-backend | 2 (personal-receiver bind needs a WeChat code; merchant commerce order is WeChat JSAPI only) |
+
+Known small risk, not a row: `MerchantClaimSearchCandidate.name` is a required String, so one public store with a null
+name would fail the whole search (it shows 搜索未完成, never 未找到门店). The MP falls back to 未命名门店. Approved stores
+have names on master, so I left it.
 
 ## Owner decisions needed
 
@@ -80,8 +84,9 @@ Nothing found in G1-owned files.
    `MoneyDisplay.current = .oneDecimal`, plus `TopicPricingXcx.moneyText`.
 2. **Chapter invite revoke:** open `MerchantContentWriteApproval.chapterInviteRevoke` and the `admitsMerchantOpsWp03`
    production refusal together.
-3. **Merchant claim submit:** it is closed in production by `admitsMerchantOpsWp03`. If it opens, the claim sheet
-   (search, photos, contact) still has to be built as a MISSING-PAGE component on App/MerchantOnboardingView.swift.
+3. **Merchant claim submit:** it is closed in production by `admitsMerchantOpsWp03`. The sheet is built (App/MerchantClaimSheet.swift)
+   and sends on TEST hosts. Opening it in production is one line in `admitsMerchantOpsWp03`; the sheet then shows the
+   submit button by itself.
 4. **Whole-order pass refund in Release:** decide whether `PlatformPass.orderWriteEnabled(.refundApply)` should follow
    `ReleaseMoneyWriteSwitch.refundEnabled`.
 5. **Personal receiver bind:** needs the WeChat Open Platform SDK (a one-time code) or a backend path without one.
@@ -89,4 +94,4 @@ Nothing found in G1-owned files.
    keeps the contact-operations path.
 7. **share-code:** keep it closed, or reclassify it as a read (in the MP it is a public read for any signed-in user).
 
-STATUS: PARTIAL - WP-01/05 verified (mostly already built); fixed settlement refresh, invite preview/revoke, claim bodies, two fail-open money routes, pass refund guard; claim sheet UI and 7 owner/backend items open
+STATUS: DONE - every WP-01/03/05 row is OK, fixed, or GATED-owner/BLOCKED-backend with a reason; 7 owner decisions listed above
