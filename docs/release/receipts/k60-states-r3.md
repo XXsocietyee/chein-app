@@ -991,6 +991,55 @@ Batch 21 shared-cause check: no new shared cause. Two dead ends (#667 → mine, 
 inside a form footer; #687 / #688 are the standing inline-`(zh, en)` candidate (i18n lane). Gates on this branch: design consistency PASS
 (page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0.
 
+## Matrix — batch 22 (re-check of batch 21 hand-offs + next 30 uncovered view files: channel notification / webhook, city arrival, pass points, theme audio, activity detail parts, play HUD, games, city deed)
+
+Re-check on `combined-r7` @ `02224f2da` (by file): **closed** #667 (`PersonalLocationShareHost:340` `RouteUnavailableState` + 返回), #694
+(`PlayEntryCodeSection:61` `RouteUnavailableState`), #687 (`BundleOrderSummarySheet` pay-button copy now catalog), #616/#635
+(`WorkshopCreatorConsentView:47` `CYSkeleton(.formSection)`, `:53` `CYSignInRequiredState`), #622 (`ProjectStoryAudioAuthorView:131`
+登录 via `rootSignIn`), #655 (`TemplateSensorDraftConfigurationView:66` `RouteUnavailableState`), #647 (`BundleOrderStatusView:106`
+`RouteUnavailableState`), #507 (`MarketingConsentOfferRow:41` session-expired row, no dead 重试). **Still open:** #689
+(`ClubHostCertImagesSection:68`) → club; #692 (`BundleReserveWindowView:34`) → activity; #688 (`MyProjectMutationViews:36`) → mine
+(copy); #656 (`TemplateScanResponseEditor`) → publish (low); #661 (`SquarePostLocalMediaPresentation:194`) → activity (low);
+#638 (`ClubTopicDetailRows:207`) → club (low); #551 (`NearbyTeamMapViews:297`) → roam (low).
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 696 | 频道通知角标 Channel notification unread badge (channel → 通知) | `NativeChannelNotificationHostEntry` (`NativeOriginalUnreadBadgeView`) | ✓ | ✓ `:60` in-section busy beside the status row (refresh in place, P10) | n/a | ✓ status text | via root | via host | ✓ | ✓ | ✓ `NativeChannelNotificationCopy` | — |
+| 697 | 作者工具加载行 Native author loading row (shared author part) | `NativeAuthorPresentation` (`NativeAuthorLoading`) | ✓ | ✓ `:45` in-row busy with words (section part, not a page loader) | n/a | via host | via root | via host | ✓ `fixedSize` | ✓ | ✓ | — |
+| 698 | Webhook 一次性密钥 Webhook one-time credential sheet | `NativeWebhookOneTimeCredentialView` | ✓ | n/a | ✓ `:43` secret gone `ContentUnavailableView` + 关闭 | ✓ | via root | via host | ✓ | ✓ | ✓ | — (club admin tool) |
+| 699 | 到达凭证 City arrival evidence (city → 到达核验, player) | `CityArrivalEvidenceRuntimeHostView` | ✓ | via `CityArrivalEvidenceView` | ⚠ `:56` disabled `CYEmptyState` with no action on a pushed page (system back only; shows only if the owner turns non-current while open) | via child | via root | via host | ✓ | ✓ | ✓ tabled | **→ roam** (low): F11 one-liner `RouteUnavailableState(identifier: "cityArrival.disabled", title: Text("cityArrival.status.disabled", tableName: "CityArrivalEvidence"))`; merchant audience skipped |
+| 700 | 通行证积分 Pass market points destination | `PassMarketPointsDestination` | ✓ | via `WalletLedgerView` | via ledger | via ledger | via root | ✓ 401 → `expireIfMatching` (root sign-in) | ✓ | ✓ | ✓ | — |
+| 701 | 主题音乐 Project theme audio field (publish → 主题音乐) | `ProjectThemeAudioField` | ✓ | ✓ `:240` uploading `CYLoadingState` (busy) | ✓ add picker | ✓ failed / localFailed text | via root | ✗ `:239` `projectStoryAudio.unauthorized` text with no 登录 (signed-out dead end, same cause as closed #622) | ⚠ `:145` filename `lineLimit(1)` middle-truncated (filename; acceptable) | ✓ | ✓ | **→ publish**: F21 one-liner, mirror `ProjectStoryAudioAuthorView:131` (`if rootSignIn.isAvailable { Button("mp.common.signIn") { rootSignIn.request() } }`) |
+| 702 | 漫游探索对照 Roam & exploration parity audit section | `RoamAndExplorationParitySectionView` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ English verbatim audit text | — (not mounted anywhere: no caller in `App/`; dead source, not reachable in Release) |
+| 703 | 订单履约状态 Commerce order lifecycle section | `CommerceOrderLifecycleSectionView` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ zh verbatim | — (not mounted; merchant-side wording; not reachable) |
+| 704 | 位置共享 / 支线 Location share + side quest host sections | `LocationShareAndSideQuestSectionView` (`LocationShareHostSectionView`, `MerchantSideQuestHostSectionView`) | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ English verbatim | — (no caller of either struct in `App/`; the player 位置共享 page is `PersonalLocationShareHost`, #667) |
+| 705 | 定向成绩入口 Orient score entry on participation detail (Me → 参与详情) | `OrphanScreenMounts` (`OrientScoreParticipationSessionEntry`) | ✓ | via `OrientScoreEntryLink` | n/a | ✓ `:100` 角色卡与成绩入口暂不可用 + 重新加载 (MP cy-error) | via root | via host | ✓ 44 pt | ✓ | ⚠ `:100,102` `c.t(zh, en)` inline | **→ mine** (copy-only): catalog keys |
+| 706 | 模板编辑退出确认 Template authoring exit guard | `TemplateAuthoringExitGuard` | ✓ | via host | n/a | ✓ retry action `:115` (tabled) | via root | via host | ✓ | ✓ | ✓ `CreatorExitGuard` | — |
+| 707 | 广场已完成活动选择 Square completed-activity picker source | `CloudSquareStubProduction` | ✓ | via `SquareActivityPicker` | via picker | via picker | via root | ✓ no account → `unauthorized` (picker routes it) | n/a | n/a | n/a | — (modifier, no UI of its own) |
+| 708 | 俱乐部客户备注 Club customer inline editor (club admin) | `ClubCustomerInlineEditor` | ✓ | ✓ `CYBusyLabel` save | n/a | ✓ `:56` failure label + retry hint | via root | via host (F8) | ✓ | ✓ semantic danger | ✓ | — |
+| 709 | 发布原始结果 Approved release summary result | `ApprovedReleaseSummaryResultView` | ✓ | n/a (reads the captured original only) | n/a | via `ApprovedReleaseOriginalRecovery` | via root | via host | ✓ | ✓ | ✓ | — |
+| 710 | 附近队伍指令恢复 Nearby team command recovery panel | `NearbyTeamCommandRecoveryPanel` | ✓ | via host | n/a | ✓ 重新读取 / 查询 actions | via root | via host (F25) | ✓ | ✓ | ✓ | — |
+| 711 | 开场完成 Play opening completion section (play page) | `PlayOpeningCompletionSection` | ✓ | ✓ `:24` in-section loader for one section of a loaded play page (not a page loader) | n/a | via host | via root | via host (F19) | ✓ | ✓ | ✓ | — |
+| 712 | 注销账号 Apple 重新验证 Deregistration Apple re-auth | `DeregistrationAppleReauthSection` | ✓ | via host | n/a | via host | via root | n/a (signed-in flow) | ✓ system button | ✓ `:24` button style follows colour scheme | ✓ | — |
+| 713 | 徽章瓷砖插画 Object badge tile artwork | `ObjectBadgeTileArtwork` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ graphic | ✓ | n/a | — |
+| 714 | 自由探索旧链接 Retired play-circle link (deep link `pages/play/circle/index`) | `PlayCircleRetiredLinkView` | ✓ | n/a | ✓ `CYEmptyState` + 返回首页 (MP cy-empty) | n/a | n/a | n/a | ✓ | ✓ | ✓ (`:46–48` verbatim are `#if DEBUG` fixture) | — |
+| 715 | 套餐退款进度 Bundle refund progress | `BundleRefundProgressView` | ✓ | via `Cloud03Screen` host | n/a | ✓ not-refunded note | via root | via host (F14) | ✓ | ✓ | ⚠ `W8Text.t(zh, en)` inline labels | **→ activity** (copy-only): catalog keys |
+| 716 | 频道消息附件 Channel message attachment | `NativeChannelMessageAttachmentView` | ✓ | via `SocialMessageMediaView` | ✗ `:24` `attachment.sourceRequired` `ContentUnavailableView` with no action on a pushed page (F11) | via media view | via root | via host | ✓ | ✓ | ✓ tabled | **→ club**: F11 one-liner `RouteUnavailableState(identifier: "ncm47.attachment.unavailable", title: Text("attachment.sourceRequired", tableName: "NativeChannelMessage"))` (keep the nav title) |
+| 717 | 案例作品 Profile case portfolio section | `ProfileCasePortfolioSection` | ✓ | via host | ✓ `:12` informational empty inside a loaded profile section (no action needed) | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 718 | 物件卡空状态 Object cards empty title | `ObjectCardsParityViews` | ✓ | n/a | ✓ MP copy per category (host `ObjectCardViews:99` owns the action) | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 719 | 活动详情部件 Activity detail hero + stat row | `E1ActivityDetailParts` | ✓ | via `E1ActivityDetail` host | n/a | via host | via root | via host | ✓ | ✓ `:118–120` black gradient is a scrim on the hero image (text on art) | ⚠ `:77,152,162,167–171,219,221` `copy.t(zh, en)` inline (stat labels, 免费, 时长 units) | **→ activity** (copy-only): catalog keys; durations via `Duration.formatted(.units)` |
+| 720 | 游戏 HUD Play HUD (game map) | `PlayHUD` | ✓ | n/a | n/a | via host | via root | via host | ✓ | ✓ `:222–225` white glyph on material / black under Reduce Transparency (Level A game surface, increased-contrast stroke) | ✓ | — |
+| 721 | 俱乐部发帖图片 Club post image picker | `ClubPostImagePicker` | ✓ | ✓ upload busy disables add (`:423–442`) | ✓ add picker | via draft | via root | via host | ✓ (`:448` zero-height anchor, not text) | ✓ | ✓ (`:379` pixel size verbatim numbers + a11y label key) | — |
+| 722 | 身份分享 Profile identity share section | `ProfileIdentityShareSection` | ✓ | via `ProfileIdentitySharePageHost` | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 723 | 城市地契卡 City deed card (city game) | `CityDeedCard` | ✓ | ✓ photo placeholder | n/a | n/a | n/a | n/a | ⚠ `:177,253` place name `lineLimit(1)` (+ `minimumScaleFactor(0.8)`) truncates long names at AX sizes; photo heights `:229,249,318` are images (fine) | ✓ `palette` | ✓ | **→ roam** (low): `lineLimit(2)` at `dynamicTypeSize.isAccessibilitySize` |
+| 724 | 答题部件 Native game answer kits (QA, predict, estimate) | `NativeGameAnswerKits` | ✓ | n/a | n/a | via game shell | via root | via host (F19) | ✓ | ✓ | ✓ catalog keys with args | — |
+| 725 | 玩法补充页 Play gap misc surfaces (device key, home, SMS, product) | `PlayGapMiscSurfaces` | n/a | n/a | n/a | ⚠ raw `String(describing: error)` | n/a | n/a | n/a | n/a | n/a | — (`PlayExperienceView:595` `#if DEBUG` only; not in Release) |
+
+Batch 22 shared-cause check: no new shared cause. One new signed-out dead end (#701 → publish, the F21 one-liner its sibling #622
+already took) and one F11 dead end (#716 → club). Three audit / diagnostic sections (#702–#704) have no caller and one (#725) is
+`#if DEBUG`, so their verbatim text can't reach Release. Copy-only rows (#705, #715, #719) are the standing inline-`(zh, en)`
+candidate. Gates on this branch: design consistency PASS (page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1019,6 +1068,14 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 22 done (#696–#725) plus the re-check of batch 21: #667 #694 #687 #616/#635 #622 #655 #647 #507 closed by the area lanes.
+  No new shared cause. New hand-offs: #701 → publish (theme audio signed-out, F21), #716 → club (channel attachment F11),
+  #699 #723 → roam (low), #705 → mine / #715 #719 → activity (copy). Still open: #689 #638 → club; #692 #661 → activity;
+  #688 → mine; #656 → publish; #551 → roam.
+- Batch 23: re-check of batch 22 hand-offs, then the next 30 uncovered view files (~470 left, all 0 state markers = parts):
+  `ProjectEditD20Sheet`, `ProjectEditRichStoryForms`, `EditorKitFields`, `NPCAISceneGuardSectionView`, `QuestifyDensityMap`,
+  `FogOverlayLayer`, `EditorKitLists`, `TemplateAuthoringDetailForms`, `ProjectInitialStateEditor`, `NativeZeroHPAuthorView`,
+  `CityMapLayer`, `PlayDirectorIncidentForm`, `ProjectEditRuntimeCustomValues` … (skip unmounted `*SectionView` audit/diagnostic files after a caller grep).
 - Batch 21 done (#666–#695) plus the re-check of batch 20: #619, #623, #624 closed by the area lanes. No new shared cause. New
   hand-offs: #667 → mine (location share unavailable, F11), #694 → journey (entry code disabled, F11), #689 → club (low, cert sign-in
   footer), #692 → activity (low), #687 → activity / #688 → mine (copy). Still open: #616/#635 #622 #655 #656 → publish; #647 #661 #507 →

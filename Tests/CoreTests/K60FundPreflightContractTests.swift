@@ -70,7 +70,9 @@ private final class K60FundPreflightWire: HTTPTransport {
         XCTAssertEqual(Set(sent.keys), ["requestId", "amount", "realname", "bankName", "bankAccount", "mobilephone"])
         XCTAssertEqual(sent["requestId"] as? String, review.id.uuidString)
         XCTAssertEqual(proof.challengeID, 71); XCTAssertEqual(proof.amount, Decimal(string: "12.3")); XCTAssertEqual(proof.currency, "CNY")
-        XCTAssertEqual(proof.maskedAccount, "****1234"); XCTAssertEqual(proof.maskedPhone, "***5678")
+        // The app re-masks the server's mask (BankWithdrawalDraft.mask, Core/BankWithdrawalContracts.swift:30-33, 107-108),
+        // so only the last 4 digits ever show, in the app's own "•••• " form (same as WalletCommerceTests).
+        XCTAssertEqual(proof.maskedAccount, "•••• 1234"); XCTAssertEqual(proof.maskedPhone, "•••• 5678")
         XCTAssertEqual(proof.question, "确认提现到尾号1234的银行卡？"); XCTAssertEqual(proof.riskLevel, "WARNING")
         XCTAssertEqual(proof.safetyMessages, ["请勿向他人透露验证信息"])
         XCTAssertTrue(value.hasUnresolvedOutcome)

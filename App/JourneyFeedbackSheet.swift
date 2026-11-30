@@ -89,6 +89,7 @@ import SwiftUI
                 .accessibilityIdentifier("journeyFeedback.text")
             Text("mp.feedback.count \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)")
                 .cyText(.caption).monospacedDigit().foregroundStyle(CYColor.textTertiary)
+                .accessibilityLabel(Text("mp.feedback.count.a11y \(text.unicodeScalars.count) \(PostGameFeedbackDraft.maxContent)"))
         }
         status
         CYScreenOfflineWriteBanner(
