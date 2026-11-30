@@ -34,9 +34,11 @@ public enum OrderLifecycleRequestContract {
               fields["eventType"] == "AGREE", fields["requestId"].flatMap({ UUID(uuidString: $0) }) != nil else { return false }
         return true
     }
-    public static func issueTicket(registrationID: Int, baseURL: URL, token: String) throws -> URLRequest {
-        guard registrationID > 0 else { throw APIError.invalidRequest }
-        return try form("api/verify/dyncode/issue", fields: ["registrationId": String(registrationID)], baseURL: baseURL, token: token)
+    public static func issueTicket(registrationID: Int, seatNo: Int? = nil, baseURL: URL, token: String) throws -> URLRequest {
+        guard registrationID > 0, seatNo.map({ $0 > 0 }) ?? true else { throw APIError.invalidRequest }
+        var fields = ["registrationId": String(registrationID)]
+        if let seatNo { fields["seatNo"] = String(seatNo) }
+        return try form("api/verify/dyncode/issue", fields: fields, baseURL: baseURL, token: token)
     }
     public static func issueCoupon(historyID: Int, baseURL: URL, token: String) throws -> URLRequest {
         guard historyID > 0 else { throw APIError.invalidRequest }
