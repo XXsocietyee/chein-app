@@ -380864,40 +380864,6 @@
         }
       }
     },
-    "club.ops.visitClosed": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "You left the app, so this form was closed. Your changes are kept on this device; close it and tap Edit profile again to continue."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "离开应用后，这个表单已关闭。修改内容已保存在本机，关闭后再点「编辑资料」即可继续。"
-          }
-        }
-      }
-    },
-    "club.ops.visitClosed.reopen": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭"
-          }
-        }
-      }
-    },
     "activity.list.state.upcoming": {
       "extractionState": "manual",
       "localizations": {
@@ -381047,6 +381013,40 @@
           "stringUnit": {
             "state": "translated",
             "value": "余票待确认"
+          }
+        }
+      }
+    },
+    "club.ops.visitClosed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You left the app, so this form was closed. Your changes are kept on this device; close it and tap Edit profile again to continue."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开应用后，这个表单已关闭。修改内容已保存在本机，关闭后再点「编辑资料」即可继续。"
+          }
+        }
+      }
+    },
+    "club.ops.visitClosed.reopen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭"
           }
         }
       }

@@ -922,6 +922,8 @@ Fetched; checked out `origin/mp/r3-activity` (5da572e30) and merged `origin/ui/c
 | `pages/activity/baoming` pay step (CN: WeChat app pay) and the free-registration 查看门票 link | `App/RegistrationAppPayRows.swift` (`RegistrationAppPayRows`, `RegistrationFreeTicketLink`), catalog `registration.appPay.*` (8 new keys, en + zh-Hans) | opening WeChat → paid moment + 查看门票 / cancelled + 重新支付 / checking + 刷新 / WeChat unavailable ✓ (unchanged) | Every inline `c.t(zh, en)` (9) moved to catalog keys through a `localized(_:)` helper like the Stripe rows; unused `CoreLoopCopy` dropped. Wording, ids, order, haptics and the server-confirmed paid read unchanged. Level A; unbuilt here |
 | `pages/activity/baoming` 支付方式 row (P32 "Pay with", in the checkout bar and the 订单支付 section) | `App/RegistrationPayMethodSection.swift`, catalog `registration.payWith.comingSoon` (new, en + zh-Hans) | Pay with picker → (DEBUG) Alipay 即将上线 ✓ (unchanged) | The three inline 支付方式 / "Pay with" labels now use the existing `registration.payWith.label` key (same one the Alipay rows use); 即将上线 moved to a key. Channel names stay on `RegistrationPayMethod.names`. Level A; unbuilt here |
 
+<<<<<<< HEAD
+=======
 ### Session (11-30 run after e85b636ad, activity list + ticket card copy)
 Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/combined-r7` (`Localizable.xcstrings`: git's virtual merge base held conflict markers, so the per-key 3-way used the real base 5da572e30; no key changed on both sides, only this lane's 9 pay keys added). Latest sweep still 8b103a0d8 (02:51), already checked; the brief has no note after 11-29 15:00 and none for this lane. Not done rows are blocked or documented keeps. Area re-scan for inline bilingual copy on mounted player screens: after the pay rows, the activity list card (Find activities list) and the 票种 ticket card were next.
 
@@ -929,6 +931,7 @@ Fetched; checked out `origin/mp/r3-activity` (e85b636ad) and merged `origin/ui/c
 |---|---|---|---|
 | `pages/activity/list` card state + price line, `pages/activity/detail` 票种 ticket__meta (index.wxml:85) | `App/ActivityPresentationComponents.swift` (`ActivityListCard`, `ActivityTicketCard`), catalog `activity.list.state.*`, `activity.price.free`, `activity.price.from %@`, `activity.ticket.{sessionTbd,soldOut,left %lld,inventoryUnknown}` (9 new keys, en + zh-Hans) | card: cover → title → date · place → state + price ✓; ticket: name + price → 场次时间 / 场次时间待定 → 已售罄 / 剩余 N / 余票待确认 → window ✓ (unchanged) | Every inline `copy.t(zh, en)` (10 sites) moved to catalog keys via `appLocalized`; unused `CoreLoopCopy` dropped. Wording, ids, order and colours unchanged. Pin in `test_activity_design_structure.py` moved to the keys. Level B; unbuilt here |
 
+>>>>>>> origin/ui/combined-r7
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
 - P1-8 needs a device check: backend `api/comment/add` must return the inserted row (`id`, `memberId`, `ownerType`, `ownerId`, `replyId`, `rating`, `contents`) or the writer reports 结果未知.
