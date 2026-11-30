@@ -63,4 +63,12 @@ final class ParityG2ApiOpsTests: XCTestCase {
         XCTAssertFalse(CoopNearbyTopicContext(topicID: 70, topicName: "T").merchantScope)
         XCTAssertTrue(CoopNearbyTopicContext(topicID: 70, topicName: "T", merchantScope: true).merchantScope)
     }
+
+    /// Coop workbench (merchant view): same `candidates/received` path, body `{scope: "MERCHANT"}`.
+    func testCoopFlowMerchantRegistrationsReadCarriesScope() throws {
+        XCTAssertEqual(CoopFlowRead.merchantRegistrations.path, CoopFlowRead.registrations.path)
+        XCTAssertEqual(try CoopFlowRead.merchantRegistrations.body(), .object(["scope": .string("MERCHANT")]))
+        XCTAssertEqual(try CoopFlowRead.registrations.body(), .object([:]))
+        XCTAssertFalse(CoopFlowRead.merchantRegistrations.expectsArray)
+    }
 }

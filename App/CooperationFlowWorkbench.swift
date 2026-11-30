@@ -42,7 +42,8 @@ import SwiftUI
                 link("coopflow.pool", resource: .pool)
                 link("coopflow.applications", resource: .applications)
                 link("coopflow.receivedApplications", resource: .receivedApplications)
-                link("coopflow.registrations", resource: .registrations)
+                // MP coop/list/index.js:541: the merchant operating view reads the store owner's candidates.
+                link("coopflow.registrations", resource: operationScope == "MERCHANT" ? .merchantRegistrations : .registrations)
                 link("coopflow.complaints", resource: .complaintTopics)
             }
         }.navigationTitle("coopflow.title").navigationBarTitleDisplayMode(.inline).accessibilityIdentifier("coopflow.workbench")
@@ -173,7 +174,7 @@ struct CoopFlowSafetyNotice: View {
             rows(value["received"].rows ?? [], section: "cooperation.received", direction: .received)
             rows(value["sent"].rows ?? [], section: "cooperation.sent", direction: .sent)
         case .pool: rows(value["rows"].rows ?? [], section: title)
-        case .registrations: rows(value["rows"].rows ?? [], section: title)
+        case .registrations, .merchantRegistrations: rows(value["rows"].rows ?? [], section: title)
         default:
             if let list = value.rows { rows(list, section: title) }
             else { CoopFlowFields(value: value, keys: ["paymentStatus", "fulfillmentRate", "violationCount", "reviewCount", "avgRating"]) }
@@ -282,10 +283,12 @@ struct CoopFlowSafetyNotice: View {
                         .accessibilityIdentifier("coopflow.invite.reply")
                 }
                 if row["status"].integer == 0, let id = row["applyId"].integer { preview(.decline(applyID: id, scope: row["scope"].text), label: "coopflow.decline") }
-            case .registrations:
+            case .registrations, .merchantRegistrations:
+                // Confirm/reject resolve the same publisher as the read (MP sends `scope` on both).
+                let scope: String? = resource == .merchantRegistrations ? "MERCHANT" : nil
                 if row["auditStatus"].integer == 0, let id = row["id"].integer {
-                    preview(.confirm(registrationID: id, scope: nil), label: "coopflow.confirmCandidate")
-                    preview(.reject(registrationID: id, scope: nil), label: "coopflow.rejectCandidate")
+                    preview(.confirm(registrationID: id, scope: scope), label: "coopflow.confirmCandidate")
+                    preview(.reject(registrationID: id, scope: scope), label: "coopflow.rejectCandidate")
                 }
             case .complaintTopics:
                 if let topic = row["topicId"].integer { NavigationLink("coopflow.complaint.prepare") { CoopFlowReasonEditor(topicID: topic) } }

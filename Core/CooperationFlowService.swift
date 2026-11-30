@@ -5,6 +5,8 @@ import FoundationNetworking
 
 public enum CoopFlowRead: Equatable {
     case invitations, pool, applications, receivedApplications, registrations
+    /// `candidates/received` in the merchant operating view: body `{scope: "MERCHANT"}` (MP coop/list/index.js:541).
+    case merchantRegistrations
     case finance, myBusiness, templates, perks(inviteID: Int), reviewSummary(memberID: Int), credit(memberID: Int?)
     case complaintTopics, complaintProgress, relations, clubs(name: String?), nearby(longitude: Double, latitude: Double)
     case depositStatus(inviteID: Int)
@@ -24,7 +26,7 @@ public enum CoopFlowRead: Equatable {
         switch self {
         case .invitations: return "api/coop/list"; case .pool: return "api/coop/pool/list"
         case .applications: return "api/coop/pool/mine"; case .receivedApplications: return "api/coop/pool/received"
-        case .registrations: return "api/coop/candidates/received"
+        case .registrations, .merchantRegistrations: return "api/coop/candidates/received"
         case .finance: return "api/coop/finance"; case .myBusiness: return "api/coop/mybiz"
         case .templates: return "api/coop/perk-template/list"; case .perks: return "api/coop/perks/list"
         case .reviewSummary: return "api/coop/review/summary"; case .credit: return "api/coop/credit"
@@ -75,6 +77,7 @@ public enum CoopFlowRead: Equatable {
             if let scope { fields["scope"] = .string(scope) }
             return .object(fields)
         case .clubs(let name), .merchants(let name): return .object(name.map { ["name": .string($0)] } ?? [:])
+        case .merchantRegistrations: return .object(["scope": .string("MERCHANT")])
         case .relations: return .object(["limit": .id(10)])
         case .chapterApplicationsOwned(let scope):
             guard scope == nil || scope == "MERCHANT" else { throw APIError.invalidRequest }
@@ -169,7 +172,7 @@ public struct CoopFlowService {
         case .finance: guard value["topics"].rows != nil else { throw CoopFlowFailure.malformed }
         case .myBusiness: guard value["settlements"].rows != nil else { throw CoopFlowFailure.malformed }
         case .invitations: guard value["sent"].rows != nil, value["received"].rows != nil else { throw CoopFlowFailure.malformed }
-        case .pool, .registrations, .ownedTopics: guard value["rows"].rows != nil else { throw CoopFlowFailure.malformed }
+        case .pool, .registrations, .merchantRegistrations, .ownedTopics: guard value["rows"].rows != nil else { throw CoopFlowFailure.malformed }
         case .relations: _ = try CoopRelationDiscovery(value)
         case .clubSettlementSummary: guard value["topics"].rows != nil else { throw CoopFlowFailure.malformed }
         default: break
