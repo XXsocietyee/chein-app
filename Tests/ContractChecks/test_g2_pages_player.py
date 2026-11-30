@@ -179,6 +179,18 @@ class G2PagesPlayerParity(unittest.TestCase):
         self.assertIn('row.muted == true ? sum : sum + max(0, row.unread ?? 0)', home)
         self.assertCopy({'im.list.box.inboxBadge %lld': '收件箱 %lld'})
 
+    # Merchant registration block, invite nickname fallback, square/detail signed-out bar.
+    def test_merchant_block_invite_nickname_square_signed_out(self):
+        detail = read('App/ActivityDetailView.swift')
+        self.assertIn('private var isMerchantViewer: Bool { (reader as? AppSession)?.account?.userType == 2 }', detail)
+        self.assertGreaterEqual(detail.count('signUpToast = "activity.signUp.merchantBlocked"'), 3)
+        self.assertIn('!signUpBlocked, !isMerchantViewer {', detail)
+        square = read('App/SquareDetailView.swift')
+        self.assertIn('signedOutPostActions(post, signIn: signIn)', square)
+        self.assertIn('.accessibilityIdentifier("square.commentBar.signIn")', square)
+        self.assertCopy({'activity.signUp.merchantBlocked': '商家用户不可报名活动',
+                         'profile.inviteHistory.nicknameUnknown': '—'})
+
 
 if __name__ == '__main__':
     unittest.main()

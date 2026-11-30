@@ -203215,13 +203215,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nickname to be confirmed"
+            "value": "—"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "昵称待确认"
+            "value": "—"
           }
         }
       }
@@ -383964,6 +383964,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "收件箱 %lld"
+          }
+        }
+      }
+    },
+    "activity.signUp.merchantBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Merchant accounts can't register for activities"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "商家用户不可报名活动"
           }
         }
       }

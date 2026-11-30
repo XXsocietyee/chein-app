@@ -132,6 +132,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
     /// Public template detail for a `memberTemplateList` id. Nil keeps every row a label.
     var associatedPlayDestination: ((Int) -> AnyView)? = nil
     @State private var openedRegistrationOnLoad = false
+    @State private var signUpToast: LocalizedStringKey?
+    /// MP `app.getUserType() == 2` (scene-play-activity-detail/index.js:400): merchant accounts never open registration.
+    private var isMerchantViewer: Bool { (reader as? AppSession)?.account?.userType == 2 }
     @Environment(\.locale) private var locale
     @QuestifyReduceMotion private var reduceMotion
     /// Collapsed by default: the 12 secondary sections live behind one disclosure row.
@@ -270,6 +273,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
             }
         }
         .environment(\.ugcSafetySubjectID, id)
+        .cyToast(message: $signUpToast)
         .cySheet(isPresented: $showsShare) {
             if let access, case .allowed(let detail) = access {
                 CatalogShareCardView(content: shareContent(detail), tint: .sunset, link: CatalogShareCardView.activityURL(detail.summary.id))
@@ -633,7 +637,9 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         }
         if primaryAction == .signUp {
             return CityOrientationEventCTA(titleKey: primaryAction.titleKey, identifier: "activity.openRegistration", enabled: true) {
-                if let guestSignIn { guestSignIn() } else { tileOpenedSheet = true; showsRegistration = true }
+                if let guestSignIn { guestSignIn() }
+                else if isMerchantViewer { signUpToast = "activity.signUp.merchantBlocked" }
+                else { tileOpenedSheet = true; showsRegistration = true }
             }
         }
         if primaryAction == .unavailable {
@@ -742,6 +748,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
         if primaryAction == .signUp {
             guard !signUpBlocked else { return }
             if let guestSignIn { guestSignIn(); return }
+            if isMerchantViewer { signUpToast = "activity.signUp.merchantBlocked"; return }
             tileOpenedSheet = true; showsRegistration = true
         } else if primaryAction == .continueExploring, playReaderForActivity != nil { showsPlay = true }
         else if reader is AppSession { showsTicketWallet = true }
@@ -814,7 +821,11 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                     .accessibilityIdentifier("activity.openRegistration.blocked")
             } else if primaryAction == .signUp {
                 CYPillButton(LocalizedStringKey(primaryAction.titleKey)) {
-                    if let guestSignIn { guestSignIn() } else { showsRegistration = true }
+                    if let guestSignIn { guestSignIn() }
+                    // MP scene-play-activity-detail/index.js:400-401: a merchant account (userType 2) cannot register;
+                    // the backend also refuses merchants on club activities (ClubWaitlistServiceImpl:44).
+                    else if isMerchantViewer { signUpToast = "activity.signUp.merchantBlocked" }
+                    else { showsRegistration = true }
                 }
                     .accessibilityIdentifier("activity.openRegistration")
                     .accessibilityLabel(Text(LocalizedStringKey(primaryAction.titleKey)))
@@ -862,7 +873,7 @@ private enum ActivityDetailLoadIssue: Equatable { case missing, signIn, other }
                 phase = .loaded(result); loadedProfileIdentity=profileIdentity; loadedPeopleSnapshotID=UUID()
                 gateActivityID = capturedActivityID; gateReaderID = capturedReaderID
                 gateReaderIdentity = capturedReaderIdentity; gateReadID = UUID()
-                if guestSignIn == nil, opensRegistrationOnLoad, !openedRegistrationOnLoad, registrationEnabled, primaryAction == .signUp, !signUpBlocked {
+                if guestSignIn == nil, opensRegistrationOnLoad, !openedRegistrationOnLoad, registrationEnabled, primaryAction == .signUp, !signUpBlocked, !isMerchantViewer {
                     openedRegistrationOnLoad = true; showsRegistration = true
                 }
             }
