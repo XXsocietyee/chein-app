@@ -64,6 +64,8 @@ S = {
     'playkitSpatial.fallback': ("Can't see it? Use the overlay", '看不到？改成叠图'),
     'playkitSpatial.fallback.a11y': ("Can't see it, switch to the camera overlay", '看不到，改成镜头叠图'),
     'playkitSpatial.markerImage': ('The picture to find', '要找的那张图'),
+    # playkit-scan/index.wxml:67
+    'playkit.scan.aim': ("Point at this stop's code", '对准这一站的码'),
     'playkit.sort.tapHint': ('Tap to pick, then tap another row to swap', '点一下选中，再点另一条对调'),
 }
 

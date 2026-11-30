@@ -196,11 +196,16 @@ extension PlayKitScreen {
                 Text(verbatim: projection.title).font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
-            } else if kind == .scan, raw["kind"].text?.uppercased() != "OVERLAY" {
-                // MP scan TITLE default 扫描这一站的二维码 (the server title wins when it sends one).
+            } else if kind == .scan {
+                // MP scan TITLE default 扫描这一站的二维码 for every kind, 显形 included (`titleText`; the server title wins).
                 Text("playkit.scan.title").font(.title2.bold())
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
+            }
+            if kind == .scan, !projection.complete, raw["kind"].text?.uppercased() == "OVERLAY" {
+                // MP 显形 pill before the scan: 对准这一站的码, then the match note.
+                Text("playkit.scan.aim").font(.subheadline).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("playkit.scan.aim")
             }
             if kind == .scan {
                 // MP `matchNote` right under the title: a code match, not an on-site check.

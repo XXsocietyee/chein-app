@@ -384477,6 +384477,23 @@
           }
         }
       }
+    },
+    "playkit.scan.aim": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point at this stop's code"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对准这一站的码"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -262,6 +262,8 @@ import VisionKit
                 }
             }
             .sensoryFeedback(.success, trigger: code, condition: CYHapticTransition.isSet)
+            // MP `onScan`: the scanned code goes straight to SUBMIT_SCAN; the button below stays for a second try.
+            .onChange(of: code) { _, next in if let next, mounted, enabled { onCode(next) } }
             .cyFullScreenCover(isPresented: $scanning) {
                 NativeQRScanner { scanned in
                     guard mounted, enabled else { return }
@@ -545,6 +547,11 @@ extension PlayKitScreen {
             Section {
                 if scanKind == "VOICE" {
                     PlatformAudioHost(rawURL: raw["audioUrl"].text, scope: mediaScope, makeModel: makeAudio)
+                    // MP `sc__sec`: the voice length N″ (`audioSeconds`), only above zero.
+                    if let seconds = raw["audioSeconds"].integer, seconds > 0 {
+                        Text(verbatim: "\(seconds)″").font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                            .accessibilityIdentifier("playkit.scan.audioSeconds")
+                    }
                 } else if scanKind == "IMAGE" {
                     if let image = raw["imageUrl"].text, !image.isEmpty {
                         artwork(image)
@@ -562,6 +569,8 @@ extension PlayKitScreen {
                             cameraEnabled: device?.supports(.scan) == true, active: model.isCurrent)
                     }
                     artwork(raw["overlayUrl"].text)
+                    // MP `sc__bub`: the 显形 reply sits with the revealed picture.
+                    if scanKind == "OVERLAY", !reply.isEmpty { Text(verbatim: reply).font(.headline) }
                     if ["PLANE", "MARKER"].contains(raw["arMode"].text ?? "") {
                         PlayKitSpatialRevealButton(segment: raw, approval: spatialApproval, identity: runtimeIdentity, active: model.isCurrent)
                     }
