@@ -20,6 +20,7 @@ public struct TicketWalletService {
     public func list(lane: TicketWalletLane, token: String) async throws -> [TicketWalletTicket] {
         var page = 1
         var collected: [TicketWalletTicket] = []
+        var seen = Set<Int>()
         while page <= Self.maximumPages {
             let data = try await post("api/registration/list", fields: [
                 "owner_type": String(lane.rawValue),
@@ -27,7 +28,8 @@ public struct TicketWalletService {
                 "pageSize": String(Self.pageSize)
             ], token: token)
             let envelope = try decode(RouteEnvelope.self, data)
-            collected.append(contentsOf: envelope.rows)
+            // The backend list is unpaged (`startPage()` is off), so a repeated page must not duplicate rows.
+            collected.append(contentsOf: envelope.rows.filter { seen.insert($0.id).inserted })
             guard envelope.hasMore(after: page, pageSize: Self.pageSize, cap: Self.maximumPages) else { break }
             page += 1
         }
@@ -123,7 +125,7 @@ public struct TicketWalletService {
             }
         }
         func hasMore(after page: Int, pageSize: Int, cap: Int) -> Bool {
-            guard paged, rows.count >= pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
+            guard paged, rows.count == pageSize, page < cap, let total, total > 0, pageSize > 0 else { return false }
             let pages = (total + pageSize - 1) / pageSize
             return pages > page
         }
