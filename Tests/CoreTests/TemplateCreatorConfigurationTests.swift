@@ -186,4 +186,24 @@ final class TemplateCreatorConfigurationTests: XCTestCase {
         XCTAssertTrue(draft.creatorIssues(.check).contains { $0.code == "required" })
     }
 
+    /// MP `editor-layout.js` `answerRuleRows`: optional 作答规则 rows move to 高级设置; a required limit stays on the card.
+    func testAnswerRuleRowsFollowTheMiniProgramLayout() throws {
+        var draft = TemplateAdvancedDraft()
+        draft.setCreatorEnabled(.qa, true)
+        draft.set("qa", "mode", .string("TYPE"))
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.qa, advanced: draft), ["maxTries", "xp"])
+        draft.set("qa", "mode", .string("PICK"))
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.qa, advanced: draft), ["maxTries", "reveal", "xp"])
+        draft.set("qa", "judge", .bool(false))
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.qa, advanced: draft), ["xp"])
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.pricePair, advanced: draft), ["xp", "maxTries"])
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.typeIn, advanced: draft), ["tries", "xp"])
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.photoCheck, advanced: draft), ["xp"])
+        XCTAssertEqual(TemplateCreatorAnswerRules.fieldIDs(.branch, advanced: draft), [])
+        XCTAssertEqual(TemplateCreatorAnswerRules.families(draft), [.qa])
+        for family in TemplateCreatorFamily.allCases {
+            let ids = TemplateCreatorAnswerRules.fieldIDs(family, advanced: draft)
+            XCTAssertEqual(TemplateCreatorAnswerRules.fields(family, advanced: draft).map(\.id), ids, family.rawValue)
+        }
+    }
 }

@@ -8941,7 +8941,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not complete sign-in. Try again"
+            "value": "Couldn't complete sign-in. Try again"
           }
         },
         "zh-Hans": {
@@ -9077,7 +9077,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not securely save your sign-in"
+            "value": "Couldn't securely save your sign-in"
           }
         },
         "zh-Hans": {
@@ -11190,7 +11190,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not redeem"
+            "value": "Couldn't redeem"
           }
         },
         "zh-Hans": {
@@ -13718,7 +13718,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load map"
+            "value": "Couldn't load map"
           }
         },
         "zh-Hans": {
@@ -26471,7 +26471,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load club invitations. Retry to refresh both topics and feedback."
+            "value": "Couldn't load club invitations. Retry to refresh both topics and feedback."
           }
         },
         "zh-Hans": {
@@ -26954,7 +26954,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not confirm the latest progress. Refresh and try again."
+            "value": "Couldn't confirm the latest progress. Refresh and try again."
           }
         },
         "zh-Hans": {
@@ -38683,7 +38683,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read the landing page"
+            "value": "Couldn't read the landing page"
           }
         },
         "zh-Hans": {
@@ -82878,7 +82878,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read tip settings"
+            "value": "Couldn't read tip settings"
           }
         },
         "zh-Hans": {
@@ -133185,7 +133185,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Load this conversation successfully before sending."
+            "value": "Wait for this conversation to load before sending."
           }
         },
         "zh-Hans": {
@@ -142245,7 +142245,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read attribution"
+            "value": "Couldn't read attribution"
           }
         },
         "zh-Hans": {
@@ -145251,7 +145251,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not get your location"
+            "value": "Couldn't get your location"
           }
         },
         "zh-Hans": {
@@ -147034,7 +147034,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not check device verification"
+            "value": "Couldn't check device verification"
           }
         },
         "zh-Hans": {
@@ -147865,7 +147865,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not refresh the service. Try again."
+            "value": "Couldn't refresh the service. Try again."
           }
         },
         "zh-Hans": {
@@ -148378,7 +148378,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not complete this request"
+            "value": "Couldn't complete this request"
           }
         },
         "zh-Hans": {
@@ -152918,7 +152918,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not change the filter. Your previous cards are still shown."
+            "value": "Couldn't change the filter. Your previous cards are still shown."
           }
         },
         "zh-Hans": {
@@ -159777,7 +159777,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not submit. Check permissions and current details"
+            "value": "Couldn't submit. Check permissions and current details"
           }
         },
         "zh-Hans": {
@@ -161741,7 +161741,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the order. Try refreshing."
+            "value": "Couldn't load the order. Try refreshing."
           }
         },
         "zh-Hans": {
@@ -168877,7 +168877,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not copy; select the address to copy manually"
+            "value": "Couldn't copy; select the address to copy manually"
           }
         },
         "zh-Hans": {
@@ -170750,7 +170750,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not confirm arrival"
+            "value": "Couldn't confirm arrival"
           }
         },
         "zh-Hans": {
@@ -175893,7 +175893,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not update. Try again."
+            "value": "Couldn't update. Try again."
           }
         },
         "zh-Hans": {
@@ -193053,7 +193053,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not confirm"
+            "value": "Couldn't confirm"
           }
         },
         "zh-Hans": {
@@ -198119,7 +198119,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the poll. Refresh to try again."
+            "value": "Couldn't load the poll. Refresh to try again."
           }
         },
         "zh-Hans": {
@@ -202513,7 +202513,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not refresh your profile. Your unsaved changes are kept. You can try again or review your changes."
+            "value": "Couldn't refresh your profile. Your unsaved changes are kept. You can try again or review your changes."
           }
         },
         "zh-Hans": {
@@ -230780,7 +230780,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load these results"
+            "value": "Couldn't load these results"
           }
         },
         "zh-Hans": {
@@ -233855,7 +233855,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read location status. Try again."
+            "value": "Couldn't read location status. Try again."
           }
         },
         "zh-Hans": {
@@ -235124,7 +235124,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not get your location. Try again."
+            "value": "Couldn't get your location. Try again."
           }
         },
         "zh-Hans": {
@@ -236603,7 +236603,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Couldn’t refresh. These are the last successfully loaded activities for this account."
+            "value": "Couldn’t refresh. Showing the activities from your last refresh."
           }
         },
         "zh-Hans": {
@@ -258174,7 +258174,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load the team information. Try again later."
+            "value": "Couldn't load the team information. Try again later."
           }
         },
         "zh-Hans": {
@@ -258718,7 +258718,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not join right now"
+            "value": "Couldn't join right now"
           }
         },
         "zh-Hans": {
@@ -261575,6 +261575,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "已展开"
+          }
+        }
+      }
+    },
+    "templateAuthor.answerRules": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Answer rules"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作答规则"
           }
         }
       }
@@ -276090,7 +276107,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not verify your current team information. Try again."
+            "value": "Couldn't verify your current team information. Try again."
           }
         },
         "zh-Hans": {
@@ -278279,7 +278296,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not load routes"
+            "value": "Couldn't load routes"
           }
         },
         "zh-Hans": {
@@ -331015,6 +331032,23 @@
         }
       }
     },
+    "activity.list.more.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn’t load more events"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多活动加载失败"
+          }
+        }
+      }
+    },
     "ticketWallet.appleWallet.added": {
       "extractionState": "manual",
       "localizations": {
@@ -332286,7 +332320,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not read the run ledger. Close and try again."
+            "value": "Couldn't read the run ledger. Close and try again."
           }
         },
         "zh-Hans": {
@@ -332337,7 +332371,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Could not submit. Try again later."
+            "value": "Couldn't submit. Try again later."
           }
         },
         "zh-Hans": {
@@ -383692,6 +383726,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "全城点亮进度待更新"
+          }
+        }
+      }
+    },
+    "orderLifecycle.reconsent.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The activity sign-up data-sharing consent has changed. Agree again before paying."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活动报名的数据共享同意已更新，需要重新同意后才能支付。"
+          }
+        }
+      }
+    },
+    "orderLifecycle.reconsent.agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and continue"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同意并继续"
+          }
+        }
+      }
+    },
+    "orderLifecycle.refund.status": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refund status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退款进度"
+          }
+        }
+      }
+    },
+    "official.inbox.paused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This event is paused. Updates will be shared by the organizer before resuming."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本场活动已暂停，恢复前以主办通知为准。"
           }
         }
       }

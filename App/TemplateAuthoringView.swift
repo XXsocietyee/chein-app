@@ -681,11 +681,12 @@ extension EnvironmentValues {
                 }
             }
             // MP temp/index.wxml:1316-1321 (owner 2026-11-19): one folded 高级设置 group after 模板信息 holds
-            // 提示 · 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
+            // 作答规则 · 提示 · 完成奖励 · 互动工具 · 所需材料; required fields never go in it.
             Section {
                 TemplateAuthoringAdvancedGroupHeader(isExpanded: $advancedOpen)
             }
             if advancedOpen {
+                TemplateAuthoringAnswerRuleFields(model: model)
                 TemplateAuthoringAdvancedHintFields(model: model)
                 TemplateAuthoringRewardStoryFields(model: model)
                 Section {
