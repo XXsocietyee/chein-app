@@ -119,30 +119,29 @@ enum PayoutPageState<Value: Equatable>: Equatable {
                         .accessibilityIdentifier("payoutReceiver.payoutPending")
                 }
             }
-            if PayoutReceiverBridge.payoutOpen(session) { Section {
-                if let key = status.bindKey {
-                    if PayoutReceiverBridge.weChatCode != nil {
-                        Button { if !busy { confirmingBind = true } } label: { Text(LocalizedStringKey(key), tableName: "PayoutReceiver") }
-                            .disabled(busy).accessibilityIdentifier("payoutReceiver.bind")
-                    } else {
-                        // CLB-r9-payout-receiver-02 (MP payout-receiver/index.js:106-112): binding needs the MP-only wx.login
-                        // code, so without it the row points to the mini-program instead of a button that always fails.
-                        Label("payoutReceiver.bind.mpOnly", systemImage: "info.circle")
-                            .foregroundStyle(.secondary)
-                            .accessibilityIdentifier("payoutReceiver.bind.mpOnly")
-                        // CLB-payout-receiver-01 interim (blocked on WeChat Open Platform + backend): MP payout-receiver/index.js:95-121
-                        // binds with wx.login, so the row copies the MP page path for this club.
-                        if let club = resolvedClubID ?? clubID {
-                            Button {
-                                LocalPasteboard.copy("pages/club/payout-receiver/index?clubId=\(club)", lifetime: 600)
-                                mpPathCopied = true
-                            } label: { Label("payoutReceiver.bind.copyMPPath", systemImage: "doc.on.doc") }
-                                .accessibilityIdentifier("payoutReceiver.bind.copyMPPath")
-                            if mpPathCopied {
-                                Text("payoutReceiver.bind.mpPathCopied").font(.footnote).foregroundStyle(.secondary)
-                            }
-                        }
+            // OWN-D-05.a: bind needs the MP-only wx.login code (MP payout-receiver/index.js:95-121). Without it the page
+            // hands off to the mini-program. The hand-off sends nothing, so it shows whether or not the payout area is open.
+            if status.bindKey != nil, PayoutReceiverBridge.weChatCode == nil { Section {
+                // CLB-r9-payout-receiver-02: a row that points to the mini-program instead of a button that always fails.
+                Label("payoutReceiver.bind.mpOnly", systemImage: "info.circle")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("payoutReceiver.bind.mpOnly")
+                // CLB-payout-receiver-01 interim (blocked on WeChat Open Platform + backend): copy the MP page path for this club.
+                if let club = resolvedClubID ?? clubID {
+                    Button {
+                        LocalPasteboard.copy("\(OwnerDecisionReceiverCopy.miniProgramPath)?clubId=\(club)", lifetime: 600)
+                        mpPathCopied = true
+                    } label: { Label("payoutReceiver.bind.copyMPPath", systemImage: "doc.on.doc") }
+                        .accessibilityIdentifier("payoutReceiver.bind.copyMPPath")
+                    if mpPathCopied {
+                        Text("payoutReceiver.bind.mpPathCopied").font(.footnote).foregroundStyle(.secondary)
                     }
+                }
+            } }
+            if PayoutReceiverBridge.payoutOpen(session) { Section {
+                if let key = status.bindKey, PayoutReceiverBridge.weChatCode != nil {
+                    Button { if !busy { confirmingBind = true } } label: { Text(LocalizedStringKey(key), tableName: "PayoutReceiver") }
+                        .disabled(busy).accessibilityIdentifier("payoutReceiver.bind")
                 }
                 if status.pageState != .unbound, status.canUnbind {
                     Button(role: .destructive) { if !busy { confirmingUnbind = true } } label: { Text("payoutReceiver.unbind", tableName: "PayoutReceiver") }

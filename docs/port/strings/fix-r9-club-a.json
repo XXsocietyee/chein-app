@@ -3276,13 +3276,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bind your payout account in the Chengyin mini program"
+            "value": "Finish binding in the mini program"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请在城瘾小程序里绑定收款账户"
+            "value": "请在小程序完成绑定"
           }
         }
       }
