@@ -1094,7 +1094,10 @@ The in-app switcher (`LanguageSwitcher` → `AppLanguageRuntime.active`) changes
 | Scan, no change | other `Club*.swift` (no `NSLocalizedString` / `localizedString(forKey:)`; remaining `String(localized:)` calls all pass a locale) | — | — |
 Gates: generate OK, scaffold OK, a11y 0 new, ratchet 46/46 new 0, design consistency PASS; the 42 contract checks that read these files pass.
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Pass 114: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (k60-states #550 / #564 closed in pass 103); OWNER GOAL P0/P1 scans: missing catalog keys, catalog gaps, Release-visible fixture text, sheets without a way out
 Merged `origin/ui/combined-r7` (conflicts only in mp-roam / mp-states receipts: took combined's; club change: `ClubHostCertImagesSection` header a11y label, key present).
@@ -1105,4 +1108,15 @@ Merged `origin/ui/combined-r7` (conflicts only in mp-roam / mp-states receipts: 
 | Scan, no change | `club*` / `clubR8*` / `clubSettlement*` catalog entries | — | none missing en or zh-Hans, no ASCII-only zh value, no CJK in en |
 | Scan, no change | fixture / 示例 / test strings in club files | — | all inside `#if DEBUG` (`ClubCommunityFixture`, `ClubCheckinPreview`, governance fixture host, discussion probe) |
 | Scan, no change | `.sheet` / `.fullScreenCover` in club files | — | apply form, director team sheet and generic ops sheet each have a cancellation toolbar item |
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Pass 115: no new sweep (latest still 8b103a0d8); no new coordinator finding (brief last changed 11-29 15:00); no Not done rows; no open `→ mp-club` hand-offs (ds-consistency's `ClubChannelMessagingView` 频道加载失败 already in code); OWNER GOAL P0 scan: loading flags that never clear, dead buttons
+Merged `origin/ui/combined-r7` (conflicts only in other lanes' receipts: took combined's).
+| MP page | Native view | MP sections | Result |
+|---|---|---|---|
+| `pages/club/edit` 编辑资料 sheet after the app goes to the background (level C) | `App/ClubOperationsViews.swift` `ClubOperationsWorkspaceView` (scenePhase handler, retry row), new `ClubOperationsVisitClosedRow`; catalog `club.ops.visitClosed`, `club.ops.visitClosed.reopen` | Unchanged | **Fixed (P0, dead control + endless skeleton).** Leaving the app retires the profile-draft visit on purpose (draft kept on device; a retired visit never reads or writes again, `ClubProfileDraftVisitTests`). Afterwards the sheet showed 重试, which called `load()` and returned at the visit guard: a button that did nothing. If the first read was still running, `loading` stayed true, so the skeleton never ended and no button showed. Now the background path clears `loading`, and a retired visit shows one line (「离开应用后，这个表单已关闭…」 / "You left the app, so this form was closed…") with a prominent 关闭 that dismisses; reopening 编辑资料 restores the kept draft. Test `Tests/ContractChecks/test_club_operations_visit_closed.py` |
+| Scan, no change | every `x = true` busy/loading flag in `Club*.swift` / `ClubKit` without a reset within 40 lines | — | Remaining hits reset in a shared finish helper (`performFinishReadBack`, `ClubPostImagePicker` upload finish) |
+| Scan, no change | `E3PostCard` like button toggles only local state | — | DEBUG design fixture only (`DesignFixtures/E3Fixtures.swift`); not reachable in Release |
 >>>>>>> origin/ui/combined-r7

@@ -22,7 +22,7 @@ screen under the tab bar:
 
 Legend: ✓ in code and on the shared kit · ✗ gap (→ owning lane) · fixed = fixed here (shared cause) · n/a.
 
-## Shared fixes (batches 1–23)
+## Shared fixes (batches 1–24)
 
 | # | Cause | Screens affected | Fix |
 |---|---|---|---|
@@ -1090,6 +1090,64 @@ Batch 23 shared causes: **F29** and **F30** (signed-out dead ends in two more sh
 loader words + F11), #729 → activity (low), #753 → roam / #754 → activity (copy). Gates on this branch: design consistency PASS
 (page spinner 0 new, 216 allowed), a11y lint 0 new, en strings blocking 0, contract ratchet new 0 (46 = baseline).
 
+## Matrix — batch 24 (re-check of batch 23 hand-offs + remaining shared issue views + next 30 uncovered view files: creator / owner drafts / workshop library, mod receipts, channel bubble, tickets, template samples, after-sale sections, author forms, maps)
+
+Re-check on `combined-r7` @ `a55a84742` (by file): **closed** #730 (`ContentLandingScreen:47` now `CYSignInRequiredState`). **Still open:**
+#750 (`NativeChannelMentionEntry:18` bare `ProgressView()`, `:58` bare `ContentUnavailableView` unavailable) → club; #729
+(`CooperationDirectoryViews:21` club-required, no action) → activity (low); #753 (`CityDiceKit:24` `copy(zh, en)`) → roam (copy); #754
+(`E1CommerceComponents:151–153`) → activity (copy); #716 (`NativeChannelMessageAttachmentView:24`) #689 (`ClubHostCertImagesSection:69`)
+#638 → club; #692 (`BundleReserveWindowView:34`) #661 #715 #719 → activity; #688 → mine; #656 → publish; #551 → roam.
+
+The batch-19 grep for the F24 cause found its last three copies. Each is a private view in one screen file, not shared kit,
+so this lane hands them off instead of editing them (rows #758–#760). Every fix is one line, using the F30 pattern:
+`if <signed-out>, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) { Button(action: signIn) { Text("auth.signIn") }.buttonStyle(.borderedProminent) }`
+with `@Environment(\.rootSignIn)` + `@Environment(\.rootTabSwitch)`.
+
+| # | Screen (route) | Native file | Ld | Loading | Empty | Err | Off | SO | AX | Dark | i18n | Hand-off |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 758 | 创作中心 Creator content center (Me → 创作中心) | `CreatorContentViews` (`CreatorContentCenterView`) | ✓ | ✓ `:271` `CYSkeleton(.card)` | ✓ | ✓ `:272` + 重试 | via root | ✗ `:269,315` `issue(.login)` → `CreatorContentIssueView` **without `onLogin`**: the reason text with no button (retry is hidden for `.login`), a signed-out dead end. 我的项目 (`:205`) passes `onLogin` and is fine | ✓ | ✓ | ✓ | **→ mine**: in `CreatorContentIssueView` use `onLogin ?? rootSignIn.signedOutAction(fallback: rootTabSwitch)` (fixes every host), or pass `onLogin:` at `:315` |
+| 759 | 我的草稿 Owner draft browser + detail (Me → 账号 → 草稿) | `OwnerDraftBrowserView` | ✓ | ✓ `:57` `CYSkeleton()` | ✓ `:59` | ✓ `:63,130` `OwnerDraftFailureView` + 重试 | via root | ⚠ `:147` `.unauthorized` → `ownerDraft.stale` ("go back and reopen") with **重试**, which reloads into the same 401 | ✓ | ✓ | ✓ | **→ publish**: `.unauthorized` → 登录 (F30 pattern) instead of 重试; `.staleSession` keeps its words (pushed page, back works) |
+| 760 | 我的创意工坊 Workshop owned library + detail (Me → 工坊 → 已获得) | `WorkshopOwnedLibraryView` | ✓ | ✓ `:70` `CYSkeleton(.row)` tabled | ✓ `:73` `ContentUnavailableView` | ✓ `:77` + 重试 `:79` | via root | ✗ `:235` `.unauthorized` / `.staleSession` → 账号已变化，请登录后重新打开此页面 / "Sign in and open this page again" as **plain text, no button**; the invalidated phase hides 重试 (`:78`, `:173`): a signed-out dead end | ✓ | ✓ | ✓ `WorkshopOwned` table | **→ publish**: add 登录 under `WorkshopOwnedFailureView` for those two issues (F30 pattern) |
+| 761 | 模组动作回执 Mod native action receipt (play → 高级玩法) | `ModInstallationNativeActionReceiptView` | ✓ | n/a | n/a | n/a | n/a | via host (F19) | ✓ | ✓ | ⚠ `:12–70` private `copy(zh, en)` inline | **→ journey** (copy-only) |
+| 762 | 模组组合安装回执 Mod composition installation receipt (工坊 → 安装) | `ModCompositionInstallationReceiptView` | ✓ | n/a | n/a | n/a | n/a | via host | ✓ (`:39` 44 pt icon tile) | ✓ | ⚠ `:8–47` `copy(zh, en)` inline | **→ publish** (copy-only) |
+| 763 | 城市领地通知卡 City territory notice card | `CityTerritoryNoticeCard` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ `copy(zh, en)` | — (only `CityKitFixtures` calls it; not reachable) |
+| 764 | 套餐详情 Bundle detail (E1 design) | `BundleDetailView` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ⚠ `copy.t` | — (`BundleDetailView` only from `E1BundleFixtures` / `E4PurchaseFixtures`; `BundleIncludedRow` is reused by the order summary sheet, a part) |
+| 765 | 频道消息气泡 Channel message bubble (channel chat) | `NativeChannelMessageBubbleView` | ✓ | n/a | n/a | ✓ `:21–62` recalled / unavailable notes per kind (attachment, check-in, location, voice, file) | via root | via host | ✓ | ✓ (`tone: .orange` = `CYColor` tone enum) | ✓ `NativeChannelMessage` table (`:212` `copy(key)`) | — |
+| 766 | 票种报名阵容 Activity ticket registrant rows (activity detail → 票种) | `ActivityTicketRegistrantRows` | ✓ | via host | ✓ `:62` 这个票种还没有人报名 | via host | via root | via host | ✓ (`:90` avatar size is scaled) | ✓ | ⚠ `:22,24,37,62,82` `copy.t(zh, en)` | **→ activity** (copy-only) |
+| 767 | AI 设计反馈 Club AI design feedback chips (club → AI 设计) | `ClubAIDesignFeedbackViews` | ✓ | via host | n/a | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 768 | 模板配置 Owned template configuration (工坊 → 专业版 → 配置) | `OwnedTemplateConfigurationView` | ✓ | ✓ `:21` `CYLoadingStateView(rows:)` (F2 skeleton) | n/a | ✓ `:84` `CYEmptyState(.failure)` + 查看我的玩法 + 重新加载 `:98` | via root | via host | ✓ | ✓ | ✓ | — |
+| 769 | 地点笔记 Roam place note (map home card, live roam) | `RoamMapHomePlaceNote` | ✓ | via host | ✓ `:58` sources only when present | via host | via root | via host | ✓ | ✓ | ✓ | — |
+| 770 | 请求编号行 Request reference row (pay, payout, form) | `RequestReferenceRow` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 771 | 订单号复制 Profile order number copy section | `ProfileOrderNumberCopySection` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 772 | 复制按钮 Native copy text button (Settings → 支持) | `NativeCopyTextButton` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 773 | NPC 聊天导出 NPC chat data export button | `NPCChatDataExport` | ✓ | n/a | n/a | via host | n/a | via host | ✓ | ✓ | ✓ | — |
+| 774 | 票夹伴随卡 Ticket wallet companion card | `TicketWalletCompanionCard` | ✓ | n/a | ✓ `:27` "—" with a spoken label | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 775 | 出示票券 Ticket pass present mode (票夹 → 出示) | `TicketPassPresentView` | ✓ | n/a | ✓ optional date / place / number rows | n/a | n/a (offline pass) | n/a | ✓ (`:32` centred multiline) | ✓ black backdrop is intentional for scanning (full brightness, restored on close) | ⚠ `:25,30` `c.t(zh, en)` | **→ activity** (copy-only) |
+| 776 | Apple 钱包票券 Ticket Apple Wallet pass button | `TicketAppleWalletPass` | ✓ | n/a | n/a | via host | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 777 | 模板示例 Template sample browser (publish → 模板 → 示例) | `TemplateSampleBrowserView` | ✓ | n/a (local samples) | n/a | ✓ `:113` templateSamples.unavailable notice above the still-usable list | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 778 | 模组升级 Workshop mod upgrade sheet (工坊 → 已购 → 升级) | `WorkshopModUpgradeSheetView` | ✓ | n/a | ✓ `:59` workshopUpgrade.noFeatureChange | n/a (presentation built by host) | via root | via host | ✓ | ✓ | ✓ (verbatim = server terms / capability ids) | — |
+| 779 | 提现申请 Withdrawal apply section (Me → 钱包 → 提现) | `WithdrawalApplyParitySection` | ✓ | n/a | n/a | n/a | n/a | via host | ✓ | ✓ | ✓ | — (money switches unchanged) |
+| 780 | 订单售后段 WP09 after-sale sections (订单详情: 交付, 支付返回, 部分退款, 来源, 收益) | `WP09AfterSaleSections` | ✓ | via host | ✓ `:97` unknown placeholder (`WP09Copy.unknown`) | via host | via root | via host | ✓ | ✓ | ⚠ `W8Text.t(zh, en)` inline throughout; `:196` `WorkshopPaidInstallAuthority.notice` shows the raw code `PAID_INSTALL_AUTHORITY_UNAVAILABLE` to the player (`WorkshopPaidInstallView:63`) | **→ mine** (copy-only, order sections); **→ publish**: drop the raw reason code from the paid-install notice (P1 visible internal code) |
+| 781 | 话题主题徽章 Topic theme badge / stat row | `TopicXcxThemeBadge` | ✓ | n/a | n/a | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 782 | 模板货架封面 Template shelf art | `TemplateShelfArt` | ✓ | n/a | ✓ `:164` meta only when present | n/a | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 783 | D20 规则 Project edit D20 sheet (publish → 规则) | `ProjectEditD20Sheet` | ✓ | n/a | ✓ `:323,428` read-only empties | via draft | via root | via host | ✓ | ✓ | ✓ | — |
+| 784 | 密度地图 Questify density map (search map, nearby teams) | `QuestifyDensityMap` | ✓ | via host | ✓ `:326` no pins | via host | via root | via host | ✓ | ✓ | ✓ (`Text("")` = empty a11y hint default) | — |
+| 785 | 迷雾层 Fog overlay layer (roam fog map) | `FogOverlayLayer` | n/a | n/a | n/a | n/a | n/a | n/a | n/a | ✓ level-A map effect (white trail on the fog) | n/a | — |
+| 786 | 静态位置卡 IM static location card | `IMStaticLocationCardView` | ✓ | n/a | ✓ `:56` address only when present | n/a | n/a | n/a | ✓ (`:33` map snapshot height, not text) | ✓ | ✓ | — |
+| 787 | 今日集合点地图 Home today meeting point map (Home, activity detail) | `HomeTodayMeetingPointMap` | ✓ | n/a | ✓ marker title falls back | n/a | n/a | n/a | ✓ | ✓ | ⚠ `:42,51,52` `copy(en, zh)` inline | **→ home** (copy-only) |
+| 788 | 月度回顾详情 Roam monthly recap detail (护照 → 周年) | `RoamMonthlyRecapDetailView` | ✓ | n/a | n/a | ✓ stale presentation shows nothing + 关闭 `:56` | n/a | via host | ✓ | ✓ | ✓ | — |
+| 789 | 位置提示 Roam home location notice | `RoamHomeLocationNotice` | ✓ | n/a | n/a | ✓ `:22` blocked notice | n/a | n/a | ✓ | ✓ | ✓ | — |
+| 790 | AI 额度 Publishing AI quota section (AI 草稿 sheet) | `PublishingAIQuotaSection` | ✓ | ✓ `:10` in-section loader after a read (labelled; the sheet stays usable) | ✓ `:40` not read yet | ✓ `:42` failed + 刷新 `:47`; `:45` unavailable | ✓ `:45` wifi.slash | via host | ✓ | ✓ | ✓ | — |
+| 791 | 编辑资料入口 Profile self-edit access (public profile → 编辑) | `ProfileSelfEditAccess` | ✓ | n/a | n/a | ✓ `:35` changed + 关闭 `:37` | n/a | via host | ✓ | ✓ | ✓ (`:41` diagnostics are `#if DEBUG`) | — |
+| 792 | 城市地图层 City map layer (city roam) | `CityMapLayer` | ✓ | via host | via host | via host | via root | via host | ✓ (`:219–235` 44 pt pin hit area, shapes only) | ✓ level-A map pins (white / black over the map tiles, both themes) | ✓ | — |
+| 793 | 导演台事件 Play director incident form | `PlayDirectorIncidentForm` | ✓ | n/a | ✓ `:272,288` no plan caption | via host (F19) | via root | via host | ✓ | ✓ | ✓ | — |
+| 794 | 零血作者 Native zero-HP author view (publish → 规则) | `NativeZeroHPAuthorView` | ✓ | n/a | n/a | ✓ `:204` validation issues section | via root | via host | ✓ | ✓ | ✓ (`copy.text("zeroHP.copy.*")` keys) | — |
+| 795 | 富文本故事 Project edit rich story forms, initial state, template detail forms, editor fields | `ProjectEditRichStoryForms`, `ProjectInitialStateEditor`, `TemplateAuthoringDetailForms`, `EditorKitFields` | ✓ | n/a | ✓ optional rows | ✓ `TemplateAuthoringDetailForms:317` validation section | via root | via host | ✓ | ✓ (`EditorKitFields:22,336` `palette.danger`) | ✓ (`:137` before → after values verbatim) | — |
+
+Batch 24: **no new shared fix.** The last three F24-cause issue views are private to one screen each, so they are hand-offs,
+not edits (#758 → mine, #759 #760 → publish). Other new hand-offs: #780 → publish (raw reason code in the paid-install notice, P1) and
+copy-only rows #761 → journey, #762 → publish, #766 #775 → activity, #780 → mine, #787 → home. Gates on this branch: see the commit.
+
 ## Re-check of earlier hand-offs (this run, by file)
 
 Closed by the area lanes since batch 1–2 (page loader now `CYSkeleton` / a page skeleton, remaining `ProgressView`s are
@@ -1118,6 +1176,14 @@ Keep `ProgressView` only for in-place refresh, load-more rows and busy buttons (
 
 ## Not done / next run
 
+- Batch 24 done (#758–#795) plus the re-check of batch 23: #730 closed by mine. No new shared fix. The F24-cause grep is done:
+  the last three copies are private per-screen views, handed off as #758 → mine (creator center 登录), #759 #760 → publish
+  (owner drafts / workshop library 登录). New: #780 → publish (raw `PAID_INSTALL_AUTHORITY_UNAVAILABLE` in a player notice, P1);
+  copy-only #761 → journey, #762 → publish, #766 #775 → activity, #780 → mine, #787 → home. Still open: #750 #716 #689 #638 → club;
+  #729 #692 #661 #715 #719 #754 → activity; #688 → mine; #656 → publish; #551 #753 → roam.
+- Batch 25: re-check of batch 24 hand-offs, then the next 30 uncovered view files. About 420 are left, almost all with 0 state
+  markers: player parts first (`TicketPassSheet` parts, `Roam*`, `Club*`, `Home*`), skipping the `Unified*` / `Wave*` /
+  `*ReadinessSectionView` audit pages (check they're Release-gated, then mark them in one row).
 - Batch 23 done (#726–#757) plus the re-check of batch 22: #699 #701 #705 #723 closed by the area lanes. F29 (`SquareIssueView`)
   and F30 (`AccountCollectionIssueView`) applied. New hand-offs: #730 → mine (F21), #750 → club (mention loader + F11), #729 → activity
   (low), #753 → roam / #754 → activity (copy). Still open: #716 #689 #638 → club; #692 #661 #715 #719 → activity; #688 → mine;

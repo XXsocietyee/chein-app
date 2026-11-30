@@ -198,7 +198,7 @@ struct BundleIncludedRow: View {
                     Text(verbatim: stores.joined(separator: " · ")).font(.subheadline).foregroundStyle(.secondary)
                 }
                 if let terms = item.termsMode, !terms.isEmpty {
-                    Text(verbatim: terms).font(.footnote).foregroundStyle(.tertiary)
+                    Text(verbatim: terms).font(.footnote).foregroundStyle(.secondary)
                 }
             }
         } icon: {

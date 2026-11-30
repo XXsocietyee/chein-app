@@ -1092,7 +1092,10 @@ Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照�
 ### For other lanes
 - **→ mp-roam (34):** settle 漫游记录 should close the report before pushing the history page so Back lands on the roam home (MP V-08, pages/roam/index.js:5545).
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+>>>>>>> origin/ui/combined-r7
 
 ## Run 11-30 ~01:xx UTC (hourly, A lane): merged combined-r7 c1a3890ab (clean)
 Fetched. The branch was at `origin/mp/r3-nav` 7170429ae; merged `origin/ui/combined-r7` c1a3890ab (clean, 40 files from area / k60 lanes, none in the nav area). Re-read the brief up to the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav. The sweep index is still build 8b103a0d8, and the mp-nav sheets were re-viewed: inbox / home skeleton / login / onboarding / welcome all look right. The inbox preview line is the known coordinator item at line 623. `k60-states-r3.md` has no new `→ nav` rows. `mp-nav-b` (87a673220): half done.
@@ -1100,4 +1103,19 @@ Re-scan, edges without a row:
 - **Subscribe-message destinations** (MP `utils/subscribe.js`: signupSuccess / activityStart / refund / coopInvited / coopStatus / recruit; roamRecall and clubInterest are not configured). The `page` of each template is set by the backend `WxSubscribeMsgService`, which is not in `origin/mp-source` (xcx only), so it can't be checked from here. On the app side, `MPNotificationTapRouter` routes any reviewed MP page in the `page` key, and an unknown page falls back to home (rows (26), (28)). Local reminders (`AppleLocalReminderProvider.topicPage`) and City notices (`CityNotifications`, territory + `page`) both carry a page. No change.
 - **Dead ends** (OWNER GOAL P0): the hidden back button / nav bar appears only in live roam, free explore, the City roam root and the story-walking author (all audited before). In the nav area, `interactiveDismissDisabled` is conditional (`busy` / `isWorking` / `isInFlight` / dirty) everywhere except the consent gate (row (14), which has its own agree / leave actions) and `PaymentProviderReturnSheet`. That sheet's `.checking` state ends once `verifier.verify` returns, and `.unknown` / `.accessDenied` close it on their own, so no edge is missing.
 Gates: docs only (no Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
+<<<<<<< HEAD
+>>>>>>> origin/ui/combined-r7
+=======
+
+## Run 11-30 ~01:3x UTC (half-hourly, A lane): merged combined-r7 b2f1a983e (clean)
+Fetched. The branch was at `origin/mp/r3-nav` eec9cf906; merged `origin/ui/combined-r7` b2f1a983e (clean, 52 files from area / k60 lanes, none in the nav area). Brief re-read through the 11-29 15:00 raw-string note: no new coordinator finding for mp-nav (sweep index still build 8b103a0d8). New `k60-states-r3.md` rows: #748 `NativeRouteErrorView` (deep link can't open) is ✓ in every state, no hand-off; no new `→ nav` row. (34) still open on the mp-roam side (its continue 119 has no roam input).
+Re-scan, system entry points without a row (widgets, Control Center, Siri / App Shortcuts):
+- Home-screen widget links (`Core/QuestWidgetBoard.swift:110-125`: 票夹, 漫游记录, 消息, 找俱乐部, ticket pass, club detail) and Live Activity / next-stop links (`QuestWidgetLinks`: roam go, stamp album, 我参与的故事, 票夹): every MP path exists in `origin/mp-source` app.json and is in the reviewed-page list (`App/MPReviewedPageScreen.swift`); `chein://roam/go` parses to `.roamGo` (`Core/CheinDeepLink.swift:59`). No change.
+- App Shortcuts (`App/QuestAppIntents.swift`): 3 intents through `MPNotificationTapRouter.open(pagePath:)`; titles / descriptions / short titles in `Localizable.xcstrings` and all 6 phrases in `AppShortcuts.xcstrings` have en + zh-Hans. No change.
+- Control Center controls (`Core/QuestWidgetControlIntent.swift`): 开始漫游 → `pages/roam/index`, 签到 → `subpackageMember/signup/index`; extension parks the page, `QuestWidgetBoardPublisher.swift:103` opens it on activation; widget-extension catalog has all `widget.control.*` keys in both languages.
+
+| Row | MP edge → native | before | after | status |
+|---|---|---|---|---|
+| (35) Control Center 签到 control → 票夹 | MP 票夹 `subpackageMember/signup/index` (入场码) → Core/QuestWidgetControlIntent.swift `QuestControlRoute.pagePath` | the doc comment still named the old target (`pages/activity/list/index`, activity list) while the code opens 票夹, which misleads the next lane | comment corrected to 票夹 (same target as `QuestWidgetBoard.myActivities`); no behaviour change | done |
+Gates: scaffold ok, a11y 0 new, ratchet 46 / baseline 46 / new 0, design consistency PASS (comment-only Swift change). Open rows in file order: (1) "漫游护照与工具" hub sheet (owner Q9, coordinator); (31) mark-read on open (governance decision, handed off); (34) → mp-roam. **Half done.** Run stopped.
 >>>>>>> origin/ui/combined-r7
