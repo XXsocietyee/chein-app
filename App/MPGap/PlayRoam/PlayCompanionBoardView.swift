@@ -103,7 +103,7 @@ struct PlayCompanionBoardView: View {
                 if let score = row.scoreText {
                     Text(verbatim: score).monospacedDigit()
                 } else {
-                    Text(row.reachedEnding ? LocalizedStringKey("orientScore.board.reached") : LocalizedStringKey("orientScore.board.notReached"))
+                    Text(row.reachedEnding ? LocalizedStringKey("playBoard.reached") : LocalizedStringKey("playBoard.notReached")) // MP play-board-view.js:29
                 }
                 if let elapsed = row.elapsed {
                     Text(verbatim: elapsed).font(.caption).monospacedDigit().foregroundStyle(.secondary)

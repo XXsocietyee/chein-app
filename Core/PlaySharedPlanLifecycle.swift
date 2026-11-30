@@ -49,6 +49,8 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
     public let signatureCurrent, ownConfirmed, selected, conditionsMet, started: Bool
     public let canFund, canVote, canAccept, canExecute, canStart: Bool
     public let reason: String?
+    /// MP theme-plans.js:29: the public clue names the server says are still missing (names only, never content).
+    public let missingClues: [String]
     init(_ plan: PlayWireValue, world: PlayWireValue, player: PlayWireValue) throws {
         guard let ending = plan["endingKey"].text, PlaySharedPlanAmount.validKey(ending),
               let title = plan["title"].text, plan["summary"] == .null || plan["summary"].text != nil,
@@ -56,6 +58,7 @@ public struct PlaySharedPlanRow: Equatable, Identifiable {
               let vote = plan["actions"]["canVote"].bool, let accept = plan["actions"]["canAccept"].bool,
               let execute = plan["actions"]["canExecute"].bool else { throw PlayExperienceError.malformed }
         endingKey = ending; self.title = title; self.summary = plan["summary"].text ?? ""; conditionsMet = conditions
+        missingClues = (plan["missingClues"].array ?? []).compactMap { $0.text }.filter { !$0.isEmpty }
         let proposalKey = plan["proposalKey"].text, version = plan["version"].integer
         self.proposalKey = proposalKey; self.version = version
         let proposals = world["proposals"].array ?? []

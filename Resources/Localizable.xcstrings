@@ -180856,13 +180856,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Material was replaced"
+            "value": "The on-site material was changed"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现场材料被替换了"
+            "value": "现场换了材料"
           }
         }
       }
@@ -180924,13 +180924,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thanks, the problem was recorded."
+            "value": "Recorded"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已记录，谢谢反馈。"
+            "value": "已记录"
           }
         }
       }
@@ -383896,6 +383896,74 @@
           "stringUnit": {
             "state": "translated",
             "value": "完成后可领"
+          }
+        }
+      }
+    },
+    "playBoard.reached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reached the ending"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已到达结局"
+          }
+        }
+      }
+    },
+    "playBoard.notReached": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not at the ending yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未到达结局"
+          }
+        }
+      }
+    },
+    "sharedPlan.noneConfirmed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No confirmations yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚无确认"
+          }
+        }
+      }
+    },
+    "sharedPlan.missingClues %@": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still missing clues: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还缺线索：%@"
           }
         }
       }

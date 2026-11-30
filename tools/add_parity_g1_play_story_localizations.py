@@ -22,6 +22,15 @@ S = {
     'journey.record.reward.claimed': ('Claimed', '已领'),
     'journey.record.reward.claimable': ('Ready to claim', '待领取'),
     'journey.record.reward.afterFinish': ('Claimable after finishing', '完成后可领'),
+    # pages/play/utils/stage-events.js:14, :48
+    'playkit.issue.altMaterial': ('The on-site material was changed', '现场换了材料'),
+    'playkit.issue.recorded': ('Recorded', '已记录'),
+    # pages/play/utils/play-board-view.js:29 (the play companion board; orient-score keeps 已到结局 / 未到结局)
+    'playBoard.reached': ('Reached the ending', '已到达结局'),
+    'playBoard.notReached': ('Not at the ending yet', '尚未到达结局'),
+    # pages/play/utils/theme-plans.js:24, :29
+    'sharedPlan.noneConfirmed': ('No confirmations yet', '尚无确认'),
+    'sharedPlan.missingClues %@': ('Still missing clues: %@', '还缺线索：%@'),
 }
 
 
