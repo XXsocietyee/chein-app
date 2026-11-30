@@ -967,6 +967,7 @@ Fetched; checked out `origin/mp/r3-activity` (a4999239d) and merged `origin/ui/c
 | MP page → native | File | MP sections | Change |
 |---|---|---|---|
 | `pages/activity/official-organizer/index` (wxml:8-60 recovery card, oo-head, result, 发布活动, 暂停与恢复) | `App/OfficialOrganizerConsoleView.swift`, catalog `activityR3.official.organizer.*` (51 new keys, en + zh-Hans) | recovery card (复制请求号 / 查询原请求 / 按原输入重试 / 终止尚未执行的请求 / note / 确认结果) → head (title, control badge, 生命周期, 暂停原因 / 最近恢复说明) → result → 发布活动 (intro, check, risks) → 暂停与恢复 ✓ (unchanged) | 51 inline `c.t(zh, en)` moved to catalog keys via `appLocalized` (interpolated titles / limits through `%@` / `%lld` format keys). MP copy: 发布检查已通过 → **发布检查已通过。** (wxml:55). The pause preset menu's clear row showed a bare "—"; now 不选 / None (MP: tapping the chip again clears it). `c.tr` for server messages and the en preset labels kept. The two `CoreLoopCopy` strings outside the console (主办控制台 entry, 去漫游完成) are pinned by `test_cb212` and stay. Ids, order and look unchanged. Level C; unbuilt here |
+| `subpackagePass` bundle shelf row (validity line) | `App/BundleShelfView.swift:113` (`BundleShelfRow`), `BundleCommerce` `shelf.card.validDays %lld` (en plural) | cover → name → from price → validity → chevron ✓ (unchanged) | P0 wrong text: a 1-day bundle read "Valid 1 days" in English. Now a plural catalog key (Valid 1 day / Valid N days; zh N 天有效 unchanged). Level C; unbuilt here |
 
 ## Not done
 - Planning audit G-07 (product-type filter + date-range sheet on activity lists): not built — the MP has neither (`pages/activity/list/index.js:314-320` filters by tab only) and OWNER RULE says not to add sections the MP lacks; it needs an owner call first.
@@ -989,6 +990,7 @@ Fetched; checked out `origin/mp/r3-activity` (a4999239d) and merged `origin/ui/c
 - backend: `payment-readiness` should report Stripe readiness for USD quotes (audit 507). mp-club: host tip `payable` has no pay step (audit 529). mp-mine: pass detail buy (audit 525).
 
 ## Gates
+- Session 11-30 (bundle shelf plural): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 / 46 **new 0** · missing string keys 0
 - Session 11-30 (organizer console copy): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `check_en_strings` blocking 0 · missing string keys 0 · `test_cb212_official_detail_page_ready` + `test_official_event_contracts` OK
 - 11-30 run after 0fa6c90ad (bundle detail + pay result): `generate_project` ok · scaffold ok · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · `BundleCommerce.xcstrings` JSON ok, additions only
 - 11-30 run after e1b1bc124 (#766 #775): `generate_project` ok · scaffold PASS · a11y PASS (0 new) · design consistency PASS · contract_ratchet 46 failing / baseline 46 / **new 0** · missing string keys 0 · `test_activity_design_structure` + `test_remaining_native_clients` OK
