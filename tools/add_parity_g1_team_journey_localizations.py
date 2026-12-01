@@ -95,6 +95,9 @@ S = {
     'g1tj.merchant.scanFailed': ('Scan failed. Point at the store QR code and try again.', '扫码失败，请对准门店二维码重试'),
     'g1tj.merchant.supplyAdjusting': ("The store is being adjusted, so the redemption code can't be shown yet", '门店调整中，暂不能出示核销码'),
     'g1tj.merchant.moreWays': ('More ways to check in', '更多到店方式'),
+    # pages/team/detail error states
+    'g1tj.team.denied': ("You can't view this team", '当前队伍无法查看'),
+    'g1tj.team.boardLogin': ('Sign in again to see the orienteering progress', '请重新登录后查看定向进度'),
 }
 
 

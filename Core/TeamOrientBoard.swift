@@ -289,6 +289,23 @@ public enum TeamReportRules {
     public static func trimmedReason(_ raw: String) -> String { raw.trimmingCharacters(in: .whitespacesAndNewlines) }
 }
 
+/// A refused or unreadable orient read. MP `_boardFailure`: ORIENT_DISABLED / ORIENT_NOT_ORIENTEERING /
+/// ORIENT_TEAM_NOT_MEMBER hide the board; ORIENT_LOGIN_REQUIRED or a 401 asks to sign in again; anything else is an error.
+public struct TeamOrientBoardRefusal: Error, Equatable, Sendable {
+    public enum Kind: Equatable, Sendable { case notApplicable, login, error }
+    public let errorCode: String?
+    public let status: Int
+    public let code: Int?
+    public init(errorCode: String?, status: Int, code: Int?) { self.errorCode = errorCode; self.status = status; self.code = code }
+    public var kind: Kind {
+        switch errorCode {
+        case "ORIENT_DISABLED", "ORIENT_NOT_ORIENTEERING", "ORIENT_TEAM_NOT_MEMBER": return .notApplicable
+        case "ORIENT_LOGIN_REQUIRED": return .login
+        default: return status == 401 || code == 401 ? .login : .error
+        }
+    }
+}
+
 @MainActor public final class TeamOrientBoardHTTPAccess: TeamOrientBoardAccess {
     private let configuration: APIConfiguration
     private let transport: any HTTPTransport
@@ -321,11 +338,11 @@ public enum TeamReportRules {
         request.setValue(token, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, status) = try await transport.send(request)
-        guard (200..<300).contains(status),
-              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let code = obj["code"] as? NSNumber,
-              code.intValue == 200 else {
-            return nil
+        let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let code = (obj?["code"] as? NSNumber)?.intValue ?? (obj?["code"] as? String).flatMap(Int.init)
+        guard (200..<300).contains(status), let obj, code == 200 else {
+            // MP team/detail `_boardFailure` reads `errorCode` (and the login state) from a refused read.
+            throw TeamOrientBoardRefusal(errorCode: obj?["errorCode"] as? String, status: status, code: code)
         }
         return obj["data"]
     }

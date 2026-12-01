@@ -1106,6 +1106,23 @@
         }
       }
     },
+    "g1tj.team.boardLogin": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again to see the orienteering progress"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请重新登录后查看定向进度"
+          }
+        }
+      }
+    },
     "g1tj.team.codeCopied": {
       "extractionState": "manual",
       "localizations": {
@@ -1153,6 +1170,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制加入码 %@"
+          }
+        }
+      }
+    },
+    "g1tj.team.denied": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't view this team"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前队伍无法查看"
           }
         }
       }
