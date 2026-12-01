@@ -131,7 +131,7 @@ struct D6MapFixture: View {
                     Label("roam.w208.entry.empty", systemImage: "mappin.slash")
                 } actions: {
                     Button("roam.w208.entry.emptyHint", action: {})
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.mapHome.nearby.openMap")
                 }
             } header: {

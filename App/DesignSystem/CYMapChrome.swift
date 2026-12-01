@@ -601,7 +601,8 @@ struct CYPhotoPin: View {
     }
 }
 
-/// The place card that pops out of a selected `CYPhotoPin`: photo, name and one meta line.
+/// The place card that pops out of a selected `CYPhotoPin`. With a photo it is a `CYPhotoCard` (name and meta on
+/// the progressive blur, §6.6); without one it is a plain card with the same two lines.
 struct CYPinPlaceCard<Meta: View>: View {
     let title: String
     var url: URL? = nil
@@ -610,43 +611,45 @@ struct CYPinPlaceCard<Meta: View>: View {
     static var width: CGFloat { 220 }
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
-        return VStack(alignment: .leading, spacing: 0) {
-            photo
-            texts
-        }
-        .frame(width: Self.width, alignment: .leading)
-        .background(CYDS.Tone.card)
-        .clipShape(shape)
-        .accessibilityElement(children: .combine)
+        card
+            .frame(width: Self.width, alignment: .leading)
+            .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder private var photo: some View {
+    @ViewBuilder private var card: some View {
         if let url {
-            CYAsyncImage(url: url, maxPixel: 480) { image in
-                image.resizable().scaledToFill()
-            } placeholder: {
-                CYDS.Tone.raised
+            CYPhotoCard(aspectRatio: 4 / 3) {
+                CYAsyncImage(url: url, maxPixel: 480) { image in
+                    image.resizable().scaledToFill()
+                } placeholder: {
+                    CYDS.Tone.raised
+                }
+            } caption: {
+                lines
             }
-            .frame(width: Self.width, height: 104)
-            .clipped()
-            .accessibilityHidden(true)
+        } else {
+            plainCard
         }
     }
 
-    private var texts: some View {
-        VStack(alignment: .leading, spacing: CYDS.Space.x1) {
-            Text(verbatim: title)
-                .cyText(.cardTitle)
-                .foregroundStyle(CYDS.Tone.text)
-                .lineLimit(2)
-            meta()
-                .cyText(.meta)
-                .foregroundStyle(CYDS.Tone.text2)
-                .lineLimit(2)
+    private var plainCard: some View {
+        let shape = RoundedRectangle(cornerRadius: CYDS.Radius.card, style: .continuous)
+        return VStack(alignment: .leading, spacing: CYDS.Space.x1) {
+            lines
         }
+        .foregroundStyle(CYDS.Tone.text)
         .padding(CYDS.Space.x3)
         .frame(maxWidth: .infinity, alignment: .leading)
+        .background(CYDS.Tone.card, in: shape)
+    }
+
+    @ViewBuilder private var lines: some View {
+        Text(verbatim: title)
+            .cyText(.cardTitle)
+            .lineLimit(2)
+        meta()
+            .cyText(.meta)
+            .lineLimit(2)
     }
 }
 

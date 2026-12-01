@@ -726,9 +726,9 @@ struct FreeExplorationStoreName: View {
                                 purposeShown = true
                                 Task { await arrival.arrive(nodeID: nodeID, context: context) }
                             }
-                            .buttonStyle(.cy(.primary, .m))
+                            .buttonStyle(.cy(.primary, .l))
                             Button("action.cancel") { askingPurpose = false }
-                                .buttonStyle(.cy(.secondary, .m))
+                                .buttonStyle(.cy(.secondary, .l))
                         }
                     }
                 }

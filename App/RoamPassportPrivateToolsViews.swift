@@ -129,13 +129,13 @@ struct RoamPrivateIssueView: View {
             Label { text } icon: { Image(systemName: "exclamationmark.circle") }
             HStack {
                 if let retry, issue != .signInRequired, issue != .notConfigured {
-                    Button("action.retry", action: retry).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.retry")
+                    Button("action.retry", action: retry).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.retry")
                 }
                 // mp-states r3: a signed-out private tool offers the global 登录 (MP require-login) instead of a dead end.
                 if issue == .signInRequired, let signIn = rootSignIn.signedOutAction(fallback: rootTabSwitch) {
-                    Button("mp.common.signIn", action: signIn).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.signIn")
+                    Button("mp.common.signIn", action: signIn).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.signIn")
                 }
-                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.cy(.text, .s, fullWidth: false)).accessibilityIdentifier("roam.private.dismiss") }
+                if let dismiss { Button("roam.private.dismiss", action: dismiss).buttonStyle(.cy(.text, .l, fullWidth: false)).accessibilityIdentifier("roam.private.dismiss") }
             }
         }.accessibilityElement(children: .contain).accessibilityIdentifier("roam.private.issue")
     }
@@ -298,7 +298,7 @@ struct RoamPrivatePageScope: Hashable {
     /// Unlock presets are S chips: the chosen one is primary, the others secondary.
     private func presetStyle(selected: Bool) -> CYDSButtonStyle {
         let kind: CYButtonVariant = selected ? .primary : .secondary
-        return CYDSButtonStyle(kind: kind, size: .s, fullWidth: false)
+        return CYDSButtonStyle(kind: kind, size: .l, fullWidth: false)
     }
     private func presetKey(_ preset: RoamCapsuleUnlockOption.Preset) -> LocalizedStringKey {
         switch preset { case .month: return "roam.capsule.unlock.month"; case .halfYear: return "roam.capsule.unlock.halfYear"; case .year: return "roam.capsule.unlock.year" }
@@ -412,7 +412,7 @@ struct RoamPrivatePageScope: Hashable {
             EmptyView()
         } footer: {
             Button("roam.private.ok") { lockedTip = false }
-                .buttonStyle(.cy(.primary, .m))
+                .buttonStyle(.cy(.primary, .l))
         }
     }
     private func sealCapsule() {
@@ -434,10 +434,10 @@ struct RoamPrivatePageScope: Hashable {
         } footer: {
             VStack(spacing: CYDS.Space.x2) {
                 Button("roam.capsule.seal") { sealCapsule() }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary, .l))
                     .accessibilityIdentifier("roam.capsule.confirmSeal")
                 Button("roam.private.notNow") { model.cancelReview() }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary, .l))
             }
         }
     }
@@ -452,10 +452,10 @@ struct RoamPrivatePageScope: Hashable {
                 Button("roam.capsule.delete") {
                     page.settle(write: true, { await model.confirmDelete() }, refresh: { await model.load() })
                 }
-                .buttonStyle(.cy(.destructive, .m))
+                .buttonStyle(.cy(.destructive, .l))
                 .accessibilityIdentifier("roam.capsule.confirmDelete")
                 Button("roam.private.notNow") { model.cancelDelete() }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary, .l))
             }
         }
     }
@@ -578,7 +578,7 @@ struct RoamPrivatePageScope: Hashable {
         }
         Section {
             Button("roam.capsule.seal") { guard page.acceptsInput, !page.settlementInFlight else { return }; model.prepareCreate(body: text, unlockDate: unlockDate) }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .disabled(model.isBusy || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || unlockDate.isEmpty || model.pending != nil || !model.canWrite)
                 .accessibilityIdentifier("roam.capsule.seal")
             Button("roam.capsule.later") { composing = false }.disabled(model.isBusy).accessibilityIdentifier("roam.capsule.later")
@@ -828,10 +828,10 @@ extension RoamGoalState {
                 Button("roam.goals.cancelGoal") {
                     page.settle(write: true, { await model.confirmCancel() }, refresh: { await model.load() }, finished: Self.cancelSettled(model))
                 }
-                .buttonStyle(.cy(.destructive, .m))
+                .buttonStyle(.cy(.destructive, .l))
                 .accessibilityIdentifier("roam.goals.confirmCancel")
                 Button("roam.goals.keep") { model.keepGoal() }
-                    .buttonStyle(.cy(.secondary, .m))
+                    .buttonStyle(.cy(.secondary, .l))
             }
         }
     }

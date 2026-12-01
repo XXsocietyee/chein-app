@@ -20,7 +20,7 @@ import SwiftUI
         } actions: { CYStateActions {
             if let signIn {
                 Button("mp.common.signIn", action: signIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.receivedStamp.signIn")
             }
         } }

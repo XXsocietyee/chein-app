@@ -94,4 +94,56 @@ Raw hex colours, fixed font sizes and violet outside `App/DesignSystem` stay at 
 | `CYRadius.card` | Still 12 for old call sites; the card surface is 16. Changing the token moves about 100 screens and belongs to the screen lanes' sweep. |
 | Editor pages (`themeDomain(.topicEditor)`) inside the player shell | Now dark with the rest of the player window. Owner call if the editor should be a light island. |
 
-STATUS: DONE, NOT COMPILED - API v1 is pushed under the agreed commit message; shared buttons, chips, cards, headers, toasts, state actions, modal and sheet surfaces draw through one implementation; the player root is forced dark and the merchant root forced light for the whole window; the lint has the G11 rules with a per-file baseline (2,064 hits in 551 files to burn down); `docs/design-system.md` has a sample per component and the template table. Python gates pass. Unverified: Swift compile, unit tests and screenshots (no macOS here, no CI on this branch).
+## 7. v2: owner verdicts (DESIGN-SYSTEM.md §6, commit `feat(ds): G11 设计系统 v2（业主审阅）`)
+
+Section 6 overrides the rules above. Sections 1 to 6 of this document describe v1; where they differ, this section is current.
+
+| # | Verdict | What changed | File |
+|---|---|---|---|
+| 1 | One button size, 52 pt | `CYButtonSize` has one case; `.m` / `.s` / `.md` / `.sm` / `.xs` and every `size:` argument draw 52. `.text` (= `.link`) is the blue text link without underline. New `CYTextPill` for the small grey top-right text action | `CYDesignComponents.swift`, `CYDSButton.swift` |
+| 2 | Native glass | `.cyGlass(in:)`: `.glassEffect()` on iOS 26, `.ultraThinMaterial` before, solid under Reduce Transparency. Used by `CYGlassIconLabel`, the tab bar capsules and the STARDUST surface. The drawn rim and sheen are gone | `CYDS.swift` |
+| 3 | Floating page primary | `cyFloatingPrimary { }`: no bar, gradient or background (`cyPinnedPrimary` is the same thing under its v1 name) | `CYDSPageTemplates.swift` |
+| 4 | Floating sheets, no ✕ | `CYSheet` and `CYOptionSheet` are a card inset 10 pt from the sides and bottom, radius 32, grab bar, centred title. `CYOptionSheet` got a Cancel button in place of the ✕ | `CYDSPopups.swift`, `CYSheetModal.swift` |
+| 5 | Chips carry an icon | `CYChip` / `CYFilterChip` require `systemImage`; `CYChipRow` takes `icon:` | `CYChipRow.swift` |
+| 6 | Photo card | New `CYPhotoCard`: caption on a blur that ramps toward the bottom | `CYDSPhotoCard.swift` |
+| 7 | Theme surfaces without strokes | No stroke on look cards, pop-ups or buttons. PAPER: yellowed ground, stains, fibres, deckle edges, corner curl with a soft shadow. SURVIVAL: flat metallic gradient with fine brush lines, no rust. CYBER: panel colour, cut corners, one short neon bar | `CYDSPopups.swift`, `CYThemeLook.swift`, `CYDSButton.swift` |
+| 8 | Capsule tab bar | `CYPlayerTabBar` (首页 · 漫游 · 俱乐部 and the avatar, which opens into 频道 · 发布 · 我的) and `CYCapsuleTabRow` (merchant, five tabs, light). Mounted on the player root (`QuestifyApp.swift`) and the merchant root (`HomeSearchTabParityViews.swift`); the system `TabView` stays underneath with its bar hidden | `CYDSTabBar.swift` |
+
+Choices made here:
+
+| Choice | Detail |
+|---|---|
+| 频道 destination | No 频道 tab or root exists. It opens the existing square / channel browser `SessionSquareBrowserView` (MP `pages/square/list`, the screen Home already pushes as 动态) in a full-screen cover with its own 关闭. No new screen. The label is the existing key `messaging.segment.channels`. The other candidate was the message inbox (`MessagingHomeView`), which lists channel conversations |
+| 发布 and 我的 | Still the `RootTab.publish` and `RootTab.mine` tabs of the same `TabView`; only the way to reach them changed |
+| Tab icons | Player: the SF Symbols the system bar used (`nativeSystemImage`). Merchant: its existing tab art (`CYDomainTabIcons`) |
+| Chip icons for old call sites | Placeholders from `CYChipIcons` in `GlobalSearchView`, `HomeFeedView`, the slot chips and `CYTabs` chip mode |
+| Text link inside theme play | Takes the look's accent, not the player blue |
+| `CYSheetContainer` (12 call sites) | Floats like `CYSheet` but keeps its ✕, because its call sites and identifiers rely on it |
+| Empty-state and toast actions | 52 pt at their own width (not full width) inside the system empty-state layout; the toast undo is a text link |
+
+Lint v2: three more kinds in `tools/check_design_lint.py`, in the same per-file baseline.
+
+| Kind | On the tree now |
+|---|---|
+| system button style | 2041 |
+| custom button style | 4 |
+| light background | 19 |
+| button size (removed sizes) | 6 |
+| raw material (use `cyGlass`) | 76 |
+| footer bar (use `cyFloatingPrimary`) | 10 |
+| Total | 2156 in 581 files |
+
+Checks for v2: design lint, design consistency (one more `allowed` entry: the PAPER curl shadow), project generation (7 `CYDS*.swift` sources), scaffold, ledger refresh and check, and the whole `Tests/ContractChecks` suite compared with the previous commit (73 failures before, the same 73 after; one new failure appeared while the tab lines were edited in place and was removed by keeping those lines intact).
+
+Open after v2:
+
+| Item | Why |
+|---|---|
+| Compile, unit tests, screenshots | Still not run here. The tab bar mount and the floating sheets change the app root and every sheet, so they need a build and a look on a device before the lanes rely on them |
+| e2e flows | Maestro flows that tap `rootTabBar.tab.player.2` or `.4` need a tap on `rootTabBar.avatar` first |
+| Floating sheet bottom margin | The card sits 10 pt above the bottom safe area, so on a phone with a home indicator the gap to the screen edge is larger than the reference frame |
+| Progressive blur | SwiftUI has no public variable-radius blur; the photo card ramps material opacity toward the bottom |
+| Liquid Glass | `.glassEffect(.regular, in:)` only; no tint or interactive variant |
+| Hug sheets with long lists | A hugging `CYSheet` does not scroll; pass detents for long content |
+
+STATUS: DONE, NOT COMPILED - v1 (API, shared components, forced roots, lint, guide) and v2 (owner verdicts §6: one 52 pt button size, blue text link, grey text pill, native glass, floating primary, floating sheets without ✕, chips with icons, photo card, strokeless theme surfaces with new PAPER / SURVIVAL / CYBER, capsule tab bars on both roots) are pushed. 频道 opens the existing square browser. Python gates pass; the contract-check suite has the same 73 failures as before this lane's v2. Unverified: Swift compile, unit tests, screenshots and e2e (no macOS here, no CI on this branch); the tab bar and floating sheets in particular need a device check.

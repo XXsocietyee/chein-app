@@ -405,6 +405,9 @@
     },
     "App/DesignSystem/CYDSPageTemplates.swift": {
       "hidden nav": "G11 L3 full-screen flow template (DESIGN-SYSTEM.md §2b): no navigation bar, a glass close button instead; the one place that hides it"
+    },
+    "App/DesignSystem/CYDSPopups.swift": {
+      "card shadow": "G11 v2 owner verdict (DESIGN-SYSTEM.md §6.8): the PAPER look pop-up has a corner curl with a soft shadow; theme play only"
     }
   },
   "baseline": {

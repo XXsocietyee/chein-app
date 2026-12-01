@@ -89,7 +89,7 @@ check('Create dispatches only from the confirmation dialog',
 check('Destructive writes are confirmed first',
       'Button("roam.capsule.delete") {\n                    page.settle(write: true, { await model.confirmDelete() }' in views
       and 'Button("roam.goals.cancelGoal") {\n                    page.settle(write: true, { await model.confirmCancel() }' in views
-      and views.count('.buttonStyle(.cy(.destructive, .m))') >= 2)
+      and views.count('.buttonStyle(.cy(.destructive, .l))') >= 2)
 check('Reviewed draft becomes pending before dispatch',
       'tools.pendingCapsule = review; self.review = nil' in coordinators and 'tools.pendingGoal = review; self.review = nil' in coordinators)
 check('Retry resends the pending draft, never a new one',

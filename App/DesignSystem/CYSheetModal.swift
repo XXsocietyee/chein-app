@@ -16,8 +16,8 @@ public enum CYSheetDetent: Sendable, Hashable {
     }
 }
 
-/// Sheet content container, pre-G11 name. It draws the same grab bar, title row, ✕ and pop-up surface as
-/// `CYSheet`; new code uses `CYSheet` (pinned footer buttons, hug or detents).
+/// Sheet content container, pre-G11 name. It draws the same floating card and grab bar as `CYSheet` and still
+/// shows a ✕ when given `onClose` (its call sites rely on it); new code uses `CYSheet`, which has none.
 public struct CYSheetContainer<Content: View>: View {
     private let title: String?
     private let closeIdentifier: String?
@@ -42,12 +42,7 @@ public struct CYSheetContainer<Content: View>: View {
     public var body: some View {
         VStack(spacing: 0) {
             // G11: the grab bar is drawn by the sheet (same artwork as `CYSheet`).
-            Capsule()
-                .fill(palette.textPrimary.opacity(0.3))
-                .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
-                .padding(.top, CYDS.Space.x2)
-                .padding(.bottom, CYDS.Space.x2)
-                .accessibilityHidden(true)
+            CYSheetGrabBar()
 
             if title != nil || onClose != nil {
                 HStack(spacing: CYSpacing.md) {
@@ -75,8 +70,9 @@ public struct CYSheetContainer<Content: View>: View {
                 .padding(.bottom, CYSpacing.lg)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(CYPopSurface(shape: Rectangle()).ignoresSafeArea(edges: .bottom))
-        .presentationDragIndicator(.hidden)
+        // G11 v2 (§6.4): a floating card, inset from both sides and the bottom, all corners rounded.
+        .cyFloatingSheetCard()
+        .frame(maxHeight: .infinity, alignment: .bottom)
     }
 }
 
@@ -224,7 +220,8 @@ public struct CYOptionSheet<ID: Hashable>: View {
     }
 
     public var body: some View {
-        CYSheetContainer(title: title, closeIdentifier: closeIdentifier, onClose: onClose) {
+        // G11 v2 (§6.4): the action list is the same floating sheet, with no ✕. Cancel closes it.
+        CYSheet(verbatim: title) {
             let sheetTokens = CYSheetModalTokens.sheet(in: palette)
             VStack(spacing: 0) {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
@@ -261,7 +258,6 @@ public struct CYOptionSheet<ID: Hashable>: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .padding(.horizontal, CYSpacing.lg)
                         .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                         .contentShape(Rectangle())
                     }
@@ -276,12 +272,12 @@ public struct CYOptionSheet<ID: Hashable>: View {
                         Rectangle()
                             .fill(sheetTokens.divider)
                             .frame(height: 0.5)
-                            .padding(.leading, CYSpacing.lg)
                     }
                 }
             }
-            .background(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous).fill(sheetTokens.card))
-            .clipShape(RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
+        } footer: {
+            CYButton("action.cancel", variant: .secondary, action: onClose)
+                .modifier(CYOptionalAccessibilityIdentifier(identifier: closeIdentifier))
         }
     }
 }
@@ -462,7 +458,7 @@ public struct CYModal: View {
         .padding(CYSpacing.xl)
         .frame(maxWidth: 320, alignment: .leading)
         // G11: the one pop-up surface (scheme card, or the route look's pop-up inside theme play).
-        .cyPopSurface()
+        .cyPopSurface(.modal)
     }
 
     @ViewBuilder private func identified<V: View>(_ identifier: String?, @ViewBuilder content: () -> V) -> some View {

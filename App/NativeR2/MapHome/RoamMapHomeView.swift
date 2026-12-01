@@ -220,7 +220,7 @@ struct RoamMapHomeWalkChip: View {
         .foregroundStyle(.primary)
         .padding(.horizontal, 8)
         .padding(.vertical, 4)
-        .background(.regularMaterial, in: Capsule())
+        .cyGlass(in: Capsule())
         .accessibilityHidden(true)
         .accessibilityIdentifier("roam.mapHome.walkChip")
     }

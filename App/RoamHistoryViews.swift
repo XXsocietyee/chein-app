@@ -66,7 +66,7 @@ import SwiftUI
                         Button("roam.experience.live", systemImage: "figure.walk") {
                             liveEntry.activate(reader: reader, hasDestination: liveDestination != nil, presentationID: presentationID)
                         }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false)).frame(maxWidth: .infinity)
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false)).frame(maxWidth: .infinity)
                         .accessibilityIdentifier("roam.experience.history.live.open")
                     }
                 } else {

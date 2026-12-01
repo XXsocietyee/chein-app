@@ -476,7 +476,7 @@ struct RoamShareLinkDormantNotice: View {
             if card.primary == .showVoucher {
                 NavigationLink { RoamCityVoucherCodeView(poiID: node.poiId, name: node.name) } label: {
                     Label(LocalizedStringKey(card.primaryKey), systemImage: "qrcode")
-                }.buttonStyle(.cy(.primary, .m, fullWidth: false)).frame(minHeight: 44)
+                }.buttonStyle(.cy(.primary, .l, fullWidth: false)).frame(minHeight: 44)
                     .accessibilityIdentifier("roamSub.w208.poi.primary")
             } else if card.primary != .interact {
                 // Completed / pending states are status, not an action. MP wxml:80: 挑战已完成, or the disabled 开始挑战.
@@ -615,7 +615,7 @@ struct RoamPOIMissingView: View {
             Button {
                 Task { await send() }
             } label: { Text(LocalizedStringKey(working ? "roamSub.w208.stamp.sending" : "roamSub.w208.stamp.send")).frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(!canSend && fixtureReceipt == nil)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(!canSend && fixtureReceipt == nil)
                 .accessibilityIdentifier("roamSub.w208.stamp.send")
             if failed { Text("roamSub.w208.stamp.retry").cyText(.bodyCompact).foregroundStyle(CYColor.dangerText).accessibilityIdentifier("roamSub.w208.stamp.failed") }
             if exchange == nil && fixtureReceipt == nil && !RoamExperienceCapabilities.stampExchange {
@@ -779,7 +779,7 @@ struct RoamPOIMissingView: View {
             Button {
                 dismiss()
             } label: { Text("roamSub.w208.stamp.done").frame(maxWidth: .infinity, minHeight: 44) }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false)).disabled(slip.got && !revealed)
+                .buttonStyle(.cy(.primary, .l, fullWidth: false)).disabled(slip.got && !revealed)
                 .accessibilityIdentifier("roamSub.w208.stamp.done")
             if slip.got && !revealed { Text("roamSub.w208.stamp.revealFirst").cyText(.meta).foregroundStyle(.secondary) }
         }

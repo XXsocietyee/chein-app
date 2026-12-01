@@ -244,7 +244,7 @@ import UIKit
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: CYSpacing.sm) {
                     ForEach(HomeTopicChip.allCases, id: \.self) { chip in
-                        CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
+                        CYFilterChip(LocalizedStringKey("homeFeed.chip." + chip.rawValue), systemImage: CYChipIcons.homeTopic(chip.rawValue), isSelected: topicChip == chip) { topicChip = chip }
                             .accessibilityIdentifier("homeFeed.chip.\(chip.rawValue)")
                     }
                 }

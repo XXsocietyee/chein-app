@@ -29,7 +29,7 @@ struct CYSegment<ID: Hashable>: Identifiable {
 }
 
 /// Segmented control: equal-width options in one raised track, the selected one on the accent fill.
-/// Track height is the M button height (44 pt); inside theme play it takes the look's radius, cut and colours.
+/// The track is 44 pt tall; inside theme play it takes the look's radius, cut and colours.
 struct CYSegmented<ID: Hashable>: View {
     private let segments: [CYSegment<ID>]
     @Binding private var selection: ID
@@ -52,7 +52,7 @@ struct CYSegmented<ID: Hashable>: View {
             }
         }
         .padding(CYDS.Space.x1)
-        .frame(minHeight: CYDS.Size.buttonM)
+        .frame(minHeight: CYDS.Size.control)
         .background(surface.raised, in: shape)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: selection)
         .sensoryFeedback(.selection, trigger: selection)
@@ -70,7 +70,7 @@ struct CYSegmented<ID: Hashable>: View {
                 .foregroundStyle(isOn ? surface.onAccent : surface.text2)
                 .padding(.horizontal, CYDS.Space.x2)
                 .frame(maxWidth: .infinity)
-                .frame(minHeight: CYDS.Size.buttonM - CYDS.Space.x2)
+                .frame(minHeight: CYDS.Size.control - CYDS.Space.x2)
                 .background {
                     if isOn {
                         shape.fill(surface.accent).matchedGeometryEffect(id: "thumb", in: thumb)

@@ -39,7 +39,7 @@ import QuestifyCore
                         Button { model.showsCityBoard = false } label: {
                             Label("action.close", systemImage: "xmark").labelStyle(.iconOnly)
                         }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .padding()
                         .accessibilityIdentifier("roam.mapHome.cityBoard.close")
                     }
@@ -222,11 +222,11 @@ import QuestifyCore
                 if let onChooseArea = dependencies.onChooseArea {
                     if canLocate {
                         Button("roam.area.title", action: onChooseArea)
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, .l, fullWidth: false))
                             .accessibilityIdentifier("roam.mapHome.area")
                     } else {
                         Button("roam.area.title", action: onChooseArea)
-                            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                             .accessibilityIdentifier("roam.mapHome.area")
                     }
                 }
@@ -284,7 +284,7 @@ import QuestifyCore
             } actions: { CYStateActions {
                 if let settings = dependencies.locationSettings {
                     Button("nativeR2.mapHome.location.openSettings") { Task { _ = await settings.openAppSettings() } }
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.mapHome.location.openSettings")
                 }
                 if let onChooseArea = dependencies.onChooseArea {
@@ -324,7 +324,7 @@ import QuestifyCore
                 let resumes = recoveryBanner == .recovered
                 LabeledContent {
                     Button("nativeR2.mapHome.start.action", action: startRoam)
-                        .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.primary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.go")
                 } label: {
                     Label {
@@ -430,7 +430,7 @@ import QuestifyCore
                 Label("nativeR2.mapHome.signIn.title", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 if let onOpenAccount = dependencies.onOpenAccount {
-                    Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    Button("nativeR2.mapHome.signIn", action: onOpenAccount).buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 }
             } }
         } else if entryState == .denied, model.places.isEmpty {
@@ -440,7 +440,7 @@ import QuestifyCore
                 Label("nativeR2.mapHome.nearby.failed", systemImage: "exclamationmark.triangle")
             } actions: { CYStateActions {
                 Button("action.retry") { model.reloadGeneration += 1 }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("roam.home.peek.refresh")
             } }
         } else if area != nil {
@@ -450,7 +450,7 @@ import QuestifyCore
             } actions: { CYStateActions {
                 if dependencies.nearbyTeamsDestination != nil {
                     Button("roam.w208.entry.emptyHint") { model.push(.nearbyTeams) }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.mapHome.nearby.openMap")
                 }
             } }
@@ -535,7 +535,7 @@ import QuestifyCore
                     Label("nativeR2.mapHome.search.failed", systemImage: "wifi.slash")
                 } actions: { CYStateActions {
                     Button("action.retry") { submitSearch() }
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("roam.mapHome.search.retry")
                 } }
             } else if pins.isEmpty {

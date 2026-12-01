@@ -142,7 +142,7 @@ extension EnvironmentValues {
                 Button(sessionID == nil ? LocalizedStringKey("roam.official.needSession") : LocalizedStringKey("roam.official.verify")) {
                     verify(mission)
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .disabled(evidence != nil)
                 .accessibilityIdentifier("roam.official.verify.\(mission.code)")
             } else {

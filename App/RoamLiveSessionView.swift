@@ -162,12 +162,12 @@ import QuestifyCore
                 } label: {
                     Text(verbatim: PlayAreaPopupCopy.text("结束漫游", "End roam", locale: locale))
                 }
-                .buttonStyle(.cy(.destructive, .m))
+                .buttonStyle(.cy(.destructive, .l))
                 .accessibilityIdentifier("roam.live.finish.confirm")
                 Button { confirmFinish = false } label: {
                     Text(verbatim: PlayAreaPopupCopy.text("取消", "Cancel", locale: locale))
                 }
-                .buttonStyle(.cy(.secondary, .m))
+                .buttonStyle(.cy(.secondary, .l))
             }
         }
     }
@@ -1006,7 +1006,7 @@ import QuestifyCore
                             Button { topicShop = topic } label: {
                                 Label("roam.live.topic.entry", systemImage: "map")
                             }
-                            .buttonStyle(.cy(.text, .s, fullWidth: false))
+                            .buttonStyle(.cy(.text, .l, fullWidth: false))
                             .accessibilityIdentifier("roam.live.topic.entry")
                         }
                         if owner.registeredShopUnresolved(shop) { Text("roam.live.unknownVisit").cyText(.meta) }
@@ -1021,7 +1021,7 @@ import QuestifyCore
                                     }
                                 }
                             }
-                                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                                .buttonStyle(.cy(.text, .l, fullWidth: false))
                                 .disabled(owner.busy || owner.registeredShopGap(shop) != 0)
                             if let gap = owner.registeredShopGap(shop), gap > 0 { Text("roam.g1.checkin.far \(gap)").cyText(.meta).foregroundStyle(.secondary) }
                         }

@@ -98,7 +98,7 @@ class CityGameBaseContracts(unittest.TestCase):
         self.assertNotIn('CYPillButton', review)
         # G11: the review is a CYSheet with the M confirm / cancel pinned in its footer.
         self.assertIn('CYSheet(verbatim: reviewTitle', review)
-        self.assertIn('.buttonStyle(.cy(.primary, .m))', review)
+        self.assertIn('.buttonStyle(.cy(.primary, .l))', review)
         self.assertIn('.disabled(!model.reviewAffordable)', review)
         self.assertIn('await model.confirm()', review)
         self.assertIn('{ model.cancelReview() }', review)

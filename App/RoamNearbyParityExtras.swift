@@ -302,7 +302,7 @@ struct RoamPlaceExtrasSection: View {
                     } actions: { CYStateActions {
                         if let onRetryReviews {
                             Button { onRetryReviews() } label: { Text(verbatim: c.t("重试", "Retry")) }
-                                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         }
                     } }
                     .accessibilityIdentifier("roam.place.reviewsFailed")

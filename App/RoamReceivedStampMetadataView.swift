@@ -116,7 +116,7 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                     }
                     .accessibilityIdentifier("roam.receivedMetadata.open")
                     if !reader.isConfigured { RoamExperienceIssue(error: reader.identity == nil ? APIError.unauthorized : APIError.notConfigured) }
-                }.frame(maxWidth: .infinity, alignment: .leading).padding().background(.regularMaterial)
+                }.frame(maxWidth: .infinity, alignment: .leading).padding().cyGlass(in: Rectangle())
             }
             .onChange(of: offered) { _, _ in target = nil }
             .navigationDestination(item: $target) { target in
@@ -326,9 +326,9 @@ private func receivedStampText(_ key: String) -> Text { Text(LocalizedStringKey(
                                     RoamHiddenStamps.hide(stamp.id)
                                     dismiss()
                                 }
-                                .buttonStyle(.cy(.destructive, .m))
+                                .buttonStyle(.cy(.destructive, .l))
                                 Button("action.cancel") { confirmingHide = false }
-                                    .buttonStyle(.cy(.secondary, .m))
+                                    .buttonStyle(.cy(.secondary, .l))
                             }
                         }
                     }

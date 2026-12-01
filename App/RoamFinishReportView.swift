@@ -312,7 +312,7 @@ struct RoamFinishReport: Equatable {
                     Label("u10.roamFinish.data", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
                         .cyText(.label).foregroundStyle(CYColor.textPrimary)
                         .padding(.horizontal, CYSpacing.lg).frame(minHeight: 44)
-                        .background(.regularMaterial, in: Capsule()) // native-r3-b: map control on a material, reads on any map style
+                        .cyGlass(in: Capsule()) // map control on glass, reads on any map style
                 }
                 .buttonStyle(.plain)
                 .padding(CYSpacing.lg)
@@ -331,7 +331,7 @@ struct RoamFinishReport: Equatable {
                             .cyText(.bodyMedium).foregroundStyle(CYColor.textPrimary)
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
-                    .buttonStyle(.cy(.text, .m))
+                    .buttonStyle(.cy(.text, .l))
                     .accessibilityIdentifier("roam.finishReport.collection")
                 }
                 NavigationLink { RoamHistoryView(reader: history) } label: {

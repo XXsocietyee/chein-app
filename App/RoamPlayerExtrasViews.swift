@@ -72,9 +72,9 @@ struct RoamShareRevokeRow: View {
                     } label: {
                         Text(verbatim: PlayerCapabilityCopy.text("全部作废", "Revoke all", locale))
                     }
-                    .buttonStyle(.cy(.destructive, .m))
+                    .buttonStyle(.cy(.destructive, .l))
                     Button { confirming = false } label: { Text("action.cancel") }
-                        .buttonStyle(.cy(.secondary, .m))
+                        .buttonStyle(.cy(.secondary, .l))
                 }
             }
         }

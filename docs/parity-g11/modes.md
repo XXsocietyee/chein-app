@@ -5,6 +5,10 @@ Spec `docs/design-ref/DESIGN-SYSTEM.md` (on `parity/g1-briefs`), usage guide `do
 This lane changes the system only. Copy, keys, identifiers and flows are unchanged, except where a confirm moved
 from a system dialog or an inline card into a sheet (listed in section 2).
 
+`origin/parity/g11-ds` at `31eb3e41e` (`feat(ds): G11 设计系统 v2（业主审阅）`) is merged in; section 2c lists what
+section 6 of the spec changed here. The "After" column below was written under v1: where it says M or S, the button
+is now the one 52 pt size.
+
 ## 1. Screens: before, after, lint count
 
 Lint = `tools/check_design_lint.py` G11 hits in the file (system button style, custom button style, light background).
@@ -39,7 +43,7 @@ Lint = `tools/check_design_lint.py` G11 hits in the file (system button style, c
 | City Monopoly map (monopoly pages) | `CityKit/CityLiveOnMap.swift`, `CityKit/CityRoamRootView.swift`, `CityKit/CityMapLayer.swift` | prominent + tint; white lock badge | primary L; badge on `CYDS.Tone.accent / onAccent` | 5 → 0 |
 | Roam fixtures | `DesignFixtures/D6Fixtures.swift` | copies of the old controls | `CYGlassIconButton`, DS buttons | 4 → 0 |
 
-Totals for these files: **142 → 0**. Whole tree: system button style 2041 → 1902, light background 19 → 16, in 551 → 513 files.
+Totals for these files: **142 → 0**. Whole tree: system button style 2041 → 1902, light background 19 → 16, in 551 → 513 files (v1 kinds, before the v2 merge).
 `tools/design_lint_baseline.json` is ratcheted down with `--update`.
 
 Not touched, another lane's files in the same folder: `MPGap/PlayRoam/PlayCompanionBoardView.swift` (2),
@@ -80,6 +84,23 @@ while the map selects it; a fade under Reduce Motion).
 Selection still drives what it drove before (the bottom panel / 附近 list); the card is display only.
 The City Monopoly map keeps its own tile pins.
 
+## 2c. Section 6 (owner verdicts) applied after the v2 merge
+
+| Rule | In this lane |
+|---|---|
+| 1. One button size, 52 pt | Every `.cy(kind, .m / .s)` and `size: .s` in the lane's files is `.l`. `button size` lint: 0 in these files. Text buttons are the v2 blue link |
+| 1. Full width or equal-width pair | Sheet footers, page primaries and the three-button POI row are full width. Buttons that hugged their label before (place-header capsules, row actions, state actions) still pass `fullWidth: false`; widening them needs a look at the screens |
+| 2. Native glass | `cyGlass(in:)` replaces the picked materials on the roam home chip, weather chip, finish-report map control, passport history and stamp metadata bars, and the City Monopoly map chips, HUD and round control (9 sites; the hand-drawn hairline strokes on three of them are gone). `raw material` lint in these files: 14 → 5 |
+| 4. Floating sheets, no ✕ | Comes with `CYSheet`: all twelve confirm sheets float and have no ✕; each keeps a cancel button |
+| 5. Chips with icons | No `CYChip` / `CYChipRow` call site in this lane. The roam home 附近 filter is still the system segmented `Picker` |
+| 6. Photo cards | The pin's pop-out place card is a `CYPhotoCard` when the place has a photo (name and meta on the progressive blur) |
+| 3. Floating page primary | No `CYFooterBar` in the lane's files (`footer bar` lint 0). `RoamFinishReportView` still pins Share / Done on a `.bar` background |
+| 10. Pins and place card | Section 2b |
+
+Still raw materials (5): `CityPropertySheet.swift` (2) and `CityRoamRootView.swift` (2) choose between a solid fill and a
+material as a `ShapeStyle` depending on the sheet detent, which `cyGlass` cannot express; `MPGap/PlayRoam/PlayRunNoticeBanner.swift` (1)
+is play chrome.
+
 Invite card (`refs-1201/invite.jpg`): no screen in this lane gathers a team before a route. The gathering curtain is on
 the play page (lane G11-play); roam's nearby-teams list has no member positions or ETA to draw. Nothing added here.
 
@@ -118,7 +139,7 @@ The mode-2 synthetic run has English placeholder names ("Synthetic shop"); the c
 |---|---|
 | Compile | Every edit was reviewed by hand only. The riskiest ones are the `CYSheet` confirms, the `CityGamePanel` review sheet and the new photo-pin components |
 | UI tests that expect the old presentations | `CityGameFlowTests` and `WorkflowJourneyGoldenPathUITests` look up `cityGame.review` / `cityGame.confirm` by identifier, which are kept on the sheet, but were not run. Any test that reached the seven converted dialogs through `app.sheets` / `app.alerts` would need the identifier instead; a search of the roam UI tests found none |
-| Section 6 of DESIGN-SYSTEM.md (one 52 pt button size, blue text links, floating sheets without ✕, chips with icons, progressive blur on photo cards, native glass) | `origin/parity/g11-ds` had no `feat(ds): G11 设计系统 v2` commit when this was pushed (last checked 2026-12-01, about 16:00 UTC, head `74c868fba`). The lane still uses the v1 sizes (M in sheets and cards, S in rows) and the v1 sheet chrome. Only §6.10 (photo pins, pop-out card) is applied |
+| Section 6 leftovers | The roam home filter is not on icon chips; hugging buttons are not widened; `RoamFinishReportView` keeps its bottom bar; four City Monopoly surfaces keep a raw material (section 2c) |
 | The pop-out card over other pins | MapKit decides annotation draw order; the card may sit under a neighbouring pin. Needs a simulator look |
 | Text-entry alerts (square share text, POI answer) | They need a form sheet with a field. Not converted |
 | POI quiz choice and the two map-app chooser dialogs (`RoamPOIActions`, `RoamMapHomePlaceCard`, `RoamLiveAddressSearch`) | Option lists for `CYOptionSheet`. Their cancel path resets model state (`disarmReverify`, `navigateTarget`), which a swipe-dismissed sheet would skip; left for the v2 option sheet and a simulator run |
@@ -130,8 +151,10 @@ The mode-2 synthetic run has English placeholder names ("Synthetic shop"); the c
 | `RoamPassportPrivateToolsFlowTests` "Create goal" step | The test still expects a confirmation sheet for creating a goal, which the app removed earlier (TGOALS-r11-1). Not from this lane; left as found |
 | MP comparison | Content was not re-compared with the `chengyin` mini-program in this pass; nothing in content or copy was changed |
 
-STATUS: PARTIAL, NOT COMPILED - all G11 lint hits in the roam, fog, free-explore and City Monopoly files are at zero
-(142 → 0), twelve confirms and notices are sheets with pinned buttons, the roam and free-explore maps have round photo pins with a pop-out place card, map and media controls use the round glass / close
-components, the free-explore share card is player black, and shots 24–31 are in the parity-shots harness. Python
-gates pass and the ledger is refreshed. Open: Swift compile, UI tests and screenshots (no macOS here); section 6 (waiting for the
-design-system v2 commit on `parity/g11-ds`); the option-list and text-entry dialogs; the state / typography sweeps.
+STATUS: PARTIAL, NOT COMPILED - design-system v2 is merged and section 6 is applied where the lane has the matching
+component: one 52 pt button size, native glass, floating sheets without ✕, the photo card on the pop-out place card.
+v1 lint in the lane's files is at zero (142 → 0), `button size` and `footer bar` are at zero, `raw material` is 14 → 5.
+Twelve confirms and notices are sheets with pinned buttons, the roam and free-explore maps have round photo pins with
+a pop-out place card, and shots 24–31 are in the parity-shots harness. Python gates pass and the ledger is refreshed.
+Open: Swift compile, UI tests and screenshots (no macOS here); icon chips for the roam home filter, widening of hugging
+buttons and the finish-report bar; the option-list and text-entry dialogs; the state / typography sweeps.

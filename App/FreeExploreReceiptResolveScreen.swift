@@ -50,7 +50,7 @@ import SwiftUI
                 Label("freeBundle.receipt.pending", systemImage: "clock")
             } actions: { CYStateActions {
                 Button(reloadAction.title, action: reloadAction.action)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("freeBundle.receipt.reload")
             } }
             .cyPageTitle("bundle.receipt.title")
@@ -65,7 +65,7 @@ import SwiftUI
                 }
             } actions: { CYStateActions {
                 Button(reloadAction.title, action: reloadAction.action)
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .accessibilityIdentifier("freeBundle.receipt.reload")
             } }
             .cyPageTitle("bundle.receipt.title")

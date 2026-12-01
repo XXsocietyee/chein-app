@@ -176,10 +176,7 @@ struct CityLiveMapControls: View {
             reading(distance, label: usesMiles ? copy("英里", "mi") : copy("公里", "km"))
         }
         .padding(.vertical, CYSpacing.sm)
-        .background {
-            if reduceTransparency { Capsule().fill(palette.bgElevated) } else { Capsule().fill(.regularMaterial) }
-        }
-        .overlay(Capsule().strokeBorder(palette.borderSubtle, lineWidth: 0.5))
+        .cyGlass(in: Capsule())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("city.live.stats")
     }

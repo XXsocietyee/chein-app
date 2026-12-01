@@ -223,7 +223,7 @@ struct RoamLiveAddressSearchSheet: View {
                 } label: {
                     Text("nativeR2.mapHome.card.navigate")
                 }
-                .buttonStyle(.cy(.text, .s, fullWidth: false))
+                .buttonStyle(.cy(.text, .l, fullWidth: false))
                 .accessibilityLabel(Text("roam.live.addressSearch.navigateTo \(item.name)"))
                 .accessibilityIdentifier("roam.live.addressSearch.navigate.\(item.id)")
             }

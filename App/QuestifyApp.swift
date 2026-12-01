@@ -511,26 +511,37 @@ struct SessionRootView: View {
 
     /// Native r2: the system tab bar (`TabView` + `Tab`, SF Symbols, system tint). No custom bar, pill or haptic.
     /// iOS 17 keeps the same five tabs through `.tabItem`. The UIKit identifier pass keeps `rootTabBar.tab.player.N`.
+    /// 频道 has no tab of its own: it opens the existing square / channel browser (MP `pages/square/list`).
+    private var playerTabBarHost: CYPlayerTabBarHost<SessionSquareBrowserView> {
+        let avatar = URL(string: session.account?.avatar ?? "")
+        let name = session.account?.nickname ?? ""
+        return CYPlayerTabBarHost(selection: $selectedTab, avatarURL: avatar, avatarName: name) { close in
+            SessionSquareBrowserView(session: session, onClose: close, onSignIn: { close(); requestSignIn() })
+        }
+    }
+
     @ViewBuilder private var playerTabs: some View {
         Group {
             if #available(iOS 18, *) {
                 TabView(selection:$selectedTab) {
-                    Tab("tabBar.home", systemImage: RootTab.home.nativeSystemImage, value: RootTab.home) { homeTab }
-                    Tab("tabBar.roam", systemImage: RootTab.roam.nativeSystemImage, value: RootTab.roam) { roamTab }
-                    Tab("tabBar.publish", systemImage: RootTab.publish.nativeSystemImage, value: RootTab.publish) { publishTab }
-                    Tab("tabBar.club", systemImage: RootTab.club.nativeSystemImage, value: RootTab.club) { clubTab }
-                    Tab("tabBar.mine", systemImage: RootTab.mine.nativeSystemImage, value: RootTab.mine) { mineTab }
+                    Tab("tabBar.home", systemImage: RootTab.home.nativeSystemImage, value: RootTab.home) { homeTab.cyCapsuleTabRoot() }
+                    Tab("tabBar.roam", systemImage: RootTab.roam.nativeSystemImage, value: RootTab.roam) { roamTab.cyCapsuleTabRoot() }
+                    Tab("tabBar.publish", systemImage: RootTab.publish.nativeSystemImage, value: RootTab.publish) { publishTab.cyCapsuleTabRoot() }
+                    Tab("tabBar.club", systemImage: RootTab.club.nativeSystemImage, value: RootTab.club) { clubTab.cyCapsuleTabRoot() }
+                    Tab("tabBar.mine", systemImage: RootTab.mine.nativeSystemImage, value: RootTab.mine) { mineTab.cyCapsuleTabRoot() }
                 }
             } else {
                 TabView(selection:$selectedTab) {
-                    homeTab.tabItem { rootTabLabel(.home).accessibilityIdentifier("rootTabBar.tab.player.0") }.tag(RootTab.home)
-                    roamTab.tabItem { rootTabLabel(.roam).accessibilityIdentifier("rootTabBar.tab.player.1") }.tag(RootTab.roam)
-                    publishTab.tabItem { rootTabLabel(.publish).accessibilityIdentifier("rootTabBar.tab.player.2") }.tag(RootTab.publish)
-                    clubTab.tabItem { rootTabLabel(.club).accessibilityIdentifier("rootTabBar.tab.player.3") }.tag(RootTab.club)
-                    mineTab.tabItem { rootTabLabel(.mine).accessibilityIdentifier("rootTabBar.tab.player.4") }.tag(RootTab.mine)
+                    homeTab.tabItem { rootTabLabel(.home).accessibilityIdentifier("rootTabBar.tab.player.0") }.tag(RootTab.home).cyCapsuleTabRoot()
+                    roamTab.tabItem { rootTabLabel(.roam).accessibilityIdentifier("rootTabBar.tab.player.1") }.tag(RootTab.roam).cyCapsuleTabRoot()
+                    publishTab.tabItem { rootTabLabel(.publish).accessibilityIdentifier("rootTabBar.tab.player.2") }.tag(RootTab.publish).cyCapsuleTabRoot()
+                    clubTab.tabItem { rootTabLabel(.club).accessibilityIdentifier("rootTabBar.tab.player.3") }.tag(RootTab.club).cyCapsuleTabRoot()
+                    mineTab.tabItem { rootTabLabel(.mine).accessibilityIdentifier("rootTabBar.tab.player.4") }.tag(RootTab.mine).cyCapsuleTabRoot()
                 }
             }
         }
+                // G11 v2 (§6.9): the capsule tab bar floats over the system TabView, whose own bar is hidden.
+                .modifier(playerTabBarHost)
                 // L1 P-002: no `.id(account)`; signing in keeps every tab's navigation and scroll state.
                 .environment(\.rootTabSwitch, RootTabSwitch { selectedTab = $0 })
                 .environment(\.rootSignIn, RootSignIn { requestSignIn(then: $0) })

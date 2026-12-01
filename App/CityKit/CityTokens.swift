@@ -182,10 +182,7 @@ struct CityGlassCircle: View {
                 .font(.body.weight(.semibold))
                 .foregroundStyle(palette.textPrimary)
                 .frame(width: 44, height: 44)
-                .background {
-                    if reduceTransparency { Circle().fill(palette.bgElevated) } else { Circle().fill(.ultraThinMaterial) }
-                }
-                .overlay(Circle().strokeBorder(palette.borderStrong, lineWidth: 0.5))
+                .cyGlass(in: Circle())
                 .overlay(alignment: .topTrailing) {
                     if let badge, badge > 0 {
                         Text(verbatim: String(badge)).cyText(.caption, weight: .bold).foregroundStyle(.white)

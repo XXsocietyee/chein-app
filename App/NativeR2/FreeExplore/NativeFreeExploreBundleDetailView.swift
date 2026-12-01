@@ -46,7 +46,7 @@ enum NativeFreeExploreBundleState: Equatable {
                 Label("freeBundle.catalog.signIn", systemImage: "person.crop.circle")
             } actions: { CYStateActions {
                 Button("mp.common.signIn", action: onSignIn)
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("freeBundle.topicCatalog.signIn")
             } }
         case .failed(let ledgerOff, let message):
@@ -60,7 +60,7 @@ enum NativeFreeExploreBundleState: Equatable {
                 // R11 F-7: 刷新 is hidden when the server says BUNDLE_LEDGER_OFF.
                 if !ledgerOff {
                     Button("刷新", action: onReload)
-                        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                         .accessibilityIdentifier("freeBundle.topicCatalog.reload")
                 }
             } }
@@ -171,7 +171,7 @@ enum NativeFreeExploreBundleState: Equatable {
             Spacer()
             // Start = the topic page, which owns purchase and registration (payment gate unchanged).
             Button("nativeR2.freeExplore.bundle.start", action: onStart)
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("freeBundle.topicCatalog.openTopic")
         }
     }

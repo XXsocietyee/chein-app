@@ -266,7 +266,7 @@ import QuestifyCore
             : AnyLayout(HStackLayout(spacing: 8))) {
             if let primary = primaryAction {
                 Button(action: primary.run) { actionLabel(primary.titleKey, systemImage: primary.systemImage) }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .disabled(primary.disabled)
                     .accessibilityIdentifier(primary.identifier)
             }
@@ -278,14 +278,14 @@ import QuestifyCore
                 } label: {
                     actionLabel("nativeR2.mapHome.card.navigate", systemImage: "arrow.triangle.turn.up.right.diamond.fill")
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("roam.mapHome.card.navigate")
             }
             if showsDetailButton {
                 Button { model.push(.placeDetail(pin.id)) } label: {
                     actionLabel("roam.w208.entry.viewDetail", systemImage: "info.circle")
                 }
-                .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                 .accessibilityIdentifier("roam.mapHome.card.detail")
             }
         }

@@ -88,7 +88,7 @@ struct RoamSessionToolsSheetView: View {
                 } label: {
                     Text("roamTools.more.settings")
                 }
-                .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                .buttonStyle(.cy(.primary, .l, fullWidth: false))
                 .accessibilityIdentifier("roamTools.runners.openSettings")
             }
         } }
@@ -172,9 +172,9 @@ struct RoamSessionToolsSheetView: View {
                                 clearAsk = false
                                 Task { await clearLocal(onClearLocal) }
                             }
-                            .buttonStyle(.cy(.destructive, .m))
+                            .buttonStyle(.cy(.destructive, .l))
                             Button("roamTools.clearCache.keep") { clearAsk = false }
-                                .buttonStyle(.cy(.secondary, .m))
+                                .buttonStyle(.cy(.secondary, .l))
                         }
                     }
                 }
@@ -233,9 +233,9 @@ struct RoamSessionToolsSheetView: View {
                         presenceConsentShown = false
                         Task { await submit(true, apply) }
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary, .l))
                     Button("roamTools.presence.notNow") { presenceConsentShown = false }
-                        .buttonStyle(.cy(.secondary, .m))
+                        .buttonStyle(.cy(.secondary, .l))
                 }
             }
         }

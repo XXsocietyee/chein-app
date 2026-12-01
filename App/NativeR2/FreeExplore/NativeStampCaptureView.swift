@@ -42,7 +42,7 @@ import UIKit
                     Button("roam.poi.location.openSettings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                     }
-                    .buttonStyle(.cy(.primary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.primary, .l, fullWidth: false))
                     .accessibilityIdentifier("media.stamp.openSettings")
                     Button("action.back") { dismiss() }
                 } }

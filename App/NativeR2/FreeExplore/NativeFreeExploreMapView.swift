@@ -377,7 +377,7 @@ import SwiftUI
                         Label("nativeR2.freeExplore.map.skip", systemImage: "forward")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+                    .buttonStyle(.cy(.secondary, .l, fullWidth: false))
                     .disabled(openStores(snapshot).count < 2)
                     .accessibilityIdentifier("nativeR2.freeExplore.skip")
                 }
@@ -496,7 +496,7 @@ import SwiftUI
             Button { arrivalStore = node.id } label: {
                 Label("playArrival.action", systemImage: "location.fill").labelStyle(.iconOnly)
             }
-            .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+            .buttonStyle(.cy(.secondary, .l, fullWidth: false))
             .accessibilityIdentifier("playArrival.action.\(node.id)")
         }
         }
@@ -623,7 +623,7 @@ import SwiftUI
         Button { review = true } label: {
             Label("nativeR2.freeExplore.map.walk", systemImage: "figure.walk").frame(maxWidth: .infinity)
         }
-        .buttonStyle(.cy(.secondary, .m, fullWidth: false))
+        .buttonStyle(.cy(.secondary, .l, fullWidth: false))
         .disabled(model == nil || model?.state == .gated || model?.state == .opening)
         .accessibilityIdentifier("platform.map.open")
         .cySheet(isPresented: $review) {
@@ -639,9 +639,9 @@ import SwiftUI
                         let selected = destination
                         Task { await model?.openReviewedDestination(selected) }
                     }
-                    .buttonStyle(.cy(.primary, .m))
+                    .buttonStyle(.cy(.primary, .l))
                     Button("platform.cancel") { review = false }
-                        .buttonStyle(.cy(.secondary, .m))
+                        .buttonStyle(.cy(.secondary, .l))
                 }
             }
         }
