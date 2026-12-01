@@ -1,0 +1,10 @@
+LANE G11-motion. Branch: parity/g11-motion, from origin/parity/g11-ds once it has the commit `feat(ds): G11 设计系统 v2`. Until then, start from origin/parity/g11-ds and merge v2 when it lands. Doc: docs/parity-g11/motion.md.
+
+Spec: docs/design-ref/DESIGN-MOTION-SPEC.md (Chinese; section 6 is the whole job) on origin/parity/g1-briefs. Reference frames: docs/design-ref/refs-1201*/.
+1. ONE motion system: merge App/DesignSystem/CYMotion.swift and App/NativeR2/Motion/* into the section 6.2 tokens (press, snappy, smooth, morph, enter, exit, celebrate, stagger, scale, blur, distance). Each token carries its own reduce-motion fallback. Keep the old names as deprecated aliases so callers compile.
+2. Implement the section 6.3 catalogue ONCE in App/DesignSystem as reusable modifiers or views: the in-place submit morph (label → spinner → ✓), error shake (KeyframeAnimator), success check, numeric roll, text-state swap with blur, icon swap, skeleton → content cross-blur, shimmer text, the dynamic-island toast with undo, edge glow, 3D badge drag-flip, spoiler dust, pin-to-card pop-out, the checklist progress ring, and the avatar-group lift. Use native APIs first (contentTransition, symbolEffect, sensoryFeedback, navigationTransition(.zoom), matchedGeometryEffect, PhaseAnimator/KeyframeAnimator).
+3. Implement the section 6.4 theme motion signatures in the theme layer (STARDUST iris, PAPER page-curl, SURVIVAL wind, CYBER decode/scan) for chapter transitions, text and pop-up entry, matching docs/design-ref/game-proto/look.js.
+4. Implement the section 6.5 haptics mapping as named helpers.
+5. Replace ad-hoc curves and duration literals across App/ (currently about 274 `.spring(`/`.easeOut(`/etc. and about 40 distinct durations) with the tokens. Map each one BY USAGE, not by number. Then extend tools/check_design_lint.py to fail on new raw curves and durations outside App/DesignSystem.
+6. Doc: a token table, the catalogue with the API used, and a before/after count of ad-hoc animations.
+Rules: no new pages; content and flows unchanged; short expressions so CI compiles; refresh and check the CI ledger last; STATUS at the end; never merge.
