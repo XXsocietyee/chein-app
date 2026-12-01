@@ -1,16 +1,20 @@
 import SwiftUI
 
-// G11 design system v2 (owner verdicts, DESIGN-SYSTEM.md §6): pop-up surfaces, the floating bottom sheet
-// (`CYSheet`) and the centred modal panel (`CYModalPanel`).
+// G11 design system v2, NATIVE FIRST (owner, DESIGN-SYSTEM.md §7 and docs/design-ref/DESIGN-LANGUAGE.md).
 //
-// Pop-up styles, one implementation each, named after the mini-program component:
-//   cy-sheet         `CYSheet`: a FLOATING sheet, inset about 10 pt from both sides and the bottom, all four
-//                    corners rounded 32, grab bar, title, NO ✕ (swipe down, tap outside, or a Cancel button)
-//   cy-option-sheet  `CYOptionSheet`: the same floating sheet with an action list and a Cancel button
-//   cy-modal         `CYModalPanel` (generic) and `CYModal` (confirm preset), centred, at most 60 % height
-//   cy-toast         `CYToast` via `.cyToast(...)`
-//   look pop-up      the same `CYSheet` / `CYModalPanel` inside `cyThemePlay(_:)` (`CYPopSurface`):
-//                    STARDUST native glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel. No strokes.
+// The seven pop-ups:
+//   1 half-height sheet   `CYSheet`: the NATIVE `.sheet` with `.presentationDetents`. On iOS 26 the system sheet
+//                         is already floating, inset Liquid Glass (opaque at full height); nothing is drawn by
+//                         hand. Before iOS 26 it is the system sheet on a material. Buttons pinned at the
+//                         bottom, no ✕.
+//   2 full screen         `.cyFullScreen(isPresented:)`: `fullScreenCover` with a glass ✕ at top left
+//   3 layered             a `.cySheet` presented from inside a sheet (the system recedes the parent), or
+//                         `CYSheetStack` (a `NavigationStack` inside the sheet) to drill down
+//   4 action list         `.cyOptionDialog(...)` (`confirmationDialog`) or `CYOptionMenu` (`Menu`)
+//   5 centred decision    `.alert`; `CYModalPanel` / `CYModal` for the richer centred panel
+//   6 toast               `CYToast` via `.cyToast(...)`
+//   7 theme play pop-up   the same `CYSheet` inside `cyThemePlay(_:)`: STARDUST native glass, PAPER aged paper,
+//                         SURVIVAL brushed metal, CYBER panel (`CYPopSurface`). No strokes.
 
 // MARK: - Pop-up surface
 
@@ -244,28 +248,32 @@ private struct CYPopSurfaceModifier: ViewModifier {
 }
 
 extension View {
-    /// Makes sheet content a floating card (§6.4): the pop-up surface with all four corners rounded, inset
-    /// 10 pt from both sides and the bottom, over a clear sheet background.
-    func cyFloatingSheetCard() -> some View {
-        cyPopSurface(.sheet)
-            .padding(.horizontal, CYDS.Size.sheetInset)
-            .padding(.bottom, CYDS.Size.sheetInset)
-            .presentationBackground(.clear)
-            .presentationDragIndicator(.hidden)
+    /// The surface of a native sheet. Player / merchant and STARDUST: the system sheet itself (Liquid Glass on
+    /// iOS 26, a material before it). PAPER / SURVIVAL / CYBER: the look's surface as the sheet background.
+    /// The grab bar is the system drag indicator.
+    func cyNativeSheetSurface() -> some View {
+        modifier(CYNativeSheetSurface())
     }
 }
 
-/// The grab bar of a floating sheet.
-struct CYSheetGrabBar: View {
+private struct CYNativeSheetSurface: ViewModifier {
     @Environment(\.cyThemeLook) private var look
 
-    var body: some View {
-        Capsule()
-            .fill(CYDSSurface(look: look).text.opacity(0.3))
-            .frame(width: CYDS.Size.grabWidth, height: CYDS.Size.grabHeight)
-            .padding(.top, CYDS.Space.x2)
-            .padding(.bottom, CYDS.Space.x2)
-            .accessibilityHidden(true)
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let kind = CYDSSurface(look: look).popKind
+        if kind == .paper || kind == .survivalPlate || kind == .cyberPanel {
+            content
+                .presentationDragIndicator(.visible)
+                .presentationBackground { CYPopSurface(form: .sheet).ignoresSafeArea() }
+        } else if #available(iOS 26.0, *) {
+            // The system sheet is already floating, inset Liquid Glass. Do not draw over it.
+            content.presentationDragIndicator(.visible)
+        } else {
+            content
+                .presentationDragIndicator(.visible)
+                .presentationBackground(.regularMaterial)
+        }
     }
 }
 
@@ -292,14 +300,15 @@ struct CYPopCloseButton: View {
     }
 }
 
-// MARK: - Floating bottom sheet (cy-sheet)
+// MARK: - Half-height sheet (cy-sheet): the native sheet
 
-/// Floating bottom sheet content: grab bar, centred title, body, and the action buttons pinned at the bottom.
+/// Content of the native bottom sheet: centred title, body, and the action buttons pinned at the bottom.
 /// There is no ✕: the sheet is dismissed by swiping down, tapping outside, or a Cancel button in the footer.
+/// The sheet itself is the system's (floating inset Liquid Glass on iOS 26); this view only lays out content.
 ///
 /// Use as the root of `.cySheet(isPresented:) { CYSheet(...) }`. With `detents` nil the sheet hugs its content;
 /// pass `[.peek]`, `[.half, .full]` … only when the content changes height. Inside theme play the surface is the
-/// look's (STARDUST native glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel), with no stroke.
+/// look's (STARDUST the system glass, PAPER aged paper, SURVIVAL brushed metal, CYBER panel), with no stroke.
 struct CYSheet<Content: View, Footer: View>: View {
     private let title: LocalizedStringKey?
     private let verbatimTitle: String?
@@ -363,7 +372,6 @@ struct CYSheet<Content: View, Footer: View>: View {
         if hugs {
             card
                 .fixedSize(horizontal: false, vertical: true)
-                .cyFloatingSheetCard()
                 .background {
                     GeometryReader { proxy in
                         Color.clear.preference(key: CYSheetHugHeightKey.self, value: proxy.size.height)
@@ -372,10 +380,11 @@ struct CYSheet<Content: View, Footer: View>: View {
                 .onPreferenceChange(CYSheetHugHeightKey.self) { height in
                     hugHeight = height
                 }
-                .frame(maxHeight: .infinity, alignment: .bottom)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .cyNativeSheetSurface()
         } else {
             scrollingCard
-                .cyFloatingSheetCard()
+                .cyNativeSheetSurface()
         }
     }
 
@@ -403,7 +412,10 @@ struct CYSheet<Content: View, Footer: View>: View {
 
     private var header: some View {
         VStack(spacing: 0) {
-            CYSheetGrabBar()
+            // Room for the system drag indicator.
+            Color.clear
+                .frame(height: CYDS.Space.x5)
+                .accessibilityHidden(true)
             if hasTitle {
                 titleText
                     .cyText(CYDS.TypeRole.sheetTitle)
@@ -633,5 +645,144 @@ private struct CYModalPresenter<ModalContent: View>: ViewModifier {
             return CYDS.Motion.enter(timing.enter, reduceMotion: reduceMotion)
         }
         return CYDS.Motion.exit(timing.exit, reduceMotion: reduceMotion)
+    }
+}
+
+// MARK: - Full screen (fullScreenCover + glass ✕)
+
+extension View {
+    /// Full-screen pop-up: `fullScreenCover` with a glass ✕ at top left (play, camera, scan, settlement).
+    /// Pass `showsClose: false` where closing must go through the flow's own exit (an active run).
+    func cyFullScreen<Cover: View>(
+        isPresented: Binding<Bool>,
+        showsClose: Bool = true,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Cover
+    ) -> some View {
+        cyFullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
+            content().modifier(CYFullScreenChrome(isPresented: isPresented, showsClose: showsClose))
+        }
+    }
+}
+
+private struct CYFullScreenChrome: ViewModifier {
+    @Binding var isPresented: Bool
+    let showsClose: Bool
+
+    func body(content: Content) -> some View {
+        content.overlay(alignment: .topLeading) {
+            if showsClose {
+                CYGlassIconButton.close(action: close)
+                    .padding(.leading, CYDS.Space.pageX)
+                    .padding(.top, CYDS.Space.x2)
+            }
+        }
+    }
+
+    private func close() {
+        isPresented = false
+    }
+}
+
+// MARK: - Layered (drill down inside a sheet)
+
+/// A `NavigationStack` inside the native sheet, for multi-step flows (出发前 → 选队友 → 邀请): push with
+/// `NavigationLink` / `navigationDestination`, the system shows Back at the top. For a sheet on a sheet, present
+/// another `.cySheet` from inside the first one; the system recedes the parent.
+struct CYSheetStack<Root: View>: View {
+    private let detents: [CYSheetDetent]
+    private let root: Root
+
+    init(detents: [CYSheetDetent] = [.half, .full], @ViewBuilder root: () -> Root) {
+        self.detents = detents
+        self.root = root()
+    }
+
+    var body: some View {
+        NavigationStack {
+            root
+                .navigationBarTitleDisplayMode(.inline)
+        }
+        .presentationDetents(Set(detents.map(\.presentationDetent)))
+        .cyNativeSheetSurface()
+        .roleThemedPresentation()
+    }
+}
+
+// MARK: - Action list (confirmationDialog / Menu)
+
+extension View {
+    /// Action list: the native `confirmationDialog`. Destructive items (删除 / 移出 / 退出 / 注销 / 撤回 / 拉黑 …)
+    /// take `role: .destructive`; the system draws them red and adds Cancel.
+    func cyOptionDialog<ID: Hashable>(
+        _ title: String,
+        isPresented: Binding<Bool>,
+        items: [CYOptionSheetItem<ID>],
+        onSelect: @escaping (ID) -> Void
+    ) -> some View {
+        confirmationDialog(Text(verbatim: title), isPresented: isPresented, titleVisibility: .visible) {
+            ForEach(items) { item in
+                Button(role: item.isDanger ? .destructive : nil) {
+                    onSelect(item.id)
+                } label: {
+                    Text(verbatim: item.title)
+                }
+            }
+        }
+    }
+}
+
+/// Action list anchored to a control: the native `Menu`, with icons and destructive roles.
+struct CYOptionMenu<ID: Hashable, MenuLabel: View>: View {
+    private let items: [CYOptionSheetItem<ID>]
+    private let onSelect: (ID) -> Void
+    private let label: MenuLabel
+
+    init(items: [CYOptionSheetItem<ID>], onSelect: @escaping (ID) -> Void, @ViewBuilder label: () -> MenuLabel) {
+        self.items = items
+        self.onSelect = onSelect
+        self.label = label()
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(items) { item in
+                Button(role: item.isDanger ? .destructive : nil) {
+                    onSelect(item.id)
+                } label: {
+                    row(item)
+                }
+            }
+        } label: {
+            label
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ item: CYOptionSheetItem<ID>) -> some View {
+        if let systemImage = item.systemImage {
+            Label {
+                Text(verbatim: item.title)
+            } icon: {
+                Image(systemName: systemImage)
+            }
+        } else {
+            Text(verbatim: item.title)
+        }
+    }
+}
+
+// MARK: - Card → detail zoom
+
+extension View {
+    /// Marks the card a detail zooms out of (`matchedTransitionSource`, iOS 18+; plain push before and under
+    /// Reduce Motion). Pair with `cyZoomDestination` on the same id and namespace.
+    func cyZoomSource<ID: Hashable>(_ id: ID, in namespace: Namespace.ID) -> some View {
+        cyHeroSource(id, in: namespace, cornerRadius: CYDS.Radius.card)
+    }
+
+    /// Apply to the pushed detail's root: `.navigationTransition(.zoom(sourceID:in:))`.
+    func cyZoomDestination<ID: Hashable>(_ id: ID, in namespace: Namespace.ID) -> some View {
+        cyHeroDestination(id, in: namespace)
     }
 }

@@ -29,6 +29,8 @@ struct CYCapsuleTabRow<ID: Hashable>: View {
     let items: [CYCapsuleTabItem<ID>]
     let selection: ID?
     var compact: Bool = false
+    /// Set inside a `CYGlassMorphContainer` so the capsule morphs with its neighbour on iOS 26.
+    var morph: Namespace.ID? = nil
     let onSelect: (ID) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -44,7 +46,7 @@ struct CYCapsuleTabRow<ID: Hashable>: View {
         }
         .padding(.horizontal, CYDS.Space.x2)
         .frame(height: CYDS.Size.tabBar)
-        .cyGlass(in: Capsule())
+        .modifier(CYCapsuleGlass(id: "cy.tabbar.left", morph: morph))
     }
 
     private func cell(_ item: CYCapsuleTabItem<ID>) -> some View {
@@ -105,6 +107,21 @@ private struct CYCapsuleTabLabel<ID: Hashable>: View {
     }
 }
 
+/// The capsule's native glass, with a morph id when it sits in a `CYGlassMorphContainer`.
+private struct CYCapsuleGlass: ViewModifier {
+    let id: String
+    let morph: Namespace.ID?
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if let morph {
+            content.cyGlass(in: Capsule(), id: id, namespace: morph)
+        } else {
+            content.cyGlass(in: Capsule())
+        }
+    }
+}
+
 // MARK: - Player bar
 
 /// The player tab bar: left capsule 首页 · 漫游 · 俱乐部, right capsule the avatar, which opens into
@@ -115,6 +132,7 @@ struct CYPlayerTabBar<Avatar: View>: View {
     private let avatar: Avatar
 
     @State private var expanded = false
+    @Namespace private var morph
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(selection: Binding<RootTab>, onChannel: @escaping () -> Void, @ViewBuilder avatar: () -> Avatar) {
@@ -132,10 +150,14 @@ struct CYPlayerTabBar<Avatar: View>: View {
     }
 
     var body: some View {
-        HStack(spacing: CYDS.Space.x3) {
-            CYCapsuleTabRow(items: CYPlayerTabBar.leftItems, selection: selection, compact: expanded, onSelect: selectLeft)
-            Spacer(minLength: 0)
-            rightCapsule
+        // iOS 26: one GlassEffectContainer, so the avatar capsule grows into 频道 · 发布 · 我的 as Liquid Glass
+        // (`glassEffectID`) while the left capsule shrinks to icons.
+        CYGlassMorphContainer {
+            HStack(spacing: CYDS.Space.x3) {
+                CYCapsuleTabRow(items: CYPlayerTabBar.leftItems, selection: selection, compact: expanded, morph: morph, onSelect: selectLeft)
+                Spacer(minLength: 0)
+                rightCapsule
+            }
         }
         .padding(.horizontal, CYDS.Space.pageX)
         .padding(.bottom, CYDS.Space.x1)
@@ -158,7 +180,7 @@ struct CYPlayerTabBar<Avatar: View>: View {
         }
         .padding(.horizontal, CYDS.Space.x2)
         .frame(height: CYDS.Size.tabBar)
-        .cyGlass(in: Capsule())
+        .modifier(CYCapsuleGlass(id: "cy.tabbar.right", morph: morph))
     }
 
     private func extra(titleKey: String, systemImage: String, identifier: String, isOn: Bool, action: @escaping () -> Void) -> some View {

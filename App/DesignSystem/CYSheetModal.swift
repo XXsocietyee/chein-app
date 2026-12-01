@@ -16,8 +16,8 @@ public enum CYSheetDetent: Sendable, Hashable {
     }
 }
 
-/// Sheet content container, pre-G11 name. It draws the same floating card and grab bar as `CYSheet` and still
-/// shows a ✕ when given `onClose` (its call sites rely on it); new code uses `CYSheet`, which has none.
+/// Sheet content container, pre-G11 name. It sits in the native sheet like `CYSheet` and still shows a ✕ when
+/// given `onClose` (its call sites rely on it); new code uses `CYSheet`, which has none.
 public struct CYSheetContainer<Content: View>: View {
     private let title: String?
     private let closeIdentifier: String?
@@ -41,8 +41,10 @@ public struct CYSheetContainer<Content: View>: View {
 
     public var body: some View {
         VStack(spacing: 0) {
-            // G11: the grab bar is drawn by the sheet (same artwork as `CYSheet`).
-            CYSheetGrabBar()
+            // Room for the system drag indicator.
+            Color.clear
+                .frame(height: CYSpacing.xl)
+                .accessibilityHidden(true)
 
             if title != nil || onClose != nil {
                 HStack(spacing: CYSpacing.md) {
@@ -70,9 +72,8 @@ public struct CYSheetContainer<Content: View>: View {
                 .padding(.bottom, CYSpacing.lg)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        // G11 v2 (§6.4): a floating card, inset from both sides and the bottom, all corners rounded.
-        .cyFloatingSheetCard()
-        .frame(maxHeight: .infinity, alignment: .bottom)
+        // Native first (§7): the system sheet (Liquid Glass on iOS 26), or the look surface in theme play.
+        .cyNativeSheetSurface()
     }
 }
 
@@ -220,7 +221,8 @@ public struct CYOptionSheet<ID: Hashable>: View {
     }
 
     public var body: some View {
-        // G11 v2 (§6.4): the action list is the same floating sheet, with no ✕. Cancel closes it.
+        // Older action list drawn in a sheet (no ✕, Cancel closes it). New code uses the native
+        // `.cyOptionDialog(...)` (`confirmationDialog`) or `CYOptionMenu` (`Menu`), per §7.
         CYSheet(verbatim: title) {
             let sheetTokens = CYSheetModalTokens.sheet(in: palette)
             VStack(spacing: 0) {

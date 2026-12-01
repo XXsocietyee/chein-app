@@ -146,4 +146,30 @@ Open after v2:
 | Liquid Glass | `.glassEffect(.regular, in:)` only; no tint or interactive variant |
 | Hug sheets with long lists | A hugging `CYSheet` does not scroll; pass detents for long content |
 
-STATUS: DONE, NOT COMPILED - v1 (API, shared components, forced roots, lint, guide) and v2 (owner verdicts §6: one 52 pt button size, blue text link, grey text pill, native glass, floating primary, floating sheets without ✕, chips with icons, photo card, strokeless theme surfaces with new PAPER / SURVIVAL / CYBER, capsule tab bars on both roots) are pushed. 频道 opens the existing square browser. Python gates pass; the contract-check suite has the same 73 failures as before this lane's v2. Unverified: Swift compile, unit tests, screenshots and e2e (no macOS here, no CI on this branch); the tab bar and floating sheets in particular need a device check.
+## 8. v2, native first (DESIGN-SYSTEM.md §7, docs/design-ref/DESIGN-LANGUAGE.md)
+
+Section 7 overrides section 6 where they differ. The hand-drawn floating sheet from section 7 of this document (verdict 4) is gone.
+
+| Item | What changed | File |
+|---|---|---|
+| `CYSheet` | Wraps the native `.sheet` + `.presentationDetents`. On iOS 26 nothing is drawn (the system sheet is floating inset Liquid Glass); before iOS 26 `.presentationBackground(.regularMaterial)`; PAPER / SURVIVAL / CYBER put the look surface in `presentationBackground`. System drag indicator. Same API, still no ✕ | `CYDSPopups.swift` |
+| `CYSheetContainer`, `CYOptionSheet` | Same native surface (`cyNativeSheetSurface()`); the drawn floating card and grab bar are removed | `CYSheetModal.swift` |
+| `.cyFullScreen(isPresented:)` | `fullScreenCover` with a glass ✕ at top left | `CYDSPopups.swift` |
+| Layered | `CYSheetStack` (a `NavigationStack` inside the sheet); a `.cySheet` from inside a sheet is the system's own stacking | `CYDSPopups.swift` |
+| Zoom | `cyZoomSource` / `cyZoomDestination` over the existing `cyHeroSource` / `cyHeroDestination` (`matchedTransitionSource` + `.navigationTransition(.zoom)`, iOS 18+) | `CYDSPopups.swift`, `CYMotion.swift` |
+| Action list | `.cyOptionDialog` (`confirmationDialog`, destructive roles) and `CYOptionMenu` (`Menu`). `CYOptionSheet` stays for its 9 call sites and is a lint kind | `CYDSPopups.swift` |
+| Progressive blur | `CYProgressiveBlur`: three blurred copies of the photo under gradient masks plus a soft darkening. Default in `CYPhotoCard` and in the shared `CYImageCard` (15 call sites), replacing its black gradient | `CYDSPhotoCard.swift`, `CYImageCard.swift` |
+| Tab-bar morph | `CYGlassMorphContainer` (`GlassEffectContainer`) around both capsules and `glassEffectID` on each, iOS 26 only; a spring on the capsule sizes before that | `CYDS.swift`, `CYDSTabBar.swift` |
+
+Lint: one more kind, `option sheet` (`CYOptionSheet(` outside the design system).
+
+Open after this step:
+
+| Item | Why |
+|---|---|
+| iOS 26 calls not compiled | `GlassEffectContainer(spacing:)` and `glassEffectID(_:in:)` have no earlier use in the repo to check against (only `glassEffect(_:in:)` does). They are behind `#available(iOS 26.0, *)` but still have to compile with the SDK |
+| Progressive blur cost | Each card draws its photo four times (one sharp, three blurred). Fine for a shelf; a long feed should be profiled |
+| Tab bar | It is still our capsules over a hidden system bar, because the avatar → 频道 · 发布 · 我的 layout is not something the system `TabView` bar can express. On iOS 26 the capsules are native glass |
+| Section 7 items that are screens, not components | Theme entry page (full-bleed photo, layered carousel), edge glow, confetti, the 3D badge and the playful offline state belong to the screen and motion lanes |
+
+STATUS: DONE, NOT COMPILED - v1 (API, shared components, forced roots, lint, guide) and v2 (owner verdicts §6: one 52 pt button size, blue text link, grey text pill, native glass, floating primary, floating sheets without ✕, chips with icons, photo card, strokeless theme surfaces with new PAPER / SURVIVAL / CYBER, capsule tab bars on both roots) are pushed, followed by the native-first update (§7: native sheets, `.cyFullScreen`, layered sheets, zoom, native action lists, progressive blur on every photo card, glass morph on the tab bar). 频道 opens the existing square browser. Python gates pass; the contract-check suite has the same 73 failures as before this lane's v2. Unverified: Swift compile, unit tests, screenshots and e2e (no macOS here, no CI on this branch); the tab bar and floating sheets in particular need a device check.
