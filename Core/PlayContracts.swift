@@ -261,8 +261,9 @@ public struct PlayChapter: Decodable, Equatable, Identifiable {
         videoPosterURL = (try? c.decodeIfPresent(String.self, forKey: .videoPosterUrl)) ?? nil
         rewardText = ((try? c.decodeIfPresent(String.self, forKey: .rewardText)) ?? nil)
             .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-        let mileage = ((try? c.decodeIfPresent(Double.self, forKey: .totalMileage)) ?? nil)
-            ?? ((try? c.decodeIfPresent(String.self, forKey: .totalMileage)) ?? nil).flatMap(Double.init)
+        let mileageNumber: Double? = (try? c.decodeIfPresent(Double.self, forKey: .totalMileage)) ?? nil
+        let mileageText: String? = (try? c.decodeIfPresent(String.self, forKey: .totalMileage)) ?? nil
+        let mileage: Double? = mileageNumber ?? mileageText.flatMap { Double($0) }
         totalMileage = mileage.flatMap { $0 > 0 && $0.isFinite ? $0 : nil }
         totalTimeSeconds = ((try? c.playInt(.totalTime)) ?? nil).flatMap { $0 > 0 ? $0 : nil }
     }

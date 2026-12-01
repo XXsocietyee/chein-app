@@ -694,7 +694,8 @@ import QuestifyCore
     private var guideContext: AIGuideContext {
         AIGuideContext(surface: .roam, place: owner.placeMemory?.placeName ?? fogMap?.area.label, stop: nil, nodeKind: nil, weather: nil)
     }
-    var body: some View {
+    // Split out of `body` so the type checker stays within its limit (body took ~2 s locally).
+    private var sessionChrome: some View {
         sessionObservers
         // Design hand-off r1 PL-20: no tab bar during a session; the map and the session controls own the screen.
         .cyHideTabBar()
@@ -709,6 +710,9 @@ import QuestifyCore
         // MP `_triggerCelebration('checkin-success')` (pages/roam/index.js:4582): a confirmed shop check-in is a success haptic.
         .sensoryFeedback(.success, trigger: owner.record?.confirmedShops.count ?? 0, condition: CYHapticTransition.increased)
         .onChange(of: RoamSummaryCelebration.settledSessionID(owner), initial: true) { _, id in settledSessionChanged(id) }
+    }
+    var body: some View {
+        sessionChrome
         .overlay(alignment: .top) {
             if revealToastShown {
                 CYRevealToast(percent: RoamLiveCoveragePresentation(controller: owner).percentage)

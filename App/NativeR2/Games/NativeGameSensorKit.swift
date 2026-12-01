@@ -242,8 +242,8 @@ import SwiftUI
         let ink = look?.colors.ink.swiftUIColor ?? Color.white
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         return GeometryReader { geometry in
-            let scale = geometry.size.width / PlayKitBallRun.width
-            let diameter = PlayKitBallRun.radius * 2 * scale
+            let scale: CGFloat = geometry.size.width / PlayKitBallRun.width
+            let diameter: CGFloat = PlayKitBallRun.radius * 2 * scale
             ZStack(alignment: .topLeading) {
                 ground
                 soft
@@ -258,14 +258,19 @@ import SwiftUI
                         }
                 }
                 ForEach(Array(trail.enumerated()), id: \.offset) { index, point in
+                    let fade: Double = max(0, 0.14 - Double(index) * 0.035)
+                    let x: CGFloat = point.x * scale
+                    let y: CGFloat = point.y * scale
                     Circle().fill(Color.white.opacity(0.16))
                         .frame(width: diameter, height: diameter)
-                        .opacity(max(0, 0.14 - Double(index) * 0.035))
-                        .position(x: point.x * scale, y: point.y * scale)
+                        .opacity(fade)
+                        .position(x: x, y: y)
                 }
+                let ballX: CGFloat = stage.ball.x * scale
+                let ballY: CGFloat = stage.ball.y * scale
                 Circle().fill(ink)
                     .frame(width: diameter, height: diameter)
-                    .position(x: stage.ball.x * scale, y: stage.ball.y * scale)
+                    .position(x: ballX, y: ballY)
             }
         }
         .aspectRatio(PlayKitBallRun.width / PlayKitBallRun.height, contentMode: .fit)

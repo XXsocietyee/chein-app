@@ -169,58 +169,63 @@ struct RoamBrowserView: View {
             return query.isEmpty || item.title.localizedCaseInsensitiveContains(query)
         }
     }
-    var body: some View {
+    // Split out of `body` so the type checker stays within its limit (CI: expression too complex).
+    @ViewBuilder private var browserHome: some View {
         let reader = effectiveReader
-        NavigationStack {
-            Group {
-                if mapMode {
-                    results
-                } else {
-                    VStack(spacing: 0) {
-                        RoamHomeTabPicker(selection: $homeTab).padding(.horizontal).padding(.top, 6)
-                        if homeTab == .passport {
-                            passportView
-                        } else {
-                            ZStack {
-                                if !reader.isConfigured {
-                                    statusWithStartHeader(.notConfigured)
-                                } else if reader.identity == nil {
-                                    statusWithStartHeader(.unauthorized)
-                                } else if reader.searchArea == nil {
-                                    statusWithStartHeader(.areaRequired)
-                                } else {
-                                    results
-                                }
+        Group {
+            if mapMode {
+                results
+            } else {
+                VStack(spacing: 0) {
+                    RoamHomeTabPicker(selection: $homeTab).padding(.horizontal).padding(.top, 6)
+                    if homeTab == .passport {
+                        passportView
+                    } else {
+                        ZStack {
+                            if !reader.isConfigured {
+                                statusWithStartHeader(.notConfigured)
+                            } else if reader.identity == nil {
+                                statusWithStartHeader(.unauthorized)
+                            } else if reader.searchArea == nil {
+                                statusWithStartHeader(.areaRequired)
+                            } else {
+                                results
                             }
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
             }
-            .cySheet(item: $entryCard) { selection in Group {
-                RoamEntryActivitySheet(card: selection.card, eventDestination: nearbyEventDestination ?? eventDestination,
-                    teamDestination: nearbyTeamDestination, readOnly: nearbyEventDestination != nil,
-                    isCurrent: { selection.mayRemainOpen(in: entryScope) })
-            }.cySheet(detents: [.large]) }
-            .onChange(of: entryScope) { _, _ in entryCard = nil }
-            .onChange(of: recoveryReadOwner) { _, _ in
-                recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
-            }
-            .onChange(of: liveDestination != nil) { _, _ in
-                recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
-            }
-            .onChange(of: homeTab) { _, tab in
-                if tab == .start { recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil) }
-            }
-            .onAppear {
-                if presentedAsSheet && !appliedSheetDefaults { appliedSheetDefaults = true; homeTab = .passport }
-                guard !trackedRoamStart else { return }
-                trackedRoamStart = true
-                MiniProgramAnalytics.track(analytics, "roam_start", bizType: "roam", pagePath: "/pages/roam/index")
-            }
-            .onChange(of: recoveryScenePhase) { _, phase in
-                recoveryEntry.setForeground(phase == .active, reader: experienceReader, hasDestination: liveDestination != nil)
-            }
+        }
+        .cySheet(item: $entryCard) { selection in Group {
+            RoamEntryActivitySheet(card: selection.card, eventDestination: nearbyEventDestination ?? eventDestination,
+                teamDestination: nearbyTeamDestination, readOnly: nearbyEventDestination != nil,
+                isCurrent: { selection.mayRemainOpen(in: entryScope) })
+        }.cySheet(detents: [.large]) }
+        .onChange(of: entryScope) { _, _ in entryCard = nil }
+        .onChange(of: recoveryReadOwner) { _, _ in
+            recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+        .onChange(of: liveDestination != nil) { _, _ in
+            recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+        .onChange(of: homeTab) { _, tab in
+            if tab == .start { recoveryEntry.reload(reader: experienceReader, hasDestination: liveDestination != nil) }
+        }
+        .onAppear {
+            if presentedAsSheet && !appliedSheetDefaults { appliedSheetDefaults = true; homeTab = .passport }
+            guard !trackedRoamStart else { return }
+            trackedRoamStart = true
+            MiniProgramAnalytics.track(analytics, "roam_start", bizType: "roam", pagePath: "/pages/roam/index")
+        }
+        .onChange(of: recoveryScenePhase) { _, phase in
+            recoveryEntry.setForeground(phase == .active, reader: experienceReader, hasDestination: liveDestination != nil)
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            browserHome
             .navigationDestination(item: $recoveryEntry.target) { target in
                 Group {
                     if recoveryEntry.matches(target, reader: experienceReader, hasDestination: liveDestination != nil), let liveDestination {
