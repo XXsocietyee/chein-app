@@ -2,8 +2,7 @@
 """G8-journey sub-lane C: writes Resources/ParityG8JourneyC.xcstrings.
 
 Chinese copy is verbatim from the mini-program (chengyinhub-xcx, origin/feature/wave2-integrated-1130):
-subpackageJourney/pages/settle, subpackageJourney/utils/share-card.js, pages/play/utils/route-card.js and the
-roam / team / poi pages in the G5-journey scope. A separate table keeps this lane's keys out of the shared
+subpackageP3 growthcenter / badge-wall / badge-3d / stamp-camera / stamp-album / object-cards and subpackagePass/reveal. A separate table keeps this lane's keys out of the shared
 Localizable.xcstrings. Idempotent; rewrites the table."""
 import json
 from pathlib import Path
@@ -14,6 +13,8 @@ TABLE = ROOT / 'Resources' / 'ParityG8JourneyC.xcstrings'
 # key: (en, zh-Hans)
 S = {
     # key: (en, zh-Hans); zh-Hans verbatim from the mini-program (cite file:line in a comment)
+    # subpackageP3/pages/badge-wall/index/index.wxml:41 (locked tile without a condition)
+    'g8c.badgeWall.notLit': ('Not lit yet', '尚未点亮'),
 }
 
 

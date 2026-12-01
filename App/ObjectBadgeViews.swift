@@ -66,10 +66,9 @@ private enum ObjectBadgeWallColumns {
                     ContentUnavailableView {
                         Label { Text("profile.badges.partial") } icon: { Image(systemName: "exclamationmark.triangle") }
                     } description: {
+                        // G8-C: MP badge-wall wxml:62-65 draws the title and 重试 only (no 已显示身份卡… hint).
                         if let message = wall.medalFailureMessage, !message.isEmpty {
                             Text(verbatim: message)
-                        } else {
-                            Text("profile.badges.partialHint")
                         }
                     } actions: { CYStateActions {
                         Button("action.retry") { partialReloadToken += 1 }
@@ -90,13 +89,14 @@ private enum ObjectBadgeWallColumns {
                         .listRowBackground(palette.bgElevated)
                 }
                 // BWALL-3: the wall is 已点亮 then 未解锁. Each group is a system grid, not a family list.
-                if !groups.lit.isEmpty {
+                // G8-C: MP badge-wall wxml:13, 48-50 — a partial result shows the album head and the error only, no list.
+                if !wall.isPartial, !groups.lit.isEmpty {
                     Section("profile.badges.unlocked") {
                         badgeGrid(groups.lit, wall: wall)
                     }
                     .listRowBackground(palette.bgElevated)
                 }
-                if !groups.locked.isEmpty {
+                if !wall.isPartial, !groups.locked.isEmpty {
                     Section("profile.badges.notUnlocked") {
                         badgeGrid(groups.locked, wall: wall)
                     }
@@ -226,7 +226,8 @@ struct ObjectBadgeWallBadgeLabel: View {
         case .identity(let value): condition = nonempty(value.unlockHint); obtained = day(value.unlockTime)
         case .medal(let value): condition = nonempty(value.displayCondition); obtained = day(value.getTime)
         }
-        if badge.isLocked { return condition ?? appLocalized("objects.badge.meta.locked", locale: locale) }
+        // G8-C: MP badge-wall wxml:41 — a locked tile without a condition reads 尚未点亮.
+        if badge.isLocked { return condition ?? G8JC.string("g8c.badgeWall.notLit", locale: locale) }
         return obtained ?? appLocalized("profile.badges.unlocked", locale: locale)
     }
 }

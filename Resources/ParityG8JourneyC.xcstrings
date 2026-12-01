@@ -1,5 +1,23 @@
 {
   "sourceLanguage": "en",
-  "strings": {},
+  "strings": {
+    "g8c.badgeWall.notLit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not lit yet"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未点亮"
+          }
+        }
+      }
+    }
+  },
   "version": "1.0"
 }
