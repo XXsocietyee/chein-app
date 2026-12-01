@@ -454,6 +454,10 @@ struct ClubDetailView<Reader: ClubReading & ObservableObject>: View {
                     .clubToolCounts(customers: r8Mounts.customerCountText, topics: r8Mounts.topicTotal,
                                     delegatedRoles: delegatedRoleCount)
                     .clubFinance(settingsRoute(.settlement, allowed: club.isOwner), amount: r8Mounts.settledAmountText)
+                    .clubMoreTools(publishTopic: club.isOwner ? { r8Route = .publish } : nil,
+                                   aiDesign: club.isOwner ? { r8Route = .aiDesign } : nil,
+                                   members: (club.isOwner || club.viewerIsAdmin) && management != nil ? { r8Route = .members } : nil,
+                                   pendingJoinRequests: club.pendingJoinRequestCount ?? 0)
                     .presentationDetents([.medium, .large])
                     .task {
                         guard let governance = management?.governance else { return }

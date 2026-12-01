@@ -247,6 +247,11 @@ public struct ClubGapSettingsSheet: View {
     /// CLB-r11-detail-01 (MP detail wxml:863-871): owner-only 经营 · 俱乐部分润; nil hides the section.
     public var onClubFinance: (() -> Void)? = nil
     public var settledAmountText: String? = nil
+    /// G2 pages-ops (MP detail wxml:725-760): 项目工具 (owner: 发布主题 · AI 策划) and 成员与权限 (入会申请 · 成员管理).
+    public var onPublishTopic: (() -> Void)? = nil
+    public var onAIDesign: (() -> Void)? = nil
+    public var onMembers: (() -> Void)? = nil
+    public var pendingJoinRequests: Int = 0
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.locale) private var locale
@@ -277,6 +282,29 @@ public struct ClubGapSettingsSheet: View {
                         settingsRow("club.settings.roles", onRoles, count: delegatedRoleCount > 0 ? Text("club.settings.delegated \(delegatedRoleCount)") : nil)
                     } header: {
                         Text("club.settings.customersSection")
+                    }
+                }
+                if onPublishTopic != nil || onAIDesign != nil {
+                    Section {
+                        settingsRow("club.settings.publishTopic", onPublishTopic)
+                        settingsRow("club.settings.aiDesign", onAIDesign)
+                    } header: {
+                        Text("club.settings.toolsSection")
+                    }
+                }
+                if let onMembers {
+                    Section {
+                        Button {
+                            dismiss()
+                            onMembers()
+                        } label: {
+                            LabeledContent("club.settings.members") {
+                                if pendingJoinRequests > 0 { Text("club.settings.pendingJoin \(pendingJoinRequests)") }
+                            }
+                        }
+                        .accessibilityIdentifier("club.settings.members")
+                    } header: {
+                        Text("club.settings.membersSection")
                     }
                 }
                 if let onClubFinance {
@@ -343,6 +371,13 @@ public struct ClubGapSettingsSheet: View {
     }
 
     /// CLB-r11-detail-01: 经营 · 俱乐部分润 and its amount text (MP loadSettingsCounts js:3587-3604).
+    public func clubMoreTools(publishTopic: (() -> Void)?, aiDesign: (() -> Void)?, members: (() -> Void)?, pendingJoinRequests: Int) -> Self {
+        var copy = self
+        copy.onPublishTopic = publishTopic; copy.onAIDesign = aiDesign; copy.onMembers = members
+        copy.pendingJoinRequests = max(0, pendingJoinRequests)
+        return copy
+    }
+
     public func clubFinance(_ action: (() -> Void)?, amount: String?) -> Self {
         var copy = self
         copy.onClubFinance = action; copy.settledAmountText = amount

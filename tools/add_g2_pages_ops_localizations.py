@@ -98,6 +98,13 @@ S = {
     'merchantPredict.confirm.cancel': ('Not yet', '再想想'),
     # merchant/customer (index.js:725)
     'merchant.customers.batchTagAdded': ('Tag added', '标签已添加'),
+    # club/detail 俱乐部设置 (index.wxml:725-760)
+    'club.settings.toolsSection': ('Project tools', '项目工具'),
+    'club.settings.publishTopic': ('Publish a topic', '发布主题'),
+    'club.settings.aiDesign': ('AI planning', 'AI 策划'),
+    'club.settings.membersSection': ('Members and permissions', '成员与权限'),
+    'club.settings.members': ('Manage members', '成员管理'),
+    'club.settings.pendingJoin %lld': ('%lld join requests', '%lld 条入会申请'),
     'merchant.engagement.segmentSaveFailed': ("Couldn't save the segment", '保存分群失败'),
     'merchant.content.noTaskGuide': ('No task guide yet', '暂无任务向导'),
     'merchant.gate.batch.notVisible': ('Settlement batch not visible', '结算批次不可见'),
