@@ -80,6 +80,7 @@
         "ChannelAdmissionGovernanceEntryTests",
         "ChannelDirectoryTransportInjectionTests",
         "CityAcquisitionNormalEntryTests",
+        "CityOrientationPlaceFactsTests",
         "CityPlayerReadCompositionTests",
         "CitySwitchAndCrossCityRoamingSectionViewTests",
         "CloseW5dMerchantOperationsHomeStateTests",

@@ -266,7 +266,7 @@ struct FreeExplorationStoreName: View {
     @Environment(\.locale) private var locale
     @Environment(\.playThemePresentationReader) private var themeReader
     private var themeFacts: PlayThemePresentationFacts? {
-        model.snapshot?.result.topicID.flatMap { themeReader?.facts(topicID: $0) }
+        PlayThemePresentationFacts.resolve(result: model.snapshot?.result, reader: themeReader)
     }
     var body: some View {
         ScrollView {

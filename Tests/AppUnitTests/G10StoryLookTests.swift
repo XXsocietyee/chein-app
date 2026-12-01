@@ -1,0 +1,185 @@
+import XCTest
+import SwiftUI
+@testable import Questify
+
+/// G10-looks: `/api/play/nodes` `look` → `PlayThemeLookTokens` → `CYThemeLook` → the story surface tokens
+/// (MP pages/play/look-tokens.wxss, utils/theme-look.js `normalizeLook`, utils/story-font.js).
+@MainActor final class G10StoryLookTests: XCTestCase {
+    private func result(_ extra: String = "", topicID: Int = 71) throws -> PlayNodesResult {
+        let raw = #"{"topicId":\#(topicID),"playable":true,"nodes":[{"nodeId":1}],"chapters":[]\#(extra)}"#
+        return try JSONDecoder().decode(PlayNodesResult.self, from: Data(raw.utf8))
+    }
+
+    private func surface(_ extra: String) throws -> CYStorySurface {
+        let facts = PlayThemePresentationFacts.resolve(result: try result(extra), reader: nil)
+        return try XCTUnwrap(CYStorySurface(look: facts?.look))
+    }
+
+    private final class Reader: PlayThemePresentationReading {
+        var stored: PlayThemePresentationFacts?
+        init(_ stored: PlayThemePresentationFacts?) { self.stored = stored }
+        func facts(topicID: Int) -> PlayThemePresentationFacts? { topicID == 71 ? stored : nil }
+    }
+
+    // MARK: The play page's own response carries the look (no session reader needed)
+
+    func testLookStringFromNodesPaintsTheStorySurface() throws {
+        let paper = try surface(#","look":"{\"style\":\"PAPER\"}""#)
+        XCTAssertEqual(paper.bg, CYRGB(hex: 0x1D1B18))
+        XCTAssertEqual(paper.ink, CYRGB(hex: 0xECE6D8))
+        XCTAssertEqual(paper.mute, CYRGB(hex: 0x9A927F))
+        XCTAssertEqual(paper.accent, CYRGB(hex: 0xD0503C))
+        XCTAssertEqual(paper.card, CYRGB(hex: 0x2E2B27))
+        XCTAssertEqual(paper.control, CYRGB(hex: 0x42403B))
+        XCTAssertEqual(paper.scheme, .dark)
+        XCTAssertEqual(paper.face, .hand)
+    }
+
+    func testEachStyleDefaultPaletteMatchesLookTokens() throws {
+        let stardust = try surface(#","look":{"style":"STARDUST"}"#)
+        XCTAssertEqual(stardust.bg, CYRGB(hex: 0x0A0A0A))
+        XCTAssertEqual(stardust.ink, CYRGB(hex: 0xF2F2F0))
+        XCTAssertEqual(stardust.accent, CYRGB(hex: 0xE9E2D0))
+        XCTAssertEqual(stardust.card, CYRGB(hex: 0x1D1D1C))
+        let survival = try surface(#","look":{"style":"SURVIVAL"}"#)
+        XCTAssertEqual(survival.bg, CYRGB(hex: 0x0E1012))
+        XCTAssertEqual(survival.ink, CYRGB(hex: 0xE4E7E9))
+        XCTAssertEqual(survival.accent, CYRGB(hex: 0xFF8A3D))
+        XCTAssertEqual(survival.card, CYRGB(hex: 0x1F2123))
+        let cyber = try surface(#","look":{"style":"CYBER"}"#)
+        XCTAssertEqual(cyber.bg, CYRGB(hex: 0x0B0B0F))
+        XCTAssertEqual(cyber.ink, CYRGB(hex: 0xECEBE4))
+        XCTAssertEqual(cyber.accent, CYRGB(hex: 0xF3E600))
+        XCTAssertEqual(cyber.card, CYRGB(hex: 0x1D1D20))
+    }
+
+    func testLightPalettesFlipTheSchemeAndInk() throws {
+        let paper = try surface(#","look":"{\"style\":\"PAPER\",\"palette\":\"YELLOW\",\"storyFont\":\"SONG\"}""#)
+        XCTAssertEqual(paper.bg, CYRGB(hex: 0xE6DCC4))
+        XCTAssertEqual(paper.ink, CYRGB(hex: 0x2B241A))
+        XCTAssertEqual(paper.accent, CYRGB(hex: 0xA3281D))
+        XCTAssertEqual(paper.card, CYRGB(hex: 0xD7CDB6))
+        XCTAssertEqual(paper.scheme, .light)
+        XCTAssertEqual(paper.face, .song)
+        let white = try surface(#","look":{"style":"stardust","palette":"white"}"#)
+        XCTAssertEqual(white.bg, CYRGB(hex: 0xF5F6F8))
+        XCTAssertEqual(white.ink, CYRGB(hex: 0x111318))
+        XCTAssertEqual(white.scheme, .light)
+    }
+
+    func testCyberNeonParamChangesTheAccent() throws {
+        let cyber = try surface(#","look":{"style":"CYBER","params":{"neon":"CYAN_PINK"},"storyFont":"BOLD"}"#)
+        XCTAssertEqual(cyber.accent, CYRGB(hex: 0x2DE2E6))
+        XCTAssertEqual(cyber.face, .bold)
+        let red = try surface(#","look":{"style":"CYBER","params":{"neon":"RED_CYAN"}}"#)
+        XCTAssertEqual(red.accent, CYRGB(hex: 0xFF2E4C))
+    }
+
+    /// theme-look.js:99-101: a look with no (or an unknown) style is STARDUST; an absent or empty look is legacy.
+    func testNormalizeLookFallbacks() throws {
+        let unknown = try surface(#","look":{"style":"NOPE","storyFont":"comic"}"#)
+        XCTAssertEqual(unknown.bg, CYRGB(hex: 0x0A0A0A))
+        XCTAssertEqual(unknown.face, .hand)
+        let legacyKey = try surface(#","look_json":{"style":"CYBER"}"#)
+        XCTAssertEqual(legacyKey.bg, CYRGB(hex: 0x0B0B0F))
+        XCTAssertNil(PlayThemePresentationFacts.resolve(result: try result(), reader: nil)?.look)
+        XCTAssertNil(PlayThemePresentationFacts.resolve(result: try result(#","look":"""#), reader: nil)?.look)
+        XCTAssertNil(CYStorySurface(look: nil))
+        XCTAssertNil(PlayThemePresentationFacts.resolve(result: nil, reader: nil))
+    }
+
+    /// play-look.js:55-57: a look that names no palette keeps each chapter's own atmosphere palette.
+    func testLookWithoutPaletteTakesTheChapterPalette() throws {
+        let facts = PlayThemePresentationFacts.resolve(result: try result(#","look":{"style":"SURVIVAL"}"#), reader: nil)
+        let look = try XCTUnwrap(facts?.look)
+        XCTAssertFalse(look.paletteSet)
+        let red = try XCTUnwrap(CYStorySurface(look: look.resolved(chapterPalette: "RED")))
+        XCTAssertEqual(red.bg, CYRGB(hex: 0x1C0A0A))
+        XCTAssertEqual(red.accent, CYRGB(hex: 0x7FE6C4))
+        let fixed = PlayThemePresentationFacts.resolve(result: try result(#","look":{"style":"SURVIVAL","palette":"BLUE"}"#), reader: nil)
+        let blue = try XCTUnwrap(CYStorySurface(look: fixed?.look?.resolved(chapterPalette: "RED")))
+        XCTAssertEqual(blue.bg, CYRGB(hex: 0x111A14))
+    }
+
+    // MARK: Response first, session reader only as a fill
+
+    func testResponseLookWinsOverTheSessionReader() throws {
+        var stale = PlayThemePresentationFacts()
+        stale.look = CYThemeLook(style: .cyber)
+        stale.aiGenerated = true
+        stale.productType = 2
+        let reader = Reader(stale)
+        let own = PlayThemePresentationFacts.resolve(result: try result(#","look":{"style":"PAPER"}"#), reader: reader)
+        XCTAssertEqual(own?.look?.style, .paper)
+        XCTAssertEqual(own?.aiGenerated, true)
+        XCTAssertEqual(own?.productType, 2)
+        let filled = PlayThemePresentationFacts.resolve(result: try result(), reader: reader)
+        XCTAssertEqual(filled?.look?.style, .cyber)
+        let other = PlayThemePresentationFacts.resolve(result: try result(topicID: 72), reader: reader)
+        XCTAssertNil(other?.look)
+    }
+
+    func testServerFactsMapOneToOne() throws {
+        let nodes = try result(#","topicAiGenerated":true,"productType":1,"look":{"style":"PAPER","transition":"INK","storyFont":"KAI"}"#)
+        let facts = PlayThemePresentationFacts(server: nodes.themeFacts)
+        XCTAssertTrue(facts.aiGenerated)
+        XCTAssertEqual(facts.productType, 1)
+        XCTAssertTrue(facts.skipsCardPack)
+        XCTAssertEqual(facts.look?.transition, "INK")
+        XCTAssertEqual(facts.look?.storyFont, "KAI")
+        let tokens = try XCTUnwrap(nodes.themeFacts.look)
+        XCTAssertEqual(CYThemeLook(tokens: tokens), facts.look)
+    }
+
+    // MARK: Story font and the 「[手写]」 paragraph
+
+    func testStoryFontFaces() {
+        XCTAssertEqual(CYStoryFont.face(storyFont: "SONG", hand: false), .song)
+        XCTAssertEqual(CYStoryFont.face(storyFont: "kai", hand: false), .kai)
+        XCTAssertEqual(CYStoryFont.face(storyFont: " HEI ", hand: false), .hei)
+        XCTAssertEqual(CYStoryFont.face(storyFont: "BOLD", hand: false), .bold)
+        XCTAssertEqual(CYStoryFont.face(storyFont: nil, hand: false), .hand)
+        XCTAssertEqual(CYStoryFont.face(storyFont: "COMIC", hand: false), .hand)
+    }
+
+    /// index.wxss:1879 `.cy-story-note`: a 「[手写]」 paragraph is always the hand face, whatever the route font.
+    func testHandParagraphIgnoresTheRouteFont() throws {
+        for font in ["HAND", "SONG", "KAI", "HEI", "BOLD"] {
+            XCTAssertEqual(CYStoryFont.face(storyFont: font, hand: true), .hand, font)
+        }
+        let song = try surface(#","look":{"style":"PAPER","storyFont":"SONG"}"#)
+        XCTAssertEqual(song.face(hand: false), .song)
+        XCTAssertEqual(song.face(hand: true), .hand)
+    }
+
+    func testFontCandidatesFollowAvailability() {
+        XCTAssertEqual(CYStoryFont.installedName(.song, available: { $0 == "STSong" }), "STSong")
+        XCTAssertEqual(CYStoryFont.installedName(.song, available: { _ in true }), "Songti SC")
+        XCTAssertEqual(CYStoryFont.installedName(.kai, available: { _ in true }), "Kaiti SC")
+        XCTAssertEqual(CYStoryFont.installedName(.hand, available: { _ in true }), "LongCang-Regular")
+        XCTAssertNil(CYStoryFont.installedName(.kai, available: { _ in false }))
+        XCTAssertNil(CYStoryFont.installedName(.hei, available: { _ in true }))
+        XCTAssertNil(CYStoryFont.installedName(.bold, available: { _ in true }))
+    }
+
+    // MARK: Story column (index.wxss:445, 1685-1689)
+
+    func testStoryColumnMetrics() {
+        XCTAssertEqual(CYStoryMetrics.bodySize, 17)
+        XCTAssertEqual(CYStoryMetrics.lineHeightMultiple, 1.95)
+        XCTAssertEqual(CYStoryMetrics.paragraphGap, 24)
+        let insets = CYStoryMetrics.textInsets(page: 16)
+        XCTAssertEqual(insets.leading, 32)
+        XCTAssertEqual(insets.trailing, 16)
+        let wide = CYStoryMetrics.textInsets(page: 64)
+        XCTAssertEqual(wide.leading, 0)
+        XCTAssertEqual(wide.trailing, 0)
+    }
+
+    func testSurvivalStoryTextCarriesAShade() throws {
+        let facts = PlayThemePresentationFacts.resolve(result: try result(#","look":{"style":"SURVIVAL"}"#), reader: nil)
+        XCTAssertTrue(CYStoryShade.applies(facts?.look))
+        XCTAssertFalse(CYStoryShade.applies(CYThemeLook(style: .paper)))
+        XCTAssertFalse(CYStoryShade.applies(nil))
+    }
+}

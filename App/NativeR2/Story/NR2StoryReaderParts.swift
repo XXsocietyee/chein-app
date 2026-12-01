@@ -11,6 +11,7 @@ import SwiftUI
     let opening: String?
     /// MP chapter-flip-data.js:62-71 opening stats: 站 / 距离 / 预计, each only when the run has it.
     var stats: [CYStoryStat] = []
+    @Environment(\.cyThemeLook) private var look
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             // MP utils/chapter-flip-data.js:63 kicker 「第 N 章 / 共 M 章」; the opening chapter (number 0) is 「序章」 (index.js:4863).
@@ -18,16 +19,18 @@ import SwiftUI
                 Group {
                     if number == 0 { Text("chapterFlip.prologue") } else { Text("chapterFlip.meta \(number) \(total)") }
                 }
-                .font(.subheadline).foregroundStyle(.secondary)
+                .font(.subheadline).cyStoryMute()
                 .monospacedDigit()
             }
             if let title, !title.isEmpty {
-                Text(verbatim: title).font(.largeTitle.bold())
+                // MP `.lk-title`: the look's display family, weight and tracking (cyber: accent).
+                Text(verbatim: title).font(.largeTitle).fontWeight(look?.titleWeight ?? .bold)
+                    .cyLookTitle()
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
             }
             if let opening, !opening.isEmpty {
-                Text(verbatim: opening).font(.body).italic().foregroundStyle(.secondary)
+                Text(verbatim: opening).font(.body).italic().cyStoryMute()
                     .fixedSize(horizontal: false, vertical: true)
             }
             // MP chapter-flip/index.wxml:30-38 order: kicker → title → desc → stats.
@@ -36,7 +39,7 @@ import SwiftUI
                     ForEach(stats.filter { $0.value != nil }) { stat in
                         VStack(alignment: .leading, spacing: 0) {
                             Text(verbatim: stat.value ?? "").font(.headline).monospacedDigit()
-                            Text(LocalizedStringKey(stat.key)).font(.caption).foregroundStyle(.secondary)
+                            Text(LocalizedStringKey(stat.key)).font(.caption).cyStoryMute()
                         }
                         .accessibilityElement(children: .combine)
                     }
@@ -57,9 +60,10 @@ import SwiftUI
     /// The route's `look_json.storyFont`; nil keeps the app body font.
     var storyFont: String? = nil
     var body: some View {
+        // G10-looks: the story face sits on the Text. Before, `.cyText(.body)` set its own font closer to the Text, so
+        // the route's `storyFont` and the 「[手写]」 face never showed. MP `.chfull__para`: 17 pt, line height 1.95.
         Text(verbatim: text)
-            .cyText(.body)
-            .font(hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: hand) : nil)
+            .cyStoryParagraph(hand: hand, storyFont: storyFont)
             .fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -87,7 +91,7 @@ import SwiftUI
                 }
             }
             .frame(width: (name ?? "").isEmpty ? 0 : 72, alignment: .leading)
-            Text(verbatim: text).font(hand || storyFont != nil ? CYStoryFont.font(storyFont: storyFont, hand: hand) : .body)
+            Text(verbatim: text).cyStoryParagraph(hand: hand, storyFont: storyFont)
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
