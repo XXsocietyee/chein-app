@@ -232,7 +232,7 @@ import SwiftUI
                                         }
                                     } label: {
                                         Label { Text(verbatim: storyImageLocale.pick(option.zh, option.en)) } icon: {
-                                            Image(systemName: option.cells == 1 ? "photo" : "square.grid.2x2")
+                                            Image(systemName: option.cells == 1 ? "photo" : "rectangle.grid.2x2")
                                         }
                                     }
                                     .accessibilityIdentifier("projectEdit.add.galleryLayout.\(option.cells)")
