@@ -39,6 +39,7 @@ import UIKit
     @Environment(\.timeZone) private var timeZone
     @Environment(\.cyHeroNamespace) private var heroNamespace
     @Environment(\.openURL) private var openURL
+    @QuestifyReduceMotion private var reduceMotion
     @StateObject private var model = HomeFeedModel()
     @State private var kind: HomeFeedKind = .topics
     @State private var keyword = ""
@@ -76,6 +77,7 @@ import UIKit
             } else if !model.matches(reader) {
                 // k60-states → home (P42): the first read shows the page's own shapes under the live title, not a spinner.
                 HomeFeedPageSkeleton()
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
                 // P-019: a system List of sections and shelves (App Store / Music browse), not a scroll view of cards.
                 // Reading order is the List order; each section owns its title, so VoiceOver's rotor lists them.
@@ -139,8 +141,10 @@ import UIKit
                 .onChange(of: query) { _, value in model.schedule(.query(value), reader: reader, permit: permit) }
                 // System pull to refresh. Loaded rails stay on screen and change in place.
                 .refreshable { await model.reload(reader: reader, query: query) }
+                .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.matches(reader))
         // OWNER RULE 2 (11-27 14:25): a tab root keeps the standard large top-left title 首页; the MP content order
         // (banner → greeting/city → location card → rails → feed) applies to the List under it.
         .appNavigationTitle("homeFeed.title")
@@ -181,10 +185,12 @@ import UIKit
                         // A system horizontal shelf (App Store style), one List row edge to edge.
                         carouselRail(items, section: section)
                             .listRowInsets(EdgeInsets())
+                            .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     }
                 } else if model.loading {
                     HomeFeedRailSkeleton()
                         .listRowInsets(EdgeInsets())
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
                 // Mini-program `正在更新…` line while a loaded rail refreshes.
                 if model.loading, let items, !items.isEmpty, !failed, section != .recommended {
@@ -221,6 +227,7 @@ import UIKit
                 }
             }
             .homeFeedShelfRows()
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: items != nil)
         }
     }
     /// The stream rows after the 首页 chip (topics only; activities are never filtered).
@@ -274,6 +281,7 @@ import UIKit
             if model.streamPlaceholder == .loading || (model.pagination.items.isEmpty && model.loadingPage) {
                 // P42: the first page loads as the stream's own card shapes, not a centred spinner.
                 HomeFeedStreamSkeleton()
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                     .accessibilityIdentifier("homeFeed.stream.loading")
             } else if model.streamPlaceholder == .empty {
                 // Source empty titles: 暂时没有主题 / 暂时没有活动. The keyword hint stays only after a search.
@@ -311,6 +319,7 @@ import UIKit
             }
         }
         .homeFeedShelfRows()
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: model.streamPlaceholder)
     }
     /// Club label, first category and status in one secondary line; a repeated value shows once.
     static func recoCaption(_ item: HomeFeedItem) -> String {

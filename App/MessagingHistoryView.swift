@@ -177,6 +177,7 @@ struct MessagingHistoryView: View {
                 ChatHistoryStatus(issue: .init(APIError.invalidRequest), identifier: "messaging.history.missing", retry: {})
             } else if isLoading {
                 ChatHistoryLoading(labelKey: "messaging.loading", identifier: "messaging.history.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else if let issue {
                 VStack(spacing: CYSpacing.lg) {
                     ChatHistoryStatus(issue: issue, identifier: "messaging.history.error") { Task { await reload() } }
@@ -191,10 +192,13 @@ struct MessagingHistoryView: View {
                 .padding(.horizontal, CYSpacing.lg)
             } else if currentHistoryReady {
                 transcript
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             } else {
                 ChatHistoryLoading(labelKey: "messaging.loading", identifier: "messaging.history.loading")
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
         }
+        .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: currentHistoryReady)
         .safeAreaInset(edge: .top, spacing: 0) {
             // System assistant (type 2): 「我的举报」 above the transcript, as in the mini-program chat page.
             if replyPolicy.isSystemNotice, currentHistoryReady { IMReportProgressEntry() }
@@ -208,8 +212,13 @@ struct MessagingHistoryView: View {
                     .background(.bar)
                     .accessibilityIdentifier("im.reply.systemNotice")
             } else if let block = replyBlock, block != .systemNotice, currentHistoryReady {
-                Label(LocalizedStringKey(block == .blockedByMe ? "im.chat.blockedByMe" : "im.chat.peerUnavailable"),
-                      systemImage: "hand.raised")
+                Label {
+                    Text(LocalizedStringKey(block == .blockedByMe ? "im.chat.blockedByMe" : "im.chat.peerUnavailable"))
+                        .cyTextSwap(value: block)
+                } icon: {
+                    Image(systemName: block == .blockedByMe ? "hand.raised.fill" : "hand.raised")
+                        .cyIconSwap(value: block)
+                }
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 16).padding(.vertical, 12)
@@ -1058,7 +1067,13 @@ private struct ChatHistoryStatus: View {
     }
     var body: some View {
         ContentUnavailableView {
-            Label(LocalizedStringKey(titleKey), systemImage: issue.canRetry ? "exclamationmark.triangle" : "lock")
+            Label {
+                Text(LocalizedStringKey(titleKey))
+                    .cyTextSwap(value: titleKey)
+            } icon: {
+                Image(systemName: issue.canRetry ? "exclamationmark.triangle" : "lock")
+                    .cyIconSwap(value: issue.canRetry)
+            }
         } description: {
             if let message = issue.message {
                 Text(verbatim: message)

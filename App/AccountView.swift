@@ -40,6 +40,7 @@ import SwiftUI
     @State private var showsEditProfile=false
     @State private var showsPublicProfile=false
     @Environment(\.locale) private var locale
+    @QuestifyReduceMotion private var reduceMotion
     @State private var showsPassportMessages=false
     @State private var showsPassportStamps=false
     @State private var showsPassportBadges=false
@@ -86,12 +87,22 @@ import SwiftUI
                 // MP loadUsageCounts (1121 N5): the 账户余额 ledger count, re-read on every pull.
                 .modifier(MemberAssetsLedgerCountTask(reader: session.walletHistoryReader, refreshToken: memberRefreshToken, count: $assetsLedgerCount))
                 switch activeMineTab {
-                case .mine: mineTabSections
-                case .posts: postsTabSections
-                case .achievements: achievementsTabSections
-                case .about: aboutTabSections
+                case .mine:
+                    mineTabSections
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .posts:
+                    postsTabSections
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .achievements:
+                    achievementsTabSections
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
+                case .about:
+                    aboutTabSections
+                        .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
                 }
             }
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: activeMineTab)
+            .animation(CYMotion.token(.smooth, reduceMotion: reduceMotion), value: aboutSnapshot != nil)
             // Pull to refresh: light tick at release; the cards reload in place (numbers roll, nothing re-enters).
             .cyRefreshable { await MainActor.run { memberRefreshToken += 1 } }
             .cyDomainPageBackground()
@@ -224,6 +235,7 @@ import SwiftUI
             // MP 1121 N5: the card folds away only for a known ¥0.00 with no ledger rows.
             if !MemberAssetsBalanceRow.folds(balanceText: aboutSnapshot?.balanceText, ledgerCount: assetsLedgerCount) {
                 MemberAssetsBalanceRow(balanceText: aboutSnapshot?.balanceText, walletScope: session.walletCommerceScope)
+                    .transition(.cyBlurSwap(distance: 0, reduceMotion: reduceMotion))
             }
             ModSettlementAccountLink(makeReader: { session.makeModSettlementReader() })
             MPPassAssetsLink() // 通行证与礼品 under assets; hidden until its binding is injected, and for merchants
