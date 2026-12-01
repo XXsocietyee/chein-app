@@ -129,8 +129,10 @@ struct CityMapLayer: View {
             ForEach(groups) { group in
                 if group.members.count == 1 || group.fanned {
                     ForEach(group.members, id: \.place.id) { member in
+                        let isSelected = selection == member.place.id
                         Annotation(CityCopy(locale: locale).title(member.place), coordinate: member.coordinate, anchor: .center) {
-                            CityPin(place: member.place, selected: selection == member.place.id)
+                            CityPin(place: member.place, selected: isSelected, dimmed: selection != nil && !isSelected)
+                                .zIndex(isSelected ? 10 : 0)
                         }
                         .annotationTitles(.hidden)
                         .tag(member.place.id)
@@ -210,6 +212,7 @@ struct CityMapLayer: View {
 struct CityPin: View {
     let place: CityPlace
     var selected = false
+    var dimmed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
 
@@ -237,8 +240,10 @@ struct CityPin: View {
         .overlay(alignment: .topTrailing) { badge }
         .frame(width: 44, height: 44)
         .scaleEffect(selected && !reduceMotion ? CYMotion.Scale.pinSelected : 1)
+        .opacity(dimmed ? 0.65 : 1)
         .overlay { if selected && reduceMotion { Circle().strokeBorder(Color.white, lineWidth: 2).frame(width: 42, height: 42) } }
-        .animation(reduceMotion ? CityTokens.reducedFade : CYMotion.snappy, value: selected)
+        .cyMotion(.snappy, value: selected)
+        .cyMotion(.snappy, value: dimmed)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: label))

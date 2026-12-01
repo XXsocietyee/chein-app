@@ -30,72 +30,203 @@ import UIKit
                 }
                 if snapshot.availability == .registrationRequired { Text("playFree.registrationRequired") }
                 else if !packOpen && !skipsPack && !presentation.stores.isEmpty {
-                    // Foil pack printed with the topic name (x-fix7 P-6). Tap tears it open: a short shake and
-                    // burst, then the store cards are dealt one by one. Reduce Motion: opens at once.
-                    Button { openPack(count: presentation.stores.count) } label: {
-                        // MP `.fx-pack__foil` (pages/play/assets/pack-foil.png) is the pack body; the topic name is printed in black.
-                        VStack(spacing: 18) {
-                            // MP x-fix7 P-6: the pack carries the topic name only; no chapter subtitle, no "tap to open".
-                            Text(verbatim: snapshot.result.topicName ?? "").cyText(.sectionTitle).cyLookTitle()
-                                .foregroundStyle(Color.black).multilineTextAlignment(.center).lineLimit(2)
-                        }.frame(maxWidth: .infinity, minHeight: 200)
-                            .padding(CYSpacing.xl)
-                            .background {
-                                MPAsset.Other.packFoil.resizable()
-                                    .clipShape(RoundedRectangle(cornerRadius: CYRadius.xl, style: .continuous))
-                                    .accessibilityHidden(true)
-                            }
-                            .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing))
-                            .rotationEffect(.degrees(tearing && !reduceMotion ? -2.5 : 0))
-                            .scaleEffect(tearing && !reduceMotion ? 1.06 : 1)
-                            .opacity(tearing ? 0 : 1)
-                    }.buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
-                    .accessibilityLabel(Text("playFree.pack.open"))
-                    .accessibilityIdentifier("playFree.pack.open")
-                    .sensoryFeedback(.impact(weight: .heavy), trigger: tearing)
+                    FreeExplorationFoilPack(
+                        topicName: snapshot.result.topicName ?? "",
+                        storeCount: presentation.stores.count,
+                        tearing: tearing,
+                        onOpen: { openPack(count: presentation.stores.count) }
+                    )
+                    .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 } else {
-                    // MP `fx-lhd__t` 探索节点 (hidden for a perk-only topic).
-                    if !FreeExplorationStoryFacts(snapshot: snapshot).isPerkOnly { CYSectionHeader("playFree.nodes.header") }
-                    if stores.isEmpty { CYEmptyState(systemImage: "storefront", "playFree.stores.empty") }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: 12) {
-                        ForEach(Array(stores.enumerated()), id: \.element.id) { index, node in
-                            Button { onSelect(node.id) } label: {
-                                VStack(alignment: .leading, spacing: 12) {
-                                    // mp-journey-b r3 (MP `fx-tile__im` / `photo-tex`, `_stationPhotos`): the station image chain
-                                    // (station → chapter → route cover → cover art); `fx-tile__lock` 前路未知 over a locked shop.
-                                    PlayStationArtwork(image: PlayStationImageResolver.station(for: node, in: snapshot.result),
-                                                       title: node.name ?? "", aspectRatio: 4.0 / 3.0, cornerRadius: CYRadius.sm)
-                                        .overlay { if node.locked == true { FreeExplorationTileLock() } }
-                                    // mp-journey r3 (MP `fx-tile__chap`): one chapter per shop; the chapter is the card's identity.
-                                    if let label = Self.chapterLabel(for: node, in: snapshot) {
-                                        label.font(CYTypography.caption).foregroundStyle(CYColor.textSecondary)
-                                    }
-                                    FreeExplorationStoreName(name: node.name).cyText(.cardTitle).foregroundStyle(CYColor.textPrimary)
-                                    if let title = node.gameTitle, !title.isEmpty { Text(verbatim: title).cyText(.meta).foregroundStyle(CYColor.textSecondary) }
-                                    if let open = node.openStatus, !open.isEmpty { Text(verbatim: open).font(CYTypography.caption).foregroundStyle(CYColor.textTertiary) }
-                                    CYStatusChip(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey), tone: .neutral)
-                                    Group {
-                                        if snapshot.isStoryLocked(node) {
-                                            CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
-                                                .accessibilityLabel(Text("playFree.story.locked.a11y"))
-                                                .accessibilityIdentifier("playFree.story.locked.\(node.id)")
-                                        } else if node.visitedByTeam == true {
-                                            CYStatusChip("playFree.story.visitedByTeam", tone: .info, systemImage: "person.2")
-                                        }
-                                    }
-                                    .animation(reduceMotion ? nil : CYMotion.fade, value: snapshot.isStoryLocked(node))
-                                }.frame(maxWidth: .infinity, minHeight: 150, alignment: .topLeading)
-                                    .cyDomainCard(radius: CYRadius.md, padding: CYSpacing.lg)
-                            }.buttonStyle(.plain).accessibilityIdentifier("playFree.store.\(node.id)")
-                            .opacity(!dealing || index < dealt ? 1 : 0)
-                            .offset(y: !dealing || index < dealt ? 0 : 40)
-                            .rotationEffect(.degrees(!dealing || index < dealt ? 0 : (index.isMultiple(of: 2) ? -6 : 6)))
+                    VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+                        // MP `fx-lhd__t` 探索节点 (hidden for a perk-only topic).
+                        if !FreeExplorationStoryFacts(snapshot: snapshot).isPerkOnly { CYSectionHeader("playFree.nodes.header") }
+                        if stores.isEmpty { CYEmptyState(systemImage: "storefront", "playFree.stores.empty") }
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: CYDS.Space.x3), count: typeSize.isAccessibilitySize ? 1 : 2), spacing: CYDS.Space.x3) {
+                            ForEach(Array(stores.enumerated()), id: \.element.id) { index, node in
+                                let revealed = !dealing || index < dealt
+                                storeCard(node: node)
+                                    .opacity(revealed ? 1 : 0)
+                                    .scaleEffect(revealed || reduceMotion ? 1 : 0.92)
+                                    .offset(y: revealed || reduceMotion ? 0 : 28)
+                                    .rotationEffect(.degrees(revealed || reduceMotion ? 0 : (index.isMultiple(of: 2) ? -5 : 5)))
+                                    .cyMotion(.enter, delay: CYMotion.Stagger.itemDelay(index), value: revealed)
+                            }
                         }
                     }
+                    .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 }
             }
+            .cyMotion(.morph, value: packOpen)
             .onDisappear { packTask?.cancel(); packTask = nil; packStartedAt = nil }
         }
+    }
+
+    private func storeCard(node: PlayNode) -> some View {
+        Button { onSelect(node.id) } label: {
+            VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                // Progressive-blur photo card (G11 §6.6): station artwork + chapter & store title over blur.
+                CYPhotoCard(aspectRatio: 4.0 / 3.0) {
+                    PlayStationArtwork(
+                        image: PlayStationImageResolver.station(for: node, in: snapshot.result),
+                        title: node.name ?? "",
+                        aspectRatio: 4.0 / 3.0,
+                        cornerRadius: 0
+                    )
+                    .overlay { if node.locked == true { FreeExplorationTileLock() } }
+                } caption: {
+                    if let label = Self.chapterLabel(for: node, in: snapshot) {
+                        label.cyText(.caption).foregroundStyle(CYDS.Tone.text2)
+                    }
+                    FreeExplorationStoreName(name: node.name).cyText(.cardTitle)
+                }
+                VStack(alignment: .leading, spacing: CYDS.Space.x2) {
+                    if let title = node.gameTitle, !title.isEmpty {
+                        Text(verbatim: title).cyText(.meta).foregroundStyle(CYDS.Tone.text2).lineLimit(2)
+                    }
+                    if let open = node.openStatus, !open.isEmpty {
+                        Text(verbatim: open).cyText(.caption).foregroundStyle(CYDS.Tone.text3)
+                    }
+                    CYStatusChip(LocalizedStringKey(FreeExplorationPresentation.state(of: node, in: snapshot).titleKey), tone: .neutral)
+                    Group {
+                        if snapshot.isStoryLocked(node) {
+                            CYStatusChip("playFree.story.locked", tone: .neutral, systemImage: "lock.fill")
+                                .accessibilityLabel(Text("playFree.story.locked.a11y"))
+                                .accessibilityIdentifier("playFree.story.locked.\(node.id)")
+                        } else if node.visitedByTeam == true {
+                            CYStatusChip("playFree.story.visitedByTeam", tone: .info, systemImage: "person.2")
+                        }
+                    }
+                    .cyMotion(.smooth, value: snapshot.isStoryLocked(node))
+                }
+                .padding(.horizontal, CYDS.Space.x2)
+                .padding(.bottom, CYDS.Space.x2)
+            }
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            .cyDomainCard(radius: CYDS.Radius.card, padding: CYDS.Space.x1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("playFree.store.\(node.id)")
+    }
+}
+
+/// Interactive holographic foil booster pack: drag to tilt and catch specular shimmer, pull across the tear line
+/// or tap to tear open with medium impact haptic and morph into the staggered store card grid.
+@MainActor private struct FreeExplorationFoilPack: View {
+    let topicName: String
+    let storeCount: Int
+    let tearing: Bool
+    let onOpen: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var dragOffset: CGSize = .zero
+    @State private var isDragging = false
+
+    private var tiltX: Double {
+        guard !reduceMotion else { return 0 }
+        return Double(max(-10, min(10, -dragOffset.height / 8)))
+    }
+
+    private var tiltY: Double {
+        guard !reduceMotion else { return 0 }
+        return Double(max(-10, min(10, dragOffset.width / 8)))
+    }
+
+    private var shimmerShift: CGFloat {
+        guard !reduceMotion else { return 0 }
+        return max(-1, min(1, dragOffset.width / 90))
+    }
+
+    var body: some View {
+        Button(action: onOpen) {
+            VStack(spacing: CYDS.Space.x5) {
+                tearSeam
+                Spacer(minLength: CYDS.Space.x2)
+                VStack(spacing: CYDS.Space.x2) {
+                    Text(verbatim: topicName)
+                        .cyText(.sectionTitle)
+                        .cyLookTitle()
+                        .foregroundStyle(CYDS.Tone.onAccent)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                    Text("playFree.meta.stores \(storeCount)")
+                        .cyText(.caption, weight: .semibold)
+                        .foregroundStyle(CYDS.Tone.onAccent.opacity(0.72))
+                }
+                Spacer(minLength: CYDS.Space.x2)
+                ctaPill
+            }
+            .frame(maxWidth: .infinity, minHeight: 260)
+            .padding(CYDS.Space.x5)
+            .background { foilSurface }
+            .overlay { shimmerOverlay }
+            .clipShape(RoundedRectangle(cornerRadius: CYDS.Radius.sheet, style: .continuous))
+            .modifier(CYPackLiveDetail(active: !reduceMotion && !tearing && !isDragging))
+            .rotation3DEffect(.degrees(tiltX), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
+            .rotation3DEffect(.degrees(tiltY), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+            .rotationEffect(.degrees(tearing && !reduceMotion ? -3 : 0))
+            .scaleEffect(tearing && !reduceMotion ? 1.05 : (isDragging && !reduceMotion ? 1.02 : 1))
+            .opacity(tearing ? 0 : 1)
+            .cyMotion(.morph, value: dragOffset)
+            .cyMotion(.morph, value: tearing)
+        }
+        .buttonStyle(CYPackSquashButtonStyle(enabled: !reduceMotion))
+        .simultaneousGesture(tiltDragGesture)
+        .accessibilityLabel(Text("playFree.pack.open"))
+        .accessibilityIdentifier("playFree.pack.open")
+        .sensoryFeedback(.impact(weight: .medium), trigger: tearing)
+    }
+
+    private var tearSeam: some View {
+        HStack(spacing: CYDS.Space.x2) {
+            Image(systemName: "scissors")
+                .cyText(.caption)
+                .foregroundStyle(CYDS.Tone.onAccent.opacity(0.55))
+                .accessibilityHidden(true)
+            Rectangle()
+                .fill(CYDS.Tone.onAccent.opacity(0.28))
+                .frame(height: 1)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private var ctaPill: some View {
+        CYStatusChip("playFree.pack.open", tone: .neutral, systemImage: "sparkles")
+    }
+
+    private var foilSurface: some View {
+        MPAsset.Other.packFoil
+            .resizable()
+            .scaledToFill()
+            .accessibilityHidden(true)
+    }
+
+    private var shimmerOverlay: some View {
+        LinearGradient(
+            colors: [
+                CYDS.Tone.accent.opacity(0),
+                CYDS.Tone.accent.opacity(isDragging ? 0.34 : 0.14),
+                CYDS.Tone.accent.opacity(0)
+            ],
+            startPoint: UnitPoint(x: 0.15 + shimmerShift * 0.45, y: 0),
+            endPoint: UnitPoint(x: 0.85 + shimmerShift * 0.45, y: 1)
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var tiltDragGesture: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .onChanged { value in
+                isDragging = true
+                dragOffset = value.translation
+            }
+            .onEnded { value in
+                let shouldTear = abs(value.translation.width) > 56 || value.translation.height < -48
+                isDragging = false
+                dragOffset = .zero
+                if shouldTear { onOpen() }
+            }
     }
 }
 /// MP `fx-tile__lock`: lock glyph + 前路未知 centred on the tile photo of a shop the route has not opened yet.
@@ -178,7 +309,7 @@ extension FreeExplorationCardBrowser {
                             .cyText(.micro, monospacedDigit: true)
                             .lineLimit(1)
                             .minimumScaleFactor(0.5)
-                            .contentTransition(.numericText(value: Double(done)))
+                            .cyNumericRoll(Double(done))
                     }
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel(Text("playFree.redeemed.count \(done) \(total)"))
@@ -209,15 +340,15 @@ extension FreeExplorationCardBrowser {
         }
         if reduceMotion { dealt = count; packOpen = true; return }
         packStartedAt = Date()
-        withAnimation(CYMotion.celebrate) { tearing = true }
+        withAnimation(CYMotion.morph) { tearing = true }
         packTask = Task { @MainActor in
             defer { packTask = nil; packStartedAt = nil }
-            try? await Task.sleep(for: .milliseconds(320))
+            try? await Task.sleep(for: .milliseconds(260))
             guard !Task.isCancelled else { return }
             dealt = 0; dealing = true
-            withAnimation(CYMotion.smooth) { packOpen = true }
+            withAnimation(CYMotion.morph) { packOpen = true }
             for index in 0..<count {
-                try? await Task.sleep(for: .milliseconds(70))
+                try? await Task.sleep(for: .seconds(CYMotion.Stagger.item))
                 guard !Task.isCancelled else { return }
                 withAnimation(CYMotion.enter) { dealt = index + 1 }
             }
@@ -717,7 +848,7 @@ struct FreeExplorationStoreName: View {
                     Task { await arrival.arrive(nodeID: nodeID, context: context) }
                 }
                 .cySheet(isPresented: $askingPurpose) {
-                    CYSheet("playFree.visit.purposeTitle", onClose: { askingPurpose = false }) {
+                    CYSheet("playFree.visit.purposeTitle") {
                         EmptyView()
                     } footer: {
                         VStack(spacing: CYDS.Space.x2) {

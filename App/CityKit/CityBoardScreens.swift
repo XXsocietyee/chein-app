@@ -77,7 +77,11 @@ struct CityBoardView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "flag").accessibilityHidden(true)
                     Text(verbatim: copy("持有 \(holdings.count) / \(holdings.limit)", "Holding \(holdings.count) / \(holdings.limit)"))
-                    if let rent = store.todayRent { Text(verbatim: copy("今天 +\(rent) 积分", "Today +\(rent) pts")) }
+                        .cyNumericRoll(Double(holdings.count))
+                    if let rent = store.todayRent {
+                        Text(verbatim: copy("今天 +\(rent) 积分", "Today +\(rent) pts"))
+                            .cyNumericRoll(Double(rent))
+                    }
                 }
                 .cyText(.caption, weight: .semibold).foregroundStyle(palette.textPrimary)
                 .padding(.horizontal, 10).padding(.vertical, 6).cyGlass(in: Capsule()).padding(CYSpacing.md)
@@ -89,21 +93,29 @@ struct CityBoardView: View {
         .accessibilityLabel(Text(verbatim: copy("领地缩略图，\(mine.count) 个地点", "Territory preview, \(mine.count) places")))
     }
 
-    /// Stats without a box (xrefs-1 B.1 / Adopt 4): three numbers, two hairlines; 积分 rolls when it changes.
+    /// Stats without a box (xrefs-1 B.1 / Adopt 4): three numbers, two hairlines; all three roll on change.
     private var statStrip: some View {
         CYPlainStatRow(stats: [
             CYPlainStat(id: "points", value: store.points?.balance.map(String.init) ?? "—",
                         label: copy("积分", "Points") + (store.points?.pending.map { $0 > 0 ? copy(" · +\($0) 待入账", " · +\($0) pending") : "" } ?? ""),
                         rollValue: store.points?.balance.map(Double.init)),
-            CYPlainStat(id: "holding", value: store.holdings.map { "\($0.count) / \($0.limit)" } ?? "—", label: copy("持有", "Holding")),
-            CYPlainStat(id: "season", value: seasonLeft ?? "—", label: copy("赛季剩余", "Season left"))
+            CYPlainStat(id: "holding", value: store.holdings.map { "\($0.count) / \($0.limit)" } ?? "—",
+                        label: copy("持有", "Holding"),
+                        rollValue: store.holdings.map { Double($0.count) }),
+            CYPlainStat(id: "season", value: seasonLeft ?? "—",
+                        label: copy("赛季剩余", "Season left"),
+                        rollValue: seasonDaysLeft.map(Double.init))
         ])
         .padding(.vertical, CYSpacing.sm)
     }
 
-    private var seasonLeft: String? {
+    private var seasonDaysLeft: Int? {
         guard let ends = store.season?.freezesAt ?? store.season?.endsAt else { return nil }
-        let days = max(0, Int(ceil(ends.date.timeIntervalSinceNow / 86_400)))
+        return max(0, Int(ceil(ends.date.timeIntervalSinceNow / 86_400)))
+    }
+
+    private var seasonLeft: String? {
+        guard let days = seasonDaysLeft else { return nil }
         return copy("\(days) 天", "\(days) d")
     }
 
@@ -265,7 +277,10 @@ struct CityRentLedgerView: View {
                         }
                         if !typeSize.isAccessibilitySize { Spacer() }
                         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 2) {
-                            Text(verbatim: "+\(event.granted)").cyText(.cardTitle, monospacedDigit: true).foregroundStyle(palette.textPrimary)
+                            Text(verbatim: "+\(event.granted)")
+                                .cyText(.cardTitle, monospacedDigit: true)
+                                .foregroundStyle(palette.textPrimary)
+                                .cyNumericRoll(Double(event.granted))
                             CityStatusTag(text: stateLabel(event.yieldState), tone: event.yieldState == .void ? .error : .neutral)
                         }
                     }
@@ -291,7 +306,7 @@ struct CityRentLedgerView: View {
     private func total(_ value: Int64?, _ label: String) -> some View {
         VStack(alignment: typeSize.isAccessibilitySize ? .leading : .center, spacing: 2) {
             Text(verbatim: value.map { "\($0)" } ?? PageTemplateVoiceOver.dash).cyText(.dataXL).foregroundStyle(palette.textPrimary)
-                .contentTransition(.numericText(value: Double(value ?? 0)))
+                .cyNumericRoll(Double(value ?? 0))
                 .accessibilityLabel(value.map { Text(verbatim: "\($0)") } ?? Text("growth.unknownValue"))
             Text(verbatim: label).cyText(.caption).foregroundStyle(palette.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

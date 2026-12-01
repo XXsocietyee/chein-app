@@ -27,6 +27,7 @@ struct CitySheetHost: View {
     @ScaledMetric(relativeTo: .body) private var goneDetent: CGFloat = 200
     @Environment(\.cyPalette) private var palette
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Over the live map at the 420 pt detent the sheet is the system material, so the map (the product) shows through;
     /// expanded it is opaque (xrefs-1 B.1 / Adopt 11). Reduce Transparency: always opaque. Nothing inside adds a material.
@@ -67,6 +68,9 @@ struct CitySheetHost: View {
                     .padding().presentationDetents([.height(goneDetent)])
             }
         }
+        .id(route.id)
+        .transition(.cyBlurSwap(reduceMotion: reduceMotion))
+        .cyMotion(.smooth, value: route.id)
         .presentationDragIndicator(.visible)
         .presentationBackground(sheetGround)
         .themeDomain(.player)
@@ -222,11 +226,16 @@ struct CityPropertySheet: View {
                 CityDeedCard(place: display, size: expanded ? .full : .sheet)
                     .animation(reduceMotion ? CYMotion.fade : CityTokens.sheetSpring, value: expanded)
                 banner
+                    .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 table
+                    .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 if let issue = store.issueCode {
                     CityBanner(text: CityReasonCopy.text(issue, chinese: copy.chinese), symbol: "exclamationmark.circle", tone: .error)
+                        .transition(.cyBlurSwap(reduceMotion: reduceMotion))
                 }
             }
+            .cyMotion(.smooth, value: display.ownership)
+            .cyMotion(.smooth, value: store.issueCode)
             .padding(.horizontal, CYSpacing.pageHorizontal)
             .padding(.bottom, CYSpacing.lg)
         }
@@ -325,7 +334,8 @@ struct CityPropertySheet: View {
                     .accessibilityIdentifier("city.property.claim")
                 if let holdings = store.holdings {
                     Text(verbatim: copy("持有 \(holdings.count) / \(holdings.limit)", "Holding \(holdings.count) / \(holdings.limit)"))
-                        .cyText(.caption).monospacedDigit().foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity)
+                        .cyText(.caption).foregroundStyle(palette.textSecondary).frame(maxWidth: .infinity)
+                        .cyNumericRoll(Double(holdings.count))
                         .accessibilityLabel(Text(verbatim: copy("持有 \(holdings.count)，共 \(holdings.limit)", "Holding \(holdings.count) of \(holdings.limit)")))
                 }
             case .other:
