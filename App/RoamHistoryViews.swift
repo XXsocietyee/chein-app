@@ -412,11 +412,12 @@ struct RoamHistoryLiveOwner: Equatable, Hashable {
                                     .accessibilityAddTraits(.isHeader)
                                 if !detailTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                                 if let date = record.recordedAt {
-                                    Text(date, format: .dateTime.year().month().day().weekday(.abbreviated))
+                                    // MP scene-roam-session wxml:14 `dateFull` (M月D日 周X, no year).
+                                    Text(date, format: .dateTime.month().day().weekday(.abbreviated))
                                         .cyText(.caption).foregroundStyle(CYColor.textSecondary)
                                 }
                             }
-                            RoamSavedRouteReplayView(reader: reader, record: record)
+                            RoamSavedRouteReplayView(reader: reader, record: record).environment(\.roamSketchSessionEmptyCopy, true)
                         }
                     }
                     RoamRecordedStats(record: record)

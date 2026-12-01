@@ -310,9 +310,19 @@ struct RoamExperienceCard<Content: View>: View {
             .cyDomainCard(radius: CYRadius.lg, padding: CYSpacing.lg)
     }
 }
+/// G8-journey S: the session replay card (MP scene-roam-session wxml:30) says 这次没有记录到连续轨迹 for an empty track;
+/// other sketch hosts keep their own empty line.
+private struct RoamSketchSessionEmptyCopyKey: EnvironmentKey { static let defaultValue = false }
+extension EnvironmentValues {
+    var roamSketchSessionEmptyCopy: Bool {
+        get { self[RoamSketchSessionEmptyCopyKey.self] }
+        set { self[RoamSketchSessionEmptyCopyKey.self] = newValue }
+    }
+}
 struct RoamRouteSketchView: View {
     let record: RoamHistoryRecord
     var visibleSegments: Int? = nil
+    @Environment(\.roamSketchSessionEmptyCopy) private var sessionEmptyCopy
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     var body: some View {
         let sketch = RoamRouteSketch(track: record.track, places: record.pois.map(\.point))
@@ -323,7 +333,9 @@ struct RoamRouteSketchView: View {
             shape.fill(LinearGradient(colors: [CYNight.indigo, CYNight.ink1], startPoint: .top, endPoint: .bottom))
             shape.strokeBorder(CYNight.glassEdgeBottom, lineWidth: 1)
             if sketch.track.isEmpty {
-                Label("roam.experience.noTrack", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                Label { if sessionEmptyCopy { G8JS.text("g8js.session.noTrack") } else { Text("roam.experience.noTrack") } } icon: {
+                    Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
+                }
                     .font(.caption).foregroundStyle(CYColor.textSecondary).padding()
             } else {
                 Canvas { context, size in
@@ -357,7 +369,8 @@ struct RoamRouteSketchView: View {
         }.frame(height: 180)
             .clipShape(shape)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
+            .accessibilityLabel(sketch.track.isEmpty && sessionEmptyCopy ? G8JS.text("g8js.session.noTrack")
+                : Text(sketch.track.isEmpty ? "roam.experience.noTrack" : "roam.experience.routeSketch"))
     }
 }
 struct RoamRecordedStats: View {
@@ -448,8 +461,14 @@ struct RoamRecordedStats: View {
                     .accessibilityLabel(Text("roamRouteReplay.progress"))
                     .accessibilityValue(Text(replay.progress, format: .percent.precision(.fractionLength(0))))
                     .accessibilityIdentifier("roamRouteReplay.progress")
-                Text(LocalizedStringKey(replay.phase == .playing ? "roamRouteReplay.playing" : (replay.phase == .completed ? "roamRouteReplay.completed" : "roamRouteReplay.ready")))
-                    .font(.caption).foregroundStyle(.secondary)
+                // G8-journey S (MP scene-roam-session wxml:34-35): 正在沿足迹前进 · N% while playing, 路线回放完成 when done,
+                // and no line while idle (the app-only 完整足迹 · 可随时回放 is gone).
+                if replay.phase == .playing {
+                    G8JS.text("g8js.session.replayPlaying \(Int((replay.progress * 100).rounded()))")
+                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                } else if replay.phase == .completed {
+                    Text("roamRouteReplay.completed").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
         .onAppear { visible = true; synchronize() }

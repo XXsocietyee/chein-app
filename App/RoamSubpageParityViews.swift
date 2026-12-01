@@ -182,18 +182,28 @@ struct RoamExportUnavailableView: View {
     }
 }
 
-/// `subpackageRoam/session` page subtitle under the 本次漫游 title: `dateFull · time`.
+/// `subpackageRoam/session` page subtitle under the 本次漫游 title: `dateFull · startTime` (session index.wxml:8,
+/// index.js:170-173: `M月D日 周X` without a year, then the start time `HH:mm`). The native record's `ts` is its start.
 struct RoamSessionParityHeader: View {
     let record: RoamHistoryRecord
     var body: some View {
         if let date = record.recordedAt {
             HStack(spacing: 4) {
-                Text(date, format: .dateTime.year().month().day().weekday(.abbreviated))
-                if let time = record.durationText { Text(verbatim: "· " + time) }
+                Text(date, format: .dateTime.month().day().weekday(.abbreviated))
+                if let start = Self.startTime(record) { Text(verbatim: "· " + start).monospacedDigit() }
             }
             .cyText(.bodyCompact).foregroundStyle(CYColor.textSecondary)
             .accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.session.header")
         }
+    }
+    /// MP `formatStartTime`: zero-padded `HH:mm` of the start; nil when the record has no usable timestamp.
+    static func startTime(_ record: RoamHistoryRecord, timeZone: TimeZone = .current) -> String? {
+        guard let date = record.recordedAt else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        guard let hour = parts.hour, let minute = parts.minute else { return nil }
+        return String(format: "%02d:%02d", hour, minute)
     }
 }
 
@@ -430,18 +440,32 @@ struct RoamShareLinkDormantNotice: View {
     var body: some View {
         let card = RoamPOINodePresentation(node)
         VStack(alignment: .leading, spacing: 10) {
+            // G8-journey S: MP scene-roam-poi-detail wxml:8 `官方据点 · 免费地点挑战` for a node without a merchant.
+            if node.merchantId == nil {
+                G8JS.text("g8js.poi.role").cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("g8js.poi.role")
+            }
             Text("roamSub.w208.poi.badge").cyText(.meta, weight: .semibold).foregroundStyle(.tint)
-            if let title = node.templateTitle { Text(verbatim: title).cyText(.cardTitle) }
-            else if !node.name.isEmpty { Text(verbatim: node.name).cyText(.cardTitle) }
-            else { Text("roamSub.w208.poi.taskUnknown").cyText(.cardTitle) }
+            // MP wxml:38 `node.templateTitle || node.name || '—'`.
+            Text(verbatim: G8JSPOINodeLines.title(node)).cyText(.cardTitle)
             if card.offline {
-                Text(LocalizedStringKey(card.offlineKeepsVoucher ? "roamSub.w208.poi.offlineVoucher" : "roamSub.w208.poi.offline"))
+                // MP wxml:39 节点已下线，保留历史记录(，已打卡待核销的券仍可出码领取).
+                G8JS.text(card.offlineKeepsVoucher ? "g8js.poi.offlineVoucher" : "g8js.poi.offline")
                     .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("roamSub.w208.poi.offline")
             }
             HStack(spacing: 0) {
-                Text(LocalizedStringKey(card.validationKey))
+                // MP wxml:40: a photo node says 到场拍照，观察答题，收藏勋章 instead of the method label.
+                if node.photoRequired { G8JS.text("g8js.poi.metaPhoto") } else { Text(LocalizedStringKey(card.validationKey)) }
                 if card.grantsCoupon { Text("roamSub.w208.poi.coupon") }
             }.cyText(.bodyCompact).accessibilityElement(children: .combine).accessibilityIdentifier("roamSub.w208.poi.method")
+            if node.photoRequired {
+                // MP wxml:41-42: the photo brief, then the privacy line.
+                if let brief = G8JSPOINodeLines.photoBrief(node) { Text(verbatim: brief).cyText(.bodyCompact) }
+                G8JS.text("g8js.poi.photoPrivacy").cyText(.meta).foregroundStyle(.secondary)
+            }
+            if let badgeKey = G8JSPOINodeLines.badgeKey(node) {
+                // MP wxml:45: the badge line for a node with a badge code.
+                G8JS.text(LocalizedStringKey(badgeKey)).cyText(.meta).foregroundStyle(.secondary).accessibilityIdentifier("g8js.poi.badgeLine")
+            }
             if showsFavorite {
                 Label(LocalizedStringKey(node.favorited ? "roamSub.w208.poi.favorited" : "roamSub.w208.poi.favorite"), systemImage: node.favorited ? "heart.fill" : "heart")
                     .cyText(.bodyCompact).foregroundStyle(.secondary).accessibilityIdentifier("roamSub.w208.poi.favoriteState")
@@ -455,8 +479,10 @@ struct RoamShareLinkDormantNotice: View {
                 }.buttonStyle(.borderedProminent).frame(minHeight: 44)
                     .accessibilityIdentifier("roamSub.w208.poi.primary")
             } else if card.primary != .interact {
-                // Completed / pending states are status, not an action.
-                Label(LocalizedStringKey(card.primaryKey), systemImage: card.primary == .completed ? "checkmark.seal" : "lock")
+                // Completed / pending states are status, not an action. MP wxml:80: 挑战已完成, or the disabled 开始挑战.
+                Label { G8JS.text(LocalizedStringKey(G8JSPOINodeLines.statusKey(card.primary))) } icon: {
+                    Image(systemName: card.primary == .completed ? "checkmark.seal" : "lock")
+                }
                     .cyText(.bodyMedium).foregroundStyle(.secondary)
                     .accessibilityIdentifier("roamSub.w208.poi.primary")
             }
@@ -469,8 +495,9 @@ struct RoamPOIUnavailableView: View {
     var onBack: (() -> Void)? = nil
     var body: some View {
         // MP scene-roam-poi-detail `unavailable`: 节点未开放或已下线 + 返回地图, no sub line.
-        CYEmptyState(systemImage: "mappin.slash", "roamSub.w208.poi.unavailable",
-                     actionTitle: onBack == nil ? nil : "roamSub.w208.poi.backToMap", action: onBack)
+        // G8-journey S: wave2 copy 节点未开放或已下线 (wxml:3).
+        CYEmptyState(systemImage: "mappin.slash", "g8js.poi.unavailable", tableName: G8JS.table,
+                     actionTitle: onBack == nil ? nil : "g8js.poi.backToMap", action: onBack)
             .accessibilityIdentifier("roamSub.w208.poi.unavailable")
     }
 }
@@ -480,8 +507,9 @@ struct RoamPOIMissingView: View {
     var onBack: (() -> Void)? = nil
     var body: some View {
         // MP scene-roam-poi-detail `empty`: missing-param (info glyph), 找不到这个节点 + 返回地图, no sub line.
-        CYEmptyState(systemImage: "info.circle", "roamSub.w208.poi.missing",
-                     actionTitle: onBack == nil ? nil : "roamSub.w208.poi.backToMap", action: onBack)
+        // G8-journey S: wave2 copy 找不到这个节点 (wxml:4).
+        CYEmptyState(systemImage: "info.circle", "g8js.poi.missing", tableName: G8JS.table,
+                     actionTitle: onBack == nil ? nil : "g8js.poi.backToMap", action: onBack)
             .accessibilityIdentifier("roamSub.w208.poi.missing")
     }
 }
@@ -617,6 +645,7 @@ struct RoamPOIMissingView: View {
             TextField("roamSub.w208.stamp.placeholder", text: $note, axis: .vertical)
                 .lineLimit(2...4).textFieldStyle(.roundedBorder)
                 .onChange(of: note) { _, value in if value.count > RoamStampSlip.captionLimit { note = String(value.prefix(RoamStampSlip.captionLimit)) } }
+                .accessibilityLabel(G8JS.text("g8js.stamp.noteLabel")) // MP citystamp wxml:45 aria-label
                 .accessibilityIdentifier("roamSub.w208.stamp.note")
         }
         .padding(12)
@@ -868,5 +897,30 @@ struct RoamStampSlipPhotoView: View {
         .clipShape(RoundedRectangle(cornerRadius: CYRadius.inner))
         .accessibilityLabel(Text("roam.experience.stampImage"))
         .accessibilityIdentifier("roamSub.w208.stamp.photo")
+    }
+}
+
+/// G8-journey S: wave2 `scene-roam-poi-detail` node-card lines (wxml:38-45, 80) as pure rules.
+enum G8JSPOINodeLines {
+    /// `node.templateTitle || node.name || '—'`.
+    static func title(_ node: RoamNodeDetail) -> String {
+        for raw in [node.templateTitle, node.name] {
+            if let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty { return text }
+        }
+        return "—"
+    }
+    /// `photoRequireDesc`, shown only on a photo node; blank → nothing.
+    static func photoBrief(_ node: RoamNodeDetail) -> String? {
+        guard node.photoRequired, let text = node.photoRequireDesc?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return nil }
+        return text
+    }
+    /// Badge line only when the node carries a badge code: done → 地点挑战已完成…, else 完成挑战，收藏….
+    static func badgeKey(_ node: RoamNodeDetail) -> String? {
+        guard let code = node.badgeCode?.trimmingCharacters(in: .whitespacesAndNewlines), !code.isEmpty else { return nil }
+        return node.completed ? "g8js.poi.badge.done" : "g8js.poi.badge.todo"
+    }
+    /// Status label for a non-interactive primary: 挑战已完成, or the MP disabled 开始挑战.
+    static func statusKey(_ primary: RoamPOINodePresentation.PrimaryAction) -> String {
+        primary == .completed ? "g8js.poi.primary.completed" : "g8js.poi.primary.start"
     }
 }
