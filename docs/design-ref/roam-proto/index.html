@@ -1,0 +1,1617 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>漫游 / 漫游护照 · 可点击原型 v3</title>
+<!--
+  v3 · 2026-10-14
+  Scope: roam home (开始漫游 / 漫游护照), live roam, map entry (附近的队伍 + 随机开局), 我的队伍, team detail,
+         and the 11 deferred cloud22 tools that launch with roam/map. The other 11 stay offline.
+  References: Nike Run Club iOS (structure, numerals, stat grids, reward rows, START button)
+              Revolut Business iOS Feb 2026 (dark surfaces, grouped cards, rows, chips, keypad, pills, timelines).
+  Field names, rules and state copy come from the current roam code (hengyin working copy) and the
+  cloud22 archive pages (feature/cloud22-deferred-20261013, c7812980e4). Numbers are sample data.
+  1px here = 1.923rpx in the mini program.
+-->
+<style>
+:root{
+  --bg:#000; --home:#111; --s1:#1C1C1E; --s2:#2C2C2E; --s3:#3A3A3C;
+  --line:rgba(255,255,255,.08); --t1:#fff; --t2:#8E8E93; --t3:#636366;
+  --ok:#34C759; --warn:#FF9F0A; --bad:#FF453A; --blue:#0A84FF; --lit:#7CF0A0;
+  --r:20px; --ri:12px; --pad:20px;
+  --ease:cubic-bezier(.2,.82,.2,1);
+  --sys:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#E9E9EB;font-family:var(--sys);color:#111;display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 24px 60px;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,textarea{font:inherit}
+.reduced *{transition:none!important;animation:none!important}
+
+/* ---------- phone ---------- */
+.phone{position:relative;flex:none;width:390px;height:844px;border-radius:52px;overflow:hidden;background:var(--home);color:var(--t1);
+  box-shadow:0 0 0 11px #0c0c0c,0 0 0 12px #333,0 30px 60px rgba(0,0,0,.3);user-select:none;-webkit-user-select:none}
+.sb{position:absolute;top:0;left:0;right:0;height:54px;z-index:400;display:flex;align-items:center;justify-content:space-between;padding:0 32px 0 40px;font-size:16px;font-weight:600;pointer-events:none}
+.capsule{position:absolute;top:56px;right:10px;z-index:400;width:87px;height:32px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:space-around;padding:0 10px;pointer-events:none}
+.capsule i{width:4px;height:4px;border-radius:2px;background:#fff;box-shadow:6px 0 #fff,-6px 0 #fff}
+.capsule b{width:1px;height:18px;background:rgba(255,255,255,.2)}
+.capsule u{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
+.layer{position:absolute;inset:0}
+.press{transition:opacity .08s,transform .12s var(--ease);cursor:pointer}
+.press:active{opacity:.75;transform:scale(.98)}
+
+/* ---------- home ---------- */
+.home{background:var(--home);display:flex;flex-direction:column}
+.h-head{flex:none;padding:58px 0 0 24px;height:98px}
+.ava{width:40px;height:40px;border-radius:50%;background:linear-gradient(135deg,#6a6f78,#2a2d33);border:1px solid rgba(255,255,255,.12)}
+.h-title{flex:none;padding:18px 24px 0;font-size:30px;font-weight:700;letter-spacing:-1px;line-height:36px}
+.h-tabs{flex:none;display:flex;gap:28px;padding:18px 24px 0;height:56px;position:relative;z-index:3}
+.h-tab{font-size:16px;color:var(--t2);padding-bottom:10px;position:relative}
+.h-tab.on{color:#fff;font-weight:600}
+.h-tab.on::after{content:'';position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:1px;background:#fff}
+.h-banner{position:relative;z-index:3;margin:12px 24px 0;padding:14px 16px;border-radius:16px;background:var(--s1);display:flex;gap:12px;align-items:center}
+.h-banner p{font-size:13px;color:var(--t2);margin-top:2px;line-height:1.4}
+.h-banner .t{font-size:15px;font-weight:600}
+.h-start{position:relative;flex:1;min-height:0;display:flex;flex-direction:column}
+.h-stage{position:absolute;inset:0;opacity:.6}
+.h-shade{position:absolute;inset:0;background:linear-gradient(180deg,var(--home) 0%,rgba(17,17,17,.35) 35%,rgba(17,17,17,.2) 60%,var(--home) 100%)}
+.cards{position:relative;z-index:3;flex:none;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:24px;padding:16px 24px 0;scrollbar-width:none}
+.cards::-webkit-scrollbar{display:none}
+.acard{position:relative;flex:none;width:300px;height:204px;scroll-snap-align:start;border-radius:18px;overflow:hidden;background:var(--s1);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.acard svg.art{position:absolute;inset:0;width:100%;height:100%}
+.acard .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.82))}
+.acard .cp{position:absolute;left:18px;right:70px;bottom:16px}
+.acard .k{font-size:12px;color:rgba(255,255,255,.7);letter-spacing:.3px}
+.acard .tt{font-size:22px;font-weight:800;letter-spacing:-.5px;margin-top:2px}
+.acard .ss{font-size:13px;color:rgba(255,255,255,.75);margin-top:3px}
+.acard .go{position:absolute;right:16px;bottom:16px;width:44px;height:44px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center}
+.dots{position:relative;z-index:3;display:flex;gap:6px;padding:14px 24px 0;height:30px}
+.dots i{width:6px;height:6px;border-radius:3px;background:#48484A;transition:width .2s var(--ease),background .2s}
+.dots i.on{width:18px;background:#fff}
+.peek{position:relative;z-index:3;margin-top:auto;padding:14px 0 16px;background:linear-gradient(180deg,transparent,rgba(17,17,17,.7) 40%,var(--home))}
+.peek h4{padding:0 24px 12px;font-size:15px;font-weight:700;display:flex;justify-content:space-between}
+.peek h4 span{font-size:13px;color:var(--t2);font-weight:500}
+.peek-row{display:flex;gap:12px;overflow-x:auto;padding:0 24px;scrollbar-width:none}
+.peek-row::-webkit-scrollbar{display:none}
+.ecard{position:relative;flex:none;width:250px;height:118px;border-radius:14px;overflow:hidden;background:var(--s1)}
+.ecard .sh{position:absolute;inset:0;background:linear-gradient(180deg,transparent 20%,rgba(0,0,0,.85))}
+.ecard .cp{position:absolute;left:14px;right:14px;bottom:12px}
+.ecard .tg{font-size:10px;color:rgba(255,255,255,.75)} .ecard .ti{font-size:14px;font-weight:700;margin-top:3px} .ecard .me{font-size:10px;color:rgba(255,255,255,.7);margin-top:3px}
+.peek-state{margin:0 24px;height:118px;border-radius:14px;background:var(--s1);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.peek-state span{font-size:12px;color:var(--t2);font-weight:500;margin-top:4px}
+.tabbar{flex:none;height:83px;background:#111;border-top:1px solid rgba(255,255,255,.06);display:flex;justify-content:space-around;padding-top:8px;position:relative;z-index:4}
+.tabbar div{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:var(--t3)}
+.tabbar div.on{color:#fff}
+.pp{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:20px}
+.pp::-webkit-scrollbar{display:none}
+.pp-stats{display:grid;grid-template-columns:repeat(4,1fr);padding:14px 24px 20px}
+.pp-stats .v{font-size:24px;font-weight:800;font-style:italic;letter-spacing:-.8px;font-variant-numeric:tabular-nums}
+.pp-stats .k{font-size:11px;color:var(--t2);margin-top:3px}
+.hrow{display:flex;gap:10px;overflow-x:auto;padding:0 24px;scrollbar-width:none}
+.hrow::-webkit-scrollbar{display:none}
+.tile{flex:none;width:150px;position:relative}
+.tile .bx{position:relative;width:150px;height:150px;border-radius:16px;overflow:hidden;background:var(--s1);display:flex;align-items:center;justify-content:center}
+.tile .bx svg.art{position:absolute;inset:0;width:100%;height:100%}
+.tile .t{font-size:14px;font-weight:700;margin-top:8px} .tile .s{font-size:12px;color:var(--t2);margin-top:2px}
+.new-tag{position:absolute;top:8px;left:8px;z-index:2;font-size:10px;font-weight:800;color:#000;background:var(--lit);padding:2px 7px;border-radius:6px;letter-spacing:.3px}
+.play{flex:none;width:300px;margin-top:22px;position:relative}
+.play .bx{position:relative;height:180px;border-radius:16px;overflow:hidden;background:var(--s1)}
+.play .bx svg.art{position:absolute;inset:0;width:100%;height:100%}
+.play .bx b{position:absolute;left:16px;bottom:14px;font-size:22px;font-weight:800;letter-spacing:-.4px}
+.play .s{font-size:12px;color:var(--t2);margin-top:7px}
+.closed>*:not(.closed-tag){opacity:.4}
+.closed-tag{position:absolute;top:10px;left:10px;z-index:2;font-size:11px;font-weight:700;color:#fff;background:rgba(0,0,0,.7);padding:3px 8px;border-radius:8px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;padding:24px 24px 12px;font-size:18px;font-weight:700}
+.sec-h span{font-size:13px;color:var(--t2);font-weight:500}
+
+/* ---------- shared screen type ---------- */
+.h-xl{font-size:30px;font-weight:700;letter-spacing:-.6px;line-height:36px;padding:8px var(--pad) 0}
+.sub{color:var(--t2);font-size:14px;line-height:20px;padding:6px var(--pad) 0}
+.sec{font-size:20px;font-weight:700;letter-spacing:-.3px;padding:28px var(--pad) 10px;display:flex;justify-content:space-between;align-items:baseline}
+.sec span{font-size:13px;color:var(--t2);font-weight:500}
+.eyebrow{color:var(--t2);font-size:15px}
+.num{font-weight:800;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.hero{font-size:92px;line-height:.95;font-weight:900;font-style:italic;letter-spacing:-4px;font-variant-numeric:tabular-nums}
+.group{margin:0 16px;background:var(--s1);border-radius:var(--r);overflow:hidden}
+.row{display:flex;align-items:center;gap:14px;padding:13px 16px;min-height:64px}
+.row+.row{border-top:1px solid var(--line)}
+.row .ic{width:40px;height:40px;border-radius:50%;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none;font-size:17px}
+.row .tx{flex:1;min-width:0}
+.row .t{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .s{font-size:13px;color:var(--t2);margin-top:3px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .v{font-size:15px;color:var(--t2);flex:none}
+.pill{display:flex;align-items:center;justify-content:center;gap:8px;height:52px;border-radius:26px;font-size:17px;font-weight:600;width:100%}
+.pill--w{background:#fff;color:#000}.pill--s{background:var(--s2);color:#fff}.pill--d{background:rgba(255,69,58,.14);color:var(--bad)}
+.pill[disabled],.pill.dis{opacity:.4;pointer-events:none}
+.spill{height:34px;padding:0 14px;border-radius:17px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;flex:none}
+.spill--w{background:#fff;color:#000}.spill--s{background:var(--s2);color:#fff}
+.badge{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.b-ok{background:rgba(52,199,89,.16);color:var(--ok)}.b-wait{background:rgba(255,159,10,.16);color:var(--warn)}
+.b-bad{background:rgba(255,69,58,.16);color:var(--bad)}.b-live{background:#fff;color:#000}.b-done{background:var(--s2);color:var(--t2)}
+.b-lead{background:#fff;color:#000}.b-plain{background:var(--s2);color:#C4CBD4}
+.hex{clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);display:flex;align-items:center;justify-content:center;flex:none}
+.tier-gold{background:linear-gradient(160deg,#F1DCA6,#C9A55A);color:#7A5A16}
+.tier-silver{background:linear-gradient(160deg,#E2E6EA,#9BA4AD);color:#4A525A}
+.tier-bronze{background:linear-gradient(160deg,#E7B48A,#A86A3E);color:#5C3415}
+.tier-lock{background:var(--s2);color:var(--t3)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);row-gap:22px;padding:0 var(--pad)}
+.stats .v{font-size:26px;font-weight:700;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.stats .l{font-size:13px;color:var(--t2);margin-top:2px}
+.state{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:70px 32px 40px;min-height:360px}
+.state .ill{width:64px;height:64px;border-radius:50%;background:var(--s1);display:flex;align-items:center;justify-content:center;margin-bottom:18px;color:var(--t2)}
+.state .t{font-size:19px;font-weight:700} .state .s{font-size:14px;color:var(--t2);margin-top:8px;line-height:1.5;max-width:290px}
+.state .pill{width:auto;padding:0 28px;margin-top:24px;height:46px;font-size:16px}
+.skel{background:linear-gradient(90deg,var(--s1) 0%,var(--s2) 50%,var(--s1) 100%);background-size:200% 100%;animation:sk 1.2s linear infinite;border-radius:var(--r)}
+@keyframes sk{from{background-position:200% 0}to{background-position:-200% 0}}
+.spin{width:22px;height:22px;border-radius:50%;border:2.5px solid var(--s3);border-top-color:#fff;animation:rot .8s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.banner{margin:0 16px 12px;padding:12px 14px;border-radius:14px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;line-height:1.45}
+.banner--warn{background:rgba(255,159,10,.14);color:#FFD59A}.banner--info{background:var(--s1);color:var(--t2)}
+.banner b{color:#fff;font-weight:700;padding:6px 4px;flex:none}
+.note{margin:14px 16px 0;padding:12px 14px;border-radius:14px;background:var(--s1);color:var(--t2);font-size:12.5px;line-height:1.55;display:flex;gap:10px}
+.note svg{flex:none;margin-top:1px}
+.chips{display:flex;gap:8px;padding:14px 16px 0;overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}
+.chips.wrap{flex-wrap:wrap}
+.chip{height:34px;padding:0 15px;border-radius:17px;background:var(--s1);color:var(--t2);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px;flex:none;transition:background .15s,color .15s}
+.chip.on{background:#fff;color:#000}
+.seg{display:flex;margin:16px 16px 0;background:var(--s1);border-radius:12px;padding:3px}
+.seg div{flex:1;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;color:var(--t2)}
+.seg div.on{background:var(--s3);color:#fff}
+.field{margin:12px 16px 0;background:var(--s1);border-radius:14px;padding:10px 14px}
+.field label{display:block;font-size:12px;color:var(--t2)}
+.field input,.field textarea{width:100%;background:none;border:0;outline:0;color:#fff;font-size:16px;margin-top:4px;resize:none}
+.field textarea{min-height:110px;line-height:1.5}
+.field .cnt{text-align:right;font-size:11px;color:var(--t3)}
+.ck{width:24px;height:24px;border-radius:7px;border:2px solid var(--s3);flex:none;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.ck.on{background:var(--lit);border-color:var(--lit)}
+.tgl{width:46px;height:28px;border-radius:14px;background:var(--s3);position:relative;flex:none;transition:background .2s}
+.tgl::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .2s var(--ease)}
+.tgl.on{background:var(--ok)}.tgl.on::after{transform:translateX(18px)}
+
+/* ---------- sheets & pages ---------- */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.62);opacity:0;transition:opacity .2s linear;z-index:260}
+.dim.in{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;z-index:270;background:var(--bg);border-radius:28px 28px 0 0;transform:translateY(105%);transition:transform .32s var(--ease);display:flex;flex-direction:column;overflow:hidden}
+.sheet.in{transform:none}
+.sheet--full{top:100px}
+.sheet--half{max-height:80%}
+.sheet--child{z-index:280}
+.grab{flex:none;width:40px;height:4px;border-radius:2px;background:rgba(255,255,255,.22);margin:10px auto 0}
+.sh-top{flex:none;height:40px;position:relative}
+.sh-x,.sh-back{position:absolute;top:2px;width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.sh-x{right:12px}.sh-back{left:10px}
+.sh-body{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:34px;position:relative}
+.sh-body::-webkit-scrollbar{display:none}
+.page{position:absolute;inset:0;z-index:50;background:var(--bg);transform:translateX(100%);transition:transform .34s var(--ease);overflow:hidden;display:flex;flex-direction:column}
+.page.in{transform:none}
+.pg-top{flex:none;height:100px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 12px 6px;position:relative;z-index:5}
+.pg-bk{width:38px;height:38px;border-radius:19px;display:flex;align-items:center;justify-content:center}
+.pg-bk.glass{background:rgba(28,28,30,.85);backdrop-filter:blur(12px)}
+.pg-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;padding-bottom:40px;position:relative}
+.pg-scroll::-webkit-scrollbar{display:none}
+.pg-foot{flex:none;padding:12px 16px 30px;background:linear-gradient(180deg,rgba(0,0,0,0),#000 30%);display:flex;flex-direction:column;gap:10px}
+.fab{position:absolute;right:20px;bottom:34px;width:56px;height:56px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.5);z-index:6}
+
+/* history */
+.month{padding:24px var(--pad) 4px;font-size:20px;font-weight:700;letter-spacing:-.3px}
+.msum{display:flex;gap:20px;padding:0 var(--pad) 16px;color:var(--t2);font-size:15px}
+.rc{margin:0 16px 12px;background:var(--s1);border-radius:var(--r);padding:18px 18px 0;position:relative}
+.rc__top{display:flex;gap:14px;align-items:center}
+.rc__th{width:56px;height:56px;border-radius:var(--ri);background:var(--s2);flex:none;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.rc__d{font-size:15px;font-weight:600}.rc__t{font-size:14px;color:var(--t2);margin-top:2px}
+.rc__st{display:grid;grid-template-columns:repeat(3,1fr);padding:16px 0 18px}
+.rc__st .v{font-size:22px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
+.rc__st .l{font-size:13px;color:var(--t2);margin-top:1px}
+.rc__bd{border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;padding:14px 0 16px;color:var(--t2);font-size:13px}
+.tool-entry{display:flex;align-items:center;gap:12px;margin:0 16px 12px;padding:14px 16px;border-radius:var(--r);background:var(--s1)}
+.tool-entry .ic{width:40px;height:40px;border-radius:12px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none}
+.tool-entry .t{font-size:15px;font-weight:600}.tool-entry .s{font-size:12.5px;color:var(--t2);margin-top:2px}
+
+/* fake map */
+.map{position:absolute;inset:0;background:
+  linear-gradient(115deg,transparent 47%,rgba(255,255,255,.07) 47.4%,rgba(255,255,255,.07) 48.6%,transparent 49%),
+  linear-gradient(25deg,transparent 60%,rgba(255,255,255,.06) 60.4%,rgba(255,255,255,.06) 61.4%,transparent 61.8%),
+  linear-gradient(160deg,transparent 30%,rgba(90,140,110,.10) 30.5%,rgba(90,140,110,.10) 38%,transparent 38.5%),
+  repeating-linear-gradient(0deg,transparent 0 46px,rgba(255,255,255,.04) 46px 48px),
+  repeating-linear-gradient(90deg,transparent 0 58px,rgba(255,255,255,.04) 58px 60px),
+  radial-gradient(120% 80% at 70% 30%,#1d2229,#0b0d10)}
+.replay{position:relative;margin:28px 16px 0;height:230px;border-radius:var(--r);overflow:hidden}
+.replay .chip-l{position:absolute;left:12px;top:12px;background:rgba(0,0,0,.72);padding:6px 12px;border-radius:12px;font-size:13px}
+.replay .btn{position:absolute;right:12px;bottom:12px;background:#fff;color:#000;padding:8px 14px;border-radius:18px;font-size:14px;font-weight:600}
+.replay .btn.s{background:rgba(0,0,0,.72);color:#fff}
+.rp-bar{margin:12px 16px 0;height:3px;border-radius:2px;background:var(--s3);overflow:hidden}
+.rp-bar i{display:block;height:100%;background:#fff;width:0}
+
+/* stamps */
+.stk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 16px}
+.stk>div{aspect-ratio:1;border-radius:14px;position:relative;overflow:hidden;animation:pop .35s var(--ease) both}
+@keyframes pop{from{opacity:0;transform:scale(.92)}}
+.stk span{position:absolute;left:0;right:0;bottom:0;padding:16px 6px 7px;font-size:10.5px;font-weight:700;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.78));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stk .lock{border:1px dashed rgba(255,255,255,.18);display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:11px;font-weight:700;animation:none}
+
+/* events */
+.search{margin:16px 16px 0;height:44px;border-radius:22px;background:var(--s1);display:flex;align-items:center;gap:8px;padding:0 16px}
+.search input{flex:1;background:none;border:0;outline:0;color:#fff;font-size:15px}
+.search input::placeholder{color:var(--t2)}
+.tk-sum{padding:16px var(--pad) 12px;color:var(--t2);font-size:13px}
+.ev{margin:0 16px 14px;border-radius:var(--r);overflow:hidden;background:var(--s1);animation:pop .3s var(--ease) both}
+.ev__cv{height:170px;position:relative}
+.ev__cv .badge{position:absolute;left:14px;top:14px}
+.ev__cv .big{position:absolute;left:16px;bottom:14px;font-size:30px;font-weight:900;font-style:italic;letter-spacing:-1px}
+.ev__b{padding:14px 16px 16px}
+.ev__t{font-size:18px;font-weight:700;letter-spacing:-.3px}
+.ev__m{font-size:13px;color:var(--t2);margin-top:4px}
+.bar{height:4px;border-radius:2px;background:var(--s3);margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:2px;transition:width .4s var(--ease)}
+.bar-l{display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-top:6px}
+
+/* badge wall */
+.wall{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 10px;padding:26px 18px 40px;perspective:700px}
+.wall .w{display:flex;flex-direction:column;align-items:center;gap:8px;transition:transform .3s var(--ease)}
+.wall .w span{font-size:11px;color:var(--t2);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:80px}
+.wall .w.lock .hex{opacity:.45}
+.segi{display:inline-flex;margin:16px var(--pad) 0;background:var(--s1);border-radius:18px;padding:3px}
+.segi div{height:30px;padding:0 18px;border-radius:15px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--t2)}
+.segi div.on{background:#fff;color:#000}
+
+/* ---------- live roam ---------- */
+.lv{position:absolute;inset:0;background:#0b0d10;overflow:hidden}
+.lv svg.lvmap{position:absolute;inset:0;width:100%;height:100%}
+.lv-search{position:absolute;top:100px;left:16px;right:16px;z-index:10;height:44px;border-radius:22px;background:rgba(28,28,30,.92);backdrop-filter:blur(12px);display:flex;align-items:center;gap:8px;padding:0 16px;color:var(--t2);font-size:15px}
+.lv-prompt{position:absolute;top:154px;left:16px;right:16px;z-index:11}
+.zc{background:rgba(28,28,30,.96);backdrop-filter:blur(14px);border-radius:20px;padding:14px;animation:pop .3s var(--ease) both}
+.zc-row{display:flex;gap:12px;align-items:center}
+.zc-th{width:56px;height:56px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;font-size:26px}
+.zc .n{font-size:16px;font-weight:700}.zc .m{font-size:12.5px;color:var(--t2);margin-top:3px}
+.zc-x{position:absolute;right:10px;top:10px;width:30px;height:30px;display:flex;align-items:center;justify-content:center}
+.visit{position:relative;height:150px;border-radius:20px;overflow:hidden;animation:pop .3s var(--ease) both}
+.visit .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.1),rgba(0,0,0,.85))}
+.visit .c{position:absolute;left:16px;right:16px;bottom:14px}
+.visit .st{display:inline-flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;font-weight:600;padding:5px 10px;border-radius:10px;background:rgba(52,199,89,.2);color:#8FE3A6}
+.lv-card{position:absolute;left:12px;right:12px;bottom:142px;z-index:10;background:rgba(18,18,20,.94);backdrop-filter:blur(14px);border-radius:22px;padding:14px 18px 16px}
+.lv-goal{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#C4CBD4;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.lv-stats{display:grid;grid-template-columns:repeat(3,1fr);padding-top:12px}
+.lv-stats .v{font-size:30px;font-weight:900;font-style:italic;letter-spacing:-1.2px;font-variant-numeric:tabular-nums;line-height:1}
+.lv-stats .l{font-size:12px;color:var(--t2);margin-top:5px}
+.lv-stats div:nth-child(2){text-align:center}.lv-stats div:nth-child(3){text-align:right}
+.lv-bar{position:absolute;left:0;right:0;bottom:30px;z-index:10;display:flex;align-items:center;justify-content:center;gap:34px}
+.lv-side{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:#C4CBD4}
+.lv-side .c{width:58px;height:58px;border-radius:50%;background:rgba(28,28,30,.94);border:1px solid rgba(255,255,255,.1);display:flex;align-items:center;justify-content:center}
+.lv-main{position:relative;width:96px;height:96px;border-radius:50%;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;font-size:13px;font-weight:800;touch-action:none;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.lv-main.paused{background:var(--lit)}
+.lv-main svg.ring{position:absolute;inset:-7px;width:110px;height:110px;transform:rotate(-90deg);pointer-events:none}
+.lv-main .lab{position:absolute;bottom:-24px;white-space:nowrap;font-size:12px;color:#C4CBD4;font-weight:600}
+.lv-paused{position:absolute;inset:0;z-index:9;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:900;font-style:italic;letter-spacing:-1px;color:rgba(255,255,255,.9);pointer-events:none;transition:opacity .2s}
+.lv-open{position:absolute;inset:0;z-index:30;background:#0b0d10;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .4s}
+.lv-open .logo{width:96px;height:96px;border-radius:28px;background:linear-gradient(135deg,#7CF0A0,#2BB673);display:flex;align-items:center;justify-content:center;color:#05210f;font-size:40px;font-weight:900;font-style:italic;animation:pop .5s var(--ease)}
+.lv-open h2{font-size:34px;font-weight:900;font-style:italic;letter-spacing:-1px;margin-top:26px}
+.lv-open p{color:var(--t2);margin-top:8px}
+.lv-open small{position:absolute;bottom:80px;color:var(--t3);font-size:13px}
+.drow{display:flex;align-items:center;gap:14px;padding:0 16px;height:58px}
+.drow+.drow{border-top:1px solid var(--line)}
+.drow .ic{width:34px;height:34px;border-radius:10px;background:var(--s2);display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.drow .t{flex:1;font-size:16px}.drow .s{font-size:13px;color:var(--t2)}
+
+/* ---------- nearby (optimized) ---------- */
+.nb-top{position:absolute;top:96px;left:12px;right:12px;z-index:20;display:flex;align-items:center;gap:8px}
+.nb-title{flex:1;height:44px;border-radius:22px;background:rgba(28,28,30,.92);backdrop-filter:blur(12px);display:flex;align-items:center;padding:0 16px;font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden}
+.nb-title i{width:8px;height:8px;border-radius:4px;background:var(--ok);margin-right:8px;box-shadow:0 0 0 4px rgba(52,199,89,.2);flex:none}
+.nb-mode{display:flex;background:rgba(28,28,30,.92);backdrop-filter:blur(12px);border-radius:22px;padding:3px;height:44px}
+.nb-mode div{padding:0 13px;border-radius:19px;display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--t2)}
+.nb-mode div.on{background:#fff;color:#000}
+.mk{position:absolute;transform:translate(-50%,-100%);transition:opacity .3s,transform .3s var(--ease);z-index:4}
+.mk .pin{width:48px;height:48px;border-radius:50%;border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.55);position:relative}
+.mk .pin::after{content:'';position:absolute;left:50%;bottom:-9px;margin-left:-6px;border:6px solid transparent;border-top:7px solid #fff}
+.mk.st-joined .pin{border-color:var(--ok)}.mk.st-joined .pin::after{border-top-color:var(--ok)}
+.mk.st-pending .pin{border-color:var(--warn)}.mk.st-pending .pin::after{border-top-color:var(--warn)}
+.mk .lb{position:absolute;top:-24px;left:50%;transform:translateX(-50%);white-space:nowrap;background:rgba(28,28,30,.94);padding:3px 8px;border-radius:9px;font-size:11px;font-weight:700}
+.mk.sel{transform:translate(-50%,-100%) scale(1.15);z-index:6}
+.me{position:absolute;left:195px;top:430px;width:16px;height:16px;margin:-8px;border-radius:50%;background:var(--blue);border:3px solid #fff;box-shadow:0 0 0 10px rgba(10,132,255,.18);z-index:3}
+.ring{position:absolute;left:195px;top:430px;border-radius:50%;border:1px dashed rgba(255,255,255,.25);background:rgba(255,255,255,.03);transform:translate(-50%,-50%);transition:width .4s var(--ease),height .4s var(--ease);z-index:2}
+.nb-bottom{position:absolute;left:12px;right:12px;bottom:34px;z-index:20;display:flex;gap:8px;align-items:center;transition:opacity .2s,transform .25s var(--ease)}
+.nb-chip{height:48px;padding:0 16px;border-radius:24px;background:rgba(28,28,30,.94);backdrop-filter:blur(12px);display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;white-space:nowrap}
+.nb-draw{flex:1;height:52px;border-radius:26px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:700}
+.nb-peek{position:absolute;left:12px;right:12px;bottom:34px;z-index:21;background:rgba(28,28,30,.97);backdrop-filter:blur(14px);border-radius:22px;padding:16px;animation:pop .25s var(--ease) both}
+.nb-list{position:absolute;top:150px;left:0;right:0;bottom:0;z-index:15;background:#000;overflow-y:auto;scrollbar-width:none;padding-bottom:110px;border-radius:24px 24px 0 0}
+.avs{display:flex}.avs i{width:28px;height:28px;border-radius:50%;border:2px solid var(--s1);margin-left:-8px;flex:none}.avs i:first-child{margin-left:0}
+
+/* draw */
+.slot{margin:18px 16px 0;height:210px;border-radius:22px;overflow:hidden;position:relative;background:var(--s1)}
+.slot .art{position:absolute;inset:0;width:100%;height:100%}
+.slot .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.85))}
+.slot .c{position:absolute;left:18px;right:18px;bottom:16px}
+.slot .c .t{font-size:24px;font-weight:800;letter-spacing:-.5px}
+.slot .c .m{font-size:13px;color:rgba(255,255,255,.75);margin-top:4px}
+.slot.rolling .c{filter:blur(1.5px)}
+
+/* teams page */
+.tcard{margin:0 16px 10px;background:var(--s1);border-radius:var(--r);padding:14px 16px;display:flex;flex-direction:column;gap:12px;position:relative}
+.tcard .top{display:flex;gap:12px;align-items:center}
+.tcard .cv{width:52px;height:52px;border-radius:14px;flex:none;overflow:hidden}
+.tcard .n{font-size:16px;font-weight:700}
+.tcard .m{font-size:13px;color:var(--t2);margin-top:3px}
+.tcard .ft{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--t2)}
+.dotred{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--bad);color:#fff;font-size:12px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.thero{position:relative;flex:none;height:260px}
+.thero svg.art{position:absolute;inset:0;width:100%;height:100%}
+.thero .sh{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.25),rgba(0,0,0,0) 30%,#000)}
+.thero .c{position:absolute;left:20px;right:20px;bottom:12px}
+.thero .c .t{font-size:28px;font-weight:800;letter-spacing:-.6px}
+.thero .c .m{font-size:14px;color:rgba(255,255,255,.75);margin-top:4px}
+.tl{margin:0 16px;background:var(--s1);border-radius:var(--r);padding:6px 16px}
+.tl-i{display:flex;gap:14px;padding:12px 0;position:relative}
+.tl-i .d{width:14px;height:14px;border-radius:50%;border:2px solid var(--s3);flex:none;margin-top:3px;position:relative;z-index:1;background:var(--s1)}
+.tl-i.done .d{background:var(--ok);border-color:var(--ok)}
+.tl-i.cur .d{border-color:var(--warn);box-shadow:0 0 0 4px rgba(255,159,10,.2)}
+.tl-i.bad .d{background:var(--bad);border-color:var(--bad)}
+.tl-i:not(:last-child)::before{content:'';position:absolute;left:6px;top:20px;bottom:-14px;width:2px;background:var(--s3)}
+.tl-i.done:not(:last-child)::before{background:var(--ok)}
+.tl-i .t{font-size:15px;font-weight:600}.tl-i .s{font-size:12.5px;color:var(--t2);margin-top:2px}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 16px}
+.tgrid>div{background:var(--s1);border-radius:18px;padding:14px;min-height:104px;display:flex;flex-direction:column;justify-content:space-between;position:relative}
+.tgrid .ic{width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+.tgrid .t{font-size:15px;font-weight:700;margin-top:12px}.tgrid .s{font-size:12px;color:var(--t2);margin-top:2px}
+
+/* tools */
+.capc{margin:0 16px 12px;border-radius:var(--r);background:var(--s1);padding:16px;position:relative;overflow:hidden}
+.capc.locked{background:linear-gradient(135deg,#1f2530,#14171c)}
+.capc .k{font-size:12px;color:var(--t2);display:flex;align-items:center;gap:6px}
+.capc .t{font-size:17px;font-weight:700;margin-top:8px;line-height:1.4}
+.capc .cd{font-size:30px;font-weight:900;font-style:italic;letter-spacing:-1px;margin-top:6px}
+.goal{margin:0 16px 12px;background:var(--s1);border-radius:var(--r);padding:16px;display:flex;gap:16px;align-items:center}
+.goal svg{flex:none}
+.goal .t{font-size:16px;font-weight:700}.goal .m{font-size:13px;color:var(--t2);margin-top:4px}
+.stepper{display:flex;align-items:center;justify-content:center;gap:28px;margin:22px 16px 0}
+.stepper button{width:54px;height:54px;border-radius:50%;background:var(--s2);font-size:26px;font-weight:600}
+.stepper .v{font-size:64px;font-weight:900;font-style:italic;letter-spacing:-2px;min-width:110px;text-align:center;font-variant-numeric:tabular-nums}
+.mem{margin:0 16px 12px;border-radius:var(--r);overflow:hidden;background:var(--s1)}
+.mem .cv{height:140px;position:relative}
+.mem .cv .yr{position:absolute;left:16px;bottom:12px;font-size:34px;font-weight:900;font-style:italic;letter-spacing:-1px}
+.mem .b{padding:14px 16px 16px}
+.chart{position:relative;margin:4px 16px 0;background:var(--s1);border-radius:var(--r);padding:16px 16px 10px}
+.chart .tip{position:absolute;pointer-events:none;background:#fff;color:#000;font-size:12px;font-weight:600;padding:5px 9px;border-radius:8px;transform:translate(-50%,-100%);white-space:nowrap;opacity:0;transition:opacity .12s}
+.prog{margin:16px 16px 0;background:var(--s1);border-radius:var(--r);padding:16px}
+.file{margin:16px 16px 0;background:var(--s1);border-radius:var(--r);padding:16px;display:flex;gap:14px;align-items:center}
+.file .ic{width:48px;height:56px;border-radius:8px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;flex:none}
+.opt{margin:0 16px 10px;background:var(--s1);border-radius:16px;padding:14px 16px;position:relative;overflow:hidden}
+.opt .fillbar{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.06);transition:width .4s var(--ease)}
+.opt .r{position:relative;display:flex;align-items:center;gap:12px}
+.opt .r .t{flex:1;font-size:15px;font-weight:600}.opt .r .v{font-size:13px;color:var(--t2)}
+.code{margin:14px 16px 0;padding:16px;border-radius:var(--r);background:linear-gradient(135deg,#25324a,#151b28);display:flex;justify-content:space-between;align-items:center}
+.code .c{font-size:28px;font-weight:800;letter-spacing:6px;font-family:ui-monospace,Menlo,monospace}
+.qopt{margin:0 16px 10px;padding:16px;border-radius:16px;background:var(--s1);font-size:16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;border:2px solid transparent}
+.qopt.on{border-color:#fff}
+.cmp{margin:0 16px 10px;background:var(--s1);border-radius:16px;padding:14px 16px}
+.cmp .q{font-size:13px;color:var(--t2)}.cmp .a{display:flex;gap:10px;margin-top:8px;font-size:14px}
+.cmp .a span{flex:1;padding:8px 10px;border-radius:10px;background:var(--s2)}
+.cmp.hit .a span{background:rgba(52,199,89,.16);color:#8FE3A6}
+.ci{display:flex;align-items:center;gap:14px;padding:14px 16px}
+.ci+.ci{border-top:1px solid var(--line)}
+.ci .t{flex:1;font-size:16px}.ci.done .t{color:var(--t3);text-decoration:line-through}
+.money{font-size:56px;font-weight:900;letter-spacing:-2px;font-variant-numeric:tabular-nums;text-align:center;padding:16px 16px 0}
+.money small{font-size:26px;font-weight:700;color:var(--t2);margin-right:4px}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:14px 16px 0}
+.kp button{height:50px;border-radius:12px;background:var(--s1);font-size:22px;font-weight:600}
+.catbar{height:10px;border-radius:5px;display:flex;overflow:hidden;gap:2px;margin-top:14px}
+.legend{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin-top:12px;font-size:13px;color:var(--t2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend b{color:#fff;font-weight:600;float:right}
+.pchip{height:40px;padding:0 6px 0 4px;border-radius:20px;background:var(--s1);display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;flex:none}
+.pchip i{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:800;color:#000}
+.net{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums}
+.net.pos{color:var(--ok)}.net.neg{color:var(--bad)}
+
+/* toast / modal */
+.toast{position:absolute;left:50%;bottom:130px;z-index:500;transform:translate(-50%,20px);opacity:0;transition:all .25s var(--ease);background:rgba(44,44,46,.97);backdrop-filter:blur(14px);border-radius:16px;padding:12px 18px;font-size:14px;max-width:330px;text-align:center;line-height:1.45;pointer-events:none}
+.toast.in{opacity:1;transform:translate(-50%,0)}
+.toast small{display:block;color:var(--t2);font-size:11.5px;margin-top:3px;font-family:ui-monospace,Menlo,monospace;word-break:break-all}
+.modal-dim{position:absolute;inset:0;z-index:450;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;animation:fd .2s}
+@keyframes fd{from{opacity:0}}
+.modal{width:290px;border-radius:16px;background:#2C2C2E;overflow:hidden;text-align:center;animation:pop .25s var(--ease)}
+.modal .mb{padding:22px 20px 18px}.modal h5{font-size:17px}.modal p{font-size:13px;color:var(--t2);margin-top:6px;line-height:1.45}
+.modal .mf{display:flex;border-top:1px solid rgba(255,255,255,.1)}
+.modal .mf button{flex:1;height:50px;font-size:17px}.modal .mf button+button{border-left:1px solid rgba(255,255,255,.1);font-weight:600;color:#7FD27F}
+.modal .mf button.danger{color:var(--bad)}
+
+/* =====================================================================
+   v3.1 · restored to the CURRENT mini-program (pages/roam/index.wxss, style/tokens.wxss).
+   Not redesigned: 开始漫游 home, roam opening, live bottom card + three buttons, pop-up shell.
+   ===================================================================== */
+/* home · .intro-* (only the card's icon box changes to an image) */
+.h-head{padding-left:18px}
+.h-title{padding:20px 24px 0;font-size:28px;line-height:34px;letter-spacing:-1px}
+.h-tabs{gap:30px;padding:20px 24px 0;height:60px}
+.h-stage{opacity:.7}
+.h-shade{inset:-1px 0 0;background:linear-gradient(90deg,#111 0%,rgba(17,17,17,.7) 8%,transparent 26%,transparent 74%,rgba(17,17,17,.7) 92%,#111 100%),linear-gradient(180deg,#111 0%,transparent 25%,transparent 80%,rgba(17,17,17,.45) 100%)}
+.h-stage .hpin{position:absolute;width:30px;height:30px;border-radius:50%;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.5)}
+.h-stage .hpin.act{border-radius:9px}
+.cards{padding:14px 24px 0;scroll-padding-left:24px}
+.icard{flex:none;width:310px;height:100px;scroll-snap-align:start;box-sizing:border-box;display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:10px;background:#fff;color:#111}
+.icard .ib{flex:none;width:62px;height:62px;border-radius:10px;overflow:hidden;position:relative;background:#F2F2F2}
+.icard .ib svg.art{position:absolute;inset:0;width:100%;height:100%}
+.icard .tt{font-size:15px;font-weight:700;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icard .ss{margin-top:3px;font-size:13px;line-height:19px;color:#6B6B6B;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.dots{justify-content:center;padding:10px 0 0;height:28px}
+.dots i{width:6px;height:6px;background:#48484A}.dots i.on{width:18px;background:#fff}
+.peek{height:190px;flex:none;padding:16px 0 20px;background:linear-gradient(180deg,transparent 0%,rgba(17,17,17,.45) 55%,#111 100%)}
+.peek h4{padding:0 24px 12px}
+.ecard{width:264px;height:126px}
+
+/* pop-up shell · .entry-sheet = player glass (not black) */
+.dim{background:rgba(0,0,0,.62)}
+.sheet{--s1:#242424;--s2:rgba(255,255,255,.10);--s3:rgba(255,255,255,.16);background:rgba(28,28,28,.82);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);border-radius:24px 24px 0 0;transform:translateY(100%) scale(.985);transform-origin:50% 100%;transition:transform .36s var(--ease)}
+.sheet.in{transform:translateY(0) scale(1)}
+.sh-x{top:8px;right:14px;width:32px;height:32px;border-radius:50%;background:rgba(255,255,255,.12)}
+.sh-back{top:4px;color:#fff}
+.sheet .h-xl{font-size:23px;font-weight:800;letter-spacing:0;line-height:1.25}
+.sheet .sub{color:rgba(255,255,255,.70);font-size:13px}
+
+/* roam opening · .roam-opening (4200ms, keyframes copied verbatim) */
+@keyframes r-openingWipe{to{top:-18%;left:8%}}
+@keyframes r-openingStage{to{transform:none;border-radius:0}}
+@keyframes r-openingRibbonTop{from{opacity:0;transform:translate(-210px,-180px) rotate(-8deg) scale(.9)}to{opacity:1;transform:translate(14px,18px) rotate(-12deg) scale(1)}}
+@keyframes r-openingRibbonBottom{from{opacity:0;transform:translate(220px,190px) rotate(9deg) scale(.88)}to{opacity:1;transform:translate(-12px,-8px) rotate(8deg) scale(1)}}
+@keyframes r-openingCopy{to{opacity:1;transform:none}}
+@keyframes r-openingChomp{0%,100%{transform:translateX(-2px) rotate(30deg) scale(1)}50%{transform:translateX(2px) rotate(33deg) scale(.94,1.06)}}
+@keyframes r-openingBean{0%,46%{opacity:0;transform:translate(42px,24px) scale(.62)}64%{opacity:.35;transform:translate(18px,10px) scale(.82)}82%{opacity:1;transform:translate(3px,2px) scale(1)}100%{opacity:0;transform:translate(-17px,-9px) scale(0)}}
+@keyframes r-openingGlyph{0%{opacity:0;transform:translate(var(--from-x),var(--from-y)) rotate(calc(var(--r) - 12deg)) scale(.55)}24%,62%{opacity:.92;transform:translate(0,0) rotate(var(--r)) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(calc(var(--r) + var(--turn))) scale(.92)}}
+@keyframes r-openingReady{to{opacity:1;transform:translate(-50%,0)}}
+.ro{position:absolute;inset:0;z-index:79;overflow:hidden}
+.ro__wipe{position:absolute;inset:0;z-index:1;overflow:hidden}
+.ro__stroke{position:absolute;left:-40%;top:110%;width:180%;height:270px;border-radius:999px;background:#825cff;transform:rotate(-38deg);animation:r-openingWipe 820ms cubic-bezier(.7,.02,.25,1) forwards}
+.ro__stage{position:absolute;inset:0;z-index:2;overflow:hidden;background:#000;border-radius:48% 48% 0 0/18% 18% 0 0;transform:translateY(100%);animation:r-openingStage 620ms 610ms cubic-bezier(.2,.78,.2,1) forwards}
+.ro__rib{position:absolute;left:-18%;width:136%;height:64px;border-radius:999px;box-shadow:0 14px 19px rgba(0,0,0,.64)}
+.ro__rib--p{top:16%;background:linear-gradient(90deg,#4c2abe,#825cff,#6940dd);animation:r-openingRibbonTop 1800ms 620ms cubic-bezier(.16,.78,.2,1) both}
+.ro__rib--c{bottom:22%;background:linear-gradient(90deg,#087b9e,#25c7ee,#128fb7);animation:r-openingRibbonBottom 1800ms 700ms cubic-bezier(.16,.78,.2,1) both}
+.ro__emo{position:absolute;z-index:2;line-height:1;text-align:center;filter:drop-shadow(0 10px 23px rgba(95,53,190,.34));animation:r-openingGlyph 1450ms cubic-bezier(.16,.76,.25,1) both}
+.ro__hero{position:absolute;left:31px;right:31px;top:43%;z-index:3;text-align:center;opacity:0;transform:translateY(16px) scale(.96);animation:r-openingCopy 680ms 1050ms cubic-bezier(.2,.82,.2,1) forwards}
+.ro__eat{position:relative;width:191px;height:69px;margin:0 auto 15px}
+.ro__logo{position:absolute;left:62px;top:1px;z-index:2;width:67px;height:67px;filter:grayscale(1) brightness(0) invert(1) drop-shadow(0 0 17px rgba(255,255,255,.16));transform-origin:50% 50%;animation:r-openingChomp 420ms 1040ms steps(2,end) 5 both}
+.ro__bean{position:absolute;left:148px;top:30px;width:7px;height:7px;border-radius:999px;opacity:0;animation:r-openingBean 720ms linear both}
+.ro__title{display:block;color:#fff;font-size:40px;font-weight:800;line-height:1.06;letter-spacing:-2px}
+.ro__sub{display:block;margin-top:12px;color:rgba(255,255,255,.64);font-size:13.5px;font-weight:620;letter-spacing:.18em}
+.ro__ready{position:absolute;left:50%;bottom:37px;z-index:4;transform:translate(-50%,12px);color:rgba(255,255,255,.52);font-size:11.5px;font-weight:650;letter-spacing:.22em;white-space:nowrap;opacity:0;animation:r-openingReady 420ms 2850ms ease forwards}
+
+/* live bottom · .pcard + .pbar/.pact (unchanged) */
+.pcard{position:absolute;left:12px;right:12px;bottom:130px;z-index:40;height:128px;box-sizing:border-box;border-radius:20px;padding:15px 20px 16px;overflow:hidden;background:rgba(8,10,13,.56);-webkit-backdrop-filter:blur(22px) saturate(1.15);backdrop-filter:blur(22px) saturate(1.15);border:1px solid rgba(255,255,255,.10);display:flex;flex-direction:column;justify-content:space-between}
+.pcard__head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pcard__title{flex:1;min-width:0;font-size:13px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard__rules{flex:none;width:44px;height:44px;margin:-12px -14px -12px 0;display:flex;align-items:center;justify-content:center;color:#99A1AF}
+.pcard__row{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.pstat{flex:1.3;min-width:0;display:flex;flex-direction:column}
+.pstat--mid,.pstat--end{flex:1}.pstat--mid{align-items:center;text-align:center}.pstat--end{align-items:flex-end;text-align:right}
+.pstat__v{font-size:32px;font-weight:800;line-height:1;letter-spacing:-1px;color:#fff;font-variant-numeric:tabular-nums}
+.pstat__l{margin-top:7px;font-size:11px;color:#6A7282;white-space:nowrap}
+.pbar{position:absolute;left:0;right:0;bottom:20px;z-index:50;pointer-events:none}
+.pbar__trio{display:flex;align-items:center;justify-content:center;height:100px;gap:64px;pointer-events:auto}
+.pact{display:flex;flex-direction:column;align-items:center;gap:7px;cursor:pointer}
+.pact__ic{position:relative;width:56px;height:56px;border-radius:999px;display:flex;align-items:center;justify-content:center;background:#fff;color:#1A1A1A;transition:transform .1s}
+.pact__ic--main{width:64px;height:64px}
+.pact__ic.is-go{background:#22C55E;color:#fff}.pact__ic.is-pause{background:#F97316;color:#fff}
+.pact__ic.is-holdfull{background:#EF4444!important}
+.pact:active .pact__ic{transform:scale(.94)}
+.pact__l{font-size:11px;color:#99A1AF}
+.pact__l.is-go-t{color:#4ADE80;font-weight:700}.pact__l.is-pause-t{color:#F97316;font-weight:700}
+.hold{position:absolute;left:-5px;top:-5px;width:74px;height:74px;pointer-events:none;transform:rotate(-90deg)}
+
+/* page top bars keep clear of the WeChat capsule (x 293–380, y 56–88) */
+.pg-right{margin-right:96px;display:flex;align-items:center;gap:8px}
+
+/* ---------- control panel ---------- */
+.panel{width:380px;flex:none;position:sticky;top:32px;font-size:13px;max-height:calc(100vh - 64px);overflow-y:auto;padding-right:4px}
+.panel h1{font-size:20px;letter-spacing:-.4px}
+.panel .lead{color:#555;margin:6px 0 16px;line-height:1.55}
+.box{background:#fff;border-radius:14px;padding:14px 14px 12px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+.box h3{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#888;margin-bottom:10px;font-weight:600}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.btns button{padding:6px 10px;border-radius:8px;background:#F2F2F4;font-size:12.5px;color:#222}
+.btns button.on{background:#111;color:#fff}
+.btns button:hover{background:#E4E4E8}.btns button.on:hover{background:#111}
+.btns .grp{width:100%;font-size:11px;color:#999;margin-top:4px}
+.cur{font-weight:600;font-size:14px;margin-bottom:8px;color:#111}
+.hint{color:#777;font-size:12px;margin-top:8px;line-height:1.5}
+.log{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;line-height:1.7;color:#333;max-height:170px;overflow:auto}
+.log div{border-bottom:1px solid #f0f0f0;padding:2px 0}
+.log span{color:#999}
+label.ckb{display:flex;align-items:center;gap:8px;margin-top:6px}
+.panel table{width:100%;border-collapse:collapse;font-size:12px}
+.panel td{padding:5px 2px;border-bottom:1px solid #f0f0f0;vertical-align:top}
+.panel td:first-child{color:#999;width:22px}
+.panel tr.live td:nth-child(2){font-weight:600}
+.panel tr[data-tool]{cursor:pointer}.panel tr[data-tool]:hover{background:#f6f6f8}
+.panel .tag{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:5px}
+.panel .tag.on{background:#DFF7E6;color:#1E7B3A}.panel .tag.off{background:#F1F1F3;color:#888}
+</style>
+</head>
+<body>
+
+<div class="phone" id="phone">
+  <div class="sb"><span>9:41</span><svg width="70" height="13" viewBox="0 0 70 13" fill="#fff"><rect x="0" y="8" width="3" height="5" rx="1"/><rect x="5" y="6" width="3" height="7" rx="1"/><rect x="10" y="3" width="3" height="10" rx="1"/><rect x="15" y="0" width="3" height="13" rx="1"/><rect x="40" y="1" width="25" height="11" rx="3" fill="none" stroke="#fff"/><rect x="42" y="3" width="19" height="7" rx="1.5"/></svg></div>
+  <div class="capsule"><i></i><b></b><u></u></div>
+  <div class="layer home" id="home"></div>
+  <div class="layer" id="pages" style="pointer-events:none"></div>
+  <div class="layer" id="sheets" style="pointer-events:none;z-index:250"></div>
+  <div class="toast" id="toast"></div>
+  <div id="modal"></div>
+</div>
+
+<div class="panel">
+  <h1>漫游 · 可点击原型 v3</h1>
+  <p class="lead">Tap the phone as you would the app. The panel jumps to any screen, forces each state, and logs the real handler (or archive tool page) behind every tap.<br>
+  <b>Launching with roam/map (11):</b> each has a finished page, marked <span style="background:#7CF0A0;padding:0 5px;border-radius:4px;font-weight:700">NEW</span> at its entry.
+  <b>Still offline (11):</b> need topicId/activityId, so not placed here.
+  <b>Moved:</b> the 出行工具 hub on 我的 (<code>goExplorationTools</code>) is removed; its roam tools now live in 漫游护照 / 漫游记录 / map / team pages.
+  <b>Closed:</b> 官方活动 (暂未开放).</p>
+  <div class="box"><h3>Go to screen</h3><div class="btns" id="jump"></div></div>
+  <div class="box"><h3>State of the current screen</h3><div class="cur" id="curName"></div><div class="btns" id="stateBtns"></div><div class="hint" id="stateHint"></div></div>
+  <div class="box"><h3>Options</h3>
+    <div style="margin-bottom:6px">官方活动</div><div class="btns" id="evOpt"></div>
+    <div style="margin:10px 0 6px">发现附近店铺</div><div class="btns" id="shopOpt"></div>
+    <label class="ckb"><input type="checkbox" id="reduced"> Reduce motion (mirrors <code>reducedMotion</code>)</label>
+  </div>
+  <div class="box"><h3>22 cloud22 features · launch plan</h3><table id="toolTable"></table></div>
+  <div class="box"><h3>Real handler for each tap</h3><div class="log" id="log"></div></div>
+</div>
+
+<script>
+/* ======================================================================
+   DATA (sample)
+   ====================================================================== */
+const SESSIONS = [
+  {ts:1,month:'2026 年 10 月',date:'10/12',full:'10 月 12 日 周日 · 17:42',title:'武康路 · 傍晚漫游',km:'3.42',shops:4,time:'52:08',pct:38,medals:['梧桐区初探','四店连访'],stamps:3,cover:'linear-gradient(135deg,#3a4250,#1b1f26)',route:'M30 200 C70 160, 90 180, 130 130 S210 70, 250 90 S310 70, 330 34',pois:[['☕','Manner 武康路店','咖啡'],['📚','衡山和集','书店'],['🍞','武康路面包房','烘焙'],['🎞','老洋房照相馆','生活']]},
+  {ts:2,month:'2026 年 10 月',date:'10/09',full:'10 月 9 日 周四 · 12:10',title:'安福路随便走走',km:'1.86',shops:2,time:'31:40',pct:17,medals:[],stamps:0,cover:'',route:'',pois:[['☕','Seesaw 安福路','咖啡'],['👟','安福路买手店','零售']]},
+  {ts:3,month:'2026 年 10 月',date:'10/05',full:'10 月 5 日 周日 · 20:05',title:'外滩夜行',km:'5.10',shops:3,time:'1:18:22',pct:44,medals:['夜行者'],stamps:1,cover:'linear-gradient(135deg,#46392c,#1e1915)',route:'M24 60 L90 80 L120 150 L230 170 L330 120',pois:[['🍸','外滩小酒馆','酒吧'],['🏛','和平饭店','地标'],['🍜','南京路面馆','餐饮']]},
+  {ts:4,month:'2026 年 9 月',date:'9/27',full:'9 月 27 日 周六 · 15:30',title:'徐汇滨江骑行后散步',km:'4.06',shops:2,time:'58:51',pct:29,medals:[],stamps:2,cover:'linear-gradient(135deg,#2d4a44,#14201d)',route:'M20 180 C80 170, 150 150, 200 110 S300 60, 340 50',pois:[['🎨','西岸美术馆','展馆'],['☕','滨江咖啡站','咖啡']]},
+];
+const STAMP_POOL=[['梧桐下的午后','#6b7f8e,#2b3640'],['第一杯手冲','#a07c5b,#3d2c1f'],['','#4f6b52,#1f2a20'],['外滩的风','#8b5d6a,#2f1d22'],['旧书味','#5b6aa0,#1f2440'],['','#9a8f5a,#38331d'],['转角遇到猫','#596b7a,#1d242b'],['滨江的落日','#a3684a,#3a2016'],['老洋房','#6d6a8a,#24233a'],['','#4c7a83,#15282b'],['雨后的梧桐','#5d7d63,#1d2a1f'],['夜里的霓虹','#7a4f8c,#26182c'],['早餐摊','#a58a5a,#3a2e1a'],['桥上的风','#56708f,#1a2330']];
+const STAMP_TOTAL=14, STAMP_PAGE=6;
+const BADGES=[
+  {n:'梧桐区初探',tier:'gold',tz:'金',time:'10 月 12 日'},{n:'四店连访',tier:'silver',tz:'银',time:'10 月 12 日'},
+  {n:'夜行者',tier:'bronze',tz:'铜',time:'10 月 5 日'},{n:'咖啡地图',tier:'silver',tz:'银',time:'9 月 30 日'},
+  {n:'滨江漫步',tier:'bronze',tz:'铜',time:'9 月 27 日'},{n:'十公里漫游',tier:'gold',tz:'金',locked:true},
+  {n:'城市集邮家',tier:'gold',tz:'金',locked:true},{n:'早起的人',tier:'silver',tz:'银',locked:true},
+  {n:'百店达人',tier:'gold',tz:'金',locked:true},{n:'雨天出门',tier:'bronze',tz:'铜',locked:true},
+  {n:'跨区旅人',tier:'silver',tz:'银',locked:true},{n:'整点打卡',tier:'bronze',tz:'铜',locked:true},
+];
+const EVENTS=[
+  {id:1,title:'点亮徐汇 · 秋日城市挑战',status:2,city:'上海',time:'10/01–10/31',people:'1,284 人参与',pct:62,cover:'linear-gradient(160deg,#2f4f7a,#0e1a2b)',big:'点亮徐汇',mine:true},
+  {id:3,title:'咖啡地图周',status:1,city:'上海',time:'11/03 开始',people:'214 人已报名',pct:-1,cover:'linear-gradient(160deg,#6b4a2e,#22170e)',big:'咖啡地图周'},
+  {id:4,title:'夏夜城市定向',status:5,city:'上海',time:'08/01–08/31',people:'2,031 人参与',pct:100,cover:'linear-gradient(160deg,#3d2d5c,#140f20)',big:'夏夜定向',mine:true},
+];
+const TASK_TABS=['进行中','即将','已结束','我的'];
+const TASK_EMPTY=[['暂无进行中的活动','官方策展活动会第一时间出现在这里'],['暂无即将开始的活动','官方策展活动会第一时间出现在这里'],['暂无已结束的活动','往期活动归档后会出现在这里'],['还没有参与的活动','报名活动后会出现在这里']];
+const RADII=[1000,3000,5000,10000,20000];
+const km=(m)=>(m>=1000?m/1000+'km':m+'m');
+const TEAMS=[
+  {id:'t1',heading:'外滩夜行 周五场',when:'10/17 19:30',place:'外滩源 · 圆明园路口',sub:'距你 600 米',x:132,y:330,dist:600,hue:225,joined:3,max:6,leader:'阿成',mode:'buy'},
+  {id:'t2',heading:'武康路咖啡局',when:'10/19 14:00',place:'武康大楼东侧',sub:'距你 900 米',x:270,y:360,dist:900,hue:20,joined:2,max:4,leader:'Lina',mode:'apply'},
+  {id:'t6',heading:'新天地夜跑后宵夜',when:'10/18 21:00',place:'新天地南里',sub:'距你 1.6 公里',x:300,y:500,dist:1600,hue:250,joined:4,max:6,leader:'Kevin',mode:'pending',appliedAt:'10/14 09:12'},
+  {id:'t3',heading:'滨江日落散步',when:'10/18 17:00',place:'西岸美术馆北门',sub:'距你 2.4 公里',x:92,y:540,dist:2400,hue:150,joined:5,max:8,leader:'小周',mode:'joined',appliedAt:'10/12 20:41',okAt:'10/12 22:05'},
+  {id:'t4',heading:'徐汇书店线',when:'10/20 10:00',place:'衡山和集',sub:'距你 4.1 公里',x:310,y:620,dist:4100,hue:40,joined:2,max:5,leader:'Momo',mode:'rejected',appliedAt:'10/11 10:20',noAt:'10/11 18:02'},
+  {id:'t5',heading:'外滩夜行 周六场',when:'10/18 19:30',place:'外滩源 · 圆明园路口',sub:'距你 8 公里',x:216,y:220,dist:8000,hue:290,joined:3,max:6,leader:'你',mode:'leader',
+    applicants:[{id:'a1',name:'小林',sub:'已持有本场票 · 漫游 12 次',msg:'周六一起！'},{id:'a2',name:'Momo',sub:'已持有本场票 · 漫游 3 次',msg:''}]},
+];
+const CARD_MODE={
+  joined:{notice:['ok','✓ 你已在这支队伍里'],primary:['进入队伍','enter']},
+  pending:{notice:['wait','◷ 已申请 · 等队长同意'],secondary:['撤回申请','withdraw']},
+  rejected:{notice:['bad','不能再申请这支队伍']},
+  apply:{notice:['ok','✓ 你已持有这一场的票'],primary:['申请加入','apply']},
+  buy:{notice:['plain','加入队伍需要先持有这一场的票'],primary:['去买这场的票','buy']},
+  leader:{notice:['plain','你是队长 · 审批申请后队伍满员会从地图上消失']},
+};
+const REL={joined:['已通过','ok'],pending:['审核中','wait'],rejected:['未通过','bad'],leader:['队长','lead'],apply:['可申请','plain'],buy:['需购票','plain']};
+const PEEK=[
+  {tag:'官方活动',title:'点亮徐汇 · 秋日城市挑战',meta:'进行中 · 距你 1.2km',cover:'linear-gradient(160deg,#2f4f7a,#0e1a2b)'},
+  {tag:'招募队伍',title:'外滩夜行 周五场',meta:'还差 3 人 · 距你 600m',cover:'linear-gradient(160deg,#4a3a5c,#16121d)'},
+  {tag:'主题',title:'梧桐区咖啡散步',meta:'',cover:''},
+];
+/* route-draw candidates (/api/route-draw/candidates: title, addressName, estimatedSeconds) */
+const ROUTES=[
+  {id:101,title:'梧桐区咖啡散步',addr:'徐汇区 · 武康路',sec:2700,hue:30},{id:102,title:'外滩夜色寻踪',addr:'黄浦区 · 外滩',sec:4800,hue:230},
+  {id:103,title:'西岸艺术线',addr:'徐汇区 · 龙腾大道',sec:5400,hue:170},{id:104,title:'老城厢早餐地图',addr:'黄浦区 · 方浜中路',sec:3600,hue:15},
+  {id:105,title:'愚园路小店巡礼',addr:'长宁区 · 愚园路',sec:3300,hue:330},{id:106,title:'苏州河步道',addr:'普陀区 · 苏州河',sec:6600,hue:200},
+  {id:107,title:'衡复书店线',addr:'徐汇区 · 衡山路',sec:2400,hue:50},{id:108,title:'复兴公园晨走',addr:'黄浦区 · 雁荡路',sec:1800,hue:120},
+];
+const LIVE_POIS=[
+  {x:150,y:520,e:'☕',name:'Manner 安福路店',cat:'咖啡',desc:'街角小窗口，排队的人多半是附近上班的'},
+  {x:250,y:400,e:'📚',name:'衡山和集',cat:'书店',desc:'二楼的杂志区可以坐很久'},
+  {x:118,y:300,e:'🍞',name:'武康路面包房',cat:'烘焙',desc:'下午三点出炉的那一批最好'},
+  {x:290,y:250,e:'🎞',name:'老洋房照相馆',cat:'生活',desc:'可以拍一张胶片证件照'},
+];
+const LIVE_PATH=[[195,640],[195,560],[160,530],[150,470],[200,430],[250,400],[255,330],[200,300],[125,300],[110,240],[180,210],[290,250],[310,330]];
+
+/* ---------- 22 cloud22 features: launch plan ---------- */
+const TOOLS=[
+  {id:1, n:'时光胶囊',     key:'capsule',  live:true, where:'漫游护照 · 方卡', route:'subpackageTools/capsule'},
+  {id:2, n:'随机开局',     key:'draw',     live:true, where:'地图 · 底部主按钮', route:'subpackageTools/route-draw'},
+  {id:3, n:'系列探索册',   home:'主题系列页（topicIds）'},
+  {id:4, n:'同行投票',     key:'poll',     live:true, where:'队伍详情 · 队伍工具', route:'subpackageTools/outing-poll'},
+  {id:5, n:'双人小测',     key:'quiz',     live:true, where:'队伍详情 · 队伍工具', route:'subpackageTools/pair-quiz'},
+  {id:6, n:'异步接力',     home:'主题完成页（topicId + sessionId）'},
+  {id:7, n:'活动愿望订阅', home:'官方活动（暂未开放，一起评估）'},
+  {id:8, n:'收藏截止提醒', home:'我的 · 收藏（activityId）'},
+  {id:9, n:'路线变更摘要', home:'已报名主题详情（topicId）'},
+  {id:10,n:'月度探索回顾', key:'recap',    live:true, where:'漫游记录 · 月份右侧', route:'subpackageTools/monthly-recap'},
+  {id:11,n:'行前准备清单', key:'checklist',live:true, where:'队伍详情 · 队伍工具', route:'subpackageTools/checklist'},
+  {id:12,n:'行程冲突检查', home:'报名/购票确认前（activityId）'},
+  {id:13,n:'私密路线手记', home:'主题详情（topicId）'},
+  {id:14,n:'个人探索目标', key:'goals',    live:true, where:'漫游护照 · 方卡', route:'subpackageTools/exploration-goals'},
+  {id:15,n:'重游对比',     home:'主题再次完成页'},
+  {id:16,n:'出行费用账本', key:'ledger',   live:true, where:'队伍详情 · 队伍工具', route:'subpackageTools/travel-expenses'},
+  {id:17,n:'路线并排比较', home:'主题列表多选'},
+  {id:18,n:'那年今日探索回忆', key:'anniv', live:true, where:'漫游记录 · 顶部卡', route:'subpackageTools/anniversary'},
+  {id:19,n:'个人探索记录导出', key:'export',live:true, where:'漫游记录 · 标题右侧', route:'subpackageTools/exploration-export'},
+  {id:20,n:'同行费用均摊', key:'split',    live:true, where:'队伍详情 · 队伍工具', route:'pages/expense-split'},
+  {id:21,n:'已报名行程日历导出', home:'我的 · 报名记录'},
+  {id:22,n:'私人多日行程编排', home:'我的 · 行程'},
+];
+const TOOL=(k)=>TOOLS.find(t=>t.key===k);
+
+/* tool sample data */
+const CAPSULES=[
+  {id:'c1',state:'LOCKED',created:'2026-09-02',unlock:'2027-01-01',days:79,photo:true},
+  {id:'c2',state:'OPEN',created:'2025-10-14',unlock:'2026-10-14',days:0,body:'一年前的今天，第一次在武康路走到天黑。希望一年后的你还记得那家面包房，也还愿意出门走走。',photo:true},
+  {id:'c3',state:'LOCKED',created:'2026-10-05',unlock:'2027-10-05',days:356,photo:false},
+];
+const GOALS=[
+  {id:'g1',metric:'不同路线数',target:5,progress:3,start:'2026-10-01',end:'2026-11-01',state:'进行中'},
+  {id:'g2',metric:'探索自然日数',target:8,progress:8,start:'2026-09-01',end:'2026-10-01',state:'已达成'},
+];
+const MEMORIES=[
+  {id:'m1',title:'武康路 · 傍晚漫游',years:1,at:'2025-10-14 17:40',hue:30},
+  {id:'m2',title:'外滩夜色寻踪',years:2,at:'2024-10-14 20:12',hue:230},
+];
+const RECAP={
+  '2026-10':{routes:3,places:5,stamps:2,weeks:[1,2,0,0,0],items:[['武康路 · 傍晚漫游','10/12 · 路线完成'],['Manner 武康路店','10/12 · 首次地点'],['外滩夜行','10/05 · 路线完成']]},
+  '2026-09':{routes:12,places:8,stamps:5,weeks:[2,4,3,3,0],items:[['徐汇滨江骑行后散步','9/27 · 路线完成'],['西岸美术馆','9/27 · 首次地点'],['城市签 · 滨江的落日','9/27 · 城市签'],['愚园路小店巡礼','9/20 · 路线完成']]},
+  '2026-08':{routes:6,places:4,stamps:1,weeks:[1,1,3,1,0],items:[['夏夜城市定向','8/23 · 路线完成']]},
+};
+const RECAP_MONTHS=['2026-08','2026-09','2026-10'];
+const POLL_ROUTES=['外滩夜色寻踪','梧桐区咖啡散步','苏州河步道'];
+const QUIZ=[
+  {q:'周末出门，你更想去？',o:['老街小店','江边步道','美术馆','哪都行']},
+  {q:'漫游时最先被什么吸引？',o:['咖啡香','老房子','路边的猫','招牌字体']},
+  {q:'走累了你会？',o:['找家店坐下','继续走','回家','买杯喝的']},
+  {q:'理想的出发时间？',o:['早上七点','中午','傍晚','深夜']},
+  {q:'拍照更喜欢拍？',o:['建筑','人','食物','天空']},
+  {q:'一次漫游走多久刚好？',o:['半小时','一小时','两小时','走到天黑']},
+];
+const CHECK_TEMPLATES={'城市漫游':['充电宝','雨伞','交通卡','水','舒服的鞋'],'夜行':['充电宝','薄外套','手电','交通卡','零钱'],'雨天':['雨伞','防水袋','备用袜子','纸巾']};
+const CATS=[['交通','#5E9BFF'],['餐饮','#FFB347'],['门票','#B48CFF'],['其他','#8E8E93']];
+
+/* ======================================================================
+   STATE
+   ====================================================================== */
+const S={
+  tab:'start', homeState:'normal', peek:'data', cardIdx:0,
+  pages:[], sheets:[],
+  st:{history:'data',session:'data',stamp:'data',tasks:'data',badge:'data',nearby:'data',teams:'data',draw:'FOUND',
+      capsule:'data',goals:'data',anniv:'data',recap:'data',export:'data',poll:'data',quiz:'data',checklist:'data',ledger:'data',split:'data'},
+  sessionTs:1, replay:{state:'idle',p:0},
+  stamp:{shown:STAMP_PAGE,loading:false,pageErr:false},
+  tasks:{tab:0,kw:''},
+  badge:{mode:'wall',sel:null},
+  nb:{r:1,sel:null,mode:'map',busy:false},
+  teams:{tab:'mine'},
+  draw:{step:'form',city:'徐汇区',min:60,result:null,showCands:false},
+  live:null,
+  cap:{compose:'',photo:false,unlock:1,sel:null},
+  goal:{metric:0,target:5,period:1,sel:null},
+  recap:{m:'2026-09',kind:0},
+  exp:{range:1,phase:'idle',read:0,total:245,chunk:100,fail:false},
+  poll:{view:'list',dates:[],routes:[],deadline:0,list:[{id:'p1',title:'周末去哪走',state:'OPEN',voters:2,members:4,submitted:false,owner:true,code:'K7Q2MP',dates:[['10/18 周六',2],['10/19 周日',3]],routes:[['外滩夜色寻踪',3],['梧桐区咖啡散步',1]],mine:{d:{},r:{}}},{id:'p2',title:'国庆后补一次',state:'CLOSED',voters:4,members:4,submitted:true,owner:false,dates:[['10/11 周六',4]],routes:[['苏州河步道',3]],mine:{d:{},r:{}}}],cur:null},
+  quiz:{phase:'start',code:'',qi:0,ans:{},partner:[1,0,0,2,0,3]},
+  check:{title:'周六外滩夜行',items:[['充电宝',true],['薄外套',true],['交通卡',false],['手电',false],['零钱',true]],add:''},
+  ledger:{title:'外滩夜行 周末',budget:800,items:[{id:'e1',amt:48,cat:0,date:'10/18',note:'打车去外滩'},{id:'e2',amt:126.5,cat:1,date:'10/18',note:'宵夜'},{id:'e3',amt:120,cat:2,date:'10/18',note:'夜游船票'},{id:'e4',amt:32,cat:3,date:'10/17',note:'雨伞'}],kp:'',cat:1},
+  split:{people:[{id:1,a:'阿成'},{id:2,a:'Lina'},{id:3,a:'我'}],items:[{id:'s1',payer:1,amt:180,share:[1,2,3]},{id:'s2',payer:3,amt:96,share:[1,2,3]}],kp:'',payer:3,share:[1,2,3],result:null},
+  shopOpt:'map', eventsOpen:false, reduced:false,
+};
+const $=(s,r=document)=>r.querySelector(s);
+const esc=(s)=>String(s).replace(/[&<>"]/g,(c)=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const yuan=(n)=>(n<0?'-':'')+'¥'+Math.abs(n).toFixed(2);
+
+/* ======================================================================
+   ICONS + ART
+   ====================================================================== */
+const sv=(p,s=22,w=2)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I={
+  x:'<svg width="18" height="18" viewBox="0 0 15 15"><path d="M4 4l7 7M11 4l-7 7" stroke="#C4CBD4" stroke-width="1.9" stroke-linecap="round"/></svg>',
+  back:(c='#fff')=>`<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>`,
+  arrow:(s=20)=>sv('<path d="M5 12h14M13 6l6 6-6 6"/>',s,2.4),
+  chev:sv('<path d="M9 6l6 6-6 6"/>',18,2.2),
+  route:(s=22)=>sv('<circle cx="6" cy="19" r="2"/><circle cx="18" cy="5" r="2"/><path d="M8 19h7a3.5 3.5 0 000-7H9a3.5 3.5 0 010-7h7"/>',s),
+  map:(s=22)=>sv('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>',s),
+  team:(s=22)=>sv('<circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15 14.5c3 0 6 1.8 6 5"/>',s),
+  image:(s=22)=>sv('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/>',s,1.8),
+  star:(s=14)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l3 7 7 .6-5.3 4.6 1.7 7.3L12 17.8 5.6 21.5l1.7-7.3L2 9.6 9 9z"/></svg>`,
+  lock:(s=20)=>sv('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>',s),
+  search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8E8E93" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>',
+  walk:sv('<circle cx="13" cy="4" r="2"/><path d="M8 21l3-7 3 3v5M6 12l3-4 4 2 3 3"/>',26),
+  warn:sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/>',28),
+  empty:sv('<path d="M4 7h16v12H4zM4 7l2-3h12l2 3M9 12h6"/>',28),
+  pin:(s=22)=>sv('<path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',s),
+  play:'<svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>',
+  plus:(c='#000',s=26)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
+  check:(c='#000',s=20)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>`,
+  dice:(s=22)=>sv('<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor"/><circle cx="15" cy="15" r="1.2" fill="currentColor"/><circle cx="15" cy="9" r="1.2" fill="currentColor"/><circle cx="9" cy="15" r="1.2" fill="currentColor"/>',s),
+  capsule:(s=22)=>sv('<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M6 12h12"/>',s),
+  target:(s=22)=>sv('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/>',s),
+  cal:(s=22)=>sv('<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',s),
+  export:(s=22)=>sv('<path d="M12 15V3M7 8l5-5 5 5M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/>',s),
+  poll:(s=22)=>sv('<path d="M5 20V10M12 20V4M19 20v-7"/>',s,2.4),
+  quiz:(s=22)=>sv('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01"/>',s),
+  list:(s=22)=>sv('<path d="M9 6h11M9 12h11M9 18h11"/><path d="M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2"/>',s),
+  wallet:(s=22)=>sv('<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M16 13h2M3 10h18M6 6l9-3 2 3"/>',s),
+  split:(s=22)=>sv('<circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 12l7-5"/>',s),
+  more:sv('<circle cx="5" cy="12" r="1.5" fill="currentColor"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><circle cx="19" cy="12" r="1.5" fill="currentColor"/>',24),
+  camera:sv('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',24),
+  pause:'<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+  go:'<svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5l11 7-11 7z"/></svg>',
+  info:sv('<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',18),
+  shield:sv('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/>',16),
+  trash:sv('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',18),
+  copy:sv('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',18),
+  crown:sv('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>',14),
+  clock:sv('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',14),
+};
+/* SVG artwork for image-led cards (no remote images in the prototype) */
+function artRoam(){return `<svg class="art" viewBox="0 0 300 204" preserveAspectRatio="xMidYMid slice"><defs><radialGradient id="fg" cx="58%" cy="55%" r="55%"><stop offset="0" stop-color="#0b0d10" stop-opacity="0"/><stop offset=".55" stop-color="#0b0d10" stop-opacity=".25"/><stop offset="1" stop-color="#0b0d10" stop-opacity=".95"/></radialGradient><linearGradient id="gr" x1="0" x2="1"><stop offset="0" stop-color="#2BB673"/><stop offset="1" stop-color="#7CF0A0"/></linearGradient></defs><rect width="300" height="204" fill="#141a20"/>${Array.from({length:9},(_,i)=>`<path d="M${i*40-30} 0 L${i*40+60} 204" stroke="rgba(255,255,255,.07)" stroke-width="${i%3?2:6}"/>`).join('')}${Array.from({length:6},(_,i)=>`<path d="M0 ${i*38} L300 ${i*38-40}" stroke="rgba(255,255,255,.06)" stroke-width="${i%2?2:5}"/>`).join('')}<path d="M60 190 C90 150,120 160,150 120 S210 70,240 60" stroke="url(#gr)" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M60 190 C90 150,120 160,150 120 S210 70,240 60" stroke="#7CF0A0" stroke-opacity=".25" stroke-width="18" fill="none" stroke-linecap="round"/><circle cx="240" cy="60" r="7" fill="#fff"/><circle cx="240" cy="60" r="16" fill="#fff" fill-opacity=".18"/><rect width="300" height="204" fill="url(#fg)"/></svg>`}
+function artMap(){return `<svg class="art" viewBox="0 0 300 204" preserveAspectRatio="xMidYMid slice"><rect width="300" height="204" fill="#18202b"/>${Array.from({length:8},(_,i)=>`<path d="M0 ${i*30+5} L300 ${i*30+25}" stroke="rgba(255,255,255,.06)" stroke-width="2"/><path d="M${i*44} 0 L${i*44-20} 204" stroke="rgba(255,255,255,.06)" stroke-width="2"/>`).join('')}<path d="M0 140 C80 120 120 160 300 110" stroke="#2f5d8a" stroke-width="16" fill="none" opacity=".55"/><circle cx="160" cy="92" r="70" fill="rgba(255,255,255,.04)" stroke="rgba(255,255,255,.25)" stroke-dasharray="4 6"/>${[[110,70,225],[200,60,20],[175,125,150]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="17" fill="#fff"/><circle cx="${p[0]}" cy="${p[1]}" r="14" fill="hsl(${p[2]},35%,45%)"/>`).join('')}<circle cx="160" cy="92" r="6" fill="#0A84FF" stroke="#fff" stroke-width="2.5"/></svg>`}
+function artTeam(){return `<svg class="art" viewBox="0 0 300 204" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="tg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a2140"/><stop offset="1" stop-color="#121018"/></linearGradient></defs><rect width="300" height="204" fill="url(#tg)"/>${[[90,80,225,34],[150,70,20,42],[210,84,150,34],[120,128,290,26],[184,130,40,26]].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="${p[3]+3}" fill="#121018"/><circle cx="${p[0]}" cy="${p[1]}" r="${p[3]}" fill="hsl(${p[2]},30%,48%)"/><circle cx="${p[0]}" cy="${p[1]-p[3]*.2}" r="${p[3]*.33}" fill="rgba(255,255,255,.35)"/><path d="M${p[0]-p[3]*.6} ${p[1]+p[3]*.75} a${p[3]*.6} ${p[3]*.5} 0 0 1 ${p[3]*1.2} 0" fill="rgba(255,255,255,.35)"/>`).join('')}<rect x="232" y="34" width="44" height="22" rx="11" fill="#7CF0A0"/><text x="254" y="49.5" font-size="11" font-weight="800" text-anchor="middle" fill="#05210f" font-family="-apple-system,sans-serif">3/6</text></svg>`}
+function artHue(h,seed=1){return `<svg class="art" viewBox="0 0 300 200" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="ah${h}${seed}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${h},35%,38%)"/><stop offset="1" stop-color="hsl(${h},30%,12%)"/></linearGradient></defs><rect width="300" height="200" fill="url(#ah${h}${seed})"/>${Array.from({length:5},(_,i)=>`<path d="M${i*70-20} 200 L${i*70+50} 0" stroke="rgba(255,255,255,.06)" stroke-width="10"/>`).join('')}<path d="M20 170 C80 ${120+seed*7},140 ${150-seed*5},200 ${100+seed*3} S270 60,290 ${40+seed*4}" stroke="rgba(255,255,255,.7)" stroke-width="3" fill="none" stroke-linecap="round" stroke-dasharray="1 8"/></svg>`}
+function artTile(k){
+  const bg={history:'#1d2730',stamp:'#2b2219',badge:'#272118',goals:'#14261c',capsule:'#1e1d33'}[k];
+  const fg={history:I.route(56),stamp:I.image(56),badge:I.star(56),goals:I.target(56),capsule:I.capsule(56)}[k];
+  return `<svg class="art" viewBox="0 0 150 150"><rect width="150" height="150" fill="${bg}"/><circle cx="118" cy="30" r="60" fill="rgba(255,255,255,.04)"/><circle cx="30" cy="130" r="44" fill="rgba(255,255,255,.03)"/></svg><div style="position:relative;color:#fff;opacity:.9">${fg}</div>`;
+}
+const stateBox=(kind,t,s,cta,act)=>`<div class="state"><div class="ill">${kind==='error'?I.warn:kind==='loading'?'<div class="spin"></div>':I.empty}</div><div class="t">${t}</div>${s?`<div class="s">${s}</div>`:''}${cta?`<button class="pill pill--w press" data-act="${act}">${cta}</button>`:''}</div>`;
+const skel=(n,h)=>Array.from({length:n},()=>`<div class="skel" style="height:${h}px;margin:0 16px 12px"></div>`).join('');
+const note=(t)=>`<div class="note">${I.shield}<span>${t}</span></div>`;
+const NEW='<span class="new-tag">NEW</span>';
+const ring=(p,size=64,stroke=7,col='#7CF0A0')=>{const r=(size-stroke)/2,c=2*Math.PI*r;return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="#3A3A3C" stroke-width="${stroke}" fill="none"/><circle cx="${size/2}" cy="${size/2}" r="${r}" stroke="${col}" stroke-width="${stroke}" fill="none" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-Math.min(1,p))}"/></svg>`};
+const face=(h,s=28)=>`<i style="width:${s}px;height:${s}px;background:hsl(${h},28%,45%)"></i>`;
+
+/* ======================================================================
+   LOG / TOAST / MODAL
+   ====================================================================== */
+function log(h){const el=$('#log');const d=document.createElement('div');d.innerHTML=`<span>${new Date().toTimeString().slice(0,8)}</span> ${esc(h)}`;el.prepend(d);while(el.children.length>50)el.lastChild.remove();}
+let toastT;
+function toast(msg,sub){const t=$('#toast');t.innerHTML=esc(msg)+(sub?`<small>${esc(sub)}</small>`:'');t.classList.add('in');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('in'),2300);}
+function modal(title,body,cancel,ok,onCancel,onOk,danger){
+  $('#modal').innerHTML=`<div class="modal-dim"><div class="modal"><div class="mb"><h5>${title}</h5><p>${body}</p></div><div class="mf"><button data-m="0">${cancel}</button><button data-m="1" class="${danger?'danger':''}">${ok}</button></div></div></div>`;
+  $('#modal').onclick=(e)=>{const b=e.target.closest('[data-m]');if(!b)return;$('#modal').innerHTML='';(b.dataset.m==='1'?onOk:onCancel)();};
+}
+
+/* ======================================================================
+   HOME
+   ====================================================================== */
+function renderHome(){
+  const keep=$('#cards')?$('#cards').scrollLeft:0;
+  const banner=S.homeState==='noLocation'
+    ?`<div class="h-banner"><div style="color:var(--warn)">${I.pin()}</div><div style="flex:1"><div class="t">需要定位才能开始漫游</div><p>未取得当前位置，请开启定位后重试。</p></div><button class="spill spill--w press" data-act="openSetting">去设置</button></div>`
+    :S.homeState==='recovered'?`<div class="h-banner"><div style="color:var(--ok)">${I.route()}</div><div style="flex:1"><div class="t">已找回本次漫游记录</div><p>点击开始漫游继续探索。</p></div></div>`:'';
+  let body;
+  if(S.tab==='start'){
+    const cards=[['','开始漫游','走到哪，雾散到哪',artRoam(),'goStart'],['','打开地图','寻找组队',artMap(),'openNearbyMap'],['','我的队伍','查看已加入和申请中的队伍',artTeam(),'openMyTeams']];
+    const peek=S.peek==='error'?`<div class="peek-state press" data-act="retryPeek">附近内容加载失败<span>点击重试</span></div>`
+      :S.peek==='empty'?`<div class="peek-state">附近暂无活动<span>打开地图寻找附近活动</span></div>`
+      :S.peek==='loading'?`<div class="peek-row">${[0,1].map(()=>'<div class="ecard skel" style="border-radius:14px"></div>').join('')}</div>`
+      :`<div class="peek-row">${PEEK.map((p,i)=>`<div class="ecard press" data-act="peekCard" data-i="${i}">${p.cover?`<div style="position:absolute;inset:0;background:${p.cover}"></div>`:`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--t3)">${I.image(36)}</div>`}<div class="sh"></div><div class="cp"><div class="tg">${p.tag}</div><div class="ti">${p.title}</div><div class="me">${p.meta||'查看活动详情'}</div></div></div>`).join('')}</div>`;
+    /* the map shows through between the cards and 附近活动, as in .intro-stage (entryMarkers: activities + recruiting teams) */
+    const pins=[[92,250,'act',220],[262,205,'',20],[300,330,'',150],[150,365,'act',30],[205,285,'',290]];
+    body=`<div class="h-start"><div class="h-stage"><div class="map"></div>${pins.map(p=>`<i class="hpin ${p[2]}" style="left:${p[0]}px;top:${p[1]}px;background:hsl(${p[3]},35%,45%)"></i>`).join('')}<i class="hpin" style="left:186px;top:320px;width:14px;height:14px;background:#0A84FF;border-width:3px"></i></div><div class="h-shade"></div>${banner}
+      <div class="cards" id="cards">${cards.map(c=>`<div class="icard press" data-act="${c[4]}"><div class="ib">${c[3]}</div><div style="flex:1;min-width:0"><div class="tt">${c[1]}</div><div class="ss">${c[2]}</div></div></div>`).join('')}<div style="flex:none;width:12px"></div></div>
+      <div class="dots">${cards.map((_,i)=>`<i class="${i===S.cardIdx?'on':''}"></i>`).join('')}</div>
+      <div style="flex:1;min-height:0"></div>
+      <div class="peek"><h4>附近活动</h4>${peek}</div></div>`;
+  }else{
+    const n=SESSIONS.length,shops=SESSIONS.reduce((a,s)=>a+s.shops,0),dist=SESSIONS.reduce((a,s)=>a+parseFloat(s.km),0),st=SESSIONS.reduce((a,s)=>a+s.stamps,0);
+    const g=GOALS.find(x=>x.state==='进行中');
+    body=`<div class="pp">${banner}
+      <div class="pp-stats">${[['漫游',n],['探店',shops],['活跃日',n],['公里',dist.toFixed(1)]].map(x=>`<div><div class="v">${x[1]}</div><div class="k">${x[0]}</div></div>`).join('')}</div>
+      <div class="hrow">${[['history','漫游记录',n+' 次旅程'],['stamp','集邮册',st+' 张邮票'],['badge','勋章墙','我的徽章'],['goals','探索目标',g?`${g.progress}/${g.target} · ${g.metric}`:'给自己定个小目标',1],['capsule','时光胶囊','1 枚已到开启日',1]].map(t=>`<div class="tile press" data-act="tile" data-k="${t[0]}">${t[3]?NEW:''}<div class="bx">${artTile(t[0])}</div><div class="t">${t[1]}</div><div class="s">${t[2]}</div></div>`).join('')}<div style="flex:none;width:14px"></div></div>
+      <div class="hrow">${[['event','官方活动','限时任务与奖励',artHue(220,2)],['discover','发现附近店铺','现在能去哪',artHue(30,3)]].map(p=>{const closed=p[0]==='event'&&!S.eventsOpen;return `<div class="play press ${closed?'closed':''}" data-act="play" data-k="${p[0]}">${closed?'<span class="closed-tag">暂未开放</span>':''}<div class="bx">${p[3]}<b>${p[1]}</b></div><div class="s">${p[2]}</div></div>`}).join('')}<div style="flex:none;width:14px"></div></div>
+    </div>`;
+  }
+  $('#home').innerHTML=`<div class="h-head"><div class="ava press" data-act="goProfile"></div></div><div class="h-title">漫游</div>
+    <div class="h-tabs"><div class="h-tab press ${S.tab==='start'?'on':''}" data-act="tab" data-k="start">开始漫游</div><div class="h-tab press ${S.tab==='passport'?'on':''}" data-act="tab" data-k="passport">漫游护照</div></div>
+    ${body}
+    <div class="tabbar">${['首页','玩法','漫游','消息','我的'].map((t,i)=>`<div class="${i===2?'on':''}"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="${i===2?8:7}"/></svg>${t}</div>`).join('')}</div>`;
+  const c=$('#cards');if(c){c.scrollLeft=keep;c.onscroll=()=>{const i=Math.round(c.scrollLeft/322);if(i!==S.cardIdx){S.cardIdx=i;document.querySelectorAll('.dots i').forEach((d,j)=>d.classList.toggle('on',j===i));}};}
+}
+
+/* ======================================================================
+   SHEETS
+   ====================================================================== */
+const SHEET_DEF={
+  history:{size:'full',handler:"openScene('roam-history')"},
+  session:{size:'full',child:true,handler:"openChildScene('roam-session')"},
+  stamp:{size:'full',handler:"openScene('roam-stamp-album')"},
+  tasks:{size:'full',handler:"openScene('roam-task-list')"},
+  badgeDetail:{size:'half',handler:'onFbTap → detail sheet'},
+  range:{size:'half',handler:'openRange → cy-option-sheet'},
+  draw:{size:'full',handler:'(new) 地图 · 随机开局 → /api/route-draw'},
+  more:{size:'half',handler:'openRoamMore → 工具抽屉'},
+  settle:{size:'full',handler:'endRoamSession → 结算'},
+  capNew:{size:'full',handler:'(new) 时光胶囊 · 写一枚'},
+  capView:{size:'half',handler:'(new) 时光胶囊 · detail'},
+  goalNew:{size:'full',handler:'(new) 探索目标 · 创建'},
+  goalView:{size:'half',handler:'(new) 探索目标 · detail'},
+  pollNew:{size:'full',handler:'(new) 同行投票 · 创建'},
+  expNew:{size:'full',handler:'(new) 出行费用账本 · 记一笔'},
+  splitNew:{size:'full',handler:'(new) 同行费用均摊 · 录入支出'},
+};
+function openSheet(id){
+  const def=SHEET_DEF[id];const host=$('#sheets');host.style.pointerEvents='auto';
+  const dim=document.createElement('div');dim.className='dim';dim.dataset.act='closeSheet';
+  const sh=document.createElement('div');sh.className=`sheet sheet--${def.size}${def.child?' sheet--child':''}`;sh.dataset.id=id;
+  sh.innerHTML=`<div class="grab"></div><div class="sh-top">${def.child?`<button class="sh-back press" data-act="closeSheet">${I.back('#C4CBD4')}</button>`:''}<button class="sh-x press" data-act="${def.child?'closeAll':'closeSheet'}">${I.x}</button></div><div class="sh-body"></div>`;
+  if(!def.child)host.appendChild(dim);host.appendChild(sh);
+  S.sheets.push({id,el:sh,dim:def.child?null:dim});
+  renderSheet(id);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{dim.classList.add('in');sh.classList.add('in');}));
+  log(def.handler);syncPanel();refreshTopPage();
+}
+function closeSheet(all){
+  const list=all?S.sheets.splice(0):[S.sheets.pop()].filter(Boolean);
+  list.forEach(s=>{s.el.classList.remove('in');s.dim&&s.dim.classList.remove('in');setTimeout(()=>{s.el.remove();s.dim&&s.dim.remove();if(!S.sheets.length)$('#sheets').style.pointerEvents='none';},S.reduced?0:320);if(s.id==='session')stopReplay();if(s.id==='draw')clearInterval(drawT);});
+  if(list.length)log(all?'closeScene() · all':'onProtoSheetClose → popScene');syncPanel();refreshTopPage();
+}
+function topSheet(){return S.sheets[S.sheets.length-1];}
+function renderSheet(id){const s=S.sheets.find(x=>x.id===id);if(!s)return;const body=$('.sh-body',s.el);const top=body.scrollTop;body.innerHTML=SHEETS[id]();body.scrollTop=top;bindSheet(id,body);}
+function refreshTopPage(){const p=pageTop();if(p==='nearby'||p==='teams'||p==='team'||p==='live')renderPage(p);}
+
+const SHEETS={
+  history(){
+    const st=S.st.history;
+    const head=`<div style="display:flex;align-items:flex-end;justify-content:space-between;padding-right:16px"><div class="h-xl">漫游记录</div><div class="spill spill--s press" data-act="tool" data-k="export" style="margin-bottom:2px">${I.export(16)} 导出</div></div>`;
+    if(st==='loading')return head+`<div style="height:24px"></div>${skel(3,170)}`;
+    if(st==='error')return head+stateBox('error','漫游记录暂时读不出来','本地记录没有被删除，可以重新读取。','重试','retry:history');
+    if(st==='empty')return head+stateBox('empty','还没有漫游记录','你还没有开始过城市漫游，出发一次就会在这里留下记录。记录只保存在这台手机上，换机或清缓存后不会保留','出发第一次漫游','closeToRoam');
+    const months=[...new Set(SESSIONS.map(s=>s.month))];
+    return head+`<div style="height:16px"></div><div class="rc press" data-act="tool" data-k="anniv" style="padding:0;overflow:hidden"><div style="position:relative;height:96px">${artHue(30,4)}<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(0,0,0,.75),rgba(0,0,0,.1))"></div><div style="position:absolute;left:16px;top:16px;right:16px">${'<span class="new-tag" style="position:static;display:inline-block">NEW</span>'}<div style="font-size:12px;color:rgba(255,255,255,.75);margin-top:6px">那年今日 · 1 年前</div><div style="font-size:17px;font-weight:700;margin-top:2px">你在武康路走到了天黑</div></div></div></div>`
+      +months.map((m,mi)=>{const ss=SESSIONS.filter(s=>s.month===m);
+        return `<div style="display:flex;align-items:flex-end;justify-content:space-between;padding-right:16px"><div class="month">${m}</div><div class="press" data-act="tool" data-k="recap" data-m="${mi===0?'2026-10':'2026-09'}" style="font-size:14px;color:#fff;padding:6px 10px;border-radius:10px;background:var(--s1);margin-bottom:2px">月度回顾 ›</div></div><div class="msum"><span>${ss.length} 次漫游</span><span>${ss.reduce((a,s)=>a+parseFloat(s.km),0).toFixed(2)} 公里</span><span>探 ${ss.reduce((a,s)=>a+s.shops,0)} 家</span></div>`+
+        ss.map(s=>`<div class="rc press" data-act="openSession" data-ts="${s.ts}"><div class="rc__top"><div class="rc__th" style="${s.cover?'background:'+s.cover:''}">${s.route?`<svg width="44" height="44" viewBox="0 0 360 230"><path d="${s.route}" stroke="#fff" stroke-width="14" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`:`<span style="color:var(--t2)">${I.walk}</span>`}</div><div><div class="rc__d">${s.date}</div><div class="rc__t">${s.title}</div></div></div>
+          <div class="rc__st"><div><div class="v">${s.km}</div><div class="l">公里</div></div><div><div class="v">${s.shops}</div><div class="l">探店</div></div><div><div class="v">${s.time}</div><div class="l">用时</div></div></div>
+          ${(s.medals.length||s.stamps)?`<div class="rc__bd">${s.medals.map(()=>`<div class="hex tier-gold" style="width:30px;height:34px">${I.star(13)}</div>`).join('')}${s.stamps?`<span>${s.stamps} 枚邮票</span>`:''}</div>`:''}</div>`).join('');}).join('');
+  },
+  session(){
+    const st=S.st.session,s=SESSIONS.find(x=>x.ts===S.sessionTs)||SESSIONS[0];
+    if(st==='loading')return `<div style="padding:30px var(--pad) 0;color:var(--t2);font-size:14px">正在读取本次漫游</div><div style="height:16px"></div>${skel(1,120)}${skel(1,230)}`;
+    if(st==='error')return stateBox('error','这次漫游暂时打不开','本地记录读取失败，原记录不会被删除。','重试','retry:session');
+    const r=S.replay;
+    return `<div style="padding:8px var(--pad) 0"><div class="eyebrow">${s.full}</div></div>
+      <div class="h-xl" style="padding-top:4px;font-size:24px">${s.title}</div>
+      <div style="margin:18px var(--pad) 0;border-top:1px solid var(--line)"></div>
+      <div style="padding:20px var(--pad) 0"><div class="hero">${s.km}</div><div class="eyebrow" style="margin-top:8px">公里</div></div>
+      <div class="stats" style="margin-top:26px"><div><div class="v">${s.time}</div><div class="l">时长</div></div><div><div class="v">${s.shops}</div><div class="l">探店</div></div><div><div class="v">${s.pct}%</div><div class="l">探索度</div></div></div>
+      <div class="replay"><div class="map"></div>
+        ${s.route?`<svg style="position:absolute;inset:0" viewBox="0 0 358 230"><path d="${s.route}" stroke="rgba(255,255,255,.18)" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path id="rpPath" d="${s.route}" stroke="#7CF0A0" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <div class="chip-l" id="rpTxt">${r.state==='playing'?`正在沿足迹前进 · ${r.p}%`:r.state==='done'?'路线回放完成':'完整足迹 · 可随时回放'}</div>
+          ${r.state==='playing'?`<button class="btn s press" data-act="skipReplay">跳过</button>`:`<button class="btn press" data-act="startReplay">${I.play} ${r.state==='done'?'重新回放':'回放路线'}</button>`}`
+          :`<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--t2);font-size:14px">这次没有记录到连续轨迹</div>`}
+      </div>
+      ${s.route?`<div class="rp-bar"><i id="rpBar" style="width:${r.state==='idle'?100:r.p}%"></i></div>`:''}
+      <div class="sec">解锁奖励</div>
+      ${s.medals.length?s.medals.map(m=>`<div class="row" style="padding:10px var(--pad)"><div class="hex tier-gold" style="width:56px;height:64px">${I.star(20)}</div><div class="tx"><div class="t" style="font-size:17px">${m}</div><div class="s">成就</div></div></div>`).join(''):`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">这次没有解锁新奖励</div>`}
+      <div class="sec">点亮地点</div>
+      ${s.pois.length?`<div class="group">${s.pois.map(p=>`<div class="row"><div class="ic">${p[0]}</div><div class="tx"><div class="t">${p[1]}</div><div class="s">${p[2]}</div></div></div>`).join('')}</div>`:`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">这次没有点亮新地点</div>`}
+      <div style="padding:26px 16px 0"><button class="pill pill--w press" data-act="share">分享足迹卡</button></div>`;
+  },
+  stamp(){
+    const st=S.st.stamp,k=S.stamp,head=`<div class="h-xl">集邮册</div>`;
+    if(st==='loading')return head+`<div style="height:70px"></div><div class="stk">${Array.from({length:6},()=>'<div class="skel" style="border-radius:14px"></div>').join('')}</div>`;
+    if(st==='error')return head+stateBox('error','集邮册没打开','邮票都还在，只是这次没读到。','重试','retry:stamp');
+    if(st==='empty')return head+stateBox('empty','还没有邮票','上街拍一张，城市就进你的册子了','打开集邮相机','camera');
+    const items=STAMP_POOL.slice(0,k.shown),noMore=k.shown>=STAMP_TOTAL;
+    const tail=k.loading?`<div style="padding:24px;text-align:center;color:var(--t2);font-size:12px;display:flex;gap:10px;justify-content:center;align-items:center"><div class="spin" style="width:16px;height:16px"></div>正在读取下一页</div>`
+      :k.pageErr?`<div style="padding:22px 16px 0"><button class="pill pill--s press" data-act="stampRetryPage" style="font-size:15px">这一页没读到 · 点此重试</button></div>`
+      :!noMore?`<div style="padding:22px 16px 0"><button class="pill pill--s press" data-act="stampMore">继续展开下一页</button></div>`:'';
+    return head+`<div style="padding:18px var(--pad) 22px"><span class="num" style="font-size:44px;font-style:italic;font-weight:900;letter-spacing:-2px">${STAMP_TOTAL}</span><span class="eyebrow" style="margin-left:8px">枚 · 这座城市里你已经收下的</span></div>
+      <div class="stk">${items.map(i=>`<div style="background:linear-gradient(160deg,${i[1]})">${i[0]?`<span>${i[0]}</span>`:''}</div>`).join('')}${noMore?'<div class="lock">还没收到</div>':''}</div>
+      <div style="padding:14px var(--pad) 0;color:var(--t3);font-size:12px">每投一张换来的那张，就落在这儿。</div>${tail}<div style="height:70px"></div>`;
+  },
+  tasks(){
+    const t=S.tasks;
+    return `<div class="h-xl">官方活动</div><div class="search">${I.search}<input id="tkInput" placeholder="搜索活动名称或城市" value="${esc(t.kw)}"></div>
+      <div class="chips">${TASK_TABS.map((x,i)=>`<div class="chip press ${i===t.tab?'on':''}" data-act="taskTab" data-i="${i}">${x}</div>`).join('')}</div><div id="tkList">${taskList()}</div>`;
+  },
+  badgeDetail(){
+    const b=BADGES[S.badge.sel];
+    return `<div style="display:flex;justify-content:center;padding:8px 0 0"><div class="hex ${b.locked?'tier-lock':'tier-'+b.tier}" style="width:120px;height:136px">${b.locked?I.lock(40):I.star(46)}</div></div>
+      <div class="h-xl" style="text-align:center;padding-top:18px">${b.n}</div><div class="sub" style="text-align:center">${b.locked?'尚未点亮':b.time+' 点亮'} · ${b.tz}</div>
+      <div style="padding:26px 16px 0"><button class="pill ${b.locked?'pill--w':'pill--s'} press" data-act="${b.locked?'goExplore':'closeSheet'}">${b.locked?'去探索':'好的'}</button></div>`;
+  },
+  range(){
+    return `<div class="h-xl" style="font-size:24px;padding-top:0">范围</div><div class="sub">只显示这个范围内正在招募的队伍</div><div style="height:14px"></div><div class="group">${RADII.map((r,i)=>`<div class="row press" data-act="pickRange" data-i="${i}" style="min-height:54px"><div class="tx"><div class="t">${km(r)}</div></div>${i===S.nb.r?`<span style="width:24px;height:24px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center">${I.check('#000',14)}</span>`:''}</div>`).join('')}</div>`;
+  },
+  /* 随机开局 — fields and rules from subpackageTools/route-draw */
+  draw(){
+    const d=S.draw,st=S.st.draw;
+    const mins=[[30,'30 分钟'],[60,'1 小时'],[120,'2 小时'],[180,'3 小时'],[360,'半天']];
+    const head=`<div class="h-xl" style="display:flex;align-items:center;gap:10px">随机开局 <span class="new-tag" style="position:static">NEW</span></div><div class="sub">给个大概范围和时间，抽一条路线直接出发</div>`;
+    const form=`<div class="field"><label>城市地址关键词</label><input data-in="draw.city" value="${esc(d.city)}" placeholder="例如 徐汇区 / 武康路"></div>
+      <div style="padding:16px 16px 0;font-size:13px;color:var(--t2)">可用时间</div><div class="chips wrap" style="padding-top:8px">${mins.map(m=>`<div class="chip press ${d.min===m[0]?'on':''}" data-act="drawMin" data-v="${m[0]}">${m[1]}</div>`).join('')}</div>`;
+    const rule=note('抽签不保证可开局，不代报名或购票；正式资格以路线详情为准。在最新 500 个合格候选内随机。');
+    if(d.step==='form') return head+form+`<div style="padding:22px 16px 0;display:flex;flex-direction:column;gap:10px"><button class="pill pill--w press" data-act="drawGo">${I.dice(20)} 抽一条</button><button class="pill pill--s press" data-act="drawCands">${d.showCands?'收起':'先看看'}候选路线</button></div>${d.showCands?`<div class="sec">候选路线<span>${ROUTES.length} 条</span></div><div class="group">${ROUTES.map(r=>`<div class="row"><div class="ic" style="background:hsl(${r.hue},30%,30%)">${I.route(18)}</div><div class="tx"><div class="t">${r.title}</div><div class="s">${r.addr} · 约 ${Math.round(r.sec/60)} 分钟</div></div></div>`).join('')}</div>`:''}`+rule;
+    if(d.step==='rolling'){const r=ROUTES[d.roll%ROUTES.length];return head+`<div class="slot rolling">${artHue(r.hue,d.roll%5)}<div class="sh"></div><div class="c"><div class="t">${r.title}</div><div class="m">${r.addr}</div></div></div><div style="text-align:center;color:var(--t2);font-size:14px;padding-top:18px">正在抽…</div>`;}
+    if(st==='error')return head+stateBox('error','这次没抽成','网络不太稳定；重试会用原条件找回同一次抽签结果。','重试','drawGo');
+    if(st==='EMPTY')return head+stateBox('empty','当前没有符合条件的路线','换个地址关键词，或者放宽可用时间再抽。','改条件','drawReset');
+    if(st==='UNAVAILABLE')return head+stateBox('empty','原路线已不可用，不会自动重抽','路线可能已下架或暂停。要换一条请明确重新抽。','重新抽一次','drawAgain');
+    const r=d.result;
+    return head+`<div class="slot">${artHue(r.hue,2)}<div class="sh"></div><div class="c"><span class="badge b-live">抽中</span><div class="t" style="margin-top:8px">${r.title}</div><div class="m">${r.addr} · 约 ${Math.round(r.sec/60)} 分钟 · 你有 ${d.min>=60?d.min/60+' 小时':d.min+' 分钟'}</div></div></div>
+      <div class="note" style="margin-top:12px">${I.info}<span>以当前路线详情确认游玩资格。</span></div>
+      <div style="padding:20px 16px 0;display:flex;flex-direction:column;gap:10px"><button class="pill pill--w press" data-act="drawOpen">查看路线并出发</button><button class="pill pill--s press" data-act="drawAgain">${I.dice(18)} 重新抽一次</button></div>
+      <div style="text-align:center;padding-top:14px"><span class="press" data-act="drawReset" style="font-size:14px;color:var(--t2)">改条件</span></div>`;
+  },
+  more(){
+    const rows=[['👥','附近在走的人','openNearestRunner',''],['🏁','官方活动','openRoamTasks','暂未开放'],['🪪','漫游护照','openRoamPassport',''],['🎟','优惠券','openRoamCoupons',''],['🗺','漫游记录','openRoamHistory',''],['📮','集邮册','openStampAlbum',''],['❔','玩法说明','openRoamRules',''],['⚙️','设置','openRoamSettings','']];
+    return `<div class="h-xl" style="font-size:24px;padding-top:0">更多</div><div style="height:14px"></div><div class="group">${rows.map(r=>`<div class="drow press" data-act="moreRow" data-h="${r[2]}"><div class="ic">${r[0]}</div><div class="t">${r[1]}</div>${r[3]?`<span class="s">${r[3]}</span>`:`<span style="color:var(--t3)">${I.chev}</span>`}</div>`).join('')}</div>
+      <div style="padding:14px 16px 0"><button class="pill pill--d press" data-act="endAsk">结束本次漫游</button></div>`;
+  },
+  settle(){
+    const L=S.live;
+    return `<div style="padding:0 var(--pad)"><div class="eyebrow">漫游结束 · 今天 ${new Date().toTimeString().slice(0,5)}</div></div>
+      <div class="h-xl" style="padding-top:4px;font-size:24px">安福路 · 下午漫游</div>
+      <div style="padding:22px var(--pad) 0"><div class="hero">${L.km.toFixed(2)}</div><div class="eyebrow" style="margin-top:8px">公里</div></div>
+      <div class="stats" style="margin-top:26px"><div><div class="v">${fmtT(L.t)}</div><div class="l">用时</div></div><div><div class="v">${L.lit.length}</div><div class="l">探店</div></div><div><div class="v">${L.pct}%</div><div class="l">地盘</div></div></div>
+      <div class="sec">解锁奖励</div>
+      ${L.lit.length>=2?`<div class="row" style="padding:10px var(--pad)"><div class="hex tier-gold" style="width:56px;height:64px">${I.star(20)}</div><div class="tx"><div class="t" style="font-size:17px">安福路初探</div><div class="s">成就</div></div></div>`:`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">这次没有解锁新奖励</div>`}
+      ${L.stamps?`<div class="row" style="padding:10px var(--pad)"><div class="hex tier-silver" style="width:56px;height:64px">${I.image(20)}</div><div class="tx"><div class="t" style="font-size:17px">${L.stamps} 枚城市邮票</div><div class="s">已放进集邮册</div></div></div>`:''}
+      <div style="padding:26px 16px 0;display:flex;flex-direction:column;gap:10px"><button class="pill pill--w press" data-act="saveRun">保存并查看足迹</button><button class="pill pill--s press" data-act="share">分享足迹卡</button></div>`;
+  },
+  capNew(){
+    const c=S.cap,u=[['1 个月后','2026-11-14'],['半年后','2027-04-14'],['1 年后','2027-10-14']];
+    return `<div class="h-xl">写一枚胶囊</div><div class="sub">开启日之前不显示正文；仅本人可查看。</div>
+      <div class="field"><label>胶囊正文</label><textarea data-in="cap.compose" maxlength="4000" placeholder="写给那一天的自己…">${esc(c.compose)}</textarea><div class="cnt" id="capCnt">${c.compose.length} / 4000</div></div>
+      <div class="group" style="margin-top:12px"><div class="row press" data-act="capPhoto"><div class="ic">${I.image(18)}</div><div class="tx"><div class="t">${c.photo?'已附照片':'附一张照片'}</div><div class="s">可选 · 只能一张</div></div><div class="tgl ${c.photo?'on':''}"></div></div></div>
+      <div style="padding:18px 16px 0;font-size:13px;color:var(--t2)">开启日期（上海时间）</div><div class="chips wrap" style="padding-top:8px">${u.map((x,i)=>`<div class="chip press ${c.unlock===i?'on':''}" data-act="capUnlock" data-i="${i}">${x[0]} · ${x[1].slice(5)}</div>`).join('')}</div>
+      <div style="padding:24px 16px 0"><button class="pill pill--w press ${c.compose.trim()?'':'dis'}" data-act="capSeal" id="capSeal">${I.lock(18)} 封存胶囊</button></div>`;
+  },
+  capView(){
+    const c=CAPSULES.find(x=>x.id===S.cap.sel);
+    return `<div style="padding:0 var(--pad)"><div class="eyebrow">${c.created} 封存 · ${c.unlock} 开启</div></div>
+      <div class="h-xl" style="font-size:24px">一年前写给你的话</div>
+      <div style="margin:16px 16px 0;padding:18px;border-radius:var(--r);background:var(--s1);font-size:16px;line-height:1.7">${c.body}</div>
+      ${c.photo?`<div style="margin:12px 16px 0;height:170px;border-radius:var(--r);overflow:hidden;position:relative">${artHue(30,1)}</div>`:''}
+      <div style="padding:22px 16px 0;display:flex;flex-direction:column;gap:10px"><button class="pill pill--s press" data-act="closeSheet">收好了</button><button class="pill pill--d press" data-act="capDel">${I.trash} 删除这枚胶囊</button></div>`;
+  },
+  goalNew(){
+    const g=S.goal,metrics=['不同路线数','探索自然日数'],periods=[['本周','10/12–10/19'],['本月','10/01–11/01'],['30 天','10/14–11/13']];
+    return `<div class="h-xl">新的探索目标</div><div class="sub">进度来自你已完成的记录；探索自然日可以不连续。</div>
+      <div class="seg">${metrics.map((m,i)=>`<div class="press ${g.metric===i?'on':''}" data-act="goalMetric" data-i="${i}">${m}</div>`).join('')}</div>
+      <div class="stepper"><button class="press" data-act="goalStep" data-d="-1">−</button><div class="v">${g.target}</div><button class="press" data-act="goalStep" data-d="1">+</button></div>
+      <div style="text-align:center;color:var(--t2);font-size:14px;margin-top:6px">${g.metric?'个探索日':'条不同路线'} · 1 至 100</div>
+      <div style="padding:22px 16px 0;font-size:13px;color:var(--t2)">时间段（结束日不含）</div><div class="chips wrap" style="padding-top:8px">${periods.map((p,i)=>`<div class="chip press ${g.period===i?'on':''}" data-act="goalPeriod" data-i="${i}">${p[0]} · ${p[1]}</div>`).join('')}</div>
+      <div style="padding:24px 16px 0"><button class="pill pill--w press" data-act="goalCreate">创建目标</button></div>`+note('私人达成纪念，没有奖品或权益。');
+  },
+  goalView(){
+    const g=GOALS.find(x=>x.id===S.goal.sel);
+    return `<div style="display:flex;justify-content:center;padding-top:6px;position:relative">${ring(g.progress/g.target,140,12)}<div style="position:absolute;top:50px;left:0;right:0;text-align:center"><div class="num" style="font-size:38px;font-style:italic;font-weight:900">${g.progress}/${g.target}</div></div></div>
+      <div class="h-xl" style="text-align:center;font-size:22px;padding-top:14px">${g.metric}</div><div class="sub" style="text-align:center">${g.start} 至 ${g.end}（不含）· ${g.state}</div>
+      <div style="padding:22px 16px 0;display:flex;flex-direction:column;gap:10px"><button class="pill pill--s press" data-act="closeSheet">好的</button>${g.state==='进行中'?`<button class="pill pill--d press" data-act="goalCancel">取消此目标</button>`:''}</div>`;
+  },
+  pollNew(){
+    const p=S.poll,days=['10/18 周六','10/19 周日','10/24 周五','10/25 周六','10/26 周日','11/01 周六','11/02 周日'],dl=['今晚 22:00','明天 12:00','后天 20:00'];
+    return `<div class="h-xl">发起同行投票</div><div class="sub">日期与路线多选认可，每人只能最终提交一次；结果不自动报名或支付。</div>
+      <div class="sec" style="padding-top:20px">出行日期<span>${p.dates.length}/6</span></div><div class="chips wrap" style="padding-top:0">${days.map(d=>`<div class="chip press ${p.dates.includes(d)?'on':''}" data-act="pollDate" data-v="${d}">${d}</div>`).join('')}</div>
+      <div class="sec" style="padding-top:20px">路线<span>可不选</span></div><div class="group">${POLL_ROUTES.map(r=>`<div class="row press" data-act="pollRoute" data-v="${r}" style="min-height:54px"><div class="tx"><div class="t">${r}</div></div><div class="ck ${p.routes.includes(r)?'on':''}">${p.routes.includes(r)?I.check('#000',14):''}</div></div>`).join('')}</div>
+      <div class="sec" style="padding-top:20px">投票截止</div><div class="chips wrap" style="padding-top:0">${dl.map((d,i)=>`<div class="chip press ${p.deadline===i?'on':''}" data-act="pollDl" data-i="${i}">${d}</div>`).join('')}</div>
+      <div style="padding:24px 16px 0"><button class="pill pill--w press ${p.dates.length?'':'dis'}" data-act="pollCreate">创建投票</button></div>`;
+  },
+  expNew(){
+    const l=S.ledger;
+    return `<div class="h-xl" style="font-size:24px;padding-top:0">记一笔</div><div class="money"><small>¥</small>${l.kp||'0'}</div>
+      <div class="chips" style="justify-content:center">${CATS.map((c,i)=>`<div class="chip press ${l.cat===i?'on':''}" data-act="expCat" data-i="${i}"><i style="width:8px;height:8px;border-radius:4px;background:${c[1]}"></i>${c[0]}</div>`).join('')}</div>
+      ${keypad('exp')}<div style="padding:14px 16px 0"><button class="pill pill--w press ${+l.kp>0?'':'dis'}" data-act="expSave">保存支出 · 10/18</button></div>`;
+  },
+  splitNew(){
+    const s=S.split;
+    return `<div class="h-xl" style="font-size:24px;padding-top:0">录入支出</div><div class="money"><small>¥</small>${s.kp||'0'}</div>
+      <div style="padding:14px 16px 0;font-size:13px;color:var(--t2)">付款人</div><div class="chips" style="padding-top:8px">${s.people.map(p=>`<div class="chip press ${s.payer===p.id?'on':''}" data-act="splitPayer" data-id="${p.id}">${p.a}</div>`).join('')}</div>
+      <div style="padding:14px 16px 0;font-size:13px;color:var(--t2)">这笔谁来分（等额，付款人可不参与）</div><div class="chips wrap" style="padding-top:8px">${s.people.map(p=>`<div class="chip press ${s.share.includes(p.id)?'on':''}" data-act="splitShare" data-id="${p.id}">${s.share.includes(p.id)?'✓ ':''}${p.a}</div>`).join('')}</div>
+      ${keypad('split')}<div style="padding:14px 16px 0"><button class="pill pill--w press ${+s.kp>0&&s.share.length?'':'dis'}" data-act="splitSave">添加支出</button></div>`;
+  },
+};
+function keypad(k){return `<div class="kp">${['1','2','3','4','5','6','7','8','9','.','0','⌫'].map(x=>`<button class="press" data-act="kp" data-k="${k}" data-v="${x}">${x}</button>`).join('')}</div>`;}
+function taskList(){
+  const st=S.st.tasks,t=S.tasks;
+  if(st==='loading')return `<div style="height:16px"></div>${skel(2,250)}`;
+  if(st==='error')return stateBox('error','活动列表没能打开','网络响应异常，稍后可以重新读取。','重试','retry:tasks');
+  const src=t.tab===3?EVENTS.filter(e=>e.mine):EVENTS;
+  let ev=t.tab===0?src.filter(e=>e.status===2):t.tab===1?src.filter(e=>e.status===1):t.tab===2?src.filter(e=>e.status===5):src;
+  if(st==='empty')ev=[];
+  const kw=t.kw.trim().toLowerCase();if(kw)ev=ev.filter(e=>[e.title,e.city].some(v=>String(v||'').toLowerCase().includes(kw)));
+  const sum=kw?`「${esc(t.kw.trim())}」${ev.length} 个结果`:`${TASK_TABS[t.tab]} · 共 ${ev.length} 个活动`;
+  const sb=(e)=>e.status===2?'<span class="badge b-live">● 进行中</span>':e.status===1?'<span class="badge b-wait">即将开始</span>':'<span class="badge b-done">已结束</span>';
+  return `<div class="tk-sum">${sum}</div>`+(ev.length?ev.map(e=>`<div class="ev press" data-act="openEvent" data-id="${e.id}"><div class="ev__cv" style="background:${e.cover}">${sb(e)}<div class="big">${e.big}</div></div><div class="ev__b"><div class="ev__t">${e.title}</div><div class="ev__m">${e.time} · ${e.city} · ${e.people}</div>${e.pct>=0?`<div class="bar"><i style="width:${e.pct}%"></i></div><div class="bar-l"><span>全城已点亮</span><span class="num" style="color:#fff">${e.pct}%</span></div>`:''}</div></div>`).join(''):stateBox('empty',kw?'没有找到相关活动':TASK_EMPTY[t.tab][0],kw?'换个关键词，或看看其他分类':TASK_EMPTY[t.tab][1]));
+}
+function bindSheet(id,body){
+  if(id==='tasks'){const inp=$('#tkInput',body);inp.oninput=()=>{S.tasks.kw=inp.value;$('#tkList',body).innerHTML=taskList();};}
+  if(id==='stamp'){body.parentElement.querySelector('.fab')?.remove();if(S.st.stamp==='data'){const f=document.createElement('button');f.className='fab press';f.dataset.act='camera';f.innerHTML=I.plus();body.parentElement.appendChild(f);}}
+}
+/* replay */
+let rpRAF;
+function startReplay(){
+  const r=S.replay;r.state='playing';r.p=0;renderSheet('session');log('startReplay()');
+  const path=$('#rpPath');if(!path)return;const L=path.getTotalLength();
+  const dur=S.reduced?1:3200,t0=performance.now();
+  const step=(now)=>{const p=Math.min(1,(now-t0)/dur);r.p=Math.round(p*100);const pa=$('#rpPath');if(!pa)return;pa.style.strokeDasharray=L;pa.style.strokeDashoffset=L*(1-p);$('#rpBar').style.width=r.p+'%';$('#rpTxt').textContent=`正在沿足迹前进 · ${r.p}%`;if(p<1)rpRAF=requestAnimationFrame(step);else{r.state='done';renderSheet('session');}};
+  rpRAF=requestAnimationFrame(step);
+}
+function stopReplay(){cancelAnimationFrame(rpRAF);S.replay={state:'idle',p:0};}
+
+/* ======================================================================
+   PAGES
+   ====================================================================== */
+function pageTop(){const p=S.pages[S.pages.length-1];return p&&p.id;}
+function pushPage(id,handler,params){
+  const host=$('#pages');host.style.pointerEvents='auto';
+  const el=document.createElement('div');el.className='page';el.dataset.id=id;host.appendChild(el);
+  S.pages.push({id,el,params:params||{}});renderPage(id);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.classList.add('in')));
+  log(handler);syncPanel();
+}
+function popPage(){
+  const p=S.pages.pop();if(!p)return;closeSheet(true);p.el.classList.remove('in');
+  if(p.id==='live')stopLive();
+  setTimeout(()=>{p.el.remove();if(!S.pages.length)$('#pages').style.pointerEvents='none';},S.reduced?0:340);
+  log('goBack → wx.navigateBack');syncPanel();refreshTopPage();
+}
+function renderPage(id){
+  const p=[...S.pages].reverse().find(x=>x.id===id);if(!p)return;
+  if(id==='live'){renderLive(p.el);return;}
+  const sc=$('.pg-scroll',p.el),top=sc?sc.scrollTop:0;
+  p.el.innerHTML=PAGES[id](p.params);
+  const sc2=$('.pg-scroll',p.el);if(sc2)sc2.scrollTop=top;
+  if(id==='badge')bindWallTilt(p.el);
+  if(id==='recap')bindChart(p.el);
+}
+/* not `top`: that is a read-only window property in real browsers and a global const would abort the whole script */
+const pgTop=(right='',glass=false)=>`<div class="pg-top"><button class="pg-bk press ${glass?'glass':''}" data-act="popPage">${I.back()}</button>${right?`<div class="pg-right">${right}</div>`:''}</div>`;
+const toolHead=(k,title,subTxt,right)=>pgTop(right)+`<div class="pg-scroll"><div class="h-xl" style="display:flex;align-items:center;gap:10px">${title}<span class="new-tag" style="position:static">NEW</span></div>${subTxt?`<div class="sub">${subTxt}</div>`:''}`;
+function toolState(k,title,sub,empty){
+  const st=S.st[k];
+  if(st==='loading')return toolHead(k,title,sub)+`<div style="height:20px"></div>${skel(3,110)}</div>`;
+  if(st==='error')return toolHead(k,title,sub)+stateBox('error','暂时没读到','网络不太稳定；重试会用原操作号找回结果，不会重复提交。','重试',`retry:${k}`)+'</div>';
+  if(st==='unknown')return toolHead(k,title,sub)+stateBox('error','结果待确认','上次提交没有收到回执。核对后再决定是否重试。','核对上次操作',`retry:${k}`)+'</div>';
+  if(st==='empty'&&empty)return toolHead(k,title,sub)+stateBox('empty',empty[0],empty[1],empty[2],empty[3])+'</div>';
+  return null;
+}
+
+const PAGES={
+  badge(){
+    const st=S.st.badge,on=BADGES.filter(b=>!b.locked).length,n=BADGES.length;
+    const seg=`<div class="segi"><div class="press ${S.badge.mode==='wall'?'on':''}" data-act="bwMode" data-k="wall">墙</div><div class="press ${S.badge.mode==='list'?'on':''}" data-act="bwMode" data-k="list">列表</div></div>`;
+    let body;
+    if(st==='loading')body=`<div class="wall">${Array.from({length:12},()=>'<div class="w"><div class="hex skel" style="width:64px;height:72px"></div></div>').join('')}</div>`;
+    else if(st==='empty')body=stateBox('empty','还没有点亮勋章','完成一次城市探索或成长里程，第一枚勋章会在这里出现','去探索','goExplore');
+    else if(st==='error')body=stateBox('error','勋章数据没有到达','网络或渲染暂时失败，重试会重新加载','重试','retry:badge');
+    else body=badgeBody(BADGES);
+    return pgTop()+`<div class="pg-scroll"><div class="h-xl">勋章墙</div>${st==='error'?'':`<div class="sub">${st==='loading'?'正在唤醒勋章…':st==='empty'?'已点亮 0 / 0':`已点亮 ${on} / ${n} · 还有 ${n-on} 枚等待探索`}</div>`}${st==='empty'||st==='error'?'':seg}${body}</div>`;
+  },
+  /* -------- map entry (optimized) -------- */
+  nearby(){
+    const st=S.st.nearby,r=RADII[S.nb.r],vis=st==='empty'?[]:TEAMS.filter(t=>t.dist<=r);
+    const recruiting=vis.filter(t=>t.mode!=='leader').length,mineN=TEAMS.filter(t=>['joined','pending','rejected','leader'].includes(t.mode)).length;
+    const ringPx=[110,190,250,310,360][S.nb.r],sel=TEAMS.find(t=>t.id===S.nb.sel),sheetOpen=S.sheets.length>0;
+    const peek=sel?(()=>{const m=CARD_MODE[sel.mode],rel=REL[sel.mode];return `<div class="nb-peek"><div style="display:flex;gap:12px;align-items:center" class="press" data-act="openTeam" data-id="${sel.id}"><div style="width:52px;height:52px;border-radius:14px;overflow:hidden;position:relative;flex:none">${artHue(sel.hue,1)}</div><div style="flex:1;min-width:0"><div style="font-size:17px;font-weight:700">${sel.heading}</div><div style="font-size:13px;color:var(--t2);margin-top:3px">${sel.when} · ${sel.sub} · 已组 ${sel.joined}/${sel.max}</div></div><span class="badge b-${rel[1]}">${rel[0]}</span></div>
+      <div style="display:flex;gap:8px;margin-top:14px"><button class="pill pill--s press" style="height:46px;font-size:15px" data-act="openTeam" data-id="${sel.id}">详情</button>${m.primary?`<button class="pill pill--w press ${S.nb.busy?'dis':''}" style="height:46px;font-size:15px" data-act="teamAct" data-id="${sel.id}" data-a="${m.primary[1]}">${S.nb.busy?'处理中…':m.primary[0]}</button>`:m.secondary?`<button class="pill pill--s press" style="height:46px;font-size:15px" data-act="teamAct" data-id="${sel.id}" data-a="${m.secondary[1]}">${m.secondary[0]}</button>`:sel.mode==='leader'?`<button class="pill pill--w press" style="height:46px;font-size:15px" data-act="openTeam" data-id="${sel.id}">审批 ${sel.applicants.length}</button>`:''}</div></div>`;})():'';
+    const list=S.nb.mode==='list'?`<div class="nb-list"><div class="sec" style="padding-top:18px">范围 ${km(r)} 内<span>${vis.length} 支</span></div>${vis.length?vis.map(teamCard).join(''):stateBox('empty','这个范围内暂时没有队伍','放大范围，或者随机抽一条路线自己出发','放大范围','openRange')}</div>`:'';
+    return `<div class="map"></div><div class="ring" style="width:${ringPx*2}px;height:${ringPx*2}px"></div>
+      ${st==='loading'?'':TEAMS.map(t=>`<div class="mk press st-${t.mode} ${S.nb.sel===t.id?'sel':''}" data-act="marker" data-id="${t.id}" style="left:${t.x}px;top:${t.y}px;${vis.includes(t)?'':'opacity:0;pointer-events:none'}"><div class="lb">${t.mode==='leader'?'我带队':REL[t.mode]&&['joined','pending'].includes(t.mode)?REL[t.mode][0]:t.joined+'/'+t.max}</div><div class="pin" style="background:hsl(${t.hue},30%,45%)"></div></div>`).join('')}
+      <div class="me"></div>
+      ${pgTop()}
+      <div class="nb-top" style="top:56px;left:58px;right:104px"><div class="nb-title"><i></i>${st==='loading'?'正在找附近的队伍…':`附近 ${recruiting} 支在招募`}</div></div>
+      <div class="nb-top" style="top:102px"><div style="flex:1"></div><div class="nb-mode"><div class="press ${S.nb.mode==='map'?'on':''}" data-act="nbMode" data-k="map">地图</div><div class="press ${S.nb.mode==='list'?'on':''}" data-act="nbMode" data-k="list">列表</div></div></div>
+      ${st==='error'?`<div style="position:absolute;top:156px;left:12px;right:12px;z-index:20;background:var(--s1);border-radius:18px;padding:14px 16px;display:flex;gap:12px;align-items:center"><span style="color:var(--bad)">${I.warn}</span><div style="flex:1"><div style="font-size:15px;font-weight:600">附近的队伍没能读到</div><div style="font-size:13px;color:var(--t2);margin-top:2px">地图还在，队伍这次没读到</div></div><button class="spill spill--w press" data-act="retry:nearby">重试</button></div>`:''}
+      ${list}
+      ${peek}
+      <div class="nb-bottom" style="${sel||sheetOpen?'opacity:0;pointer-events:none;transform:translateY(20px)':''}"><div class="nb-chip press" data-act="openRange">${I.pin(16)} ${km(r)}</div><div class="nb-draw press" data-act="openDraw">${I.dice(20)} 随机开局</div><div class="nb-chip press" data-act="openMyTeams">${I.team(16)} ${mineN}</div></div>`;
+  },
+  /* -------- 我的队伍 (NRC/Revolut) -------- */
+  teams(){
+    const st=S.st.teams,r=RADII[S.nb.r];
+    const mine=st==='noTeams'?[]:TEAMS.filter(t=>['joined','pending','rejected','leader'].includes(t.mode));
+    const open=TEAMS.filter(t=>['apply','buy'].includes(t.mode));
+    const cnt=(m)=>mine.filter(t=>t.mode===m).length;
+    let body;
+    if(st==='loading')body=`<div style="height:12px"></div>${skel(3,120)}`;
+    else if(st==='error')body=stateBox('error','队伍没能读到','网络不太稳定，稍后重试。','重试','retry:teams');
+    else if(S.teams.tab==='mine'){
+      const sec=(m,label)=>{const ts=mine.filter(t=>t.mode===m);return ts.length?`<div class="sec">${label}<span>${ts.length}</span></div>${ts.map(teamCard).join('')}`:''};
+      body=mine.length?sec('leader','我带的队')+sec('joined','已通过')+sec('pending','审核中')+sec('rejected','未通过')
+        :`<div class="state" style="min-height:0;padding:40px 32px 10px"><div style="width:120px;height:82px;border-radius:18px;overflow:hidden;position:relative;margin-bottom:18px">${artTeam()}</div><div class="t">还没有队伍</div><div class="s">加入一支队伍，和同路的人一起点亮城市。下面是附近正在招募的。</div><button class="pill pill--w press" data-act="openNearbyMap">去地图找队伍</button></div><div class="sec">附近在招募<span>${km(r)} · ${open.length} 支</span></div>${open.map(teamCard).join('')}`;
+    }else body=`<div style="height:8px"></div>`+(open.length?open.map(teamCard).join(''):stateBox('empty','附近暂时没有在招募的队伍','放大范围，或者随机抽一条路线自己出发'));
+    return pgTop(`<button class="spill spill--s press" data-act="openNearbyMap">${I.map(16)} 地图</button>`)+`<div class="pg-scroll"><div class="h-xl">我的队伍</div>
+      <div class="stats" style="grid-template-columns:repeat(4,1fr);margin-top:18px">${[['已通过',cnt('joined')],['审核中',cnt('pending')],['带队',cnt('leader')],['未通过',cnt('rejected')]].map(x=>`<div><div class="v" style="font-style:italic;font-weight:900">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('')}</div>
+      <div class="seg" style="margin-top:20px"><div class="press ${S.teams.tab==='mine'?'on':''}" data-act="teamsTab" data-k="mine">我的</div><div class="press ${S.teams.tab==='open'?'on':''}" data-act="teamsTab" data-k="open">附近招募 · ${open.length}</div></div>
+      ${body}</div>`;
+  },
+  team(p){
+    const t=TEAMS.find(x=>x.id===p.id),m=CARD_MODE[t.mode],rel=REL[t.mode];
+    const steps=t.mode==='pending'?[['done','已提交申请',t.appliedAt],['cur','队长审核中','通常 24 小时内处理'],['','通过后可进入队伍','']]
+      :t.mode==='joined'?[['done','已提交申请',t.appliedAt],['done','队长已通过',t.okAt],['done','已加入队伍',`${t.when} 集合`]]
+      :t.mode==='rejected'?[['done','已提交申请',t.appliedAt],['bad','队长未同意',t.noAt],['','不能再申请这支队伍','']]:null;
+    const tools=['joined','leader'].includes(t.mode)?`<div class="sec">队伍工具<span>上线 · 数据各自私有</span></div><div class="tgrid">${[['poll','同行投票','定日期和路线',I.poll(20),'#2f5d8a'],['quiz','双人小测','测测默契',I.quiz(20),'#7a4f8c'],['checklist','行前准备清单','出发前对一遍',I.list(20),'#2b7a4b'],['ledger','出行费用账本','记下这趟花费',I.wallet(20),'#8a6a2b'],['split','同行费用均摊','匿名试算谁补谁',I.split(20),'#8a3b3b']].map(x=>`<div class="press" data-act="tool" data-k="${x[0]}">${NEW}<div class="ic" style="background:${x[4]}">${x[3]}</div><div><div class="t">${x[1]}</div><div class="s">${x[2]}</div></div></div>`).join('')}</div>`:'';
+    const apps=t.mode==='leader'?`<div class="sec">申请加入<span>${t.applicants.length} 人待审</span></div>${t.applicants.length?`<div class="group">${t.applicants.map(a=>`<div class="row" style="align-items:flex-start"><div class="ic" style="background:hsl(${a.name.length*60},20%,38%)"></div><div class="tx"><div class="t">${a.name}</div><div class="s">${a.sub}</div>${a.msg?`<div style="font-size:13px;margin-top:5px">“${a.msg}”</div>`:''}</div><div style="display:flex;gap:6px;align-self:center"><button class="spill spill--s press" data-act="handle" data-id="${a.id}" data-ok="0">拒绝</button><button class="spill spill--w press" data-act="handle" data-id="${a.id}" data-ok="1">同意</button></div></div>`).join('')}</div>`:`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">现在没有待处理的申请</div>`}<div class="note">${I.info}<span>同意 ${Math.max(0,t.max-t.joined)} 人后队伍满员：从地图上消失，其余申请自动失效。</span></div>`:'';
+    const foot=m.primary?`<button class="pill pill--w press ${S.nb.busy?'dis':''}" data-act="teamAct" data-id="${t.id}" data-a="${m.primary[1]}">${S.nb.busy?'处理中…':m.primary[0]}</button>`:m.secondary?`<button class="pill pill--s press" data-act="teamAct" data-id="${t.id}" data-a="${m.secondary[1]}">${m.secondary[0]}</button>`:t.mode==='rejected'?`<button class="pill pill--s press" data-act="openNearbyMap">看附近队伍</button>`:'';
+    return `<div class="pg-scroll" style="padding-bottom:20px"><div class="thero">${artHue(t.hue,2)}<div class="sh"></div><div class="c"><span class="badge b-${rel[1]}">${rel[0]}</span><div class="t" style="margin-top:8px">${t.heading}</div><div class="m">${t.when} · ${t.sub}</div></div></div>
+      ${steps?`<div class="sec" style="padding-top:18px">申请进度</div><div class="tl">${steps.map(s=>`<div class="tl-i ${s[0]}"><div class="d"></div><div><div class="t">${s[1]}</div>${s[2]?`<div class="s">${s[2]}</div>`:''}</div></div>`).join('')}</div>`:`<div class="note" style="margin-top:16px">${I.info}<span>${m.notice[1]}</span></div>`}
+      <div class="sec">队伍信息</div><div class="group">${[['集合时间',t.when],['集合地点',t.place],['人数',`${t.joined} / ${t.max}`],['队长',t.leader]].map(x=>`<div class="row" style="min-height:52px"><div class="tx"><div class="s" style="margin:0;font-size:15px">${x[0]}</div></div><div class="v" style="color:#fff">${x[1]}</div></div>`).join('')}</div>
+      <div class="sec">成员<span>${t.joined} 人</span></div><div style="display:flex;gap:14px;padding:0 var(--pad);overflow-x:auto">${Array.from({length:t.joined},(_,i)=>`<div style="text-align:center;flex:none"><div style="width:52px;height:52px;border-radius:50%;background:hsl(${i*67+t.hue},28%,45%)"></div><div style="font-size:12px;color:var(--t2);margin-top:6px">${i===0?t.leader:'队员 '+i}</div></div>`).join('')}</div>
+      ${apps}${tools}<div style="height:20px"></div></div>${foot?`<div class="pg-foot">${foot}</div>`:''}${pgTop('',true).replace('class="pg-top"','class="pg-top" style="position:absolute;top:0;left:0;right:0"')}`;
+  },
+  /* -------- launched tools -------- */
+  capsule(){
+    const s=toolState('capsule','时光胶囊','开启日之前不显示正文；仅本人可查看。',['还没有胶囊','写一段话给未来的自己，到开启日才看得到。','写一枚胶囊','capNew']);if(s)return s;
+    return toolHead('capsule','时光胶囊','开启日之前不显示正文；仅本人可查看。')+`<div style="height:16px"></div>`+CAPSULES.map(c=>c.state==='OPEN'
+      ?`<div class="capc press" data-act="capOpen" data-id="${c.id}" style="background:linear-gradient(135deg,#2c3b2a,#141c13)"><div class="k" style="color:#9FE3AF">${I.check('#9FE3AF',14)} 今天开启 · ${c.created} 封存</div><div class="t">${c.body.slice(0,34)}…</div><div style="margin-top:12px;font-size:13px;color:#fff;font-weight:600">打开看看 ›</div></div>`
+      :`<div class="capc locked press" data-act="capLocked" data-id="${c.id}"><div class="k">${I.lock(14)} 封存中 · ${c.created} 写下${c.photo?' · 附 1 张照片':''}</div><div class="cd">${c.days} 天</div><div style="font-size:13px;color:var(--t2)">${c.unlock} 开启</div></div>`).join('')+`<div style="height:80px"></div></div><button class="fab press" data-act="capNew">${I.plus()}</button>`;
+  },
+  goals(){
+    const s=toolState('goals','探索目标','进度来自你已完成的记录。',['还没有探索目标','给这个月定个小目标，完成后会留下一枚私人纪念。','定一个目标','goalNew']);if(s)return s;
+    return toolHead('goals','探索目标','进度来自你已完成的记录；探索自然日可以不连续。')+`<div style="height:16px"></div>`+GOALS.map(g=>`<div class="goal press" data-act="goalOpen" data-id="${g.id}"><div style="position:relative">${ring(g.progress/g.target,64,7,g.state==='已达成'?'#FFD60A':'#7CF0A0')}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800">${Math.round(g.progress/g.target*100)}%</div></div><div style="flex:1"><div class="t">${g.progress} / ${g.target} ${g.metric==='不同路线数'?'条路线':'个探索日'}</div><div class="m">${g.start.slice(5)} – ${g.end.slice(5)} · ${g.metric}</div></div><span class="badge ${g.state==='已达成'?'b-ok':g.state==='已取消'?'b-done':'b-wait'}">${g.state}</span></div>`).join('')+note('私人达成纪念，没有奖品或权益。')+`<div style="height:80px"></div></div><button class="fab press" data-act="goalNew">${I.plus()}</button>`;
+  },
+  anniv(){
+    const s=toolState('anniv','那年今日','',['暂无当前可展示的回忆','不补造完成记录或失效路线资料']);if(s)return s;
+    return toolHead('anniv','那年今日','按上海日期匹配往年你已完成、且路线当前可见的记录。')+`<div style="padding:18px var(--pad) 10px"><div class="hero" style="font-size:64px">10.14</div></div>`+MEMORIES.map(m=>`<div class="mem"><div class="cv">${artHue(m.hue,m.years)}<div style="position:absolute;inset:0;background:linear-gradient(180deg,transparent,rgba(0,0,0,.7))"></div><div class="yr">${m.years} 年前</div></div><div class="b"><div style="font-size:17px;font-weight:700">${m.title}</div><div style="font-size:13px;color:var(--t2);margin-top:4px">${m.at} 完成</div><button class="spill spill--s press" style="margin-top:12px" data-act="openRoute">查看当前路线 ›</button></div></div>`).join('')+'</div>';
+  },
+  recap(){
+    const s=toolState('recap','月度回顾','');if(s)return s;
+    const r=S.recap,d=RECAP[r.m],[y,mo]=r.m.split('-'),i=RECAP_MONTHS.indexOf(r.m);
+    const kinds=['全部','路线','首次地点','城市签'];
+    const items=r.kind===0?d.items:d.items.filter(x=>x[1].includes(['','路线','首次地点','城市签'][r.kind]));
+    return toolHead('recap','月度回顾','')+`<div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px 0"><button class="pg-bk press ${i>0?'':'dis'}" style="background:var(--s1);${i>0?'':'opacity:.3'}" data-act="recapM" data-d="-1">${I.back()}</button><div style="font-size:17px;font-weight:700">${y} 年 ${+mo} 月</div><button class="pg-bk press" style="background:var(--s1);transform:scaleX(-1);${i<RECAP_MONTHS.length-1?'':'opacity:.3'}" data-act="recapM" data-d="1">${I.back()}</button></div>
+      <div style="padding:22px var(--pad) 0"><div class="hero">${d.routes}</div><div class="eyebrow" style="margin-top:8px">次路线完成</div></div>
+      <div class="stats" style="grid-template-columns:repeat(2,1fr);margin-top:22px"><div><div class="v">${d.places}</div><div class="l">首次地点</div></div><div><div class="v">${d.stamps}</div><div class="l">城市签</div></div></div>
+      <div class="sec">每周路线完成<span>次</span></div><div class="chart" id="chart">${barChart(d.weeks)}<div class="tip" id="tip"></div></div>
+      <div class="chips">${kinds.map((k,j)=>`<div class="chip press ${r.kind===j?'on':''}" data-act="recapK" data-i="${j}">${k}</div>`).join('')}</div>
+      <div style="height:12px"></div>${items.length?`<div class="group">${items.map(x=>`<div class="row" style="min-height:58px"><div class="tx"><div class="t">${x[0]}</div><div class="s">${x[1]}</div></div></div>`).join('')}</div>`:`<div style="padding:10px var(--pad);color:var(--t2);font-size:14px">这一类本月没有记录</div>`}
+      ${note('路线计数是完成会话次数，同一路线多次完成会重复计入；以当前可见性统计。')}</div>`;
+  },
+  export(){
+    const s=toolState('export','导出探索记录','');if(s)return s;
+    const e=S.exp,ranges=[['近 30 天','2026-09-14','2026-10-15'],['今年','2026-01-01','2026-10-15'],['全部','2024-05-01','2026-10-15']],rg=ranges[e.range];
+    let main;
+    if(e.phase==='idle')main=`<div class="chips wrap">${ranges.map((x,i)=>`<div class="chip press ${e.range===i?'on':''}" data-act="expRange" data-i="${i}">${x[0]}</div>`).join('')}</div><div class="group" style="margin-top:14px"><div class="row" style="min-height:52px"><div class="tx"><div class="s" style="margin:0;font-size:15px">开始</div></div><div class="v" style="color:#fff">${rg[1]}</div></div><div class="row" style="min-height:52px"><div class="tx"><div class="s" style="margin:0;font-size:15px">结束（不含）</div></div><div class="v" style="color:#fff">${rg[2]}</div></div><div class="row" style="min-height:52px"><div class="tx"><div class="s" style="margin:0;font-size:15px">格式</div></div><div class="v" style="color:#fff">JSONL</div></div></div><div style="padding:22px 16px 0"><button class="pill pill--w press" data-act="expPrep">准备导出</button></div>`;
+    else{const pct=Math.round(e.read/e.total*100),done=e.read>=e.total;
+      main=`<div class="prog"><div style="display:flex;justify-content:space-between;align-items:baseline"><div class="num" style="font-size:40px;font-style:italic;font-weight:900">${pct}%</div><div style="color:var(--t2);font-size:14px">已读取 ${e.read} / ${e.total} 条</div></div><div class="bar" style="height:6px"><i style="width:${pct}%"></i></div><div style="display:flex;gap:6px;margin-top:12px">${Array.from({length:Math.ceil(e.total/e.chunk)},(_,i)=>`<div style="flex:1;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:12px;${(i+1)*e.chunk<=e.read||(done)?'background:rgba(52,199,89,.18);color:#8FE3A6':i*e.chunk===e.read&&e.fail?'background:rgba(255,69,58,.16);color:#FF9A93':'background:var(--s2);color:var(--t2)'}">第 ${i+1} 块</div>`).join('')}</div></div>
+        ${done?`<div class="file"><div class="ic">JSONL</div><div style="flex:1"><div style="font-size:15px;font-weight:600">城瘾探索记录_${rg[1]}_${rg[2]}.jsonl</div><div style="font-size:12.5px;color:var(--t2);margin-top:3px">${e.total} 条 · 全部分块已读取</div></div></div><div style="padding:18px 16px 0;display:flex;gap:10px"><button class="pill pill--s press" data-act="expSaveFile">保存</button><button class="pill pill--w press" data-act="expShare">分享</button></div>`
+          :e.loading?`<div style="padding:22px;display:flex;justify-content:center;gap:10px;color:var(--t2);align-items:center"><div class="spin" style="width:18px;height:18px"></div>正在读取第 ${e.read/e.chunk+1} 块</div>`
+          :`<div style="padding:22px 16px 0"><button class="pill pill--w press" data-act="expNext">${e.fail?'重试当前块':'读取下一块'}</button></div>${e.fail?`<div style="text-align:center;color:#FF9A93;font-size:13px;padding-top:10px">这一块没读到，已读取的不会丢</div>`:''}`}
+        <div style="text-align:center;padding-top:14px"><span class="press" data-act="expReset" style="font-size:14px;color:var(--t2)">重新选择范围</span></div>`;}
+    return toolHead('export','导出探索记录','只包含你本人的完成记录。必须读取全部分块后才能保存或分享。')+`<div style="height:14px"></div>`+main+note('文件包含个人记录，请自行选择接收方。')+'</div>';
+  },
+  poll(){
+    const s=toolState('poll','同行投票','',['还没有投票','发起一个，和同行的人定日期和路线。','发起投票','pollNew']);if(s)return s;
+    const P=S.poll;
+    if(P.view==='list')return toolHead('poll','同行投票','日期与路线多选认可，每人只能最终提交一次；结果不自动报名或支付。')+`<div class="field" style="display:flex;gap:10px;align-items:center;margin-top:18px"><div style="flex:1"><label>收到邀请代码？</label><input placeholder="输入 6 位代码" maxlength="6" data-in="poll.join"></div><button class="spill spill--w press" data-act="pollJoin">加入</button></div><div class="sec">我的投票</div>`+P.list.map(p=>`<div class="tcard press" data-act="pollOpen" data-id="${p.id}"><div class="top"><div class="cv" style="background:var(--s2);display:flex;align-items:center;justify-content:center">${I.poll(22)}</div><div style="flex:1"><div class="n">${p.title}</div><div class="m">已投 ${p.voters} / ${p.members} · ${p.dates.length} 个日期 · ${p.routes.length} 条路线</div></div><span class="badge ${p.state==='OPEN'?'b-ok':'b-done'}">${p.state==='OPEN'?'进行中':'已关闭'}</span></div></div>`).join('')+`<div style="height:80px"></div></div><button class="fab press" data-act="pollNew">${I.plus()}</button>`;
+    const p=P.list.find(x=>x.id===P.cur),maxV=Math.max(1,p.members),canVote=p.state==='OPEN'&&!p.submitted;
+    const opt=(arr,kind)=>arr.map((o,i)=>{const on=p.mine[kind][i];return `<div class="opt ${canVote?'press':''}" ${canVote?`data-act="pollToggle" data-kind="${kind}" data-i="${i}"`:''}><div class="fillbar" style="width:${o[1]/maxV*100}%"></div><div class="r">${canVote?`<div class="ck ${on?'on':''}">${on?I.check('#000',14):''}</div>`:''}<div class="t">${o[0]}</div><div class="v">${o[1]} 票</div></div></div>`}).join('');
+    return pgTop(`<button class="spill spill--s press" data-act="pollBack">全部投票</button>`)+`<div class="pg-scroll"><div class="h-xl">${p.title}</div><div class="sub">已投 ${p.voters} / ${p.members} · ${p.state==='OPEN'?'进行中':'已关闭，计数已冻结'}</div>
+      ${p.code&&p.state==='OPEN'?`<div class="code"><div><div style="font-size:12px;color:#9FB6E0">只发给同行的人</div><div class="c">${p.code}</div></div><button class="spill spill--w press" data-act="copyCode">${I.copy} 复制邀请</button></div>`:''}
+      <div class="sec">日期</div>${opt(p.dates,'d')}<div class="sec">路线</div>${opt(p.routes,'r')}
+      ${p.submitted?`<div class="note">${I.check('#8E8E93',16)}<span>已最终提交，不可修改。</span></div>`:''}
+      <div style="height:20px"></div></div>${canVote||(p.owner&&p.state==='OPEN')?`<div class="pg-foot">${canVote?`<button class="pill pill--w press" data-act="pollSubmit">最终提交认可票</button>`:''}${p.owner&&p.state==='OPEN'?`<button class="pill pill--s press" data-act="pollClose">关闭投票并冻结计数</button>`:''}</div>`:''}`;
+  },
+  quiz(){
+    const s=toolState('quiz','双人小测','');if(s)return s;
+    const q=S.quiz,head=toolHead('quiz','双人小测','双方都完成前，不会展示任何人的答案。六题一次最终提交。');
+    if(q.phase==='start')return head+`<div style="margin:22px 16px 0;height:170px;border-radius:var(--r);overflow:hidden;position:relative">${artHue(290,3)}<div style="position:absolute;left:18px;bottom:16px"><div style="font-size:24px;font-weight:800">你们有多默契？</div><div style="font-size:13px;color:rgba(255,255,255,.75);margin-top:4px">6 道题 · 约 1 分钟</div></div></div>
+      <div style="padding:20px 16px 0"><button class="pill pill--w press" data-act="quizCreate">发起小测</button></div><div class="field" style="display:flex;gap:10px;align-items:center"><div style="flex:1"><label>收到邀请代码？</label><input placeholder="输入代码" data-in="quiz.code"></div><button class="spill spill--w press" data-act="quizJoin">加入</button></div></div>`;
+    if(q.phase==='invite')return head+`<div class="code" style="margin-top:22px"><div><div style="font-size:12px;color:#9FB6E0">发给 TA，首位加入的人成为答题伙伴</div><div class="c">Q4M8RT</div></div><button class="spill spill--w press" data-act="copyCode">${I.copy} 复制</button></div><div class="note">${I.clock}<span>对方加入后就可以开始。你也可以先答。</span></div><div style="padding:20px 16px 0"><button class="pill pill--w press" data-act="quizStart">先开始答题</button></div></div>`;
+    if(q.phase==='answer'){const Q=QUIZ[q.qi];return head+`<div style="padding:20px 16px 0"><div style="display:flex;gap:4px">${QUIZ.map((_,i)=>`<div style="flex:1;height:4px;border-radius:2px;background:${i<=q.qi?'#fff':'var(--s3)'}"></div>`).join('')}</div><div style="color:var(--t2);font-size:13px;margin-top:14px">第 ${q.qi+1} / 6 题</div><div style="font-size:24px;font-weight:800;letter-spacing:-.4px;margin-top:6px">${Q.q}</div></div><div style="height:18px"></div>${Q.o.map((o,i)=>`<div class="qopt press ${q.ans[q.qi]===i?'on':''}" data-act="quizPick" data-i="${i}">${o}${q.ans[q.qi]===i?I.check('#fff',18):''}</div>`).join('')}
+      <div style="padding:14px 16px 0;display:flex;gap:10px">${q.qi>0?`<button class="pill pill--s press" data-act="quizPrev">上一题</button>`:''}${q.qi<5?`<button class="pill pill--w press ${q.ans[q.qi]===undefined?'dis':''}" data-act="quizNext">下一题</button>`:`<button class="pill pill--w press ${Object.keys(q.ans).length<6?'dis':''}" data-act="quizSubmit">最终提交六题答案</button>`}</div></div>`;}
+    if(q.phase==='wait')return head+stateBox('loading','已提交，等 TA 完成','双方都完成后同时揭晓。','','')+'</div>';
+    const hits=QUIZ.filter((_,i)=>q.ans[i]===q.partner[i]).length;
+    return head+`<div style="padding:22px var(--pad) 0"><div class="hero">${hits}/6</div><div class="eyebrow" style="margin-top:8px">默契</div></div><div style="height:18px"></div>${QUIZ.map((Q,i)=>`<div class="cmp ${q.ans[i]===q.partner[i]?'hit':''}"><div class="q">${Q.q}</div><div class="a"><span>我 · ${Q.o[q.ans[i]]}</span><span>TA · ${Q.o[q.partner[i]]}</span></div></div>`).join('')}<div style="padding:12px 16px 0"><button class="pill pill--s press" data-act="quizReset">再来一局</button></div></div>`;
+  },
+  checklist(){
+    const s=toolState('checklist','行前准备清单','',['暂无清单','从模板开始，按实际行程调整。']);if(s)return s;
+    const c=S.check,done=c.items.filter(x=>x[1]).length;
+    return toolHead('checklist','行前准备清单','清单始终私人。模板只是普通物品参考。')+`<div style="padding:18px var(--pad) 0;display:flex;align-items:center;gap:16px"><div style="position:relative">${ring(c.items.length?done/c.items.length:0,72,8)}<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-weight:800">${done}/${c.items.length}</div></div><div><div style="font-size:19px;font-weight:700">${c.title}</div><div style="font-size:13px;color:var(--t2);margin-top:3px">${done===c.items.length&&c.items.length?'都准备好了，出发吧':'还差 '+(c.items.length-done)+' 样'}</div></div></div>
+      <div class="sec" style="padding-top:20px">模板<span>点一下追加</span></div><div class="chips" style="padding-top:0">${Object.keys(CHECK_TEMPLATES).map(k=>`<div class="chip press" data-act="checkTpl" data-k="${k}">${k}</div>`).join('')}</div>
+      <div style="height:14px"></div><div class="group">${c.items.map((x,i)=>`<div class="ci ${x[1]?'done':''}"><div class="ck press ${x[1]?'on':''}" data-act="checkToggle" data-i="${i}">${x[1]?I.check('#000',14):''}</div><div class="t">${x[0]}</div><button class="press" data-act="checkDel" data-i="${i}" style="color:var(--t3)">${I.trash}</button></div>`).join('')}
+      <div class="ci"><div class="ck" style="border-style:dashed"></div><input data-in="check.add" placeholder="添加事项" value="${esc(c.add)}" style="flex:1;background:none;border:0;outline:0;color:#fff;font-size:16px"><button class="spill spill--w press" data-act="checkAdd">添加</button></div></div></div>`;
+  },
+  ledger(){
+    const s=toolState('ledger','出行费用账本','',['暂无账本','建一本账，记下这趟出行的花费。']);if(s)return s;
+    const l=S.ledger,total=l.items.reduce((a,x)=>a+x.amt,0),rem=l.budget-total,byCat=CATS.map((c,i)=>l.items.filter(x=>x.cat===i).reduce((a,x)=>a+x.amt,0));
+    const dates=[...new Set(l.items.map(x=>x.date))];
+    return toolHead('ledger','出行费用账本','私人手工账本；金额是你录入的，不代表支付事实。')+`<div style="margin:18px 16px 0;background:var(--s1);border-radius:var(--r);padding:18px">
+      <div style="font-size:13px;color:var(--t2)">${l.title} · 已录支出</div><div class="num" style="font-size:44px;font-weight:900;font-style:italic;letter-spacing:-1.5px;margin-top:4px">${yuan(total)}</div>
+      <div style="display:flex;justify-content:space-between;font-size:13px;color:var(--t2);margin-top:6px"><span>预算 ${yuan(l.budget)}</span><span style="color:${rem<0?'var(--bad)':'var(--ok)'}">${rem<0?'超预算 ':'剩余 '}${yuan(Math.abs(rem))}</span></div>
+      <div class="catbar">${byCat.map((v,i)=>v?`<div style="width:${v/total*100}%;background:${CATS[i][1]}"></div>`:'').join('')}</div>
+      <div class="legend">${CATS.map((c,i)=>`<div><i style="background:${c[1]}"></i>${c[0]}<b>${yuan(byCat[i])}</b></div>`).join('')}</div></div>
+      ${dates.map(d=>`<div class="sec" style="padding-top:22px">${d}<span>${yuan(l.items.filter(x=>x.date===d).reduce((a,x)=>a+x.amt,0))}</span></div><div class="group">${l.items.filter(x=>x.date===d).map(x=>`<div class="row" style="min-height:58px"><div class="ic" style="background:${CATS[x.cat][1]}22;color:${CATS[x.cat][1]};font-size:13px;font-weight:700">${CATS[x.cat][0][0]}</div><div class="tx"><div class="t">${x.note||CATS[x.cat][0]}</div><div class="s">${CATS[x.cat][0]}</div></div><div class="num" style="font-size:16px">−${yuan(x.amt).slice(1)}</div><button class="press" data-act="expDel" data-id="${x.id}" style="color:var(--t3);margin-left:4px">${I.trash}</button></div>`).join('')}</div>`).join('')}
+      <div style="height:90px"></div></div><button class="fab press" data-act="expNew">${I.plus()}</button>`;
+  },
+  split(){
+    const s=S.split,res=s.result;
+    const name=(id)=>(s.people.find(p=>p.id===id)||{}).a||'?';
+    return toolHead('split','同行费用均摊','匿名手动试算 · 人民币。数据只留在当前页面，离开后清除。')+`<div class="sec" style="padding-top:20px">参与者<span>${s.people.length} / 20</span></div>
+      <div class="chips wrap" style="padding-top:0">${s.people.map((p,i)=>`<div class="pchip"><i style="background:hsl(${i*80+20},60%,70%)">${p.a[0]}</i>${p.a}<button class="press" data-act="splitRm" data-id="${p.id}" style="color:var(--t3);padding:0 6px">×</button></div>`).join('')}<div class="pchip press" data-act="splitAddP" style="padding:0 14px;color:var(--t2)">+ 添加</div></div>
+      <div class="sec">支出<span>${s.items.length} 笔</span></div>${s.items.length?`<div class="group">${s.items.map(x=>`<div class="row" style="min-height:58px"><div class="tx"><div class="t">${name(x.payer)} 已付</div><div class="s">${x.share.map(name).join('、')} 分</div></div><div class="num" style="font-size:16px">${yuan(x.amt)}</div><button class="press" data-act="splitDel" data-id="${x.id}" style="color:var(--t3);margin-left:4px">${I.trash}</button></div>`).join('')}</div>`:`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">暂无支出 · 可以试算全零结果</div>`}
+      <div style="padding:14px 16px 0;display:flex;gap:10px"><button class="pill pill--s press" data-act="splitNew">${I.plus('#fff',18)} 录入支出</button><button class="pill pill--w press ${s.people.length>=2?'':'dis'}" data-act="splitCalc">计算</button></div>
+      ${res?`<div class="sec">试算结果<span>合计 ${yuan(res.total)}</span></div><div class="group">${res.rows.map(r=>`<div class="row" style="min-height:62px"><div class="tx"><div class="t">${r.a}</div><div class="s">已付 ${yuan(r.paid)} · 应付 ${yuan(r.owed)}</div></div><div class="net ${r.net>0.004?'pos':r.net<-0.004?'neg':''}">${r.net>0.004?'+':''}${yuan(r.net)}</div></div>`).join('')}</div>
+        <div class="sec">转账建议<span>不执行转账</span></div>${res.tr.length?`<div class="group">${res.tr.map(t=>`<div class="row" style="min-height:56px"><div class="tx"><div class="t">${t.f} → ${t.t}</div></div><div class="num" style="font-size:16px">${yuan(t.amt)}</div></div>`).join('')}</div>`:`<div style="padding:0 var(--pad);color:var(--t2);font-size:14px">当前无需补付</div>`}`:''}
+      ${note('净额 = 已付 − 应付；正数建议收回，负数建议补付。仅供核对，不执行转账，也不表示支付成功。')}
+      <div style="text-align:center;padding:18px 0 30px"><span class="press" data-act="splitClear" style="color:var(--bad);font-size:14px">清空全部</span></div></div>`;
+  },
+};
+function teamCard(t){
+  const rel=REL[t.mode];
+  return `<div class="tcard press" data-act="openTeam" data-id="${t.id}"><div class="top"><div class="cv" style="position:relative">${artHue(t.hue,1)}</div><div style="flex:1;min-width:0"><div class="n">${t.heading}</div><div class="m">${t.when} · ${t.sub}</div></div><span class="badge b-${rel[1]}">${rel[0]}</span></div>
+    <div class="ft"><div class="avs">${Array.from({length:Math.min(t.joined,4)},(_,i)=>face(i*67+t.hue)).join('')}</div><span>已组 ${t.joined}/${t.max}</span>${t.mode==='leader'&&t.applicants.length?`<span style="margin-left:auto;display:flex;align-items:center;gap:6px">待审 <span class="dotred">${t.applicants.length}</span></span>`:t.mode==='pending'?`<span style="margin-left:auto">${t.appliedAt} 申请</span>`:''}</div></div>`;
+}
+function badgeBody(list){
+  if(S.badge.mode==='wall')return `<div class="wall" id="wall">${list.map(b=>{const i=BADGES.indexOf(b);return `<div class="w press ${b.locked?'lock':''}" data-act="badge" data-i="${i}"><div class="hex ${b.locked?'tier-lock':'tier-'+b.tier}" style="width:64px;height:72px">${b.locked?I.lock(20):I.star(22)}</div><span>${b.n}</span></div>`}).join('')}</div>`;
+  const on=list.filter(b=>!b.locked),off=list.filter(b=>b.locked);
+  const row=(b)=>{const i=BADGES.indexOf(b);return `<div class="row press" data-act="badge" data-i="${i}" style="padding:12px var(--pad);border:0;${b.locked?'opacity:.55':''}"><div class="hex ${b.locked?'tier-lock':'tier-'+b.tier}" style="width:60px;height:68px">${b.locked?I.lock(22):I.star(22)}</div><div class="tx"><div class="t" style="font-size:17px">${b.n}</div><div class="s">${b.locked?'尚未点亮':b.time} · ${b.tz}</div></div></div>`};
+  return `<div class="sec">已点亮</div>${on.map(row).join('')}<div class="sec">未点亮</div>${off.map(row).join('')}`;
+}
+function bindWallTilt(el){const w=$('#wall',el);if(!w||S.reduced)return;w.onmousemove=(e)=>{const r=w.getBoundingClientRect();const dx=(e.clientX-r.left)/r.width-.5,dy=(e.clientY-r.top)/r.height-.5;w.querySelectorAll('.w').forEach(n=>{n.style.transform=`rotateY(${dx*18}deg) rotateX(${-dy*14}deg)`;});};w.onmouseleave=()=>w.querySelectorAll('.w').forEach(n=>n.style.transform='');}
+/* single-series weekly bars: thin, 4px rounded tops, 2px gaps, recessive axis, one direct label (max), hover tooltip */
+function barChart(weeks){
+  const W=326,H=150,b=24,max=Math.max(1,...weeks),bw=Math.min(36,(W-8*(weeks.length-1))/weeks.length),gap=(W-bw*weeks.length)/(weeks.length-1);
+  const mi=weeks.indexOf(Math.max(...weeks));
+  return `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="每周路线完成次数">${[0.5,1].map(f=>`<line x1="0" x2="${W}" y1="${(H-b)*(1-f)+4}" y2="${(H-b)*(1-f)+4}" stroke="rgba(255,255,255,.06)"/>`).join('')}<line x1="0" x2="${W}" y1="${H-b}" y2="${H-b}" stroke="rgba(255,255,255,.18)"/>
+    ${weeks.map((v,i)=>{const h=v?Math.max(4,v/max*(H-b-14)):0,x=i*(bw+gap),y=H-b-h;return `<g class="bar-g" data-i="${i}" data-v="${v}" data-x="${x+bw/2}" data-y="${y}"><rect x="${x-4}" y="0" width="${bw+8}" height="${H-b}" fill="transparent"/>${h?`<path d="M${x} ${H-b} V${y+4} Q${x} ${y} ${x+4} ${y} H${x+bw-4} Q${x+bw} ${y} ${x+bw} ${y+4} V${H-b} Z" fill="${i===mi?'#fff':'rgba(255,255,255,.55)'}"/>`:''}${i===mi&&v?`<text x="${x+bw/2}" y="${y-6}" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${v}</text>`:''}<text x="${x+bw/2}" y="${H-6}" text-anchor="middle" font-size="11" fill="#8E8E93">第${i+1}周</text></g>`}).join('')}</svg>`;
+}
+function bindChart(el){const c=$('#chart',el);if(!c)return;const tip=$('#tip',c),svg=$('svg',c);
+  c.querySelectorAll('.bar-g').forEach(g=>{g.onmouseenter=()=>{const r=svg.getBoundingClientRect(),cr=c.getBoundingClientRect(),k=r.width/326;tip.textContent=`第${+g.dataset.i+1}周 · ${g.dataset.v} 次`;tip.style.left=(r.left-cr.left+g.dataset.x*k)+'px';tip.style.top=(r.top-cr.top+g.dataset.y*k-6)+'px';tip.style.opacity=1;};g.onmouseleave=()=>tip.style.opacity=0;});}
+
+/* ======================================================================
+   LIVE ROAM
+   ====================================================================== */
+let liveT,holdRAF;
+const fmtT=(s)=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
+function newLive(){return {phase:'opening',paused:false,t:0,km:0,pct:0,seg:0,f:0,pos:LIVE_PATH[0].slice(),trail:[LIVE_PATH[0].slice()],lit:[],prompt:null,stamps:0,hold:0};}
+function renderLive(el){
+  const L=S.live;
+  el.innerHTML=`<div class="lv"><svg class="lvmap" viewBox="0 0 390 844" preserveAspectRatio="xMidYMid slice">
+      <defs><mask id="fogm"><rect width="390" height="844" fill="#fff"/><g id="fogHoles">${L.trail.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="46" fill="#000"/>`).join('')}</g></mask>
+      <radialGradient id="meg"><stop offset="0" stop-color="#0A84FF" stop-opacity=".35"/><stop offset="1" stop-color="#0A84FF" stop-opacity="0"/></radialGradient></defs>
+      <rect width="390" height="844" fill="#11161c"/>
+      ${Array.from({length:14},(_,i)=>`<path d="M${i*36-60} 0 L${i*36+120} 844" stroke="rgba(255,255,255,.07)" stroke-width="${i%4?3:9}"/>`).join('')}
+      ${Array.from({length:18},(_,i)=>`<path d="M0 ${i*52} L390 ${i*52-70}" stroke="rgba(255,255,255,.06)" stroke-width="${i%3?2:7}"/>`).join('')}
+      <path d="M0 700 C120 660 230 720 390 640" stroke="#24476a" stroke-width="26" fill="none" opacity=".6"/>
+      <polyline id="trail" points="${L.trail.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#7CF0A0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+      ${LIVE_POIS.map((p,i)=>`<g id="poi${i}"><circle cx="${p.x}" cy="${p.y}" r="17" fill="${L.lit.includes(i)?'#7CF0A0':'#2C2C2E'}" stroke="#fff" stroke-width="2"/><text x="${p.x}" y="${p.y+5}" font-size="15" text-anchor="middle">${p.e}</text></g>`).join('')}
+      <rect width="390" height="844" fill="rgba(8,10,14,.82)" mask="url(#fogm)"/>
+      <circle id="meHalo" cx="${L.pos[0]}" cy="${L.pos[1]}" r="40" fill="url(#meg)"/><circle id="meDot" cx="${L.pos[0]}" cy="${L.pos[1]}" r="8" fill="#0A84FF" stroke="#fff" stroke-width="3"/>
+    </svg>
+    <div class="lv-search press" data-act="liveSearch">${I.search} 搜索街区、地标或商家</div>
+    <div class="lv-prompt" id="lvPrompt">${livePrompt()}</div>
+    <!-- .pcard / .pbar copied from pages/roam/index.wxml + wxss; not redesigned -->
+    <div class="pcard"><div class="pcard__head"><span class="pcard__title" id="lvGoal">继续行走，点亮这片街区</span><span class="pcard__rules press" data-act="liveRules">${I.info}</span></div>
+      <div class="pcard__row"><div class="pstat"><span class="pstat__v" id="lvT">${fmtT(L.t)}</span><span class="pstat__l">用时</span></div><div class="pstat pstat--mid"><span class="pstat__v" id="lvP">${L.pct}%</span><span class="pstat__l">地盘</span></div><div class="pstat pstat--end"><span class="pstat__v" id="lvK">${L.km.toFixed(2)}</span><span class="pstat__l">距离 (公里)</span></div></div></div>
+    <div class="pbar"><div class="pbar__trio">
+      <div class="pact press" data-act="liveMore"><div class="pact__ic">${I.more}</div><span class="pact__l">更多</span></div>
+      <div class="pact" id="lvMain"><div class="pact__ic pact__ic--main ${L.paused?'is-go':'is-pause'}" id="lvMainIc"><svg class="hold" viewBox="0 0 74 74"><circle id="holdArc" cx="37" cy="37" r="35" stroke="#fff" stroke-width="4" fill="none" stroke-dasharray="219.9" stroke-dashoffset="219.9"/></svg>${L.paused?I.go:I.pause}</div><span class="pact__l ${L.paused?'is-go-t':'is-pause-t'}" id="lvLab">${L.paused?'继续':'暂停'}</span></div>
+      <div class="pact press" data-act="liveShoot"><div class="pact__ic">${I.camera}</div><span class="pact__l">${L.prompt&&L.prompt.type==='visit'&&L.prompt.ok?'打卡':'拍照'}</span></div>
+    </div></div>
+    ${L.phase==='opening'?openingHTML():''}
+  </div>`;
+  bindHold();
+}
+function livePrompt(){
+  const P=S.live.prompt;if(!P)return '';const p=LIVE_POIS[P.i];
+  if(P.type==='shop')return `<div class="zc" style="position:relative"><button class="zc-x press" data-act="livePromptX">${I.x}</button><div class="zc-row"><div class="zc-th" style="background:var(--s2)">${p.e}</div><div style="flex:1;min-width:0;padding-right:24px"><div class="n">${p.name}</div><div class="m">${p.cat} · 40M · ${p.desc}</div></div></div><button class="pill pill--w press" style="height:44px;font-size:15px;margin-top:12px" data-act="liveCheckin">到了，打卡</button></div>`;
+  return `<div class="visit"><div style="position:absolute;inset:0">${artHue(30,P.i)}</div><div class="sh"></div><button class="zc-x press" data-act="livePromptX" style="z-index:2">${I.x}</button><div class="c"><div style="font-size:12px;color:rgba(255,255,255,.75)">${p.cat} · 附近商家</div><div style="font-size:20px;font-weight:800;margin-top:2px">${p.name}</div><div class="st">${P.ok?I.check('#8FE3A6',14)+' 打卡成功 · 可拍照留邮票':'<div class="spin" style="width:12px;height:12px;border-width:2px"></div> 正在确认打卡'}</div></div></div>`;
+}
+/* .roam-opening — same glyphs, zones and timings as buildOpeningEmojis / ROAM_OPENING_MS in pages/roam/index.js */
+const OPENING_EMOJI_GLYPHS=['😆','🤩','🥳','😉','😂','😇','🤗'];
+const OPENING_EMOJI_ZONES=[{x:[5,17],y:[14,25],s:[76,96]},{x:[72,86],y:[9,23],s:[54,72]},{x:[11,29],y:[65,76],s:[64,84]},{x:[79,89],y:[52,68],s:[78,98]},{x:[47,65],y:[13,24],s:[54,72]},{x:[3,14],y:[37,53],s:[52,68]},{x:[62,77],y:[70,79],s:[72,90]}];
+const ROAM_OPENING_MS=4200;
+const rb=(r)=>r[0]+Math.random()*(r[1]-r[0]);
+function openingHTML(){
+  const emo=OPENING_EMOJI_GLYPHS.map((g,i)=>{const z=OPENING_EMOJI_ZONES[i];let rot=Math.round(rb([-29,29])+(i-3)*6);if(Math.abs(rot)<8)rot+=rot<0?-11:11;
+    return `<span class="ro__emo" style="left:${rb(z.x).toFixed(1)}%;top:${rb(z.y).toFixed(1)}%;font-size:${Math.round(rb(z.s)/1.923)}px;animation-delay:${Math.round(rb([800,1140]))}ms;--r:${rot}deg;--from-x:${Math.round(rb([-30,30]))}px;--from-y:${Math.round(rb([-28,28]))}px;--dx:${Math.round(rb([-24,24]))}px;--dy:${Math.round(rb([-24,24]))}px;--turn:${Math.round(rb([-22,22]))}deg">${g}</span>`;}).join('');
+  return `<div class="ro" id="lvOpen" aria-label="正在进入自由漫游"><div class="ro__wipe"><div class="ro__stroke"></div></div><div class="ro__stage"><div class="ro__rib ro__rib--p"></div><div class="ro__rib ro__rib--c"></div>${emo}
+    <div class="ro__hero"><div class="ro__eat"><img class="ro__logo" src="../../../chengyinhub-xcx/images/cy_logo_mark.png" alt="">${[['#ff4d5f',980],['#ffd84a',1280],['#45a8ff',1580],['#ff4d5f',1880],['#ffd84a',2180],['#45a8ff',2480]].map(b=>`<i class="ro__bean" style="background:${b[0]};box-shadow:0 0 12px ${b[0]};animation-delay:${b[1]}ms"></i>`).join('')}</div><span class="ro__title">出发，去发现</span><span class="ro__sub">漫游已开始</span></div>
+    <span class="ro__ready">正在进入附近</span></div></div>`;
+}
+function startLive(){
+  S.live=newLive();pushPage('live','goStart → screen = opening → map');
+  setTimeout(()=>{if(!S.live)return;S.live.phase='map';const o=$('#lvOpen');if(o)o.remove();liveT=setInterval(liveTick,140);},S.reduced?300:ROAM_OPENING_MS);
+}
+function stopLive(){clearInterval(liveT);cancelAnimationFrame(holdRAF);}
+function liveTick(){
+  const L=S.live;if(!L||L.paused||L.phase!=='map')return;
+  if(L.seg>=LIVE_PATH.length-1){L.seg=0;L.f=0;}
+  const a=LIVE_PATH[L.seg],b=LIVE_PATH[L.seg+1],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  L.f+=5/len;if(L.f>=1){L.f=0;L.seg++;}
+  L.pos=[a[0]+(b[0]-a[0])*L.f,a[1]+(b[1]-a[1])*L.f];L.t+=4;L.km+=0.006;
+  const last=L.trail[L.trail.length-1];
+  if(Math.hypot(L.pos[0]-last[0],L.pos[1]-last[1])>14){L.trail.push(L.pos.map(Math.round));const h=document.createElementNS('http://www.w3.org/2000/svg','circle');h.setAttribute('cx',L.pos[0]);h.setAttribute('cy',L.pos[1]);h.setAttribute('r',46);h.setAttribute('fill','#000');$('#fogHoles')&&$('#fogHoles').appendChild(h);}
+  L.pct=Math.min(99,Math.round(L.trail.length*1.3));
+  $('#trail')&&$('#trail').setAttribute('points',L.trail.map(p=>p.join(',')).join(' ')+' '+L.pos.join(','));
+  ['meDot','meHalo'].forEach(id=>{const e=$('#'+id);if(e){e.setAttribute('cx',L.pos[0]);e.setAttribute('cy',L.pos[1]);}});
+  $('#lvT')&&($('#lvT').textContent=fmtT(L.t));$('#lvP')&&($('#lvP').textContent=L.pct+'%');$('#lvK')&&($('#lvK').textContent=L.km.toFixed(2));
+  LIVE_POIS.forEach((p,i)=>{if(!L.lit.includes(i)&&!L.prompt&&Math.hypot(p.x-L.pos[0],p.y-L.pos[1])<34&&!(L.skip||[]).includes(i)){L.prompt={type:'shop',i};$('#lvPrompt').innerHTML=livePrompt();log('nearbyBanner → 附近商家');}});
+}
+function bindHold(){
+  const btn=$('#lvMain');if(!btn)return;let t0=0,raf;
+  const arc=()=>$('#holdArc');
+  /* hold 3 s: white ring fills, then the whole button turns red (.is-holdfull) and the roam ends */
+  const HOLD_MS=3000;
+  const tick=()=>{const p=Math.min(1,(performance.now()-t0)/HOLD_MS);arc()&&arc().setAttribute('stroke-dashoffset',219.9*(1-p));if(p>0.08)$('#lvLab').textContent='松开取消';if(p>=1){$('#lvMainIc').classList.add('is-holdfull');t0=0;endRun('长按 3 秒');return;}raf=holdRAF=requestAnimationFrame(tick);};
+  btn.addEventListener('pointerdown',(e)=>{e.preventDefault();t0=performance.now();raf=holdRAF=requestAnimationFrame(tick);});
+  const up=()=>{if(!t0)return;const d=performance.now()-t0;t0=0;cancelAnimationFrame(raf);arc()&&arc().setAttribute('stroke-dashoffset',219.9);
+    if(d<300){S.live.paused=!S.live.paused;renderPage('live');log(S.live.paused?'togglePause → 暂停':'togglePause → 继续');}
+    else $('#lvLab').textContent=S.live.paused?'继续':'暂停';};
+  btn.addEventListener('pointerup',up);btn.addEventListener('pointerleave',up);
+}
+function endRun(src){
+  const L=S.live;if(!L)return;L.paused=true;clearInterval(liveT);log(`endRoamSession (${src})`);
+  if(L.km<0.02){L.km=0.86;L.t=Math.max(L.t,720);}
+  openSheet('settle');
+}
+
+/* ======================================================================
+   ACTIONS
+   ====================================================================== */
+function rerenderAll(){renderHome();S.pages.forEach(p=>renderPage(p.id));S.sheets.forEach(s=>renderSheet(s.id));syncPanel();}
+function fakeLoad(key,then='data',ms=800){S.st[key]='loading';rerenderAll();setTimeout(()=>{S.st[key]=then;rerenderAll();},ms);}
+function openTool(k,extra){
+  const t=TOOL(k);if(k==='draw')return ACT.openDraw();
+  if(k==='recap'&&extra&&extra.m)S.recap.m=extra.m;
+  if(S.sheets.length)closeSheet(true);
+  pushPage(k,`(new) navigateTo /${t.route}/index`);
+}
+let drawT;
+const ACT={
+  tab(d){if(S.tab===d.k)return;S.tab=d.k;renderHome();log(`switchIntroTab → ${d.k}`);syncPanel();},
+  goProfile(){log('goProfile');toast('→ 我的','出行工具入口已从这里移除');},
+  goStart(){
+    log('goStart()');if(S.homeState==='noLocation'){toast('需要定位才能开始漫游');return;}
+    modal('“城瘾”申请获取你的位置信息','用于漫游时记录足迹、点亮附近地点。','拒绝','允许',
+      ()=>{S.homeState='noLocation';renderHome();syncPanel();log("introError = '未取得当前位置，请开启定位后重试。'");},
+      ()=>startLive());
+  },
+  openSetting(){log('openRoamLocationSetting');modal('位置信息','允许“城瘾”在使用期间访问你的位置。','取消','允许',()=>{},()=>{S.homeState='normal';renderHome();syncPanel();toast('定位已开启');});},
+  openNearbyMap(){if(pageTop()==='nearby')return;S.nb.sel=null;pushPage('nearby','openNearbyMap → navigateTo /subpackageRoam/nearby/index');},
+  openMyTeams(){if(pageTop()==='teams')return;closeSheet(true);pushPage('teams','openMyTeams → (new) 我的队伍页');},
+  peekCard(){log('onEntryCardTap');toast('→ 活动详情','/pages/activity/official-detail/index');},
+  retryPeek(){S.peek='loading';renderHome();setTimeout(()=>{S.peek='data';renderHome();syncPanel();},800);},
+  tile(d){
+    if(d.k==='history')openSheet('history');
+    else if(d.k==='stamp'){S.stamp={shown:STAMP_PAGE,loading:false,pageErr:false};openSheet('stamp');}
+    else if(d.k==='badge')pushPage('badge','onPassportTileTap(badge) → navigateTo badge-wall');
+    else openTool(d.k);
+  },
+  play(d){
+    if(d.k==='event'){if(!S.eventsOpen){log('onPassportPlayTap(event) · 暂未开放');return toast('官方活动暂未开放');}return openSheet('tasks');}
+    log('onPassportPlayTap(discover)');
+    if(S.shopOpt==='toast')toast('这一片还没有合作商家','_pois 在漫游开始前为空 → cyToast');else ACT.openNearbyMap();
+  },
+  closeSheet(){if(topSheet()&&topSheet().id==='settle')return ACT.saveRun();closeSheet(false);},
+  closeAll(){closeSheet(true);},
+  closeToRoam(){closeSheet(true);S.tab='start';renderHome();},
+  openSession(d){S.sessionTs=+d.ts;S.replay={state:'idle',p:0};S.st.session='data';openSheet('session');},
+  startReplay,skipReplay(){cancelAnimationFrame(rpRAF);S.replay={state:'done',p:100};renderSheet('session');},
+  share(){toast('正在生成足迹卡…');setTimeout(()=>toast('足迹卡已生成','保存到相册 / 发给朋友'),1100);},
+  camera(){toast('→ 集邮相机');},
+  stampMore(){S.stamp.loading=true;renderSheet('stamp');setTimeout(()=>{S.stamp.loading=false;if(S.st.stamp==='pageError')S.stamp.pageErr=true;else S.stamp.shown=Math.min(STAMP_TOTAL,S.stamp.shown+STAMP_PAGE);renderSheet('stamp');},800);},
+  stampRetryPage(){S.st.stamp='data';S.stamp.pageErr=false;ACT.stampMore();},
+  taskTab(d){S.tasks.tab=+d.i;renderSheet('tasks');},
+  openEvent(d){toast('→ 官方活动详情',`/pages/activity/official-detail/index?id=${d.id}`);},
+  popPage(){popPage();},
+  bwMode(d){S.badge.mode=d.k;renderPage('badge');},
+  badge(d){S.badge.sel=+d.i;openSheet('badgeDetail');},
+  goExplore(){toast('→ 去探索');},
+  /* live */
+  liveSearch(){toast('→ 搜索街区、地标或商家','cy-map-address-search');},
+  liveRules(){toast('玩法：走到哪，雾散到哪','openRoamRules');},
+  liveMore(){openSheet('more');},
+  liveShoot(){const P=S.live.prompt;if(P&&P.type==='visit'&&P.ok){S.live.stamps++;toast('已拍照 · 邮票放进集邮册');log('openStampCamera → 邮票');S.live.prompt=null;$('#lvPrompt').innerHTML='';renderPage('live');}else toast('→ 拍照','拍到的照片会绑在本次漫游上');},
+  livePromptX(){const L=S.live;(L.skip=L.skip||[]).push(L.prompt.i);L.prompt=null;$('#lvPrompt').innerHTML='';},
+  liveCheckin(){const L=S.live,i=L.prompt.i;L.prompt={type:'visit',i,ok:false};$('#lvPrompt').innerHTML=livePrompt();log('startVisit → 打卡');setTimeout(()=>{if(!S.live||!L.prompt)return;L.prompt.ok=true;L.lit.push(i);renderPage('live');},900);},
+  moreRow(d){
+    log(d.h);
+    if(d.h==='openRoamHistory'){closeSheet(false);setTimeout(()=>openSheet('history'),S.reduced?0:330);}
+    else if(d.h==='openStampAlbum'){closeSheet(false);setTimeout(()=>openSheet('stamp'),S.reduced?0:330);}
+    else if(d.h==='openRoamTasks')toast('官方活动暂未开放');
+    else toast('→ '+d.h);
+  },
+  endAsk(){modal('结束本次漫游？','结束后会结算这次的足迹、点亮和邮票。','再走走','结束',()=>{},()=>{closeSheet(false);setTimeout(()=>endRun('更多 · 结束'),S.reduced?0:330);},true);},
+  saveRun(){
+    const L=S.live;if(!L)return closeSheet(false);
+    SESSIONS.unshift({ts:Date.now(),month:'2026 年 10 月',date:'10/14',full:'10 月 14 日 周三 · 刚刚',title:'安福路 · 下午漫游',km:L.km.toFixed(2),shops:L.lit.length,time:fmtT(L.t),pct:L.pct,medals:L.lit.length>=2?['安福路初探']:[],stamps:L.stamps,cover:'linear-gradient(135deg,#25404a,#121c20)',route:'M30 200 L60 160 L80 150 L110 120 L150 110 L160 70 L120 60 L80 60 L70 30',pois:L.lit.map(i=>[LIVE_POIS[i].e,LIVE_POIS[i].name,LIVE_POIS[i].cat])});
+    const ts=SESSIONS[0].ts;log('settle → roam_sessions.unshift');
+    closeSheet(true);stopLive();S.live=null;
+    const p=S.pages.find(x=>x.id==='live');if(p){S.pages=S.pages.filter(x=>x!==p);p.el.classList.remove('in');setTimeout(()=>{p.el.remove();if(!S.pages.length)$('#pages').style.pointerEvents='none';},S.reduced?0:340);}
+    S.tab='passport';renderHome();
+    setTimeout(()=>{openSheet('history');setTimeout(()=>ACT.openSession({ts}),S.reduced?0:360);},S.reduced?0:380);
+  },
+  /* nearby + draw */
+  marker(d){S.nb.sel=S.nb.sel===d.id?null:d.id;renderPage('nearby');log('onMarkerTap → peek card');},
+  nbMode(d){S.nb.mode=d.k;S.nb.sel=null;renderPage('nearby');},
+  openRange(){openSheet('range');},
+  pickRange(d){S.nb.r=+d.i;closeSheet(false);renderPage('nearby');renderPage('teams');log(`onRangePick → ${RADII[d.i]}`);},
+  openDraw(){S.draw.step='form';S.draw.showCands=false;openSheet('draw');},
+  drawMin(d){S.draw.min=+d.v;renderSheet('draw');},
+  drawCands(){S.draw.showCands=!S.draw.showCands;renderSheet('draw');log('refresh → /api/route-draw/candidates');},
+  drawGo(){
+    if(S.st.draw==='error')S.st.draw='FOUND';
+    const d=S.draw;d.step='rolling';d.roll=0;renderSheet('draw');log(`draw → /api/route-draw {city:${d.city}, minutes:${d.min}}`);
+    clearInterval(drawT);drawT=setInterval(()=>{d.roll++;renderSheet('draw');},90);
+    setTimeout(()=>{clearInterval(drawT);const fits=ROUTES.filter(r=>r.sec/60<=d.min);d.result=fits.length?fits[Math.floor(Math.random()*fits.length)]:null;if(!d.result&&S.st.draw==='FOUND')S.st.draw='EMPTY';d.step='result';renderSheet('draw');syncPanel();},S.reduced?10:1300);
+  },
+  drawAgain(){modal('重新抽一次？','会替换这次的结果，原结果不会保留。','保留这条','重新抽',()=>{},()=>{S.st.draw='FOUND';log('again → 明确重新抽');ACT.drawGo();});},
+  drawReset(){S.draw.step='form';S.st.draw='FOUND';renderSheet('draw');syncPanel();},
+  drawOpen(){toast(`→ ${S.draw.result.title}`,`/pages/topic/detail?topicId=${S.draw.result.id}`);},
+  /* teams */
+  teamsTab(d){S.teams.tab=d.k;renderPage('teams');},
+  openTeam(d){pushPage('team',`(new) 队伍详情 · ${d.id}`,{id:d.id});},
+  teamAct(d){
+    const t=TEAMS.find(x=>x.id===d.id);
+    if(d.a==='enter'){return toast('→ 进入队伍','队伍聊天 / 集合信息');}
+    if(d.a==='buy'){toast('→ 去买这场的票','返回后 onShow 重拉 → 卡片变为「申请加入」');setTimeout(()=>{t.mode='apply';rerenderAll();},1500);return;}
+    if(d.a==='withdraw'){modal('撤回申请？','撤回后可以重新申请。','不撤回','撤回',()=>{},()=>{t.mode='apply';delete t.appliedAt;rerenderAll();toast('已撤回申请');},true);return;}
+    S.nb.busy=true;rerenderAll();
+    setTimeout(()=>{S.nb.busy=false;t.mode='pending';t.appliedAt='10/14 刚刚';rerenderAll();toast('已申请，等队长审核');log('/api/team/apply');},800);
+  },
+  handle(d){const t=TEAMS.find(x=>x.id==='t5');t.applicants=t.applicants.filter(a=>a.id!==d.id);if(d.ok==='1')t.joined++;rerenderAll();toast(d.ok==='1'?'已同意，队伍 +1':'已拒绝');},
+  /* tools */
+  tool(d){openTool(d.k,d);},
+  openRoute(){toast('→ 当前路线','/pages/topic/detail');},
+  capNew(){S.cap.compose='';S.cap.photo=false;openSheet('capNew');},
+  capPhoto(){S.cap.photo=!S.cap.photo;renderSheet('capNew');},
+  capUnlock(d){S.cap.unlock=+d.i;renderSheet('capNew');},
+  capSeal(){const u=[['2026-11-14',31],['2027-04-14',182],['2027-10-14',365]][S.cap.unlock];CAPSULES.unshift({id:'c'+Date.now(),state:'LOCKED',created:'2026-10-14',unlock:u[0],days:u[1],photo:S.cap.photo});closeSheet(false);S.st.capsule='data';renderPage('capsule');toast('已封存','到开启日之前，正文不会显示');log('create → /api/capsules');},
+  capLocked(){toast('尚未到开启时间');},
+  capOpen(d){S.cap.sel=d.id;openSheet('capView');},
+  capDel(){modal('删除这枚胶囊？','删除后无法恢复。','取消','删除',()=>{},()=>{const i=CAPSULES.findIndex(c=>c.id===S.cap.sel);CAPSULES.splice(i,1);closeSheet(false);renderPage('capsule');toast('已删除');},true);},
+  goalNew(){openSheet('goalNew');},
+  goalMetric(d){S.goal.metric=+d.i;renderSheet('goalNew');},
+  goalStep(d){S.goal.target=Math.max(1,Math.min(100,S.goal.target+ +d.d));renderSheet('goalNew');},
+  goalPeriod(d){S.goal.period=+d.i;renderSheet('goalNew');},
+  goalCreate(){const g=S.goal,p=[['2026-10-12','2026-10-19'],['2026-10-01','2026-11-01'],['2026-10-14','2026-11-13']][g.period];GOALS.unshift({id:'g'+Date.now(),metric:['不同路线数','探索自然日数'][g.metric],target:g.target,progress:0,start:p[0],end:p[1],state:'进行中'});closeSheet(false);S.st.goals='data';renderPage('goals');renderHome();toast('目标已创建');},
+  goalOpen(d){S.goal.sel=d.id;openSheet('goalView');},
+  goalCancel(){modal('取消此目标？','取消后进度停止计算。','保留','取消目标',()=>{},()=>{GOALS.find(x=>x.id===S.goal.sel).state='已取消';closeSheet(false);renderPage('goals');},true);},
+  recapM(d){const i=RECAP_MONTHS.indexOf(S.recap.m)+ +d.d;if(i<0||i>=RECAP_MONTHS.length)return;S.recap.m=RECAP_MONTHS[i];renderPage('recap');log('chooseMonth → /api/monthly-recap');},
+  recapK(d){S.recap.kind=+d.i;renderPage('recap');},
+  expRange(d){S.exp.range=+d.i;renderPage('export');},
+  expPrep(){Object.assign(S.exp,{phase:'reading',read:0,fail:false,total:[96,245,412][S.exp.range]});renderPage('export');log('prepare → 导出范围');},
+  expNext(){const e=S.exp;e.loading=true;renderPage('export');setTimeout(()=>{e.loading=false;if(S.st.export==='chunkFail'&&!e.fail&&e.read>0){e.fail=true;}else{e.fail=false;e.read=Math.min(e.total,e.read+e.chunk);}renderPage('export');},700);},
+  expReset(){S.exp.phase='idle';renderPage('export');},
+  expSaveFile(){toast('已保存到手机','wx.saveFileToDisk');},
+  expShare(){toast('选择接收方','wx.shareFileMessage');},
+  pollNew(){S.poll.dates=[];S.poll.routes=[];openSheet('pollNew');},
+  pollDate(d){const a=S.poll.dates,i=a.indexOf(d.v);if(i>=0)a.splice(i,1);else if(a.length<6)a.push(d.v);else toast('最多 6 个日期');renderSheet('pollNew');},
+  pollRoute(d){const a=S.poll.routes,i=a.indexOf(d.v);if(i>=0)a.splice(i,1);else a.push(d.v);renderSheet('pollNew');},
+  pollDl(d){S.poll.deadline=+d.i;renderSheet('pollNew');},
+  pollCreate(){const P=S.poll,p={id:'p'+Date.now(),title:'新的同行投票',state:'OPEN',voters:0,members:1,submitted:false,owner:true,code:'R'+Math.random().toString(36).slice(2,7).toUpperCase(),dates:P.dates.map(x=>[x,0]),routes:P.routes.map(x=>[x,0]),mine:{d:{},r:{}}};P.list.unshift(p);P.cur=p.id;P.view='detail';closeSheet(false);S.st.poll='data';renderPage('poll');toast('已创建，把邀请发给同行');},
+  pollOpen(d){S.poll.cur=d.id;S.poll.view='detail';renderPage('poll');},
+  pollBack(){S.poll.view='list';renderPage('poll');},
+  pollToggle(d){const p=S.poll.list.find(x=>x.id===S.poll.cur);p.mine[d.kind][d.i]=!p.mine[d.kind][d.i];renderPage('poll');},
+  pollSubmit(){modal('最终提交？','提交后不能修改。','再看看','提交',()=>{},()=>{const p=S.poll.list.find(x=>x.id===S.poll.cur);['d','r'].forEach(k=>Object.keys(p.mine[k]).forEach(i=>{if(p.mine[k][i])(k==='d'?p.dates:p.routes)[i][1]++;}));p.submitted=true;p.voters++;renderPage('poll');toast('已提交');});},
+  pollClose(){modal('关闭投票？','关闭后计数冻结，其他人不能再投。','取消','关闭',()=>{},()=>{S.poll.list.find(x=>x.id===S.poll.cur).state='CLOSED';renderPage('poll');},true);},
+  pollJoin(){toast('邀请无效或已过期','请向发起人确认代码');},
+  copyCode(){toast('邀请已复制');},
+  quizCreate(){S.quiz.phase='invite';renderPage('quiz');log('create → /api/pair-quizzes');},
+  quizJoin(){S.quiz.phase='answer';S.quiz.qi=0;S.quiz.ans={};renderPage('quiz');},
+  quizStart(){S.quiz.phase='answer';S.quiz.qi=0;S.quiz.ans={};renderPage('quiz');},
+  quizPick(d){S.quiz.ans[S.quiz.qi]=+d.i;renderPage('quiz');},
+  quizNext(){S.quiz.qi++;renderPage('quiz');},
+  quizPrev(){S.quiz.qi--;renderPage('quiz');},
+  quizSubmit(){modal('最终提交六题答案？','提交后不能修改。','再看看','提交',()=>{},()=>{S.quiz.phase='wait';renderPage('quiz');setTimeout(()=>{if(S.quiz.phase==='wait'){S.quiz.phase='result';renderPage('quiz');}},S.reduced?10:1600);});},
+  quizReset(){S.quiz.phase='start';renderPage('quiz');},
+  checkToggle(d){const it=S.check.items[d.i];it[1]=!it[1];renderPage('checklist');},
+  checkDel(d){S.check.items.splice(+d.i,1);renderPage('checklist');},
+  checkAdd(){const v=S.check.add.trim();if(!v)return;S.check.items.push([v,false]);S.check.add='';renderPage('checklist');},
+  checkTpl(d){const have=S.check.items.map(x=>x[0]);CHECK_TEMPLATES[d.k].forEach(x=>{if(!have.includes(x))S.check.items.push([x,false]);});renderPage('checklist');toast(`已追加「${d.k}」模板`);},
+  expNew(){S.ledger.kp='';openSheet('expNew');},
+  expCat(d){S.ledger.cat=+d.i;renderSheet('expNew');},
+  expSave(){const l=S.ledger;l.items.unshift({id:'e'+Date.now(),amt:+l.kp,cat:l.cat,date:'10/18',note:''});closeSheet(false);renderPage('ledger');toast('已记一笔');},
+  expDel(d){S.ledger.items=S.ledger.items.filter(x=>x.id!==d.id);renderPage('ledger');},
+  kp(d){const o=d.k==='exp'?S.ledger:S.split;let v=o.kp;if(d.v==='⌫')v=v.slice(0,-1);else if(d.v==='.'){if(!v.includes('.'))v=(v||'0')+'.';}else{if(/\.\d\d$/.test(v))return;if(v==='0')v='';v+=d.v;}if(+v>10000000)return;o.kp=v;renderSheet(d.k==='exp'?'expNew':'splitNew');},
+  splitAddP(){const s=S.split;if(s.people.length>=20)return toast('最多 20 位');const id=Math.max(0,...s.people.map(p=>p.id))+1;s.people.push({id,a:'同行'+id});s.result=null;renderPage('split');},
+  splitRm(d){const s=S.split;s.people=s.people.filter(p=>p.id!==+d.id);s.items=s.items.filter(x=>x.payer!==+d.id).map(x=>({...x,share:x.share.filter(i=>i!==+d.id)}));s.result=null;renderPage('split');},
+  splitNew(){const s=S.split;s.kp='';s.share=s.people.map(p=>p.id);s.payer=s.people[0]&&s.people[0].id;openSheet('splitNew');},
+  splitPayer(d){S.split.payer=+d.id;renderSheet('splitNew');},
+  splitShare(d){const a=S.split.share,i=a.indexOf(+d.id);if(i>=0)a.splice(i,1);else a.push(+d.id);renderSheet('splitNew');},
+  splitSave(){const s=S.split;s.items.push({id:'s'+Date.now(),payer:s.payer,amt:+s.kp,share:s.share.slice()});s.result=null;closeSheet(false);renderPage('split');},
+  splitDel(d){S.split.items=S.split.items.filter(x=>x.id!==d.id);S.split.result=null;renderPage('split');},
+  splitCalc(){
+    const s=S.split,c=(x)=>Math.round(x*100);const rows=s.people.map(p=>({id:p.id,a:p.a,paid:0,owed:0}));
+    s.items.forEach(x=>{rows.find(r=>r.id===x.payer).paid+=c(x.amt);const per=Math.floor(c(x.amt)/x.share.length),rem=c(x.amt)-per*x.share.length;x.share.slice().sort((a,b)=>a-b).forEach((id,j)=>{rows.find(r=>r.id===id).owed+=per+(j<rem?1:0);});});
+    rows.forEach(r=>{r.net=r.paid-r.owed;});
+    const cr=rows.filter(r=>r.net>0).map(r=>({...r})),db=rows.filter(r=>r.net<0).map(r=>({...r,net:-r.net})),tr=[];
+    let i=0,j=0;while(i<db.length&&j<cr.length){const m=Math.min(db[i].net,cr[j].net);tr.push({f:db[i].a,t:cr[j].a,amt:m/100});db[i].net-=m;cr[j].net-=m;if(!db[i].net)i++;if(!cr[j].net)j++;}
+    s.result={total:s.items.reduce((a,x)=>a+x.amt,0),rows:rows.map(r=>({a:r.a,paid:r.paid/100,owed:r.owed/100,net:r.net/100})),tr};renderPage('split');log('calculate → 本地试算');
+  },
+  splitClear(){modal('清空全部？','参与者和支出都会清除。','取消','清空',()=>{},()=>{Object.assign(S.split,{people:[],items:[],result:null});renderPage('split');},true);},
+};
+document.addEventListener('click',(e)=>{
+  const el=e.target.closest('[data-act]');if(!el||!$('#phone').contains(el)||el.classList.contains('dis'))return;
+  const a=el.dataset.act;
+  if(a.startsWith('retry:')){const k=a.slice(6);log(`retry() · ${k}`);return fakeLoad(k);}
+  ACT[a]&&ACT[a](el.dataset);
+});
+document.addEventListener('input',(e)=>{
+  const el=e.target.closest('[data-in]');if(!el)return;const [o,k]=el.dataset.in.split('.');
+  const map={draw:S.draw,cap:S.cap,poll:S.poll,quiz:S.quiz,check:S.check};map[o][k]=el.value;
+  if(o==='cap'){$('#capCnt')&&($('#capCnt').textContent=`${el.value.length} / 4000`);$('#capSeal')&&$('#capSeal').classList.toggle('dis',!el.value.trim());}
+});
+document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){if(S.sheets.length)closeSheet(false);else if(S.pages.length)popPage();}});
+
+/* ======================================================================
+   CONTROL PANEL
+   ====================================================================== */
+const SCREENS=[
+  ['首页',[['home-start','开始漫游'],['home-passport','漫游护照'],['live','实时漫游']]],
+  ['地图与队伍',[['nearby','地图'],['draw','随机开局'],['teams','我的队伍'],['teamPending','队伍 · 审核中'],['teamJoined','队伍 · 已通过'],['teamLeader','队伍 · 带队']]],
+  ['护照',[['history','漫游记录'],['session','本次漫游'],['stamp','集邮册'],['badge','勋章墙'],['tasks','官方活动(预览)']]],
+  ['上线工具',[['capsule','时光胶囊'],['goals','探索目标'],['anniv','那年今日'],['recap','月度回顾'],['export','导出'],['poll','同行投票'],['quiz','双人小测'],['checklist','准备清单'],['ledger','费用账本'],['split','费用均摊']]],
+];
+function resetTo(){S.sheets.splice(0).forEach(s=>{s.el.remove();s.dim&&s.dim.remove();});S.pages.splice(0).forEach(p=>p.el.remove());$('#sheets').style.pointerEvents='none';$('#pages').style.pointerEvents='none';stopReplay();stopLive();clearInterval(drawT);S.live=null;$('#modal').innerHTML='';}
+const JUMP={
+  'home-start':()=>{S.tab='start';renderHome();},'home-passport':()=>{S.tab='passport';renderHome();},
+  live:()=>{S.tab='start';renderHome();startLive();},
+  nearby:()=>ACT.openNearbyMap(),draw:()=>{ACT.openNearbyMap();setTimeout(()=>ACT.openDraw(),S.reduced?0:380);},
+  teams:()=>ACT.openMyTeams(),
+  teamPending:()=>{ACT.openMyTeams();ACT.openTeam({id:'t6'});},teamJoined:()=>{ACT.openMyTeams();ACT.openTeam({id:'t3'});},teamLeader:()=>{ACT.openMyTeams();ACT.openTeam({id:'t5'});},
+  history:()=>{S.tab='passport';renderHome();openSheet('history');},
+  session:()=>{S.tab='passport';renderHome();openSheet('history');setTimeout(()=>ACT.openSession({ts:SESSIONS[0].ts}),60);},
+  stamp:()=>{S.tab='passport';renderHome();ACT.tile({k:'stamp'});},badge:()=>{S.tab='passport';renderHome();ACT.tile({k:'badge'});},
+  tasks:()=>{S.tab='passport';renderHome();openSheet('tasks');},
+};
+['capsule','goals','anniv','recap','export','poll','quiz','checklist','ledger','split'].forEach(k=>JUMP[k]=()=>{S.tab='passport';renderHome();openTool(k);});
+function current(){
+  const sh=topSheet();
+  if(sh&&['history','session','stamp','tasks','draw'].includes(sh.id))return sh.id;
+  const p=pageTop();if(p)return p;return 'home';
+}
+const D4=[['data','Data'],['loading','Loading'],['empty','Empty'],['error','Error']];
+const STATES={
+  home:{name:'首页',opts:[['normal','Normal'],['noLocation','Location denied'],['recovered','Record recovered']],get:()=>S.homeState,set:(v)=>{S.homeState=v;renderHome();},
+    extra:{label:'附近活动',opts:D4,get:()=>S.peek,set:(v)=>{S.peek=v;renderHome();}}},
+  live:{name:'实时漫游',opts:[['run','Running'],['pause','Paused'],['shop','Shop prompt'],['end','End & settle']],get:()=>S.live?(S.live.paused?'pause':S.live.prompt?'shop':'run'):'',
+    set:(v)=>{const L=S.live;if(!L)return;if(L.phase==='opening'){L.phase='map';$('#lvOpen')&&$('#lvOpen').remove();}if(v==='end')return endRun('panel');L.paused=v==='pause';if(v==='shop'){L.prompt={type:'shop',i:0};}if(v==='run'){L.prompt=null;}renderPage('live');}},
+  history:{name:'漫游记录',opts:[['data','Data'],['loading','Loading'],['empty','Empty'],['error','Error']]},
+  session:{name:'本次漫游',opts:[['data','Data'],['loading','Loading'],['error','Error']]},
+  stamp:{name:'集邮册',opts:[...D4,['pageError','Next page fails']],set:(v)=>{S.st.stamp=v;S.stamp.pageErr=false;renderSheet('stamp');}},
+  tasks:{name:'官方活动 (预览)',opts:D4},
+  badge:{name:'勋章墙',opts:D4},
+  nearby:{name:'地图',opts:[['data','Data'],['loading','Loading'],['empty','No teams in range'],['error','Error']]},
+  draw:{name:'随机开局',opts:[['FOUND','Found'],['EMPTY','No matching route'],['UNAVAILABLE','Route unavailable'],['error','Error']],get:()=>S.st.draw,set:(v)=>{S.st.draw=v;if(v!=='FOUND'||!S.draw.result){S.draw.result=S.draw.result||ROUTES[0];}S.draw.step='result';renderSheet('draw');}},
+  teams:{name:'我的队伍',opts:[['data','Has teams'],['noTeams','No team yet'],['loading','Loading'],['error','Error']]},
+  team:{name:'队伍详情',opts:[['buy','需购票'],['apply','可申请'],['pending','审核中'],['joined','已通过'],['rejected','未通过']],
+    get:()=>{const p=S.pages[S.pages.length-1];const t=TEAMS.find(x=>x.id===p.params.id);return t.mode;},
+    set:(v)=>{const p=S.pages[S.pages.length-1];const t=TEAMS.find(x=>x.id===p.params.id);if(t.mode==='leader')return toast('带队的队伍不切换');t.mode=v;t.appliedAt=t.appliedAt||'10/14 09:12';t.okAt=t.okAt||'10/14 11:30';t.noAt=t.noAt||'10/14 11:30';rerenderAll();}},
+  capsule:{name:'时光胶囊',opts:[...D4,['unknown','结果待确认']]},
+  goals:{name:'探索目标',opts:D4},anniv:{name:'那年今日',opts:D4},recap:{name:'月度回顾',opts:[['data','Data'],['loading','Loading'],['error','Error']]},
+  export:{name:'导出',opts:[['data','Data'],['chunkFail','Chunk fails once'],['error','Error']],set:(v)=>{S.st.export=v==='chunkFail'?'chunkFail':v;renderPage('export');}},
+  poll:{name:'同行投票',opts:[...D4,['unknown','结果待确认']]},quiz:{name:'双人小测',opts:[['data','Data'],['loading','Loading'],['error','Error']]},
+  checklist:{name:'准备清单',opts:D4},ledger:{name:'费用账本',opts:D4},split:{name:'费用均摊',opts:[['data','Data']]},
+};
+function syncPanel(){
+  const c=current();
+  $('#jump').innerHTML=SCREENS.map(g=>`<div class="grp">${g[0]}</div>`+g[1].map(s=>`<button data-j="${s[0]}">${s[1]}</button>`).join('')).join('');
+  const def=STATES[c]||{name:c,opts:[]};$('#curName').textContent=def.name;
+  const get=def.get||(()=>S.st[c]),set=def.set||((v)=>{S.st[c]=v;rerenderAll();});
+  let h=`<div class="btns" data-g="main">${def.opts.map(o=>`<button class="${o[0]===get()?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+  if(def.extra)h+=`<div style="margin:10px 0 6px;color:#777">${def.extra.label}</div><div class="btns" data-g="extra">${def.extra.opts.map(o=>`<button class="${o[0]===def.extra.get()?'on':''}" data-v="${o[0]}">${o[1]}</button>`).join('')}</div>`;
+  $('#stateBtns').innerHTML=h;
+  $('#stateBtns').onclick=(e)=>{const b=e.target.closest('[data-v]');if(!b)return;(b.parentElement.dataset.g==='extra'?def.extra.set:set)(b.dataset.v);syncPanel();};
+  $('#stateHint').textContent={live:'Tap the centre button to pause/resume; hold it 1.2s to end. Walk past a shop to get the check-in prompt.',nearby:'Tap a pin for its card; 列表 shows every team in range; 随机开局 is the main button.',draw:'Pick a time, 抽一条 rolls through real candidates that fit the time.',teams:'Tap a team card for its detail page and status timeline.',team:'Joined and leader teams show the 队伍工具 grid.',recap:'Hover the bars for values; arrows switch months.',export:'Read every chunk before save/share unlocks.',split:'Add expenses with the keypad, then 计算.',quiz:'Answer all six, submit, and the partner result appears.'}[c]||'';
+  $('#evOpt').innerHTML=[[false,'暂未开放'],[true,'Preview']].map(o=>`<button class="${S.eventsOpen===o[0]?'on':''}" data-e="${o[0]}">${o[1]}</button>`).join('');
+  $('#shopOpt').innerHTML=[['map','Open map (moved)'],['toast','Current: toast only']].map(o=>`<button class="${S.shopOpt===o[0]?'on':''}" data-s="${o[0]}">${o[1]}</button>`).join('');
+  $('#toolTable').innerHTML=TOOLS.map(t=>`<tr class="${t.live?'live':''}" ${t.live?`data-tool="${t.key}"`:''}><td>${t.id}</td><td>${t.n}</td><td>${t.live?`<span class="tag on">上线</span> ${t.where}`:`<span class="tag off">未上线</span> <span style="color:#999">${t.home}</span>`}</td></tr>`).join('');
+}
+$('#jump').onclick=(e)=>{const b=e.target.closest('[data-j]');if(!b)return;resetTo();const j=b.dataset.j;if(j in S.st&&!['draw'].includes(j))S.st[j]='data';if(j==='draw')S.st.draw='FOUND';if(j==='teams')S.st.teams='data';JUMP[j]();syncPanel();};
+$('#evOpt').onclick=(e)=>{const b=e.target.closest('[data-e]');if(!b)return;S.eventsOpen=b.dataset.e==='true';renderHome();syncPanel();};
+$('#shopOpt').onclick=(e)=>{const b=e.target.closest('[data-s]');if(!b)return;S.shopOpt=b.dataset.s;syncPanel();};
+$('#toolTable').onclick=(e)=>{const r=e.target.closest('[data-tool]');if(!r)return;resetTo();const k=r.dataset.tool;if(k==='draw')JUMP.draw();else if(['poll','quiz','checklist','ledger','split'].includes(k)){ACT.openMyTeams();ACT.openTeam({id:'t3'});setTimeout(()=>openTool(k),S.reduced?0:380);}else JUMP[k]();syncPanel();};
+$('#reduced').onchange=(e)=>{S.reduced=e.target.checked;$('#phone').classList.toggle('reduced',S.reduced);};
+
+renderHome();syncPanel();log('onLoad → screen = entry-map');
+</script>
+</body>
+</html>
