@@ -32,13 +32,12 @@ extension PlayKitScreen {
             selected = [id]
             dirty = true
         } label: {
-            Label(LocalizedStringKey(key), systemImage: systemImage).frame(maxWidth: .infinity)
+            Label(LocalizedStringKey(key), systemImage: systemImage)
         }
-        .controlSize(.large)
         .disabled(!enabled)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("playkit.trueFalse." + id)
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        button.buttonStyle(.cy(on ? .primary : .secondary))
     }
 
     @ViewBuilder var imageGuessForm: some View {
@@ -84,7 +83,7 @@ extension PlayKitScreen {
             } label: {
                 Label("playkit.imageGuess.revealNext", systemImage: "eye")
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.cy(.secondary))
             .sensoryFeedback(.selection, trigger: revealLevel)
             .accessibilityIdentifier("playkit.imageGuess.revealNext")
         }
@@ -190,7 +189,7 @@ extension PlayKitScreen {
                                 .cyText(.caption).monospacedDigit()
                                 .padding(.horizontal, CYSpacing.xs)
                                 .padding(.vertical, 2)
-                                .background(.regularMaterial, in: Capsule())
+                                .cyGlass(in: Capsule())
                                 .foregroundStyle(CYColor.textPrimary)
                                 .padding(CYSpacing.xs)
                         }

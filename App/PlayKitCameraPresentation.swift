@@ -21,7 +21,7 @@ import PhotosUI
                 .font(.footnote)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 16).padding(.vertical, 8)
-                .background(.regularMaterial, in: Capsule())
+                .cyGlass(in: Capsule())
                 .frame(maxWidth: 320)
                 .padding(.top, 96)
                 .allowsHitTesting(false)
@@ -45,12 +45,13 @@ import PhotosUI
     @Environment(\.openURL) private var openURL
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Button("playkitCamera.openOverlay") { purpose = true }.disabled(!cameraEnabled || !active || authorizing)
+            Button("playkitCamera.openOverlay") { purpose = true }.buttonStyle(.cy()).disabled(!cameraEnabled || !active || authorizing)
             Text("playkitCamera.screenSpaceOnly").cyText(.bodyCompact).foregroundStyle(.secondary)
             if !cameraEnabled { Text("playkitCamera.configGate").cyText(.bodyCompact) }
             if failed { Text("playkitCamera.failedFallback").cyText(.bodyCompact) }
             if denied {
                 Button(action: openCameraSettings) { Text("scanner.openSettings") }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.camera.openSettings")
                     .accessibilityLabel(Text("scanner.openSettings"))
                     .accessibilityValue(Text("scanner.openSettings"))
@@ -65,7 +66,7 @@ import PhotosUI
         .cySheet(isPresented: $showing) {
             ZStack(alignment: .topTrailing) {
                 PlayKitCameraOverlaySurface(overlay: overlay).ignoresSafeArea()
-                Button { showing = false } label: { Label("playkit.close", systemImage: "xmark.circle.fill").padding().background(.regularMaterial, in: Capsule()) }
+                CYGlassIconButton.close { showing = false }
                     .padding()
             }.privacySensitive().presentationDetents([.large])
         }
@@ -142,10 +143,10 @@ import PhotosUI
                     Spacer()
                     AsyncImage(url: overlay.imageURL) { phase in
                         if let image = phase.image { image.resizable().scaledToFit() }
-                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().background(.regularMaterial) }
+                        else if phase.error != nil { Text("playkit.imageUnavailable").padding().cyGlass(in: Rectangle()) }
                         else { ProgressView("playkit.imageLoading") }
                     }.frame(width: geometry.size.width * CGFloat(overlay.widthFraction), height: geometry.size.height * 0.55)
-                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card)) }
+                    if !overlay.reply.isEmpty { Text(verbatim: overlay.reply).padding().cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card)) }
                     Spacer()
                 }.frame(maxWidth: .infinity).padding(.vertical, 60)
             }.allowsHitTesting(false)

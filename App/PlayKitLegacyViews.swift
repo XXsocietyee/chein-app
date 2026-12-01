@@ -89,7 +89,7 @@ extension PlayKitScreen {
                         Button { text = PlayKitInputContract.limitText(suggestion, toUTF16: maxLength); dirty = true } label: {
                             Text(verbatim: appQuoted(suggestion, locale: .current)).cyText(.label)
                         }
-                        .buttonStyle(CYPillButtonStyle(style: .secondary, fullWidth: false, compact: true))
+                        .buttonStyle(.cy(.secondary, fullWidth: false))
                         .disabled(!enabled)
                     }
                 }
@@ -100,7 +100,7 @@ extension PlayKitScreen {
         Button { prepare("SUBMIT_DIY_NAME", ["name": .string(trimmed)]) } label: {
             if let label = raw["ctaLabel"].text, !label.isEmpty { Text(verbatim: label) } else { Text("playkitLegacy.name.submit") }
         }
-        .buttonStyle(.borderedProminent).disabled(!enabled || trimmed.isEmpty)
+        .buttonStyle(.cy()).disabled(!enabled || trimmed.isEmpty)
         .accessibilityIdentifier("playkit.submit." + kind.rawValue)
     }
 }
@@ -135,13 +135,13 @@ extension PlayKitScreen {
                     Text("playkitLegacy.slow.ready")
                     Button { requestReview("CLAIM_SLOW_TASK", [:], {}) } label: {
                         if let label = segment["unlockLabel"].text, !label.isEmpty { Text(verbatim: label) } else { Text("playkitLegacy.slow.claim") }
-                    }.buttonStyle(.borderedProminent).disabled(!enabled)
+                    }.buttonStyle(.cy()).disabled(!enabled)
                 } else { Text("playkit.configurationInvalid") }
             } else {
                 if let hint = segment["startHint"].text, !hint.isEmpty { Text(verbatim: hint) }
                 Button { requestReview("START_SLOW_TASK", [:], {}) } label: {
                     if let label = segment["startLabel"].text, !label.isEmpty { Text(verbatim: label) } else { Text("playkitLegacy.slow.start") }
-                }.buttonStyle(.borderedProminent).disabled(!enabled)
+                }.buttonStyle(.cy()).disabled(!enabled)
             }
         }
         .cyHapticEvent(.claimSuccess, trigger: segment["claimed"].bool == true) { old, next in !old && next }
@@ -172,7 +172,7 @@ extension PlayKitScreen {
             }
             if gaveUp { Text("playkitLegacy.silent.stopped") }
             else if startedAt == nil {
-                Button("playkitLegacy.silent.start") { startedAt = ProcessInfo.processInfo.systemUptime; onDirty() }.disabled(!active)
+                Button("playkitLegacy.silent.start") { startedAt = ProcessInfo.processInfo.systemUptime; onDirty() }.buttonStyle(.cy()).disabled(!active)
             } else {
                 Button(role: .destructive) {
                     var transition = PlayKitSilentOrderGiveUp(running: startedAt != nil, gaveUp: gaveUp)

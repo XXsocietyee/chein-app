@@ -368,9 +368,6 @@
       "status capsule": "G8-kits: mini-program walk step panel pill (playkit-walk/index.wxss)",
       "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
     },
-    "App/NativeR2/Games/CameraKits.swift": {
-      "raw radius": "G8-kits: mini-program kit stage art (pages/playkit/components/*/index.wxss radii copied 1:1 for the game field / cards)"
-    },
     "App/NativeR2/Games/ChanceKits.swift": {
       "tracking": "G8-kits: mini-program kit lettering (letter-spacing from the kit wxss: coin / dice / ticket / HUD numerals)",
       "line spacing": "G8-kits: mini-program kit paper slip / card copy (line-height from the kit wxss)",

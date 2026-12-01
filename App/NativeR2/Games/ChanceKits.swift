@@ -530,6 +530,7 @@ private struct ChanceDie: View {
                             // MP 换一张 on the left, 就这张 on the right: the buttons point the way the cards move.
                             Button { next(cards.count, from: current) } label: {
                                 Label("playkit.random.next", systemImage: "chevron.backward.2")
+                                    .foregroundStyle(CYChanceKitPalette.deckInk(look))
                             }
                             .disabled(cards.count < 2)
                             .accessibilityLabel(Text("playkit.random.next"))
@@ -537,14 +538,14 @@ private struct ChanceDie: View {
                             Spacer(minLength: CYSpacing.md)
                             Button { open(cards[current]) } label: {
                                 HStack(spacing: 4) { Text("playkit.random.pick"); Image(systemName: "chevron.forward.2") }
+                                    .foregroundStyle(CYChanceKitPalette.deckInk(look))
                             }
                             .disabled(!cards[current].opened && (!context.enabled || context.busy))
                             .accessibilityLabel(Text("playkit.random.pick"))
                             .accessibilityIdentifier("playkit.random.pickCard")
                         }
-                        .buttonStyle(.borderless)
-                        .font(.title3.weight(.heavy))
-                        .frame(minHeight: 44)
+                        // G11: 换一张 / 就这张 are design-system text buttons (L).
+                        .buttonStyle(.cy(.text, fullWidth: false))
                     }
                     .foregroundStyle(CYChanceKitPalette.deckInk(look))
                     .tint(CYChanceKitPalette.deckInk(look))
@@ -670,11 +671,8 @@ private struct ChanceDie: View {
                     Text(verbatim: card.body).font(.body).lineSpacing(9).foregroundStyle(dim).padding(.top, 20)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "rectangle.stack") }
-                    .buttonStyle(.borderless)
-                    .font(.body.bold())
-                    .foregroundStyle(dim)
-                    .frame(minHeight: 44)
+                Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "rectangle.stack").foregroundStyle(dim) }
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .padding(.top, 22)
                     .accessibilityLabel(Text("playkit.random.backToDeck.a11y"))
                     .accessibilityIdentifier("playkit.random.backToDeck")
@@ -861,7 +859,7 @@ private struct ChanceDie: View {
                     if model.unknown {
                         Text("journey.unknown")
                         Button("journey.recover") { try? model.prepare(.settle, recoverUnknown: true) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!model.canRecover)
                             .accessibilityIdentifier("journey.check.recover")
                     } else if model.receipt == nil {
@@ -869,10 +867,9 @@ private struct ChanceDie: View {
                         Button {
                             roll()
                         } label: {
-                            Label("journey.roll", systemImage: "dice").frame(maxWidth: .infinity)
+                            Label("journey.roll", systemImage: "dice")
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy())
                         .disabled(model.acting || !model.available)
                         .cyOnShake(enabled: !model.acting && model.available) { roll() }
                         .sensoryFeedback(.impact, trigger: rolls)
@@ -880,18 +877,16 @@ private struct ChanceDie: View {
                     } else if model.receipt?.settled == false {
                         if model.receipt?.canReroll == true {
                             Button("journey.reroll") { try? model.prepare(.reroll) }
-                                .buttonStyle(.bordered)
-                                .controlSize(.large)
+                                .buttonStyle(.cy(.secondary))
                                 .disabled(model.acting || !model.available)
                                 .accessibilityIdentifier("journey.check.reroll")
                         }
                         Button {
                             try? model.prepare(.settle)
                         } label: {
-                            Text("journey.settle").frame(maxWidth: .infinity)
+                            Text("journey.settle")
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy())
                         .disabled(model.acting || !model.available)
                         .accessibilityIdentifier("journey.check.settle")
                     }
@@ -902,7 +897,7 @@ private struct ChanceDie: View {
                     // A check whose live actions are unavailable keeps a way out so the story never locks.
                     if model.receipt?.settled == true || !model.available {
                         Button(LocalizedStringKey(model.receipt?.settled == true ? "journey.continue" : "journey.close")) { model.close() }
-                            .buttonStyle(.borderless)
+                            .buttonStyle(.cy(.text))
                             .accessibilityIdentifier("journey.check.close")
                     }
                 } footer: {
@@ -913,7 +908,7 @@ private struct ChanceDie: View {
                     }
                 }
             } else if model.problem != nil && !model.nodeDone {
-                Button("journey.check.title") { model.reopen() }.accessibilityIdentifier("journey.check.reopen")
+                Button("journey.check.title") { model.reopen() }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("journey.check.reopen")
             }
         }
     }

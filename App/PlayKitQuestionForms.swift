@@ -146,6 +146,7 @@ extension PlayKitScreen {
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                     } actions: { CYStateActions {
                         Button("playkit.imageRetry") { childReset = UUID() }
+                            .buttonStyle(.cy(.secondary))
                     } }
                 }
                 else { PlayGameImagePlaceholder(titleKey: "playkit.hidden.scenePending", loading: true) }
@@ -233,7 +234,7 @@ extension PlayKitScreen {
             Button("playkit.review") {
                 guard enabled, let value = wheel.value(at: selectedIndex) else { return }
                 requestReview("SUBMIT_ESTIMATE", ["value": .number(value)], {})
-            }.buttonStyle(.borderedProminent).disabled(!enabled || wheel.value(at: selectedIndex) == nil)
+            }.buttonStyle(.cy()).disabled(!enabled || wheel.value(at: selectedIndex) == nil)
                 .accessibilityIdentifier("playkit.submit.estimate")
         }.onChange(of: selectedIndex) { _, _ in onDirty() }
     }

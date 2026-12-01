@@ -34,6 +34,8 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @State var reviewedCompletion: (() -> Void)?
     @State var issue: PlayExperienceError?
     @State var leaveReview = false
+    /// G11: 放弃 was tapped in the discard sheet; the kit closes once that sheet has gone.
+    @State var discardConfirmed = false
     @State var childReset = UUID()
     @State var sessionIdentity: Int?
     @State var loaded = false
@@ -73,31 +75,14 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             if dirty { leaveReview = true } else { dismiss() }
         }))
         .privacySensitive()
-        .cySheet(item: stackedReview) { item in
-            NavigationStack {
-                Form {
-                    Section { reviewReadback(item) }
-                    Section {
-                        reviewConfirm(item)
-                            .frame(maxWidth: .infinity)
-                            .listRowBackground(Color.clear)
-                    }
-                }.cyGroupedSurface().navigationTitle("playkit.submitQuestion")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("playkit.cancel") { review = nil; reviewedCompletion = nil } } }
-            }.privacySensitive()
-            .cyDomainSheet(detents: [.half, .full])
-        }
+        // G11: the submit confirm is the one `CYSheet` (look surface in theme play) with 确认 / 取消 pinned at the bottom.
+        .cySheet(item: stackedReview) { item in reviewSheet(item) }
         .safeAreaInset(edge: .bottom) {
             if presentation == .sheet, !usesNativeGame, let item = review { reviewPanel(item) }
         }
-        // N-KIT-DARK: system confirmation dialog for discarding an unsaved answer.
-        .confirmationDialog(Text("playkit.discardQuestion"), isPresented: $leaveReview, titleVisibility: .visible) {
-            Button("playkit.discard", role: .destructive) { leaveReview = false; dropKitDraft(); dirty = false; clearTransient(); dismiss() }
-            Button("playkit.keepEditing", role: .cancel) { leaveReview = false }
-        } message: {
-            Text("playkit.discardBoundary")
-        }
+        // G11: discarding an unsaved answer is confirmed in a `CYSheet` with 放弃 / 继续编辑 pinned at the bottom.
+        // The exit runs after the sheet is gone, so a pushed kit never pops under a closing sheet.
+        .cySheet(isPresented: $leaveReview, onDismiss: { finishDiscard() }) { discardSheet }
         .onAppear {
             loadInitial()
             PlayStageAnalytics.track(analytics, .stageEnter, nodeID: model.state?.nodeID, kit: kind.rawValue)
@@ -133,6 +118,50 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
         // Native r2 games: the review is always its own sheet over the game (the shell owns the bottom bar).
         Binding(get: { presentation == .sheet && !usesNativeGame ? nil : review }, set: { review = $0 })
     }
+    private var discardSheet: some View {
+        CYSheet("playkit.discardQuestion") {
+            Text("playkit.discardBoundary")
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                CYButton("playkit.discard", variant: .destructive) {
+                    discardConfirmed = true
+                    leaveReview = false
+                }
+                .accessibilityIdentifier("playkit.discard")
+                CYButton("playkit.keepEditing", variant: .secondary) { leaveReview = false }
+                    .accessibilityIdentifier("playkit.keepEditing")
+            }
+        }
+    }
+    private func finishDiscard() {
+        guard discardConfirmed else { return }
+        discardConfirmed = false
+        dropKitDraft()
+        dirty = false
+        clearTransient()
+        dismiss()
+    }
+    private func cancelReview() {
+        review = nil
+        reviewedCompletion = nil
+    }
+    private func reviewSheet(_ item: PlayKitActionReview) -> some View {
+        CYSheet("playkit.submitQuestion", detents: [.half, .full]) {
+            VStack(alignment: .leading, spacing: CYDS.Space.x3) { reviewReadback(item) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, CYDS.Space.x4)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2) {
+                reviewConfirm(item)
+                CYButton("playkit.cancel", variant: .secondary) { cancelReview() }
+                    .accessibilityIdentifier("playkit.review.cancel")
+            }
+        }
+        .privacySensitive()
+    }
     @ViewBuilder private func reviewReadback(_ item: PlayKitActionReview) -> some View {
         if let question = item.compareQuestion { PlayCompareReview(question: question, marked: (item.payload["marked"]?.array ?? []).compactMap(\.text)) }
         else { PlayKitPayloadReadback(payload: item.payload) }
@@ -153,7 +182,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                 if submitted, lifetime == expectedLifetime { issue = nil; dirty = false; completion?() }
             }
         }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.cy())
             .disabled(!model.canInteract || model.state?.version != item.version || model.state?.sessionID != item.sessionID)
             .accessibilityIdentifier("playkit.review.confirm")
     }
@@ -163,11 +192,12 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
             HStack {
                 Text("playkit.submitQuestion").cyText(.cardTitle).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button("playkit.cancel") { review = nil; reviewedCompletion = nil }
+                Button("playkit.cancel") { cancelReview() }
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .accessibilityIdentifier("playkit.review.cancel")
             }
             reviewReadback(item)
-            reviewConfirm(item).frame(maxWidth: .infinity)
+            reviewConfirm(item)
         }
         .padding(CYSpacing.lg)
         .background(RoundedRectangle(cornerRadius: CYRadius.sheet, style: .continuous).fill(CYColor.bgElevated).ignoresSafeArea(edges: .bottom))
@@ -311,10 +341,10 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     @ViewBuilder private var recovery: some View {
         if model.phase == "submitting" || model.phase == "loading" { ProgressView("playkit.sending") }
         if model.pending != nil { Text("playkit.pendingBoundary").cyText(.bodyCompact).foregroundStyle(.secondary) }
-        if model.phase == "unknown" { Button("playkit.reconcile") { Task { await model.recover() } }.accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile") }
-        if model.phase == "retryable" { Button("playkit.retryExact") { Task { await model.retryExact() } }.accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact") }
+        if model.phase == "unknown" { Button("playkit.reconcile") { Task { await model.recover() } }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("playkit." + kind.rawValue + ".reconcile") }
+        if model.phase == "retryable" { Button("playkit.retryExact") { Task { await model.retryExact() } }.buttonStyle(.cy(.secondary)).accessibilityIdentifier("playkit." + kind.rawValue + ".retryExact") }
         if model.pending == nil && model.isCurrent && model.phase != "submitting" {
-            Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }.accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
+            Button("playkit.refresh") { Task { await model.refreshAuthoritative() } }.buttonStyle(.cy(.text)).accessibilityIdentifier("playkit." + kind.rawValue + ".refresh")
         }
     }
     func prepare(_ action: String, _ payload: [String: PlayWireValue] = [:], _ completion: @escaping () -> Void = {}) {
@@ -325,7 +355,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
     }
     func submitButton(_ action: String, payload: [String: PlayWireValue], valid: Bool = true) -> some View {
         Button { prepare(action, payload) } label: { cooldownTitle ?? Text("playkit.review") }
-            .buttonStyle(.borderedProminent).disabled(!enabled || !valid || cooldownBlocksSubmit)
+            .buttonStyle(.cy()).disabled(!enabled || !valid || cooldownBlocksSubmit)
             .accessibilityLabel(cooldownAccessibilityLabel ?? Text("playkit.review"))
             .accessibilityIdentifier("playkit.submit." + kind.rawValue)
     }
@@ -436,6 +466,7 @@ enum PlayKitNativePresentation: Equatable { case navigation, inline, sheet }
                         Label("playkit.imageUnavailable", systemImage: "photo.badge.exclamationmark")
                     } actions: { CYStateActions {
                         Button("playkit.imageRetry") { attempt += 1 }
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("playkit.imageRetry")
                     } }
                 }

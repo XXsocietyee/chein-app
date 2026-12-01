@@ -56,8 +56,9 @@ extension EnvironmentValues {
 }
 
 /// NavigationStack (optional) → List(.insetGrouped) → kit sections → wrong reply → inline result.
-/// Toolbar: close (sheet), hint (when enabled). Bottom bar: one `.borderedProminent` button.
-/// A fresh result also opens a `.medium` sheet with retry / continue.
+/// Toolbar: close (sheet), hint (when enabled). Bottom bar: the one design-system L primary button.
+/// A fresh result also opens the verdict sheet (`CYSheet`) with retry / continue pinned at its bottom.
+/// G11: the stage is theme play; with a route look every DS component inside takes the look.
 @MainActor struct NativeGameShell<Controls: View, Outcome: View>: View {
     let title: Text
     let style: NativeGameShellStyle
@@ -97,6 +98,8 @@ extension EnvironmentValues {
     @State private var recordedAt = Date()
     /// MP play-stage `nudge()`: a wrong answer flashes a light red rim once (no shaking); off under Reduce Motion.
     @State private var wrongFlash = false
+    /// Motion spec §6.3 答错: bumped on each new wrong reply; the red line shakes 8 / 6 / 4 once (not under Reduce Motion).
+    @State private var wrongShake = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.locale) private var locale
     @Environment(\.cyThemeLook) private var look
@@ -133,6 +136,10 @@ extension EnvironmentValues {
     }
 
     var body: some View {
+        stage.cyThemePlay(look)
+    }
+
+    @ViewBuilder private var stage: some View {
         if wrapsInNavigationStack { NavigationStack { framed } } else { framed }
     }
 
@@ -179,7 +186,7 @@ extension EnvironmentValues {
             }
         }
         .safeAreaInset(edge: .bottom) { submitBar }
-        .animation(reduceMotion ? nil : .smooth, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
         .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .cySheet(isPresented: $resultPresented) { resultSheet }
@@ -199,8 +206,9 @@ extension EnvironmentValues {
             if let submit { submitButton(submit) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .animation(reduceMotion ? nil : .smooth, value: wrongReply)
+        .animation(reduceMotion ? nil : CYMotion.standard, value: wrongReply)
         .modifier(NativeGameFeedback(wrongReply: wrongReply, verdict: verdict, celebrate: celebrate))
+        .onChange(of: wrongReply) { _, next in flashWrong(next) }
         .accessibilityIdentifier(identifier)
     }
 
@@ -221,6 +229,7 @@ extension EnvironmentValues {
 
     private func flashWrong(_ next: String?) {
         guard let next, !next.isEmpty, !reduceMotion else { return }
+        wrongShake += 1
         wrongFlash = true
         withAnimation(CYMotion.exit.delay(CYMotion.Delay.beat)) { wrongFlash = false }
     }
@@ -255,6 +264,7 @@ extension EnvironmentValues {
                 }
                 .foregroundStyle(CYColor.dangerText)
                 .symbolEffect(.bounce, value: reduceMotion ? nil : wrongReply)
+                .modifier(NativeGameErrorShake(trigger: wrongShake))
                 .transition(reduceMotion ? AnyTransition.opacity : AnyTransition.move(edge: .top).combined(with: .opacity))
                 .accessibilityIdentifier("playkit.qa.wrongReply")
             }
@@ -264,130 +274,143 @@ extension EnvironmentValues {
     @ViewBuilder private var submitBar: some View {
         if let submit {
             submitButton(submit)
-                .padding(.horizontal)
-                .padding(.vertical, 8)
-                .background(palette.bg.swiftUIColor.ignoresSafeArea(edges: .bottom))
+                .padding(.horizontal, CYDS.Space.pageX)
+                .padding(.vertical, CYDS.Space.x2)
+                // §6.3: the primary floats over the stage with no bar, gradient or background behind it.
+                // It sits outside the stage's skin scope: the button reads the skin's light / dark here too.
+                .environment(\.colorScheme, palette.colorScheme)
         }
     }
 
     private func submitButton(_ submit: NativeGameSubmit) -> some View {
-        Button(action: submit.action) {
-            CYBusyLabel(busy: submit.busy) { submit.title }
-                .frame(maxWidth: .infinity)
-        }
-        // MP `.g-btn`: one white capsule for every kit (route look: accent fill, look-bg text); disabled = outline in sub.
-        .buttonStyle(NativeGamePrimaryButtonStyle(palette: palette, themed: look != nil, active: submit.enabled && !submit.busy))
+        Button(action: submit.action) { submit.title }
+        // G11: the one prominent action is the design-system L primary (52 pt pill; the look's radius, cut and
+        // colours inside a route look). Disabled dims it; busy swaps the title for the spinner.
+        .buttonStyle(.cy(.primary, isLoading: submit.busy))
         .disabled(!submit.enabled || submit.busy)
-        // G-006: the spinner sits before the title (CYBusyLabel); VoiceOver keeps the title and hears "sending" as the value.
+        // G-006: VoiceOver keeps the title and hears "sending" as the value while the spinner shows.
         .accessibilityLabel(submit.accessibilityLabel ?? submit.title)
         .accessibilityValue(submit.busy ? Text("playkit.sending") : Text(verbatim: ""))
         .accessibilityIdentifier(submit.identifier)
     }
 
+    /// G11: the verdict sheet is the one `CYSheet` (grab bar, title + ✕, look surface in theme play) with the
+    /// result actions pinned at the bottom: 再试一次 (secondary M) and 继续 (primary M), or 完成 when neither is offered.
     private var resultSheet: some View {
-        NavigationStack {
-            List {
-                if let verdict { resultHeader(verdict) }
-                outcome
-                if resultActions.canRetry || resultActions.canContinue {
-                    Section {
-                        if resultActions.canRetry {
-                            Button {
-                                resultPresented = false
-                                resultActions.retry()
-                            } label: {
-                                Text("nativeGames.retry").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.large)
-                            .accessibilityIdentifier("nativeGames.result.retry")
-                        }
-                        if resultActions.canContinue {
-                            Button {
-                                resultPresented = false
-                                resultActions.continueStory()
-                            } label: {
-                                Text("playkit.story.continue").frame(maxWidth: .infinity)
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.large)
-                            .accessibilityIdentifier("nativeGames.result.continue")
-                        }
-                    }
-                    .listRowBackground(Color.clear)
-                    .listRowInsets(EdgeInsets())
-                }
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(palette.bg.swiftUIColor.ignoresSafeArea())
-            .modifier(NativeGameSkinScope(palette: palette))
-            .navigationTitle(Text("nativeGames.result.title"))
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                // P16: share sits in the top bar trailing, next to the one Done.
-                if verdict == .passed {
-                    ToolbarItem(placement: .primaryAction) {
-                        ShareLink(item: shareText) { Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up") }
-                            .accessibilityIdentifier("nativeGames.result.share")
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("nativeGames.done") { resultPresented = false }
-                        .accessibilityIdentifier("nativeGames.result.done")
-                }
-            }
+        CYSheet("nativeGames.result.title", detents: [.half, .full]) {
+            resultBody
+        } footer: {
+            resultFooter
         }
-        .presentationDetents([.medium, .large])
+        .cyThemePlay(look)
         .onAppear(perform: rollScore)
         .accessibilityIdentifier("nativeGames.result.sheet")
+    }
+
+    private var resultBody: some View {
+        VStack(alignment: .leading, spacing: CYDS.Space.x4) {
+            if let verdict { resultHeader(verdict) }
+            outcome
+            if verdict == .passed { resultShare }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.bottom, CYDS.Space.x4)
+    }
+
+    /// P16: share stays with the record; a text button, so the sheet keeps one primary.
+    private var resultShare: some View {
+        ShareLink(item: shareText) {
+            Label("nativeR2.city.finish.share", systemImage: "square.and.arrow.up")
+        }
+        .buttonStyle(.cy(.text))
+        .accessibilityIdentifier("nativeGames.result.share")
+    }
+
+    private var resultFooter: some View {
+        VStack(spacing: CYDS.Space.x2) {
+            if resultActions.canContinue {
+                CYButton("playkit.story.continue") {
+                    resultPresented = false
+                    resultActions.continueStory()
+                }
+                .accessibilityIdentifier("nativeGames.result.continue")
+            }
+            if resultActions.canRetry {
+                CYButton("nativeGames.retry", variant: .secondary) {
+                    resultPresented = false
+                    resultActions.retry()
+                }
+                .accessibilityIdentifier("nativeGames.result.retry")
+            }
+            if !resultActions.canContinue {
+                CYButton("nativeGames.done", variant: doneKind) { resultPresented = false }
+                    .accessibilityIdentifier("nativeGames.result.done")
+            }
+        }
+    }
+
+    /// 完成 is the sheet's primary only when it is the only button.
+    private var doneKind: CYButtonVariant {
+        resultActions.canRetry ? .text : .primary
     }
 
     /// design-r2-play P16: the result is a named record. Badge, verdict eyebrow, the game's title, a date line
     /// (MP result-sheet `meta`), the server score rolling up (G-009), then what it took as a label-over-value grid.
     private func resultHeader(_ verdict: PlayGameOutcome) -> some View {
-        Section {
-            VStack(spacing: 8) {
-                // Components r1: badge springs in with one ripple on a pass (MP result-sheet); still under Reduce Motion.
-                NativeGameRewardBadge(systemImage: Self.symbol(for: verdict), passed: verdict == .passed, trigger: celebration)
-                if let eyebrow = Self.verdictKey(verdict, timedOut: timedOut) {
-                    // MP play-verdict: 「失败 / 时间到」 are always red (owner 2026-11-24); 通过 stays quiet.
-                    Text(eyebrow).font(.subheadline.weight(.semibold))
-                        .foregroundStyle(verdict == .notPassed ? AnyShapeStyle(CYColor.dangerText) : AnyShapeStyle(.secondary))
-                        .accessibilityIdentifier("nativeGames.result.word")
-                }
-                title
-                    .font(.title2.bold())
+        let surface = CYDSSurface(look: look)
+        let failed = verdict == .notPassed
+        return VStack(spacing: CYDS.Space.x2) {
+            // Components r1: badge springs in with one ripple on a pass (MP result-sheet); still under Reduce Motion.
+            NativeGameRewardBadge(systemImage: Self.symbol(for: verdict), passed: verdict == .passed, trigger: celebration)
+            if let eyebrow = Self.verdictKey(verdict, timedOut: timedOut) {
+                // MP play-verdict: 「失败 / 时间到」 are always red (owner 2026-11-24); 通过 stays quiet.
+                Text(eyebrow)
+                    .cyText(.label, weight: .semibold)
+                    .foregroundStyle(failed ? surface.danger : surface.text2)
+                    .accessibilityIdentifier("nativeGames.result.word")
+            }
+            title
+                .cyText(.pageTitle)
+                .cyLookTitle()
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let line = passedLine(verdict) {
+                // MP `pv__text`: the kit's own line under the 通过 stamp.
+                Text(verbatim: line)
+                    .cyText(.body)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityAddTraits(.isHeader)
-                if verdict == .passed, let line = verdictText?.trimmingCharacters(in: .whitespacesAndNewlines), !line.isEmpty {
-                    // MP `pv__text`: the kit's own line under the 通过 stamp.
-                    Text(verbatim: line).font(.body).multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("nativeGames.result.text")
-                }
-                Text(recordedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
-                    .font(.subheadline).foregroundStyle(.secondary)
-                    .accessibilityIdentifier("nativeGames.result.date")
-                if let score {
-                    Text(verbatim: shownScore.formatted(.number.locale(locale)))
-                        .font(.largeTitle.bold())
-                        .monospacedDigit()
-                        .contentTransition(.numericText(value: Double(shownScore)))
-                        .accessibilityLabel(Text("nativeGames.result.score \(score)"))
-                        .accessibilityIdentifier("nativeGames.result.score")
-                }
-                if !resultStats.isEmpty {
-                    CYRecordStatGrid(stats: Self.recordStats(resultStats))
-                        .padding(.top, 4)
-                        .accessibilityIdentifier("nativeGames.result.stats")
-                }
+                    .accessibilityIdentifier("nativeGames.result.text")
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
+            Text(recordedAt, format: .dateTime.month(.abbreviated).day().hour().minute())
+                .cyText(.meta)
+                .foregroundStyle(surface.text2)
+                .accessibilityIdentifier("nativeGames.result.date")
+            if let score { resultScore(score) }
+            if !resultStats.isEmpty {
+                CYRecordStatGrid(stats: Self.recordStats(resultStats))
+                    .padding(.top, CYDS.Space.x1)
+                    .accessibilityIdentifier("nativeGames.result.stats")
+            }
         }
-        .listRowBackground(Color.clear)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, CYDS.Space.x1)
+    }
+
+    private func passedLine(_ verdict: PlayGameOutcome) -> String? {
+        guard verdict == .passed else { return nil }
+        let line = verdictText?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return line.isEmpty ? nil : line
+    }
+
+    /// The server score as the design-system stat number, rolling up from zero (G-009).
+    private func resultScore(_ score: Int) -> some View {
+        Text(verbatim: shownScore.formatted(.number.locale(locale)))
+            .cyStat(.hero)
+            .contentTransition(.numericText(value: Double(shownScore)))
+            .accessibilityLabel(Text("nativeGames.result.score \(score)"))
+            .accessibilityIdentifier("nativeGames.result.score")
     }
 
     /// MP `cy-play-verdict` heads: 通过 / 失败 (play-stage win / fail), 已记录; no eyebrow while the server has not decided.
@@ -473,12 +496,12 @@ extension EnvironmentValues {
         } actions: { CYStateActions {
             if showsSettings, let url = Self.settingsURL {
                 Button("playkit.media.openSettings") { openURL(url) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.cy())
                     .accessibilityIdentifier("playkit.sensor.openSettings")
             }
             if let retry {
                 Button("nativeGames.tryAgain", action: retry)
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("nativeGames.permission.retry")
             }
         } }
@@ -510,6 +533,27 @@ extension EnvironmentValues {
             .onChange(of: verdict) { old, next in
                 if old != .passed && next == .passed { celebrate() }
             }
+    }
+}
+
+/// Motion spec §6.3 答错 (Error state shake): one horizontal shake of 8 / 6 / 4 pt on each new trigger value.
+/// The error haptic is `NativeGameFeedback`'s. The caller does not bump the trigger under Reduce Motion.
+struct NativeGameErrorShake: ViewModifier {
+    let trigger: Int
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { view, offset in
+            view.offset(x: offset)
+        } keyframes: { _ in
+            KeyframeTrack(\.self) {
+                LinearKeyframe(8, duration: 0.05)
+                LinearKeyframe(-8, duration: 0.08)
+                LinearKeyframe(6, duration: 0.07)
+                LinearKeyframe(-6, duration: 0.07)
+                LinearKeyframe(4, duration: 0.06)
+                LinearKeyframe(0, duration: 0.06)
+            }
+        }
     }
 }
 

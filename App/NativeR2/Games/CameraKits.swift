@@ -63,16 +63,17 @@ import VisionKit
                         } actions: { CYStateActions {
                             if let url = CameraKitSettings.url {
                                 Button("playkit.media.goSettings") { openURL(url) }
-                                    .buttonStyle(.borderedProminent)
+                                    .buttonStyle(.cy())
                                     .accessibilityIdentifier("playkit.photo.openSettings")
                             }
                             if model.supportsLibraryPhotos {
                                 Button("playkitCamera.choosePhoto") { pickFromLibrary() }
-                                    .buttonStyle(.bordered)
+                                    .buttonStyle(.cy(.secondary))
                                     .disabled(!enabled || model.busy)
                             }
                             if continueWithout != nil {
                                 Button("playkit.photo.continueWithout") { confirmWithout = true }
+                                    .buttonStyle(.cy(.text, fullWidth: false))
                                     .disabled(!enabled || model.busy)
                                     .accessibilityIdentifier("playkit.photo.continueWithout")
                             }
@@ -90,10 +91,9 @@ import VisionKit
                 } else if locked {
                     // MP 这一张已定: the station is settled; the button stays, disabled.
                     Button {} label: {
-                        Label("playkit.photo.locked", systemImage: "checkmark.seal").frame(maxWidth: .infinity)
+                        Label("playkit.photo.locked", systemImage: "checkmark.seal")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy())
                     .disabled(true)
                     .accessibilityIdentifier("playkit.photo.locked")
                 } else if !denied {
@@ -103,23 +103,21 @@ import VisionKit
                             cameraPurpose = true
                         } label: {
                             Label(LocalizedStringKey(hasPrior ? "playkit.photo.again" : "playkit.photo.capture"), systemImage: "camera")
-                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.cy())
                         .disabled(!enabled || model.busy || !model.supports(.photo))
                         .accessibilityIdentifier("playkit.photo.capture")
                         if model.supportsLibraryPhotos {
                             Button {
                                 pickFromLibrary()
                             } label: {
-                                Label("playkitCamera.choosePhoto", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity)
+                                Label("playkitCamera.choosePhoto", systemImage: "photo.on.rectangle")
                             }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .disabled(!enabled || model.busy)
                             .accessibilityIdentifier("playkit.photo.library")
                         }
                     }
-                    .controlSize(.large)
                     if !model.supports(.photo) { Label("playkit.camera.gated", systemImage: "camera") }
                 }
                 if model.busy { ProgressView("playkit.photo.working") }
@@ -132,20 +130,17 @@ import VisionKit
                         } label: {
                             Label(LocalizedStringKey(submitFailed ? "playkit.photo.resubmit" : "playkit.photo.use"),
                                   systemImage: submitFailed ? "arrow.clockwise" : "checkmark")
-                                .frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy())
                         .disabled(!enabled || judging)
                         .accessibilityIdentifier("playkit.photo.use")
                     } else {
                         Button {
                             uploadReview = true
                         } label: {
-                            Label("nativeR2.gamesB.camera.uploadSubmit", systemImage: "icloud.and.arrow.up").frame(maxWidth: .infinity)
+                            Label("nativeR2.gamesB.camera.uploadSubmit", systemImage: "icloud.and.arrow.up")
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
+                        .buttonStyle(.cy())
                         .disabled(!enabled || !model.canUpload || bytes.isEmpty || bytes.count > 10 * 1024 * 1024)
                         .accessibilityIdentifier("playkit.photo.upload")
                     }
@@ -154,28 +149,29 @@ import VisionKit
                     } label: {
                         Label("nativeR2.gamesB.camera.retake", systemImage: "arrow.counterclockwise")
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(!enabled || model.busy || judging || !model.supports(.photo))
                     .accessibilityIdentifier("playkit.photo.retake")
                 }
                 if let issue = model.issue, !denied { PlayExperienceIssueView(issue: issue) }
             }
-            .alert("playkit.photo.skipConfirm.title", isPresented: $confirmWithout) {
-                Button("playkit.photo.skipConfirm.continue") { continueWithout?() }
-                Button("playkit.photo.skipConfirm.retry", role: .cancel) {}
-            } message: { Text("playkit.photo.skipConfirm.message") }
+            // G11: 不拍照继续 is confirmed in the kit confirm sheet (buttons pinned), not an alert.
+            .modifier(PlayKitConfirmSheet(isPresented: $confirmWithout, title: "playkit.photo.skipConfirm.title",
+                                          message: "playkit.photo.skipConfirm.message",
+                                          confirmTitle: "playkit.photo.skipConfirm.continue",
+                                          cancelTitle: "playkit.photo.skipConfirm.retry",
+                                          confirmIdentifier: "playkit.photo.skipConfirm") { continueWithout?() })
             .confirmationDialog("playkit.camera.purpose", isPresented: $cameraPurpose, titleVisibility: .visible) {
                 Button("playkit.photo.capture") { takePhoto() }
                 Button("playkit.cancel", role: .cancel) {}
             } message: { Text("playkit.camera.photoPurpose") }
-            .confirmationDialog("playkit.photo.uploadReview", isPresented: $uploadReview, titleVisibility: .visible) {
-                Button("playkit.photo.upload") {
-                    guard capturedIdentity == identity, enabled else { return }
-                    let expected = identity
-                    Task { await model.uploadPhoto(); if !mounted || identity != expected { model.cancel() } }
-                }
-                Button("playkit.cancel", role: .cancel) {}
-            } message: { Text("playkit.photo.uploadBoundary") }
+            .modifier(PlayKitConfirmSheet(isPresented: $uploadReview, title: "playkit.photo.uploadReview",
+                                          message: "playkit.photo.uploadBoundary", confirmTitle: "playkit.photo.upload",
+                                          cancelTitle: "playkit.cancel", confirmIdentifier: "playkit.photo.uploadConfirm") {
+                guard capturedIdentity == identity, enabled else { return }
+                let expected = identity
+                Task { await model.uploadPhoto(); if !mounted || identity != expected { model.cancel() } }
+            })
             .sensoryFeedback(.success, trigger: uploadedURL != nil, condition: CYHapticTransition.isOn)
             // MP 提交这张 is one step (upload, then submit the address); the use button stays for 重新提交.
             .onChange(of: uploadedURL) { _, url in
@@ -257,9 +253,8 @@ import VisionKit
         Button {
             if liveScannerAvailable { scanning = true } else { purpose = true }
         } label: {
-            Label("nativeR2.gamesB.scan.start", systemImage: "qrcode.viewfinder").frame(maxWidth: .infinity)
+            Label("nativeR2.gamesB.scan.start", systemImage: "qrcode.viewfinder")
         }
-        .controlSize(.large)
         .disabled(!enabled || model.busy || (!liveScannerAvailable && !model.supports(.scan)))
         .accessibilityIdentifier("playkit.scan.capture")
     }
@@ -268,9 +263,9 @@ import VisionKit
         Section {
             VStack(alignment: .leading, spacing: 12) {
                 if code == nil {
-                    scanButton.buttonStyle(.borderedProminent)
+                    scanButton.buttonStyle(.cy())
                 } else {
-                    scanButton.buttonStyle(.bordered)
+                    scanButton.buttonStyle(.cy(.secondary))
                 }
                 if !liveScannerAvailable, !model.supports(.scan) { Label("playkit.camera.gated", systemImage: "camera") }
                 if model.busy { ProgressView("playkit.scan.working") }
@@ -279,10 +274,9 @@ import VisionKit
                     Button {
                         if mounted && enabled { onCode(code) }
                     } label: {
-                        Text("playkit.review").frame(maxWidth: .infinity)
+                        Text("playkit.review")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                    .buttonStyle(.cy())
                     .disabled(!enabled)
                     .accessibilityIdentifier("playkit.scan.submit")
                 }
@@ -292,7 +286,7 @@ import VisionKit
                     PlayExperienceIssueView(issue: issue)
                     if issue == .disabled, let url = CameraKitSettings.url {
                         Button("playkit.scan.goSettings") { openURL(url) }
-                            .buttonStyle(.bordered)
+                            .buttonStyle(.cy(.secondary))
                             .accessibilityIdentifier("playkit.scan.openSettings")
                     }
                 }
@@ -420,37 +414,27 @@ import VisionKit
                         .accessibilityIdentifier("playkit.album.status")
                 }
                 if let complete {
-                    // MP `album__cta`: the dark capsule (ink fill, album-bg text).
+                    // MP `album__cta`: the dark capsule (ink fill, album-bg text) = the design-system L primary.
                     Button(action: complete) {
-                        Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera").frame(maxWidth: .infinity)
-                            .foregroundStyle(albumBg)
+                        Label(LocalizedStringKey(upload.ctaKey), systemImage: "camera")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(albumInk)
-                    .controlSize(.large)
+                    .buttonStyle(.cy())
                     .accessibilityIdentifier("playkit.album.complete")
                 }
                 if upload.offersReselect, let reselect {
                     Button("playkit.album.cta.reselect", action: reselect)
-                        .foregroundStyle(albumInk)
+                        .buttonStyle(.cy(.text))
                         .accessibilityIdentifier("playkit.album.reselect")
                 }
             }
             // MP `album__back`: the dark capsule; `album__back--ghost` (ink outline) while 完成相册 is the main action.
             if projection.completionEnabled && !projection.done {
-                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumInk) }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
-                    .tint(albumInk)
-                    .controlSize(.large)
+                Button(action: close) { Text("playkit.album.close") }
+                    .buttonStyle(.cy(.secondary))
                     .accessibilityIdentifier("playkit.album.close")
             } else {
-                Button(action: close) { Text("playkit.album.close").foregroundStyle(albumBg) }
-                    .buttonStyle(.borderedProminent)
-                    .buttonBorderShape(.capsule)
-                    .tint(albumInk)
-                    .controlSize(.large)
+                Button(action: close) { Text("playkit.album.close") }
+                    .buttonStyle(.cy())
                     .accessibilityIdentifier("playkit.album.close")
             }
         }
@@ -575,17 +559,14 @@ import VisionKit
                                     .frame(maxWidth: .infinity)
                                     .accessibilityIdentifier("playCard.dragHint")
                                 HStack {
-                                    Button("objects.previous", systemImage: "chevron.backward") { move(-1) }
-                                        .labelStyle(.iconOnly)
+                                    CYGlassIconButton(systemImage: "chevron.backward", label: "objects.previous") { move(-1) }
                                         .accessibilityIdentifier("playCard.previous")
                                     Spacer()
                                     Text(verbatim: "\(frame + 1) / \(card.frames.count)").monospacedDigit().foregroundStyle(.secondary)
                                     Spacer()
-                                    Button("objects.next", systemImage: "chevron.forward") { move(1) }
-                                        .labelStyle(.iconOnly)
+                                    CYGlassIconButton(systemImage: "chevron.forward", label: "objects.next") { move(1) }
                                         .accessibilityIdentifier("playCard.next")
                                 }
-                                .buttonStyle(.bordered)
                             }
                         } else {
                             // MP `_showInfo`: one still, cutout → source → frames[0] (the 3D turn lives in the collection).
@@ -668,9 +649,9 @@ private struct CameraScanBubble: View {
             .multilineTextAlignment(.center)
             .foregroundStyle(Color.black)
             .padding(.horizontal, 14).padding(.vertical, 11)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            // G11: the bubble is game artwork on its own white paper (design-system `nativeGamePaper`).
+            .nativeGamePaper(in: RoundedRectangle(cornerRadius: CYDS.Radius.inner, style: .continuous))
             .frame(maxWidth: .infinity)
-            .environment(\.colorScheme, .light)
             .accessibilityIdentifier("playkit.scan.reply")
     }
 }

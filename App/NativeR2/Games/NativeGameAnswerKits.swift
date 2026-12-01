@@ -82,6 +82,7 @@ extension PlayKitScreen {
             }
             // G8: MP F04 — after a judged wrong single pick nothing stays picked (the wrong one stays red) and
             // 确认选择 waits for a new pick; the player may still pick the same one again on purpose.
+            .sensoryFeedback(.selection, trigger: selected)
             .onChange(of: raw["attempts"].integer ?? 0) { old, next in
                 if !multi, next > old, raw["passed"].bool != true { selected = [] }
             }
@@ -244,7 +245,8 @@ extension PlayKitScreen {
         .accessibilityValue(wrong && tags.isEmpty ? Text("playkit.qa.tag.chosen") : nativeTagsSpoken(tags))
         .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.qa.picture." + option.id)
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        // G11: a selectable answer card (design-system `NativeGameChoiceCardStyle`), not a system button.
+        button.buttonStyle(NativeGameChoiceCardStyle(selected: on))
     }
 
     /// MP `qa__pic-tag` under a finished picture card: 你的选择 / 正确答案 as small footnote words.
@@ -298,6 +300,7 @@ extension PlayKitScreen {
                 Text(verbatim: question)
             }
         }
+        .sensoryFeedback(.selection, trigger: selected)
         if let reveal = nativePredictReveal(mine: mine) {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -391,6 +394,7 @@ extension PlayKitScreen {
                     .disabled(!enabled)
                     .accessibilityIdentifier("nativeGames.estimate.stepper")
                 }
+                .sensoryFeedback(.selection, trigger: nativeIndex)
             } else {
                 Section { Text("playkit.configurationInvalid") }
             }
@@ -405,6 +409,7 @@ extension PlayKitScreen {
                     .foregroundStyle(CYColor.dangerText)
                     .accessibilityIdentifier("playkit.estimate.retry")
             }
+            .sensoryFeedback(.error, trigger: raw["attempts"].integer ?? 0, condition: CYHapticTransition.increased)
         }
         // Read only the current accepted node projection, with no cached tier.
         if model.isCurrent, !["stale", "disabled"].contains(model.phase), let resultKey = projection.estimateResultKey {
@@ -472,6 +477,7 @@ extension PlayKitScreen {
                 ForEach(projection.options) { option in nativePriceOption(option, result: result) }
             }
         }
+        .sensoryFeedback(.selection, trigger: selected)
     }
 
     /// MP `name || '图 ' + (i + 1)`: the item id is never shown as a name.
@@ -523,7 +529,7 @@ extension PlayKitScreen {
                             Label(mark.key, systemImage: mark.right ? "checkmark.circle.fill" : "xmark.circle.fill")
                                 .font(.caption.weight(.semibold))
                                 .padding(.horizontal, 8).padding(.vertical, 4)
-                                .background(.regularMaterial, in: .capsule)
+                                .cyGlass(in: Capsule())
                                 .foregroundStyle(mark.right ? CYColor.successText : CYColor.dangerText)
                                 .padding(6)
                                 .accessibilityIdentifier(mark.right && result?.lastPickID != option.id
@@ -539,7 +545,7 @@ extension PlayKitScreen {
         .accessibilityLabel(nativePriceName(option))
         .accessibilityValue(mark.map { Text($0.key) } ?? Text(on ? "playkit.pricePair.currentChoice" : "playkit.select"))
         .accessibilityAddTraits(on ? .isSelected : [])
-        if on { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
+        button.buttonStyle(NativeGameChoiceCardStyle(selected: on))
     }
 
     // MARK: diyname
@@ -675,10 +681,12 @@ extension PlayKitScreen {
             if projection.title.isEmpty { Text("playkit.profile.formTitle") } else { Text(verbatim: projection.title) }
         }
         .accessibilityIdentifier("playkit.profile.summary")
+        .sensoryFeedback(.selection, trigger: profileStep)
         // MP `pf__progress`: 上一题 sits between the register card and the question (step / total is the shell HUD).
         if !done, step > 0 {
             Section {
                 Button { profileStep = step - 1 } label: { Label("playkit.profile.previous", systemImage: "chevron.backward") }
+                    .buttonStyle(.cy(.text))
                     .disabled(!enabled)
                     .accessibilityIdentifier("playkit.profile.previous")
             }
@@ -897,6 +905,7 @@ extension PlayKitScreen {
                         Spacer(minLength: CYSpacing.sm)
                         if !struck.isEmpty {
                             Button("playkit.qa.restoreAll") { struck = []; save(); onDirty() }
+                                .buttonStyle(.cy(.text))
                                 .accessibilityIdentifier("playkit.qa.restoreAll")
                         }
                     }
@@ -934,7 +943,8 @@ extension PlayKitScreen {
                     .foregroundStyle(wrong ? CYColor.dangerText : on ? (skin?.ink.swiftUIColor ?? Color.primary) : Color.secondary)
                     .imageScale(.large)
             }
-            .buttonStyle(.borderless)
+            // The row's radio dot: a plain control in the stage ink, not a button shape.
+            .buttonStyle(.plain)
             .disabled(!enabled || finished)
             .accessibilityLabel(Text("playkit.qa.pickRow \(row.label)"))
             .accessibilityAddTraits(on ? [.isSelected] : [])

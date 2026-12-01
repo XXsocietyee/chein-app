@@ -30,6 +30,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
     @State private var popped: Int?
     @State private var sent = false
     @State private var wrong = false
+    @State private var wrongShake = 0
     @State private var unavailable = false
     @State private var loaded = false
     /// UG-01 whole-word answer: one field for the full word, sent as `{input}`. The cells keep the server state.
@@ -134,7 +135,15 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 if next.solved { cooldown.clear() }
                 guard sent else { return }
                 sent = false
-                if !next.solved { wrong = true; startCooldown(next) }
+                UIKitHapticsDriver.ensureInstalled()
+                if !next.solved {
+                    wrong = true
+                    if !reduceMotion { wrongShake += 1 }
+                    startCooldown(next)
+                    HapticsService.shared.play(.wrongAnswer)
+                } else {
+                    HapticsService.shared.play(.rewardOrMedal)
+                }
                 return
             }
             if next.solved { cooldown.clear() }
@@ -145,6 +154,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if !next.solved {
                 // MP F02: a wrong answer keeps the filled cells; only the red line shows.
                 wrong = true
+                if !reduceMotion { wrongShake += 1 }
                 startCooldown(next)
                 HapticsService.shared.play(.wrongAnswer)
             } else {
@@ -186,6 +196,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
             else { Text(verbatim: " ").accessibilityHidden(true) }
         }
         .cyText(.meta).foregroundStyle(CYColor.dangerText)
+        .modifier(NativeGameErrorShake(trigger: wrongShake))
     }
 
     /// Cells or the whole word; switching keeps what was typed in each.
@@ -193,7 +204,7 @@ typealias PlayKitAccusationWrite = (String) -> Void
         Button(wholeWord ? "playkit.hangman.useCells" : "playkit.hangman.useWholeWord") {
             wholeWord.toggle(); wrong = false; unavailable = false
         }
-        .cyText(.meta).foregroundStyle(CYColor.textSecondary)
+        .buttonStyle(.cy(.text, fullWidth: false))
         .disabled(!enabled)
         .accessibilityIdentifier("playkit.hangman.mode")
     }
@@ -366,8 +377,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
                         Text(verbatim: character).font(.title2.weight(.semibold))
                             .frame(minWidth: cell, minHeight: cell)
                     }
-                    // N-KIT-QUESTO (r10): system bordered keys (MP playkit-qa letter pool).
-                    .buttonStyle(.bordered).controlSize(.small)
+                    // N-KIT-QUESTO (r10) / G11: letter keys are key tiles (design-system card style), not buttons.
+                    .buttonStyle(NativeGameChoiceCardStyle(selected: false))
                     .opacity(used ? 0.35 : 1)
                     .disabled(!enabled || used || state.isComplete)
                     .accessibilityLabel(Text("playkit.letterPool.candidate \(character)"))
@@ -397,12 +408,12 @@ typealias PlayKitAccusationWrite = (String) -> Void
     }
     private var clearButton: some View {
         Button("playkit.letterPool.clear", systemImage: "delete.left", action: clear)
-            .buttonStyle(.bordered).disabled(!enabled || !canClear)
+            .buttonStyle(.cy(.secondary)).disabled(!enabled || !canClear)
             .accessibilityIdentifier(identifierPrefix + ".clear")
     }
     private var submitButton: some View {
         Button("playkit.letterPool.submit", action: submit)
-            .buttonStyle(.borderedProminent).controlSize(.large)
+            .buttonStyle(.cy())
             .disabled(!enabled || !canSubmit)
             .accessibilityIdentifier(submitIdentifier)
     }
@@ -521,10 +532,10 @@ typealias PlayKitAccusationWrite = (String) -> Void
         }
         .frame(maxWidth: .infinity)
         // Owner rule 2: the MP confirm / clue popups are native sheets with detents, not a dimmed overlay.
-        .sheet(isPresented: $confirmOpen) {
+        .cySheet(isPresented: $confirmOpen) {
             if let suspect = suspect { confirmPanel(suspect) }
         }
-        .sheet(isPresented: clueShown) {
+        .cySheet(isPresented: clueShown) {
             if let openClue, projection.clues.indices.contains(openClue) { cluePanel(projection.clues[openClue]) }
         }
         .onChange(of: projection.suspects.count) { _, count in current = min(current, max(0, count - 1)) }
@@ -670,13 +681,14 @@ typealias PlayKitAccusationWrite = (String) -> Void
                 Text("playkit.questo.unavailable").cyText(.meta).foregroundStyle(CYColor.textSecondary)
                     .multilineTextAlignment(.center).accessibilityIdentifier("playkit.accusation.unavailable")
             }
-            CYPillButton("playkit.accusation.confirm") {
+        } footer: {
+            CYButton("playkit.accusation.confirm") {
                 guard let accuse else { unavailable = true; return }
                 confirmOpen = false
                 accuse(suspect.id)
             }
             .accessibilityIdentifier("playkit.accusation.confirm")
-            CYPillButton("playkit.accusation.thinkAgain", style: .tertiary) { confirmOpen = false }
+            CYButton("playkit.accusation.thinkAgain", variant: .secondary) { confirmOpen = false }
                 .accessibilityIdentifier("playkit.accusation.cancel")
         }
         .accessibilityIdentifier("playkit.accusation.confirmPanel")
@@ -695,7 +707,8 @@ typealias PlayKitAccusationWrite = (String) -> Void
             if !clue.text.isEmpty {
                 Text(verbatim: clue.text).cyText(.body).foregroundStyle(CYColor.textSecondary).multilineTextAlignment(.center)
             }
-            CYPillButton("playkit.accusation.collapse", style: .secondary) { openClue = nil }
+        } footer: {
+            CYButton("playkit.accusation.collapse", variant: .secondary) { openClue = nil }
                 .accessibilityIdentifier("playkit.accusation.clueClose")
         }
         .accessibilityIdentifier("playkit.accusation.cluePanel")
@@ -768,21 +781,20 @@ typealias PlayKitAccusationWrite = (String) -> Void
 
 // MARK: - Shared pieces
 
-/// Body of an MP popup shown as a native sheet (owner rule 2): centred content, medium / large detents, the system
-/// grabber and swipe-down dismiss. `dismiss` is kept for call sites; the sheet binding owns presentation.
-@MainActor struct PlayKitCenteredPanel<Content: View>: View {
+/// Body of an MP popup shown as the design-system sheet (G11 `CYSheet`): centred content, half / full detents,
+/// grab bar and ✕, the look's surface in theme play, and the popup's buttons pinned at the bottom (`footer`).
+@MainActor struct PlayKitCenteredPanel<Content: View, Footer: View>: View {
     let dismiss: () -> Void
     @ViewBuilder let content: () -> Content
+    @ViewBuilder let footer: () -> Footer
     var body: some View {
-        ScrollView {
+        CYSheet(detents: [.half, .full]) {
             VStack(spacing: CYSpacing.md, content: content)
                 .frame(maxWidth: .infinity)
-                .padding(.horizontal, CYSpacing.pageHorizontal)
-                .padding(.vertical, CYSpacing.xl)
+                .padding(.vertical, CYSpacing.lg)
+        } footer: {
+            VStack(spacing: CYDS.Space.x2, content: footer)
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
         .accessibilityElement(children: .contain)
     }
 }

@@ -41,6 +41,15 @@ struct NativeGameHUDModel: Equatable {
 /// Dynamic Type: the row wraps into two lines through `ViewThatFits`, then into a vertical stack.
 @MainActor struct NativeGameHUD: View {
     let model: NativeGameHUDModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Motion spec §6.3 数字变化: score, tries, attempts and hint counts roll instead of jumping.
+    private var rollKey: String {
+        let tries = "\(model.triesLeft ?? -1)/\(model.attempts ?? -1)"
+        let hints = "\(model.hintsUsed ?? -1)"
+        let step = "\(model.progress?.current ?? -1)"
+        return "\(model.score ?? -1)|" + tries + "|" + hints + "|" + step
+    }
 
     var body: some View {
         if !model.isEmpty {
@@ -55,6 +64,9 @@ struct NativeGameHUDModel: Equatable {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .monospacedDigit()
+            .contentTransition(.numericText())
+            .animation(reduceMotion ? nil : CYMotion.standard, value: rollKey)
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("nativeGames.hud.label"))
             .accessibilityIdentifier("nativeGames.hud")

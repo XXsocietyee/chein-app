@@ -86,7 +86,7 @@ import SwiftUI
                     .accessibilityIdentifier("playkit.barter.offer." + offer.id)
                 }
                 Button("playkit.barter.undo") { order = PlayKitBarterPlan.undo(order); hint = nil; onDirty() }
-                    .fontWeight(.bold)
+                    .buttonStyle(.cy(.secondary))
                     .disabled(!current.canUndo || segment["passed"].bool == true || locked)
                     .accessibilityIdentifier("playkit.barter.undo")
             } footer: {

@@ -39,7 +39,7 @@ extension PlayKitScreen {
             }
             if let cap = segment["maxAttempts"].integer, cap > 0 { LabeledContent("playkit.attemptLimit") { Text(verbatim: String(cap)) } }
             Button(LocalizedStringKey(kind == .sort ? "playkit.sort.submit" : kind == .match ? "playkit.match.submit" : "playkit.classify.submit")) { requestReview(action, payload, {}) }
-                .buttonStyle(.borderedProminent).disabled(!enabled || !valid)
+                .buttonStyle(.cy()).disabled(!enabled || !valid)
                 .accessibilityIdentifier("playkit.submit." + kind.rawValue)
         }.onAppear { if order.isEmpty { order = items.map(\.id) } }
             .onChange(of: items.map(\.id)) { _, ids in order = ids; placement = [:] }
@@ -60,9 +60,9 @@ extension PlayKitScreen {
             HStack {
                 Text(verbatim: String(index + 1)).font(CYTypography.cardTitle.italic()).monospacedDigit().foregroundStyle(.secondary)
                 Text(verbatim: items.first { $0.id == id }?.label ?? id).frame(maxWidth: .infinity, alignment: .leading)
-                Button { move(index, -1) } label: { Image(systemName: "arrow.up") }.accessibilityLabel(Text("playkit.sort.up")).disabled(!enabled || index == 0)
-                Button { move(index, 1) } label: { Image(systemName: "arrow.down") }.accessibilityLabel(Text("playkit.sort.down")).disabled(!enabled || index == order.count - 1)
-            }.padding().background(.thinMaterial, in: RoundedRectangle(cornerRadius: CYRadius.card))
+                CYGlassIconButton(systemImage: "arrow.up", label: "playkit.sort.up") { move(index, -1) }.disabled(!enabled || index == 0)
+                CYGlassIconButton(systemImage: "arrow.down", label: "playkit.sort.down") { move(index, 1) }.disabled(!enabled || index == order.count - 1)
+            }.padding().cyGlass(in: RoundedRectangle(cornerRadius: CYRadius.card))
                 .accessibilityElement(children: .contain)
                 .accessibilityAction(named: Text("playkit.sort.up")) { move(index, -1) }
                 .accessibilityAction(named: Text("playkit.sort.down")) { move(index, 1) }

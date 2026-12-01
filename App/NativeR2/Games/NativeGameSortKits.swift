@@ -78,11 +78,15 @@ extension PlayKitScreen {
     /// MP sort / match / classify show no attempt rows (MP feeds sort no max-tries, so no HUD 还能错 pill) and no how-to line;
     /// the judged outcome is one feedback line in place, overall only (the server never says which row is off).
     @ViewBuilder var nativeReasoning: some View {
-        switch kind {
-        case .sort: nativeSortSection
-        case .match: nativeMatchSection
-        default: nativeClassifySections
+        let wrongAttempts = raw["passed"].bool == false ? (raw["attempts"].integer ?? 0) : 0
+        Group {
+            switch kind {
+            case .sort: nativeSortSection
+            case .match: nativeMatchSection
+            default: nativeClassifySections
+            }
         }
+        .sensoryFeedback(.error, trigger: wrongAttempts, condition: CYHapticTransition.increased)
     }
 
     var nativeReasoningPassed: Bool { (raw["attempts"].integer ?? 0) > 0 && raw["passed"].bool == true }
@@ -233,6 +237,7 @@ extension PlayKitScreen {
         } footer: {
             nativeReasoningFeedbackLine
         }
+        .sensoryFeedback(.selection, trigger: nativePlacement)
     }
 
     /// MP `ma__c0…c5` pair colours (`CYSortKitPalette.matchPairs`), one per pair in turn; `--sub` at half strength
@@ -275,6 +280,7 @@ extension PlayKitScreen {
                     .accessibilityIdentifier("playkit.classify.bin." + bin.id)
                 }
             }
+            .sensoryFeedback(.selection, trigger: nativePlacement)
         }
         ForEach(nativeBins) { bin in
             let placed = items.filter { placement[$0.id] == bin.id }
@@ -444,22 +450,21 @@ extension PlayKitScreen {
         .accessibilityValue(filled ? Text("nativeGames.bingo.filled") : (how.map { Text(verbatim: $0) } ?? Text("playkit.bingo.howDefault")))
         .accessibilityAddTraits(filled ? [.isButton, .isSelected] : .isButton)
         .accessibilityIdentifier("playkit.bingo.cell.\(index)")
-        .sheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
-            NavigationStack {
-                List {
-                    Section {
-                        if scan { Text("playkit.bingo.panel.scan") }
-                        else if let how { Text("playkit.bingo.panel.play \(how)") }
-                        else { Text("playkit.bingo.panel.playDefault") }
-                    }
+        // G11: the cell explains itself in the one `CYSheet`, 知道了 pinned at the bottom.
+        .cySheet(isPresented: Binding(get: { nativeIndex == index }, set: { if !$0 { nativeIndex = nil } })) {
+            CYSheet(verbatim: board.title(at: index)) {
+                Group {
+                    if scan { Text("playkit.bingo.panel.scan") }
+                    else if let how { Text("playkit.bingo.panel.play \(how)") }
+                    else { Text("playkit.bingo.panel.playDefault") }
                 }
-                .navigationTitle(Text(verbatim: board.title(at: index)))
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("playkit.bingo.panel.ok") { nativeIndex = nil } }
-                }
+                .cyText(.body)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } footer: {
+                CYButton("playkit.bingo.panel.ok") { nativeIndex = nil }
+                    .accessibilityIdentifier("playkit.bingo.panel.ok")
             }
-            .presentationDetents([.medium])
         }
     }
 
@@ -485,8 +490,8 @@ extension PlayKitScreen {
                 }
             }
             .frame(width: 150, height: 150)
-            .background(Color.white, in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
-            .environment(\.colorScheme, .light)
+            // G11: the QR sits on its own white paper so it scans (design-system `nativeGamePaper`).
+            .nativeGamePaper(in: RoundedRectangle(cornerRadius: CYRadius.lg, style: .continuous))
             .frame(maxWidth: .infinity)
             .listRowBackground(Color.clear)
         } footer: {
@@ -662,12 +667,9 @@ extension PlayKitScreen {
                             Text("playkitLegacy.silent.giveUp")
                             Image(systemName: "arrow.right")
                         }
-                        .font(.subheadline)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .foregroundStyle(CYDomainPalette(.game).playkitSilent)
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(CYDomainPalette(.game).playkitSilent)
+                    .buttonStyle(.cy(.text, fullWidth: false))
                     .disabled(!active)
                     .accessibilityLabel(Text("playkit.silent.giveUpA11y"))
                     .accessibilityIdentifier("playkit.silentOrder.giveUp")
