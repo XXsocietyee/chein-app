@@ -12,7 +12,7 @@ better on iOS), **FIX fixed** (changed in this lane), **FIX blocked** (reason gi
 Looks compared: default (no route look → the kit's own MP skin from `play-skins.wxss`) and a dark look (STARDUST · 黑) through
 the new shell skin (`NativeGameSkin.resolve` = MP `--pk-embed-*`); PAPER · 黄 covers the light-look case (unit test).
 Nothing here was compiled (no Swift toolchain in the lane); every change was checked against the declarations it uses, plus
-the repo's python checks (design consistency, catalog coverage, a11y lint, scaffold).
+the repo's python checks: `tools/check_scaffold.py` passes at the final commit (design / typography lint, catalog coverage, structural checks).
 
 ## Summary
 

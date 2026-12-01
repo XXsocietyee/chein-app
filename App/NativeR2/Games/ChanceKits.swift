@@ -191,9 +191,9 @@ private struct ChanceCoinFace: View, Animatable {
                         .scaleEffect(x: 1, y: -1)
                 } else {
                     VStack(spacing: size * 0.05) {
-                        Text(verbatim: top).font(.caption2.bold()).tracking(size * 0.02).minimumScaleFactor(0.5)
+                        Text(verbatim: top).font(.caption.bold()).tracking(size * 0.02).minimumScaleFactor(0.5)
                         Image(systemName: "seal.fill").resizable().scaledToFit().frame(width: size * 0.3, height: size * 0.3).accessibilityHidden(true)
-                        Text(verbatim: bottom).font(.caption2.bold()).tracking(size * 0.02).minimumScaleFactor(0.5)
+                        Text(verbatim: bottom).font(.caption.bold()).tracking(size * 0.02).minimumScaleFactor(0.5)
                     }
                     .lineLimit(1)
                     .frame(width: size * 0.62)
@@ -622,7 +622,7 @@ private struct ChanceDie: View {
     private func cardFace(_ card: Card) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(LocalizedStringKey(card.opened ? "playkit.random.thisRound" : "playkit.random.faceDown"))
-                .font(.caption2.weight(.bold)).tracking(1)
+                .font(.caption.weight(.bold)).tracking(1)
                 .foregroundStyle(CYChanceKitPalette.cardDim(look))
                 .padding(.horizontal, 10).padding(.vertical, 4)
                 .background(CYChanceKitPalette.cardTag(look), in: Capsule())
@@ -658,7 +658,7 @@ private struct ChanceDie: View {
         return Section {
             VStack(alignment: .leading, spacing: 0) {
                 Text("playkit.random.thisRound")
-                    .font(.caption2.weight(.bold))
+                    .font(.caption.weight(.bold))
                     .foregroundStyle(dim)
                     .padding(.horizontal, 12).padding(.vertical, 5)
                     .background(CYChanceKitPalette.cardTag(look), in: Capsule())
@@ -670,7 +670,7 @@ private struct ChanceDie: View {
                     Text(verbatim: card.body).font(.body).lineSpacing(9).foregroundStyle(dim).padding(.top, 20)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "chevron.backward") }
+                Button { detail = nil } label: { Label("playkit.random.backToDeck", systemImage: "rectangle.stack") }
                     .buttonStyle(.borderless)
                     .font(.body.bold())
                     .foregroundStyle(dim)
