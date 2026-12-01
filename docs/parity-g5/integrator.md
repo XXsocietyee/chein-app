@@ -19,7 +19,8 @@ sides changing the same language value in this batch.
 | g1-play-story | 449439bea | xcstrings: JSON merge. |
 | g1-template | 9fea9c7f4 | xcstrings: JSON merge. |
 | integration head (lead) | ea53783ef | none (ledger re-refreshed). |
-| g1-play-story (follow-up) | e2b70ff9d | xcstrings: JSON merge. Post-merge fix: `PlayHelpLadderPanel.swift:415` untyped haptic closure (design lint FAIL) moved to a typed `chargeFeedback` func. |
+| g1-play-story (follow-up) | e2b70ff9d | xcstrings: JSON merge. Post-merge fix: `PlayHelpLadderPanel.swift:415` untyped haptic (design lint FAIL) — superseded by the lane's own fix. |
+| g1-play-story (final) | f7d0ab3d6 | PlayHelpLadderPanel.swift: took the lane's two typed sensoryFeedback modifiers over the integrator's interim fix. |
 
 Not merged (STATUS not DONE at last fetch): g1-play-shell, g2-launch, g2-pages-ops, g3-content-render, g3-mp-delta,
 g4-known-gaps, g4-wp11 (all PARTIAL); g5-kits, g5-journey (no branch yet).
