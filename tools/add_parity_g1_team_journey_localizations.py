@@ -107,6 +107,8 @@ S = {
     'g1tj.team.inviteMeta': ('Invitation · Come team up and head out with me', '邀请 · 来和我一起组队出发'),
     # pages/play/poi-challenge
     'g1tj.poi.photoSavedNext': ('Photo saved. Next, answer one question.', '照片已保存，接下来答一道题'),
+    'g1tj.landing.signInGift': ('Sign in to claim the gift', '登录后领取礼物'),
+    'g1tj.landing.signInSeat': ('Sign in to claim the seat', '登录后领取席位'),
 }
 
 

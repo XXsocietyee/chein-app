@@ -31,7 +31,9 @@ extension AppSession {
 @MainActor @Observable final class PlayerJourneySignInBridge {
     static let shared = PlayerJourneySignInBridge()
     var presented = false
-    func request() { presented = true }
+    /// MP `app.requireLogin({ reason })`: the sentence shown above sign-in (登录后领取礼物 / 登录后领取席位).
+    var reason: String?
+    func request(reason: String? = nil) { self.reason = reason; presented = true }
 }
 
 struct PlayerJourneySignInSheet: ViewModifier {
@@ -39,8 +41,15 @@ struct PlayerJourneySignInSheet: ViewModifier {
     let session: AppSession
 
     func body(content: Content) -> some View {
-        content.cySheet(isPresented: $bridge.presented) { Group {
+        content.cySheet(isPresented: $bridge.presented, onDismiss: { bridge.reason = nil }) { Group {
             LoginView(intent: .player).environmentObject(session)
+                .safeAreaInset(edge: .top) {
+                    if let reason = bridge.reason {
+                        Text(verbatim: reason).font(.subheadline).foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity).padding(.top, CYSpacing.md)
+                            .accessibilityIdentifier("journey.signIn.reason")
+                    }
+                }
         }.cySheet(detents: [.large]) }
     }
 }
@@ -106,7 +115,11 @@ struct PlayerJourneySignInSheet: ViewModifier {
     /// Classifies a claim envelope with `JourneyLandingClaim`. Gift claim throws before any HTTP.
     private func claim(_ primary: JourneyLandingPrimary) async {
         guard claimAllowed(primary) else { return }
-        guard let session = token(), AuthRequestBuilder.isValidToken(session) else { return }
+        guard let session = token(), AuthRequestBuilder.isValidToken(session) else {
+            // MP landing onPrimary: signed out → requireLogin with 登录后领取礼物 / 登录后领取席位.
+            PlayerJourneySignInBridge.shared.request(reason: G1TJ.string(link.kind == .seat ? "g1tj.landing.signInSeat" : "g1tj.landing.signInGift"))
+            return
+        }
         markClaimBusy(true)
         switch primary {
         case .claimGift, .checkClaimResult where link.kind != .seat:
