@@ -487,6 +487,10 @@ extension EnvironmentValues {
     /// MP `onDockMap`: back to the route map (the reader's guarded Back).
     let onMap: () -> Void
     let nodeDestination: (Int) -> AnyView
+    /// G10-polish 1: the story ground under the dock. The reader passes its page colour, so the band the dock
+    /// reserves (`safeAreaInset`) is opaque and text never shows around or behind the capsule; a short fade above
+    /// it softens the cut (MP `.chfull__cap` does the same at the top edge with the flat ground colour).
+    var ground: Color? = nil
     @Environment(\.playClueBackpack) private var backpack
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var drawer = false
@@ -529,35 +533,69 @@ extension EnvironmentValues {
     }
 
     private var dock: some View {
-        HStack(spacing: CYSpacing.xs) {
-            dockButton("play.dock.map", symbol: "map", id: "play.dock.map", action: onMap)
-            dockButton("play.dock.clues", symbol: "doc.text", id: "play.dock.clues") { drawer = true }
-                .accessibilityHint(Text("play.dock.clues.a11y"))
-            dockButton("play.dock.hint", symbol: "info.circle", id: "play.dock.hint") {
-                if let id = hintNodeID { hintNode = id } else { toast = "play.dock.noHint" }
-            }
+        // Dynamic Type: when the three titled buttons no longer fit the width (accessibility sizes), the dock
+        // keeps its one row with the symbols only. The titles stay as the VoiceOver labels.
+        ViewThatFits(in: .horizontal) {
+            dockRow(titled: true)
+            dockRow(titled: false)
         }
         .padding(.horizontal, CYSpacing.sm)
         .padding(.vertical, CYSpacing.xxs)
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
         .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
+        .padding(.top, ground == nil ? 0 : CYSpacing.xs)
         .padding(.bottom, CYSpacing.sm)
         .frame(maxWidth: .infinity)
+        .background { dockGround }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("play.dock.label"))
         .accessibilityIdentifier("play.dock")
         .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
     }
 
-    private func dockButton(_ title: LocalizedStringKey, symbol: String, id: String, action: @escaping () -> Void) -> some View {
+    private func dockRow(titled: Bool) -> some View {
+        HStack(spacing: CYSpacing.xs) {
+            dockButton("play.dock.map", symbol: "map", id: "play.dock.map", titled: titled, action: onMap)
+            dockButton("play.dock.clues", symbol: "doc.text", id: "play.dock.clues", titled: titled) { drawer = true }
+                .accessibilityHint(Text("play.dock.clues.a11y"))
+            dockButton("play.dock.hint", symbol: "info.circle", id: "play.dock.hint", titled: titled) {
+                if let id = hintNodeID { hintNode = id } else { toast = "play.dock.noHint" }
+            }
+        }
+    }
+
+    /// The opaque story ground behind the dock, down through the home-indicator area, with a fade above it.
+    @ViewBuilder private var dockGround: some View {
+        if let ground {
+            ground
+                .ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) {
+                    LinearGradient(colors: [ground.opacity(0), ground], startPoint: .top, endPoint: .bottom)
+                        .frame(height: Self.groundFade)
+                        .offset(y: -Self.groundFade)
+                }
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Height of the fade above the dock band (one page margin).
+    static let groundFade: CGFloat = CYSpacing.lg
+
+    private func dockButton(_ title: LocalizedStringKey, symbol: String, id: String, titled: Bool = true, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol)
-                .labelStyle(.titleAndIcon)
-                .font(.subheadline.weight(.semibold))
-                .padding(.horizontal, CYSpacing.sm)
-                .frame(minHeight: CYSpacing.minTouchTarget)
-                .contentShape(Capsule())
+            Group {
+                if titled {
+                    Label(title, systemImage: symbol).labelStyle(.titleAndIcon)
+                } else {
+                    Label(title, systemImage: symbol).labelStyle(.iconOnly)
+                }
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, CYSpacing.sm)
+            .frame(minWidth: CYSpacing.minTouchTarget, minHeight: CYSpacing.minTouchTarget)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)

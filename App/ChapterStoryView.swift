@@ -350,7 +350,7 @@ import UIKit
             }
             .overlay { if let bootStage { CYBootSweep(stage: bootStage) } }
             .toolbar(showGate ? .hidden : .automatic, for: .navigationBar)
-            .modifier(PlayWave2DockHost(model: model, chapterID: chapterID, hidden: showGate || chapterVideo != nil || zoomedImage != nil || !visible, onMap: leave, nodeDestination: nodeDestination)) // G8 tools_popups #18-#20
+            .modifier(PlayWave2DockHost(model: model, chapterID: chapterID, hidden: showGate || chapterVideo != nil || zoomedImage != nil || !visible, onMap: leave, nodeDestination: nodeDestination, ground: storyGround)) // G8 tools_popups #18-#20; G10-polish 1
     }
 
     private var chapterStartState: some View {
@@ -438,18 +438,17 @@ import UIKit
         }
     }
 
+    /// The flat colour of the story page: the look ground, the native r2 system ground, the r1 chapter atmosphere,
+    /// else the page colour. Also the ground of the bottom dock band (G10-polish 1), so the two never differ.
+    private var storyGround: Color {
+        if let themeLook { return themeLook.colors.bg.swiftUIColor }
+        if NativeR2Flags.storyFlow { return Color(uiColor: .systemBackground) }
+        if visible, let atmosphere = chapter?.atmosphere { return CYPackedRGB.color(atmosphere.backgroundRGB) }
+        return CYColor.bgPage
+    }
+
     @ViewBuilder private var chapterStoryBackground: some View {
-        Group {
-            if let themeLook {
-                themeLook.colors.bg.swiftUIColor.ignoresSafeArea()
-            } else if NativeR2Flags.storyFlow {
-                Color(uiColor: .systemBackground).ignoresSafeArea()
-            } else if visible, let atmosphere = chapter?.atmosphere {
-                ChapterAtmosphereFill(atmosphere).ignoresSafeArea()
-            } else {
-                CYColor.bgPage.ignoresSafeArea()
-            }
-        }
+        storyGround.ignoresSafeArea()
         .overlay {
             // MP story-scene.js: particles follow the paragraph being read (a dream block switches to 苏醒).
             // MP look-fx.js:21-30: every non-legacy look turns the scene dust off.
@@ -1304,15 +1303,6 @@ private struct ChapterStoryCastCard: Identifiable, Equatable {
     let memberID: String
     let line: ChapterStoryLine?
     var id: String { memberID }
-}
-
-/// Flat fill of the route's own chapter colour. No glow.
-private struct ChapterAtmosphereFill: View {
-    let atmosphere: ProjectChapterAtmosphere
-    init(_ atmosphere: ProjectChapterAtmosphere) { self.atmosphere = atmosphere }
-    var body: some View {
-        CYPackedRGB.color(atmosphere.backgroundRGB)
-    }
 }
 
 /// White chapters stay light. Every other painted chapter is the night reading scheme.
