@@ -330,12 +330,15 @@ struct RoamItemDetailView: View {
     }
     @ViewBuilder private func merchantContent(_ detail: RoamMerchantDetail) -> some View {
         let merchant = detail.merchant
-        Section("roam.merchant") {
-            if let name = merchant.name { Text(verbatim: name).cyText(.cardTitle) }
+        // G8-journey S: MP scene-roam-poi-detail wxml:58 `基本信息` group, first row 商家名称.
+        Section {
+            if let name = merchant.name { LabeledContent { Text(verbatim: name) } label: { G8JS.text("g8js.poi.merchantName") } }
             if let role = merchant.cityRole { Text(verbatim: role).cyText(.bodyCompact).foregroundStyle(.secondary) }
             LabeledContent("roamSub.w208.poi.chargeLabel") { Text(LocalizedStringKey(RoamPOINodePresentation.chargeKey(merchant.chargeType))) }
                 .accessibilityIdentifier("roamSub.w208.poi.charge")
+            // MP wxml:57: `storyTitle || '品牌故事'` above the description.
             if let title = merchant.storyTitle { Text(verbatim: title) }
+            else if merchant.description != nil { G8JS.text("g8js.poi.brandStory") }
             if let description = merchant.description { Text(verbatim: description) }
             if let address = merchant.address { LabeledContent("roam.address", value: address) }
             RoamMerchantBusinessStatusLabel(state: merchant.businessState)
@@ -345,7 +348,7 @@ struct RoamItemDetailView: View {
             if !merchant.gallery.isEmpty {
                 NativeMediaGalleryEntry(sources: merchant.gallery, scope: mediaScope, titleKey: "media.destination.poiGallery")
             }
-        }
+        } header: { G8JS.text("g8js.poi.basicInfo") }
         if let featured = detail.featured {
             Section("roam.featured") {
                 Text(verbatim: featured.name)

@@ -39,6 +39,10 @@ S = {
     'g8js.poi.unavailable': ('Spot not open or offline', '节点未开放或已下线'),
     'g8js.poi.missing': ('This spot could not be found', '找不到这个节点'),
     'g8js.poi.backToMap': ('Back to map', '返回地图'),
+    # scene-roam-poi-detail/index.wxml:57-58
+    'g8js.poi.basicInfo': ('Basic info', '基本信息'),
+    'g8js.poi.merchantName': ('Shop name', '商家名称'),
+    'g8js.poi.brandStory': ('Brand story', '品牌故事'),
     # subpackageRoam/nearby/index.wxml:34
     'g8js.nearby.teamsChip': ('Theme teams', '主题队伍'),
     # subpackageRoam/utils/map-layers.js:30
